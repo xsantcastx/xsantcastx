@@ -491,6 +491,19 @@ service cloud.firestore {
       allow delete: if isOwner() || (request.auth != null && request.auth.uid == uid);
     }
 
+    // ── Carnet: the learner's own saved progress (syncs phone and PC) ─────────
+    // Private: only the signed-in owner reads or writes it. One string of JSON
+    // (the app's local save), capped at 400 KB, plus the XP for a quick look.
+    match /carnet-progress/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if isLivePlayer(uid)
+                            && request.resource.data.keys().hasOnly(['data', 'xp', 'updated'])
+                            && request.resource.data.data is string
+                            && request.resource.data.data.size() <= 400000
+                            && request.resource.data.xp is int && request.resource.data.xp >= 0
+                            && request.resource.data.updated == request.time;
+    }
+
     // ── Deny everything else ─────────────────────────────────────────────────
     match /{document=**} {
       allow read, write: if false;
