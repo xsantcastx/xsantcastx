@@ -32,14 +32,14 @@ export interface State {
   /** v2: exam date "YYYY-MM-DD", or null if the learner has none yet. */ exam?: string | null;
   /** v2: onboarding finished. */ onb?: 1;
   /** v2: interface language. */ lang?: "es" | "en";
-  /** v2: weekly league. tier 0 = Hierro .. 6 = Diamante; week = ISO week id it was last settled for. */
   /** v2: gems wallet and cosmetics. own = item ids bought; wear = equipped item per slot; theme = accent id. */
   gm?: { gems: number; own: string[]; wear: Record<string, string>; theme?: string; freeze?: number };
   /** v2: practice days, "YYYY-M-D" -> answers that day (for the activity calendar). */ act?: Record<string, number>;
   /** v2: daily XP goal (default 20). */ goal?: 10 | 20 | 30 | 50;
   /** v2: XP earned per day, "YYYY-M-D" -> XP (the daily goal counts this). */ xd?: Record<string, number>;
   /** v2: days bridged by a streak freeze, "YYYY-M-D" (shown in the streak calendar). */ fz?: string[];
-  lg?: { tier: number; week: string; last?: { week: string; from: number; to: number; pos: number; xp: number; seen?: 1 } };
+  /** v2: league. tier = last tier (0 Hierro .. 6 Diamante) the learner has seen celebrated; week = ISO week of that. */
+  lg?: { tier: number; week: string };
 }
 
 export interface Question {

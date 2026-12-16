@@ -5,7 +5,7 @@ import { Aleta, Flame, Gem, Icon, Shield, TIERS } from "../art/Art";
 import { BADGE_IDS, dayStreak, levelFor, type BadgeId } from "../engine/game";
 import { activityGrid, gemsOf } from "../engine/gems";
 import { streakState } from "../engine/streak";
-import { GROUP_SIZE, standing } from "../engine/league";
+import { nextTier, tierFor } from "../engine/league";
 import { isMastered, topicStats } from "../engine/srs";
 import { parseSave, serialize } from "../engine/storage";
 import { emptyState } from "../engine/types";
@@ -15,7 +15,7 @@ const S = {
   es: {
     title: "Yo", sub: "Tu progreso se guarda en este dispositivo. Haz una copia de seguridad de vez en cuando.",
     level: "Nivel", lvlXp: "{xp} XP", toNext: "{n} para {name}", max: "Nivel máximo", mastered: "de {t} dominadas", mocks: "simulacros", best: "mejor racha",
-    league: "Liga {t}", place: "Puesto {p} de {n} esta semana", see: "Ver", badges: "Insignias", count: "{a} de {b}", got: "conseguida", locked: "por conseguir",
+    league: "Liga {t}", tierNext: "{n} XP para {t}", topTier: "La liga más alta", see: "Ver", badges: "Insignias", count: "{a} de {b}", got: "conseguida", locked: "por conseguir",
     streakNow: "racha de días", bestStreak: "mejor racha de días", totalXp: "XP total", passed: "simulacros aprobados", acc: "de acierto",
     onFire: "Racha en llamas", shop: "Tienda", shopSub: "Gemas para vestir a Aleta y más", gems: "{n} gemas", alias: "Aleta y tú",
     cal: "Tu actividad", calLess: "Menos", calMore: "Más", calSum: "En las últimas 12 semanas practicaste {d} días y respondiste {n} preguntas.", calDay: "{n} respuestas el {d}",
@@ -30,7 +30,7 @@ const S = {
   en: {
     title: "Me", sub: "Your progress is saved on this device. Make a backup now and then.",
     level: "Level", lvlXp: "{xp} XP", toNext: "{n} to {name}", max: "Top level", mastered: "of {t} mastered", mocks: "mock exams", best: "best streak",
-    league: "{t} league", place: "Place {p} of {n} this week", see: "View", badges: "Badges", count: "{a} of {b}", got: "earned", locked: "not yet",
+    league: "{t} league", tierNext: "{n} XP to {t}", topTier: "The highest league", see: "View", badges: "Badges", count: "{a} of {b}", got: "earned", locked: "not yet",
     streakNow: "day streak", bestStreak: "best day streak", totalXp: "total XP", passed: "mock exams passed", acc: "accuracy",
     onFire: "Streak on fire", shop: "Shop", shopSub: "Gems to dress Aleta and more", gems: "{n} gems", alias: "Aleta and you",
     cal: "Your activity", calLess: "Less", calMore: "More", calSum: "In the last 12 weeks you practised {d} days and answered {n} questions.", calDay: "{n} answers on {d}",
@@ -53,7 +53,8 @@ export default function Me() {
   const file = useRef<HTMLInputElement>(null);
   const lv = levelFor(game.xp);
   const mastered = bank.questions.filter((q) => isMastered(state, q.id)).length;
-  const st = standing(state, new Date());
+  const tierIdx = tierFor(game.xp);
+  const nx = nextTier(game.xp);
   const now = new Date();
   const streak = dayStreak(game, now);
   const fire = streak >= 7;
@@ -150,8 +151,8 @@ export default function Me() {
             )}
           </section>
           <a href="#/league" className="card me-leaguelink">
-            <span className="l"><Shield tier={st.tier} size={36} />
-              <span><b style={{ display: "block" }}>{fill(s.league, { t: TIERS[st.tier][lang] })}</b><span className="small muted">{fill(s.place, { p: st.pos, n: GROUP_SIZE })}</span></span></span>
+            <span className="l"><Shield tier={tierIdx} size={36} />
+              <span><b style={{ display: "block" }}>{fill(s.league, { t: TIERS[tierIdx][lang] })}</b><span className="small muted">{nx ? fill(s.tierNext, { n: nx.need, t: TIERS[nx.tier][lang] }) : s.topTier}</span></span></span>
             <span style={{ fontWeight: 600, color: "#0A5AB4" }}>{s.see}</span>
           </a>
           <section className="card me-stack" aria-labelledby="me-badges">

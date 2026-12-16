@@ -41,10 +41,7 @@
 .today-league__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .today-league__body { display: flex; align-items: center; gap: 14px; }
 .today-league__body b { display: block; font-size: 20px; line-height: 26px; }
-.today-zone { font-weight: 600; }
-.today-zone--up { color: #14662F; }
-.today-zone--stay { color: #3D424B; }
-.today-zone--down { color: #A31F16; }
+.today-zone { font-weight: 600; color: #3D424B; }
 .today-league__link { min-height: 44px; }
 
 @media (min-width: 900px) {

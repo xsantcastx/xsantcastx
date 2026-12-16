@@ -296,7 +296,7 @@ export const PROJECTS: readonly StoreProject[] = [
     shots: [
       { kind: 'image', src: '/carnet/shots/hoy.png', width: 390, height: 844, alt: 'The daily path: finished steps in green, today\'s step in blue, a checkpoint mock exam ahead, and Aleta the shark beside it.', caption: 'Daily path' },
       { kind: 'image', src: '/carnet/shots/glosario.png', width: 390, height: 844, alt: 'A question with a tapped word showing its meaning and the Latin American equivalents.', caption: 'Tap to define' },
-      { kind: 'image', src: '/carnet/shots/liga.png', width: 390, height: 844, alt: 'The weekly league: tiers from Iron to Diamond and a ranking of 20 learners with the promotion zone.', caption: 'Weekly leagues' },
+      { kind: 'image', src: '/carnet/shots/tienda.png', width: 390, height: 844, alt: 'The wardrobe: a live preview of Aleta the shark with outfit slots, owned items and the gem shop.', caption: 'Wardrobe and shop' },
     ],
     seo: {
       title: 'Teórico DGT — free Spanish driving theory test practice (permiso B)',
