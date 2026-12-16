@@ -42,7 +42,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
-  const lang: Lang = state.lang ?? (typeof navigator !== "undefined" && navigator.language?.startsWith("en") ? "en" : "es");
+  // Spanish first (owner decision); English only when chosen.
+  const lang: Lang = state.lang ?? "es";
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const value = useMemo<Store>(() => ({
     state, game: state.g ?? newGame(), lang, bank: BANKS[lang], route,

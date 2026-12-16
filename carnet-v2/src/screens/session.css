@@ -1,0 +1,16 @@
+.ss { flex: 1; display: flex; flex-direction: column; gap: 16px; min-height: calc(100dvh - 48px); }
+.ss-top { display: flex; align-items: center; gap: 16px; }
+.ss-exit { padding: 0; }
+.ss-prog { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.ss-prog > span { text-align: right; }
+.ss-bar { height: 8px; border-radius: 999px; background: #E9E8E2; overflow: hidden; }
+.ss-bar > div { height: 100%; border-radius: 999px; background: #0A5AB4; transition: width .18s ease-out; }
+.ss-cols { flex: 1; display: flex; flex-direction: column; gap: 16px; }
+.ss-foot { margin-top: auto; position: sticky; bottom: 0; margin-bottom: -28px; padding: 10px 0 calc(28px + env(safe-area-inset-bottom)); background: #F6F6F3; }
+.ss-foot > .qz-fb { margin-top: -10px; }
+@media (min-width: 900px) {
+  .ss { min-height: calc(100dvh - 80px); }
+  .ss-cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; align-items: start; flex: none; }
+  .ss-foot { position: static; margin: 0; padding: 0; background: none; }
+  .ss-foot > .qz-fb { margin-top: 0; }
+}
