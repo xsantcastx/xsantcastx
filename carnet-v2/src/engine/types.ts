@@ -28,6 +28,11 @@ export interface State {
   upd: number;
   /** Practice rounds started (drives spaced repetition). */ round?: number;
   g?: GameState;
+  /** v2: exam date "YYYY-MM-DD", or null if the learner has none yet. */ exam?: string | null;
+  /** v2: onboarding finished. */ onb?: 1;
+  /** v2: interface language. */ lang?: "es" | "en";
+  /** v2: weekly league. tier 0 = Hierro .. 6 = Diamante; week = ISO week id it was last settled for. */
+  lg?: { tier: number; week: string; last?: { week: string; from: number; to: number; pos: number; xp: number; seen?: 1 } };
 }
 
 export interface Question {

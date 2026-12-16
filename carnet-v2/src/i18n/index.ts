@@ -100,3 +100,8 @@ export function useT() {
   const lang = useContext(LangContext);
   return (key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars);
 }
+
+/** Per-screen strings: each screen keeps its own { es, en } table next to it. */
+export function useStrings<T>(dict: { es: T; en: T }): T {
+  return dict[useContext(LangContext)];
+}
