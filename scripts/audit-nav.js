@@ -146,6 +146,7 @@ for (const [f, targets] of linksIn) {
     const p = t.split(/[?#]/)[0].replace(/\/$/, '') || '/';
     if (p === '/play') continue;
     if (r.startsWith('store/') && (p === '/' || p.startsWith('/apps/'))) continue; // the store links to itself
+    if (r.startsWith('store/') && p === '/carnet') continue; // the store links to Teórico DGT, a static app in src/carnet/ (2026-12-16)
     if (p === '/admin' && r.startsWith('admin/')) continue;
     if (redirects.has(p)) continue;
     if (/^\/(tools|embed)\//.test(p)) continue; // retired slugs: '/tools/:slug' redirects into /play
