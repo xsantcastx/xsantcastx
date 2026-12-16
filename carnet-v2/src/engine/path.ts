@@ -54,7 +54,9 @@ export function buildPath(bank: { questions: Question[] }, s: State): Step[] {
   return raw.map((r, i) => {
     let done: boolean;
     if (r.kind === "checkpoint") done = passed >= ++checkpoints;
-    else done = r.ids.every((id) => (s.ans[id]?.[0] ?? 0) > 0);
+    // A lesson is done once every question in it has been answered, right or wrong:
+    // finishing it moves the path on, and the misses come back through review.
+    else done = r.ids.every((id) => { const a = s.ans[id]; return !!a && a[0] + a[1] > 0; });
     let state: Step["state"] = "locked";
     if (!foundCurrent) {
       if (done) state = "done";
