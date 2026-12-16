@@ -1,0 +1,10 @@
+.lrn { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 10px; }
+.lrn-h { font-size: 17px; line-height: 24px; font-weight: 800; }
+.lrn-h--miss { color: var(--t-bad, #C0241A); }
+.lrn-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.lrn-item { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 22px; }
+.lrn-item b { font-weight: 600; }
+.lrn-a { display: block; margin-top: 2px; }
+.lrn-mark { flex: none; width: 24px; height: 24px; margin-top: 1px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: #FFF; background: #C0241A; }
+.lrn-mark--ok { background: #17773A; }
+.lrn-more { align-self: flex-start; }

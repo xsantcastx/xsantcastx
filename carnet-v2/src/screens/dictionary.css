@@ -1,26 +1,26 @@
 .dict { display: flex; flex-direction: column; gap: 14px; }
 .dict-head { display: flex; flex-direction: column; gap: 6px; }
-.dict-lbl { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: #3D424B; }
+.dict-lbl { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--t-ink2, #3D424B); }
 .dict-field { position: relative; }
-.dict-field input { width: 100%; min-height: 52px; padding: 0 48px 0 16px; border: 2px solid #CBD3DE; border-radius: 12px; background: #FFF; color: #14171C; font: 400 17px var(--font); -webkit-appearance: none; appearance: none; }
+.dict-field input { width: 100%; min-height: 52px; padding: 0 48px 0 16px; border: 2px solid var(--l-strong, #CBD3DE); border-radius: 12px; background: var(--b-card, #FFF); color: var(--t-ink, #14171C); font: 400 17px var(--font); -webkit-appearance: none; appearance: none; }
 .dict-field input::-webkit-search-cancel-button { display: none; }
-.dict-field input::placeholder { color: #6B717B; }
+.dict-field input::placeholder { color: var(--t-mute, #6B717B); }
 .dict-field input:focus-visible { outline: 3px solid #0A5AB4; outline-offset: 1px; border-color: #0A5AB4; }
-.dict-x { position: absolute; right: 2px; top: 4px; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: #3D424B; font-size: 26px; line-height: 1; cursor: pointer; }
+.dict-x { position: absolute; right: 2px; top: 4px; width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--t-ink2, #3D424B); font-size: 26px; line-height: 1; cursor: pointer; }
 .dict-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.dict-chip { min-height: 44px; padding: 0 16px; border: 2px solid #CBD3DE; border-radius: 999px; background: #FFF; color: #3D424B; font: 600 15px var(--font); cursor: pointer; }
-.dict-chip[aria-pressed="true"] { background: #E4EEFA; border-color: #0A5AB4; color: #07447F; }
+.dict-chip { min-height: 44px; padding: 0 16px; border: 2px solid var(--l-strong, #CBD3DE); border-radius: 999px; background: var(--b-card, #FFF); color: var(--t-ink2, #3D424B); font: 600 15px var(--font); cursor: pointer; }
+.dict-chip[aria-pressed="true"] { background: var(--b-soft, #E4EEFA); border-color: #0A5AB4; color: var(--t-link, #07447F); }
 .dict-group { display: flex; flex-direction: column; gap: 8px; }
-.dict-letter { font-size: 15px; font-weight: 800; color: #5B616B; padding: 6px 4px 0; border-bottom: 1px solid #E3E2DC; }
+.dict-letter { font-size: 15px; font-weight: 800; color: var(--t-mute, #5B616B); padding: 6px 4px 0; border-bottom: 1px solid var(--l-line, #E3E2DC); }
 .dict-list { display: grid; gap: 10px; }
-.dict-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; background: #FFF; border: 1px solid #E3E2DC; border-radius: 14px; scroll-margin: 90px 0; transition: background .18s, border-color .18s; }
+.dict-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; background: var(--b-card, #FFF); border: 1px solid var(--l-line, #E3E2DC); border-radius: 14px; scroll-margin: 90px 0; transition: background .18s, border-color .18s; }
 .dict-card:focus-visible { outline: 3px solid #0A5AB4; }
 .dict-card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .dict-card h3 { font-size: 18px; line-height: 24px; font-weight: 700; }
-.dict-cat { flex: none; padding: 1px 10px; border-radius: 999px; background: #E4EEFA; color: #07447F; font-size: 12px; font-weight: 700; line-height: 20px; letter-spacing: .04em; text-transform: uppercase; }
-.dict-en { font-weight: 600; color: #3D424B; }
-.dict-latam { padding: 8px 10px; border-radius: 10px; background: #FFF4CC; font-size: 15px; line-height: 22px; }
-.dict-hl { background: #FFFBEB; border: 2px solid #E0B400; }
+.dict-cat { flex: none; padding: 1px 10px; border-radius: 999px; background: var(--b-soft, #E4EEFA); color: var(--t-link, #07447F); font-size: 12px; font-weight: 700; line-height: 20px; letter-spacing: .04em; text-transform: uppercase; }
+.dict-en { font-weight: 600; color: var(--t-ink2, #3D424B); }
+.dict-latam { padding: 8px 10px; border-radius: 10px; background: var(--b-warn, #FFF4CC); font-size: 15px; line-height: 22px; }
+.dict-hl { background: var(--b-warn, #FFFBEB); border: 2px solid #E0B400; }
 .dict-empty { display: flex; flex-direction: column; gap: 4px; }
 @media (min-width: 900px) { .dict-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .dict-card { transition: none; } }

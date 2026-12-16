@@ -2,9 +2,9 @@
 .lr > * { text-align: center; }
 .lr-tiers { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .lr-old, .lr-new { display: flex; align-items: center; gap: 8px; font-weight: 700; }
-.lr-old { padding: 8px 16px; border-radius: 8px; background: #F1F0EB; color: #5B616B; }
+.lr-old { padding: 8px 16px; border-radius: 8px; background: var(--b-sub, #F1F0EB); color: var(--t-mute, #5B616B); }
 .lr-new { padding: 12px 22px; border-radius: 10px; color: #FFF; font-size: 22px; }
-.lr-line { width: 40px; height: 2px; background: #CFCDC5; }
+.lr-line { width: 40px; height: 2px; background: var(--l-strong, #CFCDC5); }
 .lr-mascot { display: flex; justify-content: center; }
 .lr-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .lr-stats b { display: block; font-size: 24px; }

@@ -193,7 +193,7 @@ function MockResult({ r, topics, s, go }: { r: Result; topics: Record<string, st
           <section className="card mk-ready">
             <div className="mk-ring">
               <svg viewBox="0 0 100 100" width="104" height="104" aria-hidden>
-                <circle cx="50" cy="50" r="44" fill="none" stroke="#E9E8E2" strokeWidth="10" />
+                <circle cx="50" cy="50" r="44" fill="none" style={{ stroke: "var(--b-fill, #E9E8E2)" }} strokeWidth="10" />
                 <circle cx="50" cy="50" r="44" fill="none" stroke="#17773A" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${C * rd.progress} ${C}`} transform="rotate(-90 50 50)" />
               </svg>
               <span className="mk-ring-n">{Math.min(rd.streak, READY_STREAK)}/{READY_STREAK}</span>

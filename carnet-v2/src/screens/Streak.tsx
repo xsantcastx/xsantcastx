@@ -144,7 +144,7 @@ export default function Streak() {
           <div className="sk-legend small muted" aria-hidden>
             <span><i style={{ background: "#F26B1D" }} />{s.lDone}</span>
             <span><i style={{ background: "#5BB8E8" }} />{s.lFrozen}</span>
-            <span><i style={{ boxShadow: "0 0 0 2px #0A5AB4", background: "#FFF" }} />{s.lToday}</span>
+            <span><i style={{ boxShadow: "0 0 0 2px #0A5AB4", background: "var(--b-card, #FFF)" }} />{s.lToday}</span>
           </div>
         </section>
 

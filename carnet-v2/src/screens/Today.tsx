@@ -26,7 +26,7 @@ const S = {
     toNext: "{n} XP para {t}", topTier: "Estás en la liga más alta.", seeLeague: "Ver la liga", finish: "Simulacro de control",
     unitOf: "Unidad {u} de {t}", prevUnit: "Unidad anterior", nextUnit: "Unidad siguiente", backToday: "Volver a hoy",
     uDone: "Unidad terminada. Toca un paso para repasarlo.", uNow: "Estás en esta unidad.", uLater: "Próximamente. Se abre cuando termines los pasos anteriores.",
-    peek: "Paso {n}: {name}, {q} preguntas. Se abre cuando termines el paso {p}.", peekCheck: "Paso {n}: simulacro de control de 30 preguntas. Se abre cuando termines el paso {p}.",
+    summary: "Resumen de la unidad", peek: "Paso {n}: {name}, {q} preguntas. Se abre cuando termines el paso {p}.", peekCheck: "Paso {n}: simulacro de control de 30 preguntas. Se abre cuando termines el paso {p}.",
   },
   en: {
     unit: "Unit {u} · step {n} of {t}", exam: "Exam", examIn: "{d} days to your exam", examToday: "Your exam is today", examTomorrow: "Your exam is tomorrow",
@@ -38,7 +38,7 @@ const S = {
     toNext: "{n} XP to {t}", topTier: "You are in the highest league.", seeLeague: "See the league", finish: "Checkpoint mock exam",
     unitOf: "Unit {u} of {t}", prevUnit: "Previous unit", nextUnit: "Next unit", backToday: "Back to today",
     uDone: "Unit finished. Tap a step to review it.", uNow: "You are in this unit.", uLater: "Coming up. It opens when you finish the steps before it.",
-    peek: "Step {n}: {name}, {q} questions. Opens when you finish step {p}.", peekCheck: "Step {n}: 30-question checkpoint mock exam. Opens when you finish step {p}.",
+    summary: "Unit summary", peek: "Step {n}: {name}, {q} questions. Opens when you finish step {p}.", peekCheck: "Step {n}: 30-question checkpoint mock exam. Opens when you finish step {p}.",
   },
 };
 
@@ -149,6 +149,9 @@ export default function Today() {
             ))}
           </ol>
           <div className="today-aleta"><Aleta size={108} /></div>
+          {shown.some((x) => x.ids.some((id) => state.ans[id])) && (
+            <a href={`#/summary/${viewUnit}`} className="btn btn-s today-sum">{s.summary}</a>
+          )}
         </div>
 
         <div className="today-side">
@@ -185,11 +188,11 @@ function ReadyCard({ sims }: { sims: MockResult[] }) {
   return (
     <section className="card ready">
       <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label={`${n}/5 ${s.of}`}>
-        <circle cx="52" cy="52" r="44" fill="none" stroke="#E9E8E2" strokeWidth="10" />
+        <circle cx="52" cy="52" r="44" fill="none" style={{ stroke: "var(--b-fill, #E9E8E2)" }} strokeWidth="10" />
         <circle cx="52" cy="52" r="44" fill="none" stroke={r.ready ? "#17773A" : "#0A5AB4"} strokeWidth="10" strokeLinecap="round"
           strokeDasharray={c} strokeDashoffset={c * (1 - r.progress)} transform="rotate(-90 52 52)" />
-        <text x="52" y="56" textAnchor="middle" fontSize="22" fontWeight="700" fill="#14171C">{n}/5</text>
-        <text x="52" y="74" textAnchor="middle" fontSize="11" fill="#5B616B">{s.of}</text>
+        <text x="52" y="56" textAnchor="middle" fontSize="22" fontWeight="700" style={{ fill: "var(--t-ink, #14171C)" }}>{n}/5</text>
+        <text x="52" y="74" textAnchor="middle" fontSize="11" style={{ fill: "var(--t-mute, #5B616B)" }}>{s.of}</text>
       </svg>
       <div className="ready__txt">
         <span className="eyebrow">{s.q}</span>

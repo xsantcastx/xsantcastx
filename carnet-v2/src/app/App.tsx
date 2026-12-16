@@ -19,6 +19,9 @@ const Dictionary = lazy(() => import("../screens/Dictionary"));
 const Signs = lazy(() => import("../screens/Signs"));
 const Shop = lazy(() => import("../screens/Shop"));
 const Streak = lazy(() => import("../screens/Streak"));
+const Summary = lazy(() => import("../screens/Summary"));
+const Games = lazy(() => import("../screens/Games"));
+const Game = lazy(() => import("../screens/Game"));
 
 const TABS: { id: string; icon: IconName }[] = [
   { id: "today", icon: "hoy" }, { id: "practice", icon: "practicar" }, { id: "exam", icon: "examen" },
@@ -38,14 +41,14 @@ function Shell() {
   // First run: onboarding before anything else (old v1 users with progress skip it).
   const fresh = !state.onb && Object.keys(state.ans).length === 0;
   const focus: Record<string, ReactElement> = {
-    session: <Session kind={arg || "today"} />, mock: <Mock />, onboarding: <Onboarding />, "league-result": <LeagueResult />,
+    session: <Session kind={arg || "today"} />, mock: <Mock />, onboarding: <Onboarding />, "league-result": <LeagueResult />, game: <Game key={arg} id={arg === "grupo" ? "grupo" : "senal"} />,
   };
   if (fresh || focus[head]) {
     return <main className="focus"><Suspense fallback={<p className="loading">{s.loading}</p>}>{fresh ? <Onboarding /> : focus[head]}</Suspense></main>;
   }
   // Secondary pages live inside the shell and light up their parent tab.
   const pages: Record<string, [TabId, ReactElement]> = {
-    dictionary: ["practice", <Dictionary q={arg} />], signs: ["practice", <Signs />], shop: ["me", <Shop />], streak: ["today", <Streak />],
+    dictionary: ["practice", <Dictionary q={arg} />], signs: ["practice", <Signs />], shop: ["me", <Shop />], streak: ["today", <Streak />], summary: ["today", <Summary unit={Number(arg) || 1} />], games: ["practice", <Games />],
   };
   const tab = (pages[head]?.[0] ?? (TABS.some((t) => t.id === head) ? head : "today")) as TabId;
   const screens: Record<TabId, ReactElement> = { today: <Today />, practice: <Practice />, exam: <Exam />, league: <League />, me: <Me /> };

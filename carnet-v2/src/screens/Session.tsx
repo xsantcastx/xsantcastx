@@ -5,6 +5,7 @@ import { Aleta } from "../art/Art";
 import { buildPath } from "../engine/path";
 import { play } from "../app/sfx";
 import { SoundToggle } from "../components/SoundToggle";
+import { Learned } from "./quiz/Learned";
 import { applyAnswer, dayKey } from "../engine/game";
 import { applyFreeze, awardLesson, milestoneGems, recordActivity } from "../engine/gems";
 import { recordXp, streakState } from "../engine/streak";
@@ -59,6 +60,7 @@ export default function Session({ kind }: { kind: string }) {
   const started = useRef(false);
   const act0 = useRef(state.act?.[dayKey(new Date())] ?? 0);
   const awarded = useRef(false);
+  const firstTry = useRef(new Map<string, boolean>());
   const [gained, setGained] = useState(0);
   const day0 = useRef(game.day);
   const goal0 = useRef(streakState(state, new Date()).goalMet);
@@ -90,6 +92,7 @@ export default function Session({ kind }: { kind: string }) {
     let combo: number | null = null;
     let level: number | null = null;
     if (isFirstPass(idx, base)) {
+      firstTry.current.set(q.id, ok);
       const after = record(state, q.id, ok);
       const mastered = bank.questions.filter((x) => isMastered(after, x.id)).length;
       const r = applyAnswer(game, ok, true, mastered, new Date(), Math.random);
@@ -133,8 +136,10 @@ export default function Session({ kind }: { kind: string }) {
     const pct = base ? Math.round(((base - misses) * 100) / base) : 100;
     return (
       <LessonComplete title={misses === 0 ? z.excellent : z.done} sub={misses === 0 ? z.perfectSub : z.doneSub}
-        stats={{ xp: Math.max(0, game.xp - xp0.current), secs: secs!, pct }} gems={Math.max(0, gained - (cel?.milestone?.gems ?? 0))}>
+        stats={{ xp: Math.max(0, game.xp - xp0.current), secs: secs!, pct }} gems={Math.max(0, gained - (cel?.milestone?.gems ?? 0))}
+        summary={<Learned items={[...firstTry.current].flatMap(([id, ok]) => { const x = byId.get(id); return x ? [{ q: x, ok }] : []; })} />}>
         <button type="button" className="btn btn-p" onClick={() => go("today")}>{z.cont}</button>
+        {misses > 0 && <button type="button" className="btn btn-s" onClick={() => go("session/review")}>{z.reviewNow}</button>}
       </LessonComplete>
     );
   }

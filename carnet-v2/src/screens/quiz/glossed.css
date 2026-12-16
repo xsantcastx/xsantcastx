@@ -2,15 +2,15 @@
 .gloss { cursor: pointer; text-decoration: underline dotted currentColor; text-decoration-thickness: 1.5px; text-underline-offset: 3px; border-radius: 3px; -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) { .gloss:hover { background: rgba(10, 90, 180, .12); } }
 .gloss[aria-expanded="true"] { background: rgba(10, 90, 180, .16); }
-.gloss-card { position: fixed; z-index: 60; box-sizing: border-box; width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 14px 16px 6px; background: #FFF; color: #14171C; border: 1px solid #CBD3DE; border-radius: 14px; box-shadow: 0 8px 28px rgba(20, 23, 28, .22); font: 400 15px/22px var(--font); text-align: left; font-weight: 400; text-transform: none; letter-spacing: 0; animation: gloss-in .16s ease-out; }
+.gloss-card { position: fixed; z-index: 60; box-sizing: border-box; width: min(320px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 14px 16px 6px; background: var(--b-card, #FFF); color: var(--t-ink, #14171C); border: 1px solid var(--l-strong, #CBD3DE); border-radius: 14px; box-shadow: 0 8px 28px rgba(20, 23, 28, .22); font: 400 15px/22px var(--font); text-align: left; font-weight: 400; text-transform: none; letter-spacing: 0; animation: gloss-in .16s ease-out; }
 .gloss-card:focus-visible { outline: 3px solid #0A5AB4; }
 .gloss-card p { margin: 6px 0 0; }
 .gloss-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .gloss-term { font-size: 18px; line-height: 24px; font-weight: 700; }
-.gloss-cat { flex: none; padding: 1px 10px; border-radius: 999px; background: #E4EEFA; color: #07447F; font-size: 12px; font-weight: 700; line-height: 20px; letter-spacing: .04em; text-transform: uppercase; }
-.gloss-en { font-weight: 600; color: #3D424B; }
-.gloss-lbl { color: #5B616B; }
-.gloss-latam { padding: 8px 10px; border-radius: 10px; background: #FFF4CC; }
-.gloss-link { display: flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; font: 600 15px var(--font); color: #0A5AB4; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.gloss-cat { flex: none; padding: 1px 10px; border-radius: 999px; background: var(--b-soft, #E4EEFA); color: var(--t-link, #07447F); font-size: 12px; font-weight: 700; line-height: 20px; letter-spacing: .04em; text-transform: uppercase; }
+.gloss-en { font-weight: 600; color: var(--t-ink2, #3D424B); }
+.gloss-lbl { color: var(--t-mute, #5B616B); }
+.gloss-latam { padding: 8px 10px; border-radius: 10px; background: var(--b-warn, #FFF4CC); }
+.gloss-link { display: flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0; border: 0; background: none; font: 600 15px var(--font); color: var(--t-link, #0A5AB4); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 @keyframes gloss-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .gloss-card { animation: none; } }
