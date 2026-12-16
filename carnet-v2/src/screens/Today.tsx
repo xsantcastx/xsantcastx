@@ -1,5 +1,5 @@
 // Hoy: the winding path of lessons toward the exam, plus league and readiness.
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../app/store";
 import { Aleta, Flame, Gem, Icon, Shield, TIERS } from "../art/Art";
 import { applyFreeze, freezeApplies, gemsOf } from "../engine/gems";
@@ -11,6 +11,7 @@ import { streakState } from "../engine/streak";
 import { GoalRing } from "./streak/parts";
 import { nextTier, pendingResult, tierFor, weekEnd } from "../engine/league";
 import { useStrings } from "../i18n";
+import { Icon as LineIcon } from "../components/Icon";
 import "./Today.css";
 import "./streak/streak.css";
 
@@ -23,6 +24,9 @@ const S = {
     checkDone: "Paso {n}, simulacro de control, hecho", checkNow: "Paso {n}, simulacro de control, toca ahora", checkLocked: "Paso {n}, simulacro de control, bloqueado",
     league: "Tu liga", endsIn: "La semana acaba en {d} días", endsToday: "La semana acaba hoy", tierLink: "Liga {tier}, ver la clasificación",
     toNext: "{n} XP para {t}", topTier: "Estás en la liga más alta.", seeLeague: "Ver la liga", finish: "Simulacro de control",
+    unitOf: "Unidad {u} de {t}", prevUnit: "Unidad anterior", nextUnit: "Unidad siguiente", backToday: "Volver a hoy",
+    uDone: "Unidad terminada. Toca un paso para repasarlo.", uNow: "Estás en esta unidad.", uLater: "Próximamente. Se abre cuando termines los pasos anteriores.",
+    peek: "Paso {n}: {name}, {q} preguntas. Se abre cuando termines el paso {p}.", peekCheck: "Paso {n}: simulacro de control de 30 preguntas. Se abre cuando termines el paso {p}.",
   },
   en: {
     unit: "Unit {u} · step {n} of {t}", exam: "Exam", examIn: "{d} days to your exam", examToday: "Your exam is today", examTomorrow: "Your exam is tomorrow",
@@ -32,6 +36,9 @@ const S = {
     checkDone: "Step {n}, checkpoint mock exam, done", checkNow: "Step {n}, checkpoint mock exam, up next", checkLocked: "Step {n}, checkpoint mock exam, locked",
     league: "Your league", endsIn: "The week ends in {d} days", endsToday: "The week ends today", tierLink: "{tier} league, see the ranking",
     toNext: "{n} XP to {t}", topTier: "You are in the highest league.", seeLeague: "See the league", finish: "Checkpoint mock exam",
+    unitOf: "Unit {u} of {t}", prevUnit: "Previous unit", nextUnit: "Next unit", backToday: "Back to today",
+    uDone: "Unit finished. Tap a step to review it.", uNow: "You are in this unit.", uLater: "Coming up. It opens when you finish the steps before it.",
+    peek: "Step {n}: {name}, {q} questions. Opens when you finish step {p}.", peekCheck: "Step {n}: 30-question checkpoint mock exam. Opens when you finish step {p}.",
   },
 };
 
@@ -47,8 +54,14 @@ export default function Today() {
   const now = new Date();
   const steps = useMemo(() => buildPath(bank, state), [bank, state]);
   const cur = steps.find((x) => x.state === "current") ?? steps[steps.length - 1];
-  const at = cur ? steps.indexOf(cur) : 0;
-  const shown = steps.slice(Math.max(0, at - 2), at + 5);
+  const units = steps.length ? steps[steps.length - 1].unit : 0;
+  const [view, setView] = useState<number | null>(null);
+  const [peek, setPeek] = useState<string | null>(null);
+  const viewUnit = view ?? cur?.unit ?? 1;
+  const shown = steps.filter((x) => x.unit === viewUnit);
+  const head = shown.find((x) => x.kind === "lesson") ?? cur;
+  const unitState = shown.every((x) => x.state === "done") ? "done" : shown.some((x) => x.state === "current") ? "now" : "later";
+  const goUnit = (u: number) => { setPeek(null); setView(u === cur?.unit ? null : u); };
   const tierIdx = tierFor(game.xp);
   const tier = TIERS[tierIdx];
   const nx = nextTier(game.xp);
@@ -66,7 +79,11 @@ export default function Today() {
 
   const topicName = (x: Step) => (x.kind === "lesson" ? bank.topics[x.topic] ?? x.topic : s.finish);
   const open = (x: Step) => {
-    if (x.state === "locked") return;
+    if (x.state === "locked") {
+      const p = cur ? cur.n : x.n - 1;
+      setPeek(x.kind === "checkpoint" ? fill(s.peekCheck, { n: x.n, p }) : fill(s.peek, { n: x.n, name: topicName(x), q: x.ids.length, p }));
+      return;
+    }
     go(x.kind === "checkpoint" ? "mock" : "session/step/" + x.n);
   };
   const label = (x: Step) => {
@@ -89,20 +106,30 @@ export default function Today() {
       </a>
       {sk.atRisk && <a href="#/streak" className="sk-risk" role="status">{fill(s.risk, { n: sk.days })}</a>}
 
-      {cur && (
-        <section className="today-banner" aria-label={fill(s.unit, { u: cur.unit, n: cur.n, t: steps.length })}>
-          <div>
-            <span className="today-banner__eyebrow">{fill(s.unit, { u: cur.unit, n: cur.n, t: steps.length })}</span>
-            <h1>{topicName(cur)}</h1>
+      {cur && head && (
+        <section className={`today-banner today-banner--${unitState}`} aria-label={view === null ? fill(s.unit, { u: cur.unit, n: cur.n, t: steps.length }) : fill(s.unitOf, { u: viewUnit, t: units })}>
+          <button type="button" className="today-unitnav" aria-label={s.prevUnit} disabled={viewUnit <= 1} onClick={() => goUnit(viewUnit - 1)}><LineIcon name="chevL" /></button>
+          <div className="today-banner__main">
+            <span className="today-banner__eyebrow">{view === null ? fill(s.unit, { u: cur.unit, n: cur.n, t: steps.length }) : fill(s.unitOf, { u: viewUnit, t: units })}</span>
+            <h1>{topicName(view === null ? cur : head)}</h1>
           </div>
           {exam && (
             <span className="small today-banner__exam">{s.exam}<br /><b>{exam.toLocaleDateString(lang, { day: "numeric", month: "short" })}</b></span>
           )}
+          <button type="button" className="today-unitnav" aria-label={s.nextUnit} disabled={viewUnit >= units} onClick={() => goUnit(viewUnit + 1)}><LineIcon name="chevR" /></button>
         </section>
       )}
       {left !== null && left >= 0 && (
         <p className="small muted today-days">{left === 0 ? s.examToday : left === 1 ? s.examTomorrow : fill(s.examIn, { d: left })}</p>
       )}
+
+      {view !== null && (
+        <div className="today-unitnote" role="status">
+          <span className="small">{unitState === "done" ? s.uDone : unitState === "now" ? s.uNow : s.uLater}</span>
+          <button type="button" className="btn btn-s" onClick={() => goUnit(cur!.unit)}>{s.backToday}</button>
+        </div>
+      )}
+      {peek && <p className="today-peek small" role="status">{peek}</p>}
 
       <div className="cols">
         <div className="today-path">
