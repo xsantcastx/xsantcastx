@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/store";
 import { Aleta } from "../art/Art";
 import { buildPath } from "../engine/path";
+import { play } from "../app/sfx";
+import { SoundToggle } from "../components/SoundToggle";
 import { applyAnswer, dayKey } from "../engine/game";
 import { applyFreeze, awardLesson, milestoneGems, recordActivity } from "../engine/gems";
 import { recordXp, streakState } from "../engine/streak";
@@ -99,6 +101,7 @@ export default function Session({ kind }: { kind: string }) {
     }
     setQueue(afterAnswer(queue, base, idx, ok));
     setVerdict({ ok, combo, level });
+    play(!ok ? "wrong" : level ? "level" : combo ? "combo" : "correct");
   };
   const next = () => {
     if (!verdict) return;
@@ -146,9 +149,10 @@ export default function Session({ kind }: { kind: string }) {
           <span className="small muted">{label}</span>
           <div role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="ss-bar"><div style={{ width: `${pct}%` }} /></div>
         </div>
+        <SoundToggle />
       </header>
       <div className="ss-cols">
-        <QuestionView key={q!.id + idx} q={q!} picked={picked} revealed={!!verdict} onPick={(i) => !verdict && setPicked(i)} />
+        <QuestionView key={q!.id + idx} q={q!} picked={picked} revealed={!!verdict} onPick={(i) => { if (verdict) return; play("pick"); setPicked(i); }} />
         <div className="ss-foot">
           {verdict
             ? <Feedback q={q!} ok={verdict.ok} retry={isFirstPass(idx, base)} combo={verdict.combo} level={verdict.level} onContinue={next} />

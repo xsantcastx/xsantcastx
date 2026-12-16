@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { play } from "../app/sfx";
 import { useApp } from "../app/store";
 import { ICONS, MASCOTS, leagueShield, type IconName, type MascotName } from "./art";
 import { GEM_SVG, THEMES, overlayFor } from "./outfits";
@@ -58,7 +59,7 @@ export function Mascot({ name = "aleta", size = 120, wear, mood = "idle", beat =
   if (!tappable) return svg;
   return (
     <button type="button" className="mascot-btn" aria-label="Aleta"
-      onClick={() => { setTap((n) => n + 1); }} onAnimationEnd={(e) => { if (e.animationName === "al-wiggle") setTap(0); }}>{svg}</button>
+      onClick={() => { setTap((n) => n + 1); play("tap"); }} onAnimationEnd={(e) => { if (e.animationName === "al-wiggle") setTap(0); }}>{svg}</button>
   );
 }
 

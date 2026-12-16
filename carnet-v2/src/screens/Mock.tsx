@@ -1,5 +1,6 @@
 // Mock exam: 30 questions, 30 minutes, no feedback until handed in; then the result.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { play } from "../app/sfx";
 import { useApp } from "../app/store";
 import { Aleta, Icon } from "../art/Art";
 import { applyAnswer, applyMock, dayKey } from "../engine/game";
@@ -157,6 +158,7 @@ function MockResult({ r, topics, s, go }: { r: Result; topics: Record<string, st
   const z = useStrings(QZ);
   const e = r.wrong.length;
   const pass = e <= PASS_MAX_MISTAKES;
+  useEffect(() => { play(pass ? "complete" : "fail"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const rd = readiness(r.sims);
   const pct = Math.round(((r.total - e) * 100) / r.total);
   const C = 2 * Math.PI * 44;

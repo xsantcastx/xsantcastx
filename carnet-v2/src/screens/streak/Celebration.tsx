@@ -1,5 +1,7 @@
 // Full-screen step after a lesson or mock: the streak grew today, a milestone was hit, or the daily goal was met.
+import { useEffect } from "react";
 import { useApp } from "../../app/store";
+import { play } from "../../app/sfx";
 import { Aleta, Flame, Gem } from "../../art/Art";
 import { streakState, weekRow } from "../../engine/streak";
 import { useStrings } from "../../i18n";
@@ -30,6 +32,7 @@ export function StreakCelebration({ c, onContinue }: { c: Celeb; onContinue: () 
   const { state, lang } = useApp();
   const s = useStrings(S);
   const st = streakState(state, new Date());
+  useEffect(() => { play("streak"); }, []);
   const title = c.extended || c.milestone ? (st.days <= 1 ? s.title1 : fill(s.title, { n: st.days })) : s.goalTitle;
   return (
     <div className="sk-cel" onClick={onContinue}>
