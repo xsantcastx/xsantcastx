@@ -69,3 +69,15 @@
 @media (max-width: 420px) { .today-stats { gap: 4px; } .today-stat { font-size: 15px; gap: 4px; } }
 .today-stat { text-decoration: none; font-size: 17px; }
 .today-stat--league { color: #5B616B; }
+
+/* Unit navigator: browse earlier units to replay, later units to peek. */
+.today-banner__main { flex: 1; min-width: 0; }
+.today-unitnav { all: unset; box-sizing: border-box; flex: none; width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: #FFF; background: rgba(255,255,255,.14); cursor: pointer; }
+.today-unitnav:hover { background: rgba(255,255,255,.24); }
+.today-unitnav:focus-visible { outline: 3px solid #FFC400; outline-offset: 2px; }
+.today-unitnav:disabled { opacity: .35; cursor: default; }
+.today-banner--done { background: #17773A; box-shadow: 0 4px 0 #0F5A2A; }
+.today-banner--later { background: #5B6472; box-shadow: 0 4px 0 #444B56; }
+.today-unitnote { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.today-peek { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: #FFF; border: 2px solid #E3E2DC; }
+.today-path { min-height: 330px; }
