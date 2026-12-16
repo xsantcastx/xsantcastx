@@ -1,6 +1,6 @@
 // Teórico DGT service worker (v2). Network first so phones always get the latest version,
 // with the saved copy as the offline fallback. Bump VERSION to drop old caches (v1 used dgt-v1..v10).
-const VERSION = "dgt-v14";
+const VERSION = "dgt-v15";
 const FILES = ["/carnet", "/carnet/en", "/carnet/manifest.webmanifest",
   "/carnet/icons/icon-192.png", "/carnet/icons/icon-512.png", "/carnet/icons/maskable-512.png", "/carnet/icons/apple-touch-icon.png"];
 self.addEventListener("install", e => {

@@ -3,10 +3,10 @@
 .ss-exit { padding: 0; }
 .ss-prog { flex: 1; display: flex; flex-direction: column; gap: 6px; }
 .ss-prog > span { text-align: right; }
-.ss-bar { height: 8px; border-radius: 999px; background: #E9E8E2; overflow: hidden; }
+.ss-bar { height: 8px; border-radius: 999px; background: var(--b-fill, #E9E8E2); overflow: hidden; }
 .ss-bar > div { height: 100%; border-radius: 999px; background: #0A5AB4; transition: width .18s ease-out; }
 .ss-cols { flex: 1; display: flex; flex-direction: column; gap: 16px; }
-.ss-foot { margin-top: auto; position: sticky; bottom: 0; margin-bottom: -28px; padding: 10px 0 calc(28px + env(safe-area-inset-bottom)); background: #F6F6F3; }
+.ss-foot { margin-top: auto; position: sticky; bottom: 0; margin-bottom: -28px; padding: 10px 0 calc(28px + env(safe-area-inset-bottom)); background: var(--b-page, #F6F6F3); }
 .ss-foot > .qz-fb { margin-top: -10px; }
 @media (min-width: 900px) {
   .ss { min-height: calc(100dvh - 80px); }
@@ -21,10 +21,10 @@
 .qz-opt-wrong { animation: rw-shake .28s ease-in-out; }
 .qz-fb-ok .qz-go { animation: rw-pop .32s .08s ease-out; }
 .qz-combo { animation: rw-slide .3s ease-out; }
-.rw-gain { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 190px; padding: 0 18px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong); font-size: 20px; }
+.rw-gain { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 190px; padding: 0 18px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 20px; }
 @media (prefers-reduced-motion: reduce) {
   .qz-opt-right, .qz-opt-wrong, .qz-fb-ok .qz-go, .qz-combo { animation: none; }
   .ss-bar > div { transition: none; }
 }
-.snd-toggle { min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: #0A5AB4; }
-.snd-toggle[aria-pressed="false"] { color: #6B6A64; }
+.snd-toggle { min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--t-link, #0A5AB4); }
+.snd-toggle[aria-pressed="false"] { color: var(--t-mute, #6B6A64); }

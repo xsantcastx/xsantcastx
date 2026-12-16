@@ -69,7 +69,7 @@ export function useAccent() {
   const id = state.gm?.theme ?? "azul";
   useEffect(() => {
     const t = THEMES[id] ?? THEMES.azul, st = document.documentElement.style;
-    st.setProperty("--accent", t.accent); st.setProperty("--accent-strong", t.strong); st.setProperty("--accent-soft", t.soft);
+    st.setProperty("--accent", t.accent); st.setProperty("--accent-strong", t.strong); st.setProperty("--accent-soft-l", t.soft);
   }, [id]);
 }
 

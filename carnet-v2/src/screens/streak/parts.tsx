@@ -42,7 +42,7 @@ export function GoalRing({ xp, goal, size = 64, label }: { xp: number; goal: num
   const r = 26, c = 2 * Math.PI * r, k = Math.min(1, xp / goal);
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" role={label ? "img" : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true} className="art">
-      <circle cx="32" cy="32" r={r} fill="none" stroke="#E9E8E2" strokeWidth="8" />
+      <circle cx="32" cy="32" r={r} fill="none" style={{ stroke: "var(--b-fill, #E9E8E2)" }} strokeWidth="8" />
       <circle cx="32" cy="32" r={r} fill="none" stroke={k >= 1 ? "#17773A" : "#F26B1D"} strokeWidth="8" strokeLinecap="round"
         strokeDasharray={c} strokeDashoffset={c * (1 - k)} transform="rotate(-90 32 32)" className="sk-ring" />
       {k >= 1 && <path d="M21 33l8 8 14-16" fill="none" stroke="#17773A" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />}

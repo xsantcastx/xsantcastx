@@ -86,7 +86,7 @@ export default function Shop(_: { q?: string }) {
   // The preview always shows the current selection: saved look plus the item being tried.
   const shown = trying && trying.slot !== "theme" ? { ...wear, [trying.slot]: trying.id } : wear;
   const prevTheme = THEMES[trying?.slot === "theme" ? trying.id.slice(3) : themeId] ?? THEMES.azul;
-  const prevStyle = { "--accent": prevTheme.accent, "--accent-strong": prevTheme.strong, "--accent-soft": prevTheme.soft } as CSSProperties;
+  const prevStyle = { "--accent": prevTheme.accent, "--accent-strong": prevTheme.strong, "--accent-soft-l": prevTheme.soft } as CSSProperties;
 
   const isOn = (i: Item) => (i.slot === "theme" ? themeId === i.id.slice(3) : wear[i.slot] === i.id);
   const choose = (i: Item) => {

@@ -12,10 +12,10 @@
 .sg-card { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); width: 100%; height: 100%; padding: var(--s-3); border: 1.5px solid var(--c-line); border-radius: var(--r-card); background: var(--c-surface-raised); color: var(--c-ink); font: inherit; text-align: center; cursor: pointer; }
 .sg-card[data-static] { cursor: default; }
 .sg-card[aria-expanded="true"] { border-color: var(--c-brand); }
-.sg-art { display: grid; place-items: center; width: 120px; height: 120px; background: #fff; border-radius: var(--r-control); }
+.sg-art { display: grid; place-items: center; width: 120px; height: 120px; background: var(--b-card, #fff); border-radius: var(--r-control); }
 .sg-code { font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: 700; color: var(--c-brand-text); letter-spacing: .04em; }
 .sg-name { font-size: 15px; line-height: 20px; font-weight: 650; }
 .sg-meaning { font-size: var(--fs-small); line-height: var(--lh-small); color: var(--c-ink-muted); }
-.sg-truco { width: 100%; padding: var(--s-2) var(--s-3); border-radius: var(--r-control); background: var(--c-accent-soft); color: #16181d; font-size: var(--fs-small); line-height: var(--lh-small); text-align: left; }
+.sg-truco { width: 100%; padding: var(--s-2) var(--s-3); border-radius: var(--r-control); background: var(--c-accent-soft); color: var(--t-ink, #16181d); font-size: var(--fs-small); line-height: var(--lh-small); text-align: left; }
 @media (hover: hover) { .sg-card:not([data-static]):hover { border-color: var(--c-brand); } }
 .sg button:focus-visible, .sg input:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }

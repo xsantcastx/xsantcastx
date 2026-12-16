@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { play, setSfx, useSfxSettings } from "../app/sfx";
+import { setTheme, useTheme } from "../app/theme";
 import { useApp } from "../app/store";
 import { useStrings } from "../i18n";
 import { Aleta, Flame, Gem, Icon, Shield, TIERS } from "../art/Art";
@@ -21,7 +22,7 @@ const S = {
     onFire: "Racha en llamas", shop: "Tienda", shopSub: "Gemas para vestir a Aleta y más", gems: "{n} gemas", alias: "Aleta y tú",
     cal: "Tu actividad", calLess: "Menos", calMore: "Más", calSum: "En las últimas 12 semanas practicaste {d} días y respondiste {n} preguntas.", calDay: "{n} respuestas el {d}",
     weak: "Temas a reforzar", weakNone: "Responde preguntas y aquí verás tus temas más flojos.",
-    settings: "Ajustes", sound: "Sonido", soundOn: "Activado", soundOff: "Silencio", volume: "Volumen", lang: "Idioma", exam: "Fecha del examen", noExam: "Sin fecha", clear: "Quitar fecha", backup: "Copia de seguridad",
+    settings: "Ajustes", theme: "Tema", tAuto: "Automático", tLight: "Claro", tDark: "Oscuro", sound: "Sonido", soundOn: "Activado", soundOff: "Silencio", volume: "Volumen", lang: "Idioma", exam: "Fecha del examen", noExam: "Sin fecha", clear: "Quitar fecha", backup: "Copia de seguridad",
     save: "Guardar copia", load: "Cargar copia", badFile: "Ese archivo no es una copia válida.", loaded: "Copia cargada.",
     del: "Borrar mi progreso", sure: "Se borrarán tus respuestas, simulacros, insignias y liga. No se puede deshacer.", yes: "Sí, borrar todo", no: "Cancelar",
     legal: "Preguntas originales para practicar. No es una app oficial de la DGT. Comprueba siempre la normativa en dgt.es.",
@@ -36,7 +37,7 @@ const S = {
     onFire: "Streak on fire", shop: "Shop", shopSub: "Gems to dress Aleta and more", gems: "{n} gems", alias: "Aleta and you",
     cal: "Your activity", calLess: "Less", calMore: "More", calSum: "In the last 12 weeks you practised {d} days and answered {n} questions.", calDay: "{n} answers on {d}",
     weak: "Topics to work on", weakNone: "Answer some questions and your weakest topics show up here.",
-    settings: "Settings", sound: "Sound", soundOn: "On", soundOff: "Muted", volume: "Volume", lang: "Language", exam: "Exam date", noExam: "No date", clear: "Clear date", backup: "Backup",
+    settings: "Settings", theme: "Theme", tAuto: "Automatic", tLight: "Light", tDark: "Dark", sound: "Sound", soundOn: "On", soundOff: "Muted", volume: "Volume", lang: "Language", exam: "Exam date", noExam: "No date", clear: "Clear date", backup: "Backup",
     save: "Save backup", load: "Load backup", badFile: "That file is not a valid backup.", loaded: "Backup loaded.",
     del: "Delete my progress", sure: "This erases your answers, mock exams, badges and league. It cannot be undone.", yes: "Yes, delete everything", no: "Cancel",
     legal: "Original practice questions. This is not an official DGT app. Always check the rules at dgt.es.",
@@ -49,6 +50,7 @@ const fill = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w
 export default function Me() {
   const { state, game, lang, bank, update, setLang, go } = useApp();
   const snd = useSfxSettings();
+  const theme = useTheme();
   const s = useStrings(S);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -155,7 +157,7 @@ export default function Me() {
           <a href="#/league" className="card me-leaguelink">
             <span className="l"><Shield tier={tierIdx} size={36} />
               <span><b style={{ display: "block" }}>{fill(s.league, { t: TIERS[tierIdx][lang] })}</b><span className="small muted">{nx ? fill(s.tierNext, { n: nx.need, t: TIERS[nx.tier][lang] }) : s.topTier}</span></span></span>
-            <span style={{ fontWeight: 600, color: "#0A5AB4" }}>{s.see}</span>
+            <span style={{ fontWeight: 600, color: "var(--t-link, #0A5AB4)" }}>{s.see}</span>
           </a>
           <section className="card me-stack" aria-labelledby="me-badges">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
@@ -176,6 +178,12 @@ export default function Me() {
                 <span className="me-seg">
                   <button type="button" aria-pressed={lang === "es"} onClick={() => setLang("es")}>Español</button>
                   <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
+                </span></li>
+              <li><b>{s.theme}</b>
+                <span className="me-seg">
+                  {(["auto", "light", "dark"] as const).map((t) => (
+                    <button key={t} type="button" aria-pressed={theme === t} onClick={() => setTheme(t)}>{t === "auto" ? s.tAuto : t === "light" ? s.tLight : s.tDark}</button>
+                  ))}
                 </span></li>
               <li><b>{s.sound}</b>
                 <span className="me-seg">

@@ -40,6 +40,7 @@ export interface State {
   /** v2: days bridged by a streak freeze, "YYYY-M-D" (shown in the streak calendar). */ fz?: string[];
   /** v2: league. tier = last tier (0 Hierro .. 6 Diamante) the learner has seen celebrated; week = ISO week of that. */
   lg?: { tier: number; week: string };
+  /** v2: mini-game best scores by game id. */ mg?: Record<string, number>;
 }
 
 export interface Question {

@@ -47,8 +47,8 @@ export function GemGain({ n }: { n: number }) {
 export const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, "0")}`;
 
 /** End of a lesson: Aleta, a title and the stats. children = the action button(s). */
-export function LessonComplete({ title, sub, stats, gems, children }: {
-  title: string; sub: string; stats: { xp: number; secs: number; pct: number }; gems?: number; children: ReactNode;
+export function LessonComplete({ title, sub, stats, gems, summary, children }: {
+  title: string; sub: string; stats: { xp: number; secs: number; pct: number }; gems?: number; summary?: ReactNode; children: ReactNode;
 }) {
   const s = useStrings(QZ);
   useEffect(() => { play("complete"); }, []);
@@ -63,6 +63,7 @@ export function LessonComplete({ title, sub, stats, gems, children }: {
         { label: s.acc.toUpperCase(), value: `${stats.pct} %`, icon: "target", tone: "acc" },
       ]} />
       {!!gems && <GemGain n={gems} />}
+      {summary}
       <div className="qz-done-go">{children}</div>
     </div>
   );
