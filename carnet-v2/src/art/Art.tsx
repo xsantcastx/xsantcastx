@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../app/store";
 import { ICONS, MASCOTS, leagueShield, type IconName, type MascotName } from "./art";
 import { GEM_SVG, THEMES, overlayFor } from "./outfits";
@@ -29,12 +29,36 @@ export function Shield({ tier, size = 28, label }: { tier: number; size?: number
   );
 }
 
-/** Aleta the shark (default), or the other concepts. Decorative. `wear` = slot -> item id (Aleta only). */
-export function Mascot({ name = "aleta", size = 120, wear }: { name?: MascotName; size?: number; wear?: Record<string, string> }) {
-  const html = MASCOTS[name] + (name === "aleta" ? overlayFor(wear) : "");
+export type Mood = "idle" | "happy" | "sad" | "cheer";
+const MOOD_MS: Record<Mood, number> = { idle: 0, happy: 700, sad: 0, cheer: 1300 };
+
+/**
+ * Aleta the shark (default), or the other concepts. `wear` = slot -> item id (Aleta only).
+ * Aleta floats, blinks and swishes her tail; `mood` plays a reaction (happy hop, cheer, sad droop),
+ * replayed whenever `beat` changes; tapping her makes her wiggle. All motion stays inside the
+ * drawing's own box (extra headroom in the viewBox), so it never covers nearby text.
+ */
+export function Mascot({ name = "aleta", size = 120, wear, mood = "idle", beat = 0, tappable = false }: {
+  name?: MascotName; size?: number; wear?: Record<string, string>; mood?: Mood; beat?: number; tappable?: boolean;
+}) {
+  const [shown, setShown] = useState<Mood>(mood);
+  const [tap, setTap] = useState(0);
+  useEffect(() => {
+    setShown(mood);
+    const ms = MOOD_MS[mood];
+    if (!ms) return;
+    const t = setTimeout(() => setShown("idle"), ms);
+    return () => clearTimeout(t);
+  }, [mood, beat]);
+  const html = name === "aleta" ? MASCOTS.aleta + overlayFor(wear) + "</g>" : MASCOTS[name];
+  const svg = (
+    <svg key={`${shown}-${beat}-${tap}`} width={size} height={Math.round((size * 186) / 160)} viewBox="0 -16 160 186"
+      className={`art mascot mascot--${shown}${tap ? " mascot--tap" : ""}`} aria-hidden dangerouslySetInnerHTML={{ __html: html }} />
+  );
+  if (!tappable) return svg;
   return (
-    <svg width={size} height={Math.round((size * 170) / 160)} viewBox="0 0 160 170" className="art" aria-hidden
-      dangerouslySetInnerHTML={{ __html: html }} />
+    <button type="button" className="mascot-btn" aria-label="Aleta"
+      onClick={() => { setTap((n) => n + 1); }} onAnimationEnd={(e) => { if (e.animationName === "al-wiggle") setTap(0); }}>{svg}</button>
   );
 }
 
@@ -49,10 +73,10 @@ export function useAccent() {
 }
 
 /** Aleta wearing what the player chose; also applies the theme. */
-export function Aleta({ size = 120 }: { size?: number }) {
+export function Aleta({ size = 120, mood, beat }: { size?: number; mood?: Mood; beat?: number }) {
   const { state } = useApp();
   useAccent();
-  return <Mascot size={size} wear={state.gm?.wear} />;
+  return <Mascot size={size} wear={state.gm?.wear} mood={mood} beat={beat} tappable />;
 }
 
 /** Our gem: a faceted hexagon in sign blue and teal. */

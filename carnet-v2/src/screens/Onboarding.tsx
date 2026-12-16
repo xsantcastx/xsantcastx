@@ -1,7 +1,7 @@
 // First run: language, exam date, how it works. Three short steps.
 import { useState } from "react";
 import { useApp } from "../app/store";
-import { Icon, Mascot } from "../art/Art";
+import { Aleta, Icon } from "../art/Art";
 import { isMastered } from "../engine/srs";
 import { useStrings } from "../i18n";
 import "./Onboarding.css";
@@ -88,7 +88,7 @@ export default function Onboarding() {
 
         {step === 1 && (
           <section className="onb__body">
-            <Mascot size={140} />
+            <Aleta size={140} mood="happy" />
             <h1 className="h1">{s.welcome}</h1>
             <p className="muted">{s.welcomeSub}</p>
             <div role="radiogroup" aria-label={s.lang} className="onb__choices">

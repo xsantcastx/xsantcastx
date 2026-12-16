@@ -153,7 +153,7 @@ function MockResult({ r, topics, s, go }: { r: Result; topics: Record<string, st
   return (
     <div className="mk-res">
       <section className="mk-res-top">
-        <Aleta size={96} />
+        <Aleta size={96} mood={pass ? "cheer" : "sad"} />
         <div className="mk-res-t">
           <span className={`mk-tag ${pass ? "mk-pass" : "mk-fail"}`}>{pass ? s.apto : s.nopt}</span>
           <h1 className="h1">{s.failsOf.replace("{e}", String(e)).replace("{total}", String(r.total)).replace("{v}", pass ? s.passed : s.failed)}</h1>

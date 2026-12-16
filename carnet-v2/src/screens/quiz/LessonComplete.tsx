@@ -52,7 +52,7 @@ export function LessonComplete({ title, sub, stats, gems, children }: {
   const s = useStrings(QZ);
   return (
     <div className="qz-done">
-      <Aleta size={150} />
+      <Aleta size={150} mood={stats.pct === 100 ? "cheer" : "happy"} />
       <h1 className="qz-done-title">{title}</h1>
       <p className="muted">{sub}</p>
       <StatCards items={[
