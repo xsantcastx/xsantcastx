@@ -16,7 +16,7 @@
 .today-steps li { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .today-bubble { padding: 8px 16px; border-radius: 10px; background: #FFF; border: 2px solid #E3E2DC; font-weight: 800; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: #0A5AB4; }
 .today-halo { display: block; padding: 8px; border-radius: 999px; box-shadow: 0 0 0 6px #CFE0F5; }
-.today-aleta { position: absolute; right: 0; top: 150px; pointer-events: none; }
+.today-aleta { position: absolute; right: 0; top: 150px; z-index: 2; }
 
 /* A node: a round 3D button (a rotated square for checkpoints). */
 .node { all: unset; position: relative; box-sizing: border-box; width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .08s; }

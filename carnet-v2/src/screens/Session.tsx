@@ -46,7 +46,7 @@ export default function Session({ kind }: { kind: string }) {
   const [queue, setQueue] = useState(plan.ids);
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
-  const [verdict, setVerdict] = useState<{ ok: boolean; combo: number | null } | null>(null);
+  const [verdict, setVerdict] = useState<{ ok: boolean; combo: number | null; level: number | null } | null>(null);
   const [misses, setMisses] = useState(0);
   const [secs, setSecs] = useState<number | null>(null);
   const t0 = useRef(Date.now());
@@ -78,16 +78,19 @@ export default function Session({ kind }: { kind: string }) {
     if (!q || picked === null || verdict) return;
     const ok = picked === q.answer;
     let combo: number | null = null;
+    let level: number | null = null;
     if (isFirstPass(idx, base)) {
       const after = record(state, q.id, ok);
       const mastered = bank.questions.filter((x) => isMastered(after, x.id)).length;
       const r = applyAnswer(game, ok, true, mastered, new Date(), Math.random);
       combo = r.events.find((e) => e.type === "combo")?.n ?? null;
+      const lv = r.events.find((e) => e.type === "level");
+      level = lv && lv.type === "level" ? lv.level : null;
       update((st) => recordActivity({ ...record(st, q.id, ok), g: r.game }, new Date(), 1));
       if (!ok) setMisses((m) => m + 1);
     }
     setQueue(afterAnswer(queue, base, idx, ok));
-    setVerdict({ ok, combo });
+    setVerdict({ ok, combo, level });
   };
   const next = () => {
     if (!verdict) return;
@@ -131,7 +134,7 @@ export default function Session({ kind }: { kind: string }) {
         <QuestionView key={q!.id + idx} q={q!} picked={picked} revealed={!!verdict} onPick={(i) => !verdict && setPicked(i)} />
         <div className="ss-foot">
           {verdict
-            ? <Feedback q={q!} ok={verdict.ok} retry={isFirstPass(idx, base)} combo={verdict.combo} onContinue={next} />
+            ? <Feedback q={q!} ok={verdict.ok} retry={isFirstPass(idx, base)} combo={verdict.combo} level={verdict.level} onContinue={next} />
             : <button type="button" className="btn btn-p" disabled={picked === null} onClick={check}>{z.check}</button>}
         </div>
       </div>

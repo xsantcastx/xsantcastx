@@ -1,6 +1,6 @@
 import { useApp } from "../app/store";
 import { useStrings } from "../i18n";
-import { Mascot, Shield, TIERS } from "../art/Art";
+import { Aleta, Shield, TIERS } from "../art/Art";
 import { GROUP_SIZE } from "../engine/league";
 import "./LeagueResult.css";
 
@@ -36,7 +36,7 @@ export default function LeagueResult() {
   return (
     <div className="lr">
       <span className="eyebrow">{s.eyebrow}</span>
-      <div className="lr-mascot"><Mascot size={110} /></div>
+      <div className="lr-mascot"><Aleta size={110} mood={dir === "up" ? "cheer" : dir === "down" ? "sad" : "happy"} /></div>
       <div className="lr-tiers">
         {dir !== "stay" && (<><span className="lr-old"><Shield tier={last.from} size={22} />{ot[lang]}</span><span className="lr-line" aria-hidden="true" /></>)}
         <span className="lr-new" style={{ background: nt.c }}><Shield tier={last.to} size={30} />{nt[lang]}</span>

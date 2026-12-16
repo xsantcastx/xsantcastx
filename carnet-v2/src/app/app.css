@@ -63,3 +63,32 @@ h1, h2, h3, p { margin: 0; }
 @keyframes rw-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 .flame { animation: rw-glow 2.4s ease-in-out infinite; }
 .gem-n { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+
+/* Aleta, alive. Parts move inside her own SVG box, so nothing ever slides over text. */
+.mascot-btn { all: unset; display: inline-flex; cursor: pointer; border-radius: 16px; -webkit-tap-highlight-color: transparent; }
+.mascot-btn:focus-visible { outline: 3px solid #0A5AB4; outline-offset: 2px; }
+.mascot * { transform-box: fill-box; }
+.mascot .al-body { transform-origin: 50% 100%; animation: al-float 3.2s ease-in-out infinite; }
+.mascot .al-tail { transform-origin: 0% 60%; animation: al-swish 1.8s ease-in-out infinite; }
+.mascot .al-finL { transform-origin: 100% 0%; animation: al-paddle 2.6s ease-in-out infinite; }
+.mascot .al-finR { transform-origin: 0% 0%; animation: al-paddle 2.6s ease-in-out infinite reverse; }
+.mascot .al-eyes { transform-origin: 50% 50%; animation: al-blink 5s infinite; }
+.mascot .al-mouth { transform-origin: 50% 0%; }
+.mascot--happy .al-body { animation: al-hop .65s cubic-bezier(.3, .7, .4, 1); }
+.mascot--happy .al-mouth { animation: al-grin .65s ease-out; }
+.mascot--cheer .al-body { animation: al-cheer 1.25s ease-in-out; }
+.mascot--cheer .al-finL, .mascot--cheer .al-finR { animation-duration: .35s; }
+.mascot--cheer .al-mouth { animation: al-grin 1.25s ease-out; }
+.mascot--sad .al-body { animation: al-droop .5s ease-out forwards; }
+.mascot--sad .al-eyes { animation: none; transform: scaleY(.75); }
+.mascot--sad .al-tail { animation-duration: 3.6s; }
+.mascot--tap { animation: al-wiggle .55s ease-in-out; transform-origin: 50% 90%; }
+@keyframes al-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes al-swish { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-12deg); } }
+@keyframes al-paddle { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(10deg); } }
+@keyframes al-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+@keyframes al-hop { 0% { transform: translateY(0) scale(1, 1); } 20% { transform: translateY(0) scale(1.06, .92); } 55% { transform: translateY(-14px) scale(.96, 1.05); } 85% { transform: translateY(0) scale(1.04, .96); } 100% { transform: translateY(0) scale(1, 1); } }
+@keyframes al-cheer { 0%, 100% { transform: translateY(0) rotate(0); } 20% { transform: translateY(-14px) rotate(-7deg); } 40% { transform: translateY(0) rotate(0); } 60% { transform: translateY(-14px) rotate(7deg); } 80% { transform: translateY(0) rotate(0); } }
+@keyframes al-droop { to { transform: translateY(4px) rotate(-5deg); } }
+@keyframes al-grin { 0%, 100% { transform: scaleY(1); } 40% { transform: scaleY(1.35); } }
+@keyframes al-wiggle { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-9deg); } 45% { transform: rotate(8deg); } 70% { transform: rotate(-5deg); } 85% { transform: rotate(3deg); } }
