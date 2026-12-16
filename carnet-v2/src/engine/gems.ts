@@ -4,7 +4,7 @@ import { dayKey } from "./game";
 import type { GameState, State } from "./types";
 
 export const GEMS = { lesson: 5, perfect: 5, daily: 3, mock: 15, promotion: 20 } as const;
-export const MILESTONES: [number, number][] = [[3, 10], [7, 20], [14, 30], [30, 50], [60, 75], [100, 100]];
+export const MILESTONES: [number, number][] = [[3, 10], [7, 20], [14, 30], [30, 50], [50, 60], [100, 100], [150, 100], [200, 120], [365, 200], [500, 200], [730, 300], [1000, 500]];
 export const FREEZE_PRICE = 40;
 export const FREEZE_MAX = 2;
 
@@ -99,8 +99,9 @@ export function freezeApplies(s: State, now: Date): boolean {
 /** Consumes a freeze to bridge one missed day: the last practice day becomes yesterday. */
 export function applyFreeze(s: State, now: Date): State {
   if (!s.g || !freezeApplies(s, now)) return s;
-  const g: GameState = { ...s.g, day: dayKey(new Date(now.getTime() - 864e5)) };
-  return { ...s, g, gm: { ...wallet(s), freeze: freezesOf(s) - 1 } };
+  const missed = dayKey(new Date(now.getTime() - 864e5));
+  const g: GameState = { ...s.g, day: missed };
+  return { ...s, g, fz: [...(s.fz ?? []), missed], gm: { ...wallet(s), freeze: freezesOf(s) - 1 } };
 }
 
 /** Logs n answers on today's date for the activity calendar. */

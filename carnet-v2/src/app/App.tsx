@@ -18,6 +18,7 @@ const LeagueResult = lazy(() => import("../screens/LeagueResult"));
 const Dictionary = lazy(() => import("../screens/Dictionary"));
 const Signs = lazy(() => import("../screens/Signs"));
 const Shop = lazy(() => import("../screens/Shop"));
+const Streak = lazy(() => import("../screens/Streak"));
 
 const TABS: { id: string; icon: IconName }[] = [
   { id: "today", icon: "hoy" }, { id: "practice", icon: "practicar" }, { id: "exam", icon: "examen" },
@@ -44,7 +45,7 @@ function Shell() {
   }
   // Secondary pages live inside the shell and light up their parent tab.
   const pages: Record<string, [TabId, ReactElement]> = {
-    dictionary: ["practice", <Dictionary q={arg} />], signs: ["practice", <Signs />], shop: ["me", <Shop />],
+    dictionary: ["practice", <Dictionary q={arg} />], signs: ["practice", <Signs />], shop: ["me", <Shop />], streak: ["today", <Streak />],
   };
   const tab = (pages[head]?.[0] ?? (TABS.some((t) => t.id === head) ? head : "today")) as TabId;
   const screens: Record<TabId, ReactElement> = { today: <Today />, practice: <Practice />, exam: <Exam />, league: <League />, me: <Me /> };

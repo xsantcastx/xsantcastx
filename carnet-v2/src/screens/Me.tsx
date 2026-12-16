@@ -4,6 +4,7 @@ import { useStrings } from "../i18n";
 import { Aleta, Flame, Gem, Icon, Shield, TIERS } from "../art/Art";
 import { BADGE_IDS, dayStreak, levelFor, type BadgeId } from "../engine/game";
 import { activityGrid, gemsOf } from "../engine/gems";
+import { streakState } from "../engine/streak";
 import { GROUP_SIZE, standing } from "../engine/league";
 import { isMastered, topicStats } from "../engine/srs";
 import { parseSave, serialize } from "../engine/storage";
@@ -15,7 +16,7 @@ const S = {
     title: "Yo", sub: "Tu progreso se guarda en este dispositivo. Haz una copia de seguridad de vez en cuando.",
     level: "Nivel", lvlXp: "{xp} XP", toNext: "{n} para {name}", max: "Nivel máximo", mastered: "de {t} dominadas", mocks: "simulacros", best: "mejor racha",
     league: "Liga {t}", place: "Puesto {p} de {n} esta semana", see: "Ver", badges: "Insignias", count: "{a} de {b}", got: "conseguida", locked: "por conseguir",
-    streakNow: "racha de días", bestCombo: "mejor racha de aciertos", totalXp: "XP total", passed: "simulacros aprobados", acc: "de acierto",
+    streakNow: "racha de días", bestStreak: "mejor racha de días", totalXp: "XP total", passed: "simulacros aprobados", acc: "de acierto",
     onFire: "Racha en llamas", shop: "Tienda", shopSub: "Gemas para vestir a Aleta y más", gems: "{n} gemas", alias: "Aleta y tú",
     cal: "Tu actividad", calLess: "Menos", calMore: "Más", calSum: "En las últimas 12 semanas practicaste {d} días y respondiste {n} preguntas.", calDay: "{n} respuestas el {d}",
     weak: "Temas a reforzar", weakNone: "Responde preguntas y aquí verás tus temas más flojos.",
@@ -30,7 +31,7 @@ const S = {
     title: "Me", sub: "Your progress is saved on this device. Make a backup now and then.",
     level: "Level", lvlXp: "{xp} XP", toNext: "{n} to {name}", max: "Top level", mastered: "of {t} mastered", mocks: "mock exams", best: "best streak",
     league: "{t} league", place: "Place {p} of {n} this week", see: "View", badges: "Badges", count: "{a} of {b}", got: "earned", locked: "not yet",
-    streakNow: "day streak", bestCombo: "best answer streak", totalXp: "total XP", passed: "mock exams passed", acc: "accuracy",
+    streakNow: "day streak", bestStreak: "best day streak", totalXp: "total XP", passed: "mock exams passed", acc: "accuracy",
     onFire: "Streak on fire", shop: "Shop", shopSub: "Gems to dress Aleta and more", gems: "{n} gems", alias: "Aleta and you",
     cal: "Your activity", calLess: "Less", calMore: "More", calSum: "In the last 12 weeks you practised {d} days and answered {n} questions.", calDay: "{n} answers on {d}",
     weak: "Topics to work on", weakNone: "Answer some questions and your weakest topics show up here.",
@@ -56,6 +57,7 @@ export default function Me() {
   const now = new Date();
   const streak = dayStreak(game, now);
   const fire = streak >= 7;
+  const bestDays = streakState(state, now).best;
   const seen = Object.values(state.ans).reduce((t, a) => [t[0] + a[0], t[1] + a[1]], [0, 0]);
   const acc = seen[0] + seen[1] ? Math.round((seen[0] * 100) / (seen[0] + seen[1])) : 0;
   const passed = state.sims.filter((m) => m.p || m.e <= 3).length;
@@ -104,11 +106,11 @@ export default function Me() {
             </div>
             <div className="me-bar" role="progressbar" aria-label={s.level} aria-valuenow={lv.pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${lv.pct}%` }} /></div>
             <div className="me-tiles">
-              <div className={`me-tile${fire ? " me-fire" : ""}`}>
+              <a href="#/streak" className={`me-tile${fire ? " me-fire" : ""}`} style={{ color: "inherit", textDecoration: "none" }}>
                 <span className="me-ti">{fire ? <Flame size={26} /> : <Icon name="racha" size={26} />}</span>
                 <b>{streak}</b><span className="small">{fire ? s.onFire : s.streakNow}</span>
-              </div>
-              <div className="me-tile"><span className="me-ti"><Icon name="xp" size={26} /></span><b>{game.best}</b><span className="small">{s.bestCombo}</span></div>
+              </a>
+              <a href="#/streak" className="me-tile" style={{ color: "inherit", textDecoration: "none" }}><span className="me-ti"><Icon name="racha" size={26} /></span><b>{bestDays}</b><span className="small">{s.bestStreak}</span></a>
               <div className="me-tile"><span className="me-ti"><Icon name="xp" size={26} /></span><b>{game.xp}</b><span className="small">{s.totalXp}</span></div>
               <div className="me-tile"><span className="me-ti"><Icon name="check" size={26} /></span><b>{mastered}</b><span className="small">{fill(s.mastered, { t: bank.questions.length })}</span></div>
               <div className="me-tile"><span className="me-ti"><Icon name="examen" size={26} /></span><b>{passed}</b><span className="small">{s.passed}</span></div>
