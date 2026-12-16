@@ -1,5 +1,5 @@
 // Cambia VERSION cada vez que publiques cambios para que los móviles descarguen la nueva versión.
-const VERSION = "dgt-v9";
+const VERSION = "dgt-v10";
 const FILES = ["/carnet", "/carnet/en", "/carnet/app.js", "/carnet/q.js", "/carnet/q_en.js", "/carnet/online.js", "/carnet/manifest.webmanifest",
   "/carnet/icons/icon-192.png", "/carnet/icons/icon-512.png", "/carnet/icons/maskable-512.png", "/carnet/icons/apple-touch-icon.png"];
 self.addEventListener("install", e => {

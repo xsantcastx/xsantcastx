@@ -44,8 +44,8 @@ button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 .pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:800}
 .ghost{background:transparent}
 header{background:var(--asf);color:#fff;position:relative;overflow:hidden}
-.lang{position:absolute;z-index:1;top:calc(8px + env(safe-area-inset-top));right:14px;display:inline-flex;align-items:center;min-height:32px;padding:2px 12px;border-radius:16px;border:1px solid #4a5157;background:#1a1d20;color:#fff;font-size:14px;font-weight:600;text-decoration:none}.lang:hover{border-color:var(--yel)}.lang:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
-header .in{max-width:1100px;margin:auto;padding:calc(48px + env(safe-area-inset-top)) 18px 34px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:center}
+.lang{display:block;width:max-content;margin:0 18px 0 auto;padding:calc(10px + env(safe-area-inset-top)) 0 0;color:#c9ced3;font-size:15px;text-decoration:underline;text-underline-offset:3px;min-height:44px;line-height:34px}.lang:hover{border-color:var(--yel)}.lang:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+header .in{max-width:1100px;margin:auto;padding:6px 18px 34px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:center}
 header h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 10px;font-weight:800}
 header p{margin:0;color:#c9ced3;max-width:56ch}
 .road{position:absolute;left:0;right:0;bottom:0;height:8px;background:repeating-linear-gradient(90deg,var(--yel) 0 60px,transparent 60px 100px)}
@@ -105,30 +105,30 @@ h2{font-size:24px;margin:28px 0 12px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
 .st{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:12px;background:light-dark(#f3f4f2,#25292d);text-align:center}
 .st b{font-size:22px;line-height:1.1}.st small{font-size:12px;color:var(--mut)}.st>span{font-size:20px;filter:grayscale(1);opacity:.5}
-.st.on>span{filter:none;opacity:1;animation:flick 1.2s ease-in-out infinite}
+
 .signin{width:100%;margin-top:12px}.badges{margin-top:12px}.badges summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:6px}
 .bd{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:10px 6px;border-radius:12px;border:1px dashed var(--line);opacity:.45;filter:grayscale(1)}
 .bd span{font-size:28px}.bd b{font-size:14px}.bd small{font-size:12px;color:var(--mut)}
 .bd.got{opacity:1;filter:none;border-style:solid;border-color:var(--yel);background:light-dark(#fffaf0,#2a2512)}
-.combo{display:inline-block;background:#ff6a00;color:#fff;font-weight:800;border-radius:20px;padding:0 10px;animation:pulse 1s ease-in-out infinite}
-.flame{display:inline-block;animation:flick 1.2s ease-in-out infinite}
-#toasts{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:50;display:flex;flex-direction:column;gap:8px;width:min(92vw,420px);pointer-events:none}
-.toast{background:#1d2023;color:#fff;border-radius:14px;padding:12px 16px;box-shadow:0 10px 30px #0006;border:2px solid #3a4046;animation:drop .45s cubic-bezier(.2,1.4,.4,1) both;font-size:16px}
-.toast.hot{border-color:#ff6a00;background:linear-gradient(135deg,#3a1a06,#1d2023)}.toast.gold{border-color:var(--yel)}.toast.cool{opacity:.92}
-.toast.roast{border-color:var(--ko);background:linear-gradient(135deg,#3a1210,#1d2023);animation:drop .45s cubic-bezier(.2,1.4,.4,1) both,wob .5s .45s ease}.toast.ok{border-color:var(--ok)}
+.combo{display:inline-block;background:#ff6a00;color:#fff;font-weight:800;border-radius:20px;padding:0 10px;}
+
+#toasts{margin:12px 0}
+.toast{background:var(--card);color:var(--ink);border-radius:12px;padding:12px 16px;border:1px solid var(--line);border-left:6px solid var(--line);font-size:16px;animation:fade .25s ease both}
+.toast.hot,.toast.gold{border-left-color:var(--yel)}
+.toast.roast{border-left-color:var(--ko)}.toast.ok{border-left-color:var(--ok)}
 .quip{margin-top:8px;font-size:18px}
 @keyframes wob{25%{transform:rotate(-2deg)}75%{transform:rotate(2deg)}}
-.toast.out{animation:lift .4s ease both}.toast .bico{font-size:22px}
+.toast.out{animation:fade .25s ease reverse both}.toast .bico{font-size:22px}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
 .lvup{position:fixed;inset:0;z-index:55;display:grid;place-items:center;background:#000a;animation:fade .3s ease both}.lvup.out{animation:fade .3s ease reverse both}
-.lvcard{background:var(--asf);color:#fff;border-radius:20px;padding:28px 26px;text-align:center;border:3px solid var(--yel);width:min(88vw,360px);animation:zoom .6s cubic-bezier(.2,1.5,.4,1) both}
+.lvcard{background:var(--asf);color:#fff;border-radius:20px;padding:28px 26px;text-align:center;border:3px solid var(--yel);width:min(88vw,360px);animation:fade .25s ease both}
 .lvn{font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--yel);font-weight:800}.lvname{font-size:32px;font-weight:800;line-height:1.1;margin:6px 0}
 .qcard.pop{animation:pop .4s ease}.qcard.shake{animation:shake .45s ease}
 .opt{transition:transform .12s ease,border-color .2s,background .2s}.opt:active:not(:disabled){transform:scale(.98)}
-.opt.ok{animation:okglow .6s ease}
-.res{animation:zoom .55s cubic-bezier(.2,1.4,.4,1) both}.xpgain{margin-top:8px;font-weight:800;color:var(--yel)}
-.tp,.acts button{transition:transform .15s ease,box-shadow .15s ease}.tp:hover,.acts button:hover{transform:translateY(-2px);box-shadow:0 6px 16px #0002}
+
+.res{animation:fade .3s ease both}.xpgain{margin-top:8px;font-weight:800;color:var(--yel)}
+.tp,.acts button{transition:transform .15s ease,box-shadow .15s ease}.tp:hover,.acts button:hover{border-color:var(--blue)}
 body.inq header,body.inq .about{display:none}
 .about{max-width:1100px;margin:0 auto;padding:0 18px 60px}.about details{border-bottom:1px solid var(--line);padding:6px 0}.about summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}.about a{color:var(--blue)}
 body.inq main{padding-top:calc(14px + env(safe-area-inset-top))}
@@ -159,7 +159,7 @@ body.inq main{padding-top:calc(14px + env(safe-area-inset-top))}
 </style>
 </head>
 <body>
-<header><a class="lang" href="/carnet/en" hreflang="en" lang="en" data-lang="en">🌐 English</a><div class="in"><div><h1>Teórico DGT, permiso B</h1><p>Practica por temas o haz simulacros reales: 30 preguntas, 30 minutos, aprobado con 3 fallos como máximo. Cada respuesta trae su explicación y un truco para recordarla.</p></div>
+<header><a class="lang" href="/carnet/en" hreflang="en" lang="en" data-lang="en">English</a><div class="in"><div><h1>Teórico DGT, permiso B</h1><p>Practica por temas o haz simulacros reales: 30 preguntas, 30 minutos, aprobado con 3 fallos como máximo. Cada respuesta trae su explicación y un truco para recordarla.</p></div>
 <div class="gauge" id="gauge"><div class="lab">¿Estás listo para el examen?</div><div class="big" id="gbig">Aún no</div><div class="lab" id="gsub">Haz tu primer simulacro.</div><div class="dots" id="gdots"></div><div class="bar"><i id="gbar" style="width:0"></i></div><div class="sync" id="sync"></div></div></div><div class="road"></div></header>
 <main id="app"></main>
 <section class="about" aria-labelledby="about-h"><h2 id="about-h">Test DGT gratis para el permiso B</h2>
