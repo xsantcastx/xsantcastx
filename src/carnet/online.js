@@ -12,6 +12,8 @@ const CFG = {
 };
 const RECAPTCHA_SITE_KEY = "6LdhENwrAAAAAO8AhNPQN3XiMAWZ9WGaqYY4fCof";
 const COL = "carnet-ranking";
+const SAVE = "carnet-progress"; // copia del progreso por cuenta (sincroniza móvil y PC)
+let redirectError = null;
 
 let fb = null; // {auth, db, A (auth module), F (firestore module)}
 async function init() {
@@ -31,6 +33,8 @@ async function init() {
     A.connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
     F.connectFirestoreEmulator(db, "127.0.0.1", 8089);
   }
+  // Vuelta de un inicio de sesión por redirección (móvil / app instalada).
+  try { await A.getRedirectResult(auth); } catch (e) { redirectError = e; }
   await auth.authStateReady();
   fb = { auth, db, A, F };
   return fb;
@@ -55,7 +59,18 @@ export async function signIn() {
   } else {
     const p = new A.GoogleAuthProvider();
     p.setCustomParameters({ prompt: "select_account" });
-    await A.signInWithPopup(auth, p);
+    // En móviles y en la app instalada las ventanas emergentes fallan o se bloquean:
+    // ahí se usa redirección (la página vuelve aquí ya con la sesión iniciada).
+    const mobile = matchMedia("(pointer: coarse)").matches || matchMedia("(display-mode: standalone)").matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    localStorage.setItem("dgtB_online", "1");
+    if (mobile) { await A.signInWithRedirect(auth, p); return null; }
+    try { await A.signInWithPopup(auth, p); }
+    catch (e) {
+      const c = String(e && e.code || "");
+      if (c.includes("popup-blocked") || c.includes("operation-not-supported") || c.includes("web-storage-unsupported")) { await A.signInWithRedirect(auth, p); return null; }
+      if (!auth.currentUser) localStorage.removeItem("dgtB_online");
+      throw e;
+    }
   }
   localStorage.setItem("dgtB_online", "1");
   return auth.currentUser;
@@ -105,4 +120,26 @@ export async function top(kind) {
     : F.query(c, F.orderBy("xp", "desc"), F.limit(50));
   const s = await F.getDocs(q);
   return s.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
+// Último error de un inicio de sesión por redirección (null si fue bien).
+export async function lastSignInError() { await init(); const e = redirectError; redirectError = null; return e ? String(e.code || e.message || e) : null; }
+
+// Copia del progreso en la cuenta: {data: JSON del progreso, xp, updated}.
+export async function loadProgress() {
+  const { auth, db, F } = await init();
+  if (!auth.currentUser) return null;
+  const s = await F.getDoc(F.doc(db, SAVE, auth.currentUser.uid));
+  return s.exists() ? s.data() : null;
+}
+export async function saveProgress(data, xp) {
+  const { auth, db, F } = await init();
+  if (!auth.currentUser) return false;
+  await F.setDoc(F.doc(db, SAVE, auth.currentUser.uid), { data: String(data), xp: Math.max(0, Math.floor(xp || 0)), updated: F.serverTimestamp() });
+  return true;
+}
+export async function deleteProgress() {
+  const { auth, db, F } = await init();
+  if (!auth.currentUser) return;
+  await F.deleteDoc(F.doc(db, SAVE, auth.currentUser.uid));
 }

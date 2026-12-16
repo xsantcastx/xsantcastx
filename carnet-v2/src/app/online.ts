@@ -4,6 +4,9 @@
 import type { State } from "../engine/types";
 import { levelFor, weekXp } from "../engine/game";
 import type { RankRow } from "../engine/league";
+import { parseSave, serialize, STORAGE_KEY } from "../engine/storage";
+import { mergeStates } from "../engine/sync";
+import { useSyncExternalStore } from "react";
 
 export const ALIAS_RE = /^[\p{L}\p{N}_ .-]{3,20}$/u;
 export const validAlias = (a: string) => ALIAS_RE.test(a);
@@ -16,7 +19,8 @@ const TIMEOUT = 10000;
 export interface OnlineUser { uid: string }
 export interface Entry { alias: string; xp: number; level: number; best: number; weekId: string; weekXp: number }
 export interface Score { alias: string; xp: number; level: number; best: number; weekXp: number }
-export type Result<T> = { ok: true; value: T } | { ok: false; reason: "offline" | "timeout" | "cancelled" | "error" };
+export type Fail = "offline" | "timeout" | "cancelled" | "denied" | "error";
+export type Result<T> = { ok: true; value: T } | { ok: false; reason: Fail };
 
 interface Mod {
   user(): Promise<{ uid: string } | null>;
@@ -26,6 +30,10 @@ interface Mod {
   publish(s: Score): Promise<boolean>;
   deleteMe(): Promise<void>;
   top(kind: "week" | "all"): Promise<(Entry & { id: string })[]>;
+  lastSignInError(): Promise<string | null>;
+  loadProgress(): Promise<{ data: string; xp: number } | null>;
+  saveProgress(data: string, xp: number): Promise<boolean>;
+  deleteProgress(): Promise<void>;
 }
 
 const MODULE_URL = "/carnet/online.js";
@@ -34,10 +42,11 @@ const load = () => (mod ??= (import(/* @vite-ignore */ MODULE_URL) as Promise<Mo
 
 export const signedBefore = () => { try { return localStorage.getItem(FLAG) === "1"; } catch { return false; } };
 
-function why(e: unknown): "offline" | "timeout" | "cancelled" | "error" {
+function why(e: unknown): Fail {
   const code = String((e as { code?: string })?.code ?? "");
   const msg = String((e as Error)?.message ?? e);
   if (msg === "timeout") return "timeout";
+  if (code.includes("permission-denied")) return "denied";
   if (code.includes("popup-closed") || code.includes("cancelled")) return "cancelled";
   if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
   if (code.includes("network") || code.includes("unavailable") || /Failed to fetch|dynamically imported|network/i.test(msg)) return "offline";
@@ -93,5 +102,48 @@ export async function publishNow(state: State): Promise<Result<boolean>> {
 
 /** Fire-and-forget after a lesson or mock: only if the learner signed in before. */
 export function publishScore(state: State): void {
-  if (signedBefore()) void publishNow(state);
+  if (!signedBefore()) return;
+  void publishNow(state);
+  pushProgress();
 }
+
+/** Error left by a sign-in that went through a redirect (phones), or null. */
+export const lastSignInError = () => call((m) => m.lastSignInError());
+
+// ── Progress sync: the save follows the Google account across devices ──────────
+export type SyncStatus = { st: "idle" } | { st: "busy" } | { st: "ok"; at: number } | { st: "fail"; why: Fail };
+let sync: SyncStatus = { st: "idle" };
+const subs = new Set<() => void>();
+const setSync = (x: SyncStatus) => { sync = x; subs.forEach((f) => f()); };
+export const useSync = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => sync, () => sync);
+
+export const readLocal = (): State => { try { return parseSave(localStorage.getItem(STORAGE_KEY)); } catch { return parseSave(null); } };
+
+/** Pulls the account copy, merges it with this device, saves both. Never throws. */
+export async function syncNow(update: (f: (s: State) => State) => void): Promise<SyncStatus> {
+  setSync({ st: "busy" });
+  const u = await currentUser();
+  if (!u.ok) { setSync({ st: "fail", why: u.reason }); return sync; }
+  if (!u.value) { setSync({ st: "idle" }); return sync; }
+  const r = await call((m) => m.loadProgress());
+  if (!r.ok) { setSync({ st: "fail", why: r.reason }); return sync; }
+  const merged = r.value?.data ? mergeStates(readLocal(), parseSave(r.value.data)) : readLocal();
+  update(() => merged);
+  const w = await call((m) => m.saveProgress(serialize(merged), merged.g?.xp ?? 0));
+  setSync(w.ok ? { st: "ok", at: Date.now() } : { st: "fail", why: w.reason });
+  return sync;
+}
+
+let pushTimer: ReturnType<typeof setTimeout> | null = null;
+/** Saves this device's progress to the account a moment after a lesson, mock or game. */
+function pushProgress(): void {
+  if (pushTimer) clearTimeout(pushTimer);
+  pushTimer = setTimeout(async () => {
+    const st = readLocal();
+    const r = await call((m) => m.saveProgress(serialize(st), st.g?.xp ?? 0));
+    setSync(r.ok ? { st: "ok", at: Date.now() } : { st: "fail", why: r.reason });
+  }, 1500);
+}
+
+/** Removes the account copy (used by "Borrar mi progreso", so it does not come back on the next sync). */
+export const deleteCloudProgress = () => call((m) => m.deleteProgress());

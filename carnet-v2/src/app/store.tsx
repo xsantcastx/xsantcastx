@@ -1,5 +1,6 @@
 // App state: the saved State (same localStorage key as v1), the language and the current route.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { signedBefore, syncNow } from "./online";
 import { STORAGE_KEY, parseSave, serialize } from "../engine/storage";
 import { newGame } from "../engine/game";
 import type { GameState, Question, State } from "../engine/types";
@@ -42,6 +43,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
+  // Signed in before (or just back from Google on a phone): bring this device and the account in step.
+  useEffect(() => { if (signedBefore()) void syncNow(update); }, [update]);
   // Spanish first (owner decision); English only when chosen.
   const lang: Lang = state.lang ?? (typeof location !== "undefined" && location.pathname.startsWith("/carnet/en") ? "en" : "es");
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);

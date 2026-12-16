@@ -3,7 +3,7 @@ import { useApp } from "../app/store";
 import { useStrings } from "../i18n";
 import { Aleta, Shield, TIERS } from "../art/Art";
 import { SMALL_TABLE, TIER_XP, nextTier, pendingResult, rankAll, rankWeek, tierFor, weekEnd, weekStart } from "../engine/league";
-import { currentUser, deleteMyRanking, fetchTop, publishNow, signIn, signOut, validAlias, type Result } from "../app/online";
+import { currentUser, deleteMyRanking, fetchTop, lastSignInError, publishNow, readLocal, signIn, signOut, syncNow, validAlias, type Result } from "../app/online";
 import type { RankRow } from "../engine/league";
 import "./League.css";
 
@@ -19,7 +19,7 @@ const S = {
     aliasBad: "Apodo no válido. Usa entre 3 y 20 letras, números, espacios, punto, guion o guion bajo.", aliasSave: "Guardar y entrar en la clasificación", alias: "Tu apodo",
     loading: "Cargando la clasificación...", empty: "Todavía no hay nadie en esta clasificación.",
     offline: "Sin conexión. La clasificación necesita internet; el resto de la app funciona igual.",
-    timeout: "La clasificación tarda demasiado en responder.", error: "No se ha podido cargar la clasificación.", retry: "Reintentar", cancelled: "Has cerrado la ventana de Google sin entrar.",
+    timeout: "La clasificación tarda demasiado en responder.", error: "No se ha podido cargar la clasificación.", retry: "Reintentar", cancelled: "Has cerrado la ventana de Google sin entrar.", signFail: "No se ha podido entrar con Google. Prueba otra vez. ({c})",
     small: "Esta semana sois {n} jugadores. Invita a alguien que se esté sacando el carnet.", one: "Esta semana solo estás tú. Invita a alguien que se esté sacando el carnet.",
     share: "Invitar", shareText: "Estoy practicando el teórico de la DGT con Teórico DGT. Compite conmigo:", shared: "Enlace copiado.",
     outside: "Fuera del top 50", yourPos: "Tu puesto: {p}", notIn: "Aún no apareces en esta clasificación.",
@@ -38,7 +38,7 @@ const S = {
     aliasBad: "Invalid nickname. Use 3 to 20 letters, numbers, spaces, dots, hyphens or underscores.", aliasSave: "Save and join the ranking", alias: "Your nickname",
     loading: "Loading the ranking...", empty: "Nobody is in this ranking yet.",
     offline: "No connection. The ranking needs internet; the rest of the app works as usual.",
-    timeout: "The ranking is taking too long to answer.", error: "The ranking could not be loaded.", retry: "Try again", cancelled: "You closed the Google window without signing in.",
+    timeout: "The ranking is taking too long to answer.", error: "The ranking could not be loaded.", retry: "Try again", cancelled: "You closed the Google window without signing in.", signFail: "Google sign-in did not work. Please try again. ({c})",
     small: "This week there are {n} of you. Invite someone who is getting their licence.", one: "This week it is just you. Invite someone who is getting their licence.",
     share: "Invite", shareText: "I am practising for the DGT theory test with Teórico DGT. Compete with me:", shared: "Link copied.",
     outside: "Outside the top 50", yourPos: "Your place: {p}", notIn: "You are not in this ranking yet.",
@@ -81,6 +81,8 @@ export default function League() {
   // Who am I? If signed in with a nickname, publish first so the learner is in the table.
   const start = useCallback(async () => {
     setMe({ st: "loading" });
+    const le = await lastSignInError();
+    if (le.ok && le.value) setNote(s.signFail.replace("{c}", le.value));
     const u = await currentUser();
     if (!u.ok) { setMe({ st: "fail", why: u.reason }); setTable({ st: "fail", why: u.reason }); return; }
     if (!u.value) { setMe({ st: "out" }); void load(kind); return; }
@@ -101,7 +103,9 @@ export default function League() {
     if (!r.ok) { setNote(r.reason === "cancelled" ? s.cancelled : r.reason === "offline" ? s.offline : s.error); return; }
     if (!r.value) { setMe({ st: "out" }); return; }
     setMe({ st: "in", uid: r.value.uid });
-    if (hasAlias) await publishNow(state);
+    await syncNow(update);
+    const merged = readLocal();
+    if (merged.g?.alias) await publishNow(merged);
     void load(kind);
   };
   const saveAlias = async (a: string) => {

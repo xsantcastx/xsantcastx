@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { currentUser, deleteCloudProgress, signedBefore, signIn, syncNow, useSync } from "../app/online";
 import { play, setSfx, useSfxSettings } from "../app/sfx";
 import { setTheme, useTheme } from "../app/theme";
 import { useApp } from "../app/store";
@@ -22,6 +23,7 @@ const S = {
     onFire: "Racha en llamas", shop: "Tienda", shopSub: "Gemas para vestir a Aleta y más", gems: "{n} gemas", alias: "Aleta y tú",
     cal: "Tu actividad", calLess: "Menos", calMore: "Más", calSum: "En las últimas 12 semanas practicaste {d} días y respondiste {n} preguntas.", calDay: "{n} respuestas el {d}",
     weak: "Temas a reforzar", weakNone: "Responde preguntas y aquí verás tus temas más flojos.",
+    acct: "Tu cuenta", acctOut: "Entra con Google para guardar tu progreso en tu cuenta y seguir en el móvil, la tablet o el PC.", acctIn: "Tu progreso se guarda en tu cuenta de Google.", signIn: "Entrar con Google", syncNow: "Sincronizar ahora", synced: "Sincronizado. Abre la app con la misma cuenta en otro dispositivo para seguir allí.", syncing: "Sincronizando…", sDenied: "La copia en la nube se está activando. Tu progreso sigue guardado en este dispositivo.", sOffline: "Sin conexión. Se sincroniza cuando vuelvas a tener internet.", sError: "No se ha podido sincronizar. Prueba otra vez.", sCancel: "Has cerrado la ventana de Google sin entrar.",
     settings: "Ajustes", theme: "Tema", tAuto: "Automático", tLight: "Claro", tDark: "Oscuro", sound: "Sonido", soundOn: "Activado", soundOff: "Silencio", volume: "Volumen", lang: "Idioma", exam: "Fecha del examen", noExam: "Sin fecha", clear: "Quitar fecha", backup: "Copia de seguridad",
     save: "Guardar copia", load: "Cargar copia", badFile: "Ese archivo no es una copia válida.", loaded: "Copia cargada.",
     del: "Borrar mi progreso", sure: "Se borrarán tus respuestas, simulacros, insignias y liga. No se puede deshacer.", yes: "Sí, borrar todo", no: "Cancelar",
@@ -37,6 +39,7 @@ const S = {
     onFire: "Streak on fire", shop: "Shop", shopSub: "Gems to dress Aleta and more", gems: "{n} gems", alias: "Aleta and you",
     cal: "Your activity", calLess: "Less", calMore: "More", calSum: "In the last 12 weeks you practised {d} days and answered {n} questions.", calDay: "{n} answers on {d}",
     weak: "Topics to work on", weakNone: "Answer some questions and your weakest topics show up here.",
+    acct: "Your account", acctOut: "Sign in with Google to save your progress to your account and continue on your phone, tablet or PC.", acctIn: "Your progress is saved to your Google account.", signIn: "Sign in with Google", syncNow: "Sync now", synced: "Synced. Open the app with the same account on another device to continue there.", syncing: "Syncing…", sDenied: "Cloud backup is being switched on. Your progress is still saved on this device.", sOffline: "Offline. It syncs when you are back online.", sError: "Could not sync. Please try again.", sCancel: "You closed the Google window without signing in.",
     settings: "Settings", theme: "Theme", tAuto: "Automatic", tLight: "Light", tDark: "Dark", sound: "Sound", soundOn: "On", soundOff: "Muted", volume: "Volume", lang: "Language", exam: "Exam date", noExam: "No date", clear: "Clear date", backup: "Backup",
     save: "Save backup", load: "Load backup", badFile: "That file is not a valid backup.", loaded: "Backup loaded.",
     del: "Delete my progress", sure: "This erases your answers, mock exams, badges and league. It cannot be undone.", yes: "Yes, delete everything", no: "Cancel",
@@ -49,9 +52,22 @@ const fill = (t: string, v: Record<string, string | number>) => t.replace(/\{(\w
 
 export default function Me() {
   const { state, game, lang, bank, update, setLang, go } = useApp();
+  const s = useStrings(S);
   const snd = useSfxSettings();
   const theme = useTheme();
-  const s = useStrings(S);
+  const sync = useSync();
+  const [acct, setAcct] = useState<"out" | "in" | "busy">(signedBefore() ? "busy" : "out");
+  const [acctMsg, setAcctMsg] = useState("");
+  useEffect(() => { if (signedBefore()) void currentUser().then((u) => setAcct(u.ok && u.value ? "in" : "out")); }, []);
+  const doSignIn = async () => {
+    setAcct("busy"); setAcctMsg("");
+    const r = await signIn();
+    if (!r.ok) { setAcct("out"); setAcctMsg(r.reason === "cancelled" ? s.sCancel : r.reason === "offline" ? s.sOffline : s.sError); return; }
+    if (!r.value) return; // phones: Google opens in this tab and comes back here
+    setAcct("in");
+    await syncNow(update);
+  };
+  const syncMsg = sync.st === "busy" ? s.syncing : sync.st === "ok" ? s.synced : sync.st === "fail" ? (sync.why === "denied" ? s.sDenied : sync.why === "offline" || sync.why === "timeout" ? s.sOffline : s.sError) : "";
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [confirm, setConfirm] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -93,7 +109,7 @@ export default function Me() {
     } catch { setMsg({ ok: false, t: s.badFile }); }
     if (file.current) file.current.value = "";
   };
-  const wipe = () => { update(() => ({ ...emptyState(), lang: state.lang })); setConfirm(false); go("today"); };
+  const wipe = () => { if (acct === "in") void deleteCloudProgress(); update(() => ({ ...emptyState(), lang: state.lang })); setConfirm(false); go("today"); };
 
   return (
     <>
@@ -171,6 +187,14 @@ export default function Me() {
           </section>
         </div>
         <div className="me-stack">
+          <section className="card me-stack" aria-labelledby="me-acct">
+            <h2 id="me-acct" style={{ fontSize: 18 }}>{s.acct}</h2>
+            <p className="small muted">{acct === "in" ? s.acctIn : s.acctOut}</p>
+            {acct === "in"
+              ? <button type="button" className="btn btn-s" disabled={sync.st === "busy"} onClick={() => void syncNow(update)}>{s.syncNow}</button>
+              : <button type="button" className="btn btn-p" disabled={acct === "busy"} onClick={doSignIn}>{s.signIn}</button>}
+            {(acct === "in" ? syncMsg : acctMsg) && <p className="small" role="status">{acct === "in" ? syncMsg : acctMsg}</p>}
+          </section>
           <section className="card me-stack" aria-labelledby="me-set">
             <h2 id="me-set" style={{ fontSize: 18 }}>{s.settings}</h2>
             <ul className="me-set">
