@@ -16,6 +16,7 @@ import { QuestionView } from "./quiz/QuestionView";
 import { afterAnswer, isFirstPass } from "./quiz/queue";
 import { QZ } from "./quiz/strings";
 import { useQuizKeys } from "./quiz/useQuizKeys";
+import { publishScore } from "../app/online";
 import "./quiz/quiz.css";
 import "./session.css";
 
@@ -78,6 +79,7 @@ export default function Session({ kind }: { kind: string }) {
     const o = { perfect: misses === 0, firstToday: act0.current === 0 };
     setGained(awardLesson(state, o, game.days).gained);
     update((st) => awardLesson(st, o, st.g?.days ?? 0).state);
+    publishScore(state);
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const check = () => {

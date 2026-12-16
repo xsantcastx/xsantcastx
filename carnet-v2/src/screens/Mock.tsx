@@ -15,6 +15,7 @@ import { GemGain, mmss, StatCards } from "./quiz/LessonComplete";
 import { QuestionView } from "./quiz/QuestionView";
 import { QZ } from "./quiz/strings";
 import { useQuizKeys } from "./quiz/useQuizKeys";
+import { publishScore } from "../app/online";
 import "./quiz/quiz.css";
 import "./mock.css";
 
@@ -81,6 +82,7 @@ export default function Mock() {
       milestone: m.gems ? { days: Math.max(...m.tags.map((t) => +t.slice(3))), gems: m.gems } : null,
     });
     update((old) => made(old).state);
+    publishScore(after.state);
     setConfirm(false);
     setResult({ wrong, secs, xp: Math.max(0, g.xp - game.xp), sims, total, gems: Math.max(0, after.gained - (cel?.milestone?.gems ?? 0)), cel });
   };

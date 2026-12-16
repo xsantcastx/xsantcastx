@@ -9,7 +9,7 @@ import { buildPath, type Step } from "../engine/path";
 import { dayStreak, weekXp } from "../engine/game";
 import { streakState } from "../engine/streak";
 import { GoalRing } from "./streak/parts";
-import { GROUP_SIZE, PROMOTE, standing } from "../engine/league";
+import { nextTier, pendingResult, tierFor, weekEnd } from "../engine/league";
 import { useStrings } from "../i18n";
 import "./Today.css";
 import "./streak/streak.css";
@@ -21,9 +21,8 @@ const S = {
     days: "días", gems: "{n} gemas", xp: "XP", path: "Tu camino al examen", start: "Empezar",
     stepDone: "Paso {n}, hecho: {name}", stepNow: "Paso {n}, hoy: {name}", stepLocked: "Paso {n}, bloqueado: {name}",
     checkDone: "Paso {n}, simulacro de control, hecho", checkNow: "Paso {n}, simulacro de control, toca ahora", checkLocked: "Paso {n}, simulacro de control, bloqueado",
-    league: "Liga de la semana", endsIn: "Acaba en {d} días", endsToday: "Acaba hoy", place: "{tier} · puesto {p} de {g}",
-    up: "En zona de ascenso", stay: "Zona segura", down: "En zona de descenso", seeLeague: "Ver la liga",
-    promote: "Los {n} primeros suben el lunes.", gap: "El puesto de arriba está a {x} XP de ti.", finish: "Simulacro de control",
+    league: "Tu liga", endsIn: "La semana acaba en {d} días", endsToday: "La semana acaba hoy", tierLink: "Liga {tier}, ver la clasificación",
+    toNext: "{n} XP para {t}", topTier: "Estás en la liga más alta.", seeLeague: "Ver la liga", finish: "Simulacro de control",
   },
   en: {
     unit: "Unit {u} · step {n} of {t}", exam: "Exam", examIn: "{d} days to your exam", examToday: "Your exam is today", examTomorrow: "Your exam is tomorrow",
@@ -31,9 +30,8 @@ const S = {
     days: "days", gems: "{n} gems", xp: "XP", path: "Your path to the exam", start: "Start",
     stepDone: "Step {n}, done: {name}", stepNow: "Step {n}, today: {name}", stepLocked: "Step {n}, locked: {name}",
     checkDone: "Step {n}, checkpoint mock exam, done", checkNow: "Step {n}, checkpoint mock exam, up next", checkLocked: "Step {n}, checkpoint mock exam, locked",
-    league: "This week's league", endsIn: "Ends in {d} days", endsToday: "Ends today", place: "{tier} · place {p} of {g}",
-    up: "In the promotion zone", stay: "Safe zone", down: "In the relegation zone", seeLeague: "See the league",
-    promote: "The top {n} move up on Monday.", gap: "The place above is {x} XP ahead.", finish: "Checkpoint mock exam",
+    league: "Your league", endsIn: "The week ends in {d} days", endsToday: "The week ends today", tierLink: "{tier} league, see the ranking",
+    toNext: "{n} XP to {t}", topTier: "You are in the highest league.", seeLeague: "See the league", finish: "Checkpoint mock exam",
   },
 };
 
@@ -51,8 +49,11 @@ export default function Today() {
   const cur = steps.find((x) => x.state === "current") ?? steps[steps.length - 1];
   const at = cur ? steps.indexOf(cur) : 0;
   const shown = steps.slice(Math.max(0, at - 2), at + 5);
-  const st = standing(state, now);
-  const tier = TIERS[Math.max(0, Math.min(TIERS.length - 1, st.tier))];
+  const tierIdx = tierFor(game.xp);
+  const tier = TIERS[tierIdx];
+  const nx = nextTier(game.xp);
+  // A promotion is celebrated once, the next time the learner lands here.
+  useEffect(() => { if (pendingResult(state)) go("league-result"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const streak = dayStreak(game, now);
   const wk = weekXp(game, now);
   const fire = streak >= 7;
@@ -61,7 +62,7 @@ export default function Today() {
   useEffect(() => { if (freezeApplies(state, new Date())) update((x) => applyFreeze(x, new Date())); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const exam = state.exam ? parseDay(state.exam) : null;
   const left = exam ? daysBetween(now, exam) : null;
-  const leagueDays = Math.max(0, daysBetween(now, st.endsAt));
+  const leagueDays = Math.max(0, daysBetween(now, weekEnd(now)));
 
   const topicName = (x: Step) => (x.kind === "lesson" ? bank.topics[x.topic] ?? x.topic : s.finish);
   const open = (x: Step) => {
@@ -79,7 +80,7 @@ export default function Today() {
         <a href="#/streak" className={`today-stat today-stat--streak${fire ? " today-fire" : ""}`} aria-label={fill(s.streakLink, { n: streak })}>{fire ? <Flame /> : <Icon name="racha" />}<span aria-hidden>{streak}</span></a>
         <a href="#/shop" className="today-stat today-stat--gems" aria-label={fill(s.gems, { n: gemsOf(state) })}><Gem /><span aria-hidden>{gemsOf(state)}</span></a>
         <span className="today-stat today-stat--xp" aria-label={`${wk || game.xp} ${s.xp}`}><Icon name="xp" /><span aria-hidden>{wk || game.xp}</span></span>
-        <a href="#/league" className="today-stat today-stat--league" aria-label={fill(s.place, { tier: tier[lang], p: st.pos, g: GROUP_SIZE })}><Shield tier={st.tier} /><span aria-hidden>{st.pos}.º</span></a>
+        <a href="#/league" className="today-stat today-stat--league" aria-label={fill(s.tierLink, { tier: tier[lang] })}><Shield tier={tierIdx} /><span aria-hidden>{tier[lang]}</span></a>
       </div>
 
       <a href="#/streak" className="sk-today-goal" aria-label={fill(sk.goalMet ? s.goalDone : s.goalBar, { a: sk.todayXp, b: sk.goal })}>
@@ -130,13 +131,12 @@ export default function Today() {
               <span className="small muted">{leagueDays === 0 ? s.endsToday : fill(s.endsIn, { d: leagueDays })}</span>
             </div>
             <div className="today-league__body">
-              <Shield tier={st.tier} size={44} />
+              <Shield tier={tierIdx} size={44} />
               <div>
-                <b>{fill(s.place, { tier: tier[lang], p: st.pos, g: GROUP_SIZE })}</b>
-                <span className={`small today-zone today-zone--${st.zone}`}>{s[st.zone]}</span>
+                <b>{tier[lang]}</b>
+                <span className="small today-zone">{nx ? fill(s.toNext, { n: nx.need, t: TIERS[nx.tier][lang] }) : s.topTier}</span>
               </div>
             </div>
-            <p className="small muted">{fill(s.promote, { n: PROMOTE })}{st.gapUp > 0 ? " " + fill(s.gap, { x: st.gapUp }) : ""}</p>
             <a href="#/league" className="btn btn-s today-league__link">{s.seeLeague}</a>
           </section>
           <ReadyCard sims={state.sims} />
