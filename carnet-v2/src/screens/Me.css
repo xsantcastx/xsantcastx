@@ -1,0 +1,51 @@
+.me-stack { display: flex; flex-direction: column; gap: 16px; }
+.me-lvl { display: flex; align-items: center; gap: 16px; }
+.me-n { flex: none; width: 56px; height: 56px; border-radius: 999px; background: #0A5AB4; color: #FFF; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; }
+.me-bar { height: 8px; border-radius: 999px; background: #E9E8E2; overflow: hidden; }
+.me-bar > div { height: 100%; border-radius: 999px; background: #0A5AB4; }
+.me-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.me-stats > div { background: #F1F0EB; border-radius: 10px; padding: 12px; }
+.me-stats b { display: block; font-size: 22px; }
+.me-leaguelink { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 64px; color: #14171C; text-decoration: none; }
+.me-leaguelink .l { display: flex; align-items: center; gap: 12px; }
+.me-badges { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.me-badge { padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; min-height: 36px; }
+.me-badge.on { background: #FFF4CC; border: 1.5px solid #E0B400; color: #14171C; }
+.me-badge.off { background: #FFF; border: 1.5px dashed #CFCDC5; color: #5B616B; }
+.me-set { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.me-set > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; padding: 6px 0; border-bottom: 1px solid #EEEDE7; }
+.me-set > li:last-child { border-bottom: 0; }
+.me-seg { display: flex; gap: 6px; }
+.me-seg button { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 2px solid #CBD3DE; background: #FFF; font: 600 15px var(--font); color: #0A5AB4; cursor: pointer; }
+.me-seg button[aria-pressed="true"] { background: #E4EEFA; border-color: #0A5AB4; color: #14171C; }
+.me-date { min-height: 44px; padding: 0 10px; font: inherit; border: 2px solid #CBD3DE; border-radius: 10px; }
+.me-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.me-act .btn { min-height: 44px; padding: 0 16px; font-size: 15px; letter-spacing: 0; text-transform: none; }
+.me-danger { color: #C0241A; }
+.me-confirm { background: #FBE6E4; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.me-err { color: #C0241A; font-weight: 600; }
+.me-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.me-aleta { flex: none; width: 84px; height: 89px; }
+.me-n { background: var(--accent); }
+.me-bar > div { background: var(--accent); }
+.me-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 520px) { .me-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.me-tile { display: flex; flex-direction: column; gap: 2px; background: #F1F0EB; border-radius: 10px; padding: 12px; min-height: 44px; }
+.me-tile b { font-size: 24px; line-height: 30px; }
+.me-fire { background: #FFF1CC; border: 2px solid #E8A200; }
+.me-fire b { color: #8A3B00; }
+.me-fire .flame { animation: rw-glow 2.4s ease-in-out infinite; }
+.me-shoplink .gem-n { color: var(--accent-strong); font-size: 18px; }
+.me-heat { display: flex; gap: 4px; }
+.me-col { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.me-cell { display: block; aspect-ratio: 1; min-width: 10px; border-radius: 3px; background: #ECEBE5; }
+.me-heat .me-cell { width: 100%; }
+.me-legend .me-cell { width: 16px; height: 16px; aspect-ratio: auto; }
+.me-legend { display: flex; align-items: center; gap: 4px; }
+.me-cell.l1 { background: #BFD6F0; } .me-cell.l2 { background: #7FAEE0; } .me-cell.l3 { background: #3F82CB; } .me-cell.l4 { background: var(--accent-strong); }
+.me-cell.none { background: transparent; }
+.me-weak { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.me-wrow { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.me-wbar { height: 8px; border-radius: 999px; background: #E9E8E2; overflow: hidden; margin-top: 4px; }
+.me-wbar > div { height: 100%; border-radius: 999px; background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .me-fire .flame { animation: none; } }

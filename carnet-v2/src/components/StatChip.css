@@ -1,0 +1,10 @@
+.c-stat {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: var(--s-2);
+  align-items: center; padding: var(--s-3); border-radius: var(--r-card);
+  background: var(--c-surface-raised); border: 2px solid var(--c-line); color: var(--c-ink-muted);
+}
+.c-stat svg { grid-row: span 2; }
+.c-stat strong { color: var(--c-ink); font-size: var(--fs-title); line-height: var(--lh-title); font-weight: var(--fw-bold); }
+.c-stat span { font-size: var(--fs-caption); line-height: var(--lh-caption); }
+.c-stat--on { border-color: var(--c-accent); background: var(--c-accent-soft); }
+.c-stat--on svg { color: var(--c-ink); }

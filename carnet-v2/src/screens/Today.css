@@ -1,0 +1,74 @@
+/* Hoy: stats bar, unit banner, winding path, side cards. Phone first. */
+.today-stats { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px; }
+.today-stat { display: flex; align-items: center; gap: 6px; font-weight: 700; min-height: 44px; }
+.today-stat--streak { color: #C2510F; }
+.today-stat--xp { color: #8A6A00; }
+.today-stat--league { color: #8E5526; }
+.today-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 14px; background: #0A5AB4; color: #FFF; box-shadow: 0 4px 0 #07447F; }
+.today-banner__eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #CFE0F5; }
+.today-banner h1 { font-size: 22px; line-height: 28px; font-weight: 700; }
+.today-banner__exam { flex: none; color: #CFE0F5; text-align: right; }
+.today-banner__exam b { color: #FFF; }
+.today-days { margin-top: -6px; padding: 0 2px; }
+
+.today-path { position: relative; padding: 12px 0 8px; overflow-x: clip; }
+.today-steps { position: relative; z-index: 1; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.today-steps li { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.today-bubble { padding: 8px 16px; border-radius: 10px; background: #FFF; border: 2px solid #E3E2DC; font-weight: 800; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: #0A5AB4; }
+.today-halo { display: block; padding: 8px; border-radius: 999px; box-shadow: 0 0 0 6px #CFE0F5; }
+.today-aleta { position: absolute; right: 0; top: 150px; pointer-events: none; }
+
+/* A node: a round 3D button (a rotated square for checkpoints). */
+.node { all: unset; position: relative; box-sizing: border-box; width: 72px; height: 72px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform .08s; }
+.node:focus-visible { outline: 3px solid #0A5AB4; outline-offset: 4px; border-radius: 999px; }
+.node__face { position: absolute; left: 0; right: 0; top: 3px; height: 66px; border-radius: 999px; transition: box-shadow .08s; }
+.node svg { position: relative; }
+.node:active { transform: translateY(5px); }
+.node:active .node__face { box-shadow: none !important; }
+.node--done .node__face { background: #17773A; box-shadow: 0 7px 0 #0F5A2A; }
+.node--current .node__face { background: #0A5AB4; box-shadow: 0 7px 0 #07447F; }
+.node--locked { cursor: default; }
+.node--locked .node__face { background: #E5E4DE; box-shadow: 0 7px 0 #CFCDC5; }
+.node--checkpoint .node__face { inset: 10px; top: 10px; height: auto; border-radius: 12px; transform: rotate(45deg); background: #FFC400; box-shadow: 4px 4px 0 #D9A400; }
+.node--checkpoint.node--locked .node__face { background: #E5E4DE; box-shadow: 4px 4px 0 #CFCDC5; }
+.node--checkpoint:active .node__face { box-shadow: none !important; }
+.node--checkpoint:active { transform: translate(2px, 2px); }
+.node--checkpoint.node--locked svg { opacity: .55; }
+.node--checkpoint.node--done .node__face { background: #FFC400; box-shadow: 4px 4px 0 #D9A400; }
+
+.today-side { display: flex; flex-direction: column; gap: 16px; }
+.today-league { display: flex; flex-direction: column; gap: 14px; }
+.today-league__head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.today-league__body { display: flex; align-items: center; gap: 14px; }
+.today-league__body b { display: block; font-size: 20px; line-height: 26px; }
+.today-zone { font-weight: 600; }
+.today-zone--up { color: #14662F; }
+.today-zone--stay { color: #3D424B; }
+.today-zone--down { color: #A31F16; }
+.today-league__link { min-height: 44px; }
+
+@media (min-width: 900px) {
+  .today-aleta { right: 12px; }
+  .today-side { position: sticky; top: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .node, .node__face { transition: none; } }
+
+.ready { display: flex; gap: 20px; align-items: center; }
+.ready__txt { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ready__big { font-size: 24px; line-height: 28px; }
+.ready__dots { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ready__dots li { width: 28px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #FFF; }
+.ready__dots .ok { background: #17773A; } .ready__dots .bad { background: #C0241A; }
+.ready__dots .empty { border: 2px dashed #CFCDC5; }
+
+/* Rewards: gems link, streak on fire, gently pulsing current node. */
+.today-stat--gems { color: var(--accent-strong); text-decoration: none; }
+.today-fire { color: #8A3B00; background: #FFF1CC; border: 2px solid #E8A200; border-radius: 999px; padding: 0 12px; }
+.node--current .node__face { animation: rw-pulse 2.2s ease-in-out infinite; }
+.node--current .node__face { background: var(--accent); box-shadow: 0 7px 0 var(--accent-strong); }
+.today-bubble { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .node--current .node__face, .today-fire .flame { animation: none; } }
+.today-stat { white-space: nowrap; }
+@media (max-width: 420px) { .today-stats { gap: 4px; } .today-stat { font-size: 15px; gap: 4px; } }
+.today-stat { text-decoration: none; font-size: 17px; }
+.today-stat--league { color: #5B616B; }

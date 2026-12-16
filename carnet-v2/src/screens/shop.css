@@ -1,0 +1,22 @@
+.sh-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.sh-bal { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; background: #FFF; border: 2px solid var(--accent); color: var(--accent-strong); font-size: 20px; }
+.sh-stack { display: flex; flex-direction: column; gap: 16px; }
+.sh-prev { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.sh-aleta { flex: none; width: 170px; height: 181px; }
+.sh-detail { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 10px; }
+.sh-name { font-size: 20px; }
+.sh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sh-row .btn { min-height: 48px; padding: 0 20px; }
+.sh-ask { background: var(--accent-soft); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.sh-note { color: #14662F; font-weight: 600; }
+.sh-sec { display: flex; flex-direction: column; gap: 12px; }
+.sh-grid { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 520px) { .sh-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.sh-item { width: 100%; min-height: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; background: #FFF; border: 2px solid #DAD8D0; border-radius: 12px; font: inherit; color: #14171C; cursor: pointer; }
+.sh-item.sh-sel { border-color: var(--accent); background: var(--accent-soft); }
+.sh-iname { font-weight: 600; font-size: 15px; line-height: 20px; text-align: center; }
+.sh-istate { display: inline-flex; align-items: center; gap: 4px; color: #3D424B; font-weight: 600; }
+.sh-swatch { width: 64px; height: 64px; border-radius: 999px; border: 3px solid #FFF; box-shadow: 0 0 0 2px #CBD3DE; }
+.sh-fz { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.sh-fzbody { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 4px; }
+.sh-fzbtn { min-height: 48px; padding: 0 20px; }

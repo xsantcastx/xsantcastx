@@ -1,0 +1,42 @@
+.c-answer {
+  display: flex; align-items: flex-start; gap: var(--s-3); width: 100%;
+  min-height: var(--tap-answer); padding: var(--s-3) var(--s-4);
+  background: var(--c-surface-raised); color: var(--c-ink);
+  border: 2px solid var(--c-line); border-radius: var(--r-card);
+  text-align: left; cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background-color var(--t-base) var(--ease),
+    opacity var(--t-base) var(--ease), transform var(--t-fast) var(--ease);
+}
+.c-answer:hover:not([aria-disabled]) { border-color: var(--c-brand); }
+.c-answer:active:not([aria-disabled]) { transform: scale(0.99); }
+.c-answer[aria-disabled] { cursor: default; }
+
+.c-answer__letter {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; margin-top: -3px;
+  border-radius: var(--r-pill); border: 2px solid var(--c-line);
+  font-size: var(--fs-small); font-weight: var(--fw-bold); color: var(--c-ink-muted);
+  transition: background-color var(--t-base) var(--ease), border-color var(--t-base) var(--ease);
+}
+.c-answer__text { display: flex; flex-direction: column; gap: var(--s-1); padding-top: 1px; }
+.c-answer__status { font-size: var(--fs-small); line-height: var(--lh-small); font-weight: var(--fw-bold); }
+
+.c-answer--selected { border-color: var(--c-brand); background: var(--c-brand-soft); }
+.c-answer--selected .c-answer__letter { background: var(--c-brand); border-color: var(--c-brand); color: var(--c-on-brand); }
+
+.c-answer--correct, .c-answer--chosenRight { border-color: var(--c-correct); background: var(--c-correct-soft); }
+.c-answer--correct .c-answer__letter, .c-answer--chosenRight .c-answer__letter {
+  background: var(--c-correct); border-color: var(--c-correct); color: #fff;
+}
+.c-answer--correct .c-answer__status, .c-answer--chosenRight .c-answer__status { color: var(--c-correct-text); }
+
+.c-answer--wrong { border-color: var(--c-wrong); background: var(--c-wrong-soft); animation: c-answer-shake var(--t-slow) var(--ease); }
+.c-answer--wrong .c-answer__letter { background: var(--c-wrong); border-color: var(--c-wrong); color: #fff; }
+.c-answer--wrong .c-answer__status { color: var(--c-wrong-text); }
+
+.c-answer--dimmed { opacity: 0.6; }
+
+@keyframes c-answer-shake {
+  20% { transform: translateX(-4px); } 40% { transform: translateX(4px); }
+  60% { transform: translateX(-2px); } 80% { transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: reduce) { .c-answer--wrong { animation: none; } }
