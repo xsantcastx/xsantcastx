@@ -60,3 +60,15 @@
 .ready__dots li { width: 28px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #FFF; }
 .ready__dots .ok { background: #17773A; } .ready__dots .bad { background: #C0241A; }
 .ready__dots .empty { border: 2px dashed #CFCDC5; }
+
+/* Rewards: gems link, streak on fire, gently pulsing current node. */
+.today-stat--gems { color: var(--accent-strong); text-decoration: none; }
+.today-fire { color: #8A3B00; background: #FFF1CC; border: 2px solid #E8A200; border-radius: 999px; padding: 0 12px; }
+.node--current .node__face { animation: rw-pulse 2.2s ease-in-out infinite; }
+.node--current .node__face { background: var(--accent); box-shadow: 0 7px 0 var(--accent-strong); }
+.today-bubble { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .node--current .node__face, .today-fire .flame { animation: none; } }
+.today-stat { white-space: nowrap; }
+@media (max-width: 420px) { .today-stats { gap: 4px; } .today-stat { font-size: 15px; gap: 4px; } }
+.today-stat { text-decoration: none; font-size: 17px; }
+.today-stat--league { color: #5B616B; }

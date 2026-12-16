@@ -1,9 +1,10 @@
 // Lesson flow: pick, COMPROBAR, feedback, CONTINUAR. Missed questions come back once at the end.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/store";
-import { Mascot } from "../art/Art";
+import { Aleta } from "../art/Art";
 import { buildPath } from "../engine/path";
-import { applyAnswer } from "../engine/game";
+import { applyAnswer, dayKey } from "../engine/game";
+import { applyFreeze, awardLesson, recordActivity } from "../engine/gems";
 import { isMastered, isPending, pickRound, record, shuffle } from "../engine/srs";
 import type { Question, State } from "../engine/types";
 import { useStrings } from "../i18n";
@@ -51,16 +52,27 @@ export default function Session({ kind }: { kind: string }) {
   const t0 = useRef(Date.now());
   const xp0 = useRef(game.xp);
   const started = useRef(false);
+  const act0 = useRef(state.act?.[dayKey(new Date())] ?? 0);
+  const awarded = useRef(false);
+  const [gained, setGained] = useState(0);
 
   useEffect(() => {
     if (plan.checkpoint) { go("mock"); return; }
     if (started.current || !base) return;
     started.current = true;
-    update((st) => ({ ...st, round: (st.round || 0) + 1 }));
+    update((st) => ({ ...applyFreeze(st, new Date()), round: (st.round || 0) + 1 }));
   }, [plan.checkpoint, base, go, update]);
 
   const q = byId.get(queue[idx]);
   const done = secs !== null;
+
+  useEffect(() => {
+    if (!done || awarded.current) return;
+    awarded.current = true;
+    const o = { perfect: misses === 0, firstToday: act0.current === 0 };
+    setGained(awardLesson(state, o, game.days).gained);
+    update((st) => awardLesson(st, o, st.g?.days ?? 0).state);
+  }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const check = () => {
     if (!q || picked === null || verdict) return;
@@ -71,7 +83,7 @@ export default function Session({ kind }: { kind: string }) {
       const mastered = bank.questions.filter((x) => isMastered(after, x.id)).length;
       const r = applyAnswer(game, ok, true, mastered, new Date(), Math.random);
       combo = r.events.find((e) => e.type === "combo")?.n ?? null;
-      update((st) => ({ ...record(st, q.id, ok), g: r.game }));
+      update((st) => recordActivity({ ...record(st, q.id, ok), g: r.game }, new Date(), 1));
       if (!ok) setMisses((m) => m + 1);
     }
     setQueue(afterAnswer(queue, base, idx, ok));
@@ -88,7 +100,7 @@ export default function Session({ kind }: { kind: string }) {
   if (!q && !done) {
     return (
       <div className="qz-done">
-        <Mascot size={120} />
+        <Aleta size={120} />
         <p>{kind.startsWith("review") ? s.emptyReview : s.empty}</p>
         <div className="qz-done-go"><button type="button" className="btn btn-p" onClick={() => go("today")}>{s.back}</button></div>
       </div>
@@ -98,7 +110,7 @@ export default function Session({ kind }: { kind: string }) {
     const pct = base ? Math.round(((base - misses) * 100) / base) : 100;
     return (
       <LessonComplete title={misses === 0 ? z.excellent : z.done} sub={misses === 0 ? z.perfectSub : z.doneSub}
-        stats={{ xp: Math.max(0, game.xp - xp0.current), secs: secs!, pct }}>
+        stats={{ xp: Math.max(0, game.xp - xp0.current), secs: secs!, pct }} gems={gained}>
         <button type="button" className="btn btn-p" onClick={() => go("today")}>{z.cont}</button>
       </LessonComplete>
     );

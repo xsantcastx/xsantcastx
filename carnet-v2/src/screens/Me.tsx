@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import { useApp } from "../app/store";
 import { useStrings } from "../i18n";
-import { Shield, TIERS } from "../art/Art";
-import { BADGE_IDS, levelFor, type BadgeId } from "../engine/game";
+import { Aleta, Flame, Gem, Icon, Shield, TIERS } from "../art/Art";
+import { BADGE_IDS, dayStreak, levelFor, type BadgeId } from "../engine/game";
+import { activityGrid, gemsOf } from "../engine/gems";
 import { GROUP_SIZE, standing } from "../engine/league";
-import { isMastered } from "../engine/srs";
+import { isMastered, topicStats } from "../engine/srs";
 import { parseSave, serialize } from "../engine/storage";
 import { emptyState } from "../engine/types";
 import "./Me.css";
@@ -14,6 +15,10 @@ const S = {
     title: "Yo", sub: "Tu progreso se guarda en este dispositivo. Haz una copia de seguridad de vez en cuando.",
     level: "Nivel", lvlXp: "{xp} XP", toNext: "{n} para {name}", max: "Nivel máximo", mastered: "de {t} dominadas", mocks: "simulacros", best: "mejor racha",
     league: "Liga {t}", place: "Puesto {p} de {n} esta semana", see: "Ver", badges: "Insignias", count: "{a} de {b}", got: "conseguida", locked: "por conseguir",
+    streakNow: "racha de días", bestCombo: "mejor racha de aciertos", totalXp: "XP total", passed: "simulacros aprobados", acc: "de acierto",
+    onFire: "Racha en llamas", shop: "Tienda", shopSub: "Gemas para vestir a Aleta y más", gems: "{n} gemas", alias: "Aleta y tú",
+    cal: "Tu actividad", calLess: "Menos", calMore: "Más", calSum: "En las últimas 12 semanas practicaste {d} días y respondiste {n} preguntas.", calDay: "{n} respuestas el {d}",
+    weak: "Temas a reforzar", weakNone: "Responde preguntas y aquí verás tus temas más flojos.",
     settings: "Ajustes", lang: "Idioma", exam: "Fecha del examen", noExam: "Sin fecha", clear: "Quitar fecha", backup: "Copia de seguridad",
     save: "Guardar copia", load: "Cargar copia", badFile: "Ese archivo no es una copia válida.", loaded: "Copia cargada.",
     del: "Borrar mi progreso", sure: "Se borrarán tus respuestas, simulacros, insignias y liga. No se puede deshacer.", yes: "Sí, borrar todo", no: "Cancelar",
@@ -25,6 +30,10 @@ const S = {
     title: "Me", sub: "Your progress is saved on this device. Make a backup now and then.",
     level: "Level", lvlXp: "{xp} XP", toNext: "{n} to {name}", max: "Top level", mastered: "of {t} mastered", mocks: "mock exams", best: "best streak",
     league: "{t} league", place: "Place {p} of {n} this week", see: "View", badges: "Badges", count: "{a} of {b}", got: "earned", locked: "not yet",
+    streakNow: "day streak", bestCombo: "best answer streak", totalXp: "total XP", passed: "mock exams passed", acc: "accuracy",
+    onFire: "Streak on fire", shop: "Shop", shopSub: "Gems to dress Aleta and more", gems: "{n} gems", alias: "Aleta and you",
+    cal: "Your activity", calLess: "Less", calMore: "More", calSum: "In the last 12 weeks you practised {d} days and answered {n} questions.", calDay: "{n} answers on {d}",
+    weak: "Topics to work on", weakNone: "Answer some questions and your weakest topics show up here.",
     settings: "Settings", lang: "Language", exam: "Exam date", noExam: "No date", clear: "Clear date", backup: "Backup",
     save: "Save backup", load: "Load backup", badFile: "That file is not a valid backup.", loaded: "Backup loaded.",
     del: "Delete my progress", sure: "This erases your answers, mock exams, badges and league. It cannot be undone.", yes: "Yes, delete everything", no: "Cancel",
@@ -44,6 +53,19 @@ export default function Me() {
   const lv = levelFor(game.xp);
   const mastered = bank.questions.filter((q) => isMastered(state, q.id)).length;
   const st = standing(state, new Date());
+  const now = new Date();
+  const streak = dayStreak(game, now);
+  const fire = streak >= 7;
+  const seen = Object.values(state.ans).reduce((t, a) => [t[0] + a[0], t[1] + a[1]], [0, 0]);
+  const acc = seen[0] + seen[1] ? Math.round((seen[0] * 100) / (seen[0] + seen[1])) : 0;
+  const passed = state.sims.filter((m) => m.p || m.e <= 3).length;
+  const grid = activityGrid(state.act, now, 12);
+  const cells = grid.flat().filter((c): c is NonNullable<typeof c> => !!c);
+  const activeDays = cells.filter((c) => c.n > 0).length, answers = cells.reduce((t, c) => t + c.n, 0);
+  const weak = Object.entries(bank.topics)
+    .map(([id, name]) => ({ id, name, pct: topicStats(state, bank.questions.filter((q) => q.topic === id).map((q) => q.id)).pct }))
+    .filter((t): t is { id: string; name: string; pct: number } => t.pct !== null)
+    .sort((a, b) => a.pct - b.pct).slice(0, 5);
   const earned = BADGE_IDS.filter((id) => game.b[id]);
 
   const download = () => {
@@ -73,18 +95,57 @@ export default function Me() {
         <div className="me-stack">
           <section className="card me-stack" aria-label={s.level}>
             <div className="me-lvl">
-              <span className="me-n" aria-hidden="true">{lv.n}</span>
+              <span className="me-aleta"><Aleta size={84} /></span>
               <div>
-                <b style={{ display: "block", fontSize: 20 }}>{s.level} {lv.n}: {s.levels[lv.n]}</b>
+                <b style={{ display: "block", fontSize: 20 }}>{game.alias || s.alias}</b>
+                <b style={{ display: "block" }}>{s.level} {lv.n}: {s.levels[lv.n]}</b>
                 <span className="small muted">{lv.to === null ? `${fill(s.lvlXp, { xp: game.xp })}. ${s.max}` : `${fill(s.lvlXp, { xp: game.xp })} · ${fill(s.toNext, { n: lv.to - game.xp, name: s.levels[lv.n + 1] })}`}</span>
               </div>
             </div>
             <div className="me-bar" role="progressbar" aria-label={s.level} aria-valuenow={lv.pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${lv.pct}%` }} /></div>
-            <div className="me-stats">
-              <div><b>{mastered}</b><span className="small">{fill(s.mastered, { t: bank.questions.length })}</span></div>
-              <div><b>{state.sims.length}</b><span className="small">{s.mocks}</span></div>
-              <div><b>{game.best}</b><span className="small">{s.best}</span></div>
+            <div className="me-tiles">
+              <div className={`me-tile${fire ? " me-fire" : ""}`}>
+                <span className="me-ti">{fire ? <Flame size={26} /> : <Icon name="racha" size={26} />}</span>
+                <b>{streak}</b><span className="small">{fire ? s.onFire : s.streakNow}</span>
+              </div>
+              <div className="me-tile"><span className="me-ti"><Icon name="xp" size={26} /></span><b>{game.best}</b><span className="small">{s.bestCombo}</span></div>
+              <div className="me-tile"><span className="me-ti"><Icon name="xp" size={26} /></span><b>{game.xp}</b><span className="small">{s.totalXp}</span></div>
+              <div className="me-tile"><span className="me-ti"><Icon name="check" size={26} /></span><b>{mastered}</b><span className="small">{fill(s.mastered, { t: bank.questions.length })}</span></div>
+              <div className="me-tile"><span className="me-ti"><Icon name="examen" size={26} /></span><b>{passed}</b><span className="small">{s.passed}</span></div>
+              <div className="me-tile"><span className="me-ti"><Icon name="target" size={26} /></span><b>{acc} %</b><span className="small">{s.acc}</span></div>
             </div>
+          </section>
+          <a href="#/shop" className="card me-leaguelink me-shoplink">
+            <span className="l"><Gem size={36} />
+              <span><b style={{ display: "block" }}>{s.shop}</b><span className="small muted">{s.shopSub}</span></span></span>
+            <span className="gem-n">{fill(s.gems, { n: gemsOf(state) })}</span>
+          </a>
+          <section className="card me-stack" aria-labelledby="me-cal">
+            <h2 id="me-cal" style={{ fontSize: 18 }}>{s.cal}</h2>
+            <div className="me-heat" role="img" aria-label={fill(s.calSum, { d: activeDays, n: answers })}>
+              {grid.map((col, i) => (
+                <div key={i} className="me-col">
+                  {col.map((c, j) => <span key={j} className={`me-cell${c ? ` l${c.level}` : " none"}`} title={c ? fill(s.calDay, { n: c.n, d: c.key }) : undefined} />)}
+                </div>
+              ))}
+            </div>
+            <div className="me-legend small muted" aria-hidden>
+              <span>{s.calLess}</span>{[0, 1, 2, 3, 4].map((l) => <span key={l} className={`me-cell l${l}`} />)}<span>{s.calMore}</span>
+            </div>
+            <p className="small muted">{fill(s.calSum, { d: activeDays, n: answers })}</p>
+          </section>
+          <section className="card me-stack" aria-labelledby="me-weak">
+            <h2 id="me-weak" style={{ fontSize: 18 }}>{s.weak}</h2>
+            {weak.length === 0 ? <p className="small muted">{s.weakNone}</p> : (
+              <ul className="me-weak">
+                {weak.map((t) => (
+                  <li key={t.id}>
+                    <span className="me-wrow"><span>{t.name}</span><b>{t.pct} %</b></span>
+                    <div className="me-wbar" role="progressbar" aria-label={t.name} aria-valuenow={t.pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${t.pct}%` }} /></div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
           <a href="#/league" className="card me-leaguelink">
             <span className="l"><Shield tier={st.tier} size={36} />

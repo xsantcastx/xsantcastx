@@ -7,13 +7,13 @@ import "./practice.css";
 
 const S = {
   es: {
-    title: "Practicar", sub: "Elige un tema. Primero salen las preguntas que fallaste.", reviewH: "Repasar mis fallos",
+    title: "Practicar", sub: "Elige un tema. Primero salen las preguntas que fallaste.", reviewH: "Repasar mis fallos", tools: "Herramientas", dictH: "Diccionario del conductor", dictD: "Qué significa cada palabra, con equivalentes de Latinoamérica.", signsH: "Señales de tráfico", signsD: "Todas las señales con su significado y un truco.",
     pending: "{n} preguntas pendientes. Cada una se quita tras 3 aciertos seguidos.", none: "No tienes fallos pendientes.", review: "Repasar",
     filter: "Filtrar temas", all: "Todos los temas", weak: "A reforzar", mastered: "{n} de {total} dominadas",
     acc: "{pct} % de aciertos", fresh: "Sin empezar", noWeak: "Ningún tema necesita refuerzo ahora mismo.",
   },
   en: {
-    title: "Practice", sub: "Pick a topic. Questions you missed come first.", reviewH: "Review my mistakes",
+    title: "Practice", sub: "Pick a topic. Questions you missed come first.", tools: "Tools", dictH: "Driver's dictionary", dictD: "What each Spanish driving word means, with Latin American equivalents.", signsH: "Road signs", signsD: "Every sign with its meaning and a memory trick.", reviewH: "Review my mistakes",
     pending: "{n} questions pending. Each one clears after 3 correct in a row.", none: "You have no pending mistakes.", review: "Review",
     filter: "Filter topics", all: "All topics", weak: "Needs work", mastered: "{n} of {total} mastered",
     acc: "{pct}% correct", fresh: "Not started", noWeak: "No topic needs work right now.",
@@ -40,6 +40,10 @@ export default function Practice() {
         <div className="pr-review-t"><b>{s.reviewH}</b><span className="small muted">{pending ? s.pending.replace("{n}", String(pending)) : s.none}</span></div>
         <button type="button" className="btn btn-p pr-review-b" disabled={!pending} onClick={() => go("session/review")}>{s.review}</button>
       </section>
+      <nav className="pr-tools" aria-label={s.tools}>
+        <a href="#/dictionary" className="card pr-tool"><b>{s.dictH}</b><span className="small muted">{s.dictD}</span></a>
+        <a href="#/signs" className="card pr-tool"><b>{s.signsH}</b><span className="small muted">{s.signsD}</span></a>
+      </nav>
       <div role="tablist" aria-label={s.filter} className="pr-tabs">
         <button type="button" role="tab" aria-selected={tab === "all"} onClick={() => setTab("all")}>{s.all}</button>
         <button type="button" role="tab" aria-selected={tab === "weak"} onClick={() => setTab("weak")}>{s.weak} ({weakCount})</button>

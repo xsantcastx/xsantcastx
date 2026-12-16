@@ -1,14 +1,15 @@
 // Mock exam: 30 questions, 30 minutes, no feedback until handed in; then the result.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/store";
-import { Icon, Mascot } from "../art/Art";
+import { Aleta, Icon } from "../art/Art";
 import { applyAnswer, applyMock } from "../engine/game";
+import { awardMock, recordActivity } from "../engine/gems";
 import { buildMock, MOCK_MINUTES } from "../engine/mock";
 import { PASS_MAX_MISTAKES, readiness, READY_STREAK } from "../engine/readiness";
 import { isMastered, record } from "../engine/srs";
 import type { MockResult, Question } from "../engine/types";
 import { useStrings } from "../i18n";
-import { mmss, StatCards } from "./quiz/LessonComplete";
+import { GemGain, mmss, StatCards } from "./quiz/LessonComplete";
 import { QuestionView } from "./quiz/QuestionView";
 import { QZ } from "./quiz/strings";
 import { useQuizKeys } from "./quiz/useQuizKeys";
@@ -36,7 +37,7 @@ const S = {
   },
 };
 
-interface Result { wrong: { q: Question; a: number | null }[]; secs: number; xp: number; sims: MockResult[]; total: number }
+interface Result { wrong: { q: Question; a: number | null }[]; secs: number; xp: number; sims: MockResult[]; total: number; gems: number }
 
 export default function Mock() {
   const { state, game, bank, update, go } = useApp();
@@ -69,9 +70,11 @@ export default function Mock() {
     g = applyMock(g, wrong.length, now).game;
     const secs = Math.min(MOCK_MINUTES * 60, Math.round((now.getTime() - t0.current) / 1000));
     const sims: MockResult[] = [...state.sims, { d: now.getTime(), e: wrong.length, p: wrong.length <= PASS_MAX_MISTAKES ? 1 : 0, m: Math.max(1, Math.round(secs / 60)) }];
-    update((old) => ({ ...old, ans: st.ans, sims, g }));
+    const pass = wrong.length <= PASS_MAX_MISTAKES;
+    const made = (old: typeof state) => awardMock(recordActivity({ ...old, ans: st.ans, sims, g }, now, ans.filter((a) => a !== null).length), pass, g.days);
+    update((old) => made(old).state);
     setConfirm(false);
-    setResult({ wrong, secs, xp: Math.max(0, g.xp - game.xp), sims, total });
+    setResult({ wrong, secs, xp: Math.max(0, g.xp - game.xp), sims, total, gems: made(state).gained });
   };
   const submitRef = useRef(submit);
   submitRef.current = submit;
@@ -150,7 +153,7 @@ function MockResult({ r, topics, s, go }: { r: Result; topics: Record<string, st
   return (
     <div className="mk-res">
       <section className="mk-res-top">
-        <Mascot size={96} />
+        <Aleta size={96} />
         <div className="mk-res-t">
           <span className={`mk-tag ${pass ? "mk-pass" : "mk-fail"}`}>{pass ? s.apto : s.nopt}</span>
           <h1 className="h1">{s.failsOf.replace("{e}", String(e)).replace("{total}", String(r.total)).replace("{v}", pass ? s.passed : s.failed)}</h1>
@@ -198,6 +201,7 @@ function MockResult({ r, topics, s, go }: { r: Result; topics: Record<string, st
             { label: z.time.toUpperCase(), value: mmss(r.secs), icon: "clock", tone: "time" },
             { label: z.acc.toUpperCase(), value: `${pct} %`, icon: "target", tone: "acc" },
           ]} />
+          {r.gems > 0 && <GemGain n={r.gems} />}
           <button type="button" className="btn btn-s" onClick={() => go("today")}><Icon name="hoy" size={22} />{s.home}</button>
         </div>
       </div>

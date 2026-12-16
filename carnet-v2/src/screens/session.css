@@ -14,3 +14,15 @@
   .ss-foot { position: static; margin: 0; padding: 0; background: none; }
   .ss-foot > .qz-fb { margin-top: 0; }
 }
+
+/* Reward motion: short, transform/opacity only, so text never moves or gets covered. */
+.ss-bar > div { background: var(--accent); transition: width .45s cubic-bezier(.3, .7, .3, 1); }
+.qz-opt-right { animation: rw-pop .32s ease-out; }
+.qz-opt-wrong { animation: rw-shake .28s ease-in-out; }
+.qz-fb-ok .qz-go { animation: rw-pop .32s .08s ease-out; }
+.qz-combo { animation: rw-slide .3s ease-out; }
+.rw-gain { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 190px; padding: 0 18px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong); font-size: 20px; }
+@media (prefers-reduced-motion: reduce) {
+  .qz-opt-right, .qz-opt-wrong, .qz-fb-ok .qz-go, .qz-combo { animation: none; }
+  .ss-bar > div { transition: none; }
+}

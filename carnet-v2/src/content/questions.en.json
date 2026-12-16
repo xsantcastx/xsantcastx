@@ -438,7 +438,11 @@
    ],
    "answer": 0,
    "explanation": "Outside built-up areas they are normally placed 150 to 250 m before the danger, unless a panel shows a different distance.",
-   "tip": "\"150-250\": enough time to react at 90 km/h."
+   "tip": "\"150-250\": enough time to react at 90 km/h.",
+   "sign": {
+    "kind": "peligro",
+    "label": ""
+   }
   },
   {
    "id": "p29",
@@ -451,7 +455,11 @@
    ],
    "answer": 1,
    "explanation": "Cars (turismos) and motorcycles may drive at a maximum of 120 km/h on motorways (autopistas) and dual carriageways (autovías), unless a sign says otherwise.",
-   "tip": "Motorway = 120. \"One-two-zero: the top speed of all\"."
+   "tip": "Motorway = 120. \"One-two-zero: the top speed of all\".",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p30",
@@ -529,7 +537,11 @@
    ],
    "answer": 1,
    "explanation": "You may not drive at less than half the general speed limit of the road for your type of vehicle. On a motorway: 120 / 2 = 60 km/h.",
-   "tip": "Minimum = half the maximum."
+   "tip": "Minimum = half the maximum.",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p36",
@@ -620,7 +632,11 @@
    ],
    "answer": 1,
    "explanation": "Buses have a limit of 100 km/h on motorways (autopistas) and dual carriageways (autovías).",
-   "tip": "Bus = 100: \"a hundred passengers, a hundred km/h\"."
+   "tip": "Bus = 100: \"a hundred passengers, a hundred km/h\".",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p43",
@@ -633,7 +649,11 @@
    ],
    "answer": 1,
    "explanation": "Speed limits usually end at the next intersection, unless they are repeated or otherwise indicated.",
-   "tip": "Speed signs \"die\" at junctions."
+   "tip": "Speed signs \"die\" at junctions.",
+   "sign": {
+    "kind": "max",
+    "label": "70"
+   }
   },
   {
    "id": "p44",
@@ -659,7 +679,11 @@
    ],
    "answer": 1,
    "explanation": "Vehicles already driving inside the roundabout (glorieta) have priority over those trying to enter.",
-   "tip": "\"Whoever is inside is at home\": those outside wait at the door."
+   "tip": "\"Whoever is inside is at home\": those outside wait at the door.",
+   "sign": {
+    "kind": "glorieta",
+    "label": ""
+   }
   },
   {
    "id": "p46",
@@ -763,7 +787,11 @@
    ],
    "answer": 1,
    "explanation": "When merging you must give way to traffic on the main road, using the acceleration lane to match your speed.",
-   "tip": "Arriving late to a party: you fit in, not them."
+   "tip": "Arriving late to a party: you fit in, not them.",
+   "sign": {
+    "kind": "autovia",
+    "label": ""
+   }
   },
   {
    "id": "p54",
@@ -776,7 +804,11 @@
    ],
    "answer": 0,
    "explanation": "Signs take precedence over the priority-to-the-right rule. With a give way sign you must let everyone on the main road pass, whichever side they come from.",
-   "tip": "The sign beats the right-hand rule."
+   "tip": "The sign beats the right-hand rule.",
+   "sign": {
+    "kind": "ceda",
+    "label": ""
+   }
   },
   {
    "id": "p55",
@@ -789,7 +821,11 @@
    ],
    "answer": 1,
    "explanation": "At marked pedestrian crossings, pedestrians have priority. Slow down as you approach and stop if necessary.",
-   "tip": "Zebra stripes = the pedestrian is king."
+   "tip": "Zebra stripes = the pedestrian is king.",
+   "sign": {
+    "kind": "pasopeat",
+    "label": ""
+   }
   },
   {
    "id": "p56",
@@ -802,7 +838,11 @@
    ],
    "answer": 0,
    "explanation": "Cyclists riding in a cycle lane or on a cyclist crossing have priority over motor vehicles.",
-   "tip": "The cycle lane is their motorway: they rule there."
+   "tip": "The cycle lane is their motorway: they rule there.",
+   "sign": {
+    "kind": "ciclovia",
+    "label": ""
+   }
   },
   {
    "id": "p57",
@@ -815,7 +855,11 @@
    ],
    "answer": 1,
    "explanation": "To leave the roundabout, move to the outer lane in advance, signalling, and exit from there without cutting across anyone.",
-   "tip": "You leave through the outside door."
+   "tip": "You leave through the outside door.",
+   "sign": {
+    "kind": "glorieta",
+    "label": ""
+   }
   },
   {
    "id": "p58",
@@ -854,7 +898,11 @@
    ],
    "answer": 1,
    "explanation": "When overtaking cyclists or vehicles without a cabin you must leave at least 1.5 metres and, if necessary, move fully or partly into the opposite lane.",
-   "tip": "1.5 m: about one and a half bikes long."
+   "tip": "1.5 m: about one and a half bikes long.",
+   "sign": {
+    "kind": "ciclistas",
+    "label": ""
+   }
   },
   {
    "id": "p61",
@@ -867,7 +915,11 @@
    ],
    "answer": 1,
    "explanation": "On conventional roads, to overtake cyclists or mopeds (ciclomotores) you must slow to 20 km/h below the maximum permitted speed.",
-   "tip": "It used to be +20; with bikes it's now -20."
+   "tip": "It used to be +20; with bikes it's now -20.",
+   "sign": {
+    "kind": "ciclistas",
+    "label": ""
+   }
   },
   {
    "id": "p62",
@@ -880,7 +932,11 @@
    ],
    "answer": 1,
    "explanation": "Overtaking is prohibited at marked pedestrian crossings and in their vicinity.",
-   "tip": "Someone could step out hidden by the car you're passing."
+   "tip": "Someone could step out hidden by the car you're passing.",
+   "sign": {
+    "kind": "pasopeat",
+    "label": ""
+   }
   },
   {
    "id": "p63",
@@ -997,7 +1053,11 @@
    ],
    "answer": 1,
    "explanation": "Reversing is prohibited on motorways (autopistas) and dual carriageways (autovías). If you miss your exit, carry on to the next one.",
-   "tip": "Missed your exit? Take the next one, never go backwards."
+   "tip": "Missed your exit? Take the next one, never go backwards.",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p72",
@@ -1114,7 +1174,11 @@
    ],
    "answer": 1,
    "explanation": "Stopping on the hard shoulder of motorways and dual carriageways is only allowed in an emergency. It is very dangerous.",
-   "tip": "The motorway hard shoulder is for emergencies, not naps."
+   "tip": "The motorway hard shoulder is for emergencies, not naps.",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p81",
@@ -2167,7 +2231,11 @@
    ],
    "answer": 0,
    "explanation": "Hazard warning lights (luces de emergencia) warn drivers behind you of a sudden drop in speed.",
-   "tip": "Sudden jam = hazards on for the folks behind."
+   "tip": "Sudden jam = hazards on for the folks behind.",
+   "sign": {
+    "kind": "autovia",
+    "label": ""
+   }
   },
   {
    "id": "p162",
@@ -2219,7 +2287,11 @@
    ],
    "answer": 1,
    "explanation": "As a general rule you drive in the right-hand lane. The others are for overtaking, or when traffic is very heavy.",
-   "tip": "Right to cruise, left to pass."
+   "tip": "Right to cruise, left to pass.",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p166",
@@ -2232,7 +2304,11 @@
    ],
    "answer": 1,
    "explanation": "Never reverse or turn around on a dual carriageway. Carry on to the next exit.",
-   "tip": "Missed it? Chill, take the next one."
+   "tip": "Missed it? Chill, take the next one.",
+   "sign": {
+    "kind": "autovia",
+    "label": ""
+   }
   },
   {
    "id": "p167",
@@ -2271,7 +2347,11 @@
    ],
    "answer": 1,
    "explanation": "Children are unpredictable. Slow down and be ready to brake.",
-   "tip": "Kids nearby = foot off the gas."
+   "tip": "Kids nearby = foot off the gas.",
+   "sign": {
+    "kind": "ninos",
+    "label": ""
+   }
   },
   {
    "id": "p170",
@@ -2284,7 +2364,11 @@
    ],
    "answer": 1,
    "explanation": "The acceleration lane is for matching your speed to the traffic. Stopping at the end is dangerous, unless absolutely necessary.",
-   "tip": "Speed up to slot in, like stepping onto a moving walkway."
+   "tip": "Speed up to slot in, like stepping onto a moving walkway.",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p171",
@@ -2518,7 +2602,11 @@
    ],
    "answer": 1,
    "explanation": "Cyclists over 14 may ride on the hard shoulder of dual carriageways (autovías) unless expressly prohibited. On motorways (autopistas), never.",
-   "tip": "Autovía has a \"v\" for velocípedo (bicycle): bikes yes; autopista: no."
+   "tip": "Autovía has a \"v\" for velocípedo (bicycle): bikes yes; autopista: no.",
+   "sign": {
+    "kind": "autovia",
+    "label": ""
+   }
   },
   {
    "id": "p189",
@@ -2531,7 +2619,11 @@
    ],
    "answer": 0,
    "explanation": "Cyclists must ride on the right-hand hard shoulder if it is usable and wide enough. If not, as far to the right of the carriageway as possible.",
-   "tip": "Bike on a country road = hard shoulder."
+   "tip": "Bike on a country road = hard shoulder.",
+   "sign": {
+    "kind": "ciclistas",
+    "label": ""
+   }
   },
   {
    "id": "p190",

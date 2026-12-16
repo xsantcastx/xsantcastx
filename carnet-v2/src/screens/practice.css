@@ -14,3 +14,8 @@
 .pr-bar > div { height: 100%; border-radius: 999px; background: #17773A; }
 .pr-tile-f { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 @media (hover: hover) { .pr-tile:hover { border-color: #9DC0EA; } .pr-weak:hover { border-color: #E0B400; } }
+
+.pr-tools { display: grid; gap: 12px; }
+.pr-tool { display: flex; flex-direction: column; gap: 2px; color: #14171C; text-decoration: none; min-height: 72px; border-width: 1.5px; }
+.pr-tool:hover { border-color: #9DC0EA; }
+@media (min-width: 600px) { .pr-tools { grid-template-columns: 1fr 1fr; } }

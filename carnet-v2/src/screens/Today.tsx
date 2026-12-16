@@ -1,7 +1,8 @@
 // Hoy: the winding path of lessons toward the exam, plus league and readiness.
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useApp } from "../app/store";
-import { Icon, Mascot, Shield, TIERS } from "../art/Art";
+import { Aleta, Flame, Gem, Icon, Shield, TIERS } from "../art/Art";
+import { applyFreeze, freezeApplies, gemsOf } from "../engine/gems";
 import { readiness } from "../engine/readiness";
 import type { MockResult } from "../engine/types";
 import { buildPath, type Step } from "../engine/path";
@@ -13,7 +14,7 @@ import "./Today.css";
 const S = {
   es: {
     unit: "Unidad {u} · paso {n} de {t}", exam: "Examen", examIn: "Faltan {d} días para el examen", examToday: "El examen es hoy", examTomorrow: "El examen es mañana",
-    days: "días", xp: "XP", path: "Tu camino al examen", start: "Empezar",
+    days: "días", gems: "{n} gemas", xp: "XP", path: "Tu camino al examen", start: "Empezar",
     stepDone: "Paso {n}, hecho: {name}", stepNow: "Paso {n}, hoy: {name}", stepLocked: "Paso {n}, bloqueado: {name}",
     checkDone: "Paso {n}, simulacro de control, hecho", checkNow: "Paso {n}, simulacro de control, toca ahora", checkLocked: "Paso {n}, simulacro de control, bloqueado",
     league: "Liga de la semana", endsIn: "Acaba en {d} días", endsToday: "Acaba hoy", place: "{tier} · puesto {p} de {g}",
@@ -22,7 +23,7 @@ const S = {
   },
   en: {
     unit: "Unit {u} · step {n} of {t}", exam: "Exam", examIn: "{d} days to your exam", examToday: "Your exam is today", examTomorrow: "Your exam is tomorrow",
-    days: "days", xp: "XP", path: "Your path to the exam", start: "Start",
+    days: "days", gems: "{n} gems", xp: "XP", path: "Your path to the exam", start: "Start",
     stepDone: "Step {n}, done: {name}", stepNow: "Step {n}, today: {name}", stepLocked: "Step {n}, locked: {name}",
     checkDone: "Step {n}, checkpoint mock exam, done", checkNow: "Step {n}, checkpoint mock exam, up next", checkLocked: "Step {n}, checkpoint mock exam, locked",
     league: "This week's league", endsIn: "Ends in {d} days", endsToday: "Ends today", place: "{tier} · place {p} of {g}",
@@ -38,7 +39,7 @@ const parseDay = (iso: string) => { const [y, m, d] = iso.split("-").map(Number)
 const daysBetween = (a: Date, b: Date) => Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()).getTime() - new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime()) / 864e5);
 
 export default function Today() {
-  const { state, game, lang, bank, go } = useApp();
+  const { state, game, lang, bank, go, update } = useApp();
   const s = useStrings(S);
   const now = new Date();
   const steps = useMemo(() => buildPath(bank, state), [bank, state]);
@@ -49,6 +50,9 @@ export default function Today() {
   const tier = TIERS[Math.max(0, Math.min(TIERS.length - 1, st.tier))];
   const streak = dayStreak(game, now);
   const wk = weekXp(game, now);
+  const fire = streak >= 7;
+  // One missed day with a freeze in the bag: spend it so the streak carries on.
+  useEffect(() => { if (freezeApplies(state, new Date())) update((x) => applyFreeze(x, new Date())); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const exam = state.exam ? parseDay(state.exam) : null;
   const left = exam ? daysBetween(now, exam) : null;
   const leagueDays = Math.max(0, daysBetween(now, st.endsAt));
@@ -66,9 +70,10 @@ export default function Today() {
   return (
     <>
       <div className="today-stats">
-        <span className="today-stat today-stat--streak"><Icon name="racha" />{streak} {s.days}</span>
-        <span className="today-stat today-stat--xp"><Icon name="xp" />{wk || game.xp} {s.xp}</span>
-        <span className="today-stat today-stat--league"><Shield tier={st.tier} />{tier[lang]} · {st.pos}.º</span>
+        <span className={`today-stat today-stat--streak${fire ? " today-fire" : ""}`} aria-label={`${streak} ${s.days}`}>{fire ? <Flame /> : <Icon name="racha" />}<span aria-hidden>{streak}</span></span>
+        <a href="#/shop" className="today-stat today-stat--gems" aria-label={fill(s.gems, { n: gemsOf(state) })}><Gem /><span aria-hidden>{gemsOf(state)}</span></a>
+        <span className="today-stat today-stat--xp" aria-label={`${wk || game.xp} ${s.xp}`}><Icon name="xp" /><span aria-hidden>{wk || game.xp}</span></span>
+        <a href="#/league" className="today-stat today-stat--league" aria-label={fill(s.place, { tier: tier[lang], p: st.pos, g: GROUP_SIZE })}><Shield tier={st.tier} /><span aria-hidden>{st.pos}.º</span></a>
       </div>
 
       {cur && (
@@ -103,7 +108,7 @@ export default function Today() {
               </li>
             ))}
           </ol>
-          <div className="today-aleta"><Mascot size={108} /></div>
+          <div className="today-aleta"><Aleta size={108} /></div>
         </div>
 
         <div className="today-side">

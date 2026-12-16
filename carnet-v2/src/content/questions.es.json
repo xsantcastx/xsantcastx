@@ -438,7 +438,11 @@
    ],
    "answer": 0,
    "explanation": "Fuera de poblado se colocan, normalmente, entre 150 y 250 m antes del peligro, salvo que un panel indique otra distancia.",
-   "tip": "«150-250»: tiempo suficiente para reaccionar a 90 km/h."
+   "tip": "«150-250»: tiempo suficiente para reaccionar a 90 km/h.",
+   "sign": {
+    "kind": "peligro",
+    "label": ""
+   }
   },
   {
    "id": "p29",
@@ -451,7 +455,11 @@
    ],
    "answer": 1,
    "explanation": "Los turismos y motocicletas pueden circular a 120 km/h como máximo en autopistas y autovías, salvo señal que indique otra cosa.",
-   "tip": "Autopista = 120. «Uno-dos-cero: la más alta de todas»."
+   "tip": "Autopista = 120. «Uno-dos-cero: la más alta de todas».",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p30",
@@ -529,7 +537,11 @@
    ],
    "answer": 1,
    "explanation": "No se puede circular a menos de la mitad de la velocidad genérica de la vía para tu tipo de vehículo. En autopista: 120 / 2 = 60 km/h.",
-   "tip": "Mínima = la mitad de la máxima."
+   "tip": "Mínima = la mitad de la máxima.",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p36",
@@ -620,7 +632,11 @@
    ],
    "answer": 1,
    "explanation": "Los autobuses tienen un límite de 100 km/h en autopistas y autovías.",
-   "tip": "Bus = 100: «cien pasajeros, cien kilómetros»."
+   "tip": "Bus = 100: «cien pasajeros, cien kilómetros».",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p43",
@@ -633,7 +649,11 @@
    ],
    "answer": 1,
    "explanation": "Las limitaciones de velocidad suelen terminar en la siguiente intersección, salvo que se repitan o se indique otra cosa.",
-   "tip": "Las señales de velocidad «mueren» en los cruces."
+   "tip": "Las señales de velocidad «mueren» en los cruces.",
+   "sign": {
+    "kind": "max",
+    "label": "70"
+   }
   },
   {
    "id": "p44",
@@ -659,7 +679,11 @@
    ],
    "answer": 1,
    "explanation": "Los que circulan dentro de la glorieta tienen preferencia sobre los que pretenden entrar.",
-   "tip": "«El de dentro está en casa»: los de fuera esperan en la puerta."
+   "tip": "«El de dentro está en casa»: los de fuera esperan en la puerta.",
+   "sign": {
+    "kind": "glorieta",
+    "label": ""
+   }
   },
   {
    "id": "p46",
@@ -763,7 +787,11 @@
    ],
    "answer": 1,
    "explanation": "Al incorporarte debes ceder el paso a quienes circulan por la vía principal, usando el carril de aceleración para ajustar tu velocidad.",
-   "tip": "Llegas a una fiesta ya empezada: te adaptas tú."
+   "tip": "Llegas a una fiesta ya empezada: te adaptas tú.",
+   "sign": {
+    "kind": "autovia",
+    "label": ""
+   }
   },
   {
    "id": "p54",
@@ -776,7 +804,11 @@
    ],
    "answer": 0,
    "explanation": "Las señales prevalecen sobre la regla de la derecha. Con ceda el paso debes dejar pasar a todos los de la vía principal, vengan por donde vengan.",
-   "tip": "La señal anula la regla de la derecha."
+   "tip": "La señal anula la regla de la derecha.",
+   "sign": {
+    "kind": "ceda",
+    "label": ""
+   }
   },
   {
    "id": "p55",
@@ -789,7 +821,11 @@
    ],
    "answer": 1,
    "explanation": "En los pasos de peatones señalizados, los peatones tienen prioridad. Debes moderar la velocidad al acercarte y detenerte si es necesario.",
-   "tip": "Cebra pintada = el peatón es el rey."
+   "tip": "Cebra pintada = el peatón es el rey.",
+   "sign": {
+    "kind": "pasopeat",
+    "label": ""
+   }
   },
   {
    "id": "p56",
@@ -802,7 +838,11 @@
    ],
    "answer": 0,
    "explanation": "Los ciclistas que circulan por un carril bici o paso para ciclistas tienen prioridad sobre los vehículos a motor.",
-   "tip": "El carril bici es su autopista: ahí mandan ellos."
+   "tip": "El carril bici es su autopista: ahí mandan ellos.",
+   "sign": {
+    "kind": "ciclovia",
+    "label": ""
+   }
   },
   {
    "id": "p57",
@@ -815,7 +855,11 @@
    ],
    "answer": 1,
    "explanation": "Para abandonar la glorieta debes ir con antelación al carril exterior, señalizando, y salir desde ahí sin cortar el paso a otros.",
-   "tip": "Se sale «por la puerta de fuera»."
+   "tip": "Se sale «por la puerta de fuera».",
+   "sign": {
+    "kind": "glorieta",
+    "label": ""
+   }
   },
   {
    "id": "p58",
@@ -854,7 +898,11 @@
    ],
    "answer": 1,
    "explanation": "Al adelantar a ciclistas o vehículos sin cabina debes dejar al menos 1,5 metros y, si es necesario, invadir total o parcialmente el carril contrario.",
-   "tip": "1,5 m: más o menos la largura de una bici y media."
+   "tip": "1,5 m: más o menos la largura de una bici y media.",
+   "sign": {
+    "kind": "ciclistas",
+    "label": ""
+   }
   },
   {
    "id": "p61",
@@ -867,7 +915,11 @@
    ],
    "answer": 1,
    "explanation": "En vías convencionales, para adelantar a ciclistas o ciclomotores hay que reducir la velocidad en 20 km/h por debajo del máximo permitido.",
-   "tip": "Antes era «+20», ahora es «-20» con bicis."
+   "tip": "Antes era «+20», ahora es «-20» con bicis.",
+   "sign": {
+    "kind": "ciclistas",
+    "label": ""
+   }
   },
   {
    "id": "p62",
@@ -880,7 +932,11 @@
    ],
    "answer": 1,
    "explanation": "Está prohibido adelantar en los pasos de peatones señalizados y en sus proximidades.",
-   "tip": "Alguien podría salir tapado por el coche que adelantas."
+   "tip": "Alguien podría salir tapado por el coche que adelantas.",
+   "sign": {
+    "kind": "pasopeat",
+    "label": ""
+   }
   },
   {
    "id": "p63",
@@ -997,7 +1053,11 @@
    ],
    "answer": 1,
    "explanation": "En autopistas y autovías está prohibido circular marcha atrás. Si te pasas la salida, sigue hasta la siguiente.",
-   "tip": "¿Te pasaste la salida? Pues a la siguiente, nunca hacia atrás."
+   "tip": "¿Te pasaste la salida? Pues a la siguiente, nunca hacia atrás.",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p72",
@@ -1114,7 +1174,11 @@
    ],
    "answer": 1,
    "explanation": "Parar en el arcén de autopistas y autovías solo está permitido por emergencia. Es muy peligroso.",
-   "tip": "El arcén de la autopista es para urgencias, no para siestas."
+   "tip": "El arcén de la autopista es para urgencias, no para siestas.",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p81",
@@ -2167,7 +2231,11 @@
    ],
    "answer": 0,
    "explanation": "Las luces de emergencia advierten a los conductores que vienen detrás de una reducción brusca de velocidad.",
-   "tip": "Atasco súbito = «warnings» para el de atrás."
+   "tip": "Atasco súbito = «warnings» para el de atrás.",
+   "sign": {
+    "kind": "autovia",
+    "label": ""
+   }
   },
   {
    "id": "p162",
@@ -2219,7 +2287,11 @@
    ],
    "answer": 1,
    "explanation": "Por norma general se circula por el carril de la derecha. Los demás se usan para adelantar, o si hay mucha densidad de tráfico.",
-   "tip": "Derecha para ir, izquierda para pasar."
+   "tip": "Derecha para ir, izquierda para pasar.",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p166",
@@ -2232,7 +2304,11 @@
    ],
    "answer": 1,
    "explanation": "Nunca hagas marcha atrás ni cambies de sentido en autovía. Sigue hasta la siguiente salida.",
-   "tip": "Error de salida = paciencia, la siguiente."
+   "tip": "Error de salida = paciencia, la siguiente.",
+   "sign": {
+    "kind": "autovia",
+    "label": ""
+   }
   },
   {
    "id": "p167",
@@ -2271,7 +2347,11 @@
    ],
    "answer": 1,
    "explanation": "Los niños son impredecibles. Reduce la velocidad y prepárate para frenar.",
-   "tip": "Niños cerca = pie fuera del acelerador."
+   "tip": "Niños cerca = pie fuera del acelerador.",
+   "sign": {
+    "kind": "ninos",
+    "label": ""
+   }
   },
   {
    "id": "p170",
@@ -2284,7 +2364,11 @@
    ],
    "answer": 1,
    "explanation": "El carril de aceleración sirve para igualar tu velocidad a la del tráfico. Detenerte al final es peligroso, salvo que sea imprescindible.",
-   "tip": "Acelera para encajar, como en una cinta en marcha."
+   "tip": "Acelera para encajar, como en una cinta en marcha.",
+   "sign": {
+    "kind": "autopista",
+    "label": ""
+   }
   },
   {
    "id": "p171",
@@ -2518,7 +2602,11 @@
    ],
    "answer": 1,
    "explanation": "Los ciclistas mayores de 14 años pueden circular por el arcén de las autovías salvo prohibición expresa. En autopistas, nunca.",
-   "tip": "Autovía (con «v» de velo-cípedo) sí; autopista no."
+   "tip": "Autovía (con «v» de velo-cípedo) sí; autopista no.",
+   "sign": {
+    "kind": "autovia",
+    "label": ""
+   }
   },
   {
    "id": "p189",
@@ -2531,7 +2619,11 @@
    ],
    "answer": 0,
    "explanation": "Los ciclistas deben circular por el arcén derecho si es transitable y suficiente. Si no, lo más a la derecha posible de la calzada.",
-   "tip": "Bici en carretera = arcén."
+   "tip": "Bici en carretera = arcén.",
+   "sign": {
+    "kind": "ciclistas",
+    "label": ""
+   }
   },
   {
    "id": "p190",

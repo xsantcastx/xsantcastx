@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../app/store";
 import { useStrings } from "../i18n";
 import { Shield, TIERS } from "../art/Art";
+import { awardPromotion } from "../engine/gems";
 import { DEMOTE, GROUP_SIZE, PROMOTE, DIAMOND_GOAL, TOP_TIER, pendingResult, settle, standing, weekStart } from "../engine/league";
 import "./League.css";
 
@@ -39,7 +40,10 @@ export default function League() {
   const [now] = useState(() => new Date());
   // Settle a finished week once on mount; send the learner to the result if there is one.
   useEffect(() => {
-    const next = settle(state, new Date());
+    let next = settle(state, new Date());
+    // A promotion earns gems once, when the week is settled.
+    const l = next.lg?.last;
+    if (l && l !== state.lg?.last && l.to > l.from) next = awardPromotion(next);
     if (next !== state) update(() => next);
     if (pendingResult(next)) go("league-result");
     // eslint-disable-next-line react-hooks/exhaustive-deps

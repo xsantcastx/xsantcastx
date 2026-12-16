@@ -1,6 +1,14 @@
 /* App shell and shared building blocks, from the approved canvas. Phones first; rail from 900px. */
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
-:root { --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+:root {
+  --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Shared tokens some screens use (light palette of the canvas). */
+  --c-brand: #0A5AB4; --c-brand-text: #0A5AB4; --c-on-brand: #FFFFFF; --c-focus: #0A5AB4;
+  --c-surface-raised: #FFFFFF; --c-line: #DAD8D0; --c-ink: #14171C; --c-ink-muted: #5B616B; --c-accent-soft: #FFF4CC;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --tap: 44px;
+  --r-control: 10px; --r-card: 14px; --r-pill: 999px;
+  --fs-small: 14px; --lh-small: 20px; --fs-caption: 12px; --lh-caption: 16px;
+}
 body { margin: 0; background: #F6F6F3; color: #14171C; font: 400 17px/1.5 var(--font); font-variant-numeric: tabular-nums; }
 * { box-sizing: border-box; }
 h1, h2, h3, p { margin: 0; }
@@ -45,3 +53,13 @@ h1, h2, h3, p { margin: 0; }
   .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Accent theme (set from the shop) and shared reward animations. Existing classes are untouched. */
+:root { --accent: #0A5AB4; --accent-strong: #07447F; --accent-soft: #E4EEFA; }
+@keyframes rw-pop { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes rw-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+@keyframes rw-slide { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+@keyframes rw-glow { 0%, 100% { filter: drop-shadow(0 0 2px rgba(242, 107, 29, .5)); } 50% { filter: drop-shadow(0 0 7px rgba(255, 196, 0, .95)); } }
+@keyframes rw-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+.flame { animation: rw-glow 2.4s ease-in-out infinite; }
+.gem-n { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
