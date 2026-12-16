@@ -21,7 +21,11 @@
                 <div class="slide-shot"><img [src]="p.art!.src" [alt]="p.art!.alt" [width]="p.art!.width" [height]="p.art!.height" loading="lazy" decoding="async"></div>
               }
               @case ('cronta') {
-                <div class="slide-mock"><app-cronta-mock kind="cronta-clock" label="Sample screen: the Cronta clock-in button on a phone." /></div>
+                @if (p.art) {
+                  <div class="slide-shot"><img [src]="p.art.src" [alt]="p.art.alt" [width]="p.art.width" [height]="p.art.height" loading="lazy" decoding="async"></div>
+                } @else {
+                  <div class="slide-mock"><app-cronta-mock kind="cronta-clock" label="Sample screen: the Cronta clock-in button on a phone." /></div>
+                }
               }
             }
             <div class="slide-body">

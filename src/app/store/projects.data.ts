@@ -271,7 +271,7 @@ export const PROJECTS: readonly StoreProject[] = [
     skin: 'cronta',
     status: 'live',
     pitch: 'Pass the Spanish driving theory test (permiso B). Free, no ads, in Spanish or English.',
-    blurb: 'Practice the DGT theory exam in Spanish: topic drills, full 30-question mock exams, an explanation and a memory trick for every answer. Free, no ads, works offline.',
+    blurb: 'Practice the DGT theory exam in Spanish or English: topic drills, full 30-question mock exams, an explanation and a memory trick for every answer. Free, no ads, works offline.',
     kicker: 'Driving theory',
     categories: ['web'],
     platforms: ['Phone', 'Browser', 'Offline'],
@@ -279,6 +279,7 @@ export const PROJECTS: readonly StoreProject[] = [
     cta: { label: 'Open the app', href: '/carnet' },
     shelves: ['apps'],
     icon: { src: '/carnet/icons/icon-192.png', alt: 'Teórico DGT icon: a blue road sign with a B' },
+    art: { src: '/carnet/og.png', alt: 'Test DGT gratis: mock exams, an explanation and a trick for every answer, no ads, no payments', width: 1200, height: 630 },
     features: [
       'Mock exams like the real one: 30 questions, 30 minutes, pass with 3 mistakes or fewer.',
       'Every answer comes with an explanation and a trick to remember it.',
