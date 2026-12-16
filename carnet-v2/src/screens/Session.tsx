@@ -4,12 +4,14 @@ import { useApp } from "../app/store";
 import { Aleta } from "../art/Art";
 import { buildPath } from "../engine/path";
 import { applyAnswer, dayKey } from "../engine/game";
-import { applyFreeze, awardLesson, recordActivity } from "../engine/gems";
+import { applyFreeze, awardLesson, milestoneGems, recordActivity } from "../engine/gems";
+import { recordXp, streakState } from "../engine/streak";
 import { isMastered, isPending, pickRound, record, shuffle } from "../engine/srs";
 import type { Question, State } from "../engine/types";
 import { useStrings } from "../i18n";
 import { Feedback } from "./quiz/Feedback";
 import { LessonComplete } from "./quiz/LessonComplete";
+import { celebrate, StreakCelebration, type Celeb } from "./streak/Celebration";
 import { QuestionView } from "./quiz/QuestionView";
 import { afterAnswer, isFirstPass } from "./quiz/queue";
 import { QZ } from "./quiz/strings";
@@ -55,6 +57,10 @@ export default function Session({ kind }: { kind: string }) {
   const act0 = useRef(state.act?.[dayKey(new Date())] ?? 0);
   const awarded = useRef(false);
   const [gained, setGained] = useState(0);
+  const day0 = useRef(game.day);
+  const goal0 = useRef(streakState(state, new Date()).goalMet);
+  const [cel, setCel] = useState<Celeb | null>(null);
+  const [celSeen, setCelSeen] = useState(false);
 
   useEffect(() => {
     if (plan.checkpoint) { go("mock"); return; }
@@ -86,7 +92,7 @@ export default function Session({ kind }: { kind: string }) {
       combo = r.events.find((e) => e.type === "combo")?.n ?? null;
       const lv = r.events.find((e) => e.type === "level");
       level = lv && lv.type === "level" ? lv.level : null;
-      update((st) => recordActivity({ ...record(st, q.id, ok), g: r.game }, new Date(), 1));
+      update((st) => recordXp(recordActivity({ ...record(st, q.id, ok), g: r.game }, new Date(), 1), new Date(), r.game.xp - game.xp));
       if (!ok) setMisses((m) => m + 1);
     }
     setQueue(afterAnswer(queue, base, idx, ok));
@@ -94,7 +100,15 @@ export default function Session({ kind }: { kind: string }) {
   };
   const next = () => {
     if (!verdict) return;
-    if (idx + 1 >= queue.length) { setSecs(Math.round((Date.now() - t0.current) / 1000)); return; }
+    if (idx + 1 >= queue.length) {
+      const now = new Date(), sk = streakState(state, now), m = milestoneGems(state, game.days);
+      setCel(celebrate({
+        extended: day0.current !== dayKey(now), goalBefore: goal0.current, goalNow: sk.goalMet, goal: sk.goal,
+        milestone: m.gems ? { days: Math.max(...m.tags.map((t) => +t.slice(3))), gems: m.gems } : null,
+      }));
+      setSecs(Math.round((Date.now() - t0.current) / 1000));
+      return;
+    }
     setIdx(idx + 1); setPicked(null); setVerdict(null);
   };
   useQuizKeys((i) => { if (!verdict && !done) setPicked(i); }, () => { if (done) return; if (verdict) next(); else check(); }, q?.options.length ?? 0);
@@ -109,11 +123,12 @@ export default function Session({ kind }: { kind: string }) {
       </div>
     );
   }
+  if (done && cel && !celSeen) return <StreakCelebration c={cel} onContinue={() => setCelSeen(true)} />;
   if (done) {
     const pct = base ? Math.round(((base - misses) * 100) / base) : 100;
     return (
       <LessonComplete title={misses === 0 ? z.excellent : z.done} sub={misses === 0 ? z.perfectSub : z.doneSub}
-        stats={{ xp: Math.max(0, game.xp - xp0.current), secs: secs!, pct }} gems={gained}>
+        stats={{ xp: Math.max(0, game.xp - xp0.current), secs: secs!, pct }} gems={Math.max(0, gained - (cel?.milestone?.gems ?? 0))}>
         <button type="button" className="btn btn-p" onClick={() => go("today")}>{z.cont}</button>
       </LessonComplete>
     );

@@ -7,13 +7,17 @@ import { readiness } from "../engine/readiness";
 import type { MockResult } from "../engine/types";
 import { buildPath, type Step } from "../engine/path";
 import { dayStreak, weekXp } from "../engine/game";
+import { streakState } from "../engine/streak";
+import { GoalRing } from "./streak/parts";
 import { GROUP_SIZE, PROMOTE, standing } from "../engine/league";
 import { useStrings } from "../i18n";
 import "./Today.css";
+import "./streak/streak.css";
 
 const S = {
   es: {
     unit: "Unidad {u} · paso {n} de {t}", exam: "Examen", examIn: "Faltan {d} días para el examen", examToday: "El examen es hoy", examTomorrow: "El examen es mañana",
+    goalBar: "Meta diaria: {a} / {b} XP", goalDone: "Meta diaria cumplida: {a} XP", risk: "Tu racha de {n} días está en juego. Haz una lección hoy.", streakLink: "Racha de {n} días, ver detalle",
     days: "días", gems: "{n} gemas", xp: "XP", path: "Tu camino al examen", start: "Empezar",
     stepDone: "Paso {n}, hecho: {name}", stepNow: "Paso {n}, hoy: {name}", stepLocked: "Paso {n}, bloqueado: {name}",
     checkDone: "Paso {n}, simulacro de control, hecho", checkNow: "Paso {n}, simulacro de control, toca ahora", checkLocked: "Paso {n}, simulacro de control, bloqueado",
@@ -23,6 +27,7 @@ const S = {
   },
   en: {
     unit: "Unit {u} · step {n} of {t}", exam: "Exam", examIn: "{d} days to your exam", examToday: "Your exam is today", examTomorrow: "Your exam is tomorrow",
+    goalBar: "Daily goal: {a} / {b} XP", goalDone: "Daily goal met: {a} XP", risk: "Your {n} day streak is on the line. Do a lesson today.", streakLink: "{n} day streak, see details",
     days: "days", gems: "{n} gems", xp: "XP", path: "Your path to the exam", start: "Start",
     stepDone: "Step {n}, done: {name}", stepNow: "Step {n}, today: {name}", stepLocked: "Step {n}, locked: {name}",
     checkDone: "Step {n}, checkpoint mock exam, done", checkNow: "Step {n}, checkpoint mock exam, up next", checkLocked: "Step {n}, checkpoint mock exam, locked",
@@ -51,6 +56,7 @@ export default function Today() {
   const streak = dayStreak(game, now);
   const wk = weekXp(game, now);
   const fire = streak >= 7;
+  const sk = streakState(state, now);
   // One missed day with a freeze in the bag: spend it so the streak carries on.
   useEffect(() => { if (freezeApplies(state, new Date())) update((x) => applyFreeze(x, new Date())); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const exam = state.exam ? parseDay(state.exam) : null;
@@ -70,11 +76,17 @@ export default function Today() {
   return (
     <>
       <div className="today-stats">
-        <span className={`today-stat today-stat--streak${fire ? " today-fire" : ""}`} aria-label={`${streak} ${s.days}`}>{fire ? <Flame /> : <Icon name="racha" />}<span aria-hidden>{streak}</span></span>
+        <a href="#/streak" className={`today-stat today-stat--streak${fire ? " today-fire" : ""}`} aria-label={fill(s.streakLink, { n: streak })}>{fire ? <Flame /> : <Icon name="racha" />}<span aria-hidden>{streak}</span></a>
         <a href="#/shop" className="today-stat today-stat--gems" aria-label={fill(s.gems, { n: gemsOf(state) })}><Gem /><span aria-hidden>{gemsOf(state)}</span></a>
         <span className="today-stat today-stat--xp" aria-label={`${wk || game.xp} ${s.xp}`}><Icon name="xp" /><span aria-hidden>{wk || game.xp}</span></span>
         <a href="#/league" className="today-stat today-stat--league" aria-label={fill(s.place, { tier: tier[lang], p: st.pos, g: GROUP_SIZE })}><Shield tier={st.tier} /><span aria-hidden>{st.pos}.º</span></a>
       </div>
+
+      <a href="#/streak" className="sk-today-goal" aria-label={fill(sk.goalMet ? s.goalDone : s.goalBar, { a: sk.todayXp, b: sk.goal })}>
+        <GoalRing xp={sk.todayXp} goal={sk.goal} size={36} label="" />
+        <b>{fill(sk.goalMet ? s.goalDone : s.goalBar, { a: sk.todayXp, b: sk.goal })}</b>
+      </a>
+      {sk.atRisk && <a href="#/streak" className="sk-risk" role="status">{fill(s.risk, { n: sk.days })}</a>}
 
       {cur && (
         <section className="today-banner" aria-label={fill(s.unit, { u: cur.unit, n: cur.n, t: steps.length })}>

@@ -2,13 +2,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../app/store";
 import { Aleta, Icon } from "../art/Art";
-import { applyAnswer, applyMock } from "../engine/game";
-import { awardMock, recordActivity } from "../engine/gems";
+import { applyAnswer, applyMock, dayKey } from "../engine/game";
+import { awardMock, milestoneGems, recordActivity } from "../engine/gems";
+import { recordXp, streakState } from "../engine/streak";
 import { buildMock, MOCK_MINUTES } from "../engine/mock";
 import { PASS_MAX_MISTAKES, readiness, READY_STREAK } from "../engine/readiness";
 import { isMastered, record } from "../engine/srs";
 import type { MockResult, Question } from "../engine/types";
 import { useStrings } from "../i18n";
+import { celebrate, StreakCelebration, type Celeb } from "./streak/Celebration";
 import { GemGain, mmss, StatCards } from "./quiz/LessonComplete";
 import { QuestionView } from "./quiz/QuestionView";
 import { QZ } from "./quiz/strings";
@@ -37,7 +39,7 @@ const S = {
   },
 };
 
-interface Result { wrong: { q: Question; a: number | null }[]; secs: number; xp: number; sims: MockResult[]; total: number; gems: number }
+interface Result { wrong: { q: Question; a: number | null }[]; secs: number; xp: number; sims: MockResult[]; total: number; gems: number; cel: Celeb | null }
 
 export default function Mock() {
   const { state, game, bank, update, go } = useApp();
@@ -51,6 +53,7 @@ export default function Mock() {
   const [cur, setCur] = useState(0);
   const [confirm, setConfirm] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [celSeen, setCelSeen] = useState(false);
   const t0 = useRef(Date.now());
   const [left, setLeft] = useState(MOCK_MINUTES * 60);
 
@@ -71,10 +74,15 @@ export default function Mock() {
     const secs = Math.min(MOCK_MINUTES * 60, Math.round((now.getTime() - t0.current) / 1000));
     const sims: MockResult[] = [...state.sims, { d: now.getTime(), e: wrong.length, p: wrong.length <= PASS_MAX_MISTAKES ? 1 : 0, m: Math.max(1, Math.round(secs / 60)) }];
     const pass = wrong.length <= PASS_MAX_MISTAKES;
-    const made = (old: typeof state) => awardMock(recordActivity({ ...old, ans: st.ans, sims, g }, now, ans.filter((a) => a !== null).length), pass, g.days);
+    const made = (old: typeof state) => awardMock(recordXp(recordActivity({ ...old, ans: st.ans, sims, g }, now, ans.filter((a) => a !== null).length), now, g.xp - game.xp), pass, g.days);
+    const after = made(state), sk = streakState(after.state, now), m = milestoneGems(state, g.days);
+    const cel = celebrate({
+      extended: game.day !== dayKey(now), goalBefore: streakState(state, now).goalMet, goalNow: sk.goalMet, goal: sk.goal,
+      milestone: m.gems ? { days: Math.max(...m.tags.map((t) => +t.slice(3))), gems: m.gems } : null,
+    });
     update((old) => made(old).state);
     setConfirm(false);
-    setResult({ wrong, secs, xp: Math.max(0, g.xp - game.xp), sims, total, gems: made(state).gained });
+    setResult({ wrong, secs, xp: Math.max(0, g.xp - game.xp), sims, total, gems: Math.max(0, after.gained - (cel?.milestone?.gems ?? 0)), cel });
   };
   const submitRef = useRef(submit);
   submitRef.current = submit;
@@ -93,6 +101,7 @@ export default function Mock() {
   const answered = ans.filter((a) => a !== null).length;
   const byId = useMemo(() => bank.topics, [bank]);
 
+  if (result?.cel && !celSeen) return <StreakCelebration c={result.cel} onContinue={() => setCelSeen(true)} />;
   if (result) return <MockResult r={result} topics={byId} s={s} go={go} />;
   if (!total) return null;
   const q = qs[cur];

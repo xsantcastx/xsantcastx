@@ -18,6 +18,7 @@ export interface GameState {
   /** Consecutive practice days. */ days: number;
   /** Badges earned: id -> timestamp. */ b: Record<string, number>;
   /** XP earned this ISO week. */ wk?: { id: string; xp: number };
+  /** Best day streak ever (never goes down; older saves fall back to `days`). */ bd?: number;
   alias?: string;
 }
 
@@ -35,6 +36,9 @@ export interface State {
   /** v2: gems wallet and cosmetics. own = item ids bought; wear = equipped item per slot; theme = accent id. */
   gm?: { gems: number; own: string[]; wear: Record<string, string>; theme?: string; freeze?: number };
   /** v2: practice days, "YYYY-M-D" -> answers that day (for the activity calendar). */ act?: Record<string, number>;
+  /** v2: daily XP goal (default 20). */ goal?: 10 | 20 | 30 | 50;
+  /** v2: XP earned per day, "YYYY-M-D" -> XP (the daily goal counts this). */ xd?: Record<string, number>;
+  /** v2: days bridged by a streak freeze, "YYYY-M-D" (shown in the streak calendar). */ fz?: string[];
   lg?: { tier: number; week: string; last?: { week: string; from: number; to: number; pos: number; xp: number; seen?: 1 } };
 }
 

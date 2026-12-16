@@ -69,6 +69,7 @@ class Tx {
     const yesterday = dayKey(new Date(now.getTime() - 864e5));
     this.g.days = this.g.day === yesterday ? this.g.days + 1 : 1;
     this.g.day = today;
+    this.g.bd = Math.max(this.g.bd ?? 0, this.g.days);
     if (this.g.days >= 2) this.events.push({ type: "day", days: this.g.days });
     if (this.g.days >= 3) this.award("d3", now);
     if (this.g.days >= 7) this.award("d7", now);
