@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#24282c">
+<meta name="theme-color" content="#0A5AB4">
 <link rel="manifest" href="/carnet/manifest.webmanifest">
 <link rel="icon" href="/carnet/icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/carnet/icons/apple-touch-icon.png">
@@ -34,146 +34,11 @@
 <meta name="twitter:image" content="https://xsantcastx.com/carnet/og.png">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "Teórico DGT permiso B", "alternateName": "Test DGT gratis", "url": "https://xsantcastx.com/carnet", "inLanguage": "es-ES", "applicationCategory": "EducationalApplication", "operatingSystem": "Android, iOS, Windows, macOS (navegador)", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "description": "Test DGT gratis para aprobar el examen teórico del permiso B: simulacros de 30 preguntas, test por temas, explicación y truco en cada respuesta. Sin anuncios, sin pagos y funciona sin internet.", "image": "https://xsantcastx.com/carnet/og.png", "author": {"@type": "Person", "name": "xsantcastx", "url": "https://xsantcastx.com/"}}</script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "¿Es gratis de verdad?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. Es gratis, sin anuncios, sin pagos y sin registro. No hay versión «premium»: todo está disponible para todo el mundo."}}, {"@type": "Question", "name": "¿Cómo es el examen teórico del permiso B?", "acceptedAnswer": {"@type": "Answer", "text": "El examen de la DGT tiene 30 preguntas con 3 respuestas posibles y 30 minutos. Apruebas con 3 fallos como máximo. Los simulacros de esta app siguen ese mismo formato."}}, {"@type": "Question", "name": "¿Funciona sin internet?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. Después de abrirla una vez, la app funciona sin conexión. Tu progreso se guarda en tu móvil."}}, {"@type": "Question", "name": "¿Cómo la instalo en el móvil?", "acceptedAnswer": {"@type": "Answer", "text": "En Android (Samsung, Xiaomi…) abre el menú del navegador y pulsa «Instalar aplicación» o «Añadir a pantalla de inicio». En iPhone, en Safari pulsa Compartir y luego «Añadir a pantalla de inicio»."}}, {"@type": "Question", "name": "¿Cuándo sabré si estoy listo para el examen?", "acceptedAnswer": {"@type": "Answer", "text": "El medidor «¿Estás listo?» se pone en verde cuando apruebas 5 simulacros seguidos con una media de 2 fallos o menos."}}, {"@type": "Question", "name": "¿Es una app oficial de la DGT?", "acceptedAnswer": {"@type": "Answer", "text": "No. Es una app independiente con preguntas originales para practicar. Consulta siempre la normativa vigente en dgt.es."}}]}</script>
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#f3f4f2,#121416);--card:light-dark(#fff,#1d2023);--ink:light-dark(#15181b,#eef0f2);--mut:light-dark(#5b636b,#9aa3ab);--asf:#24282c;--blue:#0a5ab4;--yel:#ffc400;--ok:#138a43;--ko:#d0281b;--line:light-dark(#dde1e4,#30353a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
-button{font:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:10px 16px}
-button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
-.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:800}
-.ghost{background:transparent}
-header{background:var(--asf);color:#fff;position:relative;overflow:hidden}
-.lang{display:block;width:max-content;margin:0 18px 0 auto;padding:calc(10px + env(safe-area-inset-top)) 0 0;color:#c9ced3;font-size:15px;text-decoration:underline;text-underline-offset:3px;min-height:44px;line-height:34px}.lang:hover{border-color:var(--yel)}.lang:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
-header .in{max-width:1100px;margin:auto;padding:6px 18px 34px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:center}
-header h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 10px;font-weight:800}
-header p{margin:0;color:#c9ced3;max-width:56ch}
-.road{position:absolute;left:0;right:0;bottom:0;height:8px;background:repeating-linear-gradient(90deg,var(--yel) 0 60px,transparent 60px 100px)}
-.gauge{background:#1a1d20;border-radius:16px;padding:18px;border:1px solid #3a4046}
-.gauge .lab{font-size:14px;color:#aab2ba}
-.gauge .big{font-size:40px;font-weight:800;line-height:1.1;margin:4px 0}
-.dots{display:flex;gap:8px;margin:12px 0 6px;flex-wrap:wrap}
-.dot{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;background:#30363c;color:#8c959d}
-.dot.p{background:var(--ok);color:#fff}.dot.f{background:var(--ko);color:#fff}
-.bar{height:10px;background:#30363c;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--yel)}
-main{max-width:1100px;margin:auto;padding:22px 18px 60px}
-.acts{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 26px}
-.acts button{flex:1 1 200px;text-align:start;padding:16px}
-.acts b{display:block;font-size:19px}.acts span{font-size:14px;color:var(--mut)}
-.pri span{color:#d9e7ff!important}
-h2{font-size:24px;margin:28px 0 12px}
-.topics{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
-.tp{display:flex;flex-direction:column;gap:6px;text-align:start;background:var(--card)}
-.tp .row{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mut)}
-.tp .bar{background:var(--line)}.tp .bar i{background:var(--blue)}
-.tp.weak{border-color:var(--ko)}
-.quiz{max-width:760px;margin:auto}
-.qtop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;font-size:15px;color:var(--mut);flex-wrap:wrap}
-.timer{font-weight:800;color:var(--ink);font-size:20px}
-.qcard{background:var(--card);border-radius:16px;padding:20px;border:1px solid var(--line)}
-.qcard h3{font-size:21px;line-height:1.3;margin:0 0 14px}
-.sign{display:flex;justify-content:center;margin:4px 0 16px}.sign svg{width:120px;height:120px}
-.opt{display:flex;gap:12px;width:100%;text-align:start;margin:0 0 10px;align-items:flex-start}
-.opt .k{flex:none;width:30px;height:30px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-weight:800}
-.opt.sel{border-color:var(--blue)}.opt.sel .k{background:var(--blue);color:#fff}
-.opt.ok{border-color:var(--ok);background:light-dark(#e6f5ec,#13301f)}.opt.ok .k{background:var(--ok);color:#fff}
-.opt.ko{border-color:var(--ko);background:light-dark(#fbe7e5,#3a1714)}.opt.ko .k{background:var(--ko);color:#fff}
-.exp{margin-top:14px;border-left:5px solid var(--ok);padding:10px 14px;background:light-dark(#f3f8f5,#17231c);border-radius:0 10px 10px 0}
-.exp.bad{border-color:var(--ko);background:light-dark(#fcf3f2,#2a1816)}
-.trick{margin-top:10px;padding:10px 14px;background:light-dark(#fff6d6,#2e2812);border-radius:10px}
-.trick b{color:light-dark(#7a5a00,#ffd54a)}
-.nav{display:flex;gap:10px;justify-content:space-between;margin-top:16px;flex-wrap:wrap}
-.grid30{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin:14px 0}
-.grid30 button{min-height:36px;padding:0;font-size:14px;border-radius:8px}
-.grid30 .a{background:var(--line)}.grid30 .cur{border-color:var(--blue)}
-.grid30 .g{background:var(--ok);color:#fff;border-color:var(--ok)}.grid30 .r{background:var(--ko);color:#fff;border-color:var(--ko)}
-.res{text-align:center;padding:24px;border-radius:16px;color:#fff;margin-bottom:18px}
-.res.p{background:var(--ok)}.res.f{background:var(--ko)}
-.res .big{font-size:48px;font-weight:800;line-height:1}
-.note{font-size:14px;color:var(--mut)}
-.install p{margin:0 0 10px}.install .pri{margin-bottom:12px}
-.sync{font-size:13px;color:#aab2ba;margin-top:8px}
-@media(max-width:720px){header .in{grid-template-columns:minmax(0,1fr)}.grid30{grid-template-columns:repeat(6,minmax(0,1fr))}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-/* motivación y animaciones */
-.player{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 20px;animation:rise .5s ease both}
-.pl-top{display:flex;gap:14px;align-items:center}
-.pl-badge{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-size:26px;font-weight:800;color:#fff;background:radial-gradient(circle at 30% 30%,#2f7be0,var(--blue));border:3px solid var(--yel);box-shadow:0 0 0 4px light-dark(#fff3c4,#3a3110)}
-.pl-info{flex:1}.pl-lv{font-size:17px}
-.xpbar{height:12px;background:var(--line);border-radius:8px;overflow:hidden;margin:6px 0 4px}
-.xpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--yel),#ff8a00);border-radius:8px;animation:fill 1s cubic-bezier(.2,.8,.2,1) both;transform-origin:left}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
-.st{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:12px;background:light-dark(#f3f4f2,#25292d);text-align:center}
-.st b{font-size:22px;line-height:1.1}.st small{font-size:12px;color:var(--mut)}.st>span{font-size:20px;filter:grayscale(1);opacity:.5}
-
-.signin{width:100%;margin-top:12px}.badges{margin-top:12px}.badges summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
-.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:6px}
-.bd{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:10px 6px;border-radius:12px;border:1px dashed var(--line);opacity:.45;filter:grayscale(1)}
-.bd span{font-size:28px}.bd b{font-size:14px}.bd small{font-size:12px;color:var(--mut)}
-.bd.got{opacity:1;filter:none;border-style:solid;border-color:var(--yel);background:light-dark(#fffaf0,#2a2512)}
-.combo{display:inline-block;background:#ff6a00;color:#fff;font-weight:800;border-radius:20px;padding:0 10px;}
-
-#toasts{margin:12px 0}
-.toast{background:var(--card);color:var(--ink);border-radius:12px;padding:12px 16px;border:1px solid var(--line);border-left:6px solid var(--line);font-size:16px;animation:fade .25s ease both}
-.toast.hot,.toast.gold{border-left-color:var(--yel)}
-.toast.roast{border-left-color:var(--ko)}.toast.ok{border-left-color:var(--ok)}
-.quip{margin-top:8px;font-size:18px}
-@keyframes wob{25%{transform:rotate(-2deg)}75%{transform:rotate(2deg)}}
-.toast.out{animation:fade .25s ease reverse both}.toast .bico{font-size:22px}
-.confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
-.lvup{position:fixed;inset:0;z-index:55;display:grid;place-items:center;background:#000a;animation:fade .3s ease both}.lvup.out{animation:fade .3s ease reverse both}
-.lvcard{background:var(--asf);color:#fff;border-radius:20px;padding:28px 26px;text-align:center;border:3px solid var(--yel);width:min(88vw,360px);animation:fade .25s ease both}
-.lvn{font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--yel);font-weight:800}.lvname{font-size:32px;font-weight:800;line-height:1.1;margin:6px 0}
-.qcard.pop{animation:pop .4s ease}.qcard.shake{animation:shake .45s ease}
-.opt{transition:transform .12s ease,border-color .2s,background .2s}.opt:active:not(:disabled){transform:scale(.98)}
-
-.res{animation:fade .3s ease both}.xpgain{margin-top:8px;font-weight:800;color:var(--yel)}
-.tp,.acts button{transition:transform .15s ease,box-shadow .15s ease}.tp:hover,.acts button:hover{border-color:var(--blue)}
-body.inq header,body.inq .about{display:none}
-.about{max-width:1100px;margin:0 auto;padding:0 18px 60px}.about details{border-bottom:1px solid var(--line);padding:6px 0}.about summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}.about a{color:var(--blue)}
-body.inq main{padding-top:calc(14px + env(safe-area-inset-top))}
-.quiz{animation:rise .35s ease both}
-.tabs{display:flex;gap:8px;margin:0 0 14px}.tabs button{flex:1}.tabs .on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:800}
-.board{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-direction:column;gap:8px}
-.board li{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;animation:rise .4s ease both}
-.board .pos{width:34px;text-align:center;font-weight:800;font-size:18px}.board .who{flex:1;display:flex;flex-direction:column}.board .who small,.board .pts small{color:var(--mut);font-size:12px}
-.board .pts{font-weight:800;font-size:18px;display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
-.board .top1{border-color:#e8b400;background:light-dark(#fff8dc,#2e2812)}.board .top1 .pos{font-size:26px}
-.board .you{outline:3px solid var(--blue);outline-offset:-1px}
-.rank input{flex:1;min-height:44px;border-radius:10px;border:2px solid var(--line);padding:8px 12px;font:inherit;background:var(--bg);color:var(--ink)}
-.join p,.me p{margin:0 0 10px}#aliasf label{display:block;margin-bottom:8px}
-.spin{width:42px;height:42px;margin:30px auto;border-radius:50%;border:5px solid var(--line);border-top-color:var(--yel);animation:rot 0.9s linear infinite}
-@keyframes rot{to{transform:rotate(360deg)}}
-@keyframes rise{from{opacity:0;transform:translateY(10px)}}
-@keyframes fill{from{transform:scaleX(0)}}
-@keyframes flick{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.15) rotate(-6deg)}}
-@keyframes pulse{50%{transform:scale(1.08)}}
-@keyframes drop{from{opacity:0;transform:translateY(-30px) scale(.9)}}
-@keyframes lift{to{opacity:0;transform:translateY(-20px)}}
-@keyframes fade{from{opacity:0}}
-@keyframes zoom{from{opacity:0;transform:scale(.6)}}
-@keyframes pop{40%{transform:scale(1.025)}}
-@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
-@keyframes okglow{0%{box-shadow:0 0 0 0 #138a4399}100%{box-shadow:0 0 0 14px #138a4300}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+  <script type="module" crossorigin src="/carnet/assets/main-BIDVXlLf.js"></script>
+  <link rel="stylesheet" crossorigin href="/carnet/assets/main-D631RvKU.css">
 </head>
 <body>
-<header><a class="lang" href="/carnet/en" hreflang="en" lang="en" data-lang="en">English</a><div class="in"><div><h1>Teórico DGT, permiso B</h1><p>Practica por temas o haz simulacros reales: 30 preguntas, 30 minutos, aprobado con 3 fallos como máximo. Cada respuesta trae su explicación y un truco para recordarla.</p></div>
-<div class="gauge" id="gauge"><div class="lab">¿Estás listo para el examen?</div><div class="big" id="gbig">Aún no</div><div class="lab" id="gsub">Haz tu primer simulacro.</div><div class="dots" id="gdots"></div><div class="bar"><i id="gbar" style="width:0"></i></div><div class="sync" id="sync"></div></div></div><div class="road"></div></header>
-<main id="app"></main>
-<section class="about" aria-labelledby="about-h"><h2 id="about-h">Test DGT gratis para el permiso B</h2>
-<p>Teórico DGT es una app gratuita para preparar el examen teórico del carnet de conducir (permiso B) en España: test por temas, simulacros de examen como el real, una explicación y un truco para recordar cada respuesta, y un medidor que te dice cuándo estás listo. Sin anuncios, sin pagos y sin registro.</p>
-<h3>Preguntas frecuentes</h3>
-<details><summary>¿Es gratis de verdad?</summary><p>Sí. Es gratis, sin anuncios, sin pagos y sin registro. No hay versión «premium»: todo está disponible para todo el mundo.</p></details>
-<details><summary>¿Cómo es el examen teórico del permiso B?</summary><p>El examen de la DGT tiene 30 preguntas con 3 respuestas posibles y 30 minutos. Apruebas con 3 fallos como máximo. Los simulacros de esta app siguen ese mismo formato.</p></details>
-<details><summary>¿Funciona sin internet?</summary><p>Sí. Después de abrirla una vez, la app funciona sin conexión. Tu progreso se guarda en tu móvil.</p></details>
-<details><summary>¿Cómo la instalo en el móvil?</summary><p>En Android (Samsung, Xiaomi…) abre el menú del navegador y pulsa «Instalar aplicación» o «Añadir a pantalla de inicio». En iPhone, en Safari pulsa Compartir y luego «Añadir a pantalla de inicio».</p></details>
-<details><summary>¿Cuándo sabré si estoy listo para el examen?</summary><p>El medidor «¿Estás listo?» se pone en verde cuando apruebas 5 simulacros seguidos con una media de 2 fallos o menos.</p></details>
-<details><summary>¿Es una app oficial de la DGT?</summary><p>No. Es una app independiente con preguntas originales para practicar. Consulta siempre la normativa vigente en dgt.es.</p></details>
-<p class="note">Hecho por <a href="https://xsantcastx.com/">xsantcastx</a>. ¿Te ha ayudado? Compártela con quien se esté sacando el carnet.</p></section>
-
-<script src="/carnet/q.js"></script>
-<script src="/carnet/app.js"></script>
+<div id="root"><main style="max-width:640px;margin:0 auto;padding:40px 16px;font-family:system-ui,sans-serif;color:#14171C"><h1 style="font-size:28px;margin:0 0 12px">Teórico DGT, permiso B</h1><p style="color:#5B616B">Aprueba el examen teórico del permiso B con un camino diario hasta tu fecha de examen, simulacros como el real (30 preguntas, 30 minutos, máximo 3 fallos), ligas semanales y un diccionario del conductor con las palabras de España explicadas. Gratis y sin anuncios.</p></main></div>
+<noscript><p>Teórico DGT necesita JavaScript. Practica el examen teórico del permiso B con un camino diario, simulacros reales, ligas semanales y un diccionario del conductor.</p></noscript>
 </body>
 </html>

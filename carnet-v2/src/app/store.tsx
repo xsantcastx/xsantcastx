@@ -43,7 +43,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
   // Spanish first (owner decision); English only when chosen.
-  const lang: Lang = state.lang ?? "es";
+  const lang: Lang = state.lang ?? (typeof location !== "undefined" && location.pathname.startsWith("/carnet/en") ? "en" : "es");
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const value = useMemo<Store>(() => ({
     state, game: state.g ?? newGame(), lang, bank: BANKS[lang], route,

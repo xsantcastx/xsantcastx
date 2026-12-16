@@ -169,6 +169,12 @@
     ],
     "redirects": [
       {
+        "//": "Teórico DGT v2 became the main app at /carnet on 2026-12-16 (v1 lives on at /carnet/v1). Old /carnet/v2 links land on the app.",
+        "source": "/carnet/v2{,/**}",
+        "destination": "/carnet",
+        "type": 301
+      },
+      {
         "//": "Decanter's disk images are GitHub release files (no download cap); links to the old copies on this site keep working.",
         "regex": "^/decanter/Decanter-(\\d+\\.\\d+\\.\\d+)\\.dmg$",
         "destination": "https://github.com/xsantcastx/decanter-releases/releases/download/v:1/Decanter-:1.dmg",
