@@ -44,7 +44,7 @@ describe("buildPath", () => {
     expect(p[p.length - 1].unit).toBe(TOPIC_ORDER.length);
   });
 
-  it("advances when every id of a lesson has been answered correctly once", () => {
+  it("advances when every id of a lesson has been answered once", () => {
     const first = buildPath(bank, emptyState())[0];
     let s = answerAll(emptyState(), first.ids.slice(1));
     expect(buildPath(bank, s)[0].state).toBe("current");
@@ -55,10 +55,12 @@ describe("buildPath", () => {
     expect(p[2].state).toBe("locked");
   });
 
-  it("a wrong-only answer does not count", () => {
+  it("a finished lesson with mistakes still advances (misses go to review)", () => {
     const first = buildPath(bank, emptyState())[0];
-    const s: State = { ...emptyState(), ans: Object.fromEntries(first.ids.map((id) => [id, [0, 2, 0, 0, 1] as [number, number, number, number, number]])) };
-    expect(buildPath(bank, s)[0].state).toBe("current");
+    const s: State = { ...emptyState(), ans: Object.fromEntries(first.ids.map((id, i) => [id, (i % 2 ? [0, 1, 0, 0, 1] : [1, 0, 1, 1, 3]) as [number, number, number, number, number]])) };
+    const p = buildPath(bank, s);
+    expect(p[0].state).toBe("done");
+    expect(p[1].state).toBe("current");
   });
 
   it("stops at a checkpoint until a mock is passed", () => {
