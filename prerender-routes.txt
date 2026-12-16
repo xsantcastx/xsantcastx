@@ -2,6 +2,7 @@
 /apps/eclipse-realms
 /apps/decanter
 /apps/cronta
+/apps/carnet
 /play
 /apps/decanter/games
 /apps/decanter/gta-6-mac

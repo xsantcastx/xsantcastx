@@ -134,6 +134,16 @@
         ]
       },
       {
+        "source": "/carnet/**",
+        "//": "The free DGT theory app (a self-contained PWA with its own service worker at /carnet/sw.js). no-cache so phones pick up fixes on the next visit; its service worker keeps it working offline.",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
         "source": "/decanter/**",
         "headers": [
           {

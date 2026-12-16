@@ -88,7 +88,7 @@ export const DECANTER_DONATE_URL = 'https://donate.stripe.com/7sY8wO0PX2DUbNW22x
 
 export const STORE_TITLE = 'xsantcastx — projects: a browser RPG, a Mac app and a time clock';
 export const STORE_DESCRIPTION =
-  'Projects by xsantcastx: Eclipse Realms, a pixel-art online RPG you play in your browser; Decanter, a free Mac app for Windows games; and Cronta, a time clock for small shops.';
+  'Projects by xsantcastx: Eclipse Realms, a pixel-art online RPG you play in your browser; Decanter, a free Mac app for Windows games; Cronta, a time clock for small shops; and Teórico DGT, a free app to pass the Spanish driving theory test.';
 
 export interface StoreShelf {
   id: string;
@@ -264,6 +264,49 @@ export const PROJECTS: readonly StoreProject[] = [
       description: 'Cronta is a time clock for small shops. Staff clock in and out on a phone or kiosk. Owners plan shifts, approve time off and run payroll. Works in any browser.',
     },
     schema: { type: 'SoftwareApplication', applicationCategory: 'BusinessApplication', operatingSystem: 'Any (web)', url: 'https://cronta.app' },
+  },
+  {
+    id: 'carnet',
+    name: 'Teórico DGT',
+    skin: 'cronta',
+    status: 'live',
+    pitch: 'Pass the Spanish driving theory test (permiso B). Free, no ads.',
+    blurb: 'Practice the DGT theory exam in Spanish: topic drills, full 30-question mock exams, an explanation and a memory trick for every answer. Free, no ads, works offline.',
+    kicker: 'Driving theory',
+    categories: ['web'],
+    platforms: ['Phone', 'Browser', 'Offline'],
+    note: 'Free · No ads · Install it from the browser',
+    cta: { label: 'Open the app', href: '/carnet/' },
+    shelves: ['apps'],
+    icon: { src: '/carnet/icons/icon-192.png', alt: 'Teórico DGT icon: a blue road sign with a B' },
+    features: [
+      'Mock exams like the real one: 30 questions, 30 minutes, pass with 3 mistakes or fewer.',
+      'Every answer comes with an explanation and a trick to remember it.',
+      'Your mistakes come back until you get them right three times in a row.',
+      'Levels, streaks, badges and a weekly ranking keep you coming back.',
+      'A readiness meter tells you when you are ready to book the exam.',
+    ],
+    requirements: [
+      { label: 'Works on', value: 'Android and iPhone, installed from the browser; any desktop browser' },
+      { label: 'Language', value: 'Spanish' },
+      { label: 'Offline', value: 'Yes, after the first visit. Progress stays on your phone' },
+      { label: 'Account', value: 'Not needed. Sign in with Google only to join the ranking' },
+    ],
+    shots: [
+      { kind: 'image', src: '/carnet/shots/practica.png', width: 390, height: 844, alt: 'A practice question answered correctly, with the explanation, the memory trick and a streak counter.', caption: 'Practice' },
+      { kind: 'image', src: '/carnet/shots/nivel.png', width: 390, height: 844, alt: 'The player card: level, XP bar, daily streak, current streak and best streak.', caption: 'Levels and streaks' },
+    ],
+    seo: {
+      title: 'Teórico DGT — free Spanish driving theory test practice (permiso B)',
+      description: 'Free practice app for the DGT theory exam (permiso B) in Spanish: mock exams, explanations and memory tricks, levels and a weekly ranking. No ads, works offline.',
+      ogImage: `${SITE_URL}/carnet/og.png`,
+    },
+    schema: { type: 'SoftwareApplication', applicationCategory: 'EducationalApplication', operatingSystem: 'Any (web)', url: `${SITE_URL}/carnet/`, free: true },
+    faq: [
+      { q: 'Is it really free?', a: 'Yes. No ads, no payments, no sign-up. Everything is available to everyone.' },
+      { q: 'Does it work offline?', a: 'Yes. After the first visit it works without internet, and your progress stays on your phone.' },
+      { q: 'How do I install it?', a: 'On Android open the browser menu and tap Install app. On iPhone, in Safari tap Share, then Add to Home Screen.' },
+    ],
   },
 ];
 

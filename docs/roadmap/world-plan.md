@@ -11,6 +11,14 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > **2026-11-18, owner's decision:** the front door is now a projects store. `/` renders an app-store page
 > for Eclipse Realms, Decanter and Cronta (`src/app/store/`, catalogue in `projects.data.ts`), `/home` redirects
 > to it, and `/apps/<id>` are the detail pages. The game stays fully intact at `/play`; unknown URLs still land there.
+>
+> **2026-12-16, owner's request:** a fourth store project, **Teórico DGT** (`/apps/carnet`), a free, ad-free
+> Spanish driving-theory (permiso B) trainer. The app itself is a self-contained static PWA in `src/carnet/`
+> served at `/carnet/` with its own service worker (scope `/carnet/`, so the site's root worker never answers
+> for it). Progress lives on the phone; the only server piece is an optional public ranking
+> (`carnet-ranking/{uid}` in Firestore, Google sign-in, rules in `firestore.rules`, one composite index).
+> `src/carnet/fb.js` is the Firebase 12.17.1 SDK bundled with esbuild (lazy-loaded only for the ranking);
+> `src/carnet/q.js` question ids are array positions, so only append questions, never reorder.
 
 ---
 

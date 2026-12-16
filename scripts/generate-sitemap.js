@@ -369,11 +369,16 @@ function main() {
   // De-duplicate while preserving order
   const seen = new Set();
   const unique = routes.filter(r => (seen.has(r) ? false : (seen.add(r), true)));
+  // Self-contained static apps copied in as assets (not Angular routes, so not
+  // in prerender-routes.txt). They get the same checks: the file exists, it
+  // self-canonicalises, it says index, follow, and it has an <h1>.
+  const STATIC_PAGES = ['/carnet/'];
+  const pages = [...unique, ...STATIC_PAGES];
 
-  const xml = buildSitemap(unique);
+  const xml = buildSitemap(pages);
 
   fs.writeFileSync(OUT_SRC, xml);
-  console.log(`[generate-sitemap] wrote ${unique.length} URLs → ${path.relative(ROOT, OUT_SRC)}`);
+  console.log(`[generate-sitemap] wrote ${pages.length} URLs → ${path.relative(ROOT, OUT_SRC)}`);
 
   if (fs.existsSync(path.dirname(OUT_DIST))) {
     fs.writeFileSync(OUT_DIST, xml);
@@ -382,11 +387,11 @@ function main() {
 
   // Count every non-blank line, not just the sitemap-eligible ones — the
   // /embed routes are prerendered too, so this is the real SSR route count.
-  verifyPrerendered(unique);
-  verifyCanonicals(unique);
+  verifyPrerendered(pages);
+  verifyCanonicals(pages);
 
   const totalRoutes = raw.split('\n').map(s => s.trim()).filter(Boolean).length;
-  writeBuildStats(totalRoutes, unique.length);
+  writeBuildStats(totalRoutes, pages.length);
   writePrerenderStats(totalRoutes);
 }
 

@@ -464,6 +464,33 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ── Carnet (free DGT theory app at /carnet/): public ranking ─────────────
+    // One document per signed-in player: a chosen nickname and their XP. The
+    // app computes XP on the phone, so this cannot stop a determined cheater
+    // (that would need a Function awarding XP); it bounds the damage instead:
+    // only your own row, a fixed shape, XP never goes down and grows by at most
+    // 5000 per write, and weekXp can never exceed lifetime XP. No email or real
+    // name is stored. The owner can delete any row.
+    match /carnet-ranking/{uid} {
+      function validCarnet() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['alias', 'xp', 'level', 'best', 'weekId', 'weekXp', 'updated'])
+          && d.alias is string && d.alias.matches('^[\\p{L}\\p{N}_ .-]{3,20}$')
+          && d.xp is int && d.xp >= 0 && d.xp <= 1000000
+          && d.level is int && d.level >= 0 && d.level <= 50
+          && d.best is int && d.best >= 0 && d.best <= 100000
+          && d.weekId is string && d.weekId.matches('^[0-9]{4}-W[0-9]{2}$')
+          && d.weekXp is int && d.weekXp >= 0 && d.weekXp <= d.xp
+          && d.updated == request.time;
+      }
+      allow read: if true;
+      allow create: if isLivePlayer(uid) && validCarnet() && request.resource.data.xp <= 50000;
+      allow update: if isLivePlayer(uid) && validCarnet()
+                    && request.resource.data.xp >= resource.data.xp
+                    && request.resource.data.xp - resource.data.xp <= 5000;
+      allow delete: if isOwner() || (request.auth != null && request.auth.uid == uid);
+    }
+
     // ── Deny everything else ─────────────────────────────────────────────────
     match /{document=**} {
       allow read, write: if false;
