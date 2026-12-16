@@ -49,3 +49,7 @@
 .me-wbar { height: 8px; border-radius: 999px; background: #E9E8E2; overflow: hidden; margin-top: 4px; }
 .me-wbar > div { height: 100%; border-radius: 999px; background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .me-fire .flame { animation: none; } }
+.me-vol { display: flex; align-items: center; gap: 10px; width: 100%; }
+.me-vol input[type="range"] { flex: 1; min-height: 44px; accent-color: #0A5AB4; }
+.me-vol input:disabled { opacity: .45; }
+.me-vol-n { min-width: 3.2em; text-align: right; }

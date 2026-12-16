@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Aleta, Gem, Icon } from "../../art/Art";
 import { useStrings } from "../../i18n";
 import { QZ } from "./strings";
+import { play } from "../../app/sfx";
 import type { IconName } from "../../art/art";
 
 /** Three stat cards (XP / TIEMPO / ACIERTO) as in the approved result mockups. */
@@ -50,6 +51,7 @@ export function LessonComplete({ title, sub, stats, gems, children }: {
   title: string; sub: string; stats: { xp: number; secs: number; pct: number }; gems?: number; children: ReactNode;
 }) {
   const s = useStrings(QZ);
+  useEffect(() => { play("complete"); }, []);
   return (
     <div className="qz-done">
       <Aleta size={150} mood={stats.pct === 100 ? "cheer" : "happy"} />

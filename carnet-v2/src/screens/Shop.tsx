@@ -4,6 +4,7 @@ import { useApp } from "../app/store";
 import { Gem, Mascot, type Mood } from "../art/Art";
 import { DEFAULT_WEAR, THEMES, itemById, type Item, type Slot } from "../art/outfits";
 import { FREEZE_MAX, FREEZE_PRICE, buy, buyFreeze, equip, freezesOf, gemsOf, owns, shopItems, unequip } from "../engine/gems";
+import { play } from "../app/sfx";
 import { useStrings } from "../i18n";
 import "./shop.css";
 
@@ -99,6 +100,7 @@ export default function Shop(_: { q?: string }) {
   const takeOff = (slot: Slot) => { setTrialId(null); hop(); update((st) => unequip(st, slot)); setNote(s.off); };
   const doBuy = (i: Item) => {
     update((st) => equip(buy(st, i.id), i.id));
+    play("gem");
     setTrialId(null); hop("cheer");
     setNote(fill(i.slot === "theme" ? s.boughtTheme : s.bought, { name: name(i) }));
   };
@@ -209,7 +211,7 @@ export default function Shop(_: { q?: string }) {
                   <p className="small muted">{fill(s.fzText, { m: FREEZE_MAX })} <b>{fill(s.fzHave, { n: freezesOf(state) })}</b></p>
                 </div>
                 <button type="button" className="btn btn-p wd-fzbtn" disabled={freezesOf(state) >= FREEZE_MAX || gems < FREEZE_PRICE}
-                  onClick={() => { update(buyFreeze); setNote(s.fzBought); }}>
+                  onClick={() => { update(buyFreeze); play("gem"); setNote(s.fzBought); }}>
                   {freezesOf(state) >= FREEZE_MAX ? s.fzFull : <>{s.buy}<Gem size={20} />{FREEZE_PRICE}</>}
                 </button>
               </section>

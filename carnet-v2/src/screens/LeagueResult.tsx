@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { useApp } from "../app/store";
+import { play } from "../app/sfx";
 import { useStrings } from "../i18n";
 import { Aleta, Shield, TIERS } from "../art/Art";
 import { awardPromotion, GEMS } from "../engine/gems";
@@ -21,6 +23,8 @@ export default function LeagueResult() {
   const { state, lang, update, go } = useApp();
   const s = useStrings(S);
   const p = pendingResult(state);
+  const promoted = !!p;
+  useEffect(() => { if (promoted) play("promo"); }, [promoted]);
   if (!p) {
     return <div className="lr"><p className="muted">{s.none}</p><button type="button" className="btn btn-p" onClick={() => go("league")}>{s.league}</button></div>;
   }

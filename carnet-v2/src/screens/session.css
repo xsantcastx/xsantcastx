@@ -26,3 +26,5 @@
   .qz-opt-right, .qz-opt-wrong, .qz-fb-ok .qz-go, .qz-combo { animation: none; }
   .ss-bar > div { transition: none; }
 }
+.snd-toggle { min-width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: #0A5AB4; }
+.snd-toggle[aria-pressed="false"] { color: #6B6A64; }

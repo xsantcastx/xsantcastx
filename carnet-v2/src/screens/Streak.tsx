@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useApp } from "../app/store";
 import { Aleta, Flame, Gem } from "../art/Art";
 import { FREEZE_MAX, FREEZE_PRICE, buyFreeze, gemsOf } from "../engine/gems";
+import { play } from "../app/sfx";
 import { GOALS, monthGrid, reminderIcs, setGoal, streakState, weekRow, type Goal } from "../engine/streak";
 import { useStrings } from "../i18n";
 import { GoalRing, Snow, WeekRow } from "./streak/parts";
@@ -118,7 +119,7 @@ export default function Streak() {
             <p className="small muted">{fill(s.fzText, { m: FREEZE_MAX })} {fill(s.fzHave, { n: st.freezes })}</p>
           </div>
           <div className="sk-fz-btns">
-            <button type="button" className="btn btn-p" disabled={full || gems < FREEZE_PRICE} onClick={() => update(buyFreeze)}>
+            <button type="button" className="btn btn-p" disabled={full || gems < FREEZE_PRICE} onClick={() => { update(buyFreeze); play("gem"); }}>
               {full ? s.fzFull : <>{s.buy}<Gem size={20} />{FREEZE_PRICE}</>}
             </button>
             <a href="#/shop" className="btn btn-s">{s.shop}</a>
