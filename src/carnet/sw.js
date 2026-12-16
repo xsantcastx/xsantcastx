@@ -1,7 +1,7 @@
 // Cambia VERSION cada vez que publiques cambios para que los móviles descarguen la nueva versión.
-const VERSION = "dgt-v6";
-const FILES = ["./", "index.html", "app.js", "q.js", "online.js", "manifest.webmanifest",
-  "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png", "icons/apple-touch-icon.png"];
+const VERSION = "dgt-v9";
+const FILES = ["/carnet", "/carnet/en", "/carnet/app.js", "/carnet/q.js", "/carnet/q_en.js", "/carnet/online.js", "/carnet/manifest.webmanifest",
+  "/carnet/icons/icon-192.png", "/carnet/icons/icon-512.png", "/carnet/icons/maskable-512.png", "/carnet/icons/apple-touch-icon.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
@@ -16,6 +16,6 @@ self.addEventListener("fetch", e => {
     fetch(e.request).then(r => {
       if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
       return r;
-    }).catch(() => caches.match(e.request, {ignoreSearch: true}).then(r => r || caches.match("index.html")))
+    }).catch(() => caches.match(e.request, {ignoreSearch: true}).then(r => r || caches.match(new URL(e.request.url).pathname.startsWith("/carnet/en") ? "/carnet/en" : "/carnet")))
   );
 });

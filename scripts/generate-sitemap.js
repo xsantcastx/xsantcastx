@@ -229,7 +229,8 @@ function verifyCanonicals(routes) {
     }
 
     const alternates = [...head.matchAll(/<link rel="alternate"[^>]*hreflang="([^"]*)"/g)].map(m => m[1]);
-    if (alternates.length) {
+    // /carnet and /carnet/en are real per-language URLs, so hreflang is right there.
+    if (alternates.length && !route.startsWith('/carnet')) {
       problems.push(`${route}: has hreflang ${JSON.stringify(alternates)}, expected none`);
     }
 
@@ -372,7 +373,7 @@ function main() {
   // Self-contained static apps copied in as assets (not Angular routes, so not
   // in prerender-routes.txt). They get the same checks: the file exists, it
   // self-canonicalises, it says index, follow, and it has an <h1>.
-  const STATIC_PAGES = ['/carnet/'];
+  const STATIC_PAGES = ['/carnet', '/carnet/en'];
   const pages = [...unique, ...STATIC_PAGES];
 
   const xml = buildSitemap(pages);

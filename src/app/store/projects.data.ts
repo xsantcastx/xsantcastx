@@ -270,13 +270,13 @@ export const PROJECTS: readonly StoreProject[] = [
     name: 'Teórico DGT',
     skin: 'cronta',
     status: 'live',
-    pitch: 'Pass the Spanish driving theory test (permiso B). Free, no ads.',
+    pitch: 'Pass the Spanish driving theory test (permiso B). Free, no ads, in Spanish or English.',
     blurb: 'Practice the DGT theory exam in Spanish: topic drills, full 30-question mock exams, an explanation and a memory trick for every answer. Free, no ads, works offline.',
     kicker: 'Driving theory',
     categories: ['web'],
     platforms: ['Phone', 'Browser', 'Offline'],
     note: 'Free · No ads · Install it from the browser',
-    cta: { label: 'Open the app', href: '/carnet/' },
+    cta: { label: 'Open the app', href: '/carnet' },
     shelves: ['apps'],
     icon: { src: '/carnet/icons/icon-192.png', alt: 'Teórico DGT icon: a blue road sign with a B' },
     features: [
@@ -288,7 +288,7 @@ export const PROJECTS: readonly StoreProject[] = [
     ],
     requirements: [
       { label: 'Works on', value: 'Android and iPhone, installed from the browser; any desktop browser' },
-      { label: 'Language', value: 'Spanish' },
+      { label: 'Language', value: 'Spanish and English' },
       { label: 'Offline', value: 'Yes, after the first visit. Progress stays on your phone' },
       { label: 'Account', value: 'Not needed. Sign in with Google only to join the ranking' },
     ],
@@ -301,7 +301,7 @@ export const PROJECTS: readonly StoreProject[] = [
       description: 'Free practice app for the DGT theory exam (permiso B) in Spanish: mock exams, explanations and memory tricks, levels and a weekly ranking. No ads, works offline.',
       ogImage: `${SITE_URL}/carnet/og.png`,
     },
-    schema: { type: 'SoftwareApplication', applicationCategory: 'EducationalApplication', operatingSystem: 'Any (web)', url: `${SITE_URL}/carnet/`, free: true },
+    schema: { type: 'SoftwareApplication', applicationCategory: 'EducationalApplication', operatingSystem: 'Any (web)', url: `${SITE_URL}/carnet`, free: true },
     faq: [
       { q: 'Is it really free?', a: 'Yes. No ads, no payments, no sign-up. Everything is available to everyone.' },
       { q: 'Does it work offline?', a: 'Yes. After the first visit it works without internet, and your progress stays on your phone.' },

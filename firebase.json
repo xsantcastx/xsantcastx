@@ -134,12 +134,22 @@
         ]
       },
       {
-        "source": "/carnet/**",
+        "source": "/carnet**",
         "//": "The free DGT theory app (a self-contained PWA with its own service worker at /carnet/sw.js). no-cache so phones pick up fixes on the next visit; its service worker keeps it working offline.",
         "headers": [
           {
             "key": "Cache-Control",
             "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/carnet/sw.js",
+        "//": "trailingSlash is false, so the app lives at /carnet (no slash) and its worker must claim scope /carnet, one level above its own folder.",
+        "headers": [
+          {
+            "key": "Service-Worker-Allowed",
+            "value": "/carnet"
           }
         ]
       },

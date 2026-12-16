@@ -14,7 +14,7 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 >
 > **2026-12-16, owner's request:** a fourth store project, **Teórico DGT** (`/apps/carnet`), a free, ad-free
 > Spanish driving-theory (permiso B) trainer. The app itself is a self-contained static PWA in `src/carnet/`
-> served at `/carnet/` with its own service worker (scope `/carnet/`, so the site's root worker never answers
+> served at `/carnet` (and `/carnet/en` in English; no trailing slash because Hosting has trailingSlash false) with its own service worker (scope `/carnet`, allowed by a Service-Worker-Allowed header, so the site's root worker never answers
 > for it). Progress lives on the phone; the only server piece is an optional public ranking
 > (`carnet-ranking/{uid}` in Firestore, Google sign-in, rules in `firestore.rules`, one composite index).
 > `src/carnet/fb.js` is the Firebase 12.17.1 SDK bundled with esbuild (lazy-loaded only for the ranking);

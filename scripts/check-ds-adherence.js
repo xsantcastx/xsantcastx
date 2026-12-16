@@ -29,7 +29,8 @@ const TOKEN_DIR = path.join('src', 'styles', 'tokens');
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) walk(p, out);
+    // src/carnet is Teórico DGT, a separate static app with its own look, not part of the game's design system.
+    if (e.isDirectory()) { if (p !== path.join(SRC, 'carnet')) walk(p, out); }
     else out.push(p);
   }
   return out;
