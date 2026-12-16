@@ -3,7 +3,7 @@
 const EN=document.documentElement.lang.startsWith("en");
 const tr=(es,en)=>EN?en:es;
 const BASE=new URL(".",(document.querySelector("link[rel=manifest]")||{}).href||location.href);// /carnet/ desde /carnet/ y /carnet/en/
-try{if(!EN&&localStorage.getItem("dgtB_lang")==="en"){location.replace("/carnet/en");return}}catch(e){}
+try{if(!EN&&localStorage.getItem("dgtB_lang")==="en"){location.replace("/carnet/v1/en");return}}catch(e){}
 const HE=EN&&typeof QE!=="undefined"&&typeof TE!=="undefined";
 const qt=i=>HE&&QE[i]?QE[i][0]:Q[i][1];// enunciado
 const qo=i=>HE&&QE[i]?QE[i][1]:Q[i][2];// opciones (mismo orden)

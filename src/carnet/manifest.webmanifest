@@ -1,18 +1,35 @@
 {
   "name": "Teórico DGT permiso B",
   "short_name": "Teórico DGT",
-  "description": "Practica gratis el examen teórico del permiso B: test por temas, simulacros, explicaciones y trucos. Sin anuncios.",
+  "description": "Aprueba el teórico del permiso B: un camino diario hasta tu examen, simulacros reales, ligas semanales y un diccionario del conductor. Gratis y sin anuncios.",
   "lang": "es",
   "start_url": "/carnet",
   "scope": "/carnet",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#24282c",
-  "theme_color": "#24282c",
-  "categories": ["education"],
+  "background_color": "#F6F6F3",
+  "theme_color": "#0A5AB4",
+  "categories": [
+    "education"
+  ],
   "icons": [
-    {"src": "/carnet/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "/carnet/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "/carnet/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "/carnet/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/carnet/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/carnet/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

@@ -6,18 +6,18 @@ import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 
-// v2 is served next to the live app at /carnet/v2. The build lands in src/carnet/v2,
-// which the Angular build already copies to hosting as a static asset folder.
+// v2 is the app at /carnet (v1 stays at /carnet/v1). Build to dist/, then scripts/publish.mjs copies
+// index.html, en/index.html and assets/ into src/carnet, which the Angular build ships as static files.
 export default defineConfig({
-  base: "/carnet/v2/",
+  base: "/carnet/",
   plugins: [react()],
   build: {
-    outDir: resolve(here, "../src/carnet/v2"),
+    outDir: resolve(here, "dist"),
     emptyOutDir: true,
     rollupOptions: {
       input: {
         main: resolve(here, "index.html"),
-        gallery: resolve(here, "gallery/index.html"),
+        en: resolve(here, "en/index.html"),
       },
     },
   },
