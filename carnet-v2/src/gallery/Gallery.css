@@ -1,0 +1,28 @@
+/* Gallery chrome only. Not part of the design system. */
+.g-page { max-width: var(--page-max); margin: 0 auto; padding: var(--s-5) var(--s-4) var(--s-7); display: grid; gap: var(--s-6); }
+.g-top { display: flex; flex-wrap: wrap; gap: var(--s-4); justify-content: space-between; align-items: flex-end; }
+.g-top h1 { font-size: var(--fs-title); line-height: var(--lh-title); }
+.g-top p { color: var(--c-ink-muted); font-size: var(--fs-small); }
+.g-toggles { display: flex; gap: var(--s-2); }
+.g-section { display: grid; gap: var(--s-4); padding: var(--s-5) var(--s-4); border-radius: var(--r-card); border: 1px dashed var(--c-line); }
+.g-section > header h2 { font-size: var(--fs-title); line-height: var(--lh-title); }
+.g-section > header p { color: var(--c-ink-muted); font-size: var(--fs-small); }
+.g-body { display: grid; gap: var(--s-4); }
+.g-row { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; }
+.g-stack { display: grid; gap: var(--s-3); max-width: var(--content-max); }
+.g-grid { display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.g-grid--3 { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.g-spec { display: grid; gap: var(--s-1); }
+.g-spec__label { font: var(--fs-caption)/var(--lh-caption) ui-monospace, monospace; color: var(--c-ink-muted); }
+.g-swatches { display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.g-swatch { display: grid; gap: var(--s-1); }
+.g-swatch span { height: 48px; border-radius: var(--r-control); border: 1px solid var(--c-line); }
+.g-swatch code, .g-spaces code { font-size: var(--fs-caption); color: var(--c-ink-muted); }
+.g-type { display: grid; gap: var(--s-2); }
+.g-spaces { display: flex; flex-wrap: wrap; gap: var(--s-4); align-items: flex-end; }
+.g-spaces div { display: grid; gap: var(--s-1); justify-items: center; }
+.g-spaces span { background: var(--c-brand); border-radius: 2px; }
+.g-signs { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.g-signs .c-sign { margin: 0; }
+.g-tabbar { border: 1px solid var(--c-line); border-radius: var(--r-card); overflow: hidden; }
+@media (min-width: 1024px) { .g-tabbar { height: 320px; width: 240px; } }

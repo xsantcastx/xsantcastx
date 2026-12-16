@@ -1,0 +1,2576 @@
+{
+ "topics": {
+  "sen": "Signs and road markings",
+  "vel": "Speed",
+  "pri": "Right of way",
+  "ade": "Overtaking",
+  "man": "Manoeuvres, stopping and parking",
+  "alc": "Alcohol, drugs and fatigue",
+  "seg": "Active and passive safety",
+  "veh": "Vehicle, lights and maintenance",
+  "acc": "Accidents and first aid",
+  "doc": "Licence, points and documents",
+  "rie": "Safe driving and risks",
+  "efi": "Eco-driving and the environment",
+  "usu": "Pedestrians, cyclists, motorbikes and e-scooters"
+ },
+ "questions": [
+  {
+   "id": "p0",
+   "topic": "sen",
+   "text": "What does this sign mean?",
+   "options": [
+    "Maximum speed of 60 km/h.",
+    "Mandatory minimum speed of 60 km/h.",
+    "Recommended speed of 60 km/h."
+   ],
+   "answer": 1,
+   "explanation": "A blue circle is a mandatory sign (señal de obligación). With a number inside, it means you must drive at least at that speed (unless conditions make it impossible).",
+   "tip": "Blue circle = \"I order you\". Red circle = \"I forbid you\". Blue square = \"I inform or advise you\".",
+   "sign": {
+    "kind": "min",
+    "label": "60"
+   }
+  },
+  {
+   "id": "p1",
+   "topic": "sen",
+   "text": "What does this sign mean?",
+   "options": [
+    "End of the 60 km/h limit.",
+    "Minimum speed of 60 km/h.",
+    "Do not exceed 60 km/h."
+   ],
+   "answer": 2,
+   "explanation": "A circle with a red border is a prohibition sign (señal de prohibición): you may not exceed 60 km/h from the sign up to the next intersection or until another sign changes it.",
+   "tip": "The red ring is a fence: don't jump over it.",
+   "sign": {
+    "kind": "max",
+    "label": "60"
+   }
+  },
+  {
+   "id": "p2",
+   "topic": "sen",
+   "text": "This blue square sign with a 60 means...",
+   "options": [
+    "Recommended maximum speed.",
+    "Mandatory minimum speed.",
+    "Mandatory maximum speed."
+   ],
+   "answer": 0,
+   "explanation": "A blue square panel with a number is an information sign (señal de indicación): a recommended speed (velocidad aconsejada). It is not mandatory, but if you have an accident because you exceeded it, that can count against you.",
+   "tip": "Square = suggestion. Squares give advice, circles give orders.",
+   "sign": {
+    "kind": "acons",
+    "label": "60"
+   }
+  },
+  {
+   "id": "p3",
+   "topic": "sen",
+   "text": "What does this white sign with grey stripes mean?",
+   "options": [
+    "End of the 40 km/h speed limit.",
+    "Maximum speed of 40 km/h in a built-up area.",
+    "End of the 40 km/h minimum speed."
+   ],
+   "answer": 0,
+   "explanation": "White signs with diagonal grey or black stripes mean the end of a previous prohibition or restriction.",
+   "tip": "The grey stripes \"cross out\" the previous order.",
+   "sign": {
+    "kind": "fin",
+    "label": "40"
+   }
+  },
+  {
+   "id": "p4",
+   "topic": "sen",
+   "text": "At a STOP sign, the driver must...",
+   "options": [
+    "Stop only if another vehicle is approaching.",
+    "Always stop at the stop line (línea de detención) and give way.",
+    "Slow down and give way if necessary."
+   ],
+   "answer": 1,
+   "explanation": "STOP means you must always stop, even if nobody is coming, at the stop line (línea de detención) or, if there is none, where you can see the road clearly, and then give way (ceder el paso).",
+   "tip": "STOP has 8 sides: it tells you eight times, always stop!",
+   "sign": {
+    "kind": "stop",
+    "label": ""
+   }
+  },
+  {
+   "id": "p5",
+   "topic": "sen",
+   "text": "This upside-down triangle sign means...",
+   "options": [
+    "Give way (ceda el paso).",
+    "Danger: road narrows.",
+    "Priority over oncoming traffic."
+   ],
+   "answer": 0,
+   "explanation": "A triangle pointing down is \"give way\" (ceda el paso): you must let vehicles on the road you are approaching go first, stopping only if necessary.",
+   "tip": "The triangle \"looks down\", like someone bowing their head and letting you go first.",
+   "sign": {
+    "kind": "ceda",
+    "label": ""
+   }
+  },
+  {
+   "id": "p6",
+   "topic": "sen",
+   "text": "What does this sign mean?",
+   "options": [
+    "No stopping or parking.",
+    "No entry for all vehicles.",
+    "Street closed for roadworks."
+   ],
+   "answer": 1,
+   "explanation": "A red circle with a horizontal white bar means no entry (dirección prohibida). You may not enter that road in that direction.",
+   "tip": "The white bar is a closed \"barrier\" right in front of you.",
+   "sign": {
+    "kind": "noentry",
+    "label": ""
+   }
+  },
+  {
+   "id": "p7",
+   "topic": "sen",
+   "text": "This blue sign with a red border and a red X means...",
+   "options": [
+    "No parking, but stopping is allowed.",
+    "No stopping and no parking.",
+    "End of parking zone."
+   ],
+   "answer": 1,
+   "explanation": "The red X (aspa) on a blue background prohibits both stopping (parada) and parking (estacionamiento). With a single diagonal bar, only parking is prohibited.",
+   "tip": "One stripe = one ban (parking). Two stripes (X) = two bans (stopping and parking).",
+   "sign": {
+    "kind": "noparkstop",
+    "label": ""
+   }
+  },
+  {
+   "id": "p8",
+   "topic": "sen",
+   "text": "With this blue sign with a red border and a single diagonal stripe...",
+   "options": [
+    "You may stop, but not park.",
+    "You may neither stop nor park.",
+    "Only residents may park."
+   ],
+   "answer": 0,
+   "explanation": "A single diagonal stripe prohibits parking (estacionamiento); stopping (parada: maximum 2 minutes without leaving the vehicle) is allowed.",
+   "tip": "One stripe, one ban.",
+   "sign": {
+    "kind": "nopark",
+    "label": ""
+   }
+  },
+  {
+   "id": "p9",
+   "topic": "sen",
+   "text": "This round white sign with a red border and no symbol means...",
+   "options": [
+    "No vehicles allowed in either direction.",
+    "End of all prohibitions.",
+    "No speed limit zone."
+   ],
+   "answer": 0,
+   "explanation": "The empty white disc with a red ring means \"no traffic\" (circulación prohibida): no vehicle may drive on that road in either direction.",
+   "tip": "If the disc is empty, the road must stay empty too.",
+   "sign": {
+    "kind": "cerrado",
+    "label": ""
+   }
+  },
+  {
+   "id": "p10",
+   "topic": "sen",
+   "text": "Triangular signs with a red border are...",
+   "options": [
+    "Mandatory signs.",
+    "Danger warning signs.",
+    "Information signs."
+   ],
+   "answer": 1,
+   "explanation": "A triangle pointing up with a red border warns of danger ahead (señal de advertencia de peligro). Outside built-up areas they are usually placed 150 to 250 metres before the danger.",
+   "tip": "Point up = \"heads up, eyes up!\".",
+   "sign": {
+    "kind": "peligro",
+    "label": ""
+   }
+  },
+  {
+   "id": "p11",
+   "topic": "sen",
+   "text": "A danger sign with a yellow background usually means that...",
+   "options": [
+    "The danger is permanent.",
+    "It is temporary signage, for example for roadworks.",
+    "It only applies to heavy vehicles."
+   ],
+   "answer": 1,
+   "explanation": "A yellow background is used for temporary or roadworks signage (señalización circunstancial o de obras), and it takes precedence over permanent signs with a white background.",
+   "tip": "Yellow = temporary, like a road worker's hi-vis vest.",
+   "sign": {
+    "kind": "obras",
+    "label": ""
+   }
+  },
+  {
+   "id": "p12",
+   "topic": "sen",
+   "text": "If a traffic officer's instructions contradict a traffic light, who do you obey?",
+   "options": [
+    "The traffic light.",
+    "The officer.",
+    "The nearest vertical sign."
+   ],
+   "answer": 1,
+   "explanation": "The order of priority is: traffic officers (agentes), temporary signage such as cones and beacons (señalización circunstancial / balizamiento), traffic lights (semáforos), vertical signs (señales verticales) and, last, road markings (marcas viales).",
+   "tip": "Chain of command \"O-T-L-S-M\": Officer, Temporary, Lights, Signs, Markings. From the human down to the paint."
+  },
+  {
+   "id": "p13",
+   "topic": "sen",
+   "text": "If a vertical sign contradicts a road marking painted on the ground, which one prevails?",
+   "options": [
+    "The road marking.",
+    "The vertical sign.",
+    "Whichever is more restrictive."
+   ],
+   "answer": 1,
+   "explanation": "Vertical signs (señales verticales) take priority over road markings (marcas viales).",
+   "tip": "What stands up outranks what lies down on the ground."
+  },
+  {
+   "id": "p14",
+   "topic": "sen",
+   "text": "A traffic officer raises one arm vertically. What does it mean?",
+   "options": [
+    "All approaching vehicles must stop, except those that cannot do so safely.",
+    "Only vehicles coming from the front must stop.",
+    "You must speed up."
+   ],
+   "answer": 0,
+   "explanation": "An arm raised vertically means all road users approaching the officer must stop. Those already inside an intersection must clear it.",
+   "tip": "Arm up = \"Everybody freeze!\", like a teacher raising a hand for silence."
+  },
+  {
+   "id": "p15",
+   "topic": "sen",
+   "text": "A traffic officer with arms stretched out horizontally makes the following stop...",
+   "options": [
+    "Those travelling parallel to the officer's arms.",
+    "Those approaching from the front or from behind the officer, i.e. perpendicular to the arms.",
+    "All road users."
+   ],
+   "answer": 1,
+   "explanation": "With arms out in a cross, the officer is a \"wall\" for anyone who sees their chest or back; those travelling in the direction of the arms may pass.",
+   "tip": "Arms out = a wall: if you see the chest or the back, you hit the wall and stop."
+  },
+  {
+   "id": "p16",
+   "topic": "sen",
+   "text": "What does a flashing amber traffic light mean?",
+   "options": [
+    "No passing.",
+    "Caution: you may proceed carefully, respecting priority rules.",
+    "It is about to turn green."
+   ],
+   "answer": 1,
+   "explanation": "Flashing amber means take extra care and, if there are other signs, obey them. It does not require you to stop.",
+   "tip": "Blinking amber = \"careful, careful, careful\"."
+  },
+  {
+   "id": "p17",
+   "topic": "sen",
+   "text": "A flashing red light at a level crossing (paso a nivel) means...",
+   "options": [
+    "You may cross with caution.",
+    "Crossing is prohibited.",
+    "The train has already passed."
+   ],
+   "answer": 1,
+   "explanation": "A flashing red light (or two alternating red lights) at level crossings (pasos a nivel), moving bridges or emergency exits prohibits crossing, just like a steady red.",
+   "tip": "Red is red, even when it dances."
+  },
+  {
+   "id": "p18",
+   "topic": "sen",
+   "text": "At a steady amber traffic light you must...",
+   "options": [
+    "Speed up to get through before it turns red.",
+    "Stop, unless you cannot do so safely.",
+    "Always go through, because it is not red yet."
+   ],
+   "answer": 1,
+   "explanation": "A steady amber light means the same as red, unless you are so close that you cannot brake safely.",
+   "tip": "Amber = \"red with a safety exception\"."
+  },
+  {
+   "id": "p19",
+   "topic": "sen",
+   "text": "A solid line in the centre of the road means that...",
+   "options": [
+    "You must not cross it or drive on it.",
+    "You may cross it to overtake if visibility is good.",
+    "It only applies to lorries."
+   ],
+   "answer": 0,
+   "explanation": "A solid longitudinal line (línea continua) must not be driven on or crossed. As an exception, on two-way roads you may cross it to overtake cyclists when visibility is good and there is no danger.",
+   "tip": "Solid line = painted wall."
+  },
+  {
+   "id": "p20",
+   "topic": "sen",
+   "text": "A broken line with long dashes and short gaps (closer together than usual) warns that...",
+   "options": [
+    "A solid line is coming up.",
+    "You can overtake completely safely.",
+    "The carriageway ends."
+   ],
+   "answer": 0,
+   "explanation": "This is the approach line to a solid line (línea continua): it warns you that soon you will not be able to overtake or change lanes.",
+   "tip": "When the dashes \"squeeze together\", the line is getting ready to turn solid."
+  },
+  {
+   "id": "p21",
+   "topic": "sen",
+   "text": "A solid yellow line on the kerb means...",
+   "options": [
+    "No stopping and no parking.",
+    "No parking only.",
+    "Loading and unloading zone."
+   ],
+   "answer": 0,
+   "explanation": "A solid yellow line next to the kerb prohibits stopping and parking. A broken yellow line prohibits parking only.",
+   "tip": "Solid = \"nothing at all\". Broken = \"a quick stop is OK\"."
+  },
+  {
+   "id": "p22",
+   "topic": "sen",
+   "text": "A broken yellow line at the edge of the road means...",
+   "options": [
+    "No stopping and no parking.",
+    "No parking, but stopping is allowed.",
+    "Lane reserved for bicycles."
+   ],
+   "answer": 1,
+   "explanation": "A broken yellow line prohibits parking (estacionamiento); stopping (parada) is allowed.",
+   "tip": "The gaps in the line are the \"moments\" when you may stop."
+  },
+  {
+   "id": "p23",
+   "topic": "sen",
+   "text": "An area with hatched markings (diagonal white stripes, cebreado) means...",
+   "options": [
+    "It is a parking area.",
+    "You must not enter that area.",
+    "A pedestrian crossing."
+   ],
+   "answer": 1,
+   "explanation": "Hatched markings (cebreado) mark areas of the road where you must not drive or stop, for example between lanes that are separating.",
+   "tip": "Hatching = a \"painted island\": nobody steps on the island."
+  },
+  {
+   "id": "p24",
+   "topic": "sen",
+   "text": "Return arrows painted on the lane mean...",
+   "options": [
+    "You must move back into your lane because a solid line is coming or the lane ends.",
+    "You may make a U-turn.",
+    "The lane is an exit lane."
+   ],
+   "answer": 0,
+   "explanation": "Slanted arrows (flechas de retorno) warn that you must return to the indicated lane, usually because a solid line is coming up or the lane is ending.",
+   "tip": "The arrow \"pushes\" you back home."
+  },
+  {
+   "id": "p25",
+   "topic": "sen",
+   "text": "Yellow zigzag markings next to the kerb mean...",
+   "options": [
+    "No parking on that stretch (for example, a bus stop).",
+    "Priority road.",
+    "Danger: bends ahead."
+   ],
+   "answer": 0,
+   "explanation": "A yellow zigzag marks a place where parking is prohibited, usually reserved for bus stops or vehicle entrances (vados).",
+   "tip": "The zigzag is a \"snake\" guarding the kerb: it won't let you leave your car there."
+  },
+  {
+   "id": "p26",
+   "topic": "sen",
+   "text": "Blue rectangular or square signs are usually...",
+   "options": [
+    "Prohibition signs.",
+    "Information signs.",
+    "Danger signs."
+   ],
+   "answer": 1,
+   "explanation": "Information signs (señales de indicación) tell you about services, lanes, recommendations, etc. Many are square or rectangular with a blue background.",
+   "tip": "Blue square = \"Info\"."
+  },
+  {
+   "id": "p27",
+   "topic": "sen",
+   "text": "From what point does a prohibition sign start to apply?",
+   "options": [
+    "From 100 metres before it.",
+    "From the place where it is located.",
+    "From the next intersection."
+   ],
+   "answer": 1,
+   "explanation": "Prohibition signs apply from where they stand and, in general, up to the next intersection, unless another sign says otherwise.",
+   "tip": "The ban is born where the pole stands."
+  },
+  {
+   "id": "p28",
+   "topic": "sen",
+   "text": "Outside built-up areas, roughly how far before the danger are danger warning signs placed?",
+   "options": [
+    "Between 150 and 250 metres.",
+    "Between 25 and 50 metres.",
+    "Right at the point of danger."
+   ],
+   "answer": 0,
+   "explanation": "Outside built-up areas they are normally placed 150 to 250 m before the danger, unless a panel shows a different distance.",
+   "tip": "\"150-250\": enough time to react at 90 km/h."
+  },
+  {
+   "id": "p29",
+   "topic": "vel",
+   "text": "What is the maximum speed for a car (turismo) on a motorway (autopista) or dual carriageway (autovía)?",
+   "options": [
+    "100 km/h.",
+    "120 km/h.",
+    "130 km/h."
+   ],
+   "answer": 1,
+   "explanation": "Cars (turismos) and motorcycles may drive at a maximum of 120 km/h on motorways (autopistas) and dual carriageways (autovías), unless a sign says otherwise.",
+   "tip": "Motorway = 120. \"One-two-zero: the top speed of all\"."
+  },
+  {
+   "id": "p30",
+   "topic": "vel",
+   "text": "What is the maximum speed for a car on a conventional road (carretera convencional)?",
+   "options": [
+    "90 km/h.",
+    "100 km/h.",
+    "80 km/h."
+   ],
+   "answer": 0,
+   "explanation": "Since 2019, the general maximum speed on conventional roads (carreteras convencionales) for cars and motorcycles is 90 km/h.",
+   "tip": "Conventional = 90: \"nine-zero, no extra\"."
+  },
+  {
+   "id": "p31",
+   "topic": "vel",
+   "text": "On a conventional road, may you exceed the limit by 20 km/h to overtake?",
+   "options": [
+    "Yes, as long as you are overtaking a lorry.",
+    "No, that allowance was abolished and you may not exceed the limit.",
+    "Yes, but only for 10 seconds."
+   ],
+   "answer": 1,
+   "explanation": "Since 2019, you can no longer exceed the maximum speed by 20 km/h to overtake on conventional roads (carreteras convencionales).",
+   "tip": "Classic trick question: the \"+20\" died in 2019."
+  },
+  {
+   "id": "p32",
+   "topic": "vel",
+   "text": "On an urban street with a single lane in each direction, the general maximum speed is...",
+   "options": [
+    "50 km/h.",
+    "30 km/h.",
+    "20 km/h."
+   ],
+   "answer": 1,
+   "explanation": "On urban roads with a single lane in each direction the limit is 30 km/h. With two or more lanes in each direction, 50 km/h. On a single-level street where road and pavement are shared (plataforma única), 20 km/h.",
+   "tip": "City: 20 / 30 / 50 by space: \"no pavement, one lane, two lanes\"."
+  },
+  {
+   "id": "p33",
+   "topic": "vel",
+   "text": "On an urban road with two or more lanes in each direction, the general maximum speed is...",
+   "options": [
+    "50 km/h.",
+    "40 km/h.",
+    "30 km/h."
+   ],
+   "answer": 0,
+   "explanation": "With two or more lanes in each direction, the general urban limit is 50 km/h.",
+   "tip": "More lanes, more speed: 2 lanes = 50."
+  },
+  {
+   "id": "p34",
+   "topic": "vel",
+   "text": "On a single-level street (plataforma única: road and pavement at the same level), the maximum speed is...",
+   "options": [
+    "30 km/h.",
+    "20 km/h.",
+    "10 km/h."
+   ],
+   "answer": 1,
+   "explanation": "On streets where road and pavement form a single level (plataforma única), the maximum speed is 20 km/h, because you share the space with pedestrians.",
+   "tip": "Single level = 20: \"the pedestrian is right beside you\"."
+  },
+  {
+   "id": "p35",
+   "topic": "vel",
+   "text": "What is the minimum speed for a car on a motorway (autopista), if no sign says otherwise?",
+   "options": [
+    "40 km/h.",
+    "60 km/h.",
+    "80 km/h."
+   ],
+   "answer": 1,
+   "explanation": "You may not drive at less than half the general speed limit of the road for your type of vehicle. On a motorway: 120 / 2 = 60 km/h.",
+   "tip": "Minimum = half the maximum."
+  },
+  {
+   "id": "p36",
+   "topic": "vel",
+   "text": "What is the minimum speed for a car on a conventional road (carretera convencional)?",
+   "options": [
+    "45 km/h.",
+    "30 km/h.",
+    "60 km/h."
+   ],
+   "answer": 0,
+   "explanation": "Half the general maximum speed for cars on a conventional road: 90 / 2 = 45 km/h.",
+   "tip": "Minimum = half: 90 -> 45."
+  },
+  {
+   "id": "p37",
+   "topic": "vel",
+   "text": "Does a novice driver (less than one year with a licence) have a specific, lower maximum speed?",
+   "options": [
+    "Yes, 80 km/h on any road.",
+    "No, they have the same limits as other drivers.",
+    "Yes, 100 km/h on motorways."
+   ],
+   "answer": 1,
+   "explanation": "The old speed restriction for novice drivers (conductores noveles) no longer exists. What they must display during their first year is the V-13 sign (the \"L\" plate).",
+   "tip": "Novice: yes to the \"L\", no to a special speed."
+  },
+  {
+   "id": "p38",
+   "topic": "vel",
+   "text": "What happens to the braking distance if you double your speed?",
+   "options": [
+    "It doubles.",
+    "It multiplies by roughly four.",
+    "It does not change."
+   ],
+   "answer": 1,
+   "explanation": "Braking distance (distancia de frenado) increases with the square of the speed: double the speed means about four times as many metres to brake.",
+   "tip": "Double speed, quadruple braking: \"2 squared = 4\"."
+  },
+  {
+   "id": "p39",
+   "topic": "vel",
+   "text": "The stopping distance (distancia de detención) is...",
+   "options": [
+    "The reaction distance plus the braking distance.",
+    "Only the braking distance.",
+    "The distance to the vehicle in front."
+   ],
+   "answer": 0,
+   "explanation": "Stopping distance (distancia de detención) = the distance you travel while reacting (about 1 second) + the distance you travel while braking.",
+   "tip": "Stopping = Reaction + Braking: \"first you think, then you brake\"."
+  },
+  {
+   "id": "p40",
+   "topic": "vel",
+   "text": "At 90 km/h, roughly how many metres do you travel in 1 second of reaction time?",
+   "options": [
+    "About 10 metres.",
+    "About 25 metres.",
+    "About 50 metres."
+   ],
+   "answer": 1,
+   "explanation": "90 km/h is 25 metres per second. Tip: divide the speed by 3.6 (90 / 3.6 = 25).",
+   "tip": "Drop the last digit and multiply by 3: 90 -> 9 x 3 = 27 m, more or less."
+  },
+  {
+   "id": "p41",
+   "topic": "vel",
+   "text": "The appropriate speed is...",
+   "options": [
+    "Always the maximum allowed.",
+    "The one that lets you stop the vehicle within your field of vision and before any foreseeable obstacle.",
+    "The minimum set for the road."
+   ],
+   "answer": 1,
+   "explanation": "The limit is a maximum, not a target. You must adapt your speed to the road, traffic, weather, your vehicle and your own condition.",
+   "tip": "The limit is a ceiling, not a goal."
+  },
+  {
+   "id": "p42",
+   "topic": "vel",
+   "text": "What is the maximum speed for a bus on a motorway (autopista)?",
+   "options": [
+    "90 km/h.",
+    "100 km/h.",
+    "120 km/h."
+   ],
+   "answer": 1,
+   "explanation": "Buses have a limit of 100 km/h on motorways (autopistas) and dual carriageways (autovías).",
+   "tip": "Bus = 100: \"a hundred passengers, a hundred km/h\"."
+  },
+  {
+   "id": "p43",
+   "topic": "vel",
+   "text": "You are driving along a road and see a maximum speed 70 sign. After passing the next intersection with no further sign...",
+   "options": [
+    "The limit continues indefinitely.",
+    "Normally the limit ends and the road's general limit applies again.",
+    "You must drive at 50 km/h."
+   ],
+   "answer": 1,
+   "explanation": "Speed limits usually end at the next intersection, unless they are repeated or otherwise indicated.",
+   "tip": "Speed signs \"die\" at junctions."
+  },
+  {
+   "id": "p44",
+   "topic": "pri",
+   "text": "At an unmarked intersection, who has priority?",
+   "options": [
+    "The vehicle coming from the left.",
+    "The vehicle coming from the right.",
+    "The faster vehicle."
+   ],
+   "answer": 1,
+   "explanation": "With no signs or officers, the vehicle approaching from your right has priority.",
+   "tip": "\"Right is always right\" if nobody says otherwise."
+  },
+  {
+   "id": "p45",
+   "topic": "pri",
+   "text": "At a roundabout (glorieta), who generally has priority?",
+   "options": [
+    "Vehicles about to enter.",
+    "Vehicles already driving on the roundabout.",
+    "Vehicles coming from the right, even if they are entering."
+   ],
+   "answer": 1,
+   "explanation": "Vehicles already driving inside the roundabout (glorieta) have priority over those trying to enter.",
+   "tip": "\"Whoever is inside is at home\": those outside wait at the door."
+  },
+  {
+   "id": "p46",
+   "topic": "pri",
+   "text": "At an unmarked intersection, a vehicle comes out of a dirt track on your right while you are on a paved road. Who has priority?",
+   "options": [
+    "The other vehicle, because it is coming from the right.",
+    "You, because you are on a paved road.",
+    "Neither: whoever gets there first."
+   ],
+   "answer": 1,
+   "explanation": "Exception to the right-hand rule: vehicles on a paved road have priority over those coming from an unpaved one.",
+   "tip": "Tarmac beats dirt."
+  },
+  {
+   "id": "p47",
+   "topic": "pri",
+   "text": "Do vehicles running on rails (trams) have priority?",
+   "options": [
+    "No, they follow the general right-hand rule.",
+    "Yes, they have priority at unmarked intersections.",
+    "Only at night."
+   ],
+   "answer": 1,
+   "explanation": "Vehicles running on rails have right of way over other road users, because they cannot swerve.",
+   "tip": "The tram can't dodge you: let it through."
+  },
+  {
+   "id": "p48",
+   "topic": "pri",
+   "text": "You are turning right and a pedestrian is crossing the street you are turning into, even though there is no pedestrian crossing. What do you do?",
+   "options": [
+    "You go first, there is no pedestrian crossing.",
+    "You give way to the pedestrian.",
+    "You sound your horn to warn them."
+   ],
+   "answer": 1,
+   "explanation": "When turning, you must give way (ceder el paso) to pedestrians crossing the road you are turning into, even if there is no marked crossing.",
+   "tip": "If you turn, the pedestrian crossing your new path goes first."
+  },
+  {
+   "id": "p49",
+   "topic": "pri",
+   "text": "An ambulance is approaching with its flashing lights and siren on. You must…",
+   "options": [
+    "Keep driving as normal.",
+    "Make way for it by moving over to the right and, if necessary, stopping.",
+    "Speed up to stay ahead of it."
+   ],
+   "answer": 1,
+   "explanation": "Priority vehicles (vehículos prioritarios) on an emergency call (blue lights and siren) have right of way. You must let them through safely.",
+   "tip": "Blue light + siren = open up the lane."
+  },
+  {
+   "id": "p50",
+   "topic": "pri",
+   "text": "On a narrow stretch with a 'priority over oncoming traffic' sign (larger white arrow on a blue background), you…",
+   "options": [
+    "Must give way to oncoming traffic.",
+    "Have priority over oncoming traffic.",
+    "Must always stop."
+   ],
+   "answer": 1,
+   "explanation": "The square blue sign with the larger white arrow pointing up means you have priority at the narrowing (estrechamiento). If your arrow is the red one, you give way.",
+   "tip": "Big white arrow is yours: you go first."
+  },
+  {
+   "id": "p51",
+   "topic": "pri",
+   "text": "At an unsigned narrowing (estrechamiento), who must give way?",
+   "options": [
+    "Whoever entered the narrowing last.",
+    "Always the one going uphill.",
+    "Always the larger vehicle."
+   ],
+   "answer": 0,
+   "explanation": "With no sign, priority goes to whoever entered the narrowing first. On steep slopes, the vehicle going uphill has priority, unless the one going downhill has a passing place (apartadero) nearby.",
+   "tip": "First in, first through."
+  },
+  {
+   "id": "p52",
+   "topic": "pri",
+   "text": "On a steep, narrow, unsigned stretch, who generally has priority?",
+   "options": [
+    "The one going downhill.",
+    "The one going uphill.",
+    "Whoever honks first."
+   ],
+   "answer": 1,
+   "explanation": "On steep slopes the vehicle going uphill has priority, because starting off uphill is harder; except when the one going downhill has a passing place (apartadero) nearby.",
+   "tip": "Climbing is harder: let the uphill car go."
+  },
+  {
+   "id": "p53",
+   "topic": "pri",
+   "text": "You are joining a dual carriageway (autovía) from an acceleration lane (carril de aceleración). Who has priority?",
+   "options": [
+    "You, because you are coming from the right.",
+    "The vehicles already driving on the dual carriageway.",
+    "Whoever is going fastest."
+   ],
+   "answer": 1,
+   "explanation": "When merging you must give way to traffic on the main road, using the acceleration lane to match your speed.",
+   "tip": "Arriving late to a party: you fit in, not them."
+  },
+  {
+   "id": "p54",
+   "topic": "pri",
+   "text": "At a junction controlled by a give way sign (ceda el paso), a vehicle approaches from your left on the main road. You must…",
+   "options": [
+    "Give way to it.",
+    "Go first because it is coming from the left.",
+    "Honk and go."
+   ],
+   "answer": 0,
+   "explanation": "Signs take precedence over the priority-to-the-right rule. With a give way sign you must let everyone on the main road pass, whichever side they come from.",
+   "tip": "The sign beats the right-hand rule."
+  },
+  {
+   "id": "p55",
+   "topic": "pri",
+   "text": "A pedestrian is crossing at a pedestrian crossing (paso de peatones) with no traffic lights. What should you do?",
+   "options": [
+    "Drive on if they are on the far side of the road.",
+    "Stop and give way to them.",
+    "Honk so they hurry up."
+   ],
+   "answer": 1,
+   "explanation": "At marked pedestrian crossings, pedestrians have priority. Slow down as you approach and stop if necessary.",
+   "tip": "Zebra stripes = the pedestrian is king."
+  },
+  {
+   "id": "p56",
+   "topic": "pri",
+   "text": "Must drivers give way to cyclists riding in a cycle lane (carril bici) that crosses the road?",
+   "options": [
+    "Yes.",
+    "No, never.",
+    "Only at night."
+   ],
+   "answer": 0,
+   "explanation": "Cyclists riding in a cycle lane or on a cyclist crossing have priority over motor vehicles.",
+   "tip": "The cycle lane is their motorway: they rule there."
+  },
+  {
+   "id": "p57",
+   "topic": "pri",
+   "text": "To exit a multi-lane roundabout (glorieta) you must…",
+   "options": [
+    "Exit from any lane.",
+    "Move into the outer (right-hand) lane in good time.",
+    "Always exit from the inner lane."
+   ],
+   "answer": 1,
+   "explanation": "To leave the roundabout, move to the outer lane in advance, signalling, and exit from there without cutting across anyone.",
+   "tip": "You leave through the outside door."
+  },
+  {
+   "id": "p58",
+   "topic": "ade",
+   "text": "As a general rule, on which side should you overtake?",
+   "options": [
+    "On the right.",
+    "On the left.",
+    "On the side with more room."
+   ],
+   "answer": 1,
+   "explanation": "As a general rule, you overtake (adelantar) on the left.",
+   "tip": "In Spain we drive on the right and overtake on the left."
+  },
+  {
+   "id": "p59",
+   "topic": "ade",
+   "text": "When is overtaking on the right allowed?",
+   "options": [
+    "Never.",
+    "When the vehicle in front has signalled a left turn and moved over to that side.",
+    "Whenever there is room on the hard shoulder."
+   ],
+   "answer": 1,
+   "explanation": "You may overtake on the right when the vehicle ahead is turning left or stopping on that side, and also in built-up areas (poblado) with several lanes in each direction.",
+   "tip": "If they go left, you pass on the right."
+  },
+  {
+   "id": "p60",
+   "topic": "ade",
+   "text": "What is the minimum side clearance you must leave when overtaking a cyclist?",
+   "options": [
+    "1 metre.",
+    "1.5 metres.",
+    "50 centimetres."
+   ],
+   "answer": 1,
+   "explanation": "When overtaking cyclists or vehicles without a cabin you must leave at least 1.5 metres and, if necessary, move fully or partly into the opposite lane.",
+   "tip": "1.5 m: about one and a half bikes long."
+  },
+  {
+   "id": "p61",
+   "topic": "ade",
+   "text": "On a conventional road (carretera convencional), what speed must you drive at when overtaking a cyclist?",
+   "options": [
+    "You may exceed the limit by 20 km/h.",
+    "You must reduce your speed to at least 20 km/h below the road's limit.",
+    "The same as the road's limit."
+   ],
+   "answer": 1,
+   "explanation": "On conventional roads, to overtake cyclists or mopeds (ciclomotores) you must slow to 20 km/h below the maximum permitted speed.",
+   "tip": "It used to be +20; with bikes it's now -20."
+  },
+  {
+   "id": "p62",
+   "topic": "ade",
+   "text": "Is overtaking allowed at a marked pedestrian crossing (paso de peatones)?",
+   "options": [
+    "Yes, if there are no pedestrians.",
+    "No.",
+    "Only cyclists."
+   ],
+   "answer": 1,
+   "explanation": "Overtaking is prohibited at marked pedestrian crossings and in their vicinity.",
+   "tip": "Someone could step out hidden by the car you're passing."
+  },
+  {
+   "id": "p63",
+   "topic": "ade",
+   "text": "Is overtaking allowed on a bend with reduced visibility?",
+   "options": [
+    "Yes, if the vehicle is slow.",
+    "No, unless there are lanes in your direction that let you do it without entering the opposite lane.",
+    "Yes, if you sound your horn."
+   ],
+   "answer": 1,
+   "explanation": "On bends and hill crests (cambios de rasante) with reduced visibility you may not overtake by entering the opposite direction.",
+   "tip": "If you can't see, you don't pass."
+  },
+  {
+   "id": "p64",
+   "topic": "ade",
+   "text": "When you are being overtaken, you must…",
+   "options": [
+    "Speed up.",
+    "Keep to the right and not increase your speed.",
+    "Brake sharply."
+   ],
+   "answer": 1,
+   "explanation": "The vehicle being overtaken must help the manoeuvre: keep to the right and not increase its speed.",
+   "tip": "Being overtaken is not a race."
+  },
+  {
+   "id": "p65",
+   "topic": "ade",
+   "text": "Can you overtake at a level crossing (paso a nivel)?",
+   "options": [
+    "Yes, if no train is coming.",
+    "No, it is prohibited at level crossings and in their vicinity.",
+    "Only two-wheeled vehicles."
+   ],
+   "answer": 1,
+   "explanation": "Overtaking is prohibited at level crossings and in their vicinity, except two-wheeled vehicles that do not block side visibility.",
+   "tip": "Trains and overtaking don't mix."
+  },
+  {
+   "id": "p66",
+   "topic": "ade",
+   "text": "Can you overtake in a tunnel with only one lane in each direction?",
+   "options": [
+    "Yes, with main beam (luces largas) on.",
+    "No.",
+    "Yes, if the tunnel is short."
+   ],
+   "answer": 1,
+   "explanation": "In tunnels or underpasses with only one lane in your direction, overtaking is prohibited.",
+   "tip": "One-lane tunnel: single file."
+  },
+  {
+   "id": "p67",
+   "topic": "ade",
+   "text": "After overtaking, you must return to your lane…",
+   "options": [
+    "Immediately, even if you are close to the overtaken vehicle.",
+    "Gradually, when you can do so without forcing the overtaken vehicle to change its path or speed.",
+    "When the overtaken vehicle signals to you."
+   ],
+   "answer": 1,
+   "explanation": "Return to your lane gradually, signalling, and without cutting in on the overtaken vehicle. A tip: when you can see it whole in your interior rear-view mirror.",
+   "tip": "See them in the inside mirror? Now you can pull back in."
+  },
+  {
+   "id": "p68",
+   "topic": "ade",
+   "text": "Before overtaking, what must you check?",
+   "options": [
+    "Only that the vehicle in front is going slowly.",
+    "That nobody is overtaking you, that you have enough space and visibility, and that the opposite lane is clear.",
+    "That your lights are on."
+   ],
+   "answer": 1,
+   "explanation": "Before overtaking, check your mirrors, room to pull back in, visibility, and that nobody has already started to overtake you.",
+   "tip": "Look behind, look ahead, look far: then decide."
+  },
+  {
+   "id": "p69",
+   "topic": "ade",
+   "text": "Can you overtake several vehicles at once?",
+   "options": [
+    "Never.",
+    "Yes, if you have room to pull back in between them if needed and you do not exceed the speed limit.",
+    "Yes, as long as the last one is a lorry."
+   ],
+   "answer": 1,
+   "explanation": "It is allowed, but you must be sure you could pull back into your lane between them if necessary, and never exceed the maximum speed.",
+   "tip": "Passing a 'train' of cars needs escape gaps."
+  },
+  {
+   "id": "p70",
+   "topic": "man",
+   "text": "What is the maximum distance you may travel in reverse (marcha atrás)?",
+   "options": [
+    "15 metres, without entering a junction.",
+    "50 metres.",
+    "There is no limit."
+   ],
+   "answer": 0,
+   "explanation": "Reversing is a complementary manoeuvre: 15 metres maximum and without crossing a junction.",
+   "tip": "15 metres: about the length of 3 cars."
+  },
+  {
+   "id": "p71",
+   "topic": "man",
+   "text": "Is reversing allowed on a motorway (autopista)?",
+   "options": [
+    "Yes, if you have missed your exit.",
+    "No.",
+    "Yes, on the hard shoulder."
+   ],
+   "answer": 1,
+   "explanation": "Reversing is prohibited on motorways (autopistas) and dual carriageways (autovías). If you miss your exit, carry on to the next one.",
+   "tip": "Missed your exit? Take the next one, never go backwards."
+  },
+  {
+   "id": "p72",
+   "topic": "man",
+   "text": "What is the difference between stopping (parada) and parking (estacionamiento)?",
+   "options": [
+    "A stop lasts no more than 2 minutes and the driver does not leave the vehicle.",
+    "A stop lasts less than 10 minutes.",
+    "There is no difference."
+   ],
+   "answer": 0,
+   "explanation": "Stopping (parada): standing still for up to 2 minutes without the driver leaving the vehicle. If it lasts longer or the driver leaves, it is parking (estacionamiento).",
+   "tip": "Parada = 2 minutes with you inside."
+  },
+  {
+   "id": "p73",
+   "topic": "man",
+   "text": "Is double parking (estacionar en doble fila) allowed?",
+   "options": [
+    "Yes, if you leave your hazard lights on.",
+    "No.",
+    "Yes, for less than 5 minutes."
+   ],
+   "answer": 1,
+   "explanation": "Double parking is prohibited. Hazard lights (luces de emergencia) do not make it legal.",
+   "tip": "Hazards (the 'warnings') are not a permit."
+  },
+  {
+   "id": "p74",
+   "topic": "man",
+   "text": "To turn around (cambio de sentido) you must…",
+   "options": [
+    "Do it anywhere if nobody is coming.",
+    "Choose a suitable place, signal it, and not do it at level crossings, in tunnels, on bends or hill crests with reduced visibility, or on motorways.",
+    "Only do it at roundabouts."
+   ],
+   "answer": 1,
+   "explanation": "Turning around is prohibited where visibility is reduced, at level crossings (pasos a nivel), in tunnels, and on motorways (autopistas) and dual carriageways (autovías), except at designated places.",
+   "tip": "Turning around is slow: you need to see and be seen."
+  },
+  {
+   "id": "p75",
+   "topic": "man",
+   "text": "To turn left on a two-way road you must position yourself…",
+   "options": [
+    "As close as possible to the right-hand edge.",
+    "As close as possible to the centre line of the road, without entering the opposite direction.",
+    "In the middle of your lane."
+   ],
+   "answer": 1,
+   "explanation": "To turn left on a two-way carriageway you move close to the centre line (eje); on a one-way road, to the left-hand edge.",
+   "tip": "Turning left = hug the centre line."
+  },
+  {
+   "id": "p76",
+   "topic": "man",
+   "text": "How far in advance must you signal a lane change or turn?",
+   "options": [
+    "During the manoeuvre.",
+    "Early enough for other road users to see it.",
+    "Only if other vehicles are behind you."
+   ],
+   "answer": 1,
+   "explanation": "You must signal the manoeuvre early enough and keep the indicator (intermitente) on for as long as it lasts.",
+   "tip": "Warn first, then do."
+  },
+  {
+   "id": "p77",
+   "topic": "man",
+   "text": "Before starting any manoeuvre, what is the first thing you must do?",
+   "options": [
+    "Check your mirrors and the blind spot.",
+    "Switch on your indicator.",
+    "Accelerate."
+   ],
+   "answer": 0,
+   "explanation": "First you observe (mirrors and blind spot, ángulo muerto), then you signal, and finally you carry out the manoeuvre.",
+   "tip": "M-S-M: Mirror, Signal, Manoeuvre (in Spanish R-S-M: Retrovisor, Señal, Maniobra)."
+  },
+  {
+   "id": "p78",
+   "topic": "man",
+   "text": "When parking a manual car facing downhill, it is advisable to…",
+   "options": [
+    "Leave it in reverse gear and turn the wheels towards the kerb.",
+    "Leave it in neutral.",
+    "Leave it in first gear and turn the wheels towards the road."
+   ],
+   "answer": 0,
+   "explanation": "Downhill: reverse gear engaged, handbrake on, and wheels turned towards the kerb. Uphill: first gear.",
+   "tip": "The gear 'pushes' against the slope: facing downhill, use reverse."
+  },
+  {
+   "id": "p79",
+   "topic": "man",
+   "text": "Is parking on a pedestrian crossing (paso de peatones) allowed?",
+   "options": [
+    "Yes, at night.",
+    "No.",
+    "Yes, with hazard lights on."
+   ],
+   "answer": 1,
+   "explanation": "Stopping and parking are prohibited on pedestrian crossings, cyclist crossings and reserved lanes.",
+   "tip": "Pedestrian crossings belong to pedestrians, always."
+  },
+  {
+   "id": "p80",
+   "topic": "man",
+   "text": "On a motorway (autopista), can you stop on the hard shoulder (arcén) to rest?",
+   "options": [
+    "Yes, always.",
+    "No, only in an emergency or breakdown. To rest, use service or rest areas.",
+    "Yes, at night."
+   ],
+   "answer": 1,
+   "explanation": "Stopping on the hard shoulder of motorways and dual carriageways is only allowed in an emergency. It is very dangerous.",
+   "tip": "The motorway hard shoulder is for emergencies, not naps."
+  },
+  {
+   "id": "p81",
+   "topic": "man",
+   "text": "To pull out into traffic from a parking space you must…",
+   "options": [
+    "Have priority because you were there first.",
+    "Give way to moving vehicles and signal the manoeuvre.",
+    "Pull out quickly so as not to get in the way."
+   ],
+   "answer": 1,
+   "explanation": "Anyone joining the traffic flow must give way to others and signal.",
+   "tip": "The parked car waits: moving traffic goes first."
+  },
+  {
+   "id": "p82",
+   "topic": "man",
+   "text": "On a two-way road, where should you park as a general rule?",
+   "options": [
+    "On the right-hand side, in your direction of travel.",
+    "On either side.",
+    "On the left-hand side."
+   ],
+   "answer": 0,
+   "explanation": "On two-way roads you park on the right in your direction of travel. On one-way roads you may park on both sides unless prohibited.",
+   "tip": "Two-way = right side. One-way = both sides."
+  },
+  {
+   "id": "p83",
+   "topic": "man",
+   "text": "Hazard warning lights (luces de emergencia, all indicators flashing together) may be used…",
+   "options": [
+    "To double park.",
+    "When the vehicle is immobilised on the carriageway or hard shoulder, and to warn of a sudden stop or traffic jam ahead.",
+    "To thank another driver."
+   ],
+   "answer": 1,
+   "explanation": "They are used to signal an immobilised vehicle or to warn drivers behind of a sudden drop in speed, for example when reaching a traffic jam.",
+   "tip": "Hazards (the 'warnings') = careful, there's a problem here!"
+  },
+  {
+   "id": "p84",
+   "topic": "alc",
+   "text": "What is the maximum breath alcohol level (tasa de alcohol en aire espirado) for a general driver?",
+   "options": [
+    "0.25 mg/l.",
+    "0.50 mg/l.",
+    "0.15 mg/l."
+   ],
+   "answer": 0,
+   "explanation": "General limit: 0.5 g/l in blood or 0.25 mg/l in exhaled air. (Lowering it has been debated, but these figures are still in force today; check before your exam.)",
+   "tip": "Breath is half of blood: 0.5 → 0.25."
+  },
+  {
+   "id": "p85",
+   "topic": "alc",
+   "text": "What is the maximum breath alcohol level for a novice driver (conductor novel, first 2 years)?",
+   "options": [
+    "0.25 mg/l.",
+    "0.15 mg/l.",
+    "0.00 mg/l."
+   ],
+   "answer": 1,
+   "explanation": "Novice and professional drivers: 0.3 g/l in blood or 0.15 mg/l in exhaled air.",
+   "tip": "Novice = a tiny bit: 0.15 in breath, 0.3 in blood."
+  },
+  {
+   "id": "p86",
+   "topic": "alc",
+   "text": "What removes alcohol from the blood?",
+   "options": [
+    "Strong coffee.",
+    "Only the passing of time.",
+    "A cold shower."
+   ],
+   "answer": 1,
+   "explanation": "The liver eliminates alcohol at a fixed rate. Coffee, a shower or eating do not speed it up; they only make you feel more awake.",
+   "tip": "Against alcohol, only the clock works."
+  },
+  {
+   "id": "p87",
+   "topic": "alc",
+   "text": "What effect does alcohol have on driving?",
+   "options": [
+    "It improves reflexes.",
+    "It increases reaction time and creates a false sense of security.",
+    "It improves night vision."
+   ],
+   "answer": 1,
+   "explanation": "Alcohol lengthens reaction time, narrows the field of vision, distorts the perception of distances and causes overconfidence.",
+   "tip": "Alcohol makes you feel like a better driver exactly when you're worse."
+  },
+  {
+   "id": "p88",
+   "topic": "alc",
+   "text": "Are you obliged to take the alcohol and drug tests an officer asks you to take?",
+   "options": [
+    "No, it is voluntary.",
+    "Yes, and refusing is a criminal offence (delito).",
+    "Only if you have had an accident."
+   ],
+   "answer": 1,
+   "explanation": "All drivers are obliged. Refusing to take the tests is a criminal offence (delito).",
+   "tip": "Refusing is worse than testing positive."
+  },
+  {
+   "id": "p89",
+   "topic": "alc",
+   "text": "Driving with drugs present in your body is penalised with…",
+   "options": [
+    "A fine only, no points.",
+    "A €1,000 fine and the loss of 6 points.",
+    "A warning."
+   ],
+   "answer": 1,
+   "explanation": "Drugs present in your body mean a €1,000 fine and the loss of 6 points (unless for justified therapeutic use).",
+   "tip": "Drugs: a thousand euros and six points."
+  },
+  {
+   "id": "p90",
+   "topic": "alc",
+   "text": "What does this pictogram on a medicine package mean: a red triangle with a car inside?",
+   "options": [
+    "That it may affect your ability to drive: read the leaflet (prospecto).",
+    "That it is a travel-sickness medicine.",
+    "That you must carry it in the car."
+   ],
+   "answer": 0,
+   "explanation": "Medicines with this pictogram can affect driving. Check the leaflet or ask your doctor before driving.",
+   "tip": "Red triangle with a car = eyes on the wheel."
+  },
+  {
+   "id": "p91",
+   "topic": "alc",
+   "text": "How often is it recommended to rest on long journeys?",
+   "options": [
+    "Every 2 hours or 200 km.",
+    "Every 5 hours.",
+    "Only when you feel sleepy."
+   ],
+   "answer": 0,
+   "explanation": "It is recommended to stop every 2 hours or 200 km, for about 20-30 minutes, to prevent fatigue.",
+   "tip": "The '2 and 200' rule."
+  },
+  {
+   "id": "p92",
+   "topic": "alc",
+   "text": "A symptom of fatigue at the wheel is…",
+   "options": [
+    "Blinking often, yawning and shifting in your seat.",
+    "Driving with more concentration.",
+    "Feeling hungrier."
+   ],
+   "answer": 0,
+   "explanation": "Yawning, frequent blinking, itchy eyes, changing position and not remembering the last few kilometres are signs of fatigue.",
+   "tip": "If you're yawning, your body is asking you to stop."
+  },
+  {
+   "id": "p93",
+   "topic": "alc",
+   "text": "What is a 'microsleep' (microsueño)?",
+   "options": [
+    "A 20-minute nap.",
+    "A loss of consciousness lasting a few seconds without you noticing.",
+    "A recommended light sleep."
+   ],
+   "answer": 1,
+   "explanation": "They are brief episodes of sleep lasting 1 to 5 seconds. At 120 km/h, 4 seconds means more than 130 metres without control.",
+   "tip": "One long blink can be half a football pitch driven blind."
+  },
+  {
+   "id": "p94",
+   "topic": "alc",
+   "text": "Mixing alcohol with some medicines…",
+   "options": [
+    "Cancels out their effects.",
+    "Can increase the negative effects of both.",
+    "Is safe if the dose is small."
+   ],
+   "answer": 1,
+   "explanation": "Many medicines (anti-anxiety drugs, antihistamines, etc.) multiply the effects of alcohol.",
+   "tip": "Alcohol + pill = double the danger."
+  },
+  {
+   "id": "p95",
+   "topic": "alc",
+   "text": "Stress or strong anger at the wheel…",
+   "options": [
+    "Does not affect driving.",
+    "Can cause distractions and aggressive driving.",
+    "Improves concentration."
+   ],
+   "answer": 1,
+   "explanation": "Intense emotions reduce attention and encourage risky behaviour. If you are very upset, it is better not to drive.",
+   "tip": "Hot head, heavy foot."
+  },
+  {
+   "id": "p96",
+   "topic": "alc",
+   "text": "Having the heating turned up very high inside the car can…",
+   "options": [
+    "Promote drowsiness.",
+    "Improve attention.",
+    "Reduce fuel consumption."
+   ],
+   "answer": 0,
+   "explanation": "A high interior temperature causes drowsiness. The recommended range is 21 to 23 °C.",
+   "tip": "Warm car, sleepy driver."
+  },
+  {
+   "id": "p97",
+   "topic": "seg",
+   "text": "Is wearing a seat belt (cinturón de seguridad) compulsory in the rear seats?",
+   "options": [
+    "Only on interurban roads.",
+    "Yes, on all roads and for all occupants.",
+    "No, only in the front seats."
+   ],
+   "answer": 1,
+   "explanation": "The seat belt is compulsory for all occupants, front and rear, on urban and interurban roads.",
+   "tip": "Everyone buckled, everyone safe."
+  },
+  {
+   "id": "p98",
+   "topic": "seg",
+   "text": "Children with a height of 135 cm or less must travel...",
+   "options": [
+    "In an approved child restraint system (sistema de retención infantil, SRI) suited to their height and weight.",
+    "With the normal seat belt.",
+    "In an adult's arms."
+   ],
+   "answer": 0,
+   "explanation": "Children 135 cm tall or shorter must use an approved SRI. As a general rule, in the rear seats.",
+   "tip": "135 cm: the height at which the seat belt stops cutting across the neck."
+  },
+  {
+   "id": "p99",
+   "topic": "seg",
+   "text": "When may a child of 135 cm or less travel in the front seat?",
+   "options": [
+    "Never.",
+    "If the vehicle has no rear seats, if the rear seats are already taken by other children using an SRI, or if child restraint systems (SRI) cannot be fitted in them.",
+    "Whenever they wear a seat belt."
+   ],
+   "answer": 1,
+   "explanation": "These are the three exceptions. In that case, if the SRI faces backwards (rear-facing, a contramarcha), the front airbag must be switched off.",
+   "tip": "Up front only if there is 'no room in the back'."
+  },
+  {
+   "id": "p100",
+   "topic": "seg",
+   "text": "If you fit a rear-facing child seat (a contramarcha) in the front passenger seat, you must...",
+   "options": [
+    "Switch off the front passenger airbag.",
+    "Switch the airbag on.",
+    "Remove the head restraint."
+   ],
+   "answer": 0,
+   "explanation": "When it inflates, the airbag would hit the child seat at high speed. It must be switched off.",
+   "tip": "Airbag + backwards seat = baby gets punched. Switch it off."
+  },
+  {
+   "id": "p101",
+   "topic": "seg",
+   "text": "How should the head restraint (reposacabezas) be positioned?",
+   "options": [
+    "With its top edge level with the top of your head and as close to your head as possible.",
+    "As low as possible.",
+    "Level with your neck."
+   ],
+   "answer": 0,
+   "explanation": "The head restraint protects against whiplash (latigazo cervical). It must sit level with the top of your head (or at least your eyes) and close to it.",
+   "tip": "It's a HEAD rest, not a neck rest."
+  },
+  {
+   "id": "p102",
+   "topic": "seg",
+   "text": "Which of these is a passive safety (seguridad pasiva) feature?",
+   "options": [
+    "The anti-lock braking system (ABS).",
+    "The airbag.",
+    "The tyres."
+   ],
+   "answer": 1,
+   "explanation": "Passive safety reduces the consequences of a crash (seat belt, airbag, head restraint). Active safety (seguridad activa) helps avoid it (brakes, ABS, ESP, tyres, lights).",
+   "tip": "Active = Avoids the crash. Passive = Protects you once it happens."
+  },
+  {
+   "id": "p103",
+   "topic": "seg",
+   "text": "What is the advantage of ABS?",
+   "options": [
+    "It always shortens the braking distance.",
+    "It stops the wheels from locking and lets you keep steering control during hard braking.",
+    "It makes the car turn by itself."
+   ],
+   "answer": 1,
+   "explanation": "ABS prevents the wheels from locking, so you can steer around an obstacle while braking fully. In an emergency, press the brake hard and keep the pressure on.",
+   "tip": "ABS: brake and steer at the same time."
+  },
+  {
+   "id": "p104",
+   "topic": "seg",
+   "text": "What is electronic stability control (ESP) for?",
+   "options": [
+    "To park automatically.",
+    "To help prevent skids by correcting the vehicle's path.",
+    "To reduce fuel consumption."
+   ],
+   "answer": 1,
+   "explanation": "ESP acts on the brakes of each wheel and on the engine to keep the vehicle on its path when it starts to skid.",
+   "tip": "ESP = 'Easy, Stop Pirouetting' - it keeps you from spinning."
+  },
+  {
+   "id": "p105",
+   "topic": "seg",
+   "text": "Is a helmet compulsory for people riding motorcycles?",
+   "options": [
+    "Only on interurban roads.",
+    "Yes, always, for both rider and passenger, on any road.",
+    "Only for the rider."
+   ],
+   "answer": 1,
+   "explanation": "Riders and passengers of motorcycles and mopeds (ciclomotores) must wear an approved helmet on all roads.",
+   "tip": "On a bike, your head is always covered."
+  },
+  {
+   "id": "p106",
+   "topic": "seg",
+   "text": "A pregnant woman travelling by car must...",
+   "options": [
+    "Not wear the seat belt.",
+    "Wear the seat belt with the lap strap below the bump, over the pelvis.",
+    "Wear only the diagonal strap."
+   ],
+   "answer": 1,
+   "explanation": "Pregnant women must wear a seat belt: the lap strap under the belly, over the hip bones, and the diagonal strap between the breasts.",
+   "tip": "The belt 'hugs' the baby from below, never across the top."
+  },
+  {
+   "id": "p107",
+   "topic": "seg",
+   "text": "Why is it dangerous to carry loose objects on the rear parcel shelf?",
+   "options": [
+    "It is not dangerous.",
+    "Because in sudden braking or a crash they are thrown forward and their weight is multiplied.",
+    "Because they increase fuel consumption."
+   ],
+   "answer": 1,
+   "explanation": "In a crash at 50 km/h a loose object can hit with a force equal to many times its own weight.",
+   "tip": "In a crash, a loose phone hits like a brick."
+  },
+  {
+   "id": "p108",
+   "topic": "seg",
+   "text": "The seat belt (cinturón de seguridad) is there to...",
+   "options": [
+    "Stop you being thrown out and spread the force of the impact over strong parts of the body.",
+    "Just to avoid fines.",
+    "Keep the correct posture."
+   ],
+   "answer": 0,
+   "explanation": "The seat belt holds the occupant in place and spreads the force over the pelvis and chest. It is the most effective passive safety feature.",
+   "tip": "The seat belt is your number one airbag."
+  },
+  {
+   "id": "p109",
+   "topic": "veh",
+   "text": "What is the minimum legal tread depth for car tyres?",
+   "options": [
+    "1 mm.",
+    "1.6 mm.",
+    "3 mm."
+   ],
+   "answer": 1,
+   "explanation": "The legal minimum is 1.6 mm in the main grooves. Many tyres have tread wear indicators at that height.",
+   "tip": "1.6 mm: 'one-point-six or it's time to fix'."
+  },
+  {
+   "id": "p110",
+   "topic": "veh",
+   "text": "When should you check tyre pressure?",
+   "options": [
+    "With the tyres cold.",
+    "After a long trip, while hot.",
+    "Only at the vehicle inspection (ITV)."
+   ],
+   "answer": 0,
+   "explanation": "Pressure is checked with cold tyres (driven less than 3 km), because heat raises it and would give a false reading.",
+   "tip": "Cold tyre, true reading."
+  },
+  {
+   "id": "p111",
+   "topic": "veh",
+   "text": "A new private car must pass its first technical inspection (ITV)...",
+   "options": [
+    "After 1 year.",
+    "After 4 years.",
+    "After 2 years."
+   ],
+   "answer": 1,
+   "explanation": "Private cars: first ITV at 4 years, then every 2 years until the car is 10 years old, and every year after that.",
+   "tip": "4 - 2 - 1: 'four, then every two, then every one'."
+  },
+  {
+   "id": "p112",
+   "topic": "veh",
+   "text": "Dipped headlights (luces de cruce, 'cortas') must be switched on...",
+   "options": [
+    "Only on motorways.",
+    "Between sunset and sunrise, in tunnels and when visibility is poor.",
+    "Only when it rains."
+   ],
+   "answer": 1,
+   "explanation": "Dipped headlights are compulsory at night, in tunnels and underpasses, and whenever visibility is reduced.",
+   "tip": "Night or tunnel: dipped lights, always."
+  },
+  {
+   "id": "p113",
+   "topic": "veh",
+   "text": "When must you switch from main beam (luces de largo alcance, 'largas') to dipped headlights (luces de cruce)?",
+   "options": [
+    "When you meet an oncoming vehicle or are driving close behind another one.",
+    "Only in built-up areas.",
+    "Never at night."
+   ],
+   "answer": 0,
+   "explanation": "Main beam dazzles. You must switch to dipped lights when meeting others, when following another vehicle closely, and in well-lit built-up areas.",
+   "tip": "If there are eyes ahead, dip your lights."
+  },
+  {
+   "id": "p114",
+   "topic": "veh",
+   "text": "When may you use the rear fog light (luz antiniebla trasera)?",
+   "options": [
+    "Always at night.",
+    "Only in especially bad conditions: thick fog, very heavy rain, snowfall or dense clouds of dust or smoke.",
+    "In light rain."
+   ],
+   "answer": 1,
+   "explanation": "The rear fog light is very bright and dazzles the driver behind. It is only used in especially unfavourable weather or environmental conditions.",
+   "tip": "Rear fog light = only for 'really, really bad weather'."
+  },
+  {
+   "id": "p115",
+   "topic": "veh",
+   "text": "Why should you not use main beam in fog?",
+   "options": [
+    "Because it drains the battery.",
+    "Because the light bounces off the fog droplets and dazzles you.",
+    "Because it is banned in daytime."
+   ],
+   "answer": 1,
+   "explanation": "Fog reflects main-beam light, creating a white wall. Use dipped lights and fog lights.",
+   "tip": "Main beam in fog = shining a torch at a mirror."
+  },
+  {
+   "id": "p116",
+   "topic": "veh",
+   "text": "What should you do if an oncoming vehicle dazzles you?",
+   "options": [
+    "Switch your main beam on too.",
+    "Slow down and look away towards the right-hand edge of the carriageway.",
+    "Close your eyes for a moment."
+   ],
+   "answer": 1,
+   "explanation": "Don't dazzle back. Slow down, look to the right and, if necessary, stop.",
+   "tip": "Follow the white line on your right: it's your guide."
+  },
+  {
+   "id": "p117",
+   "topic": "veh",
+   "text": "What is the maximum weight of a trailer you can tow with a B licence (permiso B) without further requirements?",
+   "options": [
+    "750 kg maximum authorised mass (MMA).",
+    "1,500 kg.",
+    "3,500 kg."
+   ],
+   "answer": 0,
+   "explanation": "With a B licence you can tow a light trailer of up to 750 kg MMA, or a heavier one as long as the combination does not exceed 3,500 kg.",
+   "tip": "Light trailer = 750, three-quarters of a tonne."
+  },
+  {
+   "id": "p118",
+   "topic": "veh",
+   "text": "What should you do if the red oil pressure warning light comes on while driving?",
+   "options": [
+    "Carry on home.",
+    "Stop in a safe place and switch off the engine as soon as possible.",
+    "Accelerate to raise the pressure."
+   ],
+   "answer": 1,
+   "explanation": "Red warning lights mean a serious fault. Without oil pressure the engine can be damaged within minutes.",
+   "tip": "Red light = stop now. Amber = check soon."
+  },
+  {
+   "id": "p119",
+   "topic": "veh",
+   "text": "If the brake fluid is below the minimum mark, what might it indicate?",
+   "options": [
+    "Worn brake pads or a leak.",
+    "That the engine is cold.",
+    "Nothing, it's normal."
+   ],
+   "answer": 0,
+   "explanation": "The level drops as the pads wear, but a fast drop indicates a leak. Either way, go to a garage.",
+   "tip": "No brake fluid = no braking power."
+  },
+  {
+   "id": "p120",
+   "topic": "veh",
+   "text": "Tyres with lower pressure than recommended...",
+   "options": [
+    "Increase fuel consumption and wear, and worsen stability.",
+    "Improve grip at all times.",
+    "Reduce fuel consumption."
+   ],
+   "answer": 0,
+   "explanation": "With low pressure the tyre deforms, heats up, wears at the edges and increases fuel consumption.",
+   "tip": "Soft tyre, empty wallet."
+  },
+  {
+   "id": "p121",
+   "topic": "veh",
+   "text": "Which wheels do snow chains go on?",
+   "options": [
+    "On the drive wheels (ruedas motrices).",
+    "Always on the rear wheels.",
+    "On all four, compulsorily."
+   ],
+   "answer": 0,
+   "explanation": "Chains go on the wheels that drive the car (ruedas motrices). On a front-wheel-drive car, at the front.",
+   "tip": "Chains go where the power goes."
+  },
+  {
+   "id": "p122",
+   "topic": "veh",
+   "text": "Is it compulsory to carry a spare wheel?",
+   "options": [
+    "Yes, always.",
+    "No, you may carry a puncture repair kit instead, or tyres that can run when punctured.",
+    "Only on long trips."
+   ],
+   "answer": 1,
+   "explanation": "You can replace the spare wheel with a puncture repair kit or with 'run flat' tyres.",
+   "tip": "Spare or kit: one of the two."
+  },
+  {
+   "id": "p123",
+   "topic": "veh",
+   "text": "What is the job of the shock absorbers (amortiguadores)?",
+   "options": [
+    "Keep the wheels in contact with the ground and control oscillations.",
+    "Reduce fuel consumption.",
+    "Brake the vehicle."
+   ],
+   "answer": 0,
+   "explanation": "Worn shock absorbers lengthen the braking distance and worsen stability in bends.",
+   "tip": "Shock absorber = wheel glued to the road."
+  },
+  {
+   "id": "p124",
+   "topic": "acc",
+   "text": "Since 1 January 2026, to signal a vehicle stopped on the road you must use...",
+   "options": [
+    "Warning triangles.",
+    "The connected V-16 beacon (baliza luminosa V-16).",
+    "Only the hazard lights."
+   ],
+   "answer": 1,
+   "explanation": "The connected V-16 beacon replaces the triangles. It goes on the highest part of the vehicle, ideally without getting out, and sends your location to the DGT.",
+   "tip": "V-16: 'the light on the roof that calls for help by itself'."
+  },
+  {
+   "id": "p125",
+   "topic": "acc",
+   "text": "Where is the V-16 beacon placed?",
+   "options": [
+    "50 metres behind the vehicle.",
+    "On the highest part of the vehicle (the roof).",
+    "Inside the boot."
+   ],
+   "answer": 1,
+   "explanation": "It goes on the roof so it can be seen from far away. That way you don't have to walk along the road as you did with triangles.",
+   "tip": "Up high, so they see you from afar."
+  },
+  {
+   "id": "p126",
+   "topic": "acc",
+   "text": "What do the letters PAS stand for in first aid?",
+   "options": [
+    "Stop, Help, Leave (Parar, Ayudar, Salir).",
+    "Protect, Alert, Help (Proteger, Avisar, Socorrer).",
+    "Prevent, Act, Save (Prevenir, Actuar, Salvar)."
+   ],
+   "answer": 1,
+   "explanation": "First you protect the scene (signal it, wear the vest), then you alert the emergency services (112) and finally you help the victims.",
+   "tip": "PAS: order matters - never help before you protect."
+  },
+  {
+   "id": "p127",
+   "topic": "acc",
+   "text": "Which emergency phone number is common to the whole European Union?",
+   "options": [
+    "091.",
+    "112.",
+    "061."
+   ],
+   "answer": 1,
+   "explanation": "112 is the European emergency number and coordinates health services, fire brigade and police.",
+   "tip": "1-1-2: one, one, two, help is coming for you!"
+  },
+  {
+   "id": "p128",
+   "topic": "acc",
+   "text": "When must you put on the reflective vest (chaleco reflectante)?",
+   "options": [
+    "When getting out of a vehicle stopped on the carriageway or hard shoulder (arcén) of an interurban road.",
+    "Only at night.",
+    "Whenever you drive."
+   ],
+   "answer": 0,
+   "explanation": "You must put it on before getting out when the vehicle is stopped on interurban roads. Keep it within reach, not in the boot.",
+   "tip": "Vest on before your feet touch the tarmac."
+  },
+  {
+   "id": "p129",
+   "topic": "acc",
+   "text": "With an injured, unconscious motorcyclist, should you remove their helmet?",
+   "options": [
+    "Yes, always, so they can breathe better.",
+    "No, unless it is essential (for example, to perform resuscitation) and you know how to do it.",
+    "Yes, to check whether they are conscious."
+   ],
+   "answer": 1,
+   "explanation": "Removing the helmet can worsen a spinal injury. It is only removed if essential to keep them breathing.",
+   "tip": "Helmet on, neck protected."
+  },
+  {
+   "id": "p130",
+   "topic": "acc",
+   "text": "In what case should you move an injured person?",
+   "options": [
+    "Always, to take them to hospital.",
+    "Only if they are in imminent danger, such as a fire or being hit by a vehicle.",
+    "Never, under any circumstances."
+   ],
+   "answer": 1,
+   "explanation": "Moving an injured person can worsen their injuries. Only do it if there is a greater immediate risk.",
+   "tip": "Don't move them - unless there's fire or danger."
+  },
+  {
+   "id": "p131",
+   "topic": "acc",
+   "text": "An injured person is unconscious but breathing. In what position do you place them if no spinal injury is suspected?",
+   "options": [
+    "Face up with legs raised.",
+    "In the recovery position (posición lateral de seguridad).",
+    "Sitting up."
+   ],
+   "answer": 1,
+   "explanation": "The recovery position stops them choking on their tongue or vomit.",
+   "tip": "Breathing but not waking = on their side."
+  },
+  {
+   "id": "p132",
+   "topic": "acc",
+   "text": "With external bleeding from an arm, what is the first thing you should do?",
+   "options": [
+    "Apply a tourniquet immediately.",
+    "Press directly on the wound with a clean cloth.",
+    "Pour cold water on it."
+   ],
+   "answer": 1,
+   "explanation": "Direct pressure is the main technique. A tourniquet is only used as a last resort.",
+   "tip": "Blood = press right on it."
+  },
+  {
+   "id": "p133",
+   "topic": "acc",
+   "text": "Should you give an injured person water to drink?",
+   "options": [
+    "Yes, to help them recover.",
+    "No.",
+    "Only if they are cold."
+   ],
+   "answer": 1,
+   "explanation": "Never give an injured person food or drink: they may need surgery or could choke.",
+   "tip": "Injured: no water, no food."
+  },
+  {
+   "id": "p134",
+   "topic": "acc",
+   "text": "What should you do with a burn?",
+   "options": [
+    "Pull off clothing stuck to the skin.",
+    "Cool it with water and don't peel off clothing stuck to it.",
+    "Apply oil or toothpaste."
+   ],
+   "answer": 1,
+   "explanation": "Cool with water for several minutes. Don't remove anything stuck to it or apply home remedies.",
+   "tip": "Burn: water yes, pulling no."
+  },
+  {
+   "id": "p135",
+   "topic": "acc",
+   "text": "When you arrive at an accident with injured people, the first thing you must do is...",
+   "options": [
+    "Help the injured immediately.",
+    "Protect the scene to prevent more accidents: park somewhere safe, hazard lights, reflective vest and V-16 beacon.",
+    "Take photos."
+   ],
+   "answer": 1,
+   "explanation": "Protection first: if you don't protect the scene, there may be more victims, including you.",
+   "tip": "P comes before A and S (Protect, Alert, Help - PAS)."
+  },
+  {
+   "id": "p136",
+   "topic": "acc",
+   "text": "If your vehicle breaks down in a tunnel, you must...",
+   "options": [
+    "Wait inside the vehicle with the engine running.",
+    "Switch off the engine, turn on the hazard lights, put on the vest and head to an emergency point or exit.",
+    "Reverse back out."
+   ],
+   "answer": 1,
+   "explanation": "If you are stuck in a tunnel: switch off the engine, signal, get out carefully and look for the lay-bys or SOS posts.",
+   "tip": "In a tunnel: engine off, follow the green exit signs."
+  },
+  {
+   "id": "p137",
+   "topic": "acc",
+   "text": "Are you obliged to stop if you are involved in an accident?",
+   "options": [
+    "Yes, you must stop, signal, help and cooperate.",
+    "No, if it's not your fault.",
+    "Only if there are seriously injured people."
+   ],
+   "answer": 0,
+   "explanation": "Everyone involved must stop, help the injured, give their details and cooperate with the authorities. Abandoning a victim is a criminal offence.",
+   "tip": "Involved = you stop, always."
+  },
+  {
+   "id": "p138",
+   "topic": "doc",
+   "text": "How many points does a new driver (conductor novel) start with?",
+   "options": [
+    "12.",
+    "8.",
+    "15."
+   ],
+   "answer": 1,
+   "explanation": "New drivers start with 8 points. If they lose no points in their first 2 years, they go up to 12.",
+   "tip": "Newbie = 8. Experienced = 12. Model driver = up to 15."
+  },
+  {
+   "id": "p139",
+   "topic": "doc",
+   "text": "What is the maximum number of points a driver can have?",
+   "options": [
+    "12.",
+    "15.",
+    "20."
+   ],
+   "answer": 1,
+   "explanation": "You can build up to 15 points for good behaviour (years without offences).",
+   "tip": "Top score: 15."
+  },
+  {
+   "id": "p140",
+   "topic": "doc",
+   "text": "Holding a mobile phone in your hand while driving means...",
+   "options": [
+    "3 points.",
+    "6 points and 200 €.",
+    "Only a fine."
+   ],
+   "answer": 1,
+   "explanation": "Since 2022, holding a mobile phone in your hand while driving costs 6 points and a 200 € fine.",
+   "tip": "Phone in hand = 6 points gone."
+  },
+  {
+   "id": "p141",
+   "topic": "doc",
+   "text": "Not wearing a seat belt means losing...",
+   "options": [
+    "2 points.",
+    "4 points.",
+    "6 points."
+   ],
+   "answer": 1,
+   "explanation": "Not wearing a seat belt, child restraint system (SRI) or helmet costs 4 points and 200 €.",
+   "tip": "Belt, child seat and helmet: 4 points each."
+  },
+  {
+   "id": "p142",
+   "topic": "doc",
+   "text": "Which vehicles can you drive with a B licence (permiso B)?",
+   "options": [
+    "Motor vehicles of up to 3,500 kg maximum authorised mass (MMA) and up to 9 seats including the driver.",
+    "Motor vehicles of up to 5,000 kg.",
+    "Any vehicle except motorcycles."
+   ],
+   "answer": 0,
+   "explanation": "The B licence lets you drive motor vehicles of up to 3,500 kg maximum authorised mass and with a maximum of 9 seats including the driver's.",
+   "tip": "B = 3,500 kg and 9 seats."
+  },
+  {
+   "id": "p143",
+   "topic": "doc",
+   "text": "At what age can you get a B licence (permiso B)?",
+   "options": [
+    "16.",
+    "18.",
+    "17."
+   ],
+   "answer": 1,
+   "explanation": "The minimum age for the B licence is 18.",
+   "tip": "B for 'Big enough': 18, legal adult."
+  },
+  {
+   "id": "p144",
+   "topic": "doc",
+   "text": "For how long must new drivers display the 'L' plate (V-13)?",
+   "options": [
+    "6 months.",
+    "1 year.",
+    "2 years."
+   ],
+   "answer": 1,
+   "explanation": "The V-13 new driver plate is displayed during the first year after getting the licence.",
+   "tip": "L for 'Lasts one year'."
+  },
+  {
+   "id": "p145",
+   "topic": "doc",
+   "text": "Which documents must the driver of a car carry (on paper or digitally)?",
+   "options": [
+    "Driving licence (permiso de conducir), vehicle registration certificate (permiso de circulación) and ITV inspection card (tarjeta de ITV).",
+    "Only the ID card (DNI).",
+    "The insurance receipt and the service book."
+   ],
+   "answer": 0,
+   "explanation": "You must carry your driving licence, the vehicle registration certificate and the technical inspection card (ITV), and they can be shown in digital form (miDGT app). You don't have to carry the insurance receipt.",
+   "tip": "The three papers: 'me, the car and its check-up'."
+  },
+  {
+   "id": "p146",
+   "topic": "doc",
+   "text": "Is compulsory third-party liability insurance (seguro obligatorio de responsabilidad civil) required to drive?",
+   "options": [
+    "Yes.",
+    "No, it's optional.",
+    "Only for new vehicles."
+   ],
+   "answer": 0,
+   "explanation": "Every motor vehicle must have compulsory insurance, which covers damage caused to third parties.",
+   "tip": "No insurance, no driving."
+  },
+  {
+   "id": "p147",
+   "topic": "doc",
+   "text": "How long is a B licence (permiso B) valid for a driver under 65?",
+   "options": [
+    "5 years.",
+    "10 years.",
+    "15 years."
+   ],
+   "answer": 1,
+   "explanation": "The B licence is valid for 10 years until age 65; from that age on, for 5 years.",
+   "tip": "B lasts 10 (until 65), then 5."
+  },
+  {
+   "id": "p148",
+   "topic": "doc",
+   "text": "If you lose all your points, to drive again you must…",
+   "options": [
+    "Wait 1 month.",
+    "Wait 6 months, take an awareness course (curso de sensibilización) and pass a theory exam.",
+    "Pay a fine."
+   ],
+   "answer": 1,
+   "explanation": "Losing all your points means your licence loses its validity (vigencia). To get it back you must wait 6 months (3 for professional drivers), take a course and pass a test.",
+   "tip": "Zero points = six months on the bench."
+  },
+  {
+   "id": "p149",
+   "topic": "doc",
+   "text": "How long is a passed theory exam valid?",
+   "options": [
+    "6 months.",
+    "2 years.",
+    "Indefinitely."
+   ],
+   "answer": 1,
+   "explanation": "After passing the theory exam you have 2 years to pass the practical (driving) exam. Each fee (tasa) gives you 2 exam attempts.",
+   "tip": "Theory passed = 2 years on the clock."
+  },
+  {
+   "id": "p150",
+   "topic": "doc",
+   "text": "Driving with a licence that is no longer valid because you lost all your points is…",
+   "options": [
+    "A minor offence (infracción leve).",
+    "A criminal offence (delito).",
+    "A serious offence (infracción grave)."
+   ],
+   "answer": 1,
+   "explanation": "Driving without a licence, or with a licence cancelled for losing all points, is a crime against road safety (delito contra la seguridad vial).",
+   "tip": "No points behind the wheel = crime, not a fine."
+  },
+  {
+   "id": "p151",
+   "topic": "rie",
+   "text": "What is the recommended minimum time gap to the vehicle in front in normal conditions?",
+   "options": [
+    "1 second.",
+    "2 seconds.",
+    "5 seconds."
+   ],
+   "answer": 1,
+   "explanation": "At least 2 seconds on dry asphalt. In rain, at least double. Count \"one thousand one, one thousand two\" from when the vehicle ahead passes a fixed point.",
+   "tip": "\"One thousand one, one thousand two\": reach the spot before you finish counting and you're too close."
+  },
+  {
+   "id": "p152",
+   "topic": "rie",
+   "text": "In a tunnel with a single lane in each direction, the minimum distance to the vehicle in front must be…",
+   "options": [
+    "50 metres or 2 seconds.",
+    "100 metres or 4 seconds.",
+    "25 metres."
+   ],
+   "answer": 1,
+   "explanation": "In tunnels, unless a sign says otherwise, you must keep at least 100 metres or 4 seconds from the vehicle in front.",
+   "tip": "Tunnel: \"100 or 4\"."
+  },
+  {
+   "id": "p153",
+   "topic": "rie",
+   "text": "What is \"aquaplaning\"?",
+   "options": [
+    "The tyre losing contact with the road surface because of a layer of water.",
+    "Driving slowly in the rain.",
+    "A type of tyre."
+   ],
+   "answer": 0,
+   "explanation": "The tyre cannot clear the water and \"floats\". If it happens, ease off the accelerator without braking hard and hold the steering wheel firm and straight.",
+   "tip": "Floating = feet off, hands steady."
+  },
+  {
+   "id": "p154",
+   "topic": "rie",
+   "text": "If you feel the car starting to aquaplane, you should…",
+   "options": [
+    "Brake as hard as you can.",
+    "Gently ease off the accelerator and keep the wheel straight without braking hard.",
+    "Turn the wheel quickly."
+   ],
+   "answer": 1,
+   "explanation": "Braking or steering sharply on water causes skids. Wait until the tyres grip the road again.",
+   "tip": "No slamming the brakes, no yanking the wheel: just patience."
+  },
+  {
+   "id": "p155",
+   "topic": "rie",
+   "text": "Where are you most likely to find ice on the road?",
+   "options": [
+    "In sunny areas.",
+    "On bridges, in shaded areas and near rivers.",
+    "On straight stretches."
+   ],
+   "answer": 1,
+   "explanation": "Bridges cool from above and below, and shaded areas get no sun: that is where patches of ice form first.",
+   "tip": "Shade and bridges = hidden ice ridges."
+  },
+  {
+   "id": "p156",
+   "topic": "rie",
+   "text": "With strong crosswinds, where should you take the most care?",
+   "options": [
+    "Coming out of tunnels, on viaducts and when overtaking large vehicles.",
+    "In towns and cities.",
+    "Only on straight roads without trees."
+   ],
+   "answer": 0,
+   "explanation": "When you leave a tunnel or finish overtaking a lorry, a gust of wind can suddenly push you sideways.",
+   "tip": "Leave the \"shelter\", get the shove."
+  },
+  {
+   "id": "p157",
+   "topic": "rie",
+   "text": "You are driving along a street and see a ball rolling across the road. What should you anticipate?",
+   "options": [
+    "Nothing, it's just a ball.",
+    "That a child may run out after it.",
+    "That there are roadworks."
+   ],
+   "answer": 1,
+   "explanation": "Hazard perception (percepción del riesgo) is about anticipating: a child often follows a ball. Slow down and be ready to brake.",
+   "tip": "Behind every ball, a kid."
+  },
+  {
+   "id": "p158",
+   "topic": "rie",
+   "text": "A school bus is stopped at a bus stop with its hazard lights on. What do you do?",
+   "options": [
+    "Overtake it quickly.",
+    "Slow down and watch for children who might cross in front of or behind it.",
+    "Sound the horn."
+   ],
+   "answer": 1,
+   "explanation": "Children may appear from in front of or behind the bus without looking. Take extreme care.",
+   "tip": "Stopped school bus = hidden kids."
+  },
+  {
+   "id": "p159",
+   "topic": "rie",
+   "text": "You are driving behind a large lorry and cannot see the road ahead. What is the safest thing to do?",
+   "options": [
+    "Stay very close to take advantage of its slipstream.",
+    "Increase the distance so you can see more and the lorry driver can see you in their mirrors.",
+    "Overtake without checking."
+   ],
+   "answer": 1,
+   "explanation": "If you can't see the lorry's mirrors, the driver can't see you. Drop back to see the road and give yourself room.",
+   "tip": "Can't see their mirrors? They can't see you."
+  },
+  {
+   "id": "p160",
+   "topic": "rie",
+   "text": "What is the blind spot (ángulo muerto)?",
+   "options": [
+    "The area you cannot see in the rear-view mirrors.",
+    "A very tight bend.",
+    "The braking point."
+   ],
+   "answer": 0,
+   "explanation": "It is the area around the vehicle that does not show up in the mirrors. Check it by turning your head before changing lanes.",
+   "tip": "Turn your head: mirrors don't see everything."
+  },
+  {
+   "id": "p161",
+   "topic": "rie",
+   "text": "You come upon a sudden traffic jam on a dual carriageway (autovía). To warn drivers behind you, you should…",
+   "options": [
+    "Switch on your hazard warning lights.",
+    "Swerve the steering wheel.",
+    "Switch on your main beam (luces largas)."
+   ],
+   "answer": 0,
+   "explanation": "Hazard warning lights (luces de emergencia) warn drivers behind you of a sudden drop in speed.",
+   "tip": "Sudden jam = hazards on for the folks behind."
+  },
+  {
+   "id": "p162",
+   "topic": "rie",
+   "text": "Using a hands-free phone system while driving…",
+   "options": [
+    "Is completely safe.",
+    "Is allowed, but it also causes mental (cognitive) distraction.",
+    "Is always forbidden."
+   ],
+   "answer": 1,
+   "explanation": "Hands-free (manos libres, without earphones) is legal, but the conversation distracts your mind. Keep calls short or pull over.",
+   "tip": "Hands-free isn't mind-free."
+  },
+  {
+   "id": "p163",
+   "topic": "rie",
+   "text": "Is it allowed to drive wearing earphones connected to a sound player?",
+   "options": [
+    "Yes, with only one earphone.",
+    "No.",
+    "Yes, if the volume is low."
+   ],
+   "answer": 1,
+   "explanation": "Driving while using headphones or earphones connected to sound receivers or players is prohibited.",
+   "tip": "Ears on the traffic, not the playlist."
+  },
+  {
+   "id": "p164",
+   "topic": "rie",
+   "text": "You are driving at night on an unlit road. What is the main risk?",
+   "options": [
+    "The engine overheating.",
+    "Reduced visibility: you see less and others see you less.",
+    "More traffic."
+   ],
+   "answer": 1,
+   "explanation": "At night your field of view shrinks to the reach of your headlights. Adjust your speed to how far they light up the road.",
+   "tip": "Drive within your lights."
+  },
+  {
+   "id": "p165",
+   "topic": "rie",
+   "text": "On a motorway (autopista), which lane should you normally drive in?",
+   "options": [
+    "The left lane.",
+    "The right lane, using the others to overtake.",
+    "Always the middle lane."
+   ],
+   "answer": 1,
+   "explanation": "As a general rule you drive in the right-hand lane. The others are for overtaking, or when traffic is very heavy.",
+   "tip": "Right to cruise, left to pass."
+  },
+  {
+   "id": "p166",
+   "topic": "rie",
+   "text": "You have missed your exit on a dual carriageway (autovía). What do you do?",
+   "options": [
+    "Reverse along the hard shoulder (arcén).",
+    "Carry on to the next exit.",
+    "Cross over the central reservation (mediana)."
+   ],
+   "answer": 1,
+   "explanation": "Never reverse or turn around on a dual carriageway. Carry on to the next exit.",
+   "tip": "Missed it? Chill, take the next one."
+  },
+  {
+   "id": "p167",
+   "topic": "rie",
+   "text": "How should you drive in thick fog?",
+   "options": [
+    "With main beam and at normal speed.",
+    "With dipped headlights (luces de cruce) and fog lights (antiniebla), reducing speed and increasing your safety distance.",
+    "Following the lights of the car in front very closely."
+   ],
+   "answer": 1,
+   "explanation": "In fog: slow down, increase your distance, use dipped headlights and fog lights, and follow the road markings.",
+   "tip": "Fog = slow, far back, fog lights on."
+  },
+  {
+   "id": "p168",
+   "topic": "rie",
+   "text": "What is the \"tunnel effect\" (efecto túnel) on vision?",
+   "options": [
+    "The narrowing of your field of view as speed increases.",
+    "The darkness when entering a tunnel.",
+    "Seeing double."
+   ],
+   "answer": 0,
+   "explanation": "The faster you go, the narrower your field of view becomes and the less you notice what is happening at the sides.",
+   "tip": "Faster = seeing through a straw."
+  },
+  {
+   "id": "p169",
+   "topic": "rie",
+   "text": "An area with a danger sign warning of a nearby school requires you to…",
+   "options": [
+    "Speed up to get through quickly.",
+    "Moderate your speed and pay extra attention to children.",
+    "Sound the horn."
+   ],
+   "answer": 1,
+   "explanation": "Children are unpredictable. Slow down and be ready to brake.",
+   "tip": "Kids nearby = foot off the gas."
+  },
+  {
+   "id": "p170",
+   "topic": "rie",
+   "text": "When joining a motorway from the acceleration lane (carril de aceleración), you should…",
+   "options": [
+    "Stop at the end of the acceleration lane.",
+    "Use the lane to reach a suitable speed and merge when there is a gap.",
+    "Enter slowly into the left lane."
+   ],
+   "answer": 1,
+   "explanation": "The acceleration lane is for matching your speed to the traffic. Stopping at the end is dangerous, unless absolutely necessary.",
+   "tip": "Speed up to slot in, like stepping onto a moving walkway."
+  },
+  {
+   "id": "p171",
+   "topic": "rie",
+   "text": "If a vehicle is following you very closely, the safest thing is to…",
+   "options": [
+    "Brake sharply so it backs off.",
+    "Increase your distance from the vehicle in front to have more margin and make it easier for them to overtake you.",
+    "Speed up."
+   ],
+   "answer": 1,
+   "explanation": "That way, if you need to brake, you can do it more gently and the driver behind will have time to react.",
+   "tip": "Tailgated from behind? Make space in front."
+  },
+  {
+   "id": "p172",
+   "topic": "efi",
+   "text": "In efficient driving (conducción eficiente), when is it recommended to change gear in a petrol engine?",
+   "options": [
+    "Between 2,000 and 2,500 rpm.",
+    "Above 4,000 rpm.",
+    "Below 1,000 rpm."
+   ],
+   "answer": 0,
+   "explanation": "Petrol: between 2,000 and 2,500 rpm; diesel: between 1,500 and 2,000 rpm.",
+   "tip": "Petrol \"two thousand-ish\", diesel \"fifteen hundred-ish\"."
+  },
+  {
+   "id": "p173",
+   "topic": "efi",
+   "text": "When slowing down in efficient driving, the best thing is to…",
+   "options": [
+    "Shift into neutral.",
+    "Lift your foot off the accelerator with a gear engaged and use the car's momentum.",
+    "Brake hard at the end."
+   ],
+   "answer": 1,
+   "explanation": "With a gear engaged and no accelerator, modern engines cut off fuel injection: consumption is zero.",
+   "tip": "In gear, foot off = free fuel."
+  },
+  {
+   "id": "p174",
+   "topic": "efi",
+   "text": "Which environmental label (distintivo ambiental) does a non-plug-in hybrid vehicle get?",
+   "options": [
+    "Zero emissions (blue).",
+    "ECO.",
+    "B (yellow)."
+   ],
+   "answer": 1,
+   "explanation": "Non-plug-in hybrids, and gas vehicles (CNG/GNC, LPG/GLP), get the ECO label. Electric vehicles and plug-in hybrids with more than 40 km of electric range get the 0 label.",
+   "tip": "Electric = 0. Hybrid = ECO."
+  },
+  {
+   "id": "p175",
+   "topic": "efi",
+   "text": "Driving with the windows open at high speed…",
+   "options": [
+    "Saves fuel.",
+    "Increases fuel consumption due to aerodynamic drag.",
+    "Makes no difference."
+   ],
+   "answer": 1,
+   "explanation": "At high speeds, open windows worsen the aerodynamics and increase fuel consumption.",
+   "tip": "Open windows on the motorway = a parachute."
+  },
+  {
+   "id": "p176",
+   "topic": "efi",
+   "text": "Empty roof racks or roof boxes (bacas)…",
+   "options": [
+    "Do not affect fuel consumption.",
+    "Increase fuel consumption, so it is best to remove them when not in use.",
+    "Improve stability."
+   ],
+   "answer": 1,
+   "explanation": "They increase air resistance and can noticeably raise fuel consumption.",
+   "tip": "Not using it on the roof? Take it off."
+  },
+  {
+   "id": "p177",
+   "topic": "efi",
+   "text": "Which technique is fundamental to efficient driving?",
+   "options": [
+    "Accelerating and braking often.",
+    "Anticipating the traffic and keeping a steady speed.",
+    "Driving in low gears."
+   ],
+   "answer": 1,
+   "explanation": "Looking far ahead and anticipating lets you avoid unnecessary braking and accelerating.",
+   "tip": "Look far, brake less."
+  },
+  {
+   "id": "p178",
+   "topic": "efi",
+   "text": "Do you need to warm up the engine while stationary before setting off?",
+   "options": [
+    "Yes, for about 5 minutes.",
+    "No, modern engines can set off straight away, driving gently.",
+    "Yes, in summer."
+   ],
+   "answer": 1,
+   "explanation": "Starting up and driving off gently warms the engine faster and uses less fuel than leaving it idling (al ralentí).",
+   "tip": "Start up and roll gently."
+  },
+  {
+   "id": "p179",
+   "topic": "efi",
+   "text": "What are Low Emission Zones (Zonas de Bajas Emisiones, ZBE)?",
+   "options": [
+    "Areas where access is restricted for certain vehicles according to their environmental label.",
+    "Areas without signs.",
+    "Free parking areas."
+   ],
+   "answer": 0,
+   "explanation": "Cities with more than 50,000 inhabitants must have a ZBE, which limits the most polluting vehicles.",
+   "tip": "ZBE = your eco label is your key."
+  },
+  {
+   "id": "p180",
+   "topic": "efi",
+   "text": "When stopped for more than 60 seconds, from an efficiency point of view it is best to…",
+   "options": [
+    "Leave the engine running.",
+    "Switch off the engine, as long as it is safe.",
+    "Rev the engine in neutral."
+   ],
+   "answer": 1,
+   "explanation": "For long stops (more than a minute) it is more efficient to switch off the engine. Many cars do it automatically (Start&Stop).",
+   "tip": "Stopped over a minute = engine off."
+  },
+  {
+   "id": "p181",
+   "topic": "usu",
+   "text": "On which side should pedestrians walk on an interurban road with no pavement or usable hard shoulder (arcén)?",
+   "options": [
+    "On the right.",
+    "On the left.",
+    "In the middle."
+   ],
+   "answer": 1,
+   "explanation": "Outside built-up areas, pedestrians walk on the left so they can see oncoming vehicles face-on.",
+   "tip": "Pedestrians face the traffic: left."
+  },
+  {
+   "id": "p182",
+   "topic": "usu",
+   "text": "At night, outside built-up areas, a pedestrian walking on the carriageway or hard shoulder must…",
+   "options": [
+    "Wear a reflective garment or item.",
+    "Wear dark clothing.",
+    "Walk in a group of 4."
+   ],
+   "answer": 0,
+   "explanation": "Pedestrians must wear reflective items at night or in poor visibility when walking on interurban roads.",
+   "tip": "Pedestrian at night = shine or be invisible."
+  },
+  {
+   "id": "p183",
+   "topic": "usu",
+   "text": "Can cyclists ride side by side (two abreast, en columna de a dos)?",
+   "options": [
+    "Yes, in general, keeping to the right and going single file on stretches with poor visibility or heavy traffic.",
+    "Never.",
+    "Yes, three abreast."
+   ],
+   "answer": 0,
+   "explanation": "They may ride two abreast, as far to the right as possible, and must go single file (en hilera) on stretches without visibility or when they cause congestion.",
+   "tip": "Bikes go two by two, like Noah's Ark."
+  },
+  {
+   "id": "p184",
+   "topic": "usu",
+   "text": "Is a helmet compulsory for cyclists on interurban roads?",
+   "options": [
+    "No.",
+    "Yes.",
+    "Only for minors."
+   ],
+   "answer": 1,
+   "explanation": "On interurban roads the helmet is compulsory for all cyclists: since 1 October 2026 there are no exceptions (previously you could take it off on long climbs or in extreme heat). On urban roads it is compulsory for under-16s.",
+   "tip": "Outside the city, helmet on, always."
+  },
+  {
+   "id": "p185",
+   "topic": "usu",
+   "text": "Can electric scooters (personal mobility vehicles, VMP) be ridden on pavements?",
+   "options": [
+    "Yes, below 10 km/h.",
+    "No.",
+    "Yes, if there are no pedestrians."
+   ],
+   "answer": 1,
+   "explanation": "Personal mobility vehicles (vehículos de movilidad personal) may not be ridden on pavements or in pedestrian zones.",
+   "tip": "The pavement belongs to pedestrians, not scooters."
+  },
+  {
+   "id": "p186",
+   "topic": "usu",
+   "text": "Can VMPs be ridden on interurban roads or dual carriageways (autovías)?",
+   "options": [
+    "Yes, on the hard shoulder (arcén).",
+    "No.",
+    "Yes, during the day."
+   ],
+   "answer": 1,
+   "explanation": "VMPs are prohibited on interurban roads, roads passing through towns (travesías), motorways (autopistas), dual carriageways (autovías) and urban tunnels. Since October 2026 the exception is a lane separated from motor traffic, such as a bike lane, if it is authorised for them.",
+   "tip": "Scooters are city-only."
+  },
+  {
+   "id": "p187",
+   "topic": "usu",
+   "text": "A motorcycle in front of you is struggling with the wind. What do you do?",
+   "options": [
+    "Move closer to shield it.",
+    "Increase the safety distance and the side gap.",
+    "Flash my lights at it."
+   ],
+   "answer": 1,
+   "explanation": "Motorcycles are more sensitive to gusts and potholes. Give them more space.",
+   "tip": "Two wheels = double the space."
+  },
+  {
+   "id": "p188",
+   "topic": "usu",
+   "text": "Can cyclists ride on dual carriageways (autovías)?",
+   "options": [
+    "Never.",
+    "Yes, those over 14 on the hard shoulder (arcén), unless a sign prohibits it.",
+    "Yes, in the right-hand lane."
+   ],
+   "answer": 1,
+   "explanation": "Cyclists over 14 may ride on the hard shoulder of dual carriageways (autovías) unless expressly prohibited. On motorways (autopistas), never.",
+   "tip": "Autovía has a \"v\" for velocípedo (bicycle): bikes yes; autopista: no."
+  },
+  {
+   "id": "p189",
+   "topic": "usu",
+   "text": "Can a cyclist ride on the hard shoulder (arcén) on a conventional road?",
+   "options": [
+    "Yes, they must ride on the right-hand hard shoulder if it is usable.",
+    "No, they must ride in the middle of the lane.",
+    "Only at night."
+   ],
+   "answer": 0,
+   "explanation": "Cyclists must ride on the right-hand hard shoulder if it is usable and wide enough. If not, as far to the right of the carriageway as possible.",
+   "tip": "Bike on a country road = hard shoulder."
+  },
+  {
+   "id": "p190",
+   "topic": "usu",
+   "text": "You see elderly people crossing slowly away from a pedestrian crossing. What do you do?",
+   "options": [
+    "Sound the horn so they move out of the way.",
+    "Slow down and let them cross safely.",
+    "Pass quickly behind them."
+   ],
+   "answer": 1,
+   "explanation": "Even if they are not using a crossing, you must avoid putting them in danger. Older people may have reduced sight, hearing and mobility.",
+   "tip": "Vulnerable pedestrian = extra patience."
+  },
+  {
+   "id": "p191",
+   "topic": "usu",
+   "text": "How do motorcyclists compare with car drivers?",
+   "options": [
+    "They are better protected.",
+    "They are more vulnerable and less visible.",
+    "They need more distance to overtake."
+   ],
+   "answer": 1,
+   "explanation": "Motorcycles are small and easy to lose in the blind spot, and the rider has no bodywork to protect them.",
+   "tip": "Motorbike = small and fragile: look out for it."
+  },
+  {
+   "id": "p192",
+   "topic": "usu",
+   "text": "A cyclist about to turn left stretches out their left arm. What does it mean?",
+   "options": [
+    "That they are going to turn left.",
+    "That they are letting you overtake.",
+    "That they are going to stop."
+   ],
+   "answer": 0,
+   "explanation": "Cyclists signal with their arms: left arm extended to turn left; to turn right, right arm extended or left arm bent upwards.",
+   "tip": "The arm points the way."
+  }
+ ]
+}

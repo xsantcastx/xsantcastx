@@ -1,0 +1,10 @@
+.c-progress { position: relative; overflow: hidden; border-radius: var(--r-pill); background: var(--c-surface-sunken); }
+.c-progress--md { height: 8px; }
+.c-progress--sm { height: 4px; }
+.c-progress span {
+  display: block; height: 100%; border-radius: inherit;
+  transition: inline-size var(--t-move) var(--ease);
+}
+.c-progress--brand span { background: var(--c-brand); }
+.c-progress--correct span { background: var(--c-correct); }
+.c-progress--accent span { background: var(--c-accent); }

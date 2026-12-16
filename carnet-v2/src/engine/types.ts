@@ -1,0 +1,46 @@
+// Saved state. Same shape as v1 (localStorage key "dgtB_v1") so progress carries over.
+
+/** Per-question record: [correct, wrong, lastWasCorrect (1/0), streak, dueRound]. */
+export type Answer = [number, number, number, number, number];
+
+export interface MockResult {
+  /** Timestamp (ms). */ d: number;
+  /** Mistakes. */ e: number;
+  /** 1 = passed (3 mistakes or fewer). */ p: 0 | 1;
+  /** Minutes used. */ m: number;
+}
+
+export interface GameState {
+  xp: number;
+  /** Current run of correct answers. */ combo: number;
+  /** Best run ever. */ best: number;
+  /** Last practice day, "YYYY-M-D" local time (v1 format). */ day: string | null;
+  /** Consecutive practice days. */ days: number;
+  /** Badges earned: id -> timestamp. */ b: Record<string, number>;
+  /** XP earned this ISO week. */ wk?: { id: string; xp: number };
+  alias?: string;
+}
+
+export interface State {
+  v: 1;
+  ans: Record<string, Answer>;
+  sims: MockResult[];
+  upd: number;
+  /** Practice rounds started (drives spaced repetition). */ round?: number;
+  g?: GameState;
+}
+
+export interface Question {
+  id: string;
+  topic: string;
+  text: string;
+  options: [string, string, string] | string[];
+  answer: number;
+  explanation: string;
+  tip: string;
+  sign?: { kind: string; label: string };
+}
+
+export type Rng = () => number;
+
+export const emptyState = (): State => ({ v: 1, ans: {}, sims: [], upd: 0 });

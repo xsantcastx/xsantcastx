@@ -1,0 +1,16 @@
+.c-qcard {
+  display: flex; flex-direction: column; gap: var(--s-4);
+  width: 100%; max-width: var(--content-max); margin-inline: auto;
+}
+.c-qcard__progress { display: flex; flex-direction: column; gap: var(--s-2); font-size: var(--fs-small); color: var(--c-ink-muted); }
+.c-qcard__text { font-size: var(--fs-title); line-height: var(--lh-title); font-weight: var(--fw-bold); }
+.c-qcard__options { display: flex; flex-direction: column; gap: var(--s-3); }
+/* The action button sticks to the bottom on phones so it is always under the thumb. */
+.c-qcard__action {
+  position: sticky; bottom: 0; padding: var(--s-3) 0 calc(var(--s-3) + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--c-surface) 75%, transparent);
+}
+@media (min-width: 1024px) {
+  .c-qcard__action { position: static; background: none; padding: var(--s-2) 0 0; }
+  .c-qcard__action .c-btn { width: auto; min-width: 240px; margin-left: auto; }
+}

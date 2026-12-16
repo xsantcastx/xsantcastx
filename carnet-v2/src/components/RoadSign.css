@@ -1,0 +1,6 @@
+.c-sign {
+  display: grid; place-items: center; aspect-ratio: 1; padding: var(--s-3);
+  background: #fff; border-radius: var(--r-card); box-shadow: var(--e-1);
+  margin-inline: auto;
+}
+.c-sign svg { width: 100%; height: auto; display: block; }
