@@ -464,7 +464,7 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // ── Carnet (free DGT theory app at /carnet/): public ranking ─────────────
+    // ── Carnet (free DGT theory app at /carnet): public ranking ──────────────
     // One document per signed-in player: a chosen nickname and their XP. The
     // app computes XP on the phone, so this cannot stop a determined cheater
     // (that would need a Function awarding XP); it bounds the damage instead:
