@@ -15,6 +15,9 @@ const Session = lazy(() => import("../screens/Session"));
 const Mock = lazy(() => import("../screens/Mock"));
 const Onboarding = lazy(() => import("../screens/Onboarding"));
 const LeagueResult = lazy(() => import("../screens/LeagueResult"));
+const Dictionary = lazy(() => import("../screens/Dictionary"));
+const Signs = lazy(() => import("../screens/Signs"));
+const Shop = lazy(() => import("../screens/Shop"));
 
 const TABS: { id: string; icon: IconName }[] = [
   { id: "today", icon: "hoy" }, { id: "practice", icon: "practicar" }, { id: "exam", icon: "examen" },
@@ -39,7 +42,11 @@ function Shell() {
   if (fresh || focus[head]) {
     return <main className="focus"><Suspense fallback={<p className="loading">{s.loading}</p>}>{fresh ? <Onboarding /> : focus[head]}</Suspense></main>;
   }
-  const tab = (TABS.some((t) => t.id === head) ? head : "today") as TabId;
+  // Secondary pages live inside the shell and light up their parent tab.
+  const pages: Record<string, [TabId, ReactElement]> = {
+    dictionary: ["practice", <Dictionary q={arg} />], signs: ["practice", <Signs />], shop: ["me", <Shop />],
+  };
+  const tab = (pages[head]?.[0] ?? (TABS.some((t) => t.id === head) ? head : "today")) as TabId;
   const screens: Record<TabId, ReactElement> = { today: <Today />, practice: <Practice />, exam: <Exam />, league: <League />, me: <Me /> };
   return (
     <div className="shell">
@@ -56,7 +63,7 @@ function Shell() {
         </div>
       </aside>
       <div className="main">
-        <main className="content"><Suspense fallback={<p className="loading">{s.loading}</p>}>{screens[tab]}</Suspense></main>
+        <main className="content"><Suspense fallback={<p className="loading">{s.loading}</p>}>{pages[head]?.[1] ?? screens[tab]}</Suspense></main>
         <nav aria-label={s.nav} className="tabs">
           {TABS.map((t) => (
             <a key={t.id} href={`#/${t.id}`} className="tab" aria-label={s[t.id as TabId]} aria-current={tab === t.id ? "page" : undefined}><Icon name={t.icon} size={30} /></a>

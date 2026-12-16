@@ -32,6 +32,9 @@ export interface State {
   /** v2: onboarding finished. */ onb?: 1;
   /** v2: interface language. */ lang?: "es" | "en";
   /** v2: weekly league. tier 0 = Hierro .. 6 = Diamante; week = ISO week id it was last settled for. */
+  /** v2: gems wallet and cosmetics. own = item ids bought; wear = equipped item per slot; theme = accent id. */
+  gm?: { gems: number; own: string[]; wear: Record<string, string>; theme?: string; freeze?: number };
+  /** v2: practice days, "YYYY-M-D" -> answers that day (for the activity calendar). */ act?: Record<string, number>;
   lg?: { tier: number; week: string; last?: { week: string; from: number; to: number; pos: number; xp: number; seen?: 1 } };
 }
 
