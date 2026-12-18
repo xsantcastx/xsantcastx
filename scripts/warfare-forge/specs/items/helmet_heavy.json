@@ -19,10 +19,10 @@
     },
     "visor": {
       "kind": "polymer",
-      "color": "#0f1417",
+      "color": "#07090a",
       "wear": 0.3,
       "dirt": 0.5,
-      "rough": 0.18
+      "rough": 0.12
     },
     "metal": {
       "kind": "gunmetal",
@@ -32,7 +32,7 @@
   "gear": [
     {
       "type": "helmet_heavy",
-      "visor": "up"
+      "visor": "down"
     }
   ],
   "variants": {

@@ -596,13 +596,16 @@ def g_plate_carrier(ctx, p):
     zc = J['chest'].z + 0.02 * ctx.k
     fy, by, hw, cy = ctx.girth(zc, x_max=0.2 * ctx.k * ctx.b['shoulders'] + 0.05)
     fy2, by2, hw2, _ = ctx.girth(J['spine'].z, x_max=0.25)
-    w = min(hw, 0.2) * 1.55
+    w = min(hw, 0.2) * 1.55 * p.get('wide', 1.0)
     h = (J['neck'].z - J['spine'].z) * 0.95
     zm = J['spine'].z + h * 0.5
+    pt = p.get('plate_t', 0.045)                  # plate (and pouch line) thickness: heavy carriers stand off the chest
+    fy = fy - (pt - 0.045) * 0.5                  # everything worn on the front moves out with the plate face
     out = [
-        (box(Vector((0, fy - 0.022, zm)), (w, 0.045, h), m, bevel=0.012, rot=(-6, 0, 0), taper=(0.9, 1), name='plate_front'), 'chest'),
-        (box(Vector((0, by + 0.02, zm + 0.01)), (w, 0.04, h), m, bevel=0.012, rot=(6, 0, 0), name='plate_back'), 'chest'),
+        (box(Vector((0, fy - 0.022, zm)), (w, pt, h), m, bevel=0.012, rot=(-6, 0, 0), taper=(0.9, 1), name='plate_front'), 'chest'),
+        (box(Vector((0, by + 0.02 + (pt - 0.045) * 0.5, zm + 0.01)), (w, pt * 0.9, h), m, bevel=0.012, rot=(6, 0, 0), name='plate_back'), 'chest'),
     ]
+    fy = fy - (pt - 0.045) * 0.5
     # cummerbund wraps the sides between the plates
     for s in (1, -1):
         out.append((box(Vector((s * (hw2 + 0.012), cy, J['spine'].z + 0.04)), (0.03, (by2 - fy2) * 0.8, 0.15), m, bevel=0.008), 'spine'))
