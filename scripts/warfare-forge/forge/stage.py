@@ -268,7 +268,7 @@ import os
 RIM = float(os.environ.get('FORGE_RIM', 1.5))
 MOON = float(os.environ.get('FORGE_MOON', 1.0))
 FIRE = float(os.environ.get('FORGE_FIRE', 0.55))
-FILL = float(os.environ.get('FORGE_FILL', 1.0))
+FILL = float(os.environ.get('FORGE_FILL', 0.5))
 LEGS = float(os.environ.get('FORGE_LEGS', 0.25))            # warm fire spill on the legs (figures only)
 SKIN_LIGHT = float(os.environ.get('FORGE_SKIN_RIM', 0.06))  # share of the rims that bare skin takes
 HAIR_RIM = float(os.environ.get('FORGE_HAIR_RIM', 0.45))  # share of the rims that hair takes (D2's cold hair edge)

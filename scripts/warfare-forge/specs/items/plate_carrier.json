@@ -6,13 +6,13 @@
   "materials": {
     "vest": {
       "kind": "fabric",
-      "color": "#3e3628",
+      "color": "#2e281e",
       "wear": 0.6,
       "dirt": 0.85
     },
     "pouch": {
       "kind": "fabric",
-      "color": "#544733",
+      "color": "#3d3426",
       "wear": 0.6,
       "dirt": 0.85
     },
@@ -38,7 +38,7 @@
     },
     "hydration": {
       "kind": "fabric",
-      "color": "#3a3428",
+      "color": "#2c271e",
       "wear": 0.5,
       "dirt": 0.8
     }

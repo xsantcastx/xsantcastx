@@ -6,7 +6,7 @@
   "materials": {
     "helmet": {
       "kind": "metal_painted",
-      "color": "olive",
+      "color": "#2c3022",
       "wear": 0.7,
       "dirt": 0.7
     },
@@ -22,7 +22,7 @@
     },
     "pouch": {
       "kind": "fabric",
-      "color": "#4a4232",
+      "color": "#3a3326",
       "wear": 0.5,
       "dirt": 0.7
     },

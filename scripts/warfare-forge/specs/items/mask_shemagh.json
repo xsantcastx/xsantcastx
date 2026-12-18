@@ -6,7 +6,7 @@
   "materials": {
     "scarf": {
       "kind": "fabric",
-      "color": "khaki",
+      "color": "#4a4232",
       "wear": 0.2,
       "dirt": 0.6
     }

@@ -6,9 +6,9 @@
   "materials": {
     "jacket": {
       "kind": "camo",
-      "color": "#323a2a",
-      "color2": "#4c4834",
-      "color3": "#1c2016",
+      "color": "#2a3322",
+      "color2": "#3f3c2a",
+      "color3": "#161a10",
       "wear": 0.45,
       "dirt": 1.0,
       "blood": 0.08,

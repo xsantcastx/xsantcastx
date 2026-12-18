@@ -6,13 +6,13 @@
   "materials": {
     "pack": {
       "kind": "fabric",
-      "color": "olive_dark",
+      "color": "#22261b",
       "wear": 0.4,
       "dirt": 0.6
     },
     "bedroll": {
       "kind": "fabric",
-      "color": "khaki",
+      "color": "#4f4734",
       "dirt": 0.6
     },
     "strap": {

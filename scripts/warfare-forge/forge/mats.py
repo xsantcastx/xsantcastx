@@ -134,7 +134,11 @@ RICH = ('bone', 'leather', 'fabric', 'cloth_torn', 'skin', 'wood', 'hair')
 # lays a 4-5% white veil over every surface under the stage's big soft lights, which is more than a
 # near-black or deep-red albedo reflects diffusely: black wool came out mid grey and the oxblood lining
 # pink. Matte organics reflect far less than polished dielectrics (fibres scatter it), so they get less.
-SPEC = {'hair': 0.45, 'fabric': 0.1, 'cloth_torn': 0.1, 'leather': 0.3, 'skin': 0.32, 'bone': 0.35, 'wood': 0.2}
+SPEC = {'hair': 0.45, 'fabric': 0.1, 'cloth_torn': 0.1, 'leather': 0.3, 'skin': 0.32, 'bone': 0.35, 'wood': 0.2,
+        # the soldier kit had none of this: camo, polymer and paint sat under the default 4% veil, which
+        # is why a #323a2a field jacket rendered pale grey-green next to the necro's black wool
+        'camo': 0.1, 'polymer': 0.28, 'rubber': 0.2, 'metal_painted': 0.35}
+GRIT = ('camo', 'polymer', 'rubber', 'metal_painted')   # non-rich kinds that get the rich kinds' crease grime
 
 
 _MH_LUM = 0.35   # mean luminance of the MakeHuman skin texture (set when it is loaded)
@@ -241,7 +245,7 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
         fade = _add(g, _mul(g, edge, 0.6), _mul(g, _ramp_f(g, folds, 0.55, 0.8), 0.35))
         col = _mix(g, col, _tint(base, (1.9, 1.85, 1.95)), _mul(g, fade, 0.6))
         dust_amt = _mul(g, _mul(g, _math(g, 'POWER', low, 1.6), _add(g, 0.35, blot)), dirt * 0.9)
-        col = _mix(g, col, rgb('#3a332c'), dust_amt)
+        col = _mix(g, col, rgb('#2a2520'), dust_amt)   # ash dust: a shade above black cloth, not grey
         if k == 'cloth_torn':
             # mud tide line at the hem, water stains, rips with a frayed lighter rim over the dark hole
             tide = _ramp_f(g, _add(g, low, _mul(g, _noise(g, 9 * scale, 4, 0.6, obj).outputs['Fac'], 0.5)), 1.05, 1.15)
@@ -402,6 +406,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         folds = _noise(g, 14 * scale, 3, 0.45, stretch.outputs[0])
         fine = _noise(g, 160 * scale, 2, 0.5, obj)
         bump_h = _math(g, 'ADD', _math(g, 'MULTIPLY', folds.outputs['Fac'], 0.5), _math(g, 'MULTIPLY', fine.outputs['Fac'], 0.12))
+        extra = {'Sheen Weight': 0.12, 'Sheen Roughness': 0.4, 'Sheen Tint': tuple(min(1.0, 0.1 + 2.5 * v) for v in base[:3]) + (1.0,)}
     elif k in ('zombie_skin', 'flesh'):
         # shared: domain-warped mottling, crease occlusion (broad + tight) and concave pointiness
         pt = g.n('ShaderNodeNewGeometry').outputs['Pointiness']
@@ -465,7 +470,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         if k == 'gunmetal':
             metal, rough = 0.85, 0.42
         if k == 'polymer':
-            rough = 0.6
+            rough = 0.74            # moulded nylon is satin, not glossy (0.6 lit knee pads white)
     elif k == 'rubber':
         col = _mix(g, base, tuple(v * 0.7 for v in base[:3]) + (1,), _noise(g, 25, 4, 0.5, obj).outputs['Fac'])
         bump_h = _math(g, 'MULTIPLY', _noise(g, 120, 2, 0.5, obj).outputs['Fac'], 0.2)
@@ -562,14 +567,18 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         edge_i = _ramp_f(g, _math(g, 'SUBTRACT', 1.0, dt.outputs['Value']), 0.006, 0.03)
         chip_i = _ramp_f(g, _noise(g, 35 * scale, 4, 0.7, obj).outputs['Fac'], 0.42 - 0.2 * wear, 0.5 - 0.2 * wear)
         pol = _mul(g, _mul(g, edge_i, _add(g, 0.45, _mul(g, chip_i, 0.55))), _math(g, 'SUBTRACT', 1.0, groove))
-        col = _mix(g, col, rgb('#c4c8ce'), _math(g, 'MULTIPLY', pol, 0.9))
+        # how bright the polish runs: worn plate is rubbed bright, muddy plate (boots, low gear) isn't;
+        # at wear 0.7 / dirt 0.15 (the Gravewarden plate) this is the old 0.9
+        pol_k = max(0.15, min(0.9, 0.9 * (0.45 + 0.65 * wear) / 0.905 * (1.0 - 0.75 * dirt) / 0.8875))
+        col = _mix(g, col, rgb('#c4c8ce'), _math(g, 'MULTIPLY', pol, pol_k))
         bump_h = _math(g, 'ADD', _math(g, 'MULTIPLY', dent.outputs['Distance'], 0.12),
                        _math(g, 'MULTIPLY', _noise(g, 200 * scale, 2, 0.5, obj).outputs['Fac'], 0.03))
         bump_h = _math(g, 'SUBTRACT', bump_h, _math(g, 'MULTIPLY', groove, 0.9), clamp=False)
         bump_h = _math(g, 'SUBTRACT', bump_h, _math(g, 'MULTIPLY', scr, 0.12), clamp=False)
         metal = 0.9 if not metal else metal
         r_base = g.n('ShaderNodeSeparateColor', Color=_ramp(g, mf, 0.3, 0.8, (0.3, 0.3, 0.3, 1), (0.44, 0.44, 0.44, 1))).outputs[0]
-        rough = _add(g, r_base, _mul(g, pol, -0.3), _mul(g, scr, -0.14), _mul(g, grime, 0.35), _mul(g, groove, 0.35))
+        rough = _add(g, r_base, _mul(g, pol, -0.3), _mul(g, scr, -0.14), _mul(g, grime, 0.35), _mul(g, groove, 0.35),
+                     0.35 * max(0.0, dirt - 0.2))     # a muddy film dulls the mirror (low plate stopped mirroring the fire-lit ground)
         rough = _math(g, 'MAXIMUM', rough, 0.14)
         bump_s = 0.9
     elif k == 'eyes_glow':
@@ -582,8 +591,13 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
     if wear > 0 and k not in ('eyes_glow', 'iron') and not rich:
         geo = g.n('ShaderNodeNewGeometry')
         chip = _noise(g, 40, 4, 0.7, obj)
-        edge = _ramp(g, geo.outputs['Pointiness'], 0.52 - 0.02 * wear, 0.6 - 0.03 * wear)
-        mask = _math(g, 'MULTIPLY', g.n('ShaderNodeSeparateColor', Color=edge).outputs[0], _math(g, 'GREATER_THAN', chip.outputs['Fac'], 0.55 - 0.2 * wear))
+        # real edges only (the Bevel-normal test the iron uses): pointiness counts a whole rounded shell
+        # (helmet, knee pad) as one convex edge, so the soldier's helmet chipped to bare steel all over
+        bev = g.n('ShaderNodeBevel', Radius=0.004, _samples=8)
+        dt = g.n('ShaderNodeVectorMath', _operation='DOT_PRODUCT')
+        g.set(dt, 0, bev.outputs['Normal']); g.set(dt, 1, geo.outputs['Normal'])
+        edge = _ramp_f(g, _math(g, 'SUBTRACT', 1.0, dt.outputs['Value']), 0.006, 0.03)
+        mask = _math(g, 'MULTIPLY', edge, _math(g, 'GREATER_THAN', chip.outputs['Fac'], 0.55 - 0.2 * wear))
         bare = rgb('#8d9298') if k == 'iron' else rgb('steel') if k in ('metal_painted', 'gunmetal') else tuple(min(1, v * 1.8 + 0.03) for v in base[:3]) + (1,)
         col = _mix(g, col, bare, _math(g, 'MULTIPLY', mask, min(1, wear * 1.4)))
     # Dirt: creases (ambient occlusion) and soot/mud, heavier low down.
@@ -595,6 +609,16 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         grime_n = _noise(g, 8, 6, 0.65, obj).outputs['Fac']
         amt = _math(g, 'MULTIPLY', _math(g, 'ADD', _math(g, 'MULTIPLY', crease, 2.2), _math(g, 'MULTIPLY', low, grime_n)), dirt)
         col = _mix(g, col, rgb('#1a140e'), amt)
+        if k in GRIT:
+            # what the rich kinds have and these lacked: tight crease occlusion (seams, pocket flaps,
+            # straps over cloth) packed black, sweat/oil darkening in blotches, ash dust up from the boots
+            ao_t = g.n('ShaderNodeAmbientOcclusion', Distance=0.015, _only_local=True)
+            tight = _math(g, 'MINIMUM', _mul(g, _math(g, 'SUBTRACT', 1.0, ao_t.outputs['AO']), 2.4), 1.0)
+            col = _mix(g, col, rgb('#080706'), _mul(g, tight, 0.5 + 0.4 * dirt))
+            blot = _ramp_f(g, _noise(g, 3.0 * scale, 5, 0.6, _warp(g, obj, 0.25, 2.5 * scale)).outputs['Fac'], 0.45, 0.72)
+            col = _mix(g, col, rgb('#0d0b09'), _mul(g, blot, 0.35 * dirt))
+            dust = _mul(g, _mul(g, _math(g, 'POWER', _math(g, 'MAXIMUM', _math(g, 'SUBTRACT', 1.0, _mul(g, sep.outputs['Z'], 1.6)), 0.0), 1.6), _add(g, 0.35, blot)), 0.55 * dirt)
+            col = _mix(g, col, rgb('#2e2924'), dust)
     # Blood: splatter blotches, darker where dried.
     if blood > 0:
         bn = _noise(g, 7, 6, 0.75, obj)
@@ -613,6 +637,8 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         if 'height' in tl and w['height']:
             hv = _mul(g, g.n('ShaderNodeSeparateColor', Color=tl['height']).outputs[0], w['height'])
             bump_h = hv if bump_h is None else _add(g, bump_h, hv)
+    if k in SPEC and not rich:
+        extra.setdefault('Specular IOR Level', SPEC[k])
     bsdf = g.n('ShaderNodeBsdfPrincipled', Roughness=rough, Metallic=metal)
     g.set(bsdf, 'Base Color', col)
     for key, v in extra.items():
