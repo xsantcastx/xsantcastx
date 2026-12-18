@@ -22,6 +22,8 @@ DEFAULT_BODY = {
     'arm_len': 1.0,
     'arm_bulk': 1.0,
     'leg_bulk': 1.0,
+    'leg_len': 1.0,       # leg length (ankle -> hip); the hips rise, the waist shortens, chest/head stay put
+    'waist': 1.0,         # waist width: < 1 tapers the midriff in between ribcage and pelvis (heroic V)
     'hand': 1.0,          # hand size
     'head': 1.0,          # head size
     'neck': 1.0,
@@ -58,8 +60,11 @@ def joints(b):
     hunch = b['hunch']
     J = {}
     J['root'] = Vector((0, 0, 0))
-    J['hips'] = Vector((0, 0, 0.98 * h))
-    J['spine'] = Vector((0, 0.0 + 0.02 * hunch, 1.14 * h - 0.04 * hunch))
+    # leg_len stretches the legs up from the ankle; the waist (hips -> chest) takes up the difference
+    hz = (0.09 + 0.89 * b['leg_len']) * h
+    sz = hz + (1.33 * h - hz) * (0.16 / 0.35)
+    J['hips'] = Vector((0, 0, hz))
+    J['spine'] = Vector((0, 0.0 + 0.02 * hunch, sz - 0.04 * hunch))
     J['chest'] = Vector((0, -0.06 * hunch, 1.33 * h - 0.10 * hunch))
     J['neck'] = Vector((0, -0.14 * hunch - b['head_forward'] * 0.5, 1.53 * h - 0.16 * hunch))
     J['head'] = Vector((0, -0.20 * hunch - b['head_forward'], 1.62 * h - 0.18 * hunch))
@@ -78,7 +83,7 @@ def joints(b):
         J['hand_end.' + side] = wr + down * 0.17 * al * b['hand']
         hp = J['hips'] + Vector((s * 0.095 * b['hips'] * h, 0, -0.04 * h))
         J['thigh.' + side] = hp
-        kn = Vector((s * 0.105 * h, -0.02 - 0.05 * hunch, 0.53 * h))
+        kn = Vector((s * 0.105 * h, -0.02 - 0.05 * hunch, 0.09 * h + 0.44 * h * b['leg_len']))
         J['shin.' + side] = kn
         an = Vector((s * 0.11 * h, 0.02, 0.09 * h))
         J['foot.' + side] = an
@@ -231,7 +236,8 @@ def sculpt_human(b, J, meta):
     for s in (1, -1):  # glutes, hip sides (cover the top of the thigh lofts)
         m.ellipsoid(J['hips'] + Vector((s * 0.065 * k, 0.055 * k, -0.04)), 0.07 * lb, 0.055 * lb, 0.08 * lb)
         m.ellipsoid(J['hips'] + Vector((s * 0.1 * k, 0.0, -0.03)), 0.06 * lb, 0.07 * lb, 0.07 * lb)
-    m.ellipsoid(J['spine'] + Vector((0, -0.01 * b['belly'], 0)), 0.122 * k * g, 0.095 * k * b['belly'] * g, 0.12 * k)  # waist
+    w = b['waist']
+    m.ellipsoid(J['spine'] + Vector((0, -0.01 * b['belly'], 0)), 0.122 * k * g * w, 0.095 * k * b['belly'] * g * (0.5 + 0.5 * w), 0.12 * k)  # waist
     m.ellipsoid(ch + Vector((0, 0, 0.04)), 0.162 * k * b['chest'], 0.112 * k * b['chest'], 0.15 * k)                    # ribcage
     for s in (1, -1):
         # pecs: broad, flat plates with a shelf at the bottom edge
@@ -239,7 +245,7 @@ def sculpt_human(b, J, meta):
                     rot=_euler(0, s * 12, 0))
         m.ellipsoid(ch + Vector((s * 0.115 * k, 0.03, 0.0)), 0.068 * k * g, 0.07 * k * g, 0.125 * k)          # lats
         m.ellipsoid(ch + Vector((s * 0.075 * k, 0.095 * k, 0.07)), 0.06 * k, 0.025 * k, 0.07 * k)              # shoulder blades
-        m.ellipsoid(J['spine'] + Vector((s * 0.1 * k, -0.035 * k, 0.0)), 0.045 * k * g, 0.06 * k * g, 0.09 * k)  # obliques
+        m.ellipsoid(J['spine'] + Vector((s * 0.1 * k * w, -0.035 * k, 0.0)), 0.045 * k * g * w, 0.06 * k * g, 0.09 * k)  # obliques
         side = 'L' if s > 0 else 'R'
         # trapezius slope neck -> shoulder, and the collarbone ridge in front
         m.capsule(J['neck'] + Vector((s * 0.03, 0.015, -0.01)), J['upper_arm.' + side] + Vector((-s * 0.03, 0.015, 0.025)), 0.044 * k)
