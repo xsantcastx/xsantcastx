@@ -1,0 +1,40 @@
+{
+  "kind": "env",
+  "id": "stove",
+  "piece": "stove",
+  "tags": [
+    "interior",
+    "stove",
+    "cooker",
+    "kitchen"
+  ],
+  "materials": {
+    "enamel": {
+      "kind": "metal_painted",
+      "color": "#5e5a4e",
+      "wear": 0.12,
+      "dirt": 0.9
+    },
+    "steel": {
+      "kind": "gunmetal",
+      "color": "#1e1f21",
+      "wear": 0.12,
+      "dirt": 0.5
+    },
+    "glass": {
+      "kind": "glass",
+      "color": "#0c1012"
+    }
+  },
+  "params": {},
+  "seed": 55,
+  "about": "Old enamel cooker: four rings, oven door hanging open a crack.",
+  "category": "interior/furniture",
+  "texture": 512,
+  "tris": 1400,
+  "solid": "crate",
+  "footprint": [
+    1,
+    1
+  ]
+}

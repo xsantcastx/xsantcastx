@@ -70,9 +70,19 @@
   "posts",
   "wire"
  ],
+ "bed_single": [
+  "blanket",
+  "frame",
+  "mattress",
+  "pillow"
+ ],
  "bollard": [
   "body",
   "cap"
+ ],
+ "bookcase": [
+  "books",
+  "case"
  ],
  "bounty_sack": [
   "neck",
@@ -113,6 +123,38 @@
   "handle",
   "lid",
   "notes"
+ ],
+ "chair_toppled": [
+  "back",
+  "legs",
+  "seat"
+ ],
+ "chair_wood": [
+  "back",
+  "legs",
+  "seat"
+ ],
+ "clutter_bottles": [
+  "items"
+ ],
+ "clutter_papers": [
+  "items"
+ ],
+ "clutter_tins": [
+  "items"
+ ],
+ "counter_kitchen": [
+  "cabinet",
+  "doors",
+  "handles",
+  "top"
+ ],
+ "counter_sink": [
+  "cabinet",
+  "doors",
+  "handles",
+  "sink",
+  "top"
  ],
  "crate_wood": [
   "bands",
@@ -161,6 +203,99 @@
   "planks",
   "rebar"
  ],
+ "door_brick": [
+  "body",
+  "frame",
+  "hardware",
+  "leaf",
+  "lining",
+  "plinth",
+  "skirting"
+ ],
+ "door_brick_boarded_1": [
+  "boards",
+  "body",
+  "frame",
+  "hardware",
+  "leaf",
+  "lining",
+  "nails",
+  "plinth",
+  "skirting"
+ ],
+ "door_brick_boarded_2": [
+  "boards",
+  "body",
+  "frame",
+  "hardware",
+  "leaf",
+  "lining",
+  "nails",
+  "plinth",
+  "skirting"
+ ],
+ "door_brick_boarded_3": [
+  "boards",
+  "body",
+  "frame",
+  "hardware",
+  "leaf",
+  "lining",
+  "nails",
+  "plinth",
+  "skirting"
+ ],
+ "door_brick_broken": [
+  "body",
+  "frame",
+  "hardware",
+  "leaf",
+  "lining",
+  "plinth",
+  "skirting",
+  "splinters"
+ ],
+ "door_brick_damaged": [
+  "body",
+  "frame",
+  "hardware",
+  "leaf",
+  "lining",
+  "plinth",
+  "skirting",
+  "splinters"
+ ],
+ "door_brick_open": [
+  "body",
+  "frame",
+  "hardware",
+  "leaf",
+  "lining",
+  "plinth",
+  "skirting"
+ ],
+ "door_interior": [
+  "body",
+  "frame",
+  "hardware",
+  "leaf",
+  "plinth"
+ ],
+ "door_interior_broken": [
+  "body",
+  "frame",
+  "hardware",
+  "leaf",
+  "plinth",
+  "splinters"
+ ],
+ "door_interior_open": [
+  "body",
+  "frame",
+  "hardware",
+  "leaf",
+  "plinth"
+ ],
  "drop_bag": [
   "bag",
   "ends",
@@ -171,6 +306,66 @@
   "body",
   "lid",
   "wheels"
+ ],
+ "floor_carpet": [
+  "body",
+  "debris"
+ ],
+ "floor_carpet_half": [
+  "body"
+ ],
+ "floor_carpet_quarter": [
+  "body"
+ ],
+ "floor_tile": [
+  "body",
+  "debris"
+ ],
+ "floor_tile_half": [
+  "body"
+ ],
+ "floor_tile_quarter": [
+  "body"
+ ],
+ "floor_wood": [
+  "body",
+  "debris"
+ ],
+ "floor_wood_gap": [
+  "body",
+  "debris"
+ ],
+ "floor_wood_half": [
+  "body"
+ ],
+ "floor_wood_quarter": [
+  "body"
+ ],
+ "fridge": [
+  "body",
+  "doors",
+  "handles"
+ ],
+ "house_wall": [
+  "body",
+  "cornice",
+  "lining",
+  "plinth",
+  "skirting"
+ ],
+ "house_wall_arm": [
+  "body",
+  "cornice",
+  "lining",
+  "plinth",
+  "skirting"
+ ],
+ "house_wall_arm_r": [
+  "body",
+  "cornice",
+  "lining",
+  "plinth",
+  "skirting"
  ],
  "jersey_barrier": [
   "body",
@@ -203,6 +398,9 @@
   "head",
   "pole"
  ],
+ "lamp_toppled": [
+  "items"
+ ],
  "medkit": [
   "case",
   "cross",
@@ -215,9 +413,40 @@
   "strap",
   "tubes"
  ],
+ "roof_cottage": [
+  "chimney",
+  "eaves",
+  "gables",
+  "ridge",
+  "slopes"
+ ],
+ "roof_slate": [
+  "chimney",
+  "eaves",
+  "gables",
+  "ridge",
+  "slopes"
+ ],
+ "roof_tar": [
+  "chimney",
+  "eaves",
+  "gables",
+  "ridge",
+  "slopes"
+ ],
+ "roof_townhouse": [
+  "chimney",
+  "eaves",
+  "gables",
+  "ridge",
+  "slopes"
+ ],
  "rubble_heap": [
   "lumps",
   "mound"
+ ],
+ "rug": [
+  "rug"
  ],
  "sandbags": [
   "bags"
@@ -268,6 +497,26 @@
   "handle",
   "hinges"
  ],
+ "sofa": [
+  "arms",
+  "back",
+  "base",
+  "cushions"
+ ],
+ "stairs_wood": [
+  "hatch",
+  "rail",
+  "risers",
+  "stringers",
+  "treads"
+ ],
+ "stove": [
+  "backguard",
+  "body",
+  "door",
+  "hob",
+  "knobs"
+ ],
  "supply_crate": [
   "band",
   "beacon",
@@ -276,6 +525,10 @@
   "cords",
   "crate",
   "ribs"
+ ],
+ "table_kitchen": [
+  "legs",
+  "top"
  ],
  "thermal": [
   "eyecups",
@@ -384,6 +637,18 @@
   "plinth",
   "sill"
  ],
+ "wall_interior": [
+  "body",
+  "plinth"
+ ],
+ "wall_interior_arm": [
+  "body",
+  "plinth"
+ ],
+ "wall_interior_post": [
+  "body",
+  "plinth"
+ ],
  "wall_plaster": [
   "body",
   "cornice",
@@ -402,5 +667,83 @@
   "plinth",
   "shutter",
   "sill"
+ ],
+ "wardrobe": [
+  "body",
+  "cornice",
+  "doors",
+  "feet"
+ ],
+ "window_brick": [
+  "body",
+  "cornice",
+  "frame",
+  "glass",
+  "lining",
+  "lintel",
+  "plinth",
+  "sill",
+  "skirting"
+ ],
+ "window_brick_boarded_1": [
+  "boards",
+  "body",
+  "cornice",
+  "frame",
+  "lining",
+  "lintel",
+  "nails",
+  "plinth",
+  "shards",
+  "sill",
+  "skirting"
+ ],
+ "window_brick_boarded_2": [
+  "boards",
+  "body",
+  "cornice",
+  "frame",
+  "lining",
+  "lintel",
+  "nails",
+  "plinth",
+  "shards",
+  "sill",
+  "skirting"
+ ],
+ "window_brick_boarded_3": [
+  "boards",
+  "body",
+  "cornice",
+  "frame",
+  "lining",
+  "lintel",
+  "nails",
+  "plinth",
+  "shards",
+  "sill",
+  "skirting"
+ ],
+ "window_brick_broken": [
+  "body",
+  "cornice",
+  "frame",
+  "lining",
+  "lintel",
+  "plinth",
+  "shards",
+  "sill",
+  "skirting"
+ ],
+ "window_brick_cracked": [
+  "body",
+  "cornice",
+  "frame",
+  "glass",
+  "lining",
+  "lintel",
+  "plinth",
+  "sill",
+  "skirting"
  ]
 }

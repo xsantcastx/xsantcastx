@@ -1,23 +1,20 @@
 {
- "armband_team": {
-  "glb": "assets/warfare/models/items/armband_team.glb",
+ "angled_grip": {
+  "fits": [
+   "assault_rifle",
+   "smg",
+   "lmg",
+   "dmr"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/angled_grip.glb",
   "glb_female": null,
   "h": 1,
-  "icon": "assets/warfare/icons/armband_team.webp",
+  "icon": "assets/warfare/icons/angled_grip.webp",
   "lods": [],
-  "skins": {
-   "gold": {
-    "glb": "assets/warfare/models/items/armband_team_gold.glb",
-    "icon": "assets/warfare/icons/armband_team_gold.webp"
-   },
-   "red": {
-    "glb": "assets/warfare/models/items/armband_team_red.glb",
-    "icon": "assets/warfare/icons/armband_team_red.webp"
-   }
-  },
-  "slot": "arm",
+  "mount": "under",
+  "slot": "attachment",
   "stack": 1,
-  "w": 2
+  "w": 1
  },
  "backpack_assault": {
   "glb": "assets/warfare/models/items/backpack_assault.glb",
@@ -61,6 +58,22 @@
   "stack": 1,
   "w": 2
  },
+ "bipod": {
+  "fits": [
+   "lmg",
+   "dmr",
+   "sniper"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/bipod.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/bipod.webp",
+  "lods": [],
+  "mount": "under",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 2
+ },
  "boots_combat": {
   "glb": "assets/warfare/models/items/boots_combat.glb",
   "glb_female": null,
@@ -93,22 +106,98 @@
   "stack": 1,
   "w": 2
  },
+ "compensator": {
+  "fits": [
+   "pistol",
+   "smg",
+   "assault_rifle",
+   "shotgun",
+   "lmg",
+   "dmr"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/compensator.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/compensator.webp",
+  "lods": [],
+  "mount": "muzzle",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
+ },
+ "drum_rifle": {
+  "fits": [
+   "assault_rifle",
+   "lmg"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/drum_rifle.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/drum_rifle.webp",
+  "lods": [],
+  "mount": "mag",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 2
+ },
+ "ext_mag_pistol": {
+  "fits": [
+   "pistol",
+   "smg"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/ext_mag_pistol.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/ext_mag_pistol.webp",
+  "lods": [],
+  "mount": "mag",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
+ },
  "ext_mag_rifle": {
+  "fits": [
+   "assault_rifle"
+  ],
   "glb": "assets/warfare/models/guns/attachments/ext_mag_rifle.glb",
   "glb_female": null,
   "h": 2,
   "icon": "assets/warfare/icons/ext_mag_rifle.webp",
   "lods": [],
+  "mount": "mag",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
+ },
+ "ext_mag_sniper": {
+  "fits": [
+   "dmr",
+   "sniper"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/ext_mag_sniper.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/ext_mag_sniper.webp",
+  "lods": [],
+  "mount": "mag",
   "slot": "attachment",
   "stack": 1,
   "w": 1
  },
  "foregrip": {
+  "fits": [
+   "assault_rifle",
+   "smg",
+   "shotgun",
+   "lmg",
+   "dmr"
+  ],
   "glb": "assets/warfare/models/guns/attachments/foregrip.glb",
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/foregrip.webp",
   "lods": [],
+  "mount": "under",
   "slot": "attachment",
   "stack": 1,
   "w": 1
@@ -140,6 +229,7 @@
   "w": 2
  },
  "gravedigger": {
+  "class": "lmg",
   "glb": "assets/warfare/models/guns/gravedigger.glb",
   "glb_female": null,
   "h": 2,
@@ -269,6 +359,26 @@
   "stack": 1,
   "w": 2
  },
+ "heartbeat_sensor": {
+  "fits": [
+   "pistol",
+   "smg",
+   "assault_rifle",
+   "shotgun",
+   "lmg",
+   "dmr",
+   "sniper"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/heartbeat_sensor.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/heartbeat_sensor.webp",
+  "lods": [],
+  "mount": "side",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
+ },
  "helmet_combat": {
   "glb": "assets/warfare/models/items/helmet_combat.glb",
   "glb_female": null,
@@ -292,7 +402,26 @@
   "stack": 1,
   "w": 2
  },
+ "holo": {
+  "fits": [
+   "assault_rifle",
+   "smg",
+   "shotgun",
+   "lmg",
+   "dmr"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/holo.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/holo.webp",
+  "lods": [],
+  "mount": "optic",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
+ },
  "hornet": {
+  "class": "smg",
   "glb": "assets/warfare/models/guns/hornet.glb",
   "glb_female": null,
   "h": 2,
@@ -339,7 +468,28 @@
   "stack": 1,
   "w": 2
  },
+ "laser": {
+  "fits": [
+   "pistol",
+   "smg",
+   "assault_rifle",
+   "shotgun",
+   "lmg",
+   "dmr",
+   "sniper"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/laser.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/laser.webp",
+  "lods": [],
+  "mount": "side",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
+ },
  "longreach": {
+  "class": "sniper",
   "glb": "assets/warfare/models/guns/longreach.glb",
   "glb_female": null,
   "h": 2,
@@ -366,6 +516,7 @@
   "w": 2
  },
  "mule12": {
+  "class": "shotgun",
   "glb": "assets/warfare/models/guns/mule12.glb",
   "glb_female": null,
   "h": 2,
@@ -374,6 +525,38 @@
   "slot": "gun",
   "stack": 1,
   "w": 4
+ },
+ "muzzle_brake": {
+  "fits": [
+   "assault_rifle",
+   "lmg",
+   "dmr",
+   "sniper"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/muzzle_brake.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/muzzle_brake.webp",
+  "lods": [],
+  "mount": "muzzle",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
+ },
+ "pistol_suppressor": {
+  "fits": [
+   "pistol",
+   "smg"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/pistol_suppressor.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/pistol_suppressor.webp",
+  "lods": [],
+  "mount": "muzzle",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 2
  },
  "plate_carrier": {
   "glb": "assets/warfare/models/items/plate_carrier.glb",
@@ -396,16 +579,27 @@
   "w": 3
  },
  "red_dot": {
+  "fits": [
+   "pistol",
+   "smg",
+   "assault_rifle",
+   "shotgun",
+   "lmg",
+   "dmr",
+   "sniper"
+  ],
   "glb": "assets/warfare/models/guns/attachments/red_dot.glb",
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/red_dot.webp",
   "lods": [],
+  "mount": "optic",
   "slot": "attachment",
   "stack": 1,
   "w": 1
  },
  "ridgeback": {
+  "class": "assault_rifle",
   "glb": "assets/warfare/models/guns/ridgeback.glb",
   "glb_female": null,
   "h": 2,
@@ -419,31 +613,81 @@
   "w": 4
  },
  "scope_4x": {
+  "fits": [
+   "assault_rifle",
+   "lmg",
+   "dmr",
+   "sniper"
+  ],
   "glb": "assets/warfare/models/guns/attachments/scope_4x.glb",
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/scope_4x.webp",
   "lods": [],
+  "mount": "optic",
   "slot": "attachment",
   "stack": 1,
   "w": 2
  },
+ "scope_8x": {
+  "fits": [
+   "dmr",
+   "sniper"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/scope_8x.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/scope_8x.webp",
+  "lods": [],
+  "mount": "optic",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 2
+ },
+ "stag": {
+  "class": "sniper",
+  "glb": "assets/warfare/models/guns/stag.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/stag.webp",
+  "lods": [],
+  "slot": "gun",
+  "stack": 1,
+  "w": 5
+ },
  "suppressor": {
+  "fits": [
+   "assault_rifle",
+   "lmg",
+   "dmr",
+   "sniper"
+  ],
   "glb": "assets/warfare/models/guns/attachments/suppressor.glb",
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/suppressor.webp",
   "lods": [],
+  "mount": "muzzle",
   "slot": "attachment",
   "stack": 1,
   "w": 2
  },
  "torch": {
+  "fits": [
+   "pistol",
+   "smg",
+   "assault_rifle",
+   "shotgun",
+   "lmg",
+   "dmr",
+   "sniper"
+  ],
   "glb": "assets/warfare/models/guns/attachments/torch.glb",
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/torch.webp",
   "lods": [],
+  "mount": "side",
   "slot": "attachment",
   "stack": 1,
   "w": 1
@@ -496,7 +740,19 @@
   "stack": 1,
   "w": 2
  },
+ "vigil": {
+  "class": "dmr",
+  "glb": "assets/warfare/models/guns/vigil.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/vigil.webp",
+  "lods": [],
+  "slot": "gun",
+  "stack": 1,
+  "w": 5
+ },
  "warden": {
+  "class": "pistol",
   "glb": "assets/warfare/models/guns/warden.glb",
   "glb_female": null,
   "h": 1,

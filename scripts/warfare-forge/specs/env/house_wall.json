@@ -1,0 +1,36 @@
+{
+  "kind": "env",
+  "id": "house_wall",
+  "from": "wall_brick",
+  "ops": [
+    {
+      "params": {
+        "lining": 1
+      }
+    },
+    {
+      "materials": {
+        "lining": {
+          "kind": "wallpaper",
+          "color": "#4c5a4a",
+          "color2": "#36422f",
+          "dirt": 0.5,
+          "soot": 0.4
+        },
+        "skirting": {
+          "kind": "wood",
+          "color": "#2e2219",
+          "wear": 0.4,
+          "dirt": 0.6
+        }
+      }
+    }
+  ],
+  "tags": [
+    "house",
+    "interior",
+    "lined"
+  ],
+  "about": "House outer wall: brick outside, wallpaper and skirting on its +Y (inside) face.",
+  "category": "interior/walls"
+}

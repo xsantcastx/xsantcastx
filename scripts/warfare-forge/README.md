@@ -110,7 +110,14 @@ sphere, torus, solidify). It is then usable as `{"type": "<name>", ...}` in any 
 - Metres, Blender Z up, figures face -Y (glTF +Z). Bone names: root, hips, spine, chest, neck, head,
   shoulder/upper_arm/forearm/hand .L/.R, thigh/shin/foot/toe .L/.R, gun, weapon. Never rename them.
 - `weapon` is the gun socket. Guns: origin at the grip, barrel -Y, sockets `socket_optic`,
-  `socket_muzzle`, `socket_under`, `socket_mag`, `socket_offhand`.
+  `socket_muzzle`, `socket_under`, `socket_side`, `socket_mag`, `socket_offhand`. `socket_side` is turned 90° about Y
+  on long guns (side pieces are built hanging -Z like under-rail ones and land on the right-hand rail), so parent an
+  attachment to its socket (`socket.add(att)`), never just copy the socket's position. Pistols put it under the dust cover.
+- **Inventory sizes.** Every gun spec has `"inv": {"w", "h", "slot"}` (cells, columns x rows; slot `gun` or `sidearm`);
+  every attachment has its row in `guns.ATTACHMENT_INV` (w, h, mount, fits, slot `attachment`). Rule: pistol 2x1, SMG
+  3x2, rifle and shotgun 4x2, DMR, sniper and LMG 5x2; short attachments 1 cell, every scope and can 2x1, every mag 1x2,
+  the drum 2x2. The game side (sim/items.ts) owns the final numbers; keep both in step. Model of the scheme:
+  Tarkov's per-gun mod slots and fixed item footprints, PUBG's per-class fit lists.
 - Budgets: player body 6.5k tris, items 0.2–3.5k, walker ≈5k, brute/ghoul ≤ 8k, guns ≤ 3.5k,
   attachments ≤ 600. GLBs: characters ≤ 450 KB, items ≤ 200 KB, guns ≤ 120 KB after compression.
 - **Skin sets swap per slot.** The Gravewarden is split into ten items (`specs/items/gravewarden_*.json`,
@@ -139,8 +146,8 @@ Every item spec that can sit in a bag has an `inv` block: `{"w": 2, "h": 3, "sta
 columns x rows; optional `slot` to override the spec's, `angle` to override the camera category).
 Sizes agreed with the inventory thread (2026-12-18): head 2x2, eyes 2x1, face 2x1, torso 2x3, vest 3x3,
 shoulders 2x2, arms 2x2, hands 2x1, belt 2x1, legs 2x2, knees 2x1, feet 2x2, cape 2x3, back 3x3; guns by
-class (pistol 2x1, smg 3x2, shotgun and assault rifle 4x2, lmg and sniper 5x2); attachments in
-`forge/icons.py` ATTACH_INV.
+class or their spec's inv block (pistol 2x1, smg 3x2, shotgun and assault rifle 4x2, lmg, dmr and sniper 5x2); attachments in
+`forge/gun_inv.py` ATTACHMENT_INV (with each one's mount socket and the gun classes it fits; both go into items.json).
 
 ```bash
 $PY scripts/warfare-forge/forge/icons.py                        # all icons + items.json (~15 s an icon)
@@ -403,6 +410,33 @@ $PY scripts/warfare-forge/district.py scripts/warfare-forge/specs/districts/old_
 It writes `library/districts/<id>.json`, the layout the game can load: `pieces` [{asset, tx, ty,
 rot (degrees, counter-clockwise from above), dx, dy (tiles)}] and `lights` [{tx, ty, h, color,
 range}] in tile units. Needs Node (esbuild via npx) to read the map.
+
+## House interiors and prefabs
+
+Enterable houses (Project-Zomboid style: hide inside, the undead smash doors and windows) are built
+from the `interior/*` kit: `floor_wood|tile|carpet` (+ `_half` / `_quarter` for under walls),
+`house_wall` (+ `_arm`, `_arm_r`: brick outside, wallpaper on the +Y inside face), `wall_interior`
+(+ `_arm`, `_post`), `door_brick` (+ `_open`, `_damaged`, `_broken`, `_boarded_1..3`),
+`door_interior` (+ `_open`, `_broken`), `window_brick` (+ `_cracked`, `_broken`, `_boarded_1..3`),
+`stairs_wood`, furniture (bed, table, chair, counter/sink, stove, fridge, sofa, bookcase, wardrobe,
+rug), clutter and `roof_slate` / `roof_tar`. Damage and barricade states are variants (`state`,
+`boards` params; cracked glass is `{"materials": {"glass": {"cracks": 0.9}}}`). Furniture stands
+with its back on its tile's +Y edge and faces -Y. `solid`: `"door"` for a closed door (the sim
+decides how a zombie breaks it), `"window"` for an empty frame, `"wall"`, `"crate"` or null.
+
+To make a new house prefab:
+
+1. Write `specs/prefabs/<id>.json`: `{"kind": "prefab", "id", "about", "rows": [...], "roof":
+   "roof_slate", "seed", "pitch"}`. Rows use the sim's legend (row 0 north, 1 char = 1 tile):
+   `#` wall, `+` partition, `D` door, `W` window, `.` floor, `S` stairs, `b t c o s h w f` = bed,
+   table, counter, stove, sofa, shelf, wardrobe, fridge. If `src/app/warfare/sim/houses.ts` defines
+   the same id, its plan wins.
+2. `python3 scripts/warfare-forge/house.py specs/prefabs/<id>.json` writes
+   `library/prefabs/<id>.json` (pieces with `layer` floor | wall | furniture | clutter | roof, in the
+   district format) and `specs/env/roof_<id>.json` (the roof sized to the footprint); build that roof
+   with `assets.py build roof_<id>`.
+3. Look at it: `$PY scripts/warfare-forge/house.py specs/prefabs/<id>.json --render out.png` (night,
+   roof off, near walls cut low) and again with `--roof`.
 
 ## Quality bar
 

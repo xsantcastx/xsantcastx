@@ -1,0 +1,49 @@
+{
+  "kind": "env",
+  "id": "bookcase",
+  "piece": "shelf",
+  "tags": [
+    "interior",
+    "shelf",
+    "bookcase",
+    "books"
+  ],
+  "materials": {
+    "wood": {
+      "kind": "wood",
+      "color": "#3e2c1e",
+      "wear": 0.5,
+      "dirt": 0.6
+    },
+    "dark": {
+      "kind": "burnt",
+      "color": "#0e0b09"
+    },
+    "book1": {
+      "kind": "fabric",
+      "color": "#5a2324",
+      "dirt": 0.5
+    },
+    "book2": {
+      "kind": "fabric",
+      "color": "#2f3a4c",
+      "dirt": 0.5
+    },
+    "book3": {
+      "kind": "fabric",
+      "color": "#6b6248",
+      "dirt": 0.5
+    }
+  },
+  "params": {},
+  "seed": 58,
+  "about": "Bookcase of leaning and fallen books.",
+  "category": "interior/furniture",
+  "texture": 512,
+  "tris": 2000,
+  "solid": "wall",
+  "footprint": [
+    1,
+    1
+  ]
+}

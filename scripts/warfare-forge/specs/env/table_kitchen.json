@@ -1,0 +1,29 @@
+{
+  "kind": "env",
+  "id": "table_kitchen",
+  "piece": "table",
+  "tags": [
+    "interior",
+    "table",
+    "kitchen"
+  ],
+  "materials": {
+    "wood": {
+      "kind": "wood",
+      "color": "#4a3626",
+      "wear": 0.6,
+      "dirt": 0.6
+    }
+  },
+  "params": {},
+  "seed": 52,
+  "about": "Plank kitchen table.",
+  "category": "interior/furniture",
+  "texture": 512,
+  "tris": 500,
+  "solid": "crate",
+  "footprint": [
+    1,
+    1
+  ]
+}

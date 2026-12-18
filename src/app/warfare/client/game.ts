@@ -15,7 +15,11 @@ import { WarHud, type ChipTone } from './hud-dom';
 import { activeGunSummary, addSoldier, canSee, headOf, createWorld, drainEvents, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
 import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
-import { clockAt, rise, RISEN } from '../sim/zombies';
+import { clockAt, infect, rise, RISEN } from '../sim/zombies';
+import { BARRICADE_S, MAX_PLANKS } from '../sim/houses';
+import { canBoard, nearestOpening } from '../sim/openings';
+import { wearLevel } from './grime';
+import { ELITE_TIER, GUN_TIERS, gunRecord, type HandOver, type KillType } from '../sim/guns';
 import { addTodayKill, readToday, type TodayKills } from './today';
 import { ChatPanel } from './chat-ui';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
@@ -39,11 +43,30 @@ export interface GameHost {
   chat: HTMLElement;
 }
 
+/** One gun's war record, printed on the Locker's war paper (sim/guns.ts GunRecord, read-only). */
+export interface GunPaper {
+  serial: string;
+  name: string | null;
+  tierId: string;
+  kp: number;
+  nextKp: number | null;
+  kills: { type: KillType; n: number }[];
+  victims: { name: string; n: number }[];
+  owners: { name: string; how: HandOver; from: string | null; kills: number; you: boolean }[];
+  /** Owners left out of the middle of a long lineage. */
+  hidden: number;
+  totalOwners: number;
+  longestM: number;
+  mostWanted: boolean;
+}
+
 /** What the Locker shows: your loadout and your ledger totals (read when it opens, refreshed while open). */
 export interface LockerView {
   name: string;
   active: 0 | 1;
-  guns: { id: WeaponId; ammo: number; def: WeaponDef; shots: number; hits: number; kills: number; zombieKills: number }[];
+  guns: { id: WeaponId; ammo: number; def: WeaponDef; shots: number; hits: number; kills: number; zombieKills: number; paper: GunPaper | null }[];
+  /** UI wear 0–5 (client/grime.ts): the Locker's iron rusts with the HUD. */
+  wear: number;
   stats: SoldierStats;
   victims: { name: string; n: number }[];
   nemesis: { name: string; n: number } | null;
@@ -88,6 +111,9 @@ export class WarfareGame {
   private lastFrameDt = 0;
   /** Stance the player asked for (C crouch, Z prone, or the phone's Stance button); null = keep. */
   private pressedStance: Stance | null = null;
+  /** Phone "Use" button: a tap opens or shuts a door, holding it boards up (sim/openings.ts). */
+  private pressedUse = false;
+  private holdBarricade = false;
   private moveStick: Stick | null = null;
   private aimStick: Stick | null = null;
   private lastAim = 0;
@@ -100,6 +126,11 @@ export class WarfareGame {
    * compass sets this; then M opens and closes the map.
    */
   private hasCompass = false;
+  /** When this life began (world seconds): the UI wears with time alive and is clean again after a death. */
+  private lifeStart = 0;
+  private living = false;
+  /** Playtest override for the wear level (`__warfare.setWear`). */
+  private wearForce: number | null = null;
   private mapOpen = false;
   private facing = new Map<number, number>();
   private today: TodayKills = readToday();
@@ -167,13 +198,32 @@ export class WarfareGame {
       active: this.me.active,
       guns: this.me.guns.map(g => {
         const w = st.byWeapon[g.id] ?? { shots: 0, hits: 0, kills: 0, zombieKills: 0 };
-        return { id: g.id, ammo: g.ammo, def: WEAPONS[g.id], ...w };
+        return { id: g.id, ammo: g.ammo, def: WEAPONS[g.id], ...w, paper: this.paper(g.serial, nameOf) };
       }),
+      wear: this.wear(),
       stats: st,
       victims: top(st.killsByVictim).slice(0, 3),
       nemesis: top(killers)[0] ?? null,
       front: this.social.soldiers().map(s => ({ ...s, inParty: this.social.inParty(s.id), muted: this.social.isMuted(s.name) })),
       party: this.social.party(),
+    };
+  }
+
+  /** The war record of one gun, from its record in the armory (every owner, kill and victim). */
+  private paper(serial: string, nameOf: (id: string) => string): GunPaper | null {
+    const g = gunRecord(this.world.armory, serial);
+    if (!g) return null;
+    const order: KillType[] = ['player', 'walker', 'runner', 'bloater', 'brute', 'legendaryZombie'];
+    const all = g.owners.map(o => ({ name: o.id === ME ? this.host.t('warfare.you') : o.name, how: o.how, from: o.fromOwner ? nameOf(o.fromOwner) : null, kills: o.kills, you: o.id === ME }));
+    // A long line keeps its first owner and the last four.
+    const owners = all.length > 6 ? [all[0], ...all.slice(-4)] : all;
+    return {
+      serial: g.serial, name: g.name, tierId: GUN_TIERS[g.tier].id, kp: g.kp,
+      nextKp: GUN_TIERS[g.tier + 1]?.kp ?? null,
+      kills: order.filter(k => (g.kills[k] ?? 0) > 0 || k === 'player' || k === 'walker').map(type => ({ type, n: g.kills[type] ?? 0 })),
+      victims: Object.entries(g.victims).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ({ name: nameOf(id), n })),
+      owners, hidden: all.length - owners.length, totalOwners: all.length,
+      longestM: metres(g.longestKill), mostWanted: g.tier >= ELITE_TIER,
     };
   }
 
@@ -184,11 +234,15 @@ export class WarfareGame {
   leaveParty(): void { this.social.leaveParty(); }
 
   /** From the phone buttons. */
-  press(what: 'reload' | 'swap' | 'stance'): void {
+  press(what: 'reload' | 'swap' | 'stance' | 'use'): void {
+    if (what === 'use') { this.pressedUse = true; return; }
     if (what === 'stance') { this.pressedStance = this.me.stance === 'stand' ? 'crouch' : this.me.stance === 'crouch' ? 'prone' : 'stand'; return; }
     if (what === 'reload') this.pressedReload = true;
     else this.pressedSwap = this.me.active === 0 ? 1 : 0;
   }
+
+  /** Phone "Use" button held down: board up the nearest door or window. */
+  holdUse(on: boolean): void { this.holdBarricade = on; }
 
   // ── Loop ─────────────────────────────────────────────────────────────────
 
@@ -201,6 +255,7 @@ export class WarfareGame {
       this.pressedReload = false;
       this.pressedSwap = null;
       this.pressedStance = null;
+      this.pressedUse = false;
       this.acc -= STEP;
       this.consumeEvents();
     }
@@ -246,7 +301,8 @@ export class WarfareGame {
       aim = Math.atan2(my, mx); // no aim stick: face where you walk
     }
     this.lastAim = aim;
-    return { mx, my, aim, fire, reload: this.pressedReload || this.keys.has('KeyR'), swap: this.pressedSwap, stance: this.pressedStance };
+    return { mx, my, aim, fire, reload: this.pressedReload || this.keys.has('KeyR'), swap: this.pressedSwap, stance: this.pressedStance,
+      use: this.pressedUse || this.keys.has('KeyE'), barricade: this.holdBarricade || this.keys.has('KeyF') };
   }
 
   private consumeEvents(): void {
@@ -274,6 +330,8 @@ export class WarfareGame {
           this.killLine = { text: `${name(e.killer, e.killerName)} ${t('warfare.feed.killed')} ${name(e.victim, e.victimName)} · ${t(`warfare.gun.${e.weapon}`)}`, age: 0 };
         }
         if (e.killer === ME) this.today = addTodayKill('players');
+      } else if (e.type === 'opening') {
+        this.view.refreshOpening(e.i);
       } else if (e.type === 'blast') {
         if (this.onScreen(e.x, e.y)) this.view.addBlast(e.x, e.y);
       } else if (e.type === 'death' && e.by === 'zombie') {
@@ -451,12 +509,18 @@ export class WarfareGame {
     const me = this.me;
     const now = this.world.time;
     const kl = this.killLine;
+    const living = me.alive && !me.risen;
+    if (living && !this.living) this.lifeStart = now;
+    this.living = living;
+    const inf = living && me.infection ? me.infection : null;
     this.dom.update({
-      chip: me.alive ? this.notice() : null,
+      chip: me.alive && !inf ? this.notice() : null,
       killLine: kl ? { text: kl.text, alpha: Math.min(1, (KILL_LINE_S - kl.age) / 0.4) } : null,
       hp: me.hp,
       hpMax: me.risen ? RISEN.hp : SOLDIER_HP,
       risen: !!me.risen,
+      infected: inf ? { title: this.host.t('warfare.infected.title', { time: clock(Math.max(0, inf.until - now)) }), sub: this.host.t('warfare.infected.sub') } : null,
+      wear: this.wear(),
       armour: me.armour,
       armourMax: me.maxArmour,
       map: this.hasCompass && this.mapOpen,
@@ -464,6 +528,7 @@ export class WarfareGame {
     }, this.world, me, me.alive);
 
     this.drawHitArcs();
+    if (me.alive && !me.risen) this.drawDoorHint();
 
     // Phone sticks.
     if (this.host.touch) {
@@ -479,6 +544,34 @@ export class WarfareGame {
       text(g, me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t('warfare.dead.zombie'), this.w / 2, this.h / 2 - 8, 22, '#ffffff', 'center');
       text(g, t('warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }), this.w / 2, this.h / 2 + 20, 14, '#c9c3b8', 'center');
     }
+  }
+
+  /**
+   * Beside a door or window: what the keys do there, and the hammering progress while boarding up.
+   * One plain line ("for dummies"): the key and the action, with the planks you have left.
+   */
+  private drawDoorHint(): void {
+    const me = this.me;
+    const o = nearestOpening(this.world, me.x, me.y);
+    if (!o) return;
+    const t = this.host.t, touch = this.host.touch;
+    const parts: string[] = [];
+    if (o.kind === 'door' && !o.broken && o.planks === 0) parts.push(t(touch ? 'warfare.house.tapDoor' : 'warfare.house.door', { what: t(o.open ? 'warfare.house.close' : 'warfare.house.open') }));
+    if (canBoard(o)) parts.push(t(touch ? 'warfare.house.holdBoard' : 'warfare.house.board', { n: me.planks }));
+    else if (o.planks >= MAX_PLANKS) parts.push(t('warfare.house.boarded'));
+    if (!parts.length) return;
+    const g = this.ctx, y = this.h - (touch ? 150 : 64);
+    text(g, parts.join('  ·  '), this.w / 2, y, 14, me.planks || !canBoard(o) ? '#e8dcc4' : '#c98a6a', 'center');
+    if (me.boarding > 0) {
+      const w = 120, k = Math.min(1, me.boarding / BARRICADE_S);
+      g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(this.w / 2 - w / 2, y + 10, w, 6);
+      g.fillStyle = '#d8a25a'; g.fillRect(this.w / 2 - w / 2, y + 10, w * k, 6);
+    }
+  }
+
+  /** How worn the UI is: 0 fresh … 5 after ten days of this life (client/grime.ts). The Locker reads it too. */
+  wear(): number {
+    return this.wearForce ?? (this.living ? wearLevel(this.world.time - this.lifeStart) : 0);
   }
 
   /** Playing a zombie: the screen rots green from the edges in. */
@@ -683,16 +776,34 @@ export class WarfareGame {
         kills: this.me.kills, zombieKills: this.me.zombieKills, ammo: this.me.guns[this.me.active].ammo,
         active: this.me.active, today: this.today, zombies: this.world.zombies.length,
         gun: activeGunSummary(this.world, this.me.id),
-        risen: !!this.me.risen, night: clockAt(this.world.time).night,
+        risen: !!this.me.risen, infected: !!this.me.infection, wear: this.wear(), night: clockAt(this.world.time).night, planks: this.me.planks, boarding: this.me.boarding,
         kinds: this.world.zombies.reduce<Record<string, number>>((n, z) => ((n[z.kind ?? 'walker'] = (n[z.kind ?? 'walker'] ?? 0) + 1), n), {}),
       }),
       /** Jump the world clock to `phase` seconds into the 40-minute day (0–1800 day, 1800–2400 night). */
       setClock: (phase: number) => { const w = this.world; w.time = Math.floor(w.time / 2400) * 2400 + phase; },
       /** Die to the dead right now and rise as a zombie (screenshots and playtests). */
       infect: () => rise(this.world, this.me, 'z:0', 'walker'),
+      /** Get bitten and live: the three-minute infection starts (Doc Ivy in Haven cures it). */
+      bite: () => { this.me.inSafe = false; infect(this.world, this.me, 'z:0', 'walker'); },
+      /** Show the UI at a wear level 0–5 (null = from time alive). */
+      setWear: (n: number | null) => { this.wearForce = n; },
       /** Raise a zombie of a kind at a point. */
       addZombie: (kind: 'walker' | 'runner' | 'bloater', x: number, y: number) => {
         this.world.zombies.push({ id: 800000 + this.world.zombies.length, x, y, hp: 60, maxHp: 60, heat: 3, targetId: null, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0, kind });
+      },
+      /** A door or window's state by tile index. */
+      opening: (i: number) => { const o = this.world.map.openings?.get(i); return o ? { kind: o.kind, open: o.open, broken: o.broken, planks: o.planks, hp: o.hp } : null; },
+      /** Stand by house `n`'s first way in: outside it, or a tile inside (screenshots and playtests). */
+      goHouse: (n: number, inside: boolean) => {
+        const m = this.world.map, h = m.houses?.[n];
+        if (!h) return null;
+        const o = m.openings!.get(h.ways[0])!;
+        const cx = ((o.i % m.size) + 0.5) * TILE, cy = (Math.floor(o.i / m.size) + 0.5) * TILE;
+        const k = inside ? -1.3 : 1.6;
+        this.me.x = cx + o.ox * TILE * k; this.me.y = cy + o.oy * TILE * k; this.me.shieldUntil = 0;
+        this.lastAim = Math.atan2(-o.oy * (inside ? -1 : 1), -o.ox * (inside ? -1 : 1));
+        for (const s of this.world.soldiers.values()) if (s.bot) { s.alive = false; s.respawnAt = Infinity; }
+        return { door: o.i, kind: o.kind, x: this.me.x, y: this.me.y, ox: o.ox, oy: o.oy, houses: m.houses!.length };
       },
       /** Put a Walker next to you and you next to it, away from the safe zones, for a kill test. */
       stageZombie: () => {

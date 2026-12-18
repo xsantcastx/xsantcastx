@@ -130,7 +130,9 @@ def top_line(ctx, x0, x1, h, broken, course=0.15, brick=0.25):
 
 def p_wall(ctx, p):
     """A wall run along X. params: x0, x1 (default -1..1, one tile), height, thick, broken (0..1: how
-    deep the top is bitten), window (true / width), door (true / width), plinth, cornice, rubble."""
+    deep the top is bitten), window (true / width), door (true / width), plinth, cornice, rubble,
+    plinth_h (default 0.32), lining (+1 / -1: a wallpaper skin, material 'lining', on that Y face,
+    with a wooden skirting board; house walls use it for their inside face)."""
     x0, x1 = p.get('x0', -TILE / 2), p.get('x1', TILE / 2)
     h, t = p.get('height', WALL_H), p.get('thick', WALL_T)
     broken = p.get('broken', 0)
@@ -143,11 +145,13 @@ def p_wall(ctx, p):
         body = subdiv(body, 2)
         jitter(body, 0.025, 3, ctx.seed)
     cx = (x0 + x1) / 2
+    holes = []
     win = p.get('window')
     if win:
         w = win if isinstance(win, (int, float)) and win is not True else 0.9
         sill_z, top_z = 0.95, min(h - 0.35, 2.15)
-        body = cut(body, box((cx, 0, (sill_z + top_z) / 2), (w, t * 3, top_z - sill_z), bevel=0))
+        holes.append(((cx, 0, (sill_z + top_z) / 2), (w, t * 3, top_z - sill_z)))
+        body = cut(body, box(*holes[-1], bevel=0))
         parts['sill'] = [box((cx, -t / 2 - 0.03, sill_z - 0.05), (w + 0.2, 0.16, 0.1), trim, bevel=0.01)]
         if top_z + 0.2 < h * (1 - broken * 0.9):
             parts['lintel'] = [box((cx, -t / 2 - 0.02, top_z + 0.09), (w + 0.16, 0.08, 0.18), trim, bevel=0.01)]
@@ -157,16 +161,32 @@ def p_wall(ctx, p):
     door = p.get('door')
     if door:
         w = door if isinstance(door, (int, float)) and door is not True else 1.1
-        body = cut(body, box((cx, 0, 1.05), (w, t * 3, 2.1), bevel=0))
+        holes.append(((cx, 0, 1.05), (w, t * 3, 2.1)))
+        body = cut(body, box(*holes[-1], bevel=0))
         parts['frame'] = [box((cx, -t / 2 - 0.02, 2.17), (w + 0.2, 0.08, 0.14), trim, bevel=0.01),
                           box((cx - w / 2 - 0.05, -t / 2 - 0.02, 1.05), (0.1, 0.08, 2.1), trim, bevel=0.01),
                           box((cx + w / 2 + 0.05, -t / 2 - 0.02, 1.05), (0.1, 0.08, 2.1), trim, bevel=0.01)]
     parts['body'] = [body]
-    if p.get('plinth', True):
-        parts['plinth'] = [box((cx, 0, 0.16), (x1 - x0, t + 0.08, 0.32), trim, bevel=0.012)]
+    side = p.get('lining')
+    if side:
+        # inside skin: wallpaper over the brick, cut with the same openings, plus a skirting board
+        s_ = 1 if side > 0 else -1
+        ya, yb = sorted((s_ * t / 2, s_ * (t / 2 + 0.025)))
+        sk = prism(outline, ya, yb, ctx.mat('lining', 'wall'), 'lining')
+        for at, size in holes:
+            sk = cut(sk, box(at, size, bevel=0))
+        parts['lining'] = [sk]
+        skirt = box((cx, s_ * (t / 2 + 0.035), 0.07), (x1 - x0, 0.03, 0.14), ctx.mat('skirting', 'trim'), bevel=0.006)
         if door:
             w = door if isinstance(door, (int, float)) and door is not True else 1.1
-            parts['plinth'] = [cut(parts['plinth'][0], box((cx, 0, 0.16), (w, t * 3, 1.0), bevel=0))]
+            skirt = cut(skirt, box((cx, 0, 0.1), (w, t * 3, 1.0), bevel=0))
+        parts['skirting'] = [skirt]
+    ph = p.get('plinth_h', 0.32)
+    if p.get('plinth', True):
+        parts['plinth'] = [box((cx, 0, ph / 2), (x1 - x0, t + 0.08, ph), trim, bevel=0.012)]
+        if door:
+            w = door if isinstance(door, (int, float)) and door is not True else 1.1
+            parts['plinth'] = [cut(parts['plinth'][0], box((cx, 0, ph / 2), (w, t * 3, 1.0), bevel=0))]
     if p.get('cornice', True) and not broken:
         parts['cornice'] = [box((cx, 0, h - 0.04), (x1 - x0, t + 0.12, 0.16), trim, bevel=0.015)]
     if broken and p.get('rebar', True):
@@ -475,6 +495,506 @@ def p_bollard(ctx, p):
     """Short iron or concrete post. Cheap street dressing that blocks cars, not people."""
     return {'body': [cyl((0, 0, 0.45), 0.11, 0.9, ctx.mat('metal'), segs=10, r2=0.1)],
             'cap': [sphere((0, 0, 0.9), 0.11, ctx.mat('metal'), segs=10, rings=6, cut=0.0)]}
+
+
+# ---------------------------------------------------------------------------------------------
+# house interiors (Project-Zomboid-style enterable houses): floors, doors and windows with their
+# damage states, stairs, furniture, clutter and the pitched roof. Furniture stands with its back on
+# the tile's +Y edge (y = +0.95) and its front facing -Y; house.py turns it away from the wall it
+# stands against and slides it up to that wall.
+# ---------------------------------------------------------------------------------------------
+
+def xform(objs, loc=(0, 0, 0), rot=(0, 0, 0)):
+    """Move already-built meshes (world-space data) as one group: rotate about the origin, then shift."""
+    from mathutils import Matrix, Euler
+    M = Matrix.Translation(loc) @ Euler([math.radians(a) for a in rot]).to_matrix().to_4x4()
+    for o in objs:
+        o.data.transform(M)
+    return objs
+
+
+def flat(o):
+    for f in o.data.polygons:
+        f.use_smooth = False
+    return o
+
+
+def splinter(ctx, at, length, mat, yaw=None, pitch=None):
+    """A sharp wooden splinter: a thin tapered stick."""
+    r = (ctx.rand.uniform(-30, 30) if pitch is None else pitch, 0, ctx.rand.uniform(0, 360) if yaw is None else yaw)
+    return box(at, (0.035, 0.02, length), mat, bevel=0, rot=(90 + r[0], 0, r[2]), taper=(0.15, 0.3))
+
+
+def p_floor(ctx, p):
+    """Interior floor slab, one 2 x 2 m tile, top at z = 0.01 (just over the street ground). The
+    material says what it is (planks, tiles, carpet). params: debris (loose bits), gap (a missing
+    floorboard, planks only), part 'full' | 'half' (centre to the +Y edge: under a straight wall,
+    on its inside) | 'quarter' (the +X+Y quarter: under a corner post)."""
+    part = p.get('part', 'full')
+    sx, sy = (TILE, TILE) if part == 'full' else (TILE, TILE / 2) if part == 'half' else (TILE / 2, TILE / 2)
+    ox, oy = (0 if part != 'quarter' else TILE / 4), (0 if part == 'full' else TILE / 4)
+    body = flat(box((ox, oy, -0.04), (sx, sy, 0.1), ctx.mat('floor'), bevel=0))
+    parts = {'body': [body]}
+    if p.get('gap'):
+        parts['body'] = [flat(cut(body, box((0.3, -0.45, 0.0), (1.4, 0.15, 0.06), bevel=0)))]
+    if p.get('debris'):
+        rm = ctx.mat('rubble', 'floor')
+        parts['debris'] = [chunk(ctx, (ctx.rand.uniform(-0.8, 0.8), ctx.rand.uniform(-0.8, 0.8), 0.03),
+                                 (ctx.rand.uniform(0.06, 0.16),) * 2 + (0.04,), rm) for _ in range(p['debris'])]
+    return parts
+
+
+def _leaf(ctx, w, h, th):
+    """A panelled door leaf standing on z = 0, centred on x, thickness along Y."""
+    m = ctx.mat('door', 'wood')
+    objs = [box((0, 0, h / 2), (w, th, h), m, bevel=0.008)]
+    for sy in (-1, 1):
+        for pz, ph in ((h * 0.72, h * 0.34), (h * 0.28, h * 0.4)):
+            objs.append(box((0, sy * (th / 2 + 0.005), pz), (w * 0.62, 0.012, ph * 0.82), m, bevel=0.005))
+    knob = [cyl((w / 2 - 0.1, sy * (th / 2 + 0.03), 1.0), 0.028, 0.05, ctx.mat('steel', 'door'), rot=(90, 0, 0), segs=8) for sy in (-1, 1)]
+    return objs, knob
+
+
+def _boards(ctx, w, z_list, y, mat, tilt=7):
+    """Planks nailed across an opening (the barricade players build), with nail heads."""
+    out, nails = [], []
+    nail = ctx.mat('steel', 'trim')
+    for z in z_list:
+        a = ctx.rand.uniform(-tilt, tilt)
+        L = w + 0.42
+        out.append(box((ctx.rand.uniform(-0.04, 0.04), y, z), (L, 0.04, 0.17), mat, bevel=0.006, rot=(0, a, 0)))
+        for sx in (-1, 1):
+            nz = z + math.sin(math.radians(-a)) * sx * (L / 2 - 0.12)
+            nails.append(cyl((sx * (L / 2 - 0.12), y - 0.025 * (1 if y < 0 else -1), nz), 0.014, 0.012, nail, rot=(90, 0, 0), segs=6, bevel=0))
+    return out, nails
+
+
+def p_door(ctx, p):
+    """A doorway in a wall run (one tile) with its door. All wall params apply (thick, lining, ...).
+    params: width (1.0), state 'closed' | 'open' (leaf swung 90 deg inward, to +Y) | 'damaged'
+    (axe-split hole, splinters, ajar) | 'broken' (leaf torn off and fallen inside, frame splintered),
+    boards (0..3 planks nailed across the outside face). Parts: body, frame, plinth, lining,
+    skirting, leaf, hardware, splinters, boards, nails."""
+    w = p.get('width', 1.0)
+    t = p.get('thick', WALL_T)
+    q = dict(p); q['door'] = w
+    parts = p_wall(ctx, q)
+    parts.pop('cornice', None)
+    state = p.get('state', 'closed')
+    lh, lt = 2.06, 0.05
+    wood = ctx.mat('door', 'wood')
+    if state in ('closed', 'damaged', 'open'):
+        leaf, knob = _leaf(ctx, w - 0.04, lh, lt)
+        if state == 'damaged':
+            body = join(leaf, 'leaf')
+            hole = jitter(subdiv(box((0.12, 0, 1.25), (0.42, 0.4, 0.62), bevel=0), 2), 0.08, 6, ctx.seed, keep_bottom=False)
+            leaf = [cut(body, hole)]
+            spl = [splinter(ctx, (0.12 + ctx.rand.uniform(-0.2, 0.2), -0.04, 1.25 + ctx.rand.uniform(-0.3, 0.3)), ctx.rand.uniform(0.12, 0.3), wood) for _ in range(7)]
+            parts['splinters'] = spl
+        group = leaf + knob + parts.get('splinters', [])
+        # the hinge is on the west jamb: swing about it toward +Y (inside)
+        ang = {'closed': 0, 'damaged': 9, 'open': 90}[state]
+        xform(group, (w / 2 - 0.02, 0, 0))
+        xform(group, (0, 0, 0), (0, 0, ang))
+        xform(group, (-w / 2, (t / 2 - lt / 2) if ang else 0, 0.01))
+        parts['leaf'] = leaf
+        parts['hardware'] = knob
+        hin = ctx.mat('steel', 'trim')
+        parts['hardware'] = knob + [box((-w / 2 + 0.01, t / 2 - 0.03, z), (0.03, 0.05, 0.12), hin, bevel=0) for z in (0.35, 1.7)]
+    else:  # broken: leaf on the floor inside, split; jambs splintered
+        leaf, knob = _leaf(ctx, w - 0.04, lh, lt)
+        xform(leaf + knob, (0, 0, 0), (-84, 0, 0))   # falls inward: tip over toward +Y
+        xform(leaf + knob, (ctx.rand.uniform(-0.1, 0.1), t / 2 + 0.06, 0.08), (0, 0, ctx.rand.uniform(-14, 14)))
+        parts['leaf'] = leaf
+        parts['hardware'] = knob
+        spl = []
+        for sx in (-1, 1):
+            for _ in range(5):
+                spl.append(splinter(ctx, (sx * (w / 2 + 0.02), ctx.rand.uniform(-0.1, 0.1), ctx.rand.uniform(0.6, 1.9)),
+                                    ctx.rand.uniform(0.12, 0.28), wood, yaw=90 + sx * 90 + ctx.rand.uniform(-40, 40)))
+        for _ in range(6):
+            spl.append(box((ctx.rand.uniform(-0.5, 0.5), ctx.rand.uniform(0.3, 1.2) * (1 if ctx.rand.random() < 0.7 else -1), 0.02),
+                           (ctx.rand.uniform(0.15, 0.4), 0.05, 0.02), wood, bevel=0, rot=(0, 0, ctx.rand.uniform(0, 180))))
+        parts['splinters'] = spl
+        # jambs cracked: the trim pieces lean and lose their tops
+        fr = parts.get('frame', [])
+        if fr:
+            xform([fr[0]], (0, 0, 0), (0, 4, 0))
+    n = p.get('boards', 0)
+    if n:
+        zs = [1.05, 0.55, 1.6][:n] if n < 3 else [0.5, 1.05, 1.6]
+        b, nails = _boards(ctx, w, sorted(zs), -t / 2 - 0.08, ctx.mat('boards', 'wood'))
+        parts['boards'], parts['nails'] = b, nails
+    return parts
+
+
+def p_window(ctx, p):
+    """A window in a wall run (one tile): frame, cross mullion and glass. All wall params apply.
+    params: width (0.95), state 'intact' | 'broken' (glass gone, jagged shards left in the frame and
+    on both sills), boards (0..3 planks across the outside), shutter (default off). Cracked glass is
+    a material op: {"materials": {"glass": {"cracks": 0.8}}}. Parts: body, sill, lintel, lining,
+    skirting, plinth, frame, glass, shards, boards, nails."""
+    w = p.get('width', 0.95)
+    t = p.get('thick', WALL_T)
+    q = dict(p); q['window'] = w; q.setdefault('shutter', False)
+    parts = p_wall(ctx, q)
+    sill_z, top_z = 0.95, min(p.get('height', WALL_H) - 0.35, 2.15)
+    hh = top_z - sill_z
+    zc = (sill_z + top_z) / 2
+    fm = ctx.mat('frame', 'trim')
+    fy = 0.0
+    parts['frame'] = [box((0, fy, sill_z + 0.03), (w, 0.08, 0.06), fm, bevel=0.005),
+                      box((0, fy, top_z - 0.03), (w, 0.08, 0.06), fm, bevel=0.005),
+                      box((-w / 2 + 0.03, fy, zc), (0.06, 0.08, hh), fm, bevel=0.005),
+                      box((w / 2 - 0.03, fy, zc), (0.06, 0.08, hh), fm, bevel=0.005),
+                      box((0, fy, zc + 0.12), (w - 0.06, 0.06, 0.045), fm, bevel=0.004),
+                      box((0, fy, zc), (0.045, 0.06, hh - 0.06), fm, bevel=0.004)]
+    gl = ctx.mat('glass')
+    state = p.get('state', 'intact')
+    if state == 'intact':
+        parts['glass'] = [box((0, fy, zc), (w - 0.06, 0.012, hh - 0.06), gl, bevel=0)]
+    else:
+        shards = []
+        # jagged teeth left in each pane's corners
+        for qx in (-1, 1):
+            for qz in (-1, 1):
+                cxp, czp = qx * w / 4, zc + 0.06 + qz * hh / 4
+                for _ in range(2):
+                    L = ctx.rand.uniform(0.12, 0.26)
+                    ang = math.degrees(math.atan2(-qz, -qx)) + ctx.rand.uniform(-25, 25)
+                    ex = cxp + qx * (w / 4 - 0.03)
+                    ez = czp + qz * (hh / 4 - 0.05)
+                    sh = box((0, 0, L / 2), (0.1, 0.01, L), gl, bevel=0, taper=(0.05, 1))
+                    xform([sh], (0, 0, 0), (0, 90 - ang, 0))
+                    xform([sh], (ex, fy, ez))
+                    shards.append(sh)
+        for side in (-1, 1):
+            for _ in range(6):
+                s_ = ctx.rand.uniform(0.05, 0.14)
+                y = side * (t / 2 + ctx.rand.uniform(0.05, 0.6))
+                zz = 0.02 if abs(y) > t / 2 + 0.15 else sill_z + 0.01
+                shards.append(box((ctx.rand.uniform(-w / 2, w / 2), y, zz), (s_, s_ * 0.7, 0.008), gl, bevel=0, rot=(0, 0, ctx.rand.uniform(0, 180)), taper=(0.2, 0.2)))
+        parts['shards'] = shards
+    n = p.get('boards', 0)
+    if n:
+        zs = {1: [zc], 2: [zc - 0.28, zc + 0.3], 3: [sill_z + 0.18, zc, top_z - 0.15]}[min(n, 3)]
+        b, nails = _boards(ctx, w, zs, -t / 2 - 0.1, ctx.mat('boards', 'wood'), tilt=12)
+        parts['boards'], parts['nails'] = b, nails
+    return parts
+
+
+def p_stairs(ctx, p):
+    """A steep timber stair climbing toward +Y to a hatch in the ceiling (walkable decoration).
+    params: steps (11), width (1.0), height (2.7). Parts: treads, stringers, rail, hatch."""
+    n, W, H = p.get('steps', 11), p.get('width', 1.0), p.get('height', WALL_H)
+    wood, dark = ctx.mat('wood'), ctx.mat('dark', 'wood')
+    run = 1.85 / n
+    treads, risers = [], []
+    for i in range(n):
+        z = (i + 1) * H / n
+        y = -0.92 + (i + 0.5) * run
+        treads.append(box((0, y, z - 0.03), (W, run + 0.04, 0.05), wood, bevel=0.006))
+        risers.append(box((0, y - run / 2 + 0.01, z - H / n / 2 - 0.03), (W - 0.04, 0.02, H / n - 0.04), dark, bevel=0))
+    ang = math.degrees(math.atan2(H, 1.85))
+    L = math.hypot(H, 1.85) + 0.1
+    st = [box((sx * (W / 2 + 0.03), 0.0, H / 2 - 0.08), (0.06, 0.26, L), wood, bevel=0.006, rot=(-(90 - ang), 0, 0)) for sx in (-1, 1)]
+    rail = [box((W / 2 + 0.06, 0.0, H / 2 + 0.85), (0.05, 0.05, L), wood, bevel=0.005, rot=(-(90 - ang), 0, 0)),
+            box((W / 2 + 0.06, -0.85, 0.5), (0.06, 0.06, 1.0), wood, bevel=0.005)]
+    hz = H + 0.02
+    hatch = [box((0, 0.55, hz), (W + 0.2, 0.08, 0.1), wood, bevel=0.006), box((0, 0.95, hz), (W + 0.2, 0.08, 0.1), wood, bevel=0.006),
+             box((-(W / 2 + 0.06), 0.75, hz), (0.08, 0.48, 0.1), wood, bevel=0.006), box((W / 2 + 0.06, 0.75, hz), (0.08, 0.48, 0.1), wood, bevel=0.006),
+             box((W / 2 + 0.1, 0.75, hz - 0.35), (0.04, 0.46, 0.7), wood, bevel=0.005, rot=(0, 8, 0))]
+    return {'treads': treads, 'risers': risers, 'stringers': st, 'rail': rail, 'hatch': hatch}
+
+
+def p_bed(ctx, p):
+    """Single bed, head on +Y: iron frame, stained mattress, pillow and a dragged-off blanket.
+    Parts: frame, mattress, pillow, blanket."""
+    W, L = p.get('width', 0.98), p.get('length', 1.95)
+    iron, mat, sheet = ctx.mat('frame'), ctx.mat('mattress'), ctx.mat('blanket', 'mattress')
+    cy = 0.95 - L / 2
+    frame = [box((0, cy, 0.3), (W, L, 0.08), iron, bevel=0.01)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            frame.append(box((sx * (W / 2 - 0.03), cy + sy * (L / 2 - 0.03), 0.3), (0.05, 0.05, 0.6), iron, bevel=0.005))
+    frame += [box((0, 0.92, 0.82), (W, 0.05, 0.06), iron, bevel=0.01), box((0, 0.92, 0.62), (W, 0.03, 0.04), iron, bevel=0.005)]
+    frame += [box((x, 0.92, 0.62), (0.03, 0.03, 0.36), iron, bevel=0) for x in (-0.25, 0, 0.25)]
+    frame += [box((0, cy - L / 2 + 0.03, 0.55), (W, 0.05, 0.05), iron, bevel=0.01)]
+    mt = jitter(subdiv(box((0, cy, 0.44), (W - 0.06, L - 0.06, 0.2), mat, bevel=0.05, segs=2), 1), 0.012, 4, ctx.seed, keep_bottom=False)
+    pil = jitter(box((0, 0.68, 0.59), (W * 0.62, 0.34, 0.12), sheet, bevel=0.05, segs=2, rot=(0, 0, 6)), 0.01, 6, ctx.seed)
+    bl = subdiv(box((0, cy - 0.35, 0.56), (W + 0.12, L * 0.6, 0.04), sheet, bevel=0.01), 3)
+    for v in bl.data.vertices:
+        if abs(v.co.x) > W / 2 - 0.02:
+            v.co.z -= (abs(v.co.x) - W / 2 + 0.06) * 4.0
+            v.co.z = max(v.co.z, 0.03)
+        v.co.z += 0.03 * math.sin(v.co.y * 9 + v.co.x * 5)
+    jitter(bl, 0.02, 3, ctx.seed + 3, keep_bottom=False)
+    xform([bl], (0, 0, 0), (0, 0, ctx.rand.uniform(-10, 10)))
+    return {'frame': frame, 'mattress': [mt], 'pillow': [pil], 'blanket': [bl]}
+
+
+def p_table(ctx, p):
+    """Kitchen table: plank top on four legs. params: width, depth. Parts: top, legs."""
+    W, D, H = p.get('width', 1.3), p.get('depth', 0.85), 0.76
+    wood = ctx.mat('wood')
+    top = [box((0, 0, H - 0.025), (W, D, 0.05), wood, bevel=0.01), box((0, 0, H - 0.09), (W - 0.12, D - 0.12, 0.08), wood, bevel=0.005)]
+    legs = [box((sx * (W / 2 - 0.08), sy * (D / 2 - 0.08), (H - 0.05) / 2), (0.07, 0.07, H - 0.05), wood, bevel=0.006) for sx in (-1, 1) for sy in (-1, 1)]
+    return {'top': top, 'legs': legs}
+
+
+def p_chair(ctx, p):
+    """Wooden kitchen chair, back on +Y. params: toppled (lying on its back). Parts: seat, legs, back."""
+    wood = ctx.mat('wood')
+    S = 0.44
+    seat = [box((0, 0, 0.46), (S, S, 0.04), wood, bevel=0.006)]
+    legs = [box((sx * (S / 2 - 0.03), sy * (S / 2 - 0.03), 0.22), (0.04, 0.04, 0.44), wood, bevel=0.004) for sx in (-1, 1) for sy in (-1, 1)]
+    back = [box((sx * (S / 2 - 0.03), S / 2 - 0.03, 0.72), (0.04, 0.04, 0.52), wood, bevel=0.004) for sx in (-1, 1)]
+    back += [box((0, S / 2 - 0.03, z), (S, 0.03, 0.07), wood, bevel=0.004) for z in (0.7, 0.93)]
+    parts = {'seat': seat, 'legs': legs, 'back': back}
+    if p.get('toppled'):
+        xform([o for v in parts.values() for o in v], (0, 0, 0), (-90, 0, 0))
+        xform([o for v in parts.values() for o in v], (0, 0.2, S / 2))
+    return parts
+
+
+def p_counter(ctx, p):
+    """Kitchen counter, a full tile wide so a row joins up: cupboards, worktop, a sink (param sink).
+    Back on +Y. Parts: cabinet, doors, top, sink, handles."""
+    W, D, H = p.get('width', 2.0), 0.62, 0.9
+    cy = 0.95 - D / 2
+    cab, top, steel = ctx.mat('cabinet'), ctx.mat('top', 'cabinet'), ctx.mat('steel', 'cabinet')
+    parts = {'cabinet': [box((0, cy + 0.03, H / 2 - 0.02), (W, D - 0.06, H - 0.04), cab, bevel=0.008),
+                         box((0, cy - D / 2 + 0.08, 0.05), (W, 0.04, 0.1), ctx.mat('dark', 'cabinet'), bevel=0)]}
+    doors, handles = [], []
+    nd = max(1, round(W / 0.5))
+    dw = W / nd
+    for i in range(nd):
+        x = -W / 2 + dw * (i + 0.5)
+        ajar = (i == 1)
+        d = box((0, 0, 0), (dw - 0.04, 0.025, H - 0.22), cab, bevel=0.006)
+        hd = box((dw / 2 - 0.08, -0.02, 0.22), (0.02, 0.02, 0.12), steel, bevel=0)
+        if ajar:
+            xform([d, hd], (dw / 2 - 0.02, 0, 0))
+            xform([d, hd], (0, 0, 0), (0, 0, 35))
+            xform([d, hd], (x - dw / 2 + 0.02, cy - D / 2 + 0.01, (H - 0.22) / 2 + 0.13))
+        else:
+            xform([d, hd], (x, cy - D / 2 + 0.01, (H - 0.22) / 2 + 0.13))
+        doors.append(d); handles.append(hd)
+    parts['doors'], parts['handles'] = doors, handles
+    tp = box((0, cy, H + 0.02), (W, D + 0.04, 0.05), top, bevel=0.008)
+    if p.get('sink'):
+        tp = cut(tp, box((0.3, cy, H + 0.02), (0.55, 0.4, 0.2), bevel=0))
+        parts['sink'] = [box((0.3, cy, H - 0.08), (0.55, 0.4, 0.04), steel, bevel=0.01),
+                         cyl((0.3, cy + 0.24, H + 0.15), 0.015, 0.25, steel, segs=6), box((0.3, cy + 0.14, H + 0.27), (0.02, 0.2, 0.02), steel, bevel=0)]
+    parts['top'] = [tp]
+    return parts
+
+
+def p_stove(ctx, p):
+    """Old enamel cooker, back on +Y: four rings, oven door hanging open a crack, knobs.
+    Parts: body, hob, door, knobs, backguard."""
+    W, D, H = 0.76, 0.64, 0.9
+    cy = 0.95 - D / 2
+    en, iron = ctx.mat('enamel'), ctx.mat('steel', 'enamel')
+    parts = {'body': [box((0, cy, H / 2), (W, D, H), en, bevel=0.02)],
+             'hob': [box((0, cy, H + 0.01), (W - 0.04, D - 0.04, 0.02), iron, bevel=0)]
+             + [torus((sx * 0.17, cy + sy * 0.15, H + 0.03), 0.08, 0.012, iron, segs=12, ring=4) for sx in (-1, 1) for sy in (-1, 1)],
+             'backguard': [box((0, 0.93, H + 0.14), (W, 0.05, 0.26), en, bevel=0.01)],
+             'knobs': [cyl((x, cy - D / 2 - 0.02, H - 0.08), 0.025, 0.04, iron, rot=(90, 0, 0), segs=8) for x in (-0.24, -0.08, 0.08, 0.24)]}
+    door = box((0, 0, 0.25), (W - 0.1, 0.03, 0.5), en, bevel=0.01)
+    win = box((0, -0.017, 0.3), (W * 0.5, 0.005, 0.22), ctx.mat('glass', 'steel'), bevel=0)
+    hdl = box((0, -0.05, 0.47), (W * 0.6, 0.02, 0.02), iron, bevel=0)
+    xform([door, win, hdl], (0, 0, 0), (-18, 0, 0))
+    xform([door, win, hdl], (0, cy - D / 2 - 0.01, 0.1))
+    parts['door'] = [door, win, hdl]
+    return parts
+
+
+def p_fridge(ctx, p):
+    """Tall rounded fridge, back on +Y, freezer door on top, rust at the hinges. Parts: body, doors, handles."""
+    W, D, H = 0.78, 0.7, 1.8
+    cy = 0.95 - D / 2
+    en, steel = ctx.mat('enamel'), ctx.mat('steel', 'enamel')
+    parts = {'body': [box((0, cy, H / 2), (W, D, H), en, bevel=0.06, segs=3)],
+             'doors': [box((0, cy - D / 2 - 0.015, 1.45), (W - 0.04, 0.04, 0.6), en, bevel=0.03),
+                       box((0, cy - D / 2 - 0.015, 0.6), (W - 0.04, 0.04, 1.06), en, bevel=0.03)],
+             'handles': [box((W / 2 - 0.08, cy - D / 2 - 0.06, z), (0.03, 0.05, 0.2), steel, bevel=0.005) for z in (1.3, 0.95)]}
+    return parts
+
+
+def p_sofa(ctx, p):
+    """Two-seat sofa, back on +Y, sagging torn cushions. Parts: base, cushions, back, arms."""
+    W, D = p.get('width', 1.8), 0.88
+    cy = 0.95 - D / 2
+    f, f2 = ctx.mat('fabric'), ctx.mat('cushion', 'fabric')
+    base = [box((0, cy, 0.24), (W, D, 0.3), f, bevel=0.03)]
+    base += [box((sx * (W / 2 - 0.06), cy + sy * (D / 2 - 0.06), 0.05), (0.06, 0.06, 0.1), ctx.mat('wood', 'fabric'), bevel=0) for sx in (-1, 1) for sy in (-1, 1)]
+    cush = []
+    for i, sx in enumerate((-1, 1)):
+        c = subdiv(box((sx * (W / 4 - 0.07), cy - 0.08, 0.46), (W / 2 - 0.16, D - 0.3, 0.16), f2, bevel=0.05, segs=2), 1)
+        jitter(c, 0.015, 5, ctx.seed + i, keep_bottom=False)
+        for v in c.data.vertices:
+            v.co.z -= 0.04 * max(0, 1 - ((v.co.x - sx * (W / 4 - 0.07)) / (W / 4)) ** 2)
+        cush.append(c)
+    back = [jitter(subdiv(box((0, 0.95 - 0.12, 0.66), (W - 0.1, 0.24, 0.5), f, bevel=0.06, segs=2, rot=(-8, 0, 0)), 1), 0.012, 5, ctx.seed + 7, keep_bottom=False)]
+    arms = [box((sx * (W / 2 - 0.08), cy, 0.5), (0.16, D, 0.28), f, bevel=0.05, segs=2) for sx in (-1, 1)]
+    return {'base': base, 'cushions': cush, 'back': back, 'arms': arms}
+
+
+def p_shelf(ctx, p):
+    """Bookcase, back on +Y: four shelves of leaning and fallen books. Parts: case, books."""
+    W, D, H = p.get('width', 1.2), 0.34, 1.9
+    cy = 0.95 - D / 2
+    wood = ctx.mat('wood')
+    case = [box((sx * (W / 2 - 0.02), cy, H / 2), (0.04, D, H), wood, bevel=0.005) for sx in (-1, 1)]
+    case += [box((0, 0.94, H / 2), (W, 0.02, H), ctx.mat('dark', 'wood'), bevel=0)]
+    levels = [0.08, 0.5, 0.92, 1.34, H - 0.02]
+    case += [box((0, cy, z), (W - 0.04, D, 0.035), wood, bevel=0.004) for z in levels]
+    books = []
+    cols = [ctx.mat(k, 'wood') for k in ('book1', 'book2', 'book3')]
+    for li, z in enumerate(levels[:-1]):
+        x = -W / 2 + 0.06
+        while x < W / 2 - 0.1:
+            bw = ctx.rand.uniform(0.03, 0.06)
+            bh = ctx.rand.uniform(0.2, 0.32)
+            if ctx.rand.random() < 0.18:   # a gap, or a book fallen flat
+                if ctx.rand.random() < 0.5:
+                    books.append(box((x + 0.1, cy, z + 0.035), (0.2, 0.15, 0.03), ctx.rand.choice(cols), bevel=0.003, rot=(0, 0, ctx.rand.uniform(-20, 20))))
+                x += 0.2
+                continue
+            lean = ctx.rand.uniform(-4, 4) if ctx.rand.random() < 0.7 else ctx.rand.uniform(-22, -14)
+            books.append(box((x + bw / 2, cy - 0.02, z + 0.02 + bh / 2), (bw, ctx.rand.uniform(0.15, 0.22), bh), ctx.rand.choice(cols), bevel=0.003, rot=(0, lean, 0)))
+            x += bw + 0.004
+    for _ in range(3):   # a few on the floor
+        books.append(box((ctx.rand.uniform(-0.5, 0.5), cy - D / 2 - ctx.rand.uniform(0.15, 0.5), 0.02), (0.2, 0.15, 0.035), ctx.rand.choice(cols), bevel=0.003, rot=(0, 0, ctx.rand.uniform(0, 180))))
+    return {'case': case, 'books': books}
+
+
+def p_wardrobe(ctx, p):
+    """Tall wardrobe, back on +Y: two doors, one hanging open on a dark, empty inside. Parts: body, doors, feet, cornice."""
+    W, D, H = 1.1, 0.6, 2.0
+    cy = 0.95 - D / 2
+    wood = ctx.mat('wood')
+    body = [box((0, cy, H / 2 + 0.06), (W, D, H - 0.12), wood, bevel=0.01)]
+    inner = [box((0, cy - 0.02, H / 2 + 0.06), (W - 0.06, D - 0.02, H - 0.2), ctx.mat('dark', 'wood'), bevel=0)]
+    dl = box((-W / 4, cy - D / 2 - 0.012, H / 2 + 0.06), (W / 2 - 0.02, 0.025, H - 0.2), wood, bevel=0.006)
+    dr = box((0, 0, 0), (W / 2 - 0.02, 0.025, H - 0.2), wood, bevel=0.006)
+    xform([dr], (-(W / 2 - 0.02) / 2, 0, 0))
+    xform([dr], (0, 0, 0), (0, 0, 70))
+    xform([dr], (W / 2, cy - D / 2 - 0.012, H / 2 + 0.06))
+    panels = [box((-W / 4, cy - D / 2 - 0.03, H / 2 + 0.06), (W / 2 - 0.16, 0.01, H - 0.5), wood, bevel=0.004)]
+    feet = [box((sx * (W / 2 - 0.06), cy + sy * (D / 2 - 0.06), 0.03), (0.08, 0.08, 0.06), wood, bevel=0) for sx in (-1, 1) for sy in (-1, 1)]
+    cornice = [box((0, cy - 0.01, H + 0.02), (W + 0.06, D + 0.04, 0.08), wood, bevel=0.01)]
+    return {'body': body + inner, 'doors': [dl, dr] + panels, 'feet': feet, 'cornice': cornice}
+
+
+def p_rug(ctx, p):
+    """A worn rug flat on the floor with a frayed, curled corner. params: width, depth. Parts: rug."""
+    W, D = p.get('width', 1.7), p.get('depth', 1.15)
+    r = subdiv(box((0, 0, 0.012), (W, D, 0.012), ctx.mat('rug'), bevel=0), 3)
+    for v in r.data.vertices:
+        d = (v.co.x - W / 2) ** 2 + (v.co.y + D / 2) ** 2
+        if d < 0.16 and v.co.z > 0.01:
+            v.co.z += 0.12 * (1 - d / 0.16)
+    flat(r)
+    return {'rug': [r]}
+
+
+def p_clutter(ctx, p):
+    """Small floor clutter, one tile. params: kind 'bottles' | 'tins' | 'papers' | 'lamp' (a toppled
+    standard lamp), count. Parts: items."""
+    kind, n = p.get('kind', 'bottles'), p.get('count', 7)
+    items = []
+    R = lambda: (ctx.rand.uniform(-0.6, 0.6), ctx.rand.uniform(-0.6, 0.6))
+    if kind == 'bottles':
+        gl = [ctx.mat('glass'), ctx.mat('glass2', 'glass')]
+        for i in range(n):
+            x, y = R()
+            m = ctx.rand.choice(gl)
+            body = [cyl((0, 0, 0.11), 0.04, 0.22, m, segs=8), cyl((0, 0, 0.26), 0.015, 0.09, m, segs=6, r2=0.014)]
+            if ctx.rand.random() < 0.55:
+                xform(body, (0, 0, 0), (90, 0, 0)); xform(body, (0, 0, 0.04), (0, 0, ctx.rand.uniform(0, 360)))
+            xform(body, (x, y, 0))
+            items += body
+    elif kind == 'tins':
+        tin = ctx.mat('tin')
+        for i in range(n):
+            x, y = R()
+            c = cyl((0, 0, 0.055), 0.042, 0.11, tin, segs=10)
+            if ctx.rand.random() < 0.5:
+                xform([c], (0, 0, 0), (90, 0, 0)); xform([c], (0, 0, 0.042), (0, 0, ctx.rand.uniform(0, 360)))
+            xform([c], (x, y, 0))
+            items.append(c)
+    elif kind == 'papers':
+        pm = ctx.mat('paper')
+        for i in range(n * 2):
+            x, y = R()
+            s_ = subdiv(box((x, y, 0.004 + i * 0.0015), (0.21, 0.29, 0.002), pm, bevel=0, rot=(0, 0, ctx.rand.uniform(0, 180))), 1)
+            jitter(s_, 0.01, 5, ctx.seed + i, keep_bottom=False)
+            flat(s_)
+            items.append(s_)
+    elif kind == 'lamp':
+        metal, shade = ctx.mat('metal'), ctx.mat('shade', 'metal')
+        lamp = [cyl((0, 0, 0.02), 0.16, 0.04, metal, segs=12), cyl((0, 0, 0.8), 0.015, 1.5, metal, segs=6),
+                cyl((0, 0, 1.6), 0.12, 0.25, shade, r2=0.22, segs=12, cap=False)]
+        xform(lamp, (0, 0, 0), (0, 82, 0))
+        xform(lamp, (-0.7, 0.1, 0.16), (0, 0, 30))
+        items += lamp
+        items.append(sphere((0.35, 0.55, 0.02), 0.05, ctx.mat('glass', 'metal'), segs=8, rings=5))
+    return {'items': items}
+
+
+def p_roof(ctx, p):
+    """A pitched (gable) roof over a rectangular house, its own object so the game can fade it when
+    the player is inside. The ridge runs along X. params: length (along the ridge, m), depth (m),
+    eave (height of the eaves, the wall top), pitch (deg), overhang, chimney (x offset or null).
+    Parts: slopes, ridge, eaves (fascia + gutters), gables (brick end triangles), chimney."""
+    L, D = p.get('length', 8.0), p.get('depth', 6.0)
+    h0, pitch, ov = p.get('eave', WALL_H), math.radians(p.get('pitch', 30)), p.get('overhang', 0.35)
+    rise = (D / 2) * math.tan(pitch)
+    sh, wood, gab = ctx.mat('roof'), ctx.mat('fascia', 'roof'), ctx.mat('gable', 'roof')
+    th = 0.12
+    slopes = []
+    for side in (-1, 1):
+        # a thick slab from the eave (past the wall by the overhang) up to the ridge
+        y_e, z_e = side * (D / 2 + ov), h0 - ov * math.tan(pitch)
+        y_r, z_r = 0.0, h0 + rise
+        o = prism([(side * 0 + y_e, z_e), (y_r, z_r), (y_r, z_r + th), (y_e, z_e + th)], -L / 2 - ov, L / 2 + ov, sh, 'slope')
+        # prism builds in XZ; we drew (y, z): swap X and Y
+        from mathutils import Matrix
+        o.data.transform(Matrix(((0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))))
+        o.data.flip_normals()
+        slopes.append(flat(o))
+    ridge = [box((0, 0, h0 + rise + th + 0.03), (L + 2 * ov + 0.05, 0.26, 0.12), ctx.mat('ridge', 'roof'), bevel=0.02)]
+    eaves = []
+    for side in (-1, 1):
+        y_e, z_e = side * (D / 2 + ov), h0 - ov * math.tan(pitch)
+        eaves.append(box((0, y_e, z_e - 0.02), (L + 2 * ov, 0.04, 0.22), wood, bevel=0.005))
+        g = cyl((0, y_e + side * 0.08, z_e - 0.05), 0.06, L + 2 * ov, ctx.mat('steel', 'fascia'), rot=(0, 90, 0), segs=8)
+        eaves.append(g)
+    for sx in (-1, 1):
+        eaves.append(box((sx * (L / 2 + ov), 0, h0 + rise / 2), (0.05, 0.05, 0.05), wood, bevel=0))
+    gables = []
+    for sx in (-1, 1):
+        x = sx * L / 2
+        o = prism([(-D / 2, h0 - 0.02), (D / 2, h0 - 0.02), (0, h0 + rise - 0.02)], -0.18, 0.18, gab, 'gable')
+        from mathutils import Matrix
+        o.data.transform(Matrix(((0, 1, 0, x), (1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1))))
+        o.data.flip_normals()
+        gables.append(o)
+        # barge boards along the verges
+        for side in (-1, 1):
+            ln = math.hypot(D / 2 + ov, rise + ov * math.tan(pitch))
+            gables.append(box((x + sx * (ov + 0.02), side * (D / 4 + ov / 2), h0 + rise / 2 - ov * math.tan(pitch) / 2 + th),
+                              (0.05, ln, 0.2), wood, bevel=0.004, rot=(-side * math.degrees(pitch), 0, 0)))
+    parts = {'slopes': slopes, 'ridge': ridge, 'eaves': eaves, 'gables': gables}
+    if p.get('chimney') is not None:
+        cxm = p['chimney']
+        ch_h = rise + 0.9
+        parts['chimney'] = [box((cxm, D * 0.12, h0 + ch_h / 2), (0.62, 0.62, ch_h), gab, bevel=0.01),
+                            box((cxm, D * 0.12, h0 + ch_h + 0.05), (0.74, 0.74, 0.1), ctx.mat('trim', 'gable'), bevel=0.01),
+                            cyl((cxm + 0.1, D * 0.12, h0 + ch_h + 0.18), 0.08, 0.2, ctx.mat('steel', 'gable'), segs=8)]
+    return parts
 
 
 PIECES = {name[2:]: fn for name, fn in globals().items() if name.startswith('p_') and callable(fn)}

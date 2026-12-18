@@ -1,0 +1,30 @@
+{
+  "kind": "env",
+  "id": "rug",
+  "piece": "rug",
+  "tags": [
+    "interior",
+    "rug",
+    "living room"
+  ],
+  "materials": {
+    "rug": {
+      "kind": "carpet",
+      "color": "#4a1e1e",
+      "color2": "#8a6a3a",
+      "dirt": 0.5,
+      "soot": 0.0
+    }
+  },
+  "params": {},
+  "seed": 60,
+  "about": "Worn patterned rug with a curled corner.",
+  "category": "interior/furniture",
+  "texture": 512,
+  "tris": 300,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

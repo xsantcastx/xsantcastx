@@ -19,8 +19,11 @@ weak fill, on a black world, for the dark D2-style inventory frame.
 The GLBs on disk are meshopt-compressed; `gltf-transform dequantize` decodes them for Blender's
 importer (WebP textures import as they are).
 
-Manifest: src/assets/warfare/items.json, keyed by item id (the ids the game's sim/items.ts uses):
-{id: {w, h, slot, stack, glb, glb_female, lods, icon, skins}}; paths relative to src/."""
+Loot specs (specs/loot) get icons too once they carry an inv block. Entries in items.json that the
+Forge doesn't make are kept when it rewrites the file. An inv block with "ingame": false (the staff, until melee lands) gets its icon but stays out of the
+manifest. Manifest: src/assets/warfare/items.json, keyed by item id (the ids the game's sim/items.ts uses):
+{id: {w, h, slot, stack, glb, glb_female, lods, icon, skins}}, plus class for guns and mount/fits for
+attachments (from forge/gun_inv.py); paths relative to src/."""
 import json
 import math
 import os
@@ -42,25 +45,30 @@ PAD = 1.1          # frame margin around the model's projected bounds
 # camera per category: (yaw degrees round Z from straight ahead, pitch degrees down), and whether only
 # the figure's right half is kept (paired pieces shown as one, like a single glove)
 ANGLES = {
-    'armour': (18, 8, False),     # chest, shirts, capes, shoulders: front, a little to the side
-    'head':   (28, 10, False),    # helms, caps, masks, goggles: three-quarter front
-    'limb':   (25, 6, True),      # arms, hands: one side only
-    'legs':   (18, 6, False),     # trousers, greaves, boots: the pair, front
+    'armour': (18, 8, False),     # chest, shirts, capes: front, a little to the side
+    'pair':   (18, 8, 'pair'),    # gloves, boots, greaves, arm lames, pauldrons: the two sides pulled together
+    'head':   (35, 16, False),    # helms, caps, masks, goggles: three-quarter front, from a little above
+    'band':   (90, 35, False),    # an armband: from the side and above, so the band shows its face
+    'legs':   (18, 6, False),     # trousers: front
     'belt':   (10, 14, False),
     'pack':   (160, 10, False),   # backpacks and capes from behind, where the bag or cloth is
     'gun':    (90, 4, False),     # guns and attachments: side on, barrel to the left
+    'staff':  (90, 0, False),     # staves: side on, upright
+    'loot':   (30, 35, False),    # loot (kits, ammo, cash): three-quarter from above, as if on the floor
 }
 CATEGORY = {'head': 'head', 'eyes': 'head', 'face': 'head', 'torso': 'armour', 'vest': 'armour',
-            'cape': 'pack', 'shoulders': 'armour', 'arms': 'limb', 'arm': 'limb', 'hands': 'limb',
-            'belt': 'belt', 'legs': 'legs', 'knees': 'legs', 'feet': 'legs', 'back': 'pack'}
+            'cape': 'pack', 'shoulders': 'pair', 'arms': 'pair', 'arm': 'band', 'hands': 'pair',
+            'belt': 'belt', 'legs': 'legs', 'knees': 'pair', 'feet': 'pair', 'back': 'pack',
+            'hand': 'staff'}
+LIFT = 0.16        # dark items: lift the icon's exposure until its mean brightness reaches this (sRGB 0..1)
 
-# guns and attachments have no item spec slot; sizes agreed with the inventory thread
+# guns: size from the spec's "inv" block, else by class; attachments: forge/gun_inv.py (the guns thread's
+# pure-data table, agreed with the inventory thread), which also gives each its mount socket and fits
 GUN_INV = {'pistol': (2, 1, 'sidearm'), 'smg': (3, 2, 'gun'), 'shotgun': (4, 2, 'gun'),
-           'assault_rifle': (4, 2, 'gun'), 'lmg': (5, 2, 'gun'), 'sniper': (5, 2, 'gun')}
-ATTACH_INV = {'red_dot': (1, 1), 'holo': (1, 1), 'compensator': (1, 1), 'muzzle_brake': (1, 1),
-              'foregrip': (1, 1), 'angled_grip': (1, 1), 'torch': (1, 1), 'laser': (1, 1),
-              'scope_4x': (2, 1), 'suppressor': (2, 1), 'suppressor_pistol': (2, 1), 'bipod': (2, 1),
-              'scope_8x': (3, 1), 'ext_mag_rifle': (1, 2), 'ext_mag_pistol': (1, 2), 'drum_rifle': (2, 2)}
+           'assault_rifle': (4, 2, 'gun'), 'lmg': (5, 2, 'gun'), 'dmr': (5, 2, 'gun'), 'sniper': (5, 2, 'gun')}
+if FORGE not in sys.path:
+    sys.path.insert(0, FORGE)
+from forge.gun_inv import ATTACHMENT_INV  # noqa: E402  (pure data, no bpy)
 
 
 def _rel(p):
@@ -81,7 +89,17 @@ def catalogue():
         out[s['id']] = dict(w=inv['w'], h=inv['h'], slot=inv.get('slot', s.get('slot')), stack=inv.get('stack', 1),
                             cat=inv.get('angle', CATEGORY.get(s.get('slot'), 'armour')),
                             glb=os.path.join(MODELS, 'items', s['id'] + '.glb'), skins=list(s.get('variants', {})),
-                            folder='items')
+                            folder='items', ingame=inv.get('ingame', True))
+    for f in sorted(os.listdir(os.path.join(spec_dir, 'loot'))) if os.path.isdir(os.path.join(spec_dir, 'loot')) else []:
+        if not f.endswith('.json'):
+            continue
+        s = json.load(open(os.path.join(spec_dir, 'loot', f)))
+        inv = s.get('inv')
+        if not inv:                    # loot gets an icon once its spec has an inv block
+            continue
+        out[s['id']] = dict(w=inv['w'], h=inv['h'], slot=inv.get('slot', 'loot'), stack=inv.get('stack', 1),
+                            cat=inv.get('angle', 'loot'), glb=os.path.join(MODELS, 'loot', s['id'] + '.glb'),
+                            skins=[], folder='loot', ingame=inv.get('ingame', True))
     for f in sorted(os.listdir(os.path.join(spec_dir, 'guns'))):
         if not f.endswith('.json'):
             continue
@@ -89,11 +107,12 @@ def catalogue():
         inv = s.get('inv') or {}
         w, h, slot = GUN_INV.get(s.get('class'), (4, 2, 'gun'))
         out[s['id']] = dict(w=inv.get('w', w), h=inv.get('h', h), slot=inv.get('slot', slot), stack=1, cat='gun',
-                            glb=os.path.join(MODELS, 'guns', s['id'] + '.glb'), skins=[], folder='guns')
-    for name, (w, h) in ATTACH_INV.items():
+                            glb=os.path.join(MODELS, 'guns', s['id'] + '.glb'), skins=[], folder='guns',
+                            extra={'class': s.get('class')})
+    for name, a in ATTACHMENT_INV.items():
         p = os.path.join(MODELS, 'guns', 'attachments', name + '.glb')
-        if os.path.exists(p):
-            out[name] = dict(w=w, h=h, slot='attachment', stack=1, cat='gun', glb=p, skins=[], folder='guns/attachments')
+        out[name] = dict(w=a['w'], h=a['h'], slot=a['slot'], stack=a['stack'], cat='gun', glb=p, skins=[],
+                         folder='guns/attachments', extra={'mount': a['mount'], 'fits': list(a['fits'])})
     return out
 
 
@@ -101,7 +120,12 @@ def write_manifest(cat=None):
     """items.json from the catalogue and the files on disk (only paths that exist are listed)."""
     cat = cat or catalogue()
     man = {}
+    if os.path.exists(MANIFEST):              # keep entries another tool wrote that the Forge doesn't make
+        old = json.load(open(MANIFEST))
+        man.update({k: v for k, v in old.items() if k not in cat})
     for iid, c in cat.items():
+        if not c.get('ingame', True):          # sized and iconed, but not a bag item yet (e.g. melee before melee)
+            continue
         base = c['glb'][:-4]
         fem = base + '@base_female.glb'
         lods = [_rel(base + f'_lod{i}.glb') for i in (1, 2) if os.path.exists(base + f'_lod{i}.glb')]
@@ -109,7 +133,7 @@ def write_manifest(cat=None):
         e = {'w': c['w'], 'h': c['h'], 'slot': c['slot'], 'stack': c['stack'],
              'glb': _rel(c['glb']) if os.path.exists(c['glb']) else None,
              'glb_female': _rel(fem) if os.path.exists(fem) else None,
-             'lods': lods, 'icon': _rel(icon) if os.path.exists(icon) else None}
+             'lods': lods, 'icon': _rel(icon) if os.path.exists(icon) else None, **c.get('extra', {})}
         skins = {}
         for v in c['skins']:
             g = base + '_' + v + '.glb'
@@ -177,6 +201,25 @@ def _keep_half(objs):
         bm.to_mesh(o.data); bm.free()
 
 
+def _pull_together(objs, gap=0.02):
+    """Paired pieces (gloves, boots, pauldrons) sit a body apart: slide each side toward the middle
+    until they stand side by side `gap` apart, so the pair fills the icon. One-sided pieces stay."""
+    import bmesh
+    from mathutils import Vector
+    xs = [(o.matrix_world @ v.co).x for o in objs for v in o.data.vertices]
+    if not xs or min(xs) >= 0 or max(xs) <= 0:
+        return
+    inner_r = max(x for x in xs if x < 0)            # the right side's inner edge (figure's right is -X)
+    inner_l = min(x for x in xs if x > 0)
+    for o in objs:
+        Mi = o.matrix_world.inverted()
+        M = o.matrix_world
+        for v in o.data.vertices:
+            w = M @ v.co
+            w.x += (-inner_r - gap / 2) if w.x < 0 else (-inner_l + gap / 2)
+            v.co = Mi @ w
+
+
 def _light(sc, name, d, color, energy, size=2.0):
     import bpy
     from mathutils import Vector
@@ -190,6 +233,17 @@ def _light(sc, name, d, color, energy, size=2.0):
     return o
 
 
+def _mean_lum(img):
+    """Mean brightness of the opaque pixels (display values, 0..1), or None for an empty render."""
+    import numpy as np
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
+    a = px[:, 3]
+    if a.sum() < 1:
+        return None
+    lum = px[:, :3] @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    return float((lum * a).sum() / a.sum())
+
+
 def render(glb, out, w, h, cat='armour'):
     """Render one GLB (plain or compressed) into a w x h-cell icon at `out` (.webp or .png)."""
     import bpy
@@ -201,7 +255,9 @@ def render(glb, out, w, h, cat='armour'):
         meshes = [o for o in sc.objects if o.type == 'MESH' and o.visible_get()]   # not the importer's bone shapes
         if not meshes:
             raise RuntimeError('no mesh in ' + glb)
-        if half:
+        if half == 'pair':
+            _pull_together(meshes)
+        elif half:
             _keep_half(meshes)
         # view direction: from the front (-Y) turned by yaw round Z, tipped down by pitch
         a, p = math.radians(yaw), math.radians(pitch)
@@ -228,7 +284,7 @@ def render(glb, out, w, h, cat='armour'):
         sc.camera = cam
         # warm key upper left front, cold rim from behind right, weak fill from the camera
         _light(sc, 'key', back * 0.7 - right * 0.6 + up * 0.8, (1.0, 0.82, 0.62), 6.0)
-        _light(sc, 'rim', -back * 0.9 + right * 0.5 + up * 0.4, (0.62, 0.72, 1.0), 6.0)
+        _light(sc, 'rim', -back * 0.9 + right * 0.5 + up * 0.4, (0.62, 0.72, 1.0), 9.0)
         _light(sc, 'fill', back + right * 0.2 - up * 0.1, (0.55, 0.5, 0.48), 1.6, size=20)
         sc.render.resolution_x, sc.render.resolution_y = w * CELL * SUPER, h * CELL * SUPER
         sc.render.resolution_percentage = 100
@@ -236,6 +292,12 @@ def render(glb, out, w, h, cat='armour'):
         sc.render.filepath = raw
         bpy.ops.render.render(write_still=True)
         img = bpy.data.images.load(raw)
+        lum = _mean_lum(img)
+        if lum is not None and lum < LIFT:            # black cloth, dark iron: lift the icon, not the model
+            sc.view_settings.exposure = min(2.0, math.log2(LIFT / max(lum, 0.01)) * 1.4)
+            bpy.data.images.remove(img)
+            bpy.ops.render.render(write_still=True)
+            img = bpy.data.images.load(raw)
         img.scale(w * CELL, h * CELL)
         os.makedirs(os.path.dirname(out), exist_ok=True)
         img.filepath_raw = out

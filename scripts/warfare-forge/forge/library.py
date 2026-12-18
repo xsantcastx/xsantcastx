@@ -19,6 +19,11 @@ import glob
 import json
 import os
 
+try:
+    from .gun_inv import ATTACHMENT_INV
+except ImportError:          # run as a plain script from forge/
+    from gun_inv import ATTACHMENT_INV
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # scripts/warfare-forge
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 SPECS = os.path.join(HERE, 'specs')
@@ -27,7 +32,7 @@ REGISTRY = os.path.join(HERE, 'library', 'registry.json')
 THUMBS = os.path.join(HERE, 'catalogue')
 
 FOLDER_KIND = {'env': 'env', 'items': 'item', 'characters': 'character', 'guns': 'gun', 'players': 'base',
-               'loadouts': 'loadout', 'districts': 'district', 'loot': 'loot'}
+               'loadouts': 'loadout', 'districts': 'district', 'loot': 'loot', 'prefabs': 'prefab'}
 OPS = ('remove', 'keep', 'params', 'materials', 'scale', 'seed', 'texture')
 
 
@@ -150,6 +155,12 @@ def _entry(spec, kind, spec_path, parent=None, ops=None):
     if kind == 'loadout':
         e['children'] = list(spec.get('items', []))       # item ids, re-bound by bone name onto the base
         e['base'] = spec.get('base', 'base')
+    if kind == 'prefab':   # an ASCII house plan; house.py writes its layout of library assets
+        lay = os.path.join(HERE, 'library', 'prefabs', spec['id'] + '.json')
+        e['layout'] = os.path.relpath(lay, ROOT)
+        e['built'] = os.path.exists(lay)
+        if e['built']:
+            e['children'] = json.load(open(lay)).get('assets', [])
     if kind in ('env', 'loot'):
         r = resolve(spec)
         parts = json.load(open(PARTS)) if os.path.exists(PARTS) else {}
@@ -181,8 +192,11 @@ def index():
     att_dir = os.path.join(MODELS, 'guns', 'attachments')
     for p in sorted(glob.glob(os.path.join(att_dir, '*.glb'))):
         a = os.path.splitext(os.path.basename(p))[0]
-        out.append({'id': a, 'kind': 'attachment', 'category': 'guns/attachments', 'tags': ['attachment'],
-                    'about': 'gun attachment (forge/guns.py ATTACHMENTS)', 'spec': 'scripts/warfare-forge/forge/guns.py',
+        iv = ATTACHMENT_INV.get(a, {})
+        out.append({'id': a, 'kind': 'attachment', 'category': 'guns/attachments', 'tags': ['attachment', iv.get('mount', '')],
+                    'about': f"{iv.get('name', 'gun attachment')}: {iv.get('w')}x{iv.get('h')} cells, mount {iv.get('mount')}, "
+                             f"fits {', '.join(iv.get('fits', ()))} (forge/gun_inv.py)", 'inv': iv,
+                    'spec': 'scripts/warfare-forge/forge/guns.py',
                     'glb': f'src/assets/warfare/models/guns/attachments/{a}.glb', 'built': True,
                     'kb': os.path.getsize(p) // 1024, 'thumb': None, 'from': None, 'ops': []})
     return sorted(out, key=lambda e: (e['kind'], e['category'], e['id']))

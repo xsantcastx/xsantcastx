@@ -1,0 +1,37 @@
+{
+  "kind": "env",
+  "id": "floor_tile",
+  "piece": "floor",
+  "tags": [
+    "interior",
+    "floor",
+    "tile",
+    "kitchen"
+  ],
+  "materials": {
+    "floor": {
+      "kind": "tiles",
+      "color": "#4e4b42",
+      "color2": "#2a2924",
+      "dirt": 0.6,
+      "soot": 0.1
+    },
+    "rubble": {
+      "kind": "plaster",
+      "color": "plaster_grey"
+    }
+  },
+  "params": {
+    "debris": 2
+  },
+  "seed": 12,
+  "about": "Kitchen floor: grimy two-tone tiles.",
+  "category": "interior/floors",
+  "texture": 512,
+  "tris": 300,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}
