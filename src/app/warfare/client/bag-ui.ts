@@ -28,6 +28,8 @@ export interface BagPile { pile: number; of?: string; items: BagCell[] }
 export interface BagView {
   cols: number; rows: number; items: BagCell[]; equip: Partial<Record<EquipSlot, BagCell>>;
   ground: BagPile[]; scrap: number; armour: number; armourMax: number; using: string | null; alive: boolean;
+  /** Which hand slot is drawn: 0 = Gun I, 1 = the sidearm. */
+  hand?: 0 | 1;
 }
 
 export interface BagHost {
@@ -209,7 +211,7 @@ export class BagPanel {
     for (const [slot, x] of [['gun1', 0], ['gun2', 8]] as const) {
       const tabs = el('div', 'wf-b-tabs', this.doll);
       tabs.style.left = `calc(var(--cell) * ${x})`;
-      el('span', `wf-b-tab${slot === 'gun1' ? ' on' : ''}`, tabs, 'I');
+      el('span', `wf-b-tab${slot === 'gun1' ? ' on' : ''}${slot === 'gun1' && (v.hand ?? 0) === 0 ? ' wf-b-inhand' : ''}`, tabs, 'I');
       el('span', `wf-b-tab${slot === 'gun2' ? ' on' : ''}`, tabs, 'II');
     }
 

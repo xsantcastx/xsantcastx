@@ -648,7 +648,7 @@ export class WarfareGame {
       pile: p.id, of: p.of ? (w.soldiers.get(p.of)?.name ?? p.of) : undefined,
       items: p.items.map(i => { const [cw, ch] = size(i); return { uid: i.uid, id: i.id, qty: i.qty, x: 0, y: 0, w: cw, h: ch, rot: false, ...extra(i) }; }),
     }));
-    return { cols: BAG_COLS, rows: bagRows(me.inv), items, equip, ground, scrap: me.scrap ?? 0, armour: me.armour, armourMax: me.maxArmour, using: me.using?.id ?? null, alive: me.alive };
+    return { cols: BAG_COLS, rows: bagRows(me.inv), items, equip, ground, scrap: me.scrap ?? 0, armour: me.armour, armourMax: me.maxArmour, using: me.using?.id ?? null, alive: me.alive, hand: me.active };
   }
 
   /** A Bag screen action: the sim decides (offline here; through the front server when online). */
