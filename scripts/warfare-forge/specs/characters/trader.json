@@ -129,6 +129,30 @@
    "color": "#141312",
    "wear": 0.2,
    "dirt": 0.8
+  },
+  "metal": {
+   "kind": "gunmetal",
+   "color": "#4a4038",
+   "wear": 0.8,
+   "dirt": 0.9
+  },
+  "glass": {
+   "kind": "polymer",
+   "color": "#3d4a32",
+   "wear": 0.3,
+   "dirt": 0.5
+  },
+  "cloth": {
+   "kind": "fabric",
+   "color": "#5a3a2a",
+   "wear": 0.7,
+   "dirt": 0.9
+  },
+  "rope": {
+   "kind": "fabric",
+   "color": "#6a5a3c",
+   "wear": 0.5,
+   "dirt": 0.8
   }
  },
  "outfit": {
@@ -197,6 +221,10 @@
    "type": "backpack",
    "mat": "pack",
    "size": 1.0
+  },
+  {
+   "type": "wares",
+   "seed": 4
   }
  ]
 }

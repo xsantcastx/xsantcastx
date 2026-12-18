@@ -140,6 +140,29 @@
    "wear": 0.7,
    "dirt": 1.0,
    "blood": 1.0
+  },
+  "glass": {
+   "kind": "polymer",
+   "color": "#9aa6a0",
+   "wear": 0.2,
+   "dirt": 0.3
+  },
+  "metal": {
+   "kind": "gunmetal",
+   "color": "gunmetal"
+  },
+  "bag": {
+   "kind": "fabric",
+   "color": "#4a4632",
+   "wear": 0.7,
+   "dirt": 1.0,
+   "blood": 0.4
+  },
+  "mark": {
+   "kind": "fabric",
+   "color": "#8a1c16",
+   "wear": 0.4,
+   "dirt": 0.6
   }
  },
  "outfit": {
@@ -207,6 +230,22 @@
    "mat": "cloak",
    "rag": 0.5,
    "seed": 8
+  },
+  {
+   "type": "satchel",
+   "side": "R",
+   "mat": "bag",
+   "strap": "strap",
+   "mark": "mark"
+  },
+  {
+   "type": "syringes",
+   "side": "L",
+   "count": 2
+  },
+  {
+   "type": "goggles",
+   "up": true
   }
  ]
 }
