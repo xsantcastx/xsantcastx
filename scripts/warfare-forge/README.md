@@ -39,7 +39,8 @@ Output goes to `src/assets/warfare/models/`:
   hand, head, jaw, claws, finger_len, asym, seed, plan "brute"), `materials`, `outfit` (body region ->
   material: head, neck, torso, hips, upper_arm, forearm, hand, thigh, shin, foot), `gear`.
 - **item**: `slot`, `materials`, `garment` (regions of the body surface pushed out as clothing),
-  `gear` (hard pieces from `forge/gear.py`), `variants` (skins: material overrides), `texture`, `tris`.
+  `gear` (hard pieces from `forge/gear.py`), `variants` (skins: material overrides), `texture`, `tris`,
+  and optionally `game` (see "Game budget" below).
 - **character**: everything of base + item in one mesh, plus `clips`: soldier, zombie, brute, ghoul.
 - **gun**: parametric parts; styles listed at the top of `forge/guns.py`.
 
@@ -62,6 +63,39 @@ sphere, torus, solidify). It is then usable as `{"type": "<name>", ...}` in any 
   `socket_muzzle`, `socket_under`, `socket_mag`, `socket_offhand`.
 - Budgets: player body 6.5k tris, items 0.2–3.5k, walker ≈5k, brute/ghoul ≤ 8k, guns ≤ 3.5k,
   attachments ≤ 600. GLBs: characters ≤ 450 KB, items ≤ 200 KB, guns ≤ 120 KB after compression.
+- **Hero armour budget** (one item that fills torso, arms, hands, legs, feet and back at once, like
+  the Gravewarden set): ≤ 14k tris, ≤ 600 KB, maps colour 768 / normal 512 / roughness 256. It
+  replaces six or seven ordinary slots (6 × 200 KB), so it still costs less than a full kit of
+  separate pieces. Gravewarden today: 13.6k tris, 561 KB (was 881 KB): mesh ≈ 245 KB, colour 209,
+  normal 70, roughness 24, specular 6. The next saving is the mesh (half the file): fewer split
+  vertices in `forge/armour.py`, not more texture cuts.
+
+## Game budget (`"game"` in an item spec)
+
+```json
+"game": {"color": 768, "normal": 512, "rough": 256, "tris": 9000}
+```
+
+- `color` / `normal` / `rough`: map sizes in pixels (default: `texture`, `texture`, `texture / 2`).
+  With a `game` block every map is baked at twice its size and filtered down, so detail finer than a
+  texel (mail rings, grain) averages out instead of aliasing into noise that costs bytes and shimmers.
+  768 colour looks the same as 1024 at the game camera and in close-ups; 512 colour loses the grime.
+- `tris` (optional): keep the full mesh as a high-poly source, decimate the game mesh to this and bake
+  every pass high to low, so the lost geometry survives in the normal map. Good for solid, bulky
+  shapes. Do not use it on plate armour: collapse decimation shreds thin lames, fins and cape edges
+  (tried on the Gravewarden at 6.5k: holes and faceting), and no normal map brings a silhouette back.
+
+## Textures and specular
+
+Compression (`forge.py`) turns every texture into lossy WebP (`EXT_texture_webp`, quality 80;
+three.js reads it natively), then meshopt-compresses the geometry. A GLB built with `--no-compress`
+keeps lossless PNGs and is only for inspection.
+
+glTF's default reflectance is 4%, which puts a white veil over black cloth and dark leather. The baker
+reads each material's own `Specular IOR Level` (`mats.SPEC`: fabric 0.1, leather 0.3, bone 0.35 ...),
+bakes it into a small `_spec` map, and export writes `KHR_materials_specular` pointing at it
+(`specularTexture`, alpha = specularFactor). three.js then loads the item as a
+`MeshPhysicalMaterial` with `specularIntensityMap`; nothing to do in game code.
 
 ## Equipping in Three.js
 

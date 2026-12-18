@@ -1,4 +1,4 @@
-{"id": "armour_gravewarden", "kind": "item", "slot": "armour", "texture": 1024, "tris": 14000,
+{"id": "armour_gravewarden", "kind": "item", "slot": "armour", "texture": 1024, "tris": 14000, "game": {"color": 768, "normal": 512, "rough": 256},
  "note": "Gravewarden: a necromancer's war-gear. Blackened iron lames, bone trim, one tall blade-finned pauldron on the right over a small layered one on the left, a laminar cuirass of narrow lames with a riveted keel strap, segmented arms and elbow fans, ridged greaves with fanned knee cops, vertebrae down the back, a deep cowl, a scale coat skirt edged in iron, an oxblood-lined cape, a wide war belt hung with chains and talismans. Original design.",
  "materials": {
    "iron":    {"kind": "iron", "color": "#5c5f66", "wear": 0.7, "dirt": 0.15},
