@@ -20,25 +20,33 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 OUT = os.path.join(ROOT, 'src', 'assets', 'warfare', 'models')
 
 
+WEBP_QUALITY = 80      # lossy colour/normal/roughness; alpha (specular) stays lossless
+
+
 def compress(path):
+    """Textures to WebP, then meshopt geometry. Both via gltf-transform (WebP through sharp)."""
     tmp = path + '.tmp.glb'
-    r = subprocess.run(['npx', '-y', '@gltf-transform/cli@4', 'meshopt', path, tmp], capture_output=True, text=True)
-    if r.returncode == 0 and os.path.exists(tmp):
+    for step in (['webp', '--quality', str(WEBP_QUALITY)], ['meshopt']):
+        r = subprocess.run(['npx', '-y', '@gltf-transform/cli@4', step[0], path, tmp, *step[1:]],
+                           capture_output=True, text=True)
+        if r.returncode != 0 or not os.path.exists(tmp):
+            print(f'  ({step[0]} skipped:', (r.stderr or r.stdout).strip().splitlines()[-1:], ')')
+            return False
         os.replace(tmp, path)
-        return True
-    print('  (meshopt compression skipped:', (r.stderr or r.stdout).strip().splitlines()[-1:] , ')')
-    return False
+    return True
 
 
 def main(argv):
     do_compress = '--no-compress' not in argv
     attachments = '--attachments' in argv
     specs = [a for a in argv if a.endswith('.json')]
-    from forge import character, guns, util, modular
+    from forge import character, guns, util, modular, bake
     built = []
     base_spec = modular.load('base', 'players')
     for p in specs:
         spec = json.load(open(p))
+        if spec.get('game'):               # game budget: lighter mesh (full one baked into normals), map sizes
+            bake.GAME[spec['id']] = spec['game']
         kind = spec.get('kind') or ('gun' if 'receiver' in spec else 'character')
         if kind == 'base':
             built.append(modular.build_base(spec, OUT)); print(f'{spec["id"]}: base body')

@@ -1,8 +1,18 @@
-"""glTF binary export with the options the game expects."""
+"""glTF binary export with the options the game expects.
+
+Textures leave Blender as PNG; forge.py's compress step turns them into lossy WebP
+(EXT_texture_webp, which three.js GLTFLoader reads natively). A material bake.py marked
+`forge_specular` (the name of its baked specular image) gets that image embedded and
+KHR_materials_specular pointing at it, so three.js uses each surface's own reflectance (matte cloth
+~0.4%) instead of the 4% default that veils dark cloth and leather in white."""
+import json
+import struct
+import zlib
 import bpy
 
 
 def glb(path, objects, animations=True, jpeg=True):
+    """jpeg is kept for old callers; every texture is now PNG here and WebP after compression."""
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
     for o in objects:
@@ -11,9 +21,70 @@ def glb(path, objects, animations=True, jpeg=True):
     bpy.ops.export_scene.gltf(
         filepath=path, export_format='GLB', use_selection=True,
         export_apply=False, export_yup=True,
-        export_image_format='JPEG' if jpeg else 'AUTO', export_jpeg_quality=86,
+        export_image_format='AUTO',
         export_animations=animations, export_animation_mode='ACTIONS',
         export_force_sampling=False, export_optimize_animation_size=True,
         export_def_bones=False, export_skins=True, export_morph=False,
         export_tangents=False, export_extras=True,
     )
+    add_specular(path)
+
+
+def _png_alpha(img):
+    """A Blender image's alpha as a grey+alpha PNG (white, alpha = value), top row first."""
+    import numpy as np
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    a = (np.clip(px.reshape(h, w, 4)[::-1, :, 3], 0, 1) * 255 + 0.5).astype(np.uint8)
+    la = np.empty((h, w, 2), dtype=np.uint8); la[..., 0] = 255; la[..., 1] = a
+    rows = b''.join(b'\x00' + la[y].tobytes() for y in range(h))
+
+    def chunk(t, d):
+        return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 4, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(rows, 9)) + chunk(b'IEND', b''))
+
+
+def add_specular(path):
+    """Rewrite the GLB: for materials flagged forge_specular, embed the baked specular image and add
+    KHR_materials_specular (specularTexture reads its alpha)."""
+    raw = open(path, 'rb').read()
+    jlen = struct.unpack_from('<I', raw, 12)[0]
+    doc = json.loads(raw[20:20 + jlen])
+    blen = struct.unpack_from('<I', raw, 20 + jlen)[0] if len(raw) > 20 + jlen else 0
+    binc = bytearray(raw[28 + jlen:28 + jlen + blen])
+    hit = False
+    for m in doc.get('materials', []):
+        ex = m.get('extras') or {}
+        iname = ex.pop('forge_specular', None)
+        if not ex:
+            m.pop('extras', None)
+        img = bpy.data.images.get(iname) if isinstance(iname, str) else None
+        tex = m.get('pbrMetallicRoughness', {}).get('baseColorTexture')
+        if img is None or tex is None:
+            continue
+        data = _png_alpha(img)
+        binc += b'\x00' * (-len(binc) % 4)
+        doc.setdefault('bufferViews', []).append({'buffer': 0, 'byteOffset': len(binc), 'byteLength': len(data)})
+        binc += data
+        doc.setdefault('images', []).append({'name': iname, 'mimeType': 'image/png', 'bufferView': len(doc['bufferViews']) - 1})
+        t = {'source': len(doc['images']) - 1}
+        if 'sampler' in doc['textures'][tex['index']]:
+            t['sampler'] = doc['textures'][tex['index']]['sampler']
+        doc['textures'].append(t)
+        m.setdefault('extensions', {})['KHR_materials_specular'] = {
+            'specularFactor': 1.0, 'specularTexture': {'index': len(doc['textures']) - 1}}
+        hit = True
+    if not hit:
+        return
+    binc += b'\x00' * (-len(binc) % 4)
+    doc['buffers'][0]['byteLength'] = len(binc)
+    used = doc.setdefault('extensionsUsed', [])
+    if 'KHR_materials_specular' not in used:
+        used.append('KHR_materials_specular')
+    js = json.dumps(doc, separators=(',', ':')).encode()
+    js += b' ' * (-len(js) % 4)
+    out = (struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(binc))
+           + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(binc), 0x004E4942) + bytes(binc))
+    open(path, 'wb').write(out)
