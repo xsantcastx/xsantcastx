@@ -220,7 +220,11 @@ function paintCage(px: number, wear: number, seed: number): HTMLCanvasElement {
 function paintLiquid(g: CanvasRenderingContext2D, fill: number, liquid: readonly string[], textured: boolean, t: number): void {
   g.save();
   g.beginPath(); g.arc(C, C, R, 0, Math.PI * 2); g.clip();
-  g.fillStyle = '#030202';
+  // Empty glass is smoked, not a black hole: with no armour the orb still reads as a glass orb
+  // (the D2R orbs are never a flat black disc), lit faintly from above.
+  const glass = g.createRadialGradient(C - R * 0.2, C - R * 0.35, R * 0.1, C, C, R);
+  glass.addColorStop(0, '#2a2622'); glass.addColorStop(0.6, '#110f0d'); glass.addColorStop(1, '#030202');
+  g.fillStyle = glass;
   g.fillRect(C - R, C - R, 2 * R, 2 * R);
   if (fill > 0.005) {
     const lv = C + R - 2 * R * fill;
