@@ -38,12 +38,14 @@ def macros(b):
     """Forge body knobs -> MPFB macro details (all 0..1)."""
     f = b.get('sex', 0.0)
     bulk = b.get('bulk', 1.0)
+    vet = b.get('veteran', 1.0)
     clamp = lambda x: max(0.0, min(1.0, x))
     d = {
         'gender': 1.0 - f,
-        'age': clamp(0.5 + 0.35 * b.get('age', 0.0)),             # 0.5 = 25 years
-        'muscle': clamp((0.8 - 0.2 * f) + 0.8 * (bulk - 1.0) - 0.35 * b.get('gaunt', 0.0)),
-        'weight': clamp(0.5 + 0.6 * (bulk - 1.0) - 0.4 * b.get('gaunt', 0.0)),
+        # 0.5 = 25 years, 1.0 = 90; a veteran (owner, 2026-12-18: "heroes of war, mean machines") is ~38
+        'age': clamp(0.5 + 0.12 * vet + 0.35 * b.get('age', 0.0)),
+        'muscle': clamp((0.8 - 0.2 * f) + 0.18 * vet + 0.8 * (bulk - 1.0) - 0.35 * b.get('gaunt', 0.0)),
+        'weight': clamp(0.5 + 0.08 * vet + 0.6 * (bulk - 1.0) - 0.4 * b.get('gaunt', 0.0)),
         'proportions': 1.0,                                         # idealised, not average
         'height': 0.5, 'cupsize': 0.5, 'firmness': 0.6,
         'race': {'asian': 0.2, 'caucasian': 0.6, 'african': 0.2},
@@ -109,6 +111,14 @@ def targets(b):
         for n in ('brown-1', 'cheek-1', 'cheek-2', 'ear-1', 'ear-3', 'eye-1', 'eye-3', 'jaw-1', 'jaw-2', 'mouth-1',
                   'nose-1', 'nose-3', 'temple-1', 'top-1'):
             t.append(('asym/asym-%s-%s' % (n, r.choice('lr')), min(1.0, r.uniform(0.3, 1.0) * b['asym'])))
+    vet = b.get('veteran', 1.0) * (1 - 0.4 * b.get('sex', 0.0))   # hard faces and thick necks, a bit less on women
+    if vet:
+        t += [('neck/measure-neck-circ-incr', 0.6 * vet), ('torso/torso-vshape-incr', 0.4 * vet),
+              ('chin/chin-width-incr', 0.4 * vet), ('chin/chin-prominent-incr', 0.3 * vet),
+              ('eyebrows/eyebrows-trans-forward', 0.45 * vet), ('forehead/forehead-nubian-incr', 0.25 * vet),
+              ('asym/asym-nose-1-l', 0.5 * vet)]                                       # an old broken nose
+        t += [('cheek/%s-cheek-bones-incr' % sd, 0.4 * vet) for sd in 'lr']
+        t += [('cheek/%s-cheek-volume-decr' % sd, 0.3 * vet) for sd in 'lr']
     for path, w in (b.get('mh_targets') or {}).items():   # raw targets, e.g. {"head/head-fat-decr": 0.5}
         t.append((path, w))
     return t

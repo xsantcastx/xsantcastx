@@ -59,6 +59,8 @@ DEFAULT_BODY = {
     # "source": "makehuman" builds them on the shared topology)
     'source': None,
     'mh_proxy': None,     # game-budget topology (makehuman/proxymeshes, default male1591); '' = full mesh
+    'veteran': 1.0,       # makehuman bodies: 1 = the owner's grim, muscled war veteran (older, harder face,
+                          # thick neck, broken nose); 0 = a plain young adult
     'mh': None,           # raw MPFB macro overrides for makehuman bodies (forge/makehuman.py)
 }
 
