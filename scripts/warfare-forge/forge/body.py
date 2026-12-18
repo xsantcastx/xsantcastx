@@ -267,7 +267,11 @@ def sculpt_human(b, J, meta):
     hc = J['head'] + Vector((0, 0, 0.1 * hs))
     m.capsule(J['neck'] + Vector((0, 0.01, 0)), J['head'] + Vector((0, 0.015, 0.02)), 0.052 * k * b['neck'])
     for s in (1, -1):  # the two cords from behind the ears to the notch between the collarbones
-        m.capsule(hc + Vector((s * 0.05 * hs, 0.01, -0.06 * hs)), ch + Vector((s * 0.015, -0.085 * k, 0.15 * k)), 0.012 * k)
+        m.capsule(hc + Vector((s * 0.05 * hs, 0.01, -0.06 * hs)), ch + Vector((s * 0.015, -0.085 * k, 0.15 * k)),
+                  0.012 * k * (1 + 0.3 * b.get('face_gaunt', 0.0)), stiff=2.0 + 0.8 * b.get('face_gaunt', 0.0))
+    if not b['rot'] and b.get('face_gaunt', 0.0) > 0.3:   # gaunt necks: hollows beside the cords and over the collarbones
+        for s in (1, -1):
+            m.ellipsoid(ch + Vector((s * 0.05 * k, -0.06 * k, 0.17 * k)), 0.022 * k, 0.02 * k, 0.03 * k, stiff=1.0, neg=True)
     if not b['rot']:
         return _limbs(b, J, meta, k, ab, lb)   # the living head is sculpted on its own (forge/face.py)
     rot, jo, ng, ll = b['rot'], b['jaw_open'], b['nose_gone'], b['lipless']

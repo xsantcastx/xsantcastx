@@ -223,9 +223,46 @@ def g_hair(ctx, p):
     if style == 'none':
         return []
     m = _hair_mat(ctx, p.get('mat', 'hair'))
+    beard = _beard(ctx, p, m) if ctx.b.get('beard', 'stubble') == 'full' else []
     if style == 'slick':
-        return [(_scalp(ctx, m, 0.003, recede=p.get('recede', 0.12)), 'head')] + _hair_slick(ctx, p, m)
-    return [(_scalp(ctx, m, 0.0045 if style == 'buzz' else 0.009), 'head')]
+        # the scalp under slicked locks is skin (it shows in the gaps between them)
+        return [(_scalp(ctx, ctx.mat('skin'), 0.0012, recede=p.get('recede', 0.12)), 'head')] + _hair_slick(ctx, p, m) + beard
+    return [(_scalp(ctx, m, 0.0045 if style == 'buzz' else 0.009), 'head')] + beard
+
+
+def _beard(ctx, p, m):
+    """A full beard (body knob beard = full; 'stubble' and 'none' are painted by the skin shader): stringy
+    locks rooted over the jaw, chin, cheeks and upper lip, falling down and a little forward, longest at
+    the chin. The mouth stays clear."""
+    import random
+    rr = random.Random(p.get('seed', 5) + 17)
+    hs = ctx.hs
+    out = []
+    blen = ctx.b.get('beard_len', 0.1)
+    sid = 500
+    for i in range(p.get('beard_strands', 70)):
+        az = rr.uniform(-95, 95)
+        top = -14 - 18 * (1 - abs(az) / 95)                 # cheek line: high at the sideburns, lower by the nose
+        el = rr.uniform(top - 50 + 10 * abs(az) / 95, top)
+        if abs(az) < 24 and -50 < el < -30:                  # keep the lips clear
+            continue
+        q0, n0 = _on_skull(ctx, _head_dir(az, el), 0.0015 * hs)
+        L = blen * (0.4 + 0.6 * (1 - abs(az) / 95)) * rr.uniform(0.7, 1.15) + 0.012
+        down = Vector((0, -0.25, -1)).normalized()
+        pts, nrm, prof = [], [], []
+        rows = 8
+        for k in range(rows + 1):
+            t = k / rows
+            d = n0.lerp(down, min(1.0, t * 2.5)).normalized()
+            q = q0 + n0 * 0.006 * hs * min(1.0, t * 3) + down * L * t * t + d * L * 0.3 * t
+            pts.append(q); nrm.append(n0)
+            ww = 0.007 * hs * (1 - 0.8 * t)
+            th = 0.002 * hs * (1 - 0.6 * t)
+            prof.append([(-ww / 2, 0), (0, th), (ww / 2, 0), (0, -th * 0.3)])
+        o = _sweep(pts, prof, m, 'beard', normals=nrm)
+        _strand_attr(o, rows + 1, 4, sid); sid += 1
+        out.append((o, 'head'))
+    return out
 
 
 def _hair_mat(ctx, key):
@@ -305,46 +342,73 @@ def _scalp(ctx, m, lift, recede=0.0):
 
 
 def _hair_slick(ctx, p, m):
-    """Combed-back hair, groomed in three layers like hair cards: a full under layer of broad locks, a
-    mid layer of narrower locks and a top layer of thin strands whose gaps read as comb lines, each
-    laid on the skull from the hairline over the crown to the nape (strands part a little around the
-    crown, lift at the front, tips flick out at the nape). Each strand carries a `strand` attribute
-    the hair shader turns into fibre lines."""
+    """Slicked-back hair as stringy locks: oiled locks combed from the hairline over the crown to the
+    nape, each a thick, narrow ribbon that tapers to a point, laid with gaps so the scalp shows
+    between them; a top layer of thinner strands crossing the gaps; a few loose strands that lift off
+    the skull; longer at the nape, where the tips curl out. Each strand carries a `strand` attribute
+    (across, along, tone) the hair shader turns into fibre lines, dark roots and silver tips."""
     import random
     rr = random.Random(p.get('seed', 5))
     hs = ctx.hs
     out = []
-    rows = p.get('rows', 12)
-    layers = ((0, p.get('under', 26), 0.026, 0.0035, 0.06), (1, p.get('clumps', 40), 0.013, 0.0055, 0.18),
-              (2, p.get('strands', 46), 0.0065, 0.007, 0.35))
+    rows = p.get('rows', 14)
+    # (layer, count, width, lift, jitter, thickness)
+    layers = ((0, p.get('locks', 26), 0.0085, 0.002, 0.3, 0.0036), (1, p.get('strands', 24), 0.0042, 0.0045, 0.7, 0.0024),
+              (2, p.get('loose', 7), 0.0028, 0.0, 1.0, 0.0012))
+    hang = ctx.b.get('hair_len', p.get('length', 0.0))          # metres the hair falls below the nape
     sid = 0
-    for layer, n, w0, lift0, jit in layers:
+    for layer, n, w0, lift0, jit, th_k in layers:
         for i in range(n):
-            a = -1 + 2 * (i + 0.5) / n + rr.uniform(-1, 1) * jit / n * 4
+            a = -1 + 2 * (i + 0.5) / n + rr.uniform(-1, 1) * jit / n * 2
             a = max(-1.05, min(1.05, a))
             az0 = a * 92
-            el0 = _hairline(az0) + rr.uniform(0, 3) + layer * rr.uniform(0, 2.5) + 12 * p.get('recede', 0.12) * max(0.0, 1 - abs(abs(az0) - 45) / 30)
-            az1 = 180 - a * (38 + 6 * rr.uniform(-1, 1))
-            el1 = -44 + 8 * abs(a) + rr.uniform(-4, 4) + 3 * layer
-            mid_az = a * 95 + rr.uniform(-3, 3) * layer
+            el0 = _hairline(az0) + rr.uniform(0, 2.5) + 12 * p.get('recede', 0.12) * max(0.0, 1 - abs(abs(az0) - 45) / 30)
+            az1 = 180 - a * (36 + 8 * rr.uniform(-1, 1))
+            el1 = (-58 if not hang else -30) + 8 * abs(a) + rr.uniform(-5, 5)   # long at the nape; long hair leaves the skull higher
+            mid_az = a * 95 + rr.uniform(-4, 4) * (1 + layer)
             mid_el = 82 - 62 * abs(a) ** 1.3
             d0, dm, d1 = _head_dir(az0, el0), _head_dir(mid_az, mid_el), _head_dir(az1, el1)
-            pts, nrm, prof = [], [], []
-            w = w0 * hs * rr.uniform(0.75, 1.25)
-            th0 = (0.0026 - 0.0005 * layer) * hs
+            pts, nrm = [], []
+            w = w0 * hs * rr.uniform(0.7, 1.3)
+            th0 = th_k * hs * rr.uniform(0.8, 1.2)
+            wav = rr.uniform(0, 6.28)
             for k in range(rows + 1):
                 t = k / rows
                 d = d0.slerp(dm, t / 0.45) if t < 0.45 else dm.slerp(d1, (t - 0.45) / 0.55)
-                lift = (lift0 * min(1.0, t / 0.15) + 0.0045 * math.exp(-((t - 0.25) / 0.15) ** 2) * (1 - 0.6 * abs(a))) * hs
+                lift = (lift0 * min(1.0, t / 0.12) + 0.004 * math.exp(-((t - 0.22) / 0.14) ** 2) * (1 - 0.6 * abs(a))) * hs
+                if layer == 2:                                                 # loose strands spring off the crown
+                    lift += 0.012 * hs * math.sin(math.pi * min(1.0, t * 1.1)) * rr.uniform(0.6, 1.0)
                 q, nn = _on_skull(ctx, d, lift)
-                if t > 0.85:                     # tips leave the skull a little at the nape
-                    q = q + nn * (0.01 + 0.004 * layer) * hs * ((t - 0.85) / 0.15) ** 2
+                side = nn.cross(dm.cross(d1)).normalized() if t > 0 else Vector((1, 0, 0))
+                q = q + side * math.sin(wav + t * 7) * 0.0012 * hs * (0.5 + layer)   # a slight wave so locks wander
+                if t > 0.82 and not hang:                                      # short hair: tips leave the skull at the nape
+                    q = q + nn * (0.014 + 0.006 * layer) * hs * ((t - 0.82) / 0.18) ** 2
                 pts.append(q); nrm.append(nn)
-                ww = w * (0.15 + 0.85 * math.sin(math.pi * min(1.0, 0.06 + t * 0.94)))
-                th = th0 * min(1.0, 0.1 + t / 0.2) * (0.4 + 0.6 * math.sin(math.pi * min(1.0, 0.3 + t * 0.75)))
-                prof.append([(-ww / 2, 0), (-ww / 6, th), (ww / 6, th), (ww / 2, 0), (0, -th * 0.3)])
+            if hang:
+                # long hair falls from the nape and behind the ears onto the collar: down under gravity,
+                # swinging out from the neck so it clears the collar, the locks parting into strings
+                q0, n0 = pts[-1], nrm[-1]
+                out_d = Vector((q0.x - ctx.head_c.x, q0.y - ctx.head_c.y, 0))
+                out_d = out_d.normalized() if out_d.length > 1e-4 else Vector((0, 1, 0))
+                r0 = Vector((q0.x - ctx.head_c.x, q0.y - ctx.head_c.y, 0)).length
+                L = hang * rr.uniform(0.75, 1.1) * (1.0 if layer < 2 else 0.6)
+                nh = max(4, int(rows * 0.8))
+                for k in range(1, nh + 1):
+                    u = k / nh
+                    r = r0 + (p.get('flare', 0.13) * ctx.hs - r0) * min(1.0, u * 1.6) ** 0.7 + rr.uniform(-0.004, 0.004)
+                    sway = math.sin(wav + u * 5) * 0.012 * u
+                    perp = Vector((-out_d.y, out_d.x, 0))
+                    q = Vector((ctx.head_c.x, ctx.head_c.y, q0.z - L * u)) + out_d * r + perp * sway
+                    pts.append(q); nrm.append(out_d)
+            nt = len(pts)
+            prof = []
+            for k in range(nt):
+                t = k / (nt - 1)
+                ww = w * (0.35 + 0.65 * math.sin(math.pi * min(1.0, 0.12 + t * 0.88))) * (1 - 0.85 * max(0.0, t - 0.7) / 0.3)
+                th = th0 * min(1.0, 0.2 + t / 0.12) * (1 - 0.7 * max(0.0, t - 0.7) / 0.3)
+                prof.append([(-ww / 2, 0), (-ww / 3, th * 0.8), (0, th), (ww / 3, th * 0.8), (ww / 2, 0), (0, -th * 0.3)])
             o = _sweep(pts, prof, m, 'hair', normals=nrm)
-            _strand_attr(o, rows + 1, 5, sid); sid += 1
+            _strand_attr(o, nt, 6, sid); sid += 1
             out.append((o, 'head'))
     return out
 
