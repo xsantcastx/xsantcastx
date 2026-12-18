@@ -1,175 +1,185 @@
 {
-  "id": "crawler",
-  "kind": "character",
-  "clips": "crawler",
-  "body": {
-    "height": 1.7,
-    "bulk": 0.8,
-    "gaunt": 1.0,
-    "hunch": 0.3,
-    "head_forward": 0.04,
-    "asym": 1.2,
-    "arm_len": 1.12,
-    "jaw": 1.1,
-    "rot": 1.0,
-    "jaw_open": 0.7,
-    "nose_gone": 1.0,
-    "lipless": 0.8,
-    "seed": 61
+ "id": "crawler",
+ "kind": "character",
+ "clips": "crawler",
+ "body": {
+  "height": 1.7,
+  "bulk": 0.8,
+  "gaunt": 1.0,
+  "hunch": 0.3,
+  "head_forward": 0.04,
+  "asym": 1.2,
+  "arm_len": 1.12,
+  "jaw": 1.1,
+  "rot": 1.0,
+  "jaw_open": 0.7,
+  "nose_gone": 1.0,
+  "lipless": 0.8,
+  "seed": 61
+ },
+ "tris": 3000,
+ "total_tris": 4800,
+ "texture": 1024,
+ "materials": {
+  "skin": {
+   "kind": "zombie_skin",
+   "color": "#423a30",
+   "wear": 0,
+   "dirt": 1.0,
+   "blood": 0.8
   },
-  "tris": 3000,
-  "total_tris": 4800,
-  "texture": 1024,
-  "materials": {
-    "skin": {
-      "kind": "zombie_skin",
-      "color": "#2a2a22",
-      "wear": 0,
-      "dirt": 1.0,
-      "blood": 0.7
-    },
-    "pants": {
-      "kind": "cloth_torn",
-      "color": "#2a2620",
-      "wear": 0.7,
-      "dirt": 1.0,
-      "blood": 0.6
-    },
-    "rags": {
-      "kind": "cloth_torn",
-      "color": "#23201d",
-      "wear": 0.2,
-      "dirt": 1.0,
-      "blood": 0.5
-    },
-    "bone": {
-      "kind": "bone",
-      "color": "bone",
-      "wear": 0.2,
-      "dirt": 0.7,
-      "blood": 0.4
-    },
-    "teeth": {
-      "kind": "bone",
-      "color": "#8a7a58",
-      "wear": 0.2,
-      "dirt": 0.8,
-      "blood": 0.6
-    },
-    "gore": {
-      "kind": "flesh",
-      "color": "#4e0b08",
-      "wear": 0,
-      "dirt": 0.3,
-      "blood": 0.7
-    },
-    "hair": {
-      "kind": "fabric",
-      "color": "#0e0b08",
-      "wear": 0,
-      "dirt": 0.6,
-      "scale": 3.0
-    }
+  "pants": {
+   "kind": "cloth_torn",
+   "color": "#2a2620",
+   "wear": 0.7,
+   "dirt": 1.0,
+   "blood": 0.7
   },
-  "outfit": {
-    "head": "skin",
-    "neck": "skin",
-    "torso": "skin",
-    "upper_arm": "skin",
-    "forearm": "skin",
-    "hand": "skin",
-    "hips": "pants",
-    "thigh": "pants",
-    "shin": "pants",
-    "foot": "skin"
+  "rags": {
+   "kind": "cloth_torn",
+   "color": "#23201d",
+   "wear": 0.6,
+   "dirt": 1.0,
+   "blood": 0.7
   },
-  "thickness": {
-    "pants": 0.01
+  "bone": {
+   "kind": "bone",
+   "color": "bone",
+   "wear": 0.2,
+   "dirt": 0.7,
+   "blood": 0.4
   },
-  "gear": [
-    {
-      "type": "eyes"
-    },
-    {
-      "type": "teeth",
-      "count": 9,
-      "seed": 31,
-      "size": 1.35
-    },
-    {
-      "type": "hair_clumps",
-      "count": 5,
-      "strands": 3,
-      "seed": 32
-    },
-    {
-      "type": "cuffs",
-      "trouser": "pants",
-      "boot": null,
-      "sleeve": null
-    },
-    {
-      "type": "tatters",
-      "at": "cuff",
-      "count": 6,
-      "len": 0.12,
-      "mat": "pants",
-      "seed": 33
-    },
-    {
-      "type": "ribs",
-      "count": 4,
-      "side": -1
-    },
-    {
-      "type": "wound",
-      "at": "chest",
-      "ang": -30,
-      "dz": -0.04,
-      "size": 0.08,
-      "chunks": 3,
-      "drip": 0.12,
-      "seed": 34
-    },
-    {
-      "type": "gut",
-      "ang": 5,
-      "dz": -0.02,
-      "len": 0.36
-    },
-    {
-      "type": "wound",
-      "at": "belly",
-      "ang": 5,
-      "dz": 0.0,
-      "size": 0.09,
-      "chunks": 3,
-      "seed": 35
-    },
-    {
-      "type": "bone_out",
-      "at": "shin.R",
-      "t0": 0.3,
-      "t1": 0.75
-    },
-    {
-      "type": "wound",
-      "at": "thigh.L",
-      "t": 0.4,
-      "ang": -20,
-      "size": 0.06,
-      "lip": "pants",
-      "chunks": 2,
-      "seed": 36
-    },
-    {
-      "type": "wound",
-      "at": "neck",
-      "ang": 80,
-      "size": 0.05,
-      "chunks": 2,
-      "drip": 0.1,
-      "seed": 37
-    }
-  ]
+  "teeth": {
+   "kind": "bone",
+   "color": "#8a7a58",
+   "wear": 0.2,
+   "dirt": 0.8,
+   "blood": 0.6
+  },
+  "gore": {
+   "kind": "flesh",
+   "color": "#4e0b08",
+   "wear": 0,
+   "dirt": 0.3,
+   "blood": 0.7
+  },
+  "hair": {
+   "kind": "fabric",
+   "color": "#0e0b08",
+   "wear": 0,
+   "dirt": 0.6,
+   "scale": 3.0
+  },
+  "eyes": {
+   "kind": "eyes_glow",
+   "color": "#e4e85a",
+   "emit": 16.0
+  }
+ },
+ "outfit": {
+  "head": "skin",
+  "neck": "skin",
+  "torso": "skin",
+  "upper_arm": "skin",
+  "forearm": "skin",
+  "hand": "skin",
+  "hips": "pants",
+  "thigh": "pants",
+  "shin": "pants",
+  "foot": "skin"
+ },
+ "thickness": {
+  "pants": 0.01
+ },
+ "gear": [
+  {
+   "type": "eyes",
+   "size": 1.4
+  },
+  {
+   "type": "teeth",
+   "count": 9,
+   "seed": 31,
+   "size": 1.35
+  },
+  {
+   "type": "hair_clumps",
+   "count": 5,
+   "strands": 3,
+   "seed": 32
+  },
+  {
+   "type": "cuffs",
+   "trouser": "pants",
+   "boot": null,
+   "sleeve": null
+  },
+  {
+   "type": "tatters",
+   "at": "cuff",
+   "count": 6,
+   "len": 0.12,
+   "mat": "pants",
+   "seed": 33
+  },
+  {
+   "type": "ribs",
+   "count": 4,
+   "side": -1
+  },
+  {
+   "type": "wound",
+   "at": "chest",
+   "ang": -30,
+   "dz": -0.04,
+   "size": 0.08,
+   "chunks": 3,
+   "drip": 0.12,
+   "seed": 34
+  },
+  {
+   "type": "gut",
+   "ang": 5,
+   "dz": -0.02,
+   "len": 0.36
+  },
+  {
+   "type": "wound",
+   "at": "belly",
+   "ang": 5,
+   "dz": 0.0,
+   "size": 0.09,
+   "chunks": 3,
+   "seed": 35
+  },
+  {
+   "type": "bone_out",
+   "at": "shin.R",
+   "t0": 0.3,
+   "t1": 0.75
+  },
+  {
+   "type": "wound",
+   "at": "thigh.L",
+   "t": 0.4,
+   "ang": -20,
+   "size": 0.06,
+   "lip": "pants",
+   "chunks": 2,
+   "seed": 36
+  },
+  {
+   "type": "wound",
+   "at": "neck",
+   "ang": 80,
+   "size": 0.05,
+   "chunks": 2,
+   "drip": 0.1,
+   "seed": 37
+  },
+  {
+   "type": "spine_ridge",
+   "count": 9
+  }
+ ]
 }

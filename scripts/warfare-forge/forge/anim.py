@@ -250,11 +250,15 @@ def runner_clips():
     pumping and clawing, and a lunging two-handed grab."""
     base = dict((c[0], c) for c in zombie_clips(0.8))
     lean = {'spine': {'rot': (22, 0, 0)}, 'chest': {'rot': (10, 0, 0)}, 'neck': {'rot': (-22, 0, 0)}, 'head': {'rot': (-14, 0, 0)}}
+    lunge = {'hips': {'rot': (14, 0, 0), 'loc': (0, -0.06, -0.06)}, 'spine': {'rot': (16, 0, 0)}, 'chest': {'rot': (8, 0, 0)},
+             'neck': {'rot': (-30, 0, 0)}, 'head': {'rot': (-20, 0, 0)}}
 
     def run(t):
         a = TAU * t
         sw = S(a)
-        return mix(lean, legs_cycle(t, 52, 85, 0.08, 1.2), {'hips': {'rot': (0, 10 * sw, 0)},
+        # a falling-forward lunge: the whole body pitched over the feet, long low strides (no high knees)
+        return mix(lunge, legs_cycle(t, 50, 62, 0.06, 0.75), {'thigh.L': {'rot': (-12, 0, 0)}, 'thigh.R': {'rot': (-12, 0, 0)},
+                   'hips': {'rot': (0, 10 * sw, 0)},
                    'upper_arm.L': {'rot': (-40 + 55 * sw, 30, 0)}, 'upper_arm.R': {'rot': (-40 - 55 * sw, -30, 0)},
                    'forearm.L': {'rot': (-60, 0, 0)}, 'forearm.R': {'rot': (-60, 0, 0)},
                    'hand.L': {'rot': (30, 0, 0)}, 'hand.R': {'rot': (30, 0, 0)}, 'head': {'rot': (0, 0, -5 * sw)}})

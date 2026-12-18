@@ -457,7 +457,7 @@ def g_goggles(ctx, p):
     up = p.get('up', True)
     z = 0.085 if up else 0.035
     y = -0.115 if up else -0.1
-    out = [(torus(hc + Vector((0, 0.0, z * hs)), 0.12 * hs, 0.007, ctx.mat('strap'), scale=(1, 1.08, 1), name='goggle_band'), 'head')]
+    out = [(torus(hc + Vector((0, 0.0, z * hs)), 0.12 * hs * p.get('band', 1.0), 0.007, ctx.mat('strap'), scale=(1, 1.08, 1), name='goggle_band'), 'head')]
     for s in (1, -1):
         out.append((cyl(hc + Vector((s * 0.035 * hs, y * hs, z * hs)), 0.026, 0.025, ctx.mat(p.get('mat', 'lens')), rot=(90 - (20 if up else 0), 0, 0), segs=10), 'head'))
     return out
@@ -558,6 +558,107 @@ def g_bounty_sack_worn(ctx, p):
                    (sh + Vector((0, 0.1 * ctx.k, 0)), back + Vector((0, 0, 0.05)))):
         out.append((_rod(a_, b_, 0.008, ctx.mat('rope'), segs=5, name='sling'), 'chest'))
     return out
+
+def _sling(ctx, a, b, mat, r=0.009):
+    from .armour import _rod
+    return _rod(a, b, r, ctx.mat(mat), segs=5, name='strap')
+
+
+def g_satchel(ctx, p):
+    """A medic's satchel on the hip (side "L"/"R"): a flapped canvas bag with a red-cross square on
+    the flap, slung on a strap from the opposite shoulder. Mats: mat (bag), strap, mark."""
+    J = ctx.J
+    s = 1 if p.get('side', 'L') == 'L' else -1
+    m = ctx.mat(p.get('mat', 'pouch'))
+    z = J['hips'].z + 0.02 * ctx.k
+    fy, by, hw, cy = ctx.girth(z, x_max=0.3)
+    c = Vector((s * (hw + 0.06 * ctx.k), cy - 0.02, z))
+    w, d, h = 0.26 * ctx.k, 0.1 * ctx.k, 0.2 * ctx.k
+    out = [(box(c, (d, w, h), m, bevel=0.02, rot=(0, 0, 0), name='satchel'), 'hips'),
+           (box(c + Vector((s * d * 0.5, 0, h * 0.18)), (0.012, w * 1.02, h * 0.7), m, bevel=0.01, name='satchel_flap'), 'hips')]
+    if p.get('mark'):
+        mk = ctx.mat(p['mark'])
+        q = c + Vector((s * (d * 0.5 + 0.008), 0, h * 0.22))
+        out += [(box(q, (0.006, 0.07 * ctx.k, 0.022 * ctx.k), mk, bevel=0.002, name='cross'), 'hips'),
+                (box(q, (0.006, 0.022 * ctx.k, 0.07 * ctx.k), mk, bevel=0.002, name='cross'), 'hips')]
+    sh = J['shoulder.R' if s > 0 else 'shoulder.L'] + Vector((0, 0, 0.05))
+    top = c + Vector((0, 0, h * 0.5))
+    out += [(_sling(ctx, sh + Vector((0, -0.13 * ctx.k, 0)), top + Vector((-s * 0.02, -0.05, 0)), p.get('strap', 'strap')), 'chest'),
+            (_sling(ctx, sh + Vector((0, 0.12 * ctx.k, 0)), top + Vector((-s * 0.02, 0.05, 0)), p.get('strap', 'strap')), 'chest')]
+    return out
+
+
+def g_syringes(ctx, p):
+    """Syringes and a vial clipped in the chest pocket (a field medic's tools): barrel, plunger,
+    needle. Mats: glass, metal."""
+    J = ctx.J
+    g, mt = ctx.mat(p.get('glass', 'glass')), ctx.mat(p.get('metal', 'metal'))
+    s = 1 if p.get('side', 'R') == 'L' else -1
+    z = J['chest'].z + 0.05 * ctx.k
+    q, n = _torso_pt(ctx, z, s * 25, out=0.012)
+    out = []
+    for i in range(p.get('count', 2)):
+        c = q + Vector((s * 0.022 * i, 0, 0.01 * i))
+        out += [(cyl(c, 0.008, 0.11 * ctx.k, g, segs=8, name='syringe'), 'chest'),
+                (cyl(c + Vector((0, 0, 0.07 * ctx.k)), 0.003, 0.05 * ctx.k, mt, segs=6, name='plunger'), 'chest'),
+                (cyl(c + Vector((0, 0, -0.075 * ctx.k)), 0.0015, 0.05 * ctx.k, mt, segs=4, name='needle'), 'chest')]
+    out.append((cyl(q + Vector((-s * 0.03, -0.004, -0.01)), 0.012, 0.05 * ctx.k, g, segs=8, name='vial'), 'chest'))
+    return out
+
+
+def g_wares(ctx, p):
+    """A trader's wares hung off the back of the pack and the belt on cords: tins, a kettle, a
+    lantern, bottles, a coil of rope, a rolled blanket on top. Mats: metal, glass, cloth, rope."""
+    import random
+    J = ctx.J
+    r = random.Random(p.get('seed', 3))
+    mt, gl, cl, rp = (ctx.mat(p.get(k, k)) for k in ('metal', 'glass', 'cloth', 'rope'))
+    z = J['chest'].z
+    fy, by, hw, cy = ctx.girth(z, x_max=0.25)
+    back = by + 0.2 * ctx.k * p.get('size', 1.0)          # behind the pack
+    out = [(cyl(Vector((0, by + 0.12 * ctx.k, J['neck'].z + 0.04 * ctx.k)), 0.07 * ctx.k, 0.46 * ctx.k, cl,
+                rot=(0, 90, 0), segs=12, name='bedroll'), 'chest')]
+    hangs = [('tin', -0.14, mt), ('kettle', 0.13, mt), ('bottle', -0.04, gl), ('tin', 0.05, mt), ('lantern', -0.22, mt),
+             ('bottle', 0.21, gl)]
+    for kind, x, m in hangs:
+        top = Vector((x * ctx.k, back, z - 0.1 * ctx.k + r.uniform(-0.03, 0.03)))
+        L = r.uniform(0.05, 0.12) * ctx.k
+        c = top - Vector((0, 0, L))
+        out.append((_sling(ctx, top, c, p.get('rope', 'rope'), r=0.003), 'chest'))
+        if kind == 'tin':
+            o = cyl(c - Vector((0, 0, 0.04)), 0.035, 0.08, m, segs=10, name='tin')
+        elif kind == 'kettle':
+            o = sphere(c - Vector((0, 0, 0.05)), 0.055, m, scale=(1, 1, 0.8), segs=10, rings=6, name='kettle')
+        elif kind == 'bottle':
+            o = cyl(c - Vector((0, 0, 0.07)), 0.025, 0.14, m, segs=8, r2=0.012, name='bottle')
+        else:
+            o = cyl(c - Vector((0, 0, 0.06)), 0.04, 0.12, m, segs=8, name='lantern')
+        out.append((o, 'chest'))
+    # a coil of rope and a spare canteen on the belt
+    zb = J['hips'].z + 0.06 * ctx.k
+    fy2, by2, hw2, cy2 = ctx.girth(zb, x_max=0.3)
+    out.append((torus(Vector((-(hw2 + 0.03), cy2 + 0.04, zb - 0.06)), 0.07 * ctx.k, 0.014, rp, rot=(0, 90, 0), segs=14, name='rope_coil'), 'hips'))
+    return out
+
+
+def g_ledger(ctx, p):
+    """The bounty keeper's ledger: a thick leather-bound book strapped at the hip, pages edged in
+    old paper, and a sheaf of wanted posters rolled and tucked under the belt beside it."""
+    J = ctx.J
+    s = 1 if p.get('side', 'L') == 'L' else -1
+    lm, pm = ctx.mat(p.get('mat', 'strap')), ctx.mat(p.get('paper', 'paper'))
+    z = J['hips'].z + 0.0
+    fy, by, hw, cy = ctx.girth(z, x_max=0.3)
+    c = Vector((s * (hw + 0.035 * ctx.k), cy - 0.04, z - 0.02))
+    w, t, h = 0.17 * ctx.k, 0.05 * ctx.k, 0.23 * ctx.k
+    out = [(box(c, (t, w, h), lm, bevel=0.008, name='ledger'), 'hips'),
+           (box(c + Vector((0, 0.004, 0)), (t * 0.8, w * 1.0 + 0.004, h * 0.94), pm, bevel=0.002, name='ledger_pages'), 'hips'),
+           (box(c, (t + 0.01, 0.025, h + 0.01), lm, bevel=0.003, name='ledger_strap'), 'hips')]
+    for i in range(p.get('posters', 3)):
+        q = Vector((s * (hw + 0.01), cy + 0.07 + 0.03 * i, z + 0.06 * ctx.k))
+        out.append((cyl(q, 0.022, 0.3 * ctx.k, pm, rot=(12 * (i - 1), 8 * s, 0), segs=8, name='poster_roll'), 'hips'))
+    return out
+
 
 def g_mask(ctx, p):
     """Lower-face wrap (shemagh / balaclava front). "down": true pulls it under the chin as a loose
@@ -848,6 +949,7 @@ def g_eyes(ctx, p):
     m = ctx.mat(p.get('mat', 'eyes'))
     rot = ctx.b.get('rot', 0.0)
     y, z, r = -0.083 + 0.012 * rot, 0.012 - 0.005 * rot, 0.014 - 0.0055 * rot
+    r *= p.get('size', 1.0)
     return [(sphere(hc + Vector((s * 0.035 * hs, y * hs, z * hs)), r * hs, m, segs=8, rings=6, name='eye'), 'head') for s in (1, -1)]
 
 
