@@ -94,8 +94,10 @@ city kit, baking, budgets and export.
   fitted the same way (MHCLO) and the **system assets** pack (CC0, per the MakeHuman asset-pack list)
   also has eyes, brows, lashes, teeth, tongue. Use a proxy (or our own retopo of the base, saved as a
   proxy) as LOD0 in-game, and bake the full base's detail onto it (P5).
-- **Blocked on network:** the packs are served from `static.makehumancommunity.org` /
-  `files.makehumancommunity.org`, which this environment does not allow yet.
+- Checked 2026-12-18: every asset in `makehuman_system_assets` is CC0, including the proxies
+  (`male_generic`, `female_generic`, `male_muscle_13290`, `female_muscle_13442`, `proxy741`), skins,
+  eyes, teeth, short hair, shoes and `male_worksuit01`. Served from `static.makehumancommunity.org` /
+  `files.makehumancommunity.org` (now allowed in the cloud environment).
 
 ### P4. Real PBR surfaces from CC0 libraries
 
@@ -104,7 +106,7 @@ city kit, baking, budgets and export.
 - **Add:** `forge/texlib.py`: fetch a set by id into a cache, use its albedo/roughness/normal as
   inputs to our existing `mats.py` kinds (tinted, worn, dirtied as now), then bake into our one
   texture set as today. This is the cheapest visible jump for both the soldier and the Ashfall city.
-- **Blocked on network:** `ambientcg.com` and Poly Haven's hosts are not allowed yet.
+- Hosts `api.polyhaven.com`, `dl.polyhaven.org` and `ambientcg.com` are allowed in the cloud environment.
 
 ### P5. High-poly to low-poly baking
 
