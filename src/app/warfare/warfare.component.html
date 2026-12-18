@@ -4,6 +4,17 @@
     <p>A free 24/7 isometric war zone in your browser: drop into the ruined city of Ashfall, walk out of the Haven safe zone, and fight other soldiers and the walking dead for kills. It needs JavaScript to run.</p>
   </section>
 </noscript>
+<!-- War paper grain and torn edge: the feTurbulence + feDisplacementMap pattern (Codrops, 2019). -->
+<svg class="wf-defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <filter id="wf-paper" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="5" seed="3" result="noise" />
+    <feDiffuseLighting in="noise" lighting-color="#f3e4c0" surfaceScale="1.6" result="lit"><feDistantLight azimuth="45" elevation="58" /></feDiffuseLighting>
+    <feComposite in="lit" in2="SourceGraphic" operator="in" result="grain" />
+    <feBlend in="grain" in2="SourceGraphic" mode="multiply" result="paper" />
+    <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" seed="8" result="tear" />
+    <feDisplacementMap in="paper" in2="tear" scale="16" xChannelSelector="R" yChannelSelector="G" />
+  </filter>
+</svg>
 <div class="wf-root">
   <h1 class="wf-sr">{{ t('warfare.title') }}</h1>
   <canvas #gl class="wf-canvas" [attr.aria-label]="t('warfare.canvasLabel')"></canvas>
@@ -60,36 +71,50 @@
             </section>
 
             @if (v.guns[pick()]; as g) {
-              <section class="wf-l-plate wf-l-card" data-testid="wf-gun-card">
-                <div class="wf-l-small">{{ t('warfare.kind.' + g.id) }} · {{ t(pick() === 0 ? 'warfare.locker.main' : 'warfare.locker.secondary') }}</div>
-                <h2 class="wf-l-serif wf-l-gunname">{{ t('warfare.gun.' + g.id) }} <span class="wf-l-tier">{{ t('warfare.locker.starter') }}</span></h2>
-                <div class="wf-l-small">{{ t('warfare.locker.issued') }}</div>
-                <div class="wf-l-cols">
-                  <div>
-                    <h3>{{ t('warfare.locker.gunStats') }}</h3>
-                    <table>
-                      <tr><td>{{ t('warfare.stat.damage') }}</td><td class="n">{{ g.def.damage }}</td></tr>
-                      <tr><td>{{ t('warfare.stat.rate') }}</td><td class="n">{{ rate(g.def.interval) }}/s</td></tr>
-                      <tr><td>{{ t('warfare.stat.mode') }}</td><td class="n">{{ t(g.def.auto ? 'warfare.stat.auto' : 'warfare.stat.semi') }}</td></tr>
-                      <tr><td>{{ t('warfare.stat.range') }}</td><td class="n">{{ metres(g.def.range) }} m</td></tr>
-                      <tr><td>{{ t('warfare.stat.magazine') }}</td><td class="n">{{ g.ammo }} / {{ g.def.magazine }}</td></tr>
-                      <tr><td>{{ t('warfare.stat.reload') }}</td><td class="n">{{ g.def.reloadS }} s</td></tr>
-                    </table>
+              <!-- The gun's war record on dusty, bloodied war paper (client/grime.ts paints it). -->
+              <section class="wf-paper" data-testid="wf-gun-card" [attr.aria-label]="t('warfare.paper.title')">
+                <div class="wf-paper-bg" aria-hidden="true" [style.background-image]="paperBg()"></div>
+                @if (g.paper; as p) {
+                  <div class="wf-paper-head"><span>{{ t('warfare.paper.front') }}</span><span>No. {{ p.serial }}</span></div>
+                  <h2 class="wf-paper-name">{{ p.name ? '"' + p.name + '"' : t('warfare.gun.' + g.id) }}</h2>
+                  <div class="wf-paper-sub">@if (p.name) { {{ t('warfare.gun.' + g.id) }} · }{{ t('warfare.kind.' + g.id) }} · {{ t('warfare.paper.tier') }}: <b>{{ t('warfare.tier.' + p.tierId) }}</b> · {{ p.kp.toLocaleString() }} {{ t('warfare.paper.kp') }}@if (p.nextKp) { / {{ p.nextKp.toLocaleString() }} }</div>
+                  <div class="wf-paper-cols">
+                    <div>
+                      <h3>{{ t('warfare.paper.kills') }}</h3>
+                      @for (k of p.kills; track k.type) {
+                        <div class="wf-paper-row"><span>{{ t('warfare.paper.k.' + k.type) }}</span><i></i><b>{{ k.n.toLocaleString() }}</b></div>
+                      }
+                      <div class="wf-paper-row"><span>{{ t('warfare.stat.accuracy') }}</span><i></i><b>{{ pct(g.hits, g.shots) }}</b></div>
+                      <div class="wf-paper-row"><span>{{ t('warfare.paper.longest') }}</span><i></i><b>{{ p.longestM }} m</b></div>
+                    </div>
+                    <div>
+                      <h3>{{ t('warfare.paper.victims') }}</h3>
+                      @for (x of p.victims; track x.name) {
+                        <div class="wf-paper-row"><span>{{ x.name }}</span><i></i><b>{{ t('warfare.paper.times', { n: x.n }) }}</b></div>
+                      } @empty {
+                        <p class="wf-paper-dim">{{ t('warfare.paper.noVictims') }}</p>
+                      }
+                      <h3>{{ t('warfare.paper.specs') }}</h3>
+                      <div class="wf-paper-row"><span>{{ t('warfare.stat.damage') }}</span><i></i><b>{{ g.def.damage }}</b></div>
+                      <div class="wf-paper-row"><span>{{ t('warfare.stat.rate') }}</span><i></i><b>{{ rate(g.def.interval) }}/s</b></div>
+                      <div class="wf-paper-row"><span>{{ t('warfare.stat.range') }}</span><i></i><b>{{ metres(g.def.range) }} m</b></div>
+                      <div class="wf-paper-row"><span>{{ t('warfare.stat.magazine') }}</span><i></i><b>{{ g.ammo }} / {{ g.def.magazine }}</b></div>
+                    </div>
                   </div>
-                  <div>
-                    <h3>{{ t('warfare.locker.killRecord') }}</h3>
-                    <table>
-                      <tr><td>{{ t('warfare.stat.players') }}</td><td class="n">{{ g.kills }}</td></tr>
-                      <tr><td>{{ t('warfare.stat.walkers') }}</td><td class="n">{{ g.zombieKills }}</td></tr>
-                      <tr><td>{{ t('warfare.stat.shots') }}</td><td class="n">{{ g.shots }}</td></tr>
-                      <tr><td>{{ t('warfare.stat.hits') }}</td><td class="n">{{ g.hits }}</td></tr>
-                      <tr><td class="em">{{ t('warfare.stat.accuracy') }}</td><td class="n em">{{ pct(g.hits, g.shots) }}</td></tr>
-                    </table>
-                  </div>
-                </div>
-                <h3>{{ t('warfare.locker.lineage', { n: 1 }) }}</h3>
-                <div class="wf-l-lineage"><span class="on">{{ t('warfare.you') }}</span></div>
-                <p class="wf-l-note">{{ t('warfare.locker.lineageNote') }}</p>
+                  <h3>{{ t('warfare.paper.lineage', { n: p.totalOwners }) }}</h3>
+                  <ol class="wf-paper-line">
+                    @for (o of p.owners; track $index; let i = $index) {
+                      @if (i === 1 && p.hidden) { <li class="wf-paper-dim">… {{ t('warfare.paper.more', { n: p.hidden }) }}</li> }
+                      <li [class.you]="o.you"><b>{{ o.name }}</b>
+                        <span>@switch (o.how) {
+                          @case ('taken') { {{ t('warfare.paper.how.taken', { name: o.from ?? '?' }) }} }
+                          @case ('found') { {{ t('warfare.paper.how.found') }} }
+                          @default { {{ t('warfare.paper.how.start') }} }
+                        } · {{ t('warfare.paper.ownerKills', { n: o.kills }) }}</span></li>
+                    }
+                  </ol>
+                  @if (p.mostWanted) { <div class="wf-paper-stamp">{{ t('warfare.paper.wanted') }}</div> }
+                }
               </section>
             }
           }

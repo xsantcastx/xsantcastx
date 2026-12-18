@@ -28,8 +28,8 @@ import {
   STANCES, ZOMBIE_HEAD, type Stance,
 } from './rules';
 import {
-  bloaterBlast, createUndead, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
-  type RisenState, type UndeadKind, type UndeadState, type ZombieKind,
+  bloaterBlast, createUndead, docIvyCures, infect, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
+  type Infection, type RisenState, type UndeadKind, type UndeadState, type ZombieKind,
 } from './zombies';
 
 export interface SoldierInput {
@@ -100,6 +100,8 @@ export interface Soldier {
   planks: number;
   usePressed: boolean;
   boarding: number;
+  /** Bitten and still alive: cured by Doc Ivy in Haven, or you turn when the clock runs out (sim/zombies.ts). */
+  infection?: Infection | null;
 }
 
 export interface Zombie {
@@ -130,6 +132,8 @@ export type WarEvent =
   | { type: 'death'; victim: string; by: string }
   | { type: 'bite'; target: string }
   | { type: 'infected'; victim: string; by: UndeadKind }
+  | { type: 'bitten'; victim: string; until: number }
+  | { type: 'cured'; victim: string }
   | { type: 'blast'; x: number; y: number }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
@@ -243,6 +247,7 @@ export function step(w: World, dt: number): void {
     moveSoldier(w, s, dt);
     soldierOpenings(w, s, dt);
     useGun(w, s);
+    if (s.infection && !docIvyCures(w, s) && w.time >= s.infection.until) turn(w, s);
   }
   for (const z of w.zombies) moveZombie(w, z, dt);
   if (w.time >= w.spawnCheckAt) {
@@ -259,6 +264,7 @@ const undeadHooks = {
     w.events.push({ type: 'bite', target: victim.id });
     record(w.ledger, { t: w.time, kind: 'bite', actor: victim.id, target: by.id, zombieType: 'risen', asZombie: true, x: victim.x, y: victim.y, dmg, hpAfter: Math.max(0, victim.hp - dmg) });
     damageSoldier(w, victim, dmg, by, null);
+    infect(w, victim, by.id, 'risen');
   },
   respawn: (w: World, s: Soldier) => respawn(w, s),
 };
@@ -279,6 +285,7 @@ function respawn(w: World, s: Soldier): void {
   s.risen = null;
   s.planks = PLANKS_CARRIED;
   s.boarding = 0;
+  s.infection = null;
   placeInHaven(w, s);
   record(w.ledger, { t: w.time, kind: 'spawn', actor: s.id, x: s.x, y: s.y });
 }
@@ -449,7 +456,7 @@ function canBeHurt(w: World, s: Soldier): boolean {
  * passed as `zombie`. Dying to the dead, a zombie or a risen soldier, makes you rise (sim/zombies.ts);
  * a risen soldier shot down counts as a zombie kill for the shooter and goes back to the normal timer.
  */
-function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, weapon: WeaponId | null, dist = 0, zombie?: Zombie): void {
+function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, weapon: WeaponId | null, dist = 0, zombie?: Zombie, turned?: Infection): void {
   if (by && sameParty(w, by.id, s.id)) return; // no friendly fire inside a party (sim/party.ts)
   s.hp -= dmg;
   if (s.hp > 0) return;
@@ -460,7 +467,8 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   s.firePressed = false;
   const wasRisen = !!s.risen;
   s.risen = null;
-  const undead: UndeadKind | undefined = zombie ? kindOf(zombie) : by?.risen ? 'risen' : undefined;
+  s.infection = null;
+  const undead: UndeadKind | undefined = zombie ? kindOf(zombie) : by?.risen ? 'risen' : turned?.byKind;
   const lost = s.guns[s.active];
   if (by && wasRisen) {
     by.zombieKills++;
@@ -489,11 +497,18 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   } else {
     dropGun(w.armory, w.ledger, w.time, lost.serial, s);
   }
-  const killer = by ? by.id : `z:${zombie?.id ?? 0}`;
+  const killer = by ? by.id : turned ? turned.by : `z:${zombie?.id ?? 0}`;
   record(w.ledger, { t: w.time, kind: 'death', actor: s.id, target: killer, weapon: weapon ?? undefined, x: s.x, y: s.y, ...(undead ? { zombieType: undead } : {}) });
   w.events.push({ type: 'death', victim: s.id, by: by && !by.risen ? by.id : 'zombie' });
   // Killed by the dead: you rise and play a zombie for a minute (not when you were already one).
   if (undead && !wasRisen) rise(w, s, killer, undead);
+}
+
+/** The infection ran out: you die where you stand and rise as the dead (shields and safe zones don't help). */
+function turn(w: World, s: Soldier): void {
+  const inf = s.infection!;
+  record(w.ledger, { t: w.time, kind: 'turned', actor: s.id, target: inf.by, zombieType: inf.byKind, x: s.x, y: s.y });
+  damageSoldier(w, s, s.hp, null, null, 0, undefined, inf);
 }
 
 /** Distance along a unit ray to a circle, or null when it misses. */
@@ -614,6 +629,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
         w.events.push({ type: 'bite', target: target.id });
         record(w.ledger, { t: w.time, kind: 'bite', actor: target.id, target: `z:${z.id}`, x: target.x, y: target.y, dmg: type.bite, hpAfter: Math.max(0, target.hp - type.bite), zombieType: kindOf(z) });
         damageSoldier(w, target, type.bite, null, null, 0, z);
+        infect(w, target, `z:${z.id}`, kindOf(z));
       }
     }
     return;
@@ -661,7 +677,7 @@ function think(w: World, s: Soldier): void {
     }
   }
   const retreat = s.hp < BOT_RETREAT_HP;
-  if (retreat) { s.goalX = CX; s.goalY = CY; }
+  if (retreat || s.infection) { s.goalX = CX; s.goalY = CY; }
   else if (Math.hypot(s.goalX - s.x, s.goalY - s.y) < TILE || w.time >= s.thinkAt) {
     // Head out to a random street, mostly the inner and middle rings.
     s.thinkAt = w.time + 8 + w.rand() * 10;

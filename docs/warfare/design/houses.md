@@ -31,7 +31,9 @@ our own art.)
 5. The roof covers each house and lifts away while you are inside; standing just behind a house it turns
    see-through so it never hides you.
 
-## Rules and numbers (sim/houses.ts)
+## Rules and numbers
+
+All in sim/houses.ts.
 
 | Number | Value | Why |
 | --- | --- | --- |
