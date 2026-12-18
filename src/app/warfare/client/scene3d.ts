@@ -5,7 +5,8 @@
  * The sim is flat (x, y in pixels); here one tile is one unit, sim (x, y) → (X = x / TILE, Z = y / TILE)
  * with Y up. Darkness is the default: a faint cold moon (the only shadow-casting light), a warm
  * lantern that follows you, braziers at the safe zones and a flash for every shot. Walls and crates
- * are instanced; soldiers and Walkers are small built figures, pooled by id.
+ * are instanced; soldiers and the undead are the Forge's rigged models (client/models.ts), pooled by id,
+ * with the old built figures standing in until the models have loaded.
  */
 import {
   ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry,
@@ -29,6 +30,9 @@ import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombi
 import { bloodTexture, brickTexture, FLOOR_SPAN, floorTextures, glowTexture, stoneTopTexture, woodTexture } from './textures';
 import { clockAt, kindOf } from '../sim/zombies';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
+import { animateSoldierModel, animateUndeadModel, modelRig, OTHER_LOOK, WarModels } from './models';
+import { GEAR_SLOTS } from '../sim/items';
+import { equipped } from '../sim/inventory';
 
 const WALL_H = 1.35;
 const CRATE_H = 0.6;
@@ -86,6 +90,8 @@ export class WarScene {
   private city: CityKit | null = null;
   /** Doors, windows and roofs of the enterable houses (client/houses3d.ts) once loaded. */
   private houses: HouseArt | null = null;
+  /** The Forge's soldier and undead models once loaded (client/models.ts); built figures until then. */
+  private models: WarModels | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -128,6 +134,11 @@ export class WarScene {
     };
 
     this.buildMap(world);
+    WarModels.load().then(m => {
+      this.models = m;
+      this.dropFigures();
+      if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
+    }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));
     this.rings = this.buildSafeZones();
 
     // Tracers: one pooled line set, additive so they glow in the dark.
@@ -301,16 +312,36 @@ export class WarScene {
 
   // ── Figures ───────────────────────────────────────────────────────────────
 
-  private soldierFigure(me: boolean): Group {
-    const g = makeSoldierMesh(me);
+  private soldierFigure(s: Soldier): Group {
+    const g = this.models ? this.models.soldier(this.models.loaded(this.worn(s))) : makeSoldierMesh(s.id === this.meId);
     this.scene.add(g);
     return g;
   }
 
+  /** The Forge pieces a soldier is drawn in: what they wear, or a scavenger's kit when their body isn't sent to us. */
+  private worn(s: Soldier): string[] {
+    if (!s.inv?.equip) return OTHER_LOOK;
+    const ids: string[] = [];
+    for (const slot of GEAR_SLOTS) {
+      const it = equipped(s.inv, slot);
+      if (it && this.models?.wearable(it.id)) ids.push(it.id);
+    }
+    // Players start in the base body (undershirt and shorts); a bot with nothing on wears the scavenger kit.
+    return ids.length || !s.bot ? ids : OTHER_LOOK;
+  }
+
   private walkerFigure(type: string): Group {
-    const g = makeZombieMesh(type);
+    const g = this.models?.undead(type as Parameters<WarModels['undead']>[0]) ?? makeZombieMesh(type);
     this.scene.add(g);
     return g;
+  }
+
+  /** Models arrived: drop every built figure; each is made again, as a model, on the next frame. */
+  private dropFigures(): void {
+    for (const pool of [this.soldiers, this.walkers, this.risen] as Map<unknown, Group>[]) {
+      for (const fig of pool.values()) this.scene.remove(fig);
+      pool.clear();
+    }
   }
 
   // ── Effects ───────────────────────────────────────────────────────────────
@@ -412,8 +443,8 @@ export class WarScene {
     this.houses?.update(me && me.alive ? me.x : -1, me && me.alive ? me.y : -1, dt);
     this.dressing?.update(t, dt, this.focus.x, this.focus.z);
     this.syncSoldiers(world, t, seen, dt);
-    this.syncWalkers(world, t, seen);
-    this.syncRisen(world, t, seen);
+    this.syncWalkers(world, t, seen, dt);
+    this.syncRisen(world, t, seen, dt);
 
     // Effects.
     for (let i = 0; i < 64; i++) {
@@ -442,26 +473,43 @@ export class WarScene {
   private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
     for (const s of world.soldiers.values()) {
       let fig = this.soldiers.get(s.id);
-      if (!fig) { fig = this.soldierFigure(s.id === this.meId); this.soldiers.set(s.id, fig); }
+      // A model is dressed again when what it wears changes (or a worn piece's file arrives).
+      if (fig && this.models && modelRig(fig) && modelRig(fig)!.sig !== this.models.loaded(this.worn(s)).join(',')) {
+        this.scene.remove(fig);
+        fig = undefined;
+      }
+      if (!fig) { fig = this.soldierFigure(s); this.soldiers.set(s.id, fig); }
       fig.visible = s.alive && !s.risen && (s.id === this.meId || seen(s.x, s.y, STANCES[s.stance].head));
       if (!s.alive) continue;
       this.place(fig, s.x, s.y, s.aim);
-      animateSoldier(fig, t, s.input.mx !== 0 || s.input.my !== 0, s.stance, dt);
+      const moving = s.input.mx !== 0 || s.input.my !== 0;
+      if (this.models && modelRig(fig)) {
+        this.models.holdGun(fig, s.guns[s.active].id);
+        animateSoldierModel(fig, moving, s.stance, t < s.reloadUntil, dt);
+        continue;
+      }
+      animateSoldier(fig, t, moving, s.stance, dt);
       fig.getObjectByName('rifle')!.visible = s.guns[s.active].id === 'ridgeback';
       fig.getObjectByName('pistol')!.visible = s.guns[s.active].id === 'warden';
     }
   }
 
-  private syncWalkers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean): void {
+  private syncWalkers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
     const alive = new Set<number>();
     for (const z of world.zombies) {
       alive.add(z.id);
       let fig = this.walkers.get(z.id);
       if (!fig) { fig = this.walkerFigure(kindOf(z)); this.walkers.set(z.id, fig); }
       fig.visible = seen(z.x, z.y);
+      const last = fig.userData['last'] as { x: number; y: number } | undefined;
+      const moving = !last || Math.hypot(z.x - last.x, z.y - last.y) > 0.05;
       const facing = this.walkerFacing(world, z, fig);
       this.place(fig, z.x, z.y, facing);
-      animateZombie(fig, t + z.id * 0.37, true);
+      if (modelRig(fig)) {
+        const bit = fig.userData['biteAt'] !== undefined && fig.userData['biteAt'] !== z.biteAt;
+        fig.userData['biteAt'] = z.biteAt;
+        animateUndeadModel(fig, moving, kindOf(z) === 'runner', bit, fig.visible ? dt : 0);
+      } else animateZombie(fig, t + z.id * 0.37, true);
     }
     for (const [id, fig] of this.walkers) {
       if (alive.has(id)) continue;
@@ -472,20 +520,21 @@ export class WarScene {
 
   /** A figure from the zombie factory, or the scene's own Walker when it has none for that kind. */
   private zombieFigure(kind: Parameters<ZombieFigureFactory>[0]): Group {
-    const fig = this.zombieFactory(kind);
+    const fig = this.models?.undead(kind) ?? this.zombieFactory(kind);
     if (!fig) return this.walkerFigure(kind);
     this.scene.add(fig);
     return fig;
   }
 
   /** Soldiers playing a zombie for their risen minute: the soldier figure hides, this one shows. */
-  private syncRisen(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean): void {
+  private syncRisen(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
     for (const s of world.soldiers.values()) {
       let fig = this.risen.get(s.id);
       if (!s.alive || !s.risen) { if (fig) { this.scene.remove(fig); this.risen.delete(s.id); } continue; }
       if (!fig) { fig = this.zombieFigure('risen'); this.risen.set(s.id, fig); }
       fig.visible = s.id === this.meId || seen(s.x, s.y);
       this.place(fig, s.x, s.y, s.aim);
+      if (modelRig(fig)) animateUndeadModel(fig, s.input.mx !== 0 || s.input.my !== 0, false, false, dt);
     }
   }
 
@@ -508,6 +557,7 @@ export class WarScene {
     this.torch.intensity = 30 * (1 - 0.6 * day);
     this.bloom.strength = 0.6 - 0.2 * day;
     setZombieEyeGlow(1 - day);
+    this.models?.setEyeGlow(1 - day);
   }
 
   addBlast(x: number, y: number): void {
