@@ -2,7 +2,8 @@
 
     campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250), samples=64, fog=0.025)
 
-Low warm firelight from in front and below, a cold moon rim from behind, thin ground fog. The set: a
+A warm fire key low on one side, a cold moon raking from high behind, a weak cool fill, two cold rims
+behind the figure, thin ground fog (knobs: FORGE_FIRE, FORGE_MOON, FORGE_RIM, FORGE_FILL). The set: a
 broken brick town wall behind the figure, a timber-framed house front to the right, a far tower
 against a clouded night sky; packed dirt with gravel, pebbles, dead grass tufts, sticks, fallen
 bricks and split rocks; a log fire with flame tongues, glowing coals and embers. Cycles, CPU.
@@ -264,9 +265,10 @@ def _wall(b, x0, x1, y, h_at, rg, thick=0.55, course=0.21, brick=0.44):
 
 
 import os
-RIM = float(os.environ.get('FORGE_RIM', 0.35))
+RIM = float(os.environ.get('FORGE_RIM', 1.5))
 MOON = float(os.environ.get('FORGE_MOON', 0.6))
-FIRE = float(os.environ.get('FORGE_FIRE', 0.6))
+FIRE = float(os.environ.get('FORGE_FIRE', 0.8))
+FILL = float(os.environ.get('FORGE_FILL', 0.6))
 
 
 def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250), samples=64, fog=0.02,
@@ -435,13 +437,25 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
         return o
     light('fire', 'POINT', 300 * FIRE, (1.0, 0.58, 0.3), (fx, fy, 0.45), size=0.25)
     light('fire_low', 'POINT', 120 * FIRE, (1.0, 0.35, 0.08), (fx, fy, 0.15), size=0.2)
-    # soft neutral bounce from behind the camera: something for steel to reflect, without tinting it
-    light('bounce', 'AREA', 2, (0.95, 0.88, 0.8), (cam[0], cam[1] - 1.0, 1.6), size=4.0, rot=(math.radians(80), 0, 0))
-    moon = light('moon', 'SUN', 1.7 * MOON, (0.55, 0.65, 1.0), (0, 0, 10), rot=(math.radians(50), 0, math.radians(-35)))
+    # Night-key-art lighting: a warm fire key low on one side, a cold moon from high behind on the
+    # other (it rakes the far side of the figure and leaves the wall faces toward the camera dark, so
+    # the silhouette sits on black), a weak cool fill from the camera's other side so the shadow side
+    # still reads, and two cold rims behind the figure that outline it.
+    fd = Vector((fx, fy, 0)) - Vector(focus); fd.z = 0
+    side = -1.0 if fd.x >= 0 else 1.0               # the moon and the fill come from the side away from the fire
+    light('fill', 'AREA', 70 * FILL, (0.62, 0.72, 1.0), (cam[0] + side * 2.2, cam[1] + 0.6, 2.2), size=3.0,
+          rot=(Vector(focus) - Vector((cam[0] + side * 2.2, cam[1] + 0.6, 2.2))).to_track_quat('-Z', 'Y').to_euler())
+    moon = light('moon', 'SUN', 1.7 * MOON, (0.55, 0.65, 1.0), (0, 0, 10),
+                 rot=Vector((-side * 0.5, -0.75, -0.6)).to_track_quat('-Z', 'Y').to_euler())
     moon.data.angle = math.radians(2)
-    rim = light('rim', 'AREA', 1800 * RIM, (0.6, 0.7, 1.0), (focus[0] - 1.6, focus[1] + 2.6, 2.6), size=1.6)
+    # rims sit nearly straight behind the figure (opposite the camera), so they graze its outline;
+    # further round to the side they flood a whole flank of the hood and pauldrons instead
+    away = Vector((focus[0] - cam[0], focus[1] - cam[1], 0)).normalized()
+    across = Vector((-away.y, away.x, 0))
+    at = lambda u, dist, z: Vector(focus) + away * dist + across * u + Vector((0, 0, z - focus[2]))
+    rim = light('rim', 'AREA', 1500 * RIM, (0.6, 0.72, 1.0), at(side * 1.5, 2.2, 2.0), size=0.8)
     rim.rotation_euler = (Vector(focus) - rim.location).to_track_quat('-Z', 'Y').to_euler()
-    rim2 = light('rim2', 'AREA', 1400 * RIM, (0.6, 0.7, 1.0), (focus[0] + 1.8, focus[1] + 2.2, 2.2), size=1.2)
+    rim2 = light('rim2', 'AREA', 900 * RIM, (0.6, 0.72, 1.0), at(-side * 1.0, 2.6, 1.7), size=0.8)
     rim2.rotation_euler = (Vector(focus) - rim2.location).to_track_quat('-Z', 'Y').to_euler()
     if subjects:                 # rims light only the figures (light linking), never the ground or fog
         coll = bpy.data.collections.new('subjects')

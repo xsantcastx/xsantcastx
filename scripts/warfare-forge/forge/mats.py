@@ -129,6 +129,11 @@ def _mul(g, a, b):
 
 
 RICH = ('bone', 'leather', 'fabric', 'cloth_torn', 'skin', 'wood')
+# Dielectric specular per kind (Principled 'Specular IOR Level'; 0.5 = the default 4% F0). The default
+# lays a 4-5% white veil over every surface under the stage's big soft lights, which is more than a
+# near-black or deep-red albedo reflects diffusely: black wool came out mid grey and the oxblood lining
+# pink. Matte organics reflect far less than polished dielectrics (fibres scatter it), so they get less.
+SPEC = {'fabric': 0.1, 'cloth_torn': 0.1, 'leather': 0.3, 'skin': 0.32, 'bone': 0.35, 'wood': 0.2}
 
 
 def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
@@ -228,7 +233,9 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
         col = _mix(g, col, _tint(base, 0.25), grime)
         bump_h = _add(g, _mul(g, folds, 0.5), _mul(g, weave, 0.12), _mul(g, mott, 0.08))
         r = _add(g, 0.86, _mul(g, mott, 0.08), _mul(g, dust_amt, 0.1))
-        extra = {'Sheen Weight': 0.08, 'Sheen Roughness': 0.5, 'Sheen Tint': _tint(base, 2.0)}
+        # sheen (fibre back-scatter) rims a matte cloth at grazing angles; a little, tinted a touch
+        # lighter than the cloth, so black wool keeps an edge without the hood going white
+        extra = {'Sheen Weight': 0.15, 'Sheen Roughness': 0.4, 'Sheen Tint': tuple(min(1.0, 0.1 + 2.5 * v) for v in base[:3]) + (1.0,)}
     elif k == 'skin':
         # living (or barely) skin: blotchy red and cold blue undertones, pores, grime in every crease
         m1 = _noise(g, 9 * scale, 6, 0.6, wv).outputs['Fac']
@@ -265,6 +272,7 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
         bump_h = _add(g, _mul(g, grain, 0.3), _mul(g, split_f, -0.5), _mul(g, _noise(g, 200 * scale, 2, 0.5, obj).outputs['Fac'], 0.06))
         r = _add(g, 0.72, _mul(g, grain, 0.1), _mul(g, wear_m, -0.25), _mul(g, grime, 0.1))
         strength = 0.4
+    extra.setdefault('Specular IOR Level', SPEC[k])
     r = _math(g, 'MINIMUM', _math(g, 'MAXIMUM', r, 0.25), 1.0)
     if rough_k < 0.6 and k not in ('bone', 'skin'):
         r = _mul(g, r, rough_k / 0.85)
@@ -389,30 +397,47 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         rim_f = _ramp_f(g, edge.outputs['Distance'], 0.0, 0.12)
         dome = _math(g, 'POWER', _math(g, 'SUBTRACT', 1.0, sc.outputs['Distance']), 1.6)
         glint = g.n('ShaderNodeSeparateColor', Color=sc.outputs['Color']).outputs[0]
-        lit = tuple(min(1, v * 1.35) for v in base[:3]) + (1,)
-        col = _mix(g, base, lit, _math(g, 'MULTIPLY', glint, 0.6))
+        lit = tuple(min(1, v * 1.1) for v in base[:3]) + (1,)
+        col = _mix(g, _tint(base, 0.4), lit, _math(g, 'MULTIPLY', glint, 0.7))
         col = _mix(g, tuple(v * 0.18 for v in base[:3]) + (1,), col, rim_f)
         ao_m = g.n('ShaderNodeAmbientOcclusion', Distance=0.03)
         col = _mix(g, col, rgb('#0e0c0a'), _math(g, 'MULTIPLY', _math(g, 'SUBTRACT', 1.0, ao_m.outputs['AO']), 1.2))
         bump_h = _math(g, 'MULTIPLY', dome, _math(g, 'ADD', _math(g, 'MULTIPLY', rim_f, 0.8), 0.2))
         metal = 0.9
-        rough = _math(g, 'ADD', 0.28, _math(g, 'MULTIPLY', glint, 0.22))
+        rough = _math(g, 'ADD', 0.34, _math(g, 'MULTIPLY', glint, 0.26))
     elif k == 'iron':
-        # blackened forged iron. Hammered: soft shallow dents (smooth voronoi bowls, never cell edges,
-        # which read as cracks). Engraved: a guilloche border (two scored lines and two interlaced
-        # vines) inset along every plate edge, from the 'plate' attribute the armour kit writes
-        # (s along the edge, d in from it); grime packs the cuts. Polished on the edges and ridges,
-        # dark rust-grime in the cavities, satin in between.
+        # blackened forged iron, read like a dark-fantasy hero render: dark satin faces, every small
+        # edge polished to a crisp bright line, black grime and rust packed in the recesses, fine
+        # scratches, soft hammer dents. Engraved: a guilloche border (two scored lines and two
+        # interlaced vines) inset along every plate edge plus a band of scrollwork inside it, from the
+        # 'plate' attribute the armour kit writes (s along the edge, d in from it); grime packs the cuts.
         dent = g.n('ShaderNodeTexVoronoi', _feature='SMOOTH_F1', Scale=24 * scale, Smoothness=1.0)
         g.set(dent, 'Vector', obj)
         mott = _noise(g, 12 * scale, 6, 0.65, obj)
-        col = _mix(g, base, tuple(v * 0.5 for v in base[:3]) + (1,), _ramp(g, mott.outputs['Fac'], 0.3, 0.75))
-        ao_r = g.n('ShaderNodeAmbientOcclusion', Distance=0.025)
-        cav = _math(g, 'SUBTRACT', 1.0, ao_r.outputs['AO'])
+        mf = mott.outputs['Fac']
+        col = _mix(g, _tint(base, 0.55), _tint(base, 0.28), _ramp(g, mf, 0.3, 0.75))
+        # cavities: broad + tight occlusion and concave pointiness
+        geo_i = g.n('ShaderNodeNewGeometry')
+        pt = geo_i.outputs['Pointiness']
+        ao_r = g.n('ShaderNodeAmbientOcclusion', Distance=0.03)
+        ao_t = g.n('ShaderNodeAmbientOcclusion', Distance=0.008, _only_local=True)
+        cav = _add(g, _math(g, 'SUBTRACT', 1.0, ao_r.outputs['AO']), _mul(g, _math(g, 'SUBTRACT', 1.0, ao_t.outputs['AO']), 1.5),
+                   _mul(g, _f(g, _ramp(g, pt, 0.43, 0.49, (1, 1, 1, 1), (0, 0, 0, 1))), 0.7))
         rust_n = _noise(g, 18 * scale, 8, 0.7, obj).outputs['Fac']
         rust = _math(g, 'MULTIPLY', cav, _math(g, 'MULTIPLY', rust_n, 3.0))
-        col = _mix(g, col, rgb('#3e2414'), _math(g, 'MULTIPLY', _ramp_f(g, rust, 0.5, 1.3), 0.4 + dirt))
-        col = _mix(g, col, rgb('#0b0a09'), _math(g, 'MULTIPLY', _ramp_f(g, cav, 0.1, 0.6), 0.85))
+        col = _mix(g, col, rgb('#3a1f10'), _math(g, 'MULTIPLY', _ramp_f(g, rust, 0.5, 1.3), 0.35 + dirt))
+        grime = _ramp_f(g, cav, 0.08, 0.5)
+        col = _mix(g, col, rgb('#060505'), _mul(g, grime, 0.95))
+        # fine scratches: thin ridge lines of stretched noise, two directions, only in patches
+        def lines(stretch, sc):
+            n_ = _noise(g, sc * scale, 2, 0.5, _vmul(g, _warp(g, obj, 0.02, 30), stretch)).outputs['Fac']
+            ab = g.n('ShaderNodeMath', _operation='ABSOLUTE')
+            g.set(ab, 0, _math(g, 'SUBTRACT', n_, 0.5, clamp=False))
+            return _f(g, _ramp(g, ab.outputs[0], 0.0, 0.012, (1, 1, 1, 1), (0, 0, 0, 1)))
+        scr = _math(g, 'MAXIMUM', lines((1.0, 1.0, 0.06), 60), lines((0.07, 1.0, 1.0), 55))
+        scr = _mul(g, scr, _ramp_f(g, _noise(g, 4 * scale, 3, 0.5, obj).outputs['Fac'], 0.4, 0.6))
+        scr = _mul(g, scr, _math(g, 'SUBTRACT', 1.0, grime))
+        col = _mix(g, col, rgb('#6c7076'), _mul(g, scr, 0.55))
         # engraving
         pa = g.n('ShaderNodeAttribute', _attribute_name='plate')
         pv = g.n('ShaderNodeSeparateXYZ', Vector=pa.outputs['Vector'])
@@ -422,28 +447,44 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         def score(centre, w):
             dist = g.n('ShaderNodeMath', _operation='ABSOLUTE')
             g.set(dist, 0, _math(g, 'SUBTRACT', ed, centre, clamp=False))
-            return _math(g, 'SUBTRACT', 1.0, _ramp_f(g, dist.outputs[0], w, w * 2.2))
-        wave = _math(g, 'SINE', _math(g, 'MULTIPLY', es, math.tau / 0.045, clamp=False), clamp=False)
-        vine_a = score(_math(g, 'ADD', 0.0175, _math(g, 'MULTIPLY', wave, 0.0055, clamp=False), clamp=False), 0.0007)
-        vine_b = score(_math(g, 'SUBTRACT', 0.0175, _math(g, 'MULTIPLY', wave, 0.0055, clamp=False), clamp=False), 0.0007)
-        groove = _math(g, 'MAXIMUM', _math(g, 'MAXIMUM', score(0.0085, 0.0007), score(0.0265, 0.0007)),
+            return _math(g, 'SUBTRACT', 1.0, _ramp_f(g, dist.outputs[0], w, w * 1.8))
+        wave = _math(g, 'SINE', _math(g, 'MULTIPLY', es, math.tau / 0.05, clamp=False), clamp=False)
+        vine_a = score(_math(g, 'ADD', 0.02, _math(g, 'MULTIPLY', wave, 0.0065, clamp=False), clamp=False), 0.0011)
+        vine_b = score(_math(g, 'SUBTRACT', 0.02, _math(g, 'MULTIPLY', wave, 0.0065, clamp=False), clamp=False), 0.0011)
+        groove = _math(g, 'MAXIMUM', _math(g, 'MAXIMUM', score(0.0095, 0.0012), score(0.0305, 0.0012)),
                        _math(g, 'MAXIMUM', vine_a, vine_b))
+        # scrollwork band inside the border: curling contour lines of two crossed waves
+        ph = _add(g, _mul(g, es, math.tau / 0.07), _mul(g, _math(g, 'SINE', _mul(g, ed, math.tau / 0.045), clamp=False), 2.2))
+        sc_ = g.n('ShaderNodeMath', _operation='ABSOLUTE')
+        g.set(sc_, 0, _math(g, 'SINE', ph, clamp=False))
+        scroll = _f(g, _ramp(g, sc_.outputs[0], 0.0, 0.16, (1, 1, 1, 1), (0, 0, 0, 1)))
+        band_in = _mul(g, _ramp_f(g, ed, 0.036, 0.04), _f(g, _ramp(g, ed, 0.07, 0.075, (1, 1, 1, 1), (0, 0, 0, 1))))
+        groove = _math(g, 'MAXIMUM', groove, _mul(g, scroll, band_in))
         groove = _math(g, 'MULTIPLY', groove, on)
         # a narrow polished band right at the edge, inside the scored border
         band = _math(g, 'MULTIPLY', _math(g, 'SUBTRACT', 1.0, _ramp_f(g, ed, 0.004, 0.0075)), on)
-        col = _mix(g, col, rgb('#9a9ea4'), _math(g, 'MULTIPLY', band, 0.35))
-        col = _mix(g, col, rgb('#080706'), _math(g, 'MULTIPLY', groove, 0.92))
-        # polish on convex edges and ridges (pointiness), with the engraving's raised lands
-        geo_i = g.n('ShaderNodeNewGeometry')
-        pol = _math(g, 'MULTIPLY', _ramp_f(g, geo_i.outputs['Pointiness'], 0.51, 0.57), _math(g, 'SUBTRACT', 1.0, groove))
-        col = _mix(g, col, rgb('#a4a9b0'), _math(g, 'MULTIPLY', pol, 0.55))
+        col = _mix(g, col, rgb('#9a9ea4'), _math(g, 'MULTIPLY', band, 0.45))
+        col = _mix(g, col, rgb('#050404'), _math(g, 'MULTIPLY', groove, 0.95))
+        # crisp polish on every convex edge and ridge, and on the engraving's raised lands
+        # edges by the Bevel node: where the normal rounded over a few mm turns away from the surface
+        # normal there is an edge; gentle curvature of a whole plate (which pointiness counts as
+        # convex everywhere, and on a low-poly face interpolates across the whole face) does not. Bakes into the colour map like the rest.
+        bev = g.n('ShaderNodeBevel', Radius=0.005, _samples=8)
+        dt = g.n('ShaderNodeVectorMath', _operation='DOT_PRODUCT')
+        g.set(dt, 0, bev.outputs['Normal']); g.set(dt, 1, geo_i.outputs['Normal'])
+        edge_i = _ramp_f(g, _math(g, 'SUBTRACT', 1.0, dt.outputs['Value']), 0.006, 0.03)
+        chip_i = _ramp_f(g, _noise(g, 35 * scale, 4, 0.7, obj).outputs['Fac'], 0.42 - 0.2 * wear, 0.5 - 0.2 * wear)
+        pol = _mul(g, _mul(g, edge_i, _add(g, 0.45, _mul(g, chip_i, 0.55))), _math(g, 'SUBTRACT', 1.0, groove))
+        col = _mix(g, col, rgb('#c4c8ce'), _math(g, 'MULTIPLY', pol, 0.9))
         bump_h = _math(g, 'ADD', _math(g, 'MULTIPLY', dent.outputs['Distance'], 0.12),
                        _math(g, 'MULTIPLY', _noise(g, 200 * scale, 2, 0.5, obj).outputs['Fac'], 0.03))
-        bump_h = _math(g, 'SUBTRACT', bump_h, _math(g, 'MULTIPLY', groove, 0.45), clamp=False)
+        bump_h = _math(g, 'SUBTRACT', bump_h, _math(g, 'MULTIPLY', groove, 0.9), clamp=False)
+        bump_h = _math(g, 'SUBTRACT', bump_h, _math(g, 'MULTIPLY', scr, 0.12), clamp=False)
         metal = 0.9 if not metal else metal
-        r_base = g.n('ShaderNodeSeparateColor', Color=_ramp(g, mott.outputs['Fac'], 0.3, 0.8, (0.26, 0.26, 0.26, 1), (0.48, 0.48, 0.48, 1))).outputs[0]
-        rough = _math(g, 'SUBTRACT', r_base, _math(g, 'MULTIPLY', pol, 0.16))
-        rough = _math(g, 'ADD', rough, _math(g, 'MULTIPLY', groove, 0.4))
+        r_base = g.n('ShaderNodeSeparateColor', Color=_ramp(g, mf, 0.3, 0.8, (0.3, 0.3, 0.3, 1), (0.44, 0.44, 0.44, 1))).outputs[0]
+        rough = _add(g, r_base, _mul(g, pol, -0.3), _mul(g, scr, -0.14), _mul(g, grime, 0.35), _mul(g, groove, 0.35))
+        rough = _math(g, 'MAXIMUM', rough, 0.14)
+        bump_s = 0.9
     elif k == 'eyes_glow':
         col = base
         emit = emit or 6.0
@@ -451,7 +492,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         col = base
 
     # Edge wear: convex edges (Cycles pointiness) chip to a lighter/bare colour.
-    if wear > 0 and k not in ('eyes_glow',) and not rich:
+    if wear > 0 and k not in ('eyes_glow', 'iron') and not rich:
         geo = g.n('ShaderNodeNewGeometry')
         chip = _noise(g, 40, 4, 0.7, obj)
         edge = _ramp(g, geo.outputs['Pointiness'], 0.52 - 0.02 * wear, 0.6 - 0.03 * wear)
@@ -459,7 +500,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         bare = rgb('#8d9298') if k == 'iron' else rgb('steel') if k in ('metal_painted', 'gunmetal') else tuple(min(1, v * 1.8 + 0.03) for v in base[:3]) + (1,)
         col = _mix(g, col, bare, _math(g, 'MULTIPLY', mask, min(1, wear * 1.4)))
     # Dirt: creases (ambient occlusion) and soot/mud, heavier low down.
-    if dirt > 0 and not rich:
+    if dirt > 0 and not rich and k != 'iron':
         ao = g.n('ShaderNodeAmbientOcclusion', Distance=0.06)
         crease = _math(g, 'SUBTRACT', 1.0, ao.outputs['AO'])
         sep = g.n('ShaderNodeSeparateXYZ', Vector=tc.outputs['Object'])

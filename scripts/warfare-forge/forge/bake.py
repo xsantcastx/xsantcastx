@@ -4,7 +4,11 @@ import bpy
 import os
 
 
-def unwrap(obj, margin=0.004):
+def unwrap(obj, size=1024, margin_px=2.5):
+    """Smart-project, then even out texel density and repack tightly. Smart project's own packing
+    (a fixed 0.004 margin per island, thousands of islands on armour) used only ~7% of the map, so
+    engraving and bump detail were averaged away in the bake; this packs to ~30%, about 4x the texel
+    density. The gap is a fixed number of pixels at the bake size."""
     bpy.context.view_layer.update()
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
@@ -14,7 +18,9 @@ def unwrap(obj, margin=0.004):
         obj.data.uv_layers.new(name='UVMap')
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=margin, area_weight=0.6, scale_to_bounds=True)
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.001, area_weight=0.6, scale_to_bounds=False)
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.uv.pack_islands(margin_method='FRACTION', margin=margin_px / size, rotate=True, shape_method='CONCAVE')
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
@@ -36,7 +42,7 @@ def _target(obj, img):
 
 
 def _bake(kind, **kw):
-    bpy.ops.object.bake(type=kind, margin=6, use_clear=True, **kw)
+    bpy.ops.object.bake(type=kind, margin=4, use_clear=True, **kw)
 
 
 def bake(obj, size=1024, out_dir=None, name=None, samples=4):
@@ -47,7 +53,7 @@ def bake(obj, size=1024, out_dir=None, name=None, samples=4):
     s.cycles.device = 'CPU'
     s.cycles.samples = samples
     s.cycles.use_denoising = False
-    unwrap(obj)
+    unwrap(obj, size)
     emit_any = any(m.get('forge_emit', 0) > 0 for m in obj.data.materials)
     metal_any = any(m.get('forge_metal', 0) > 0 for m in obj.data.materials)
 
