@@ -1,24 +1,4 @@
 {
- "armband_team": {
-  "glb": "assets/warfare/models/items/armband_team.glb",
-  "glb_female": null,
-  "h": 1,
-  "icon": "assets/warfare/icons/armband_team.webp",
-  "lods": [],
-  "skins": {
-   "gold": {
-    "glb": "assets/warfare/models/items/armband_team_gold.glb",
-    "icon": "assets/warfare/icons/armband_team_gold.webp"
-   },
-   "red": {
-    "glb": "assets/warfare/models/items/armband_team_red.glb",
-    "icon": "assets/warfare/icons/armband_team_red.webp"
-   }
-  },
-  "slot": "arm",
-  "stack": 1,
-  "w": 2
- },
  "backpack_assault": {
   "glb": "assets/warfare/models/items/backpack_assault.glb",
   "glb_female": null,
