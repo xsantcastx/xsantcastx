@@ -576,81 +576,183 @@
 }
 
 /* ── Bag screen (built by client/bag-ui.ts outside Angular, hence ::ng-deep) ─────────────────────
-   D2R-style iron frame: paper doll left, bag grid right, ground under it. Cells are --cell px. */
+   After Diablo II: Resurrected's inventory (owner's reference) and our approved mock-up
+   (warfare-inventory-v3.png): cracked stone inside a riveted rusted-iron band with thorned corners,
+   a stone title plaque with horns, recessed slots, a black 10-wide grid whose items sit on a tinted
+   field, and a gold plaque at the foot. Painted textures: client/bag-art.ts. Cells are --cell px. */
 .wf-bag { position: absolute; inset: 0; pointer-events: none; z-index: 30; font-family: var(--wf-serif); }
 :host ::ng-deep .wf-b-toggle {
   position: absolute; pointer-events: auto; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right));
   min-width: 64px; min-height: 44px;
 }
+:host ::ng-deep .wf-b-stage {
+  display: none; position: absolute; inset: 0; align-items: center; justify-content: flex-end; gap: 28px;
+  padding: 12px max(12px, 3vw, 190px) 12px 12px; box-sizing: border-box; pointer-events: none;
+}
+:host ::ng-deep .wf-b-open .wf-b-stage { display: flex; }
+:host ::ng-deep .wf-b-open .wf-b-toggle { display: none; }
+
+/* The panel: iron band (9-slice), stone inside, darkened toward the edges. */
 :host ::ng-deep .wf-b-panel {
-  display: none; position: absolute; pointer-events: auto; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  max-width: calc(100vw - 12px); max-height: calc(100vh - 12px); overflow: auto; padding: 12px 14px 10px;
-  background: var(--wf-iron-tex, none), rgb(18 15 13 / 0.94); background-size: 256px; color: var(--wf-bone);
-  border: 2px solid var(--wf-edge); box-shadow: 0 0 0 1px #000, 0 10px 40px rgb(0 0 0 / 0.7), inset 0 0 40px rgb(0 0 0 / 0.6);
+  position: relative; pointer-events: auto; box-sizing: border-box; color: var(--wf-bone);
+  border: 26px solid transparent; border-image: var(--wf-b-frame) 30 / 26px round;
+  background: radial-gradient(ellipse at 50% 45%, rgb(0 0 0 / 0) 35%, rgb(0 0 0 / 0.62) 100%), var(--wf-b-stone);
+  background-size: auto, 256px; background-clip: padding-box;
+  box-shadow: 0 18px 60px rgb(0 0 0 / 0.85);
+  filter: drop-shadow(0 0 1px rgb(0 0 0));
 }
-:host ::ng-deep .wf-b-open .wf-b-panel { display: block; }
-:host ::ng-deep .wf-b-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-:host ::ng-deep .wf-b-title { margin: 0; font-size: 20px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--wf-brass); }
-:host ::ng-deep .wf-b-close { min-height: 44px; }
-:host ::ng-deep .wf-b-body { display: flex; gap: 16px; align-items: flex-start; }
-:host ::ng-deep .wf-b-left { display: flex; flex-direction: column; gap: 10px; }
-:host ::ng-deep .wf-b-doll { display: flex; gap: 6px; }
-:host ::ng-deep .wf-b-col { display: flex; flex-direction: column; gap: 6px; }
-:host ::ng-deep .wf-b-guns { display: flex; flex-direction: column; gap: 6px; }
-:host ::ng-deep .wf-b-gunrow { display: flex; gap: 6px; align-items: center; }
-:host ::ng-deep .wf-b-sockets { display: grid; grid-template-columns: repeat(5, calc(var(--cell) * 0.8)); gap: 3px; }
+:host ::ng-deep .wf-b-panel::before, :host ::ng-deep .wf-b-panel::after {
+  content: ''; position: absolute; width: 74px; height: 74px; pointer-events: none;
+  background: var(--wf-b-corner) center / contain no-repeat; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.9));
+}
+:host ::ng-deep .wf-b-panel::before { top: -40px; left: -40px; }
+:host ::ng-deep .wf-b-panel::after { right: -40px; bottom: -40px; transform: rotate(180deg); }
+:host ::ng-deep .wf-b-main { padding: calc(var(--cell) * 0.95) calc(var(--cell) * 0.3) calc(var(--cell) * 0.25); }
+
+/* Title plaque with horns, half over the frame like D2R's. */
+:host ::ng-deep .wf-b-plaque {
+  position: absolute; left: 50%; top: -58px; width: 390px; height: 90px; margin: 0; transform: translateX(-50%);
+  background: var(--wf-b-plaque) center / 100% 100% no-repeat; pointer-events: none;
+  display: grid; place-items: center; padding-top: 34px; box-sizing: border-box;
+  font: 400 22px var(--wf-serif); font-variant: small-caps; letter-spacing: 0.3em; text-transform: none;
+  color: rgb(196 158 92); text-shadow: 0 1px 0 rgb(0 0 0), 0 0 10px rgb(0 0 0 / 0.9);
+}
+:host ::ng-deep .wf-b-plaque-s { width: 330px; font-size: 19px; }
+:host ::ng-deep .wf-b-close {
+  position: absolute; top: -18px; right: -18px; width: 44px; height: 44px; padding: 0; cursor: pointer;
+  background: linear-gradient(rgb(40 34 28), rgb(14 12 10)); border: 2px solid rgb(100 84 62); outline: 1px solid rgb(0 0 0);
+  color: rgb(214 180 120); font: 700 20px var(--wf-sans); box-shadow: inset 0 0 8px rgb(0 0 0);
+}
+:host ::ng-deep .wf-b-close:hover, :host ::ng-deep .wf-b-close:focus-visible { color: var(--wf-ember); border-color: var(--wf-ember); outline-offset: 2px; }
+
+:host ::ng-deep .wf-b-inner { display: flex; flex-direction: column; gap: calc(var(--cell) * 0.3); }
+
+/* Recessed wells: black, leather grain, hard dark rim with a worn steel edge (D2R slot frames). */
+:host ::ng-deep .wf-b-doll { position: relative; width: calc(var(--cell) * 10); height: calc(var(--cell) * 6.6); }
+:host ::ng-deep .wf-b-slot, :host ::ng-deep .wf-b-grid {
+  box-sizing: border-box;
+  background: linear-gradient(rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.5)), var(--wf-b-leather); background-size: auto, 256px;
+  border: 3px solid rgb(58 52 44); border-top-color: rgb(84 76 64); border-left-color: rgb(76 68 58);
+  box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 0 0 1px rgb(0 0 0), inset 0 0 calc(var(--cell) * 0.4) rgb(0 0 0 / 0.95), 0 2px 6px rgb(0 0 0 / 0.7);
+}
+:host ::ng-deep .wf-b-slot { position: absolute; display: grid; place-items: center; }
+:host ::ng-deep .wf-b-slot-l {
+  font-size: 11px; font-variant: small-caps; letter-spacing: 0.08em; color: rgb(150 134 108 / 0.4); pointer-events: none; text-align: center;
+}
+:host ::ng-deep .wf-b-extra { visibility: hidden; }
+:host ::ng-deep .wf-b-draggear .wf-b-extra { visibility: visible; }
+:host ::ng-deep .wf-b-target { border-color: rgb(196 158 92); box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 0 18px rgb(0 0 0 / 0.9), 0 0 14px rgb(255 160 60 / 0.55); }
+:host ::ng-deep .wf-b-slot > .wf-b-item:hover { background: rgb(255 255 255 / 0.04); }
+:host ::ng-deep .wf-b-slot:hover .wf-b-slot-l { color: rgb(196 170 120 / 0.85); }
+:host ::ng-deep .wf-b-slot > .wf-b-item { position: absolute; inset: 3px; width: auto; height: auto; background: none; }
+:host ::ng-deep .wf-b-slot > .wf-b-item.wf-b-r-common, :host ::ng-deep .wf-b-slot > .wf-b-item.wf-b-r-uncommon { outline: none; }
+:host ::ng-deep .wf-b-slot > .wf-b-item .wf-b-icon { filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.95)); }
+/* Long guns stand upright in the weapon columns, as D2R draws its weapons. */
+:host ::ng-deep .wf-b-upright .wf-b-icon {
+  position: absolute; left: 50%; top: 50%; width: calc(var(--cell) * 3.75); height: calc(var(--cell) * 1.8);
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+:host ::ng-deep .wf-b-tabs { position: absolute; top: 0; display: flex; gap: 3px; width: calc(var(--cell) * 2); height: calc(var(--cell) * 0.45); }
+:host ::ng-deep .wf-b-tab {
+  flex: 1; display: grid; place-items: center; box-sizing: border-box;
+  background: linear-gradient(rgb(30 27 24), rgb(10 9 8)); border: 2px solid rgb(58 52 44); outline: 1px solid rgb(0 0 0);
+  font: 400 15px var(--wf-serif); color: rgb(120 108 90);
+}
+:host ::ng-deep .wf-b-tab.on { color: rgb(226 190 120); border-color: rgb(110 94 70); }
+/* Gun sockets: dark holes over the weapon; fitted ones show the attachment. */
+:host ::ng-deep .wf-b-socks {
+  position: absolute; top: 6px; bottom: 6px; left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; justify-content: center; gap: 6px; pointer-events: none;
+}
+:host ::ng-deep .wf-b-socks-s { top: auto; bottom: 3px; flex-direction: row; gap: 3px; }
 :host ::ng-deep .wf-b-sock {
-  position: relative; width: calc(var(--cell) * 0.8); height: calc(var(--cell) * 0.8); display: grid; place-items: center;
-  background: rgb(0 0 0 / 0.55); border: 1px dashed rgb(154 140 120 / 0.45); font-size: 9px; color: var(--wf-dim); overflow: hidden;
+  position: relative; pointer-events: auto; box-sizing: border-box; width: calc(var(--cell) * 0.52); height: calc(var(--cell) * 0.52);
+  border-radius: 50%; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(circle at 50% 40%, rgb(0 0 0 / 0.9), rgb(20 18 16 / 0.85));
+  border: 2px solid rgb(70 62 52); box-shadow: inset 0 2px 4px rgb(0 0 0), 0 0 0 1px rgb(0 0 0);
 }
-:host ::ng-deep .wf-b-sock[data-att] { border: 1px solid var(--rar); cursor: grab; }
-:host ::ng-deep .wf-b-slot {
-  position: relative; display: grid; place-items: center; background: rgb(0 0 0 / 0.5);
-  border: 1px solid rgb(90 70 50 / 0.8); box-shadow: inset 0 0 12px rgb(0 0 0 / 0.8);
-}
-:host ::ng-deep .wf-b-slot-l { font-size: 10px; color: var(--wf-dim); text-transform: uppercase; letter-spacing: 0.06em; }
-:host ::ng-deep .wf-b-slot > .wf-b-item { position: absolute; inset: 2px; width: auto; height: auto; }
-:host ::ng-deep .wf-b-right { display: flex; flex-direction: column; gap: 6px; }
+:host ::ng-deep .wf-b-socks-s .wf-b-sock { width: calc(var(--cell) * 0.36); height: calc(var(--cell) * 0.36); border-width: 1px; }
+:host ::ng-deep .wf-b-sock[data-att] { border-color: var(--rar); cursor: grab; background: rgb(12 14 30 / 0.92); }
+/* Empty holes show when you point at the gun or carry an attachment (D2R shows sockets on hover). */
+:host ::ng-deep .wf-b-sock:not([data-att]) { opacity: 0; transition: opacity 0.15s; }
+:host ::ng-deep .wf-b-slot:hover .wf-b-sock, :host ::ng-deep .wf-b-dragatt .wf-b-sock { opacity: 1; }
+:host ::ng-deep .wf-b-sock .wf-b-icon { width: 90%; height: 90%; }
+:host ::ng-deep .wf-b-sock .wf-b-name { font-size: 7px; }
+
+/* The grid: black cells, thin dark lines; items sit on a tinted field (D2R's blue). */
 :host ::ng-deep .wf-b-grid {
-  position: relative; width: calc(var(--cell) * var(--cols)); height: calc(var(--cell) * var(--rows));
+  position: relative; width: calc(var(--cell) * var(--cols) + 6px); height: calc(var(--cell) * var(--rows) + 6px);
   display: grid; grid-template-columns: repeat(var(--cols), var(--cell)); grid-auto-rows: var(--cell);
-  background: rgb(0 0 0 / 0.55); border: 1px solid var(--wf-edge);
+  background: rgb(2 2 2);
 }
-:host ::ng-deep .wf-b-cell { border: 1px solid rgb(90 70 50 / 0.22); }
+:host ::ng-deep .wf-b-cell { box-sizing: border-box; border: 1px solid rgb(38 36 34); background: linear-gradient(rgb(255 255 255 / 0.015), rgb(0 0 0 / 0.2)); }
 :host ::ng-deep .wf-b-grid > .wf-b-item { position: absolute; }
 :host ::ng-deep .wf-b-item {
-  box-sizing: border-box; display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none; overflow: hidden;
-  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--rar) 22%, transparent), rgb(14 12 10 / 0.9) 75%);
-  border: 1px solid var(--rar); color: var(--wf-bone);
+  position: relative; box-sizing: border-box; display: grid; place-items: center; cursor: grab; touch-action: none; user-select: none; overflow: hidden;
+  background: color-mix(in srgb, var(--rar) 14%, rgb(16 20 62 / 0.62)); outline: 1px solid rgb(0 0 0 / 0.9); outline-offset: -1px;
+  color: var(--wf-bone);
 }
-:host ::ng-deep .wf-b-item:hover { outline: 2px solid var(--rar); outline-offset: -2px; }
+:host ::ng-deep .wf-b-r-common { background: rgb(18 22 70 / 0.62); }
+:host ::ng-deep .wf-b-item:hover { background-color: color-mix(in srgb, var(--rar) 26%, rgb(24 30 90 / 0.75)); }
 :host ::ng-deep .wf-b-r-legendary { animation: wf-b-glow 1.6s ease-in-out infinite alternate; }
 @keyframes wf-b-glow { from { box-shadow: inset 0 0 6px rgb(255 178 63 / 0.4); } to { box-shadow: inset 0 0 18px rgb(255 178 63 / 0.85), 0 0 8px rgb(255 178 63 / 0.5); } }
-:host ::ng-deep .wf-b-icon { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-:host ::ng-deep .wf-b-name { padding: 2px; font-size: 11px; line-height: 1.1; text-align: center; pointer-events: none; }
-:host ::ng-deep .wf-b-name-s { font-size: 9px; }
-:host ::ng-deep .wf-b-qty, :host ::ng-deep .wf-b-atts {
-  position: absolute; bottom: 1px; right: 3px; font: 700 11px var(--wf-sans); color: var(--wf-bone); text-shadow: 0 1px 2px #000; pointer-events: none;
+:host ::ng-deep .wf-b-icon { max-width: none; max-height: none; width: 94%; height: 94%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.9)); }
+:host ::ng-deep .wf-b-rot .wf-b-icon { position: absolute; left: 50%; top: 50%; width: var(--iw); height: var(--ih); transform: translate(-50%, -50%) rotate(90deg); }
+:host ::ng-deep .wf-b-name { padding: 2px; font-size: 12px; line-height: 1.1; text-align: center; pointer-events: none; }
+:host ::ng-deep .wf-b-name-s { font-size: 10px; }
+:host ::ng-deep .wf-b-qty {
+  position: absolute; top: 2px; left: 4px; font: 700 13px var(--wf-sans); color: rgb(255 255 255); text-shadow: 0 0 2px rgb(0 0 0), 0 1px 2px rgb(0 0 0); pointer-events: none;
 }
-:host ::ng-deep .wf-b-atts { left: 3px; right: auto; color: var(--wf-coin); }
-:host ::ng-deep .wf-b-sub { font-size: 12px; color: var(--wf-brass); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 4px; }
-:host ::ng-deep .wf-b-ground { display: flex; flex-direction: column; gap: 6px; max-width: calc(var(--cell) * 10); }
-:host ::ng-deep .wf-b-pile { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-:host ::ng-deep .wf-b-pile .wf-b-item { position: relative; }
-:host ::ng-deep .wf-b-pile-of { width: 100%; font-size: 12px; color: var(--wf-blood); }
-:host ::ng-deep .wf-b-takeall { min-height: 44px; }
-:host ::ng-deep .wf-b-none { margin: 0; font-size: 12px; color: var(--wf-dim); }
-:host ::ng-deep .wf-b-foot { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 10px; font-size: 13px; color: var(--wf-dim); }
-:host ::ng-deep .wf-b-scrap { color: var(--wf-coin); }
-:host ::ng-deep .wf-b-using { color: var(--wf-good); }
+
+/* Foot: the gold plaque (banked Scrap) centred under the grid, armour beside it. */
+:host ::ng-deep .wf-b-foot { position: relative; display: flex; justify-content: center; align-items: center; margin-top: calc(var(--cell) * 0.28); min-height: 40px; }
+:host ::ng-deep .wf-b-gold {
+  display: flex; align-items: center; gap: 10px; min-width: 190px; height: 38px; padding: 0 16px; box-sizing: border-box;
+  background: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.75)), var(--wf-b-leather); background-size: auto, 256px;
+  border: 3px solid rgb(58 52 44); border-top-color: rgb(84 76 64); box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 0 10px rgb(0 0 0);
+}
+:host ::ng-deep .wf-b-coin {
+  width: 20px; height: 20px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 38% 35%, rgb(255 233 160), rgb(176 122 32) 60%, rgb(58 34 6));
+  box-shadow: 0 0 0 1px rgb(40 24 6), 0 1px 3px rgb(0 0 0);
+}
+:host ::ng-deep .wf-b-scrap { font: 400 20px var(--wf-serif); letter-spacing: 0.06em; color: rgb(226 196 140); text-shadow: 0 1px 0 rgb(0 0 0); }
+:host ::ng-deep .wf-b-armour { position: absolute; right: 2px; font-size: 14px; color: rgb(168 196 230); text-shadow: 0 1px 2px rgb(0 0 0); }
+:host ::ng-deep .wf-b-using { position: absolute; left: 2px; font-size: 14px; color: var(--wf-good); }
+
+/* The ground panel (left of the inventory, only when something lies at your feet). */
+:host ::ng-deep .wf-b-groundp { display: none; padding: calc(var(--cell) * 0.85) 12px 14px; max-width: calc(var(--cell) * 7.5); max-height: calc(100vh - 80px); }
+:host ::ng-deep .wf-b-groundp.wf-b-has { display: block; }
+:host ::ng-deep .wf-b-ground { display: flex; flex-direction: column; gap: 14px; overflow: auto; max-height: calc(100vh - 170px); }
+:host ::ng-deep .wf-b-pile { display: flex; flex-direction: column; gap: 8px; }
+:host ::ng-deep .wf-b-pile-items {
+  display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; background: rgb(2 2 2);
+  border: 3px solid rgb(58 52 44); box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 0 12px rgb(0 0 0);
+}
+:host ::ng-deep .wf-b-pile-of { font-size: 15px; color: rgb(220 70 60); text-shadow: 0 1px 2px rgb(0 0 0); }
+:host ::ng-deep .wf-b-btn {
+  align-self: center; min-height: 44px; padding: 0 22px; cursor: pointer;
+  background: linear-gradient(rgb(44 38 30), rgb(16 14 12)); border: 2px solid rgb(100 84 62); outline: 1px solid rgb(0 0 0);
+  font: 400 17px var(--wf-serif); font-variant: small-caps; letter-spacing: 0.08em; color: rgb(220 186 124); box-shadow: inset 0 0 10px rgb(0 0 0);
+}
+:host ::ng-deep .wf-b-btn:hover, :host ::ng-deep .wf-b-btn:focus-visible { color: rgb(255 255 255); border-color: var(--wf-ember); }
+
+/* Hover card, D2R-style: black glass, centred lines, the name in its rarity colour. */
 :host ::ng-deep .wf-b-card {
-  display: none; position: fixed; z-index: 55; width: 290px; padding: 10px 12px; pointer-events: none;
-  background: rgb(10 8 7 / 0.96); border: 1px solid var(--rar, var(--wf-edge)); box-shadow: 0 6px 24px rgb(0 0 0 / 0.8);
-  font-size: 14px; line-height: 1.35; color: var(--wf-bone);
+  display: none; position: fixed; z-index: 55; min-width: 280px; max-width: 420px; padding: 14px 22px 16px; pointer-events: none; box-sizing: border-box;
+  background: rgb(0 0 0 / 0.88); border: 1px solid rgb(60 54 46); box-shadow: 0 0 0 1px rgb(0 0 0), 0 8px 30px rgb(0 0 0 / 0.9);
+  font: 400 17px/1.45 var(--wf-serif); color: rgb(236 230 214); text-align: center;
 }
 :host ::ng-deep .wf-b-card-on { display: block; }
-:host ::ng-deep .wf-b-c-name { font-size: 17px; font-weight: 700; color: var(--rar); }
-:host ::ng-deep .wf-b-c-rar { font-size: 12px; color: var(--wf-dim); margin-bottom: 6px; }
-:host ::ng-deep .wf-b-c-lines { margin: 0 0 6px; padding: 0; list-style: none; }
-:host ::ng-deep .wf-b-c-found { font-size: 12px; color: var(--wf-brass); }
-:host ::ng-deep .wf-b-c-use { font-size: 12px; color: var(--wf-dim); font-style: italic; }
+:host ::ng-deep .wf-b-c-name { font-size: 23px; color: var(--rar); margin-bottom: 2px; }
+:host ::ng-deep .wf-b-c-rar { font-size: 15px; color: rgb(170 160 140); margin-bottom: 8px; }
+:host ::ng-deep .wf-b-c-lines { margin: 0 0 8px; padding: 0; list-style: none; }
+:host ::ng-deep .wf-b-c-lines li { margin: 1px 0; }
+:host ::ng-deep .wf-b-c-found { font-size: 15px; color: rgb(136 150 255); }
+:host ::ng-deep .wf-b-c-use { font-size: 15px; color: rgb(200 184 150); }
+
+@media (max-width: 900px) {
+  :host ::ng-deep .wf-b-stage { flex-direction: column-reverse; justify-content: flex-start; align-items: center; gap: 56px; padding: 56px 8px 12px; overflow: auto; pointer-events: auto; }
+  :host ::ng-deep .wf-b-plaque { width: 280px; height: 66px; top: -42px; padding-top: 24px; font-size: 17px; }
+  :host ::ng-deep .wf-b-panel { border-width: 16px; border-image-width: 16px; }
+}

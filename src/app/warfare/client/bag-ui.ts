@@ -14,8 +14,9 @@
  */
 import type { BagOp } from '../sim/bag';
 import type { Inventory } from '../sim/inventory';
-import { type EquipSlot, gunStats, type ItemDef, itemDef, type Mount, MOUNTS, type Rarity } from '../sim/items';
+import { type EquipSlot, type GunClass, gunStats, type ItemDef, itemDef, ITEMS, type Mount, MOUNTS, type Rarity } from '../sim/items';
 import { WEAPONS } from '../sim/rules';
+import { bagArtVars } from './bag-art';
 import type { Translate } from './social';
 
 export interface BagCell {
@@ -40,13 +41,30 @@ export const RARITY_COLOR: Readonly<Record<Rarity, string>> = {
   common: '#b8ae9a', uncommon: '#7fbf6a', rare: '#7fb2ff', epic: '#b884ff', legendary: '#ffb23f',
 };
 
-/** Paper doll: three columns of body slots, then the guns. */
-const DOLL: readonly (readonly EquipSlot[])[] = [
-  ['head', 'eyes', 'face', 'shoulders', 'cape'],
-  ['torso', 'vest', 'arms', 'hands', 'belt'],
-  ['legs', 'knees', 'feet', 'back'],
-];
-const GUN_SLOTS: readonly EquipSlot[] = ['gun1', 'gun2', 'sidearm'];
+/**
+ * Paper doll after Diablo II: Resurrected's inventory (owner's reference): the two weapons as tall
+ * columns left and right under I / II tabs, helmet top centre, armour under it, belt under that,
+ * gloves bottom-left, boots bottom-right, the two "ring" wells either side of the belt (sidearm and
+ * backpack). Our extra clothing layers sit in two narrow bands between the weapons and the centre.
+ * Units are cells: [x, y, w, h].
+ */
+const DOLL: Readonly<Partial<Record<EquipSlot, readonly [number, number, number, number]>>> = {
+  gun1: [0, 0.55, 2, 4], gun2: [8, 0.55, 2, 4],
+  head: [4, 0.15, 2, 2], vest: [4, 2.35, 2, 3], belt: [4, 5.55, 2, 1],
+  hands: [0, 4.75, 2, 1.8], feet: [8, 4.75, 2, 1.8],
+  sidearm: [2.2, 5.55, 1.6, 1], back: [6.2, 5.55, 1.6, 1],
+  eyes: [6.3, 1.1, 1.2, 1.2],
+  shoulders: [2.3, 0.15, 1.4, 1.2], arms: [2.3, 1.5, 1.4, 1.2], torso: [2.3, 2.85, 1.4, 1.2], face: [2.3, 4.2, 1.4, 1.15],
+  cape: [6.3, 2.5, 1.4, 1.2], legs: [6.3, 3.85, 1.4, 1.2],
+  knees: [6.3, 5.55 - 1.3, 1.4, 1.15],
+};
+/** Layers D2R has no slot for: their wells show only when worn, or while you carry something they take. */
+const EXTRA: ReadonlySet<EquipSlot> = new Set(['shoulders', 'arms', 'torso', 'face', 'cape', 'legs', 'knees']);
+const DOLL_H = 6.6;
+const LONG_GUNS: readonly EquipSlot[] = ['gun1', 'gun2'];
+
+/** The mounts any attachment fits on a gun class (a pistol has no under-barrel rail). */
+const mountsFor = (cls: GunClass): Mount[] => MOUNTS.filter(m => [...ITEMS.values()].some(d => d.attachment?.mount === m && d.attachment.fits.includes(cls)));
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -58,13 +76,15 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?:
 
 /** Item icons rendered by the Forge (src/assets/warfare/items.json), when they exist. */
 let icons: Record<string, string> | null = null;
-function loadIcons(): void {
-  if (icons) return;
+let iconsReady: Promise<void> | null = null;
+function loadIcons(): Promise<void> {
+  if (iconsReady) return iconsReady;
   icons = {};
-  fetch('/assets/warfare/items.json').then(r => (r.ok ? r.json() : null)).then((m: Record<string, { icon?: string }> | null) => {
+  iconsReady = fetch('/assets/warfare/items.json').then(r => (r.ok ? r.json() : null)).then((m: Record<string, { icon?: string }> | null) => {
     if (!m) return;
     for (const [id, v] of Object.entries(m)) if (v?.icon) icons![id] = v.icon.startsWith('/') ? v.icon : `/${v.icon}`;
   }).catch(() => undefined);
+  return iconsReady;
 }
 
 interface Drag {
@@ -75,51 +95,56 @@ interface Drag {
 export class BagPanel {
   private readonly panel: HTMLElement;
   private readonly doll: HTMLElement;
-  private readonly guns: HTMLElement;
   private readonly grid: HTMLElement;
+  private readonly groundPanel: HTMLElement;
   private readonly ground: HTMLElement;
   private readonly foot: HTMLElement;
   private readonly card: HTMLElement;
   private readonly toggle: HTMLButtonElement;
   private opened = false;
+  private painted = false;
   private drawn = '';
-  private cell = 44;
+  private cell = 56;
   private view: BagView | null = null;
   private drag: Drag | null = null;
   private press = 0;
 
   constructor(private readonly root: HTMLElement, private readonly host: BagHost, private readonly t: Translate, private readonly touch: boolean) {
-    loadIcons();
+    void loadIcons().then(() => { this.drawn = ''; this.update(); });
     root.replaceChildren();
     this.toggle = el('button', 'wf-btn wf-b-toggle', root, t('warfare.bag.button'));
     this.toggle.type = 'button';
     this.toggle.dataset['testid'] = 'wf-bag-toggle';
     this.toggle.addEventListener('click', () => this.setOpen(!this.opened));
-    this.panel = el('div', 'wf-b-panel', root);
+    const stage = el('div', 'wf-b-stage', root);
+
+    // What lies at your feet: its own framed panel left of the inventory (where D2R puts the stash).
+    this.groundPanel = el('div', 'wf-b-panel wf-b-groundp', stage);
+    el('div', 'wf-b-plaque wf-b-plaque-s', this.groundPanel, t('warfare.bag.ground'));
+    this.ground = el('div', 'wf-b-ground', this.groundPanel);
+
+    this.panel = el('div', 'wf-b-panel wf-b-main', stage);
     this.panel.setAttribute('role', 'dialog');
     this.panel.setAttribute('aria-label', t('warfare.bag.title'));
     this.panel.dataset['testid'] = 'wf-bag';
-    const head = el('div', 'wf-b-head', this.panel);
-    el('h2', 'wf-b-title', head, t('warfare.bag.title'));
-    const close = el('button', 'wf-btn wf-b-close', head, t('warfare.bag.close'));
+    el('h2', 'wf-b-plaque', this.panel, t('warfare.bag.title'));
+    const close = el('button', 'wf-b-close', this.panel, '✕');
     close.type = 'button';
+    close.setAttribute('aria-label', t('warfare.bag.close'));
     close.addEventListener('click', () => this.setOpen(false));
-    const body = el('div', 'wf-b-body', this.panel);
-    const left = el('div', 'wf-b-left', body);
-    this.doll = el('div', 'wf-b-doll', left);
-    this.guns = el('div', 'wf-b-guns', left);
-    const right = el('div', 'wf-b-right', body);
-    this.grid = el('div', 'wf-b-grid', right);
+    const inner = el('div', 'wf-b-inner', this.panel);
+    this.doll = el('div', 'wf-b-doll', inner);
+    this.grid = el('div', 'wf-b-grid', inner);
     this.grid.dataset['zone'] = 'grid';
-    el('div', 'wf-b-sub', right, t('warfare.bag.ground'));
-    this.ground = el('div', 'wf-b-ground', right);
     this.foot = el('div', 'wf-b-foot', this.panel);
     this.card = el('div', 'wf-b-card', root);
     this.card.setAttribute('role', 'tooltip');
-    this.panel.addEventListener('contextmenu', e => e.preventDefault());
-    this.panel.addEventListener('pointerdown', e => this.down(e));
-    this.panel.addEventListener('pointerover', e => this.hover(e));
-    this.panel.addEventListener('pointerout', () => { if (!this.drag) this.card.classList.remove('wf-b-card-on'); });
+    for (const p of [this.panel, this.groundPanel]) {
+      p.addEventListener('contextmenu', e => e.preventDefault());
+      p.addEventListener('pointerdown', e => this.down(e));
+      p.addEventListener('pointerover', e => this.hover(e));
+      p.addEventListener('pointerout', () => { if (!this.drag) this.card.classList.remove('wf-b-card-on'); });
+    }
     window.addEventListener('pointermove', this.moveFn);
     window.addEventListener('pointerup', this.upFn);
     window.addEventListener('pointercancel', this.upFn);
@@ -129,6 +154,8 @@ export class BagPanel {
   get isOpen(): boolean { return this.opened; }
 
   setOpen(on: boolean): void {
+    // The painted stone, iron and leather are made the first time the inventory opens, not at load.
+    if (on && !this.painted) { this.painted = true; for (const [k, v] of Object.entries(bagArtVars())) this.root.style.setProperty(k, v); }
     this.opened = on;
     this.root.classList.toggle('wf-b-open', on);
     this.toggle.setAttribute('aria-expanded', String(on));
@@ -163,33 +190,21 @@ export class BagPanel {
 
   private render(v: BagView): void {
     const t = this.t;
-    // Phones: cells shrink to fit the screen height, never under 30 px (≥44 px buttons stay elsewhere).
-    this.cell = this.touch ? Math.max(30, Math.min(44, Math.floor((innerHeight - 170) / Math.max(v.rows + 2, 8)))) : 44;
-    this.panel.style.setProperty('--cell', `${this.cell}px`);
+    // One cell size for doll and grid, as big as the screen allows (D2R's cells are ~58 px at 1080p).
+    const fit = Math.floor((innerHeight - 300) / (DOLL_H + 0.6 + v.rows));
+    this.cell = Math.max(this.touch ? 26 : 30, Math.min(58, fit, Math.floor((innerWidth - 40) / 10.6)));
+    this.root.style.setProperty('--cell', `${this.cell}px`);
 
     this.doll.replaceChildren();
-    for (const col of DOLL) {
-      const c = el('div', 'wf-b-col', this.doll);
-      for (const slot of col) this.slotBox(c, slot, v.equip[slot], 1.7, 1.7);
+    for (const [slot, box] of Object.entries(DOLL) as [EquipSlot, readonly [number, number, number, number]][]) {
+      this.slotBox(this.doll, slot, v.equip[slot], box);
     }
-    this.guns.replaceChildren();
-    for (const slot of GUN_SLOTS) {
-      const row = el('div', 'wf-b-gunrow', this.guns);
-      const it = v.equip[slot];
-      this.slotBox(row, slot, it, 4.6, 1.6);
-      const sockets = el('div', 'wf-b-sockets', row);
-      for (const m of MOUNTS) {
-        const s = el('div', 'wf-b-sock', sockets);
-        s.title = t(`warfare.mount.${m}`);
-        s.dataset['mount'] = m;
-        if (it) s.dataset['gun'] = String(it.uid);
-        const att = it?.atts?.[m];
-        if (att) {
-          s.dataset['att'] = att;
-          s.style.setProperty('--rar', RARITY_COLOR[itemDef(att)?.rarity ?? 'common']);
-          this.face(s, att, 1);
-        } else el('span', 'wf-b-sock-l', s, t(`warfare.mount.${m}`).slice(0, 3));
-      }
+    // I / II tabs over the weapon columns, lit on the gun in hand (D2R's weapon swap tabs).
+    for (const [slot, x] of [['gun1', 0], ['gun2', 8]] as const) {
+      const tabs = el('div', 'wf-b-tabs', this.doll);
+      tabs.style.left = `calc(var(--cell) * ${x})`;
+      el('span', `wf-b-tab${slot === 'gun1' ? ' on' : ''}`, tabs, 'I');
+      el('span', `wf-b-tab${slot === 'gun2' ? ' on' : ''}`, tabs, 'II');
     }
 
     this.grid.replaceChildren();
@@ -204,56 +219,85 @@ export class BagPanel {
       const [w, h] = it.rot ? [it.h, it.w] : [it.w, it.h];
       b.style.left = `calc(var(--cell) * ${it.x})`; b.style.top = `calc(var(--cell) * ${it.y})`;
       b.style.width = `calc(var(--cell) * ${w})`; b.style.height = `calc(var(--cell) * ${h})`;
+      if (it.rot) { b.classList.add('wf-b-rot'); b.style.setProperty('--iw', `calc(var(--cell) * ${it.w * 0.94})`); b.style.setProperty('--ih', `calc(var(--cell) * ${it.h * 0.94})`); }
       b.dataset['from'] = 'bag';
       if (itemDef(it.id)?.gun) b.dataset['gun'] = String(it.uid);
     }
 
     this.ground.replaceChildren();
-    if (!v.ground.length) el('p', 'wf-b-none', this.ground, t('warfare.bag.groundNone'));
+    this.groundPanel.classList.toggle('wf-b-has', v.ground.length > 0);
     for (const p of v.ground) {
       const row = el('div', 'wf-b-pile', this.ground);
       if (p.of) el('span', 'wf-b-pile-of', row, t('warfare.loot.bagOf', { name: p.of }));
+      const items = el('div', 'wf-b-pile-items', row);
       for (const it of p.items) {
-        const b = this.itemBox(row, it, true);
+        const b = this.itemBox(items, it, true);
         b.dataset['from'] = 'ground';
         b.dataset['pile'] = String(p.pile);
       }
-      const all = el('button', 'wf-btn wf-b-takeall', row, t('warfare.bag.takeAll'));
+      const all = el('button', 'wf-b-btn wf-b-takeall', row, t('warfare.bag.takeAll'));
       all.type = 'button';
       all.dataset['testid'] = 'wf-take-all';
       all.addEventListener('click', () => { this.host.op({ op: 'take', pile: p.pile }); this.drawn = ''; this.update(); });
     }
 
     this.foot.replaceChildren();
-    el('span', 'wf-b-scrap', this.foot, t('warfare.bag.scrap', { n: v.scrap }));
-    el('span', 'wf-b-armour', this.foot, t('warfare.bag.armour', { n: `${Math.round(v.armour)}/${v.armourMax}` }));
-    if (v.using) el('span', 'wf-b-using', this.foot, t('warfare.bag.using', { name: t(`warfare.item.${v.using}`) }));
-    el('span', 'wf-b-help', this.foot, t(this.touch ? 'warfare.bag.helpTouch' : 'warfare.bag.help'));
+    const gold = el('div', 'wf-b-gold', this.foot);
+    el('span', 'wf-b-coin', gold);
+    el('span', 'wf-b-scrap', gold, v.scrap.toLocaleString());
+    gold.title = t('warfare.bag.scrap', { n: v.scrap });
+    const arm = el('div', 'wf-b-armour', this.foot, t('warfare.bag.armour', { n: `${Math.round(v.armour)} / ${v.armourMax}` }));
+    arm.title = t('warfare.bag.armour', { n: '' });
+    if (v.using) el('div', 'wf-b-using', this.foot, t('warfare.bag.using', { name: t(`warfare.item.${v.using}`) }));
   }
 
-  private slotBox(parent: HTMLElement, slot: EquipSlot, it: BagCell | undefined, w: number, h: number): void {
-    const s = el('div', `wf-b-slot wf-b-slot-${slot}`, parent);
+  private slotBox(parent: HTMLElement, slot: EquipSlot, it: BagCell | undefined, [x, y, w, h]: readonly [number, number, number, number]): void {
+    const s = el('div', `wf-b-slot wf-b-slot-${slot}${EXTRA.has(slot) && !it ? ' wf-b-extra' : ''}`, parent);
     s.dataset['slot'] = slot;
+    s.style.left = `calc(var(--cell) * ${x})`;
+    s.style.top = `calc(var(--cell) * ${y})`;
     s.style.width = `calc(var(--cell) * ${w})`;
     s.style.height = `calc(var(--cell) * ${h})`;
-    if (!it) { el('span', 'wf-b-slot-l', s, this.t(`warfare.slot.${slot}`)); return; }
-    const b = this.itemBox(s, it);
-    b.dataset['from'] = 'slot';
-    b.dataset['slot'] = slot;
-    if (it.serial) b.dataset['gun'] = String(it.uid);
+    s.title = this.t(`warfare.slot.${slot}`);
+    const gun = slot === 'gun1' || slot === 'gun2' || slot === 'sidearm';
+    if (!it) {
+      el('span', 'wf-b-slot-l', s, this.t(`warfare.slot.${slot}`));
+    } else {
+      const b = this.itemBox(s, it);
+      b.dataset['from'] = 'slot';
+      b.dataset['slot'] = slot;
+      if (it.serial) b.dataset['gun'] = String(it.uid);
+      if (LONG_GUNS.includes(slot)) b.classList.add('wf-b-upright');
+    }
+    // Sockets on a gun, D2R-style: holes over the weapon, filled with what is fitted.
+    if (gun && it) {
+      const cls = itemDef(it.id)?.gun?.cls;
+      const socks = el('div', `wf-b-socks${slot === 'sidearm' ? ' wf-b-socks-s' : ''}`, s);
+      for (const m of cls ? mountsFor(cls) : MOUNTS) {
+        const k = el('div', 'wf-b-sock', socks);
+        k.title = this.t(`warfare.mount.${m}`);
+        k.dataset['mount'] = m;
+        k.dataset['gun'] = String(it.uid);
+        const att = it.atts?.[m];
+        if (att) {
+          k.dataset['att'] = att;
+          k.style.setProperty('--rar', RARITY_COLOR[itemDef(att)?.rarity ?? 'common']);
+          this.face(k, att, 1);
+        }
+      }
+    }
   }
 
-  /** One item: rarity frame, icon (or its name), stack count; legendary items glow. */
+  /** One item: rarity-tinted cell, icon (or its name), stack count; legendary items glow. */
   private itemBox(parent: HTMLElement, it: BagCell, small = false): HTMLElement {
     const d = itemDef(it.id);
     const b = el('div', `wf-b-item wf-b-r-${d?.rarity ?? 'common'}${small ? ' wf-b-item-s' : ''}`, parent);
     b.dataset['uid'] = String(it.uid);
     b.dataset['id'] = it.id;
     b.style.setProperty('--rar', RARITY_COLOR[d?.rarity ?? 'common']);
-    if (small) { b.style.width = `calc(var(--cell) * ${Math.min(it.w, 3)})`; b.style.height = `calc(var(--cell) * ${Math.min(it.h, 2)})`; }
+    if (small) { b.style.width = `calc(var(--cell) * ${Math.min(it.w, 4)})`; b.style.height = `calc(var(--cell) * ${Math.min(it.h, 3)})`; }
     this.face(b, it.id, it.w);
     if (it.qty > 1) el('span', 'wf-b-qty', b, String(it.qty));
-    if (it.atts && Object.keys(it.atts).length) el('span', 'wf-b-atts', b, '+' + Object.keys(it.atts).length);
     return b;
   }
 
@@ -261,7 +305,7 @@ export class BagPanel {
     const src = icons?.[id] ?? icons?.[itemDef(id)?.id ?? ''];
     if (src) {
       const img = el('img', 'wf-b-icon', b);
-      img.src = src; img.alt = ''; img.draggable = false;
+      img.src = src; img.alt = this.t(`warfare.item.${itemDef(id)?.id ?? id}`); img.draggable = false;
     } else el('span', `wf-b-name${w <= 1 ? ' wf-b-name-s' : ''}`, b, this.t(`warfare.item.${itemDef(id)?.id ?? id}`));
   }
 
@@ -275,11 +319,12 @@ export class BagPanel {
     const cell = this.find(Number(tgt.dataset['uid']));
     this.fillCard(id, cell);
     const r = tgt.getBoundingClientRect();
-    const cw = 290;
-    const x = r.right + 10 + cw > innerWidth ? Math.max(6, r.left - cw - 10) : r.right + 10;
-    this.card.style.left = `${x}px`;
-    this.card.style.top = `${Math.max(6, Math.min(innerHeight - 260, r.top))}px`;
+    // D2R places the card beside the item, on whichever side has room, kept on screen.
     this.card.classList.add('wf-b-card-on');
+    const cw = this.card.offsetWidth, ch = this.card.offsetHeight;
+    const x = r.left - cw - 14 >= 6 ? r.left - cw - 14 : Math.min(innerWidth - cw - 6, r.right + 14);
+    this.card.style.left = `${x}px`;
+    this.card.style.top = `${Math.max(6, Math.min(innerHeight - ch - 6, r.top + r.height / 2 - ch / 2))}px`;
   }
 
   private fillCard(id: string, cell: BagCell | undefined): void {
@@ -327,10 +372,13 @@ export class BagPanel {
     const ghost = el('div', 'wf-b-ghost', document.body);
     Object.assign(ghost.style, {
       position: 'fixed', zIndex: '60', pointerEvents: 'none', display: 'grid', placeItems: 'center', opacity: '0.85',
-      background: 'rgba(20,17,15,0.85)', border: `2px solid ${RARITY_COLOR[itemDef(cell.id)?.rarity ?? 'common']}`,
-      color: '#e8dcc4', font: '600 11px Georgia, serif', textAlign: 'center', boxSizing: 'border-box',
+      background: 'rgba(10,12,30,0.55)', outline: `1px solid ${RARITY_COLOR[itemDef(cell.id)?.rarity ?? 'common']}`,
+      color: '#e8dcc4', font: '600 13px Georgia, serif', textAlign: 'center', boxSizing: 'border-box',
+      filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.9))',
     });
     this.face(ghost, cell.id, cell.w);
+    const gi = ghost.querySelector('img');
+    if (gi) Object.assign(gi.style, { width: '100%', height: '100%', objectFit: 'contain' });
     this.drag = {
       cell, from, pile: tgt.dataset['pile'] ? Number(tgt.dataset['pile']) : undefined, slot: tgt.dataset['slot'] as EquipSlot | undefined,
       mount: tgt.dataset['mount'] as Mount | undefined, gunUid, rot: cell.rot,
@@ -339,6 +387,9 @@ export class BagPanel {
     };
     this.sizeGhost();
     this.placeGhost(e.clientX, e.clientY);
+    this.root.classList.toggle('wf-b-dragatt', !!itemDef(cell.id)?.attachment);
+    const wear = itemDef(cell.id)?.gear ? itemDef(cell.id)?.slot : undefined;
+    if (wear) { this.root.classList.add('wf-b-draggear'); this.doll.querySelector(`[data-slot="${wear}"]`)?.classList.add('wf-b-target'); }
     this.card.classList.remove('wf-b-card-on');
     // Phones: holding still is the right-click.
     if (this.touch) {
@@ -370,6 +421,8 @@ export class BagPanel {
   };
 
   private cancelDrag(): void {
+    this.root.classList.remove('wf-b-dragatt', 'wf-b-draggear');
+    this.doll.querySelectorAll('.wf-b-target').forEach(e => e.classList.remove('wf-b-target'));
     this.drag?.ghost.remove();
     this.drag = null;
   }
@@ -391,7 +444,8 @@ export class BagPanel {
     const op = (o: BagOp) => this.host.op(o);
     const slotEl = under?.closest<HTMLElement>('[data-slot]');
     const gunEl = under?.closest<HTMLElement>('[data-gun]');
-    const inPanel = !!under?.closest('.wf-b-panel');
+    // Anywhere on the inventory panel keeps it; the ground panel or the world drops it.
+    const inPanel = !!under?.closest('.wf-b-main');
     const def = itemDef(d.cell.id);
 
     if (d.from === 'mount') {

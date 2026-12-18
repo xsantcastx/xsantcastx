@@ -951,6 +951,8 @@ export class WarfareGame {
         this.camX = x; this.camY = y;
       },
       screenOf: (x: number, y: number) => this.view.toScreen(x, y),
+      /** Put any catalogue item in your bag (offline playtests and screenshots). Returns what did not fit. */
+      give: (id: string, n = 1) => addToBag(this.me.inv, sizer(this.world), id, n),
       /** Fill the bag with a spread of loot and drop a pile at your feet (screenshots and playtests). */
       giveKit: () => {
         const w = this.world, me = this.me, size = sizer(w);
