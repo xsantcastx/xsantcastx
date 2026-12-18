@@ -11,10 +11,12 @@ import { chatRecipients, cleanChat, createBucket, isChannel, maskProfanity, reco
 import { drainLedger, type LedgerEntry } from '../../src/app/warfare/sim/ledger';
 import { accept, decline, invite, INVITE_TTL_S, leave, partyOf } from '../../src/app/warfare/sim/party';
 import {
-  cleanName, FRONT_SEED, MAX_FRONT_PLAYERS, PROTOCOL_VERSION, sanitizeInput, SIM_HZ, SNAPSHOT_HZ,
-  type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type RosterMsg, type SysMsg, type WelcomeMsg,
+  cleanName, FRONT_SEED, MAX_FRONT_PLAYERS, PROTOCOL_VERSION, sanitizeBagOp, sanitizeInput, SIM_HZ, SNAPSHOT_HZ,
+  type BeatMsg, type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type RosterMsg, type SysMsg, type WelcomeMsg,
 } from '../../src/app/warfare/sim/protocol';
 import { openingState } from '../../src/app/warfare/sim/houses';
+import { applyBagOp, bagState, heartbeat } from '../../src/app/warfare/sim/bag';
+import { HEARTBEAT_PULSE_S } from '../../src/app/warfare/sim/items';
 import { addSoldier, createWorld, drainEvents, setInput, step, type WarEvent, type World } from '../../src/app/warfare/sim/world';
 import { MemorySink, type LedgerSink } from './ledger-sink';
 import { MemoryModerationSink, type ModerationSink } from './moderation-sink';
@@ -67,7 +69,16 @@ interface Player {
   recent: string[];
   /** Your soldier as last sent: the next snapshot carries only what changed (sim/protocol.ts meDelta). */
   lastMe: MeView | null;
+  /** Bag action tokens: refill at BAG_OPS_PER_S a second, up to that many (a drag is one or two). */
+  bagTokens: number;
+  bagRefillAt: number;
+  /** The bag and nearby loot as last sent: a 'bag' message goes only when this changes. */
+  bagSent: string;
+  beatAt: number;
 }
+
+/** Bag actions a client may send per second; more are dropped (a drag is one or two). */
+const BAG_OPS_PER_S = 10;
 
 export class FrontRoom extends Room {
   maxClients = MAX_FRONT_PLAYERS;
@@ -92,6 +103,7 @@ export class FrontRoom extends Room {
     this.onMessage('chat', (client: Client, raw: unknown) => this.onChat(client, raw));
     this.onMessage('party', (client: Client, raw: unknown) => this.onParty(client, raw));
     this.onMessage('report', (client: Client, raw: unknown) => this.onReport(client, raw));
+    this.onMessage('bag', (client: Client, raw: unknown) => this.onBag(client, raw));
     this.onMessage('*', () => { /* unknown types are ignored */ });
     this.setSimulationInterval(() => this.update(), 1000 / SIM_HZ);
     this.clock.setInterval(() => void this.flushLedger(), frontConfig.ledgerFlushMs);
@@ -101,7 +113,7 @@ export class FrontRoom extends Room {
     const name = cleanName(options?.name) ?? `Guest ${1000 + Math.floor(Math.random() * 9000)}`;
     addSoldier(this.world, client.sessionId, name, false);
     const idle: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
-    this.players.set(client.sessionId, { queue: [], lastSeq: 0, ack: 0, last: idle, tokens: INPUT_BURST, refillAt: Date.now(), overLimit: 0, chat: createBucket(Date.now() / 1000), chatOver: 0, recent: [], lastMe: null });
+    this.players.set(client.sessionId, { queue: [], lastSeq: 0, ack: 0, last: idle, tokens: INPUT_BURST, refillAt: Date.now(), overLimit: 0, chat: createBucket(Date.now() / 1000), chatOver: 0, recent: [], lastMe: null, bagTokens: BAG_OPS_PER_S, bagRefillAt: Date.now(), bagSent: '', beatAt: 0 });
     const welcome: WelcomeMsg = { v: PROTOCOL_VERSION, id: client.sessionId, seed: FRONT_SEED, time: this.world.time, front: this.roomId, region: frontConfig.region,
       doors: [...(this.world.map.openings?.values() ?? [])].map(o => [o.i, openingState(o)] as [number, number]) };
     client.send('welcome', welcome);
@@ -150,6 +162,39 @@ export class FrontRoom extends Room {
       next.reload ||= old.reload;
       if (next.swap === null) next.swap = old.swap;
       if (!next.stance) next.stance = old.stance;
+    }
+  }
+
+  // ── Items ────────────────────────────────────────────────────────────────
+
+  /** One Bag screen action: sanitized, rate limited, then the sim decides (sim/bag.ts applyBagOp). */
+  private onBag(client: Client, raw: unknown): void {
+    const p = this.players.get(client.sessionId);
+    const me = this.world.soldiers.get(client.sessionId);
+    if (!p || !me) return;
+    const now = Date.now();
+    const tokens = Math.min(BAG_OPS_PER_S, p.bagTokens + ((now - p.bagRefillAt) / 1000) * BAG_OPS_PER_S);
+    p.bagRefillAt = now;
+    p.bagTokens = tokens < 1 ? tokens : tokens - 1;
+    if (tokens < 1) return;
+    const op = sanitizeBagOp(raw);
+    if (op) applyBagOp(this.world, me, op);
+  }
+
+  /** With the snapshots: the bag to its owner when it changed, and each heartbeat-sensor pulse. */
+  private sendBags(): void {
+    const t = this.world.time;
+    for (const client of this.clients) {
+      const me = this.world.soldiers.get(client.sessionId);
+      const p = this.players.get(client.sessionId);
+      if (!me || !p) continue;
+      const key = `${me.invRev ?? 0}:${this.world.loot.rev}:${Math.round(me.x / 32)}:${Math.round(me.y / 32)}:${me.scrap ?? 0}`;
+      if (key !== p.bagSent) { p.bagSent = key; client.send('bag', bagState(this.world, me)); }
+      if (t - p.beatAt >= HEARTBEAT_PULSE_S) {
+        p.beatAt = t;
+        const blips = heartbeat(this.world, me);
+        if (blips.length) { const beat: BeatMsg = { b: blips.map(b => [Math.round(b.x), Math.round(b.y), b.dead ? 1 : 0]) }; client.send('beat', beat); }
+      }
     }
   }
 
@@ -287,6 +332,7 @@ export class FrontRoom extends Room {
       p.lastMe = full;
       client.send('snap', msg);
     }
+    this.sendBags();
   }
 
   private broadcastRoster(): void {

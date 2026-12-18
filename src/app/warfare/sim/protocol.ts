@@ -8,9 +8,11 @@
 import type { ChatChannel } from './chat';
 import type { WarEvent } from './world';
 import type { Stance, WeaponId } from './rules';
+import type { BagOp } from './bag';
+import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). */
-export const PROTOCOL_VERSION = 3;
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). */
+export const PROTOCOL_VERSION = 4;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
 export const MAX_FRONT_PLAYERS = 100;
@@ -174,4 +176,60 @@ export function sanitizeInput(raw: unknown): InputMsg | null {
   const aim = typeof a === 'number' && Number.isFinite(a) ? Math.atan2(Math.sin(a), Math.cos(a)) : 0;
   const sw = r['swap'];
   return { seq, mx, my, aim, fire: r['fire'] === true, reload: r['reload'] === true, swap: sw === 0 || sw === 1 ? sw : null, stance: r['stance'] === 'stand' || r['stance'] === 'crouch' || r['stance'] === 'prone' ? r['stance'] : null, use: r['use'] === true, barricade: r['barricade'] === true };
+}
+
+// ── Items (sim/bag.ts) ─────────────────────────────────────────────────────
+
+/** Client → server: one Bag screen action, sanitized by `sanitizeBagOp`. */
+export type BagOpMsg = BagOp;
+
+/** One item: [uid, id, qty, serial, rounds loaded]. */
+export type ItemView = [number, string, number, string?, number?];
+/**
+ * Server → its owner only, when the bag, the body or the loot within reach changed: the whole bag
+ * (a few hundred bytes), the attachments on each gun by serial, banked Scrap, and the piles in reach.
+ */
+export interface BagStateMsg {
+  items: ItemView[];
+  bag: [number, number, number, 0 | 1][];
+  equip: Partial<Record<EquipSlot, number>>;
+  atts: Record<string, string[]>;
+  scrap: number;
+  piles: { id: number; x: number; y: number; of?: string; items: ItemView[] }[];
+}
+/** Server → its owner, once per heartbeat-sensor pulse: [x, y, 1 = the dead]. */
+export interface BeatMsg { b: [number, number, 0 | 1][] }
+
+const int = (v: unknown, lo: number, hi: number): number | null =>
+  typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null;
+
+/** A Bag action from the wire, or null: only known ops, integer ids, real slots and mounts. */
+export function sanitizeBagOp(raw: unknown): BagOp | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const uid = int(r['uid'], 1, 1e9);
+  switch (r['op']) {
+    case 'move': {
+      const x = int(r['x'], 0, 63), y = int(r['y'], 0, 63);
+      return uid !== null && x !== null && y !== null ? { op: 'move', uid, x, y, rot: r['rot'] === true } : null;
+    }
+    case 'equip':
+      return uid !== null && (EQUIP_SLOTS as readonly unknown[]).includes(r['slot']) ? { op: 'equip', uid, slot: r['slot'] as EquipSlot } : null;
+    case 'attach': {
+      const gun = int(r['gun'], 1, 1e9);
+      return uid !== null && gun !== null ? { op: 'attach', uid, gun } : null;
+    }
+    case 'detach': {
+      const gun = int(r['gun'], 1, 1e9);
+      return gun !== null && (MOUNTS as readonly unknown[]).includes(r['mount']) ? { op: 'detach', gun, mount: r['mount'] as Mount } : null;
+    }
+    case 'drop': return uid !== null ? { op: 'drop', uid } : null;
+    case 'use': return uid !== null ? { op: 'use', uid } : null;
+    case 'take': {
+      const pile = int(r['pile'], 1, 1e9);
+      if (pile === null) return null;
+      return r['uid'] === undefined ? { op: 'take', pile } : uid !== null ? { op: 'take', pile, uid } : null;
+    }
+    default: return null;
+  }
 }

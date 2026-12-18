@@ -15,9 +15,12 @@ import { gunRecord } from './guns';
 import {
   addToBag, blockFree, createInventory, equip, equipped, inBag, type Inventory, type ItemInst, moveInBag, newItem, release, slotOf,
 } from './inventory';
-import { ammoFor, type EquipSlot, EQUIP_SLOTS, fits, GEAR_SLOTS, gunStats, type GunStats, itemDef, type Mount, MOUNTS } from './items';
+import { ammoFor, type EquipSlot, EQUIP_SLOTS, fits, GEAR_SLOTS, gunStats, type GunStats, HEARTBEAT_RANGE, itemDef, type Mount, MOUNTS } from './items';
+import { sameParty } from './party';
 import { record } from './ledger';
-import { dropItem, sizer, spill, takeFromPile } from './loot';
+import { dropItem, LOOT_REACH, sizer, spill, takeFromPile } from './loot';
+import type { BagStateMsg, ItemView } from './protocol';
+import type { WeaponId } from './rules';
 import type { Soldier, World } from './world';
 
 export type BagOp =
@@ -257,3 +260,71 @@ export function bagTick(w: World, s: Soldier): void {
   s.invRev = (s.invRev ?? 0) + 1;
 }
 
+
+// ── Heartbeat sensor ───────────────────────────────────────────────────────
+
+export interface Blip { x: number; y: number; dead: boolean }
+
+/**
+ * One pulse of the heartbeat sensor on the gun in hand (owner, 2026-12-18, after Modern Warfare 3's):
+ * every soldier outside your party and every zombie within HEARTBEAT_RANGE, through walls. Lying
+ * prone hides you from it (the counter). Empty when the gun in hand has no sensor. The server sends
+ * this to its owner once per pulse, so it never leaks more than the sensor shows.
+ */
+export function heartbeat(w: World, s: Soldier): Blip[] {
+  if (!s.alive || s.risen || !handStats(w, s).heartbeat) return [];
+  const out: Blip[] = [];
+  const near = (x: number, y: number) => Math.hypot(x - s.x, y - s.y) <= HEARTBEAT_RANGE;
+  for (const o of w.soldiers.values()) {
+    if (o === s || !o.alive || o.stance === 'prone' || sameParty(w, s.id, o.id) || !near(o.x, o.y)) continue;
+    out.push({ x: o.x, y: o.y, dead: !!o.risen });
+  }
+  for (const z of w.zombies) if (near(z.x, z.y)) out.push({ x: z.x, y: z.y, dead: true });
+  return out;
+}
+
+// ── On the wire (sim/protocol.ts BagStateMsg) ──────────────────────────────
+
+const itemView = (i: ItemInst): ItemView => (i.serial ? [i.uid, i.id, i.qty, i.serial, i.ammo ?? 0] : [i.uid, i.id, i.qty]);
+
+/** The server's view of one soldier's bag for its owner (loot within reach included). */
+export function bagState(w: World, s: Soldier): BagStateMsg {
+  const atts: Record<string, string[]> = {};
+  for (const i of s.inv.items.values()) if (i.serial) atts[i.serial] = gunRecord(w.armory, i.serial)?.attachments.map(a => a.id) ?? [];
+  const piles = w.loot.piles.filter(p => Math.hypot(p.x - s.x, p.y - s.y) <= LOOT_REACH * 1.5).map(p => {
+    for (const i of p.items) if (i.serial) atts[i.serial] = gunRecord(w.armory, i.serial)?.attachments.map(a => a.id) ?? [];
+    return { id: p.id, x: p.x, y: p.y, ...(p.of ? { of: p.of } : {}), items: p.items.map(itemView) };
+  });
+  return {
+    items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
+    equip: { ...s.inv.equip }, atts, scrap: s.scrap ?? 0, piles,
+  };
+}
+
+/** The client side: put the server's bag into the local world (and the guns' attachments, for sizes and cards). */
+export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
+  const inst = ([uid, id, qty, serial, ammo]: ItemView): ItemInst => ({ uid, id, qty, ...(serial ? { serial, ammo } : {}) });
+  s.inv.items = new Map(m.items.map(v => [v[0], inst(v)]));
+  s.inv.bag = m.bag.map(([uid, x, y, rot]) => ({ uid, x, y, rot: rot === 1 }));
+  s.inv.equip = { ...m.equip };
+  s.scrap = m.scrap;
+  for (const [serial, ids] of Object.entries(m.atts)) {
+    const g = w.armory.guns.get(serial);
+    const list = ids.map(id => ({ id, dmgPct: itemDef(id)?.attachment?.fx.dmgPct ?? 0 }));
+    if (g) g.attachments = list;
+    else {
+      const weapon = (m.items.find(v => v[3] === serial)?.[1] ?? m.piles.flatMap(p => p.items).find(v => v[3] === serial)?.[1]) as WeaponId | undefined;
+      if (weapon) w.armory.guns.set(serial, {
+        serial, weapon, createdAt: 0, name: null, namer: null, kp: 0, tier: 0, kills: {}, shots: 0, hits: 0, damage: 0, longestKill: 0,
+        victims: {}, trophies: [], attachments: list, owners: [], holder: null, lastPaid: {},
+      });
+    }
+  }
+  // Loot within reach: replace the piles near you, keep the rest (they are out of reach anyway).
+  const ids = new Set(m.piles.map(p => p.id));
+  w.loot.piles = w.loot.piles.filter(p => !ids.has(p.id) && Math.hypot(p.x - s.x, p.y - s.y) > LOOT_REACH * 1.5)
+    .concat(m.piles.map(p => ({ id: p.id, x: p.x, y: p.y, items: p.items.map(inst), until: Infinity, ...(p.of ? { of: p.of } : {}) })));
+  w.loot.rev++;
+  s.invRev = (s.invRev ?? 0) + 1;
+  refreshGear(s);
+}

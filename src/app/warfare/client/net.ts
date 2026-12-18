@@ -17,8 +17,9 @@ import { applyOpeningState } from '../sim/houses';
 import {
   applyMeDelta, FRONT_ROOM, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
   type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
-  type WelcomeMsg, type ZombieView,
+  type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg,
 } from '../sim/protocol';
+import { applyBagState, type Blip } from '../sim/bag';
 import { addSoldier, moveSoldier, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 
 /**
@@ -50,6 +51,9 @@ export class FrontNet {
   private seq = 0;
   private pending: InputMsg[] = [];
   private inbox: SnapshotMsg[] = [];
+  /** The server's latest view of your bag (applied on the next step), and the last heartbeat pulse. */
+  private bagIn: BagStateMsg | null = null;
+  beat: Blip[] = [];
   /** Your soldier as the server last described it, rebuilt from the snapshot deltas. */
   private meView: MeView | null = null;
   private frames: Frame[] = [];
@@ -88,6 +92,8 @@ export class FrontNet {
       room.onMessage<ChatLineMsg>('chat', m => this.social?.chat(m));
       room.onMessage<SysMsg>('sys', m => this.social?.sys(m));
       room.onMessage<InviteMsg>('invite', m => this.social?.invite(m));
+      room.onMessage<BagStateMsg>('bag', m => { this.bagIn = m; });
+      room.onMessage<BeatMsg>('beat', m => { this.beat = m.b.map(([x, y, d]) => ({ x, y, dead: d === 1 })); });
       room.onLeave(() => { this.status = 'offline'; this.room = null; });
     } catch (err) {
       console.warn('[warfare] could not reach the front server', err);
@@ -96,7 +102,7 @@ export class FrontNet {
   }
 
   /** Send a chat, party or report message (the server checks all of it). */
-  send(type: 'chat' | 'party' | 'report', msg: object): void {
+  send(type: 'chat' | 'party' | 'report' | 'bag', msg: object): void {
     this.room?.send(type, msg);
   }
 
@@ -119,6 +125,7 @@ export class FrontNet {
   step(world: World, input: SoldierInput): void {
     const me = world.soldiers.get(this.meId);
     for (const snap of this.inbox.splice(0)) this.applySnapshot(world, snap);
+    if (this.bagIn && me && this.serverId) { applyBagState(world, me, this.bagIn); this.bagIn = null; }
     if (this.offset !== null) world.time = performance.now() / 1000 + this.offset;
     if (!me) return;
 
