@@ -25,21 +25,21 @@
   "materials": {
     "skin": {
       "kind": "zombie_skin",
-      "color": "#3c434a",
+      "color": "#25292d",
       "wear": 0,
       "dirt": 0.6,
       "blood": 0.7
     },
     "rags": {
       "kind": "cloth_torn",
-      "color": "#2a2622",
+      "color": "#1a1715",
       "wear": 0.1,
       "dirt": 1.0,
       "blood": 0.6
     },
     "bandage": {
       "kind": "fabric",
-      "color": "#7a7260",
+      "color": "#4b463b",
       "wear": 0.1,
       "dirt": 1.0,
       "blood": 0.7
@@ -72,7 +72,7 @@
     },
     "hair": {
       "kind": "fabric",
-      "color": "#121010",
+      "color": "#0b0909",
       "wear": 0,
       "dirt": 0.4,
       "scale": 3.0

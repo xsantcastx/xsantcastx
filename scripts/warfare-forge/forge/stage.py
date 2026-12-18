@@ -263,6 +263,12 @@ def _wall(b, x0, x1, y, h_at, rg, thick=0.55, course=0.21, brick=0.44):
         x += w
 
 
+import os
+RIM = float(os.environ.get('FORGE_RIM', 0.35))
+MOON = float(os.environ.get('FORGE_MOON', 0.6))
+FIRE = float(os.environ.get('FORGE_FIRE', 0.6))
+
+
 def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250), samples=64, fog=0.02,
              fire=(0.35, -2.4, 0.0), seed=3, subjects=None):
     s = bpy.context.scene
@@ -427,15 +433,15 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
         if rot:
             o.rotation_euler = rot
         return o
-    light('fire', 'POINT', 300, (1.0, 0.58, 0.3), (fx, fy, 0.45), size=0.25)
-    light('fire_low', 'POINT', 120, (1.0, 0.35, 0.08), (fx, fy, 0.15), size=0.2)
+    light('fire', 'POINT', 300 * FIRE, (1.0, 0.58, 0.3), (fx, fy, 0.45), size=0.25)
+    light('fire_low', 'POINT', 120 * FIRE, (1.0, 0.35, 0.08), (fx, fy, 0.15), size=0.2)
     # soft neutral bounce from behind the camera: something for steel to reflect, without tinting it
     light('bounce', 'AREA', 2, (0.95, 0.88, 0.8), (cam[0], cam[1] - 1.0, 1.6), size=4.0, rot=(math.radians(80), 0, 0))
-    moon = light('moon', 'SUN', 1.7, (0.55, 0.65, 1.0), (0, 0, 10), rot=(math.radians(50), 0, math.radians(-35)))
+    moon = light('moon', 'SUN', 1.7 * MOON, (0.55, 0.65, 1.0), (0, 0, 10), rot=(math.radians(50), 0, math.radians(-35)))
     moon.data.angle = math.radians(2)
-    rim = light('rim', 'AREA', 1800, (0.6, 0.7, 1.0), (focus[0] - 1.6, focus[1] + 2.6, 2.6), size=1.6)
+    rim = light('rim', 'AREA', 1800 * RIM, (0.6, 0.7, 1.0), (focus[0] - 1.6, focus[1] + 2.6, 2.6), size=1.6)
     rim.rotation_euler = (Vector(focus) - rim.location).to_track_quat('-Z', 'Y').to_euler()
-    rim2 = light('rim2', 'AREA', 1400, (0.6, 0.7, 1.0), (focus[0] + 1.8, focus[1] + 2.2, 2.2), size=1.2)
+    rim2 = light('rim2', 'AREA', 1400 * RIM, (0.6, 0.7, 1.0), (focus[0] + 1.8, focus[1] + 2.2, 2.2), size=1.2)
     rim2.rotation_euler = (Vector(focus) - rim2.location).to_track_quat('-Z', 'Y').to_euler()
     if subjects:                 # rims light only the figures (light linking), never the ground or fog
         coll = bpy.data.collections.new('subjects')

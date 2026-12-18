@@ -19,7 +19,7 @@
   "materials": {
     "skin": {
       "kind": "zombie_skin",
-      "color": "#3b4136",
+      "color": "#242821",
       "wear": 0,
       "dirt": 0.7,
       "blood": 0.6
@@ -40,13 +40,13 @@
     },
     "shoes": {
       "kind": "leather",
-      "color": "#2a2420",
+      "color": "#1a1613",
       "wear": 0.5,
       "dirt": 1.0
     },
     "rags": {
       "kind": "cloth_torn",
-      "color": "#3a3530",
+      "color": "#23201d",
       "wear": 0.2,
       "dirt": 1.0,
       "blood": 0.5
@@ -74,20 +74,20 @@
     },
     "hair": {
       "kind": "fabric",
-      "color": "#17120e",
+      "color": "#0e0b08",
       "wear": 0,
       "dirt": 0.6,
       "scale": 3.0
     },
     "belt": {
       "kind": "leather",
-      "color": "#241a14",
+      "color": "#16100c",
       "wear": 0.6,
       "dirt": 0.9
     },
     "undershirt": {
       "kind": "cloth_torn",
-      "color": "#5a5446",
+      "color": "#37342b",
       "wear": 0.2,
       "dirt": 1.0,
       "blood": 0.8

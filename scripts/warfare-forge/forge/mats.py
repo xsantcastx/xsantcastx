@@ -138,7 +138,7 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
     Returns (colour, roughness, bump height, bump strength, extra BSDF inputs)."""
     geo = g.n('ShaderNodeNewGeometry')
     pt = geo.outputs['Pointiness']
-    edge = _ramp_f(g, pt, 0.505, 0.56)                                       # convex: rubbed, worn
+    edge = _ramp_f(g, pt, 0.53, 0.6)                                         # convex: rubbed, worn (high so low-poly faces don't all count)
     cav = _f(g, _ramp(g, pt, 0.42, 0.495, (1, 1, 1, 1), (0, 0, 0, 1)))      # concave: grime traps
     ao_b = g.n('ShaderNodeAmbientOcclusion', Distance=0.07)
     ao_s = g.n('ShaderNodeAmbientOcclusion', Distance=0.014, _only_local=True)
@@ -228,7 +228,7 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
         col = _mix(g, col, _tint(base, 0.25), grime)
         bump_h = _add(g, _mul(g, folds, 0.5), _mul(g, weave, 0.12), _mul(g, mott, 0.08))
         r = _add(g, 0.86, _mul(g, mott, 0.08), _mul(g, dust_amt, 0.1))
-        extra = {'Sheen Weight': 0.35, 'Sheen Roughness': 0.4}
+        extra = {'Sheen Weight': 0.08, 'Sheen Roughness': 0.5, 'Sheen Tint': _tint(base, 2.0)}
     elif k == 'skin':
         # living (or barely) skin: blotchy red and cold blue undertones, pores, grime in every crease
         m1 = _noise(g, 9 * scale, 6, 0.6, wv).outputs['Fac']
