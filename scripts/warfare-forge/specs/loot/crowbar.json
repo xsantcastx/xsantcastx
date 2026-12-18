@@ -1,0 +1,60 @@
+{
+  "kind": "loot",
+  "id": "crowbar",
+  "piece": "loot_melee",
+  "category": "loot/melee",
+  "params": {
+    "weapon": "crowbar"
+  },
+  "about": "Red-painted crowbar: hook and claw, chisel end. Ground drop; held: specs/items/crowbar_held.json.",
+  "tags": [
+    "melee",
+    "weapon"
+  ],
+  "materials": {
+    "paint": {
+      "kind": "metal_painted",
+      "color": "#7a1a14",
+      "wear": 0.5,
+      "dirt": 0.6
+    },
+    "steel": {
+      "kind": "metal_painted",
+      "color": "#6e7072",
+      "wear": 0.3,
+      "dirt": 0.4,
+      "metal": 1.0,
+      "rough": 0.38
+    }
+  },
+  "weather": {
+    "paint": {
+      "chips": 0.7,
+      "rust": 0.4,
+      "grime": 0.6,
+      "scale": 4
+    },
+    "steel": {
+      "rust": 0.5,
+      "grime": 0.5,
+      "scale": 4
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 4,
+    "slot": "melee",
+    "stack": 1,
+    "ingame": false,
+    "why": "no use in the sim yet: melee and throwing land in a follow-up",
+    "angle": "loot_long"
+  },
+  "scale": [
+    1.3,
+    1.3,
+    1.3
+  ],
+  "tris": 1400,
+  "texture": 256,
+  "seed": 3
+}

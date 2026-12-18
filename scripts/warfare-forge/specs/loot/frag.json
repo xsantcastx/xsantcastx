@@ -1,0 +1,54 @@
+{
+  "kind": "loot",
+  "id": "frag",
+  "piece": "loot_throwable",
+  "category": "loot/throwable",
+  "params": {
+    "throwable": "frag"
+  },
+  "about": "Frag grenade: ribbed olive egg, spoon and pull ring.",
+  "tags": [
+    "throwable",
+    "grenade"
+  ],
+  "materials": {
+    "main": {
+      "kind": "metal_painted",
+      "color": "olive_dark",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "steel": {
+      "kind": "metal_painted",
+      "color": "#6e7072",
+      "wear": 0.3,
+      "dirt": 0.4,
+      "metal": 1.0,
+      "rough": 0.38
+    }
+  },
+  "weather": {
+    "main": {
+      "chips": 0.5,
+      "rust": 0.3,
+      "grime": 0.6,
+      "scale": 6
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 1,
+    "slot": "throwable",
+    "stack": 3,
+    "ingame": false,
+    "why": "no use in the sim yet: melee and throwing land in a follow-up"
+  },
+  "scale": [
+    2.0,
+    2.0,
+    2.0
+  ],
+  "tris": 1200,
+  "texture": 256,
+  "seed": 3
+}

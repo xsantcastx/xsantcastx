@@ -1,0 +1,71 @@
+{
+  "kind": "loot",
+  "id": "fire_axe",
+  "piece": "loot_melee",
+  "category": "loot/melee",
+  "params": {
+    "weapon": "fire_axe"
+  },
+  "about": "Fire axe: red head with a bright ground bit and a pick spike, long hickory haft. Ground drop; held: specs/items/fire_axe_held.json.",
+  "tags": [
+    "melee",
+    "weapon"
+  ],
+  "materials": {
+    "wood": {
+      "kind": "wood",
+      "color": "#6a4a2a",
+      "wear": 0.4,
+      "dirt": 0.6
+    },
+    "paint": {
+      "kind": "metal_painted",
+      "color": "#8a1c14",
+      "wear": 0.4,
+      "dirt": 0.5
+    },
+    "steel": {
+      "kind": "metal_painted",
+      "color": "#6e7072",
+      "wear": 0.3,
+      "dirt": 0.4,
+      "metal": 1.0,
+      "rough": 0.38
+    }
+  },
+  "weather": {
+    "paint": {
+      "chips": 0.6,
+      "rust": 0.35,
+      "grime": 0.6,
+      "blood": 0.3,
+      "scale": 3
+    },
+    "steel": {
+      "rust": 0.3,
+      "grime": 0.4,
+      "scale": 3
+    },
+    "wood": {
+      "grime": 0.6,
+      "scale": 3
+    }
+  },
+  "inv": {
+    "w": 2,
+    "h": 4,
+    "slot": "melee",
+    "stack": 1,
+    "ingame": false,
+    "why": "no use in the sim yet: melee and throwing land in a follow-up",
+    "angle": "loot_long"
+  },
+  "scale": [
+    1.3,
+    1.3,
+    1.3
+  ],
+  "tris": 1400,
+  "texture": 256,
+  "seed": 3
+}
