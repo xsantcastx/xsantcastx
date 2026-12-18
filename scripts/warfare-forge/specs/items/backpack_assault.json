@@ -1,0 +1,4 @@
+{"id": "backpack_assault", "kind": "item", "slot": "back", "texture": 512,
+ "materials": {"pack": {"kind": "fabric", "color": "olive_dark", "wear": 0.4, "dirt": 0.6}, "bedroll": {"kind": "fabric", "color": "khaki", "dirt": 0.6}},
+ "gear": [{"type": "backpack", "size": 0.85}],
+ "variants": {"coyote": {"materials": {"pack": {"color": "coyote"}}}}}

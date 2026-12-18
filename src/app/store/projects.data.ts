@@ -172,7 +172,7 @@ export const PROJECTS: readonly StoreProject[] = [
       'Press Play and you spawn in Haven, the safe zone in the middle of the map. No menus, no waiting.',
       'Walk out and anyone can shoot you: other soldiers and the zombies that roam the ruins.',
       'One of three outer Outposts is safe too, and the safe one rotates every hour, so the fight keeps moving.',
-      'A main rifle and a secondary pistol; kills this life and kills today on the HUD.',
+      'A main rifle and a secondary pistol; a bare HUD: a health orb, an armour orb, and your ammo by the crosshair.',
       'You only see what your soldier sees: walls block sight and everything behind you stays dark.',
     ],
     requirements: [

@@ -1,0 +1,4 @@
+{"id": "helmet_combat", "kind": "item", "slot": "head", "texture": 512,
+ "materials": {"helmet": {"kind": "metal_painted", "color": "olive", "wear": 0.6, "dirt": 0.5}, "team": {"kind": "fabric", "color": "teal"}},
+ "gear": [{"type": "helmet", "style": "combat", "band": "team"}],
+ "variants": {"tan": {"materials": {"helmet": {"color": "fde"}}}, "black": {"materials": {"helmet": {"color": "#1c1c1e"}}}}}

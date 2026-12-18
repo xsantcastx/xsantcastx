@@ -87,12 +87,12 @@
 .wf-menu-btn, .wf-touch-btns, .wf-loading, .wf-h { z-index: 2; }
 .wf-locker { z-index: 3; }
 
-/* The Locker button sits under the minimap and its zone label. */
+/* The Locker button: small, top-left (the minimap is gone; the map is an item). */
 .wf-menu-btn {
   position: absolute;
-  top: calc(max(20px, env(safe-area-inset-top)) + 228px);
-  left: calc(max(20px, env(safe-area-inset-left)) + 34px);
-  width: 100px;
+  top: max(20px, env(safe-area-inset-top));
+  left: max(20px, env(safe-area-inset-left));
+  width: 96px;
 }
 
 /*
@@ -117,56 +117,43 @@
 }
 
 
-/* ── HUD plates (built by client/hud-dom.ts outside Angular, hence ::ng-deep) ───────────────── */
+/* ── HUD (built by client/hud-dom.ts outside Angular, hence ::ng-deep) ────────────────────────
+ * As little as possible (owner, 2026-12-18): a health orb bottom-left, an armour orb bottom-right, one
+ * notice chip at the top centre with a brief kill line under it. Ammo is drawn by the crosshair.
+ */
 
-.wf-h { position: absolute; inset: 0; pointer-events: none; font-family: var(--wf-sans); container: wf-hud / size; }
+.wf-h { position: absolute; inset: 0; pointer-events: none; font-family: var(--wf-sans); }
 /* The Locker covers the war zone; the HUD steps aside while it is open. */
 .wf-h.wf-h-off { visibility: hidden; }
+/* The HUD canvas draws its own crosshair at the mouse. */
+.wf-hud { cursor: none; }
 :host ::ng-deep .wf-h-plate {
   background: linear-gradient(180deg, rgb(32 27 22 / 0.9), rgb(14 12 10 / 0.92));
   border: 1px solid var(--wf-edge);
   border-radius: 4px;
   box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 1px 0 rgb(255 220 160 / 0.08), 0 8px 24px rgb(0 0 0 / 0.55);
 }
-:host ::ng-deep .wf-h-serif { font-family: var(--wf-serif); letter-spacing: 0.06em; text-transform: uppercase; }
-:host ::ng-deep .wf-h-small { font-size: 11px; color: var(--wf-dim); text-transform: uppercase; letter-spacing: 0.12em; }
-:host ::ng-deep .wf-h-dim { color: var(--wf-dim); }
-:host ::ng-deep .wf-h-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-:host ::ng-deep .wf-h-dead .wf-h-plate { opacity: 0.35; }
 
-/* Minimap and where you are. */
-:host ::ng-deep .wf-h-map {
-  position: absolute;
-  left: max(20px, env(safe-area-inset-left));
-  top: max(20px, env(safe-area-inset-top));
-  width: 168px;
-  height: 168px;
-  border-radius: 50%;
-  border: 4px solid rgb(58 44 30);
-  box-shadow: 0 0 0 2px var(--wf-brass), 0 0 0 4px rgb(0 0 0), 0 10px 30px rgb(0 0 0);
-  background: rgb(18 15 12);
-  overflow: hidden;
-}
-:host ::ng-deep .wf-h-map-cv { width: 100%; height: 100%; display: block; }
-:host ::ng-deep .wf-h-where {
-  position: absolute;
-  left: max(20px, env(safe-area-inset-left));
-  top: calc(max(20px, env(safe-area-inset-top)) + 180px);
-  width: 168px;
-  text-align: center;
-  text-shadow: 0 1px 2px rgb(0 0 0);
-}
-:host ::ng-deep .wf-h-zone { font-family: var(--wf-serif); font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; }
-:host ::ng-deep .wf-h-zonesub { color: var(--wf-cold); }
-:host ::ng-deep .wf-h-zonesub.wf-h-hot { color: var(--wf-ember); }
+/* The two caged orbs (canvas-painted). */
+:host ::ng-deep .wf-h-orb { position: absolute; width: 176px; height: 176px; bottom: max(6px, env(safe-area-inset-bottom)); }
+:host ::ng-deep .wf-h-orb-hp { left: max(8px, env(safe-area-inset-left)); }
+:host ::ng-deep .wf-h-orb-ar { right: max(8px, env(safe-area-inset-right)); }
+:host ::ng-deep .wf-h-dead .wf-h-orb { opacity: 0.5; }
 
-/* The one notice that matters now. */
-:host ::ng-deep .wf-h-chip {
+/* The one notice that matters now, and the kill line under it. */
+:host ::ng-deep .wf-h-notes {
   position: absolute;
   top: max(20px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
-  max-width: calc(100% - 2 * (min(380px, 30vw) + 44px));
+  max-width: min(640px, calc(100% - 300px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+:host ::ng-deep .wf-h-chip {
+  max-width: 100%;
   padding: 8px 14px;
   font-size: 14px;
   white-space: nowrap;
@@ -178,120 +165,58 @@
 :host ::ng-deep .wf-h-chip[data-tone='warn']::before { background: var(--wf-ember); }
 :host ::ng-deep .wf-h-chip[data-tone='alert'] { border-color: var(--wf-blood); background: linear-gradient(180deg, rgb(80 18 16 / 0.92), rgb(30 8 7 / 0.94)); }
 :host ::ng-deep .wf-h-chip[data-tone='alert']::before { background: var(--wf-blood); }
+:host ::ng-deep .wf-h-kill {
+  max-width: 100%;
+  font-family: var(--wf-serif);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: rgb(224 195 138);
+  text-shadow: 0 1px 2px rgb(0 0 0), 0 0 8px rgb(0 0 0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-/* Kill feed. */
-:host ::ng-deep .wf-h-feed {
+/* The map, only with a compass (M). */
+:host ::ng-deep .wf-h-map {
   position: absolute;
   right: max(20px, env(safe-area-inset-right));
   top: max(20px, env(safe-area-inset-top));
-  width: min(380px, 30vw);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-:host ::ng-deep .wf-h-kf { padding: 6px 12px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 10px; white-space: nowrap; }
-:host ::ng-deep .wf-h-kf-line { overflow: hidden; text-overflow: ellipsis; }
-:host ::ng-deep .wf-h-victim { color: rgb(255 138 106); }
-:host ::ng-deep .wf-h-kf-gun { color: var(--wf-brass); font-size: 11px; }
-:host ::ng-deep .wf-h-mine { border-color: var(--wf-ember); }
-
-/* You. */
-:host ::ng-deep .wf-h-vit {
-  position: absolute;
-  left: max(20px, env(safe-area-inset-left));
-  bottom: max(20px, env(safe-area-inset-bottom));
-  width: 340px;
-  padding: 12px 16px;
-}
-:host ::ng-deep .wf-h-name { font-size: 18px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:host ::ng-deep .wf-h-bar {
-  position: relative;
-  height: 20px;
-  margin-top: 6px;
-  background: rgb(10 8 7);
-  border: 1px solid rgb(0 0 0);
-  box-shadow: inset 0 0 0 1px rgb(58 44 30);
-  overflow: hidden;
-}
-:host ::ng-deep .wf-h-fill { position: absolute; inset: 2px; transform-origin: left center; will-change: transform; }
-:host ::ng-deep .wf-h-hp { background: linear-gradient(rgb(214 69 63), rgb(122 21 23)); }
-:host ::ng-deep .wf-h-hp.wf-h-low { background: linear-gradient(rgb(255 96 80), rgb(160 24 24)); }
-:host ::ng-deep .wf-h-bar-n { position: absolute; right: 8px; top: 1px; font-size: 13px; text-shadow: 0 1px 2px rgb(0 0 0); }
-:host ::ng-deep .wf-h-today { margin-top: 7px; }
-
-/* The gun in your hands. */
-:host ::ng-deep .wf-h-wep {
-  position: absolute;
-  right: max(20px, env(safe-area-inset-right));
-  bottom: max(20px, env(safe-area-inset-bottom));
-  width: 380px;
-  padding: 9px 16px;
-}
-:host ::ng-deep .wf-h-gun { font-size: 19px; }
-:host ::ng-deep .wf-h-ammo-row { margin-top: 2px; align-items: flex-end; }
-:host ::ng-deep .wf-h-ammo { font-size: 40px; font-weight: 700; line-height: 1; text-shadow: 0 0 12px rgb(255 140 60 / 0.35); font-variant-numeric: tabular-nums; }
-:host ::ng-deep .wf-h-ammo small { font-size: 20px; color: var(--wf-dim); font-weight: 400; }
-:host ::ng-deep .wf-h-reload { color: var(--wf-ember); font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; }
-:host ::ng-deep .wf-h-bar-thin { height: 7px; margin-top: 6px; }
-:host ::ng-deep .wf-h-bar-thin .wf-h-fill { inset: 1px; }
-:host ::ng-deep .wf-h-ember { background: var(--wf-ember); }
-:host ::ng-deep .wf-h-record { margin-top: 6px; color: var(--wf-brass); }
-:host ::ng-deep .wf-h-alt { margin-top: 3px; white-space: pre; }
-
-/* Short windows (or the consent bar docked below): the key-hint line goes so the gun plate stays out of the middle. */
-@container wf-hud (max-height: 680px) {
-  :host ::ng-deep .wf-h-alt { display: none; }
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  border: 4px solid rgb(58 44 30);
+  box-shadow: 0 0 0 2px var(--wf-brass), 0 0 0 4px rgb(0 0 0), 0 10px 30px rgb(0 0 0);
+  background: rgb(18 15 12);
 }
 
 /*
- * Phones and small windows: everything packs into the top corners and the thumb sticks own the bottom.
- * Left: a small minimap, the zone, the Locker button. Right: you, then your gun, then two feed rows.
+ * Phones and small windows: the thumbs own the bottom corners, so the orbs go small into the top
+ * corners (health left, armour right). The Locker and Chat buttons stack under the health orb.
  */
 @media (max-width: 700px), (max-height: 520px) {
-  .wf-menu-btn { top: calc(max(8px, env(safe-area-inset-top)) + 132px); left: max(8px, env(safe-area-inset-left)); width: 96px; }
-  :host ::ng-deep .wf-h-map { left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); width: 88px; height: 88px; border-width: 3px; }
-  :host ::ng-deep .wf-h-where { left: max(4px, env(safe-area-inset-left)); top: calc(max(8px, env(safe-area-inset-top)) + 96px); width: 104px; }
-  :host ::ng-deep .wf-h-zone { font-size: 12px; }
-  :host ::ng-deep .wf-h-small { font-size: 9px; letter-spacing: 0.08em; }
-  :host ::ng-deep .wf-h-vit, :host ::ng-deep .wf-h-wep { left: auto; bottom: auto; right: max(8px, env(safe-area-inset-right)); width: 190px; padding: 6px 10px; }
-  :host ::ng-deep .wf-h-vit { top: max(8px, env(safe-area-inset-top)); }
-  :host ::ng-deep .wf-h-wep { top: calc(max(8px, env(safe-area-inset-top)) + 60px); }
-  :host ::ng-deep .wf-h-name { font-size: 13px; max-width: none; }
-  :host ::ng-deep .wf-h-vit .wf-h-row > .wf-h-small { display: none; }
-  :host ::ng-deep .wf-h-vit .wf-h-row > *, :host ::ng-deep .wf-h-wep .wf-h-row > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  :host ::ng-deep .wf-h-wep .wf-h-row > .wf-h-small { display: none; }
-  :host ::ng-deep .wf-h-bar { height: 14px; margin-top: 4px; }
-  :host ::ng-deep .wf-h-bar-n { font-size: 10px; top: 0; }
-  :host ::ng-deep .wf-h-gun { font-size: 12px; }
-  :host ::ng-deep .wf-h-ammo { font-size: 24px; }
-  :host ::ng-deep .wf-h-ammo small { font-size: 12px; }
-  :host ::ng-deep .wf-h-reload { font-size: 10px; }
-  :host ::ng-deep .wf-h-bar-thin { height: 5px; margin-top: 4px; }
-  :host ::ng-deep .wf-h-today, :host ::ng-deep .wf-h-record { display: none; }
-  :host ::ng-deep .wf-h-alt { display: none; }
-  :host ::ng-deep .wf-h-feed { top: calc(max(8px, env(safe-area-inset-top)) + 142px); right: max(8px, env(safe-area-inset-right)); width: 190px; gap: 4px; }
-  :host ::ng-deep .wf-h-kf { padding: 3px 8px; font-size: 11px; }
-  :host ::ng-deep .wf-h-kf-gun { display: none; }
-  :host ::ng-deep .wf-h-kf:nth-child(n + 3) { display: none !important; }
+  .wf-menu-btn { top: calc(max(8px, env(safe-area-inset-top)) + 92px); left: max(8px, env(safe-area-inset-left)); }
+  :host ::ng-deep .wf-h-orb { width: 84px; height: 84px; bottom: auto; top: max(4px, env(safe-area-inset-top)); }
+  :host ::ng-deep .wf-h-orb-hp { left: max(4px, env(safe-area-inset-left)); }
+  :host ::ng-deep .wf-h-orb-ar { right: max(4px, env(safe-area-inset-right)); }
+  :host ::ng-deep .wf-h-map { width: 120px; height: 120px; top: calc(max(8px, env(safe-area-inset-top)) + 92px); right: max(8px, env(safe-area-inset-right)); }
   /* Tall phone: the notice sits above the thumb sticks, clear of the Swap/Reload column. */
-  :host ::ng-deep .wf-h-chip {
+  :host ::ng-deep .wf-h-notes {
     top: auto;
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 138px);
     left: max(8px, env(safe-area-inset-left));
     right: 104px;
     transform: none;
     max-width: none;
-    font-size: 12px;
-    padding: 6px 10px;
-    text-align: center;
   }
+  :host ::ng-deep .wf-h-chip { font-size: 12px; padding: 6px 10px; text-align: center; white-space: normal; }
+  :host ::ng-deep .wf-h-kill { font-size: 12px; }
 }
-/* Phone on its side: the notice goes in the top strip between the two corners. */
+/* Phone on its side: the Locker goes beside the health orb; the notice in the top strip between the corners. */
 @media (max-height: 520px) {
   .wf-menu-btn { top: max(8px, env(safe-area-inset-top)); left: calc(max(8px, env(safe-area-inset-left)) + 100px); }
-  :host ::ng-deep .wf-h-chip { top: max(8px, env(safe-area-inset-top)); bottom: auto; left: 212px; right: 214px; }
-  :host ::ng-deep .wf-h-alt { display: none; }
-  :host ::ng-deep .wf-h-feed { width: 190px; }
+  :host ::ng-deep .wf-h-notes { top: max(8px, env(safe-area-inset-top)); bottom: auto; left: 212px; right: 104px; }
+  :host ::ng-deep .wf-h-chip { white-space: nowrap; }
 }
 
 /* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */
@@ -313,11 +238,11 @@
 :host ::ng-deep .wf-chat .wf-btn:hover { border-color: var(--wf-ember); }
 :host ::ng-deep .wf-chat button:focus-visible, :host ::ng-deep .wf-c-input:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
 
-/* Desktop: the window sits bottom-left, just above your name plate. */
+/* Desktop: the window sits bottom-left, just above the health orb. */
 :host ::ng-deep .wf-c-box {
   position: absolute;
   left: max(20px, env(safe-area-inset-left));
-  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 112px);
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 172px);
   width: 340px;
   padding: 6px 10px 8px;
   display: flex; flex-direction: column; gap: 4px;
@@ -368,7 +293,7 @@
 :host ::ng-deep .wf-c-chip {
   position: absolute;
   left: max(20px, env(safe-area-inset-left));
-  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 112px + 236px);
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 172px + 236px);
   width: 340px;
   padding: 8px 10px;
   display: flex; align-items: center; gap: 8px;
@@ -378,10 +303,10 @@
 :host ::ng-deep .wf-c-chip-text { flex: 1; color: var(--wf-team); }
 :host ::ng-deep .wf-c-yes { border-color: var(--wf-team) !important; }
 
-/* Short desktop windows: the window shrinks so it stays clear of the minimap column. */
+/* Short desktop windows: the window shrinks so it stays clear of the middle of the world. */
 @media (max-height: 760px) and (min-width: 701px) {
   :host ::ng-deep .wf-c-log { max-height: 96px; }
-  :host ::ng-deep .wf-c-chip { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 112px + 180px); }
+  :host ::ng-deep .wf-c-chip { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 172px + 180px); }
 }
 
 /*
@@ -391,7 +316,7 @@
 @media (max-width: 700px), (max-height: 520px) {
   :host ::ng-deep .wf-c-toggle {
     display: inline-flex !important; position: absolute;
-    top: calc(max(8px, env(safe-area-inset-top)) + 184px); left: max(8px, env(safe-area-inset-left)); width: 96px;
+    top: calc(max(8px, env(safe-area-inset-top)) + 144px); left: max(8px, env(safe-area-inset-left)); width: 96px;
   }
   :host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-box { display: none; }
   :host ::ng-deep .wf-c-box {

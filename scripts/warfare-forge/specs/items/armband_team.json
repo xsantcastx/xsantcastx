@@ -1,0 +1,4 @@
+{"id": "armband_team", "kind": "item", "slot": "arm", "texture": 128,
+ "materials": {"team": {"kind": "fabric", "color": "teal", "wear": 0.2, "dirt": 0.3}},
+ "gear": [{"type": "armband", "side": "L"}],
+ "variants": {"red": {"materials": {"team": {"color": "#7a1e1a"}}}, "gold": {"materials": {"team": {"color": "#a07a2a"}}}}}

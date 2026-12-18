@@ -1,0 +1,15 @@
+{
+  "id": "ridgeback", "name": "Ridgeback", "class": "assault_rifle",
+  "notes": "The main gun. Flat-top two-piece receiver, long railed handguard, collapsible stock, curved 30-round mag.",
+  "finish": {"furniture": "polymer", "furniture_color": "fde", "metal_color": "gunmetal", "wear": 0.35, "dirt": 0.22},
+  "bore_z": 0.082,
+  "receiver": {"style": "ar", "front": -0.165, "back": 0.07, "width": 0.032, "upper_h": 0.046, "lower_h": 0.036, "well_drop": 0.02, "rail": true},
+  "handguard": {"style": "rail", "length": 0.295, "width": 0.05, "height": 0.05, "chamfer": 0.012, "slots": 5, "under_rail": true},
+  "barrel": {"length": 0.115, "r": 0.0095},
+  "muzzle": {"style": "flash", "length": 0.055, "r": 0.0125},
+  "sights": {"front": "folding", "rear": "folding"},
+  "stock": {"style": "collapsible", "tube_len": 0.2, "length": 0.15, "height": 0.115},
+  "grip": {"angle": 20, "length": 0.078, "depth": 0.036, "width": 0.03, "guard_drop": 0.032},
+  "magazine": {"style": "curved", "y": -0.118, "length": 0.19, "depth": 0.062, "thick": 0.024, "curve": 24, "mat": "dark"},
+  "extras": []
+}
