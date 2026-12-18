@@ -1,0 +1,50 @@
+{
+ "id": "soldier_vet_f_heavy",
+ "kind": "loadout",
+ "base": "base_female",
+ "note": "Soldier preset (owner: no clones in the war zone). Heavy gunner: broad, older, three scars, helmet.",
+ "body": {
+  "age": 0.6,
+  "scars": 3,
+  "frown": 0.9,
+  "brow": 0.5,
+  "bulk": 1.05,
+  "shoulders": 0.96,
+  "hair": "buzz",
+  "iris": "#3d4a52",
+  "mh": {
+   "muscle": 0.85,
+   "weight": 0.7,
+   "race": {
+    "african": 0.6,
+    "caucasian": 0.4,
+    "asian": 0.0
+   }
+  },
+  "height": 1.76
+ },
+ "base_materials": {
+  "skin": {
+   "color": "#7a5a46"
+  },
+  "hair": {
+   "color": "#141010"
+  }
+ },
+ "items": [
+  "jacket_field",
+  "trousers_cargo",
+  "boots_combat",
+  "gloves_tactical",
+  "plate_carrier",
+  "belt_rig",
+  "knee_pads",
+  "armband_team",
+  "helmet_combat",
+  "goggles"
+ ],
+ "variants": {
+  "boots_combat": "black",
+  "mask_shemagh": "black"
+ }
+}

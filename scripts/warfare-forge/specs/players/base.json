@@ -1,11 +1,18 @@
 {
   "id": "player",
   "kind": "base",
-  "note": "Every player spawns like this: plain undershirt, shorts, socks. Gear is equipped on top (specs/items).",
+  "note": "Every player spawns like this: plain undershirt, shorts, socks. Gear is equipped on top (specs/items). Veteran face by default (owner 2026-12-18: every soldier a grim, scarred veteran): face pass 6 knobs; loadout presets vary it.",
   "body": {
     "height": 1.8,
     "bulk": 1.02,
-    "shoulders": 1.04
+    "shoulders": 1.04,
+    "face_gaunt": 0.5,
+    "eyes_deep": 0.65,
+    "brow": 0.45,
+    "frown": 0.55,
+    "scars": 1,
+    "age": 0.45,
+    "beard": "stubble"
   },
   "tris": 6500,
   "texture": 1024,

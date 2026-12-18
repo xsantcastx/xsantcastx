@@ -1,0 +1,48 @@
+{
+ "id": "soldier_vet_f_scout",
+ "kind": "loadout",
+ "base": "base_female",
+ "note": "Soldier preset (owner: no clones in the war zone). Scout: young but hard, the cheek scar, assault pack, bareheaded.",
+ "body": {
+  "age": 0.15,
+  "scars": 2,
+  "face_gaunt": 0.5,
+  "eyes_deep": 0.6,
+  "frown": 0.5,
+  "bulk": 0.88,
+  "iris": "#5b4a3a",
+  "mh": {
+   "muscle": 0.55,
+   "weight": 0.3,
+   "race": {
+    "asian": 0.4,
+    "caucasian": 0.5,
+    "african": 0.1
+   }
+  },
+  "height": 1.66
+ },
+ "base_materials": {
+  "skin": {
+   "color": "#a88466"
+  },
+  "hair": {
+   "color": "#3b2a1d"
+  }
+ },
+ "items": [
+  "jacket_field",
+  "trousers_cargo",
+  "boots_combat",
+  "gloves_tactical",
+  "plate_carrier",
+  "belt_rig",
+  "knee_pads",
+  "armband_team",
+  "backpack_assault"
+ ],
+ "variants": {
+  "boots_combat": "black",
+  "mask_shemagh": "black"
+ }
+}

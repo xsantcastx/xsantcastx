@@ -1,0 +1,52 @@
+{
+ "id": "soldier_vet_brute",
+ "kind": "loadout",
+ "base": "base",
+ "note": "Soldier preset (owner: no clones in the war zone). Breacher: the biggest man in the squad, flattened nose, all four scars, full kit and mask.",
+ "body": {
+  "age": 0.6,
+  "scars": 4,
+  "brow": 1.0,
+  "frown": 1.0,
+  "bulk": 1.18,
+  "shoulders": 1.12,
+  "nose": 1.15,
+  "jaw": 1.15,
+  "hair": "buzz",
+  "beard": "full",
+  "mh": {
+   "muscle": 1.0,
+   "weight": 0.85,
+   "race": {
+    "african": 0.7,
+    "caucasian": 0.3,
+    "asian": 0.0
+   }
+  },
+  "height": 1.93
+ },
+ "base_materials": {
+  "skin": {
+   "color": "#6e5444"
+  },
+  "hair": {
+   "color": "#1a1410"
+  }
+ },
+ "items": [
+  "jacket_field",
+  "trousers_cargo",
+  "boots_combat",
+  "gloves_tactical",
+  "plate_carrier",
+  "belt_rig",
+  "knee_pads",
+  "armband_team",
+  "helmet_combat",
+  "mask_shemagh"
+ ],
+ "variants": {
+  "boots_combat": "black",
+  "mask_shemagh": "black"
+ }
+}
