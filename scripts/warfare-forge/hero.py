@@ -16,6 +16,30 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 
+SKIN = ('skin', 'hair', 'eyeball', 'iris')
+
+
+def split_skin(meshes):
+    """Bare skin, hair and eyes into their own objects, so the stage can light them apart from the
+    iron and cloth (a pale face takes the gear's cold rims as a white blowout). Returns (gear, skin)."""
+    import bmesh
+    gear, skin = [], []
+    for m in meshes:
+        names = [s.material.name if s.material else '' for s in m.material_slots]
+        hit = {i for i, n in enumerate(names) if n.split(':')[-1] in SKIN}
+        if not hit or len(hit) == len(names):
+            (skin if hit else gear).append(m); continue
+        sk = m.copy(); sk.data = m.data.copy(); sk.name = m.name + '_skin'
+        for c in m.users_collection:
+            c.objects.link(sk)
+        for o, keep in ((m, lambda i: i not in hit), (sk, lambda i: i in hit)):
+            bm = bmesh.new(); bm.from_mesh(o.data)
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep(f.material_index)], context='FACES')
+            bm.to_mesh(o.data); bm.free()
+        gear.append(m); skin.append(sk)
+    return gear, skin
+
+
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('spec'); ap.add_argument('out')
@@ -58,9 +82,10 @@ def main(argv):
     for m in meshes:
         if 'staff' in m.name:      # planted staves ride 'root': stand them in the posed hand
             m.location = (grip.x + 0.01, grip.y - 0.015, 0)
+    meshes, skin = split_skin(meshes)
     W, H = (int(x) for x in a.size.split('x'))
     stage.campfire(focus=tuple(float(x) for x in a.focus.split(',')), cam=tuple(float(x) for x in a.cam.split(',')),
-                   lens=a.lens, fire=tuple(float(x) for x in a.fire.split(',')), subjects=meshes, res=(W, H), samples=a.samples if not a.quick else 16, fog=a.fog)
+                   lens=a.lens, fire=tuple(float(x) for x in a.fire.split(',')), subjects=meshes, skin=skin, res=(W, H), samples=a.samples if not a.quick else 16, fog=a.fog)
     bpy.context.scene.render.filepath = os.path.abspath(a.out)
     bpy.ops.render.render(write_still=True)
 
