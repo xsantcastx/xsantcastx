@@ -63,7 +63,11 @@ sphere, torus, solidify). It is then usable as `{"type": "<name>", ...}` in any 
   `socket_muzzle`, `socket_under`, `socket_mag`, `socket_offhand`.
 - Budgets: player body 6.5k tris, items 0.2–3.5k, walker ≈5k, brute/ghoul ≤ 8k, guns ≤ 3.5k,
   attachments ≤ 600. GLBs: characters ≤ 450 KB, items ≤ 200 KB, guns ≤ 120 KB after compression.
-- **Hero armour budget** (one item that fills torso, arms, hands, legs, feet and back at once, like
+- **Skin sets swap per slot.** The Gravewarden is split into ten items (`specs/items/gravewarden_*.json`,
+  slots torso, vest, shoulders, arms, hands, legs, knees, feet, cape, belt), each tagged `"set": "gravewarden"`;
+  any piece can go on any loadout (see `specs/loadouts/soldier_gravewarden_mix.json`). Ordinary item budgets apply
+  per piece. New slots: `shoulders`, `arms`, `cape`.
+- **Hero armour budget** (legacy, one item that fills torso, arms, hands, legs, feet and back at once, like
   the Gravewarden set): ≤ 14k tris, ≤ 600 KB, maps colour 768 / normal 512 / roughness 256. It
   replaces six or seven ordinary slots (6 × 200 KB), so it still costs less than a full kit of
   separate pieces. Gravewarden today: 13.6k tris, 561 KB (was 881 KB): mesh ≈ 245 KB, colour 209,

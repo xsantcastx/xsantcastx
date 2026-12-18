@@ -1,0 +1,162 @@
+{
+ "id": "gravewarden_pauldrons",
+ "kind": "item",
+ "slot": "shoulders",
+ "set": "gravewarden",
+ "tags": [
+  "skin",
+  "necro",
+  "gravewarden"
+ ],
+ "category": "armour",
+ "texture": 512,
+ "tris": 3000,
+ "note": "Gravewarden pauldrons: one tall blade-finned pauldron with a grimy skull on the right, a small layered one on the left. Part of the Gravewarden skin set; original design.",
+ "materials": {
+  "iron": {
+   "kind": "iron",
+   "color": "#5c5f66",
+   "wear": 0.7,
+   "dirt": 0.15
+  },
+  "rivet": {
+   "kind": "iron",
+   "color": "#4a4440",
+   "wear": 0.9,
+   "dirt": 0.3
+  },
+  "bone": {
+   "kind": "bone",
+   "color": "#c2b292",
+   "wear": 0.2,
+   "dirt": 0.6
+  },
+  "leather": {
+   "kind": "leather",
+   "color": "#2a1e17",
+   "wear": 0.5,
+   "dirt": 0.6
+  },
+  "cloth": {
+   "kind": "fabric",
+   "color": "#1c1a1d",
+   "wear": 0.3,
+   "dirt": 0.8
+  },
+  "mail": {
+   "kind": "mail",
+   "color": "#7a7d84",
+   "wear": 0.4,
+   "dirt": 0.6
+  },
+  "cape": {
+   "kind": "cloth_torn",
+   "color": "#121012",
+   "wear": 0.3,
+   "dirt": 0.9
+  },
+  "metal": {
+   "kind": "iron",
+   "color": "#6a6058",
+   "wear": 0.9,
+   "dirt": 0.2
+  },
+  "cloak": {
+   "kind": "cloth_torn",
+   "color": "#1c0507",
+   "wear": 0.3,
+   "dirt": 0.9,
+   "blood": 0.15
+  },
+  "lining": {
+   "kind": "fabric",
+   "color": "#3e080c",
+   "wear": 0.3,
+   "dirt": 0.5
+  },
+  "scale": {
+   "kind": "mail",
+   "color": "#5e6168",
+   "wear": 0.5,
+   "dirt": 0.5
+  },
+  "blade": {
+   "kind": "iron",
+   "color": "#8a8f98",
+   "wear": 0.35,
+   "dirt": 0.05
+  },
+  "ribbone": {
+   "kind": "bone",
+   "color": "#48443e",
+   "wear": 0.7,
+   "dirt": 1.0
+  },
+  "underlay": {
+   "kind": "iron",
+   "color": "#2c2b2e",
+   "wear": 0.5,
+   "dirt": 0.4
+  },
+  "collar": {
+   "kind": "leather",
+   "color": "#1b1512",
+   "wear": 0.6,
+   "dirt": 0.5
+  },
+  "edge": {
+   "kind": "iron",
+   "color": "#c9ccd2",
+   "wear": 0.1,
+   "dirt": 0.0
+  }
+ },
+ "garment": [],
+ "gear": [
+  {
+   "type": "pauldron",
+   "sides": [
+    "R"
+   ],
+   "size": 1.45,
+   "lames": 5,
+   "flat": 0.55,
+   "tilt": 44,
+   "flare": 0.3,
+   "dag": 14,
+   "lame_step": 11,
+   "fins": 3,
+   "fin_len": 1.7,
+   "fin_splay": -0.4,
+   "fin_lean": 0.0,
+   "fin_sweep": 0.3,
+   "fin_mat": "blade",
+   "fin_edge": "edge",
+   "rim": "edge",
+   "skull": "R",
+   "skull_at": [
+    55,
+    12
+   ],
+   "skull_size": 0.055,
+   "skull_mat": "ribbone",
+   "skull_sockets": 1.3,
+   "crown": "blade",
+   "fringe": 0
+  },
+  {
+   "type": "pauldron",
+   "sides": [
+    "L"
+   ],
+   "size": 0.72,
+   "lames": 3,
+   "flat": 0.6,
+   "tilt": 32,
+   "flare": 0.2,
+   "lame_step": 12,
+   "fringe": 0
+  }
+ ],
+ "variants": {}
+}
