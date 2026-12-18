@@ -32,6 +32,7 @@ DEFAULT_BODY = {
     'neck': 1.0,
     'hunch': 0.0,         # 0 upright .. 1 badly hunched (zombies, Brutes)
     'head_forward': 0.0,  # head pushed forward of the spine (m)
+    'stand': 1.0,         # MakeHuman bodies: 1 = stand tall (chest out, neck up, face level), 0 = MakeHuman's own slouch
     'gaunt': 0.0,         # 0 healthy .. 1 skin on bones (thins limbs, shows ribs)
     'asym': 0.0,          # random lopsidedness (zombies)
     'jaw': 1.0,

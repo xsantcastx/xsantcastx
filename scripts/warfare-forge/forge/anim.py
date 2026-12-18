@@ -87,7 +87,7 @@ RELAXED = {'upper_arm.L': {'rot': (6, 42, 0)}, 'upper_arm.R': {'rot': (4, -42, 0
 # planted staff (hero.py stands the staff in that hand). Mix over RELAXED.
 HERO = {'hips': {'rot': (0, 8, -6), 'loc': (-0.045, 0, -0.015)},
         'spine': {'rot': (2, -4, 3)}, 'chest': {'rot': (-3, -8, 6)},
-        'neck': {'rot': (6, 2, -4)}, 'head': {'rot': (10, 4, -10)},
+        'neck': {'rot': (0, 2, -4)}, 'head': {'rot': (-3, 4, -10)},   # chin up: a war hero stands tall
         'thigh.R': {'rot': (0, -10, 4)}, 'shin.R': {'rot': (2, 0, 0)}, 'foot.R': {'rot': (-2, 0, 0)},
         'thigh.L': {'rot': (-18, -17, 12)}, 'shin.L': {'rot': (28, 0, 0)}, 'foot.L': {'rot': (-1, 5, 0)},
         'upper_arm.L': {'rot': (8, 38, 4)}, 'forearm.L': {'rot': (-24, 0, -10)}, 'hand.L': {'rot': (-6, 0, 10)},

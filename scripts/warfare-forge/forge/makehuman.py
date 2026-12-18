@@ -111,7 +111,7 @@ def targets(b):
             t.append(('asym/asym-%s-%s' % (n, r.choice('lr')), min(1.0, r.uniform(0.3, 1.0) * b['asym'])))
     vet = b.get('veteran', 1.0) * (1 - 0.4 * b.get('sex', 0.0))   # hard faces and thick necks, a bit less on women
     if vet:
-        t += [('neck/measure-neck-circ-incr', 0.6 * vet), ('torso/torso-vshape-incr', 0.4 * vet),
+        t += [('neck/measure-neck-circ-incr', 0.6 * vet), ('neck/neck-scale-vert-incr', 0.5 * vet), ('torso/torso-vshape-incr', 0.4 * vet),
               ('chin/chin-width-incr', 0.4 * vet), ('chin/chin-prominent-incr', 0.3 * vet),
               ('eyebrows/eyebrows-trans-forward', 0.45 * vet), ('forehead/forehead-nubian-incr', 0.25 * vet),
               ('asym/asym-nose-1-l', 0.5 * vet)]                                       # an old broken nose
@@ -280,9 +280,23 @@ def _forge_rest_pose(HS, obj, b=None):
                  ('foot_' + side, None), ('upperarm_' + side, down(s)), ('lowerarm_' + side, down(s) + Vector((0, -0.03, 0))),
                  ('hand_' + side, down(s))]
     keep = {n: (pose[n].tail - pose[n].head).normalized() for n, d in want if d is None}
+    # stand tall: MakeHuman's rest (older bodies most of all) leans the neck ~20 degrees forward and drops
+    # the chin. Set each spine/neck bone's forward lean (degrees from vertical, + = forward): chest out,
+    # neck up, face level. The dead and Brutes stoop again below (hunch, head_forward).
+    from mathutils import Quaternion
+    stand = (b or {}).get('stand', 1.0)
+    for n, deg in (('spine_01', 4), ('spine_02', -4), ('spine_03', -8), ('neck_01', 4), ('head', -4)):
+        if not stand or n not in pose:
+            continue
+        pb = pose[n]
+        bpy.context.view_layer.update()
+        d = (pb.tail - pb.head).normalized()
+        cur = math.degrees(math.atan2(-d.y, d.z))
+        m = pb.matrix.copy(); loc = m.to_translation()
+        q = Quaternion((1, 0, 0), math.radians((deg - cur) * stand))
+        pb.matrix = Matrix.Translation(loc) @ q.to_matrix().to_4x4() @ Matrix.Translation(-loc) @ m
     hunch, hf = (b or {}).get('hunch', 0.0), (b or {}).get('head_forward', 0.0)
     if hunch or hf:   # the dead and Brutes stoop: bend the spine and neck forward, lift the face again
-        from mathutils import Quaternion
         bends = (('spine_02', 10 * hunch), ('spine_03', 16 * hunch), ('neck_01', 14 * hunch + 300 * hf),
                  ('head', -(26 * hunch + 300 * hf) * 0.8))
         for n, deg in bends:
