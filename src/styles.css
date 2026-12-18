@@ -58,7 +58,10 @@
  *//* ===== Skip-to-Main Link (a11y) ===== */
 .skip-to-main {
   position: absolute;
-  top: -40px;
+  /* Parked fully above the viewport. A fixed -40px left its bottom edge showing as a violet sliver
+     over the top-left of every game screen once the link grew to 44px tall. */
+  top: 0;
+  transform: translateY(calc(-100% - 8px));
   left: 0;
   background: var(--primary-color);
   color: #07111f;
@@ -67,10 +70,10 @@
   border-radius: 0 0 8px 0;
   font-weight: 600;
   text-decoration: none;
-  transition: top 0.2s ease;
+  transition: transform 0.2s ease;
 }
 .skip-to-main:focus {
-  top: 0;
+  transform: none;
   outline: 2px solid var(--primary-color);
   outline-offset: 2px;
 }
@@ -561,11 +564,6 @@ a.cta-button {
     min-height: 44px;
     display: inline-flex;
     align-items: center;
-    top: -60px;
-  }
-
-  .skip-to-main:focus {
-    top: 0;
   }
 
 }

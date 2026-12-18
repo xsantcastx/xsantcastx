@@ -148,6 +148,8 @@ export class WarfareGame {
   /** Chat and parties (social.ts), offline against bots or through the front server. */
   readonly social: Social;
   private readonly chat: ChatPanel;
+  /** Name plates drawn this frame (screen px), so the next one never lands on top of them. */
+  private tagBoxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
   /** Name tags drawn this frame (screen px): in a safe zone a click on one invites that soldier. */
   private tagHits: { id: string; x0: number; y0: number; x1: number; y1: number }[] = [];
 
@@ -171,6 +173,9 @@ export class WarfareGame {
   start(): void {
     this.running = true;
     this.resize();
+    // Until the mouse moves, the crosshair (and the ammo beside it) rests just right of your soldier,
+    // not clipped into the top-left corner.
+    this.mouseX = this.w / 2 + 160; this.mouseY = this.h / 2;
     this.bindInput();
     this.camX = this.me.x;
     this.camY = this.me.y;
@@ -453,21 +458,26 @@ export class WarfareGame {
       this.bar(p.x, p.y, 26, z.hp / z.maxHp, '#7c9a5a');
     }
     this.tagHits = [];
+    this.tagBoxes = [];
     const party = this.social.party();
     const mates = new Set(party?.members.filter(m => !m.me).map(m => m.id));
-    // In a safe zone a tag can be clicked to invite, so it says so.
+    // In a safe zone a tag can be clicked to invite. Only the tag under the pointer says so (D2R shows a
+    // name and nothing else); the chat hint already tells players how to invite.
     const canInvite = this.me.alive && this.me.inSafe && (party?.members.length ?? 1) < 4;
     for (const s of this.world.soldiers.values()) {
       if (s.id === ME || !s.alive || mates.has(s.id) || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y, headOf(s))) continue;
       const p = this.view.toScreen(s.x, s.y, 1.6);
       this.bar(p.x, p.y, 30, s.hp / SOLDIER_HP, '#b8322a');
-      this.tag(s.name, p.x, p.y - 5, '#e0c38a');
+      const box = this.tag(s.name, p.x, p.y - 5, '#e0c38a');
       if (canInvite) {
-        g.font = '600 9px Georgia, "Times New Roman", serif';
-        g.fillStyle = 'rgba(232,220,196,0.7)';
-        g.fillText(this.host.t(this.host.touch ? 'warfare.party.tagTap' : 'warfare.party.tagClick'), p.x, p.y - 17);
-        const w = Math.max(60, g.measureText(s.name).width + 16);
-        this.tagHits.push({ id: s.id, x0: p.x - w / 2, y0: p.y - 34, x1: p.x + w / 2, y1: p.y + 10 });
+        this.tagHits.push({ id: s.id, x0: box.x0 - 6, y0: box.y0 - 14, x1: box.x1 + 6, y1: p.y + 10 });
+        const hover = !this.host.touch && this.mouseX >= box.x0 - 6 && this.mouseX <= box.x1 + 6 && this.mouseY >= box.y0 - 14 && this.mouseY <= p.y + 10;
+        if (hover) {
+          g.font = '700 9px Cinzel, Georgia, "Times New Roman", serif';
+          g.textAlign = 'center';
+          g.fillStyle = '#000'; g.fillText(this.host.t('warfare.party.tagClick'), box.cx + 1, box.y0 - 3);
+          g.fillStyle = 'rgba(240,214,160,0.95)'; g.fillText(this.host.t('warfare.party.tagClick'), box.cx, box.y0 - 4);
+        }
       }
     }
     // Your party: a teal tag even out of sight (their position is shared with you, nothing else).
@@ -489,14 +499,33 @@ export class WarfareGame {
     }
   }
 
-  private tag(name: string, x: number, y: number, color: string): void {
+  /**
+   * A name over a soldier, D2R-style: carved caps on a small dark plate. Tags never overlap: one that would
+   * land on a tag already drawn this frame steps up above it. Returns where it went.
+   */
+  private tag(name: string, x: number, y: number, color: string): { x0: number; y0: number; x1: number; y1: number; cx: number } {
     const g = this.ctx;
-    g.font = '600 11px Georgia, "Times New Roman", serif';
+    g.font = '700 11px Cinzel, Georgia, "Times New Roman", serif';
     g.textAlign = 'center';
+    const w = Math.ceil(g.measureText(name).width) + 10, h = 15;
+    let box = { x0: x - w / 2, y0: y - 11, x1: x + w / 2, y1: y - 11 + h, cx: x };
+    for (let tries = 0; tries < 6; tries++) {
+      const hit = this.tagBoxes.find(b => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0);
+      if (!hit) break;
+      const dy = box.y1 - hit.y0 + 2;
+      box = { ...box, y0: box.y0 - dy, y1: box.y1 - dy };
+    }
+    this.tagBoxes.push(box);
+    g.fillStyle = 'rgba(8,6,5,0.62)';
+    g.fillRect(Math.round(box.x0), Math.round(box.y0), w, h);
+    g.strokeStyle = 'rgba(120,96,66,0.45)'; g.lineWidth = 1;
+    g.strokeRect(Math.round(box.x0) + 0.5, Math.round(box.y0) + 0.5, w - 1, h - 1);
+    const ty = box.y0 + 11;
     g.fillStyle = '#000';
-    g.fillText(name, x + 1, y + 1);
+    g.fillText(name, x + 1, ty + 1);
     g.fillStyle = color;
-    g.fillText(name, x, y);
+    g.fillText(name, x, ty);
+    return box;
   }
 
   private bar(x: number, y: number, w: number, frac: number, color: string): void {
@@ -833,14 +862,37 @@ export class WarfareGame {
     g.beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); g.stroke();
   }
 
+  /** A thumb stick in the HUD's iron: a dark socket in a riveted iron ring, a worn bronze knob. */
   private drawStick(stick: Stick | null, homeX: number, homeY: number): void {
     const g = this.ctx;
     const ox = stick ? stick.ox : homeX, oy = stick ? stick.oy : homeY;
-    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 3;
-    g.beginPath(); g.arc(ox, oy, 52, 0, Math.PI * 2); g.stroke();
+    const R = 52;
+    g.save();
+    g.globalAlpha = stick ? 0.95 : 0.7;
+    const socket = g.createRadialGradient(ox, oy - 8, 6, ox, oy, R);
+    socket.addColorStop(0, 'rgba(30,24,19,0.55)');
+    socket.addColorStop(1, 'rgba(6,5,4,0.8)');
+    g.fillStyle = socket;
+    g.beginPath(); g.arc(ox, oy, R, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 7; g.strokeStyle = '#0a0807';
+    g.beginPath(); g.arc(ox, oy, R + 1, 0, Math.PI * 2); g.stroke();
+    const rim = g.createLinearGradient(ox, oy - R, ox, oy + R);
+    rim.addColorStop(0, '#8a7458'); rim.addColorStop(0.5, '#4a3c2e'); rim.addColorStop(1, '#241c15');
+    g.lineWidth = 4; g.strokeStyle = rim;
+    g.beginPath(); g.arc(ox, oy, R + 1, 0, Math.PI * 2); g.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      g.fillStyle = '#1a140f'; g.beginPath(); g.arc(ox + Math.cos(a) * (R + 1), oy + Math.sin(a) * (R + 1), 2.6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#b09068'; g.beginPath(); g.arc(ox + Math.cos(a) * (R + 1) - 0.6, oy + Math.sin(a) * (R + 1) - 0.6, 1.2, 0, Math.PI * 2); g.fill();
+    }
     const v = stick ? stickVector(stick) : { x: 0, y: 0 };
-    g.fillStyle = 'rgba(255,255,255,0.45)';
-    g.beginPath(); g.arc(ox + v.x * 52, oy + v.y * 52, 22, 0, Math.PI * 2); g.fill();
+    const kx = ox + v.x * R, ky = oy + v.y * R, kr = 22;
+    g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.arc(kx + 2, ky + 4, kr, 0, Math.PI * 2); g.fill();
+    const knob = g.createRadialGradient(kx - 7, ky - 8, 2, kx, ky, kr);
+    knob.addColorStop(0, '#c9a878'); knob.addColorStop(0.45, '#7a5f42'); knob.addColorStop(1, '#2a2018');
+    g.fillStyle = knob; g.beginPath(); g.arc(kx, ky, kr, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 2; g.strokeStyle = '#0a0807'; g.stroke();
+    g.restore();
   }
 
   // ── Input ────────────────────────────────────────────────────────────────
