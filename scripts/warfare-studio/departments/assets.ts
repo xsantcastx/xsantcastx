@@ -35,7 +35,8 @@ export function checkAssets(): GateResult {
   const orphans = listFiles(MODELS, n => n.endsWith('.glb'))
     .filter(f => !f.includes(`${path.sep}attachments${path.sep}`))
     .filter(f => {
-      const name = path.basename(f, '.glb');
+      // Per-body builds (<id>@base_female.glb) and LODs (<id>_lod1.glb) trace to the same spec.
+      const name = path.basename(f, '.glb').replace(/@[a-z0-9_]+$/, '').replace(/_lod\d+$/, '');
       return !built.has(name) && !itemIds.some(id => name.startsWith(id + '_'));
     });
   if (orphans.length) out.push(fail(`models with no Forge spec (every model must be rebuildable): ${orphans.map(rel).join(', ')}`));
