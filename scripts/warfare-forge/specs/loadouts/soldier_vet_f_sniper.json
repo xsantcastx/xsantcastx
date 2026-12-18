@@ -1,0 +1,42 @@
+{
+ "id": "soldier_vet_f_sniper",
+ "kind": "loadout",
+ "base": "base_female",
+ "note": "Soldier preset (owner: no clones in the war zone). Sniper: gaunt, sunk eyes, one scar through the brow, hair scraped back. Bareheaded.",
+ "body": {
+  "age": 0.35,
+  "scars": 1,
+  "face_gaunt": 0.8,
+  "eyes_deep": 0.85,
+  "frown": 0.6,
+  "bulk": 0.86,
+  "iris": "#4f6a5a",
+  "mh": {
+   "muscle": 0.45,
+   "weight": 0.15
+  },
+  "height": 1.74
+ },
+ "base_materials": {
+  "skin": {
+   "color": "#c29b80"
+  },
+  "hair": {
+   "color": "#2a1d14"
+  }
+ },
+ "items": [
+  "jacket_field",
+  "trousers_cargo",
+  "boots_combat",
+  "gloves_tactical",
+  "plate_carrier",
+  "belt_rig",
+  "knee_pads",
+  "armband_team"
+ ],
+ "variants": {
+  "boots_combat": "black",
+  "mask_shemagh": "black"
+ }
+}

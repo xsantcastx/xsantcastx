@@ -1,7 +1,7 @@
 {
   "id": "player_female",
   "kind": "base",
-  "note": "Female base body: the base with sex 1 (body thread knob in forge/body.py), same skeleton and bone names. The other proportion numbers are a PLACEHOLDER so fits can be checked before that knob lands; drop them for whatever the body thread suggests. Items are built once per base: items/<id>@base_female.glb.",
+  "note": "Female base body: the base with sex 1 (body thread knob in forge/body.py), same skeleton and bone names. The other proportion numbers are a PLACEHOLDER so fits can be checked before that knob lands; drop them for whatever the body thread suggests. Items are built once per base: items/<id>@base_female.glb. Veteran face by default (owner 2026-12-18: every soldier a grim, scarred veteran): face pass 6 knobs; loadout presets vary it. Game hair: the slick cards are thinned (24 locks, 4 strands, 5 rows, ~3k tris) to fit the item budget; hero renders grow strand hair instead.",
   "body": {
     "sex": 1,
     "height": 1.7,
@@ -22,7 +22,13 @@
     "nose": 0.9,
     "beard": "none",
     "hair": "slick",
-    "hair_len": 0.26
+    "hair_len": 0.26,
+    "face_gaunt": 0.35,
+    "eyes_deep": 0.5,
+    "brow": 0.2,
+    "frown": 0.45,
+    "scars": 1,
+    "age": 0.3
   },
   "tris": 6500,
   "texture": 1024,
@@ -73,7 +79,11 @@
     {
       "type": "hair",
       "style": "slick",
-      "recede": 0.0
+      "recede": 0.0,
+      "locks": 24,
+      "strands": 4,
+      "loose": 0,
+      "rows": 5
     },
     {
       "type": "eyes_human"

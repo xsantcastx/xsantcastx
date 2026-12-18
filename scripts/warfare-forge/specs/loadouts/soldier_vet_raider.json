@@ -1,0 +1,47 @@
+{
+ "id": "soldier_vet_raider",
+ "kind": "loadout",
+ "base": "base",
+ "note": "Soldier preset (owner: no clones in the war zone). Lean raider: gaunt and hollow-eyed, the cheek and brow scars, helmet and goggles.",
+ "body": {
+  "age": 0.4,
+  "scars": 2,
+  "face_gaunt": 0.9,
+  "eyes_deep": 0.9,
+  "frown": 0.7,
+  "bulk": 0.92,
+  "hair": "crop",
+  "iris": "#3d4a52",
+  "mh": {
+   "muscle": 0.6,
+   "weight": 0.2,
+   "race": {
+    "caucasian": 0.4,
+    "asian": 0.5,
+    "african": 0.1
+   }
+  },
+  "height": 1.84
+ },
+ "base_materials": {
+  "skin": {
+   "color": "#b08f74"
+  }
+ },
+ "items": [
+  "jacket_field",
+  "trousers_cargo",
+  "boots_combat",
+  "gloves_tactical",
+  "plate_carrier",
+  "belt_rig",
+  "knee_pads",
+  "armband_team",
+  "helmet_combat",
+  "goggles"
+ ],
+ "variants": {
+  "boots_combat": "black",
+  "mask_shemagh": "black"
+ }
+}

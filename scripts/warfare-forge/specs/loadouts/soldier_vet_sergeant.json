@@ -1,0 +1,50 @@
+{
+ "id": "soldier_vet_sergeant",
+ "kind": "loadout",
+ "base": "base",
+ "note": "Soldier preset (owner: no clones in the war zone). Old sergeant: grey stubble, heavy brow, three scars, thick build. Bareheaded.",
+ "body": {
+  "age": 0.85,
+  "scars": 3,
+  "brow": 0.8,
+  "frown": 0.8,
+  "bulk": 1.1,
+  "shoulders": 1.08,
+  "face_gaunt": 0.4,
+  "hair": "buzz",
+  "beard": "stubble",
+  "iris": "#5a6066",
+  "mh": {
+   "muscle": 0.75,
+   "weight": 0.75,
+   "race": {
+    "caucasian": 0.8,
+    "asian": 0.1,
+    "african": 0.1
+   }
+  },
+  "height": 1.78
+ },
+ "base_materials": {
+  "skin": {
+   "color": "#9a7d68"
+  },
+  "hair": {
+   "color": "#8c8a86"
+  }
+ },
+ "items": [
+  "jacket_field",
+  "trousers_cargo",
+  "boots_combat",
+  "gloves_tactical",
+  "plate_carrier",
+  "belt_rig",
+  "knee_pads",
+  "armband_team"
+ ],
+ "variants": {
+  "boots_combat": "black",
+  "mask_shemagh": "black"
+ }
+}
