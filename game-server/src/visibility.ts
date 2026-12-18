@@ -4,7 +4,8 @@
  * they are simply never sent.
  */
 import { canSee, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
-import type { MeView, SnapshotMsg, SoldierView, ZombieView } from '../../src/app/warfare/sim/protocol';
+import { partyOf } from '../../src/app/warfare/sim/party';
+import type { MeView, PartyView, SnapshotMsg, SoldierView, ZombieView } from '../../src/app/warfare/sim/protocol';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -72,7 +73,23 @@ function clipShot(w: World, me: Soldier, x1: number, y1: number, x2: number, y2:
   return { x, y };
 }
 
+/**
+ * Your party, members' positions included even behind walls (they are your team: position only,
+ * never their aim, health or gun). Null when you are in no party.
+ */
+export function partyView(w: World, me: Soldier): PartyView | null {
+  const p = partyOf(w, me.id);
+  if (!p) return null;
+  const m: PartyView['m'] = [];
+  for (const id of p.members) {
+    const o = w.soldiers.get(id);
+    if (o) m.push([o.id, o.name, r1(o.x), r1(o.y), o.alive ? 1 : 0]);
+  }
+  return { id: p.id, k: p.kills, z: p.zombieKills, m };
+}
+
 export function snapshotFor(w: World, me: Soldier, ack: number, events: readonly WarEvent[]): SnapshotMsg {
   const { s, z } = visibleTo(w, me);
-  return { t: w.time, ack, me: meView(me), s, z, e: eventsFor(w, me, events) };
+  const party = partyView(w, me);
+  return { t: w.time, ack, me: meView(me), s, z, e: eventsFor(w, me, events), ...(party ? { party } : {}) };
 }

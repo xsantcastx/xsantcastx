@@ -20,7 +20,10 @@ export type LedgerKind =
   | 'gunIssued' | 'gunTaken' | 'gunDropped' | 'gunTier' | 'gunNamed' | 'gunAttach'
   // The dead (sim/zombies.ts): rose as a zombie, the risen minute ended, caught in a Bloater's burst,
   // the restless dead found a camper, and the day/night clock turning (actor 'world').
-  | 'infected' | 'riseEnd' | 'blast' | 'restless' | 'nightfall' | 'dawn';
+  | 'infected' | 'riseEnd' | 'blast' | 'restless' | 'nightfall' | 'dawn'
+  // Parties and chat (sim/party.ts, sim/chat.ts). A chat row keeps the channel and the length only;
+  // the words themselves go to the server's separate moderation log, never to the ledger.
+  | 'partyCreate' | 'partyInvite' | 'partyJoin' | 'partyLeave' | 'chat';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */
@@ -55,8 +58,12 @@ export interface LedgerEntry {
   zombieType?: UndeadKind;
   /** A kill or bite made by a soldier playing a zombie. */
   asZombie?: boolean;
-  /** A count: zombies pulled ('restless'), kills made while risen ('riseEnd'). */
+  /** A count: zombies pulled ('restless'), kills made while risen ('riseEnd'), characters in a chat line ('chat'). */
   n?: number;
+  /** The party a party row is about (sim/party.ts). */
+  party?: string;
+  /** Where a chat line went: 'front', 'nearby' or 'party' (sim/chat.ts). */
+  channel?: string;
 }
 
 export interface SoldierStats {
@@ -183,6 +190,7 @@ export function record(l: Ledger, e: Omit<LedgerEntry, 'seq'>): void {
     case 'restless': a.restless++; break;
     case 'gunIssued': case 'gunTaken': case 'gunDropped': case 'gunTier': case 'gunNamed': case 'gunAttach': break;
     case 'enterSafe': case 'leaveSafe': case 'riseEnd': case 'nightfall': case 'dawn': break;
+    case 'partyCreate': case 'partyInvite': case 'partyJoin': case 'partyLeave': case 'chat': break;
   }
 }
 

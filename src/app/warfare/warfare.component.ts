@@ -16,7 +16,7 @@ import { TranslationService } from '../translation.service';
 import { WARFARE_I18N } from './warfare.i18n';
 import { metres, WarfareGame, type LockerView } from './client/game';
 
-export type LockerTab = 'loadout' | 'skins' | 'stats';
+export type LockerTab = 'loadout' | 'skins' | 'stats' | 'front';
 
 /** Placeholder skins: cosmetic only, never sold for real money. Only Factory is owned today. */
 export const SKINS = [
@@ -44,6 +44,7 @@ export class WarfareComponent {
   private readonly glCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('gl');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
   private readonly hud = viewChild.required<ElementRef<HTMLElement>>('hud');
+  private readonly chat = viewChild.required<ElementRef<HTMLElement>>('chat');
 
   readonly started = signal(false);
   readonly menuOpen = signal(false);
@@ -68,6 +69,7 @@ export class WarfareComponent {
           touch: this.touch(),
           onMenu: () => this.zone.run(() => this.toggleMenu()),
           hud: this.hud().nativeElement,
+          chat: this.chat().nativeElement,
         });
         this.game.start();
       });
@@ -104,6 +106,12 @@ export class WarfareComponent {
   rate(interval: number): string {
     return (1 / interval).toFixed(1);
   }
+
+  /** Locker → Front tab: party and moderation actions, then the list redraws. */
+  invite(id: string): void { this.game?.invite(id); this.view.set(this.game?.locker() ?? null); }
+  mute(name: string, on: boolean): void { this.game?.mute(name, on); this.view.set(this.game?.locker() ?? null); }
+  report(id: string): void { this.game?.report(id); }
+  leaveParty(): void { this.game?.leaveParty(); this.view.set(this.game?.locker() ?? null); }
 
   reload(): void {
     this.game?.press('reload');

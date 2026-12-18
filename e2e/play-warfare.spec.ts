@@ -58,6 +58,45 @@ test('the library drops you into Warfare, and a Walker kill counts', async ({ pa
   await expect(page).toHaveURL(/\/play$/);
 });
 
+test('chat: Enter talks without moving you; a party with a bot from the Locker and from an invite', async ({ page }) => {
+  test.setTimeout(90_000); // the 3D world renders in software in CI browsers
+  type Hooks = { __warfare: { party(): string[]; botInvite(): void } };
+  await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
+  await page.goto('/play/warfare');
+  await page.waitForFunction(() => 'state' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+  await page.waitForTimeout(500);
+
+  // Enter opens the box; WASD typed into it never walks the soldier.
+  const before = await state(page);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('wf-chat-input')).toBeFocused();
+  await page.keyboard.type('wasd hold the gate');
+  await page.waitForTimeout(300);
+  const after = await state(page);
+  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('wf-chat')).toContainText('wasd hold the gate');
+  await expect(page.getByTestId('wf-chat-input')).not.toBeFocused();
+
+  // Locker → Front: invite Rook, who takes it; then leave.
+  await page.keyboard.press('Escape');
+  await page.getByTestId('wf-tab-front').click();
+  await page.getByTestId('wf-invite-Rook').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__warfare.party()), { timeout: 5000 }).toContain('Rook');
+  await expect(page.getByTestId('wf-front')).toContainText('Your party');
+  await page.getByTestId('wf-leave').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__warfare.party())).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('wf-menu-panel')).toHaveCount(0);
+
+  // A bot invites you: the chip's Accept puts you in its party.
+  await page.evaluate(() => (window as unknown as Hooks).__warfare.botInvite());
+  await expect(page.getByTestId('wf-invite')).toBeVisible();
+  await page.getByTestId('wf-invite').getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByTestId('wf-invite')).toBeHidden();
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as Hooks).__warfare.party())).length).toBe(2);
+});
+
 test('old /play deep links and /play/realms still open Eclipse Realms', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
   await page.goto('/play/realms');

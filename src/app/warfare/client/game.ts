@@ -16,6 +16,8 @@ import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
 import { clockAt, rise, RISEN } from '../sim/zombies';
 import { addTodayKill, readToday, type TodayKills } from './today';
+import { ChatPanel } from './chat-ui';
+import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
 
 /** Same seed for everyone, so every client and the server build the same Ashfall. */
 export const ASHFALL_SEED = 20261218;
@@ -30,6 +32,8 @@ export interface GameHost {
   onMenu: () => void;
   /** Where the DOM HUD plates go (hud-dom.ts). */
   hud: HTMLElement;
+  /** Where the chat window and invite chip go (chat-ui.ts). */
+  chat: HTMLElement;
 }
 
 /** What the Locker shows: your loadout and your ledger totals (read when it opens, refreshed while open). */
@@ -40,6 +44,9 @@ export interface LockerView {
   stats: SoldierStats;
   victims: { name: string; n: number }[];
   nemesis: { name: string; n: number } | null;
+  /** Everyone else on this front, for the Locker's Front tab (invite, mute, report). */
+  front: { id: string; name: string; inParty: boolean; muted: boolean }[];
+  party: PartyInfo | null;
 }
 
 /** Map pixels to metres (one 32 px tile is about 2 m). */
@@ -85,6 +92,11 @@ export class WarfareGame {
   private readonly cleanups: (() => void)[] = [];
   private readonly mask = document.createElement('canvas');
   private readonly dom: WarHud;
+  /** Chat and parties (social.ts), offline against bots or through the front server. */
+  readonly social: Social;
+  private readonly chat: ChatPanel;
+  /** Name tags drawn this frame (screen px): in a safe zone a click on one invites that soldier. */
+  private tagHits: { id: string; x0: number; y0: number; x1: number; y1: number }[] = [];
 
   constructor(glCanvas: HTMLCanvasElement, private readonly canvas: HTMLCanvasElement, private readonly host: GameHost) {
     this.ctx = canvas.getContext('2d')!;
@@ -94,6 +106,8 @@ export class WarfareGame {
     this.net = server ? new FrontNet(server, this.me.name, ME) : null;
     this.view = new WarScene(glCanvas, this.world, ME);
     this.dom = new WarHud(host.hud);
+    this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
+    this.chat = new ChatPanel(host.chat, this.social, host.t, host.touch, typing => { if (typing) { this.keys.clear(); this.mouseDown = false; } });
   }
 
   start(): void {
@@ -144,8 +158,16 @@ export class WarfareGame {
       stats: st,
       victims: top(st.killsByVictim).slice(0, 3),
       nemesis: top(killers)[0] ?? null,
+      front: this.social.soldiers().map(s => ({ ...s, inParty: this.social.inParty(s.id), muted: this.social.isMuted(s.name) })),
+      party: this.social.party(),
     };
   }
+
+  /** From the Locker's Front tab. */
+  invite(id: string): void { this.social.invite(id); }
+  mute(name: string, on: boolean): void { this.social.mute(name, on); }
+  report(id: string): void { this.social.report(id); }
+  leaveParty(): void { this.social.leaveParty(); }
 
   /** From the phone buttons. */
   press(what: 'reload' | 'swap'): void {
@@ -166,6 +188,8 @@ export class WarfareGame {
       this.consumeEvents();
     }
     this.ageEffects(dt);
+    this.social.update(this.world.time);
+    this.chat.update();
     // Camera follows you, leaning a little toward where you aim.
     const lean = this.host.touch ? 0 : 48;
     const tx = this.me.x + Math.cos(this.me.aim) * lean;
@@ -210,6 +234,7 @@ export class WarfareGame {
 
   private consumeEvents(): void {
     for (const e of drainEvents(this.world)) {
+      this.social.onEvent(e);
       if (e.type === 'shot') {
         if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.view.addTracer(e.x1, e.y1, e.x2, e.y2);
       } else if (e.type === 'hit') {
@@ -324,22 +349,51 @@ export class WarfareGame {
       const p = this.view.toScreen(z.x, z.y, 1.45);
       this.bar(p.x, p.y, 26, z.hp / z.maxHp, '#7c9a5a');
     }
+    this.tagHits = [];
+    const party = this.social.party();
+    const mates = new Set(party?.members.filter(m => !m.me).map(m => m.id));
+    // In a safe zone a tag can be clicked to invite, so it says so.
+    const canInvite = this.me.alive && this.me.inSafe && (party?.members.length ?? 1) < 4;
     for (const s of this.world.soldiers.values()) {
-      if (s.id === ME || !s.alive || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y)) continue;
+      if (s.id === ME || !s.alive || mates.has(s.id) || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y)) continue;
       const p = this.view.toScreen(s.x, s.y, 1.6);
       this.bar(p.x, p.y, 30, s.hp / SOLDIER_HP, '#b8322a');
-      g.font = '600 11px Georgia, "Times New Roman", serif';
-      g.textAlign = 'center';
-      g.fillStyle = '#000';
-      g.fillText(s.name, p.x + 1, p.y - 4);
-      g.fillStyle = '#e0c38a';
-      g.fillText(s.name, p.x, p.y - 5);
+      this.tag(s.name, p.x, p.y - 5, '#e0c38a');
+      if (canInvite) {
+        g.font = '600 9px Georgia, "Times New Roman", serif';
+        g.fillStyle = 'rgba(232,220,196,0.7)';
+        g.fillText(this.host.t(this.host.touch ? 'warfare.party.tagTap' : 'warfare.party.tagClick'), p.x, p.y - 17);
+        const w = Math.max(60, g.measureText(s.name).width + 16);
+        this.tagHits.push({ id: s.id, x0: p.x - w / 2, y0: p.y - 34, x1: p.x + w / 2, y1: p.y + 10 });
+      }
+    }
+    // Your party: a teal tag even out of sight (their position is shared with you, nothing else).
+    for (const m of party?.members ?? []) {
+      if (m.me || !m.alive) continue;
+      const s = this.world.soldiers.get(m.id);
+      const live = s && s.alive && this.sees(s.x, s.y);
+      const x = live ? s.x : m.x, y = live ? s.y : m.y;
+      if (!this.onScreen(x, y)) continue;
+      const p = this.view.toScreen(x, y, 1.6);
+      if (live) this.bar(p.x, p.y, 30, s.hp / SOLDIER_HP, '#3fb8a8');
+      else { g.fillStyle = '#5fd4c4'; g.beginPath(); g.arc(p.x, p.y + 30, 4, 0, Math.PI * 2); g.fill(); }
+      this.tag(`◆ ${m.name}`, p.x, p.y - 5, '#5fd4c4');
     }
     if (this.me.alive && this.world.time < this.me.shieldUntil) {
       const p = this.view.toScreen(this.me.x, this.me.y, 0.7);
       g.strokeStyle = 'rgba(217,164,65,0.8)'; g.lineWidth = 2;
       g.beginPath(); g.ellipse(p.x, p.y, 26, 34, 0, 0, Math.PI * 2); g.stroke();
     }
+  }
+
+  private tag(name: string, x: number, y: number, color: string): void {
+    const g = this.ctx;
+    g.font = '600 11px Georgia, "Times New Roman", serif';
+    g.textAlign = 'center';
+    g.fillStyle = '#000';
+    g.fillText(name, x + 1, y + 1);
+    g.fillStyle = color;
+    g.fillText(name, x, y);
   }
 
   private bar(x: number, y: number, w: number, frac: number, color: string): void {
@@ -396,6 +450,7 @@ export class WarfareGame {
       altLine: this.host.touch ? t('warfare.hud.altTouch', { gun: t(`warfare.gun.${alt.id}`) })
         : t('warfare.hud.altKeys', { slot: me.active === 0 ? 2 : 1, gun: t(`warfare.gun.${alt.id}`) }),
       feed: this.feed,
+      mates: this.social.party()?.members.filter(m => !m.me && m.alive) ?? [],
     }, this.world, me, me.alive);
 
     // Phone sticks.
@@ -476,6 +531,7 @@ export class WarfareGame {
     on(window, 'keydown', e => {
       if (e.code === 'Escape') { this.host.onMenu(); return; }
       if ((e.target as HTMLElement)?.closest?.('button, a, input')) return;
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); this.keys.clear(); this.chat.open(); return; }
       this.keys.add(e.code);
       if (e.code === 'Digit1') this.pressedSwap = 0;
       if (e.code === 'Digit2') this.pressedSwap = 1;
@@ -488,6 +544,9 @@ export class WarfareGame {
     const c = this.canvas;
     on(c, 'contextmenu', e => e.preventDefault());
     on(c, 'pointerdown', e => {
+      // In a safe zone, a click or tap on a soldier's name tag invites them to your party.
+      const hit = this.tagHits.find(h => e.clientX >= h.x0 && e.clientX <= h.x1 && e.clientY >= h.y0 && e.clientY <= h.y1);
+      if (hit && this.me.inSafe) { this.social.invite(hit.id); return; }
       if (e.pointerType === 'touch') {
         const stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
         if (e.clientX < this.w / 2) this.moveStick ??= stick; else this.aimStick ??= stick;
@@ -550,6 +609,11 @@ export class WarfareGame {
         this.world.zombies.push({ id: 900000 + this.world.zombies.length, x, y, hp: 60, maxHp: 60, heat: 2, targetId: null, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0 });
       },
       zombie: () => { const z = this.world.zombies[0]; return z ? { x: z.x, y: z.y } : null; },
+      /** A bot invites you (the Accept / Decline chip). */
+      botInvite: () => (this.social as LocalSocial).botInvite?.(),
+      party: () => this.social.party()?.members.map(m => m.name) ?? [],
+      chatLines: () => this.social.lines.map(l => l.text),
+      soldierAt: (name: string) => { const s = [...this.world.soldiers.values()].find(o => o.name === name); return s ? { id: s.id, x: s.x, y: s.y } : null; },
     };
   }
 }

@@ -14,6 +14,8 @@
   --wf-dim: rgb(154 140 120);
   --wf-good: rgb(127 191 106);
   --wf-cold: rgb(127 178 255);
+  /* Your party: teal tags, minimap dots and chat lines. */
+  --wf-team: rgb(95 212 196);
   --wf-coin: rgb(217 166 64);
   --wf-serif: 'DejaVu Serif', Georgia, 'Times New Roman', serif;
   --wf-sans: 'DejaVu Sans', system-ui, sans-serif;
@@ -292,6 +294,130 @@
   :host ::ng-deep .wf-h-feed { width: 190px; }
 }
 
+/* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */
+
+.wf-chat { position: absolute; inset: 0; pointer-events: none; z-index: 2; font-family: var(--wf-sans); }
+.wf-chat.wf-h-off { visibility: hidden; }
+/* Open on a phone it is a sheet over the corner buttons (the Locker hides it while open). */
+.wf-chat.wf-c-open { z-index: 3; }
+:host ::ng-deep .wf-chat > * { pointer-events: auto; }
+:host ::ng-deep .wf-chat .wf-btn {
+  min-width: 44px; min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--wf-edge); border-radius: 3px;
+  background: linear-gradient(rgb(32 27 22 / 0.94), rgb(14 12 10 / 0.96));
+  box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 1px 0 rgb(255 220 160 / 0.08);
+  color: var(--wf-bone); font-family: var(--wf-serif); font-weight: 600; font-size: 0.8rem;
+  letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+:host ::ng-deep .wf-chat .wf-btn:hover { border-color: var(--wf-ember); }
+:host ::ng-deep .wf-chat button:focus-visible, :host ::ng-deep .wf-c-input:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
+
+/* Desktop: the window sits bottom-left, just above your name plate. */
+:host ::ng-deep .wf-c-box {
+  position: absolute;
+  left: max(20px, env(safe-area-inset-left));
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 112px);
+  width: 340px;
+  padding: 6px 10px 8px;
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 13px;
+}
+:host ::ng-deep .wf-c-head { display: flex; align-items: center; gap: 4px; }
+:host ::ng-deep .wf-c-tabs { display: flex; gap: 4px; flex: 1; }
+:host ::ng-deep .wf-c-tab, :host ::ng-deep .wf-c-fold, :host ::ng-deep .wf-c-hint {
+  min-height: 30px; padding: 0 10px; border: 1px solid var(--wf-edge); background: rgb(18 15 12);
+  color: var(--wf-dim); font-family: var(--wf-serif); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer;
+}
+:host ::ng-deep .wf-c-tab.on { color: var(--wf-bone); border-color: var(--wf-ember); box-shadow: inset 0 -2px 0 var(--wf-ember); }
+:host ::ng-deep .wf-c-tab.wf-c-party.on { border-color: var(--wf-team); box-shadow: inset 0 -2px 0 var(--wf-team); }
+:host ::ng-deep .wf-c-fold { min-width: 30px; padding: 0; font-size: 16px; }
+:host ::ng-deep .wf-c-partyline { color: var(--wf-team); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+:host ::ng-deep .wf-c-log {
+  max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+  overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; touch-action: pan-y;
+}
+:host ::ng-deep .wf-c-line { line-height: 1.35; text-shadow: 0 1px 2px rgb(0 0 0); }
+:host ::ng-deep .wf-c-chan { color: var(--wf-dim); font-size: 11px; }
+:host ::ng-deep .wf-c-name { color: rgb(224 195 138); font-weight: 600; }
+:host ::ng-deep .wf-c-nearby .wf-c-chan { color: var(--wf-good); }
+:host ::ng-deep .wf-c-party .wf-c-chan, :host ::ng-deep .wf-c-party .wf-c-name { color: var(--wf-team); }
+:host ::ng-deep .wf-c-sys { color: var(--wf-dim); font-style: italic; }
+:host ::ng-deep .wf-c-sys.wf-c-party { color: var(--wf-team); }
+:host ::ng-deep .wf-c-form { display: flex; gap: 6px; }
+:host ::ng-deep .wf-c-input {
+  flex: 1; min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid var(--wf-edge); border-radius: 3px;
+  background: rgb(10 8 7); color: var(--wf-bone); font: 14px var(--wf-sans);
+}
+:host ::ng-deep .wf-c-send { min-height: 36px !important; }
+:host ::ng-deep .wf-c-hint { align-self: flex-start; min-height: 24px; font-size: 10px; background: transparent; border-color: rgb(90 70 50 / 0.5); }
+/* Closed: only the last few lines, faded, and the hint. No tabs, no box. */
+:host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-box { background: transparent; border-color: transparent; box-shadow: none; }
+:host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-head,
+:host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-form,
+:host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-partyline { display: none; }
+:host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-log { opacity: 0.75; overflow: hidden; pointer-events: none; }
+:host ::ng-deep .wf-chat.wf-c-open .wf-c-hint { display: none; }
+:host ::ng-deep .wf-c-toggle { display: none !important; }
+:host ::ng-deep .wf-c-badge {
+  min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--wf-ember); color: rgb(20 10 4);
+  font: 700 11px/18px var(--wf-sans); letter-spacing: 0;
+}
+
+/* The invite chip: above the chat window on desktop. */
+:host ::ng-deep .wf-c-chip {
+  position: absolute;
+  left: max(20px, env(safe-area-inset-left));
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 112px + 236px);
+  width: 340px;
+  padding: 8px 10px;
+  display: flex; align-items: center; gap: 8px;
+  border-color: var(--wf-team);
+  font-size: 13px;
+}
+:host ::ng-deep .wf-c-chip-text { flex: 1; color: var(--wf-team); }
+:host ::ng-deep .wf-c-yes { border-color: var(--wf-team) !important; }
+
+/* Short desktop windows: the window shrinks so it stays clear of the minimap column. */
+@media (max-height: 760px) and (min-width: 701px) {
+  :host ::ng-deep .wf-c-log { max-height: 96px; }
+  :host ::ng-deep .wf-c-chip { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 112px + 180px); }
+}
+
+/*
+ * Phones: a 44 px Chat button in the left column under the Locker button; the window opens as a sheet
+ * along the top and nothing of it shows while closed. The invite chip sits above the thumb sticks.
+ */
+@media (max-width: 700px), (max-height: 520px) {
+  :host ::ng-deep .wf-c-toggle {
+    display: inline-flex !important; position: absolute;
+    top: calc(max(8px, env(safe-area-inset-top)) + 184px); left: max(8px, env(safe-area-inset-left)); width: 96px;
+  }
+  :host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-box { display: none; }
+  :host ::ng-deep .wf-c-box {
+    left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto;
+    top: max(8px, env(safe-area-inset-top)); bottom: auto; z-index: 3;
+    background: linear-gradient(180deg, rgb(32 27 22 / 0.97), rgb(14 12 10 / 0.98));
+  }
+  :host ::ng-deep .wf-c-tab, :host ::ng-deep .wf-c-fold { min-height: 44px; }
+  :host ::ng-deep .wf-c-fold { min-width: 44px; }
+  :host ::ng-deep .wf-c-log { max-height: 30vh; }
+  :host ::ng-deep .wf-c-input, :host ::ng-deep .wf-c-send { min-height: 44px !important; font-size: 16px; }
+  :host ::ng-deep .wf-c-chip {
+    left: max(8px, env(safe-area-inset-left)); right: 104px; width: auto;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 186px);
+    flex-wrap: wrap; font-size: 12px; padding: 6px 8px;
+  }
+  :host ::ng-deep .wf-c-chip-text { flex-basis: 100%; }
+}
+/* Phone on its side: the button goes under the Locker button; the chip in the top strip. */
+@media (max-height: 520px) {
+  :host ::ng-deep .wf-c-toggle { top: calc(max(8px, env(safe-area-inset-top)) + 52px); left: calc(max(8px, env(safe-area-inset-left)) + 100px); }
+  :host ::ng-deep .wf-c-log { max-height: 34vh; }
+  :host ::ng-deep .wf-c-chip { top: calc(max(8px, env(safe-area-inset-top)) + 44px); bottom: auto; left: 212px; right: 214px; flex-wrap: nowrap; }
+  :host ::ng-deep .wf-c-chip-text { flex-basis: auto; }
+}
+
 /* ── The Locker (Esc) ──────────────────────────────────────────────────────────────────────── */
 
 .wf-locker {
@@ -428,3 +554,11 @@
   .wf-l-cols { grid-template-columns: 1fr; gap: 0; }
   .wf-l-foot { flex-direction: column; align-items: stretch; }
 }
+
+/* Locker → Front: your party and everyone on this front. */
+.wf-l-teal { color: var(--wf-team); }
+.wf-l-roster { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 12px; }
+.wf-l-front { width: 100%; }
+.wf-l-front td.n { white-space: nowrap; }
+.wf-l-front td.n .wf-btn { margin-left: 6px; }
+.wf-l-front .wf-btn { font-size: 0.7rem; padding: 0 10px; }

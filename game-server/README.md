@@ -23,6 +23,14 @@ The site stays offline-with-bots until `WARFARE_SERVER_URL` in `src/app/warfare/
   JSON object per line in `LEDGER_DIR/ledger-<region>-<front>-<YYYY-MM-DD>.jsonl`, each row tagged with
   `front` and `region`. A failed write keeps the rows and retries; the last flush runs when a front closes.
   Later: a Firestore sink (server service account only; clients never write ledger rows).
+- **Chat and parties** (`sim/chat.ts`, `sim/party.ts`): `chat`, `party` and `report` messages. Lines are
+  cleaned (control characters out, 140 characters max), rate limited (1 a second, bursts of 3, shared
+  with party actions), swear-masked with `***`, and sent to Front (everyone), Nearby (25 tiles) or Party.
+  Party claims are never trusted: every invite/accept/leave is checked against the server's party table,
+  party members are sent to each other every snapshot (`party`: position only, even through walls), and
+  the sim blocks friendly fire. The ledger gets a row per line (channel and length, never the words) and
+  per party create/invite/join/leave; the words and player reports go to `MODERATION_DIR`
+  (`chat-<region>-<front>-<day>.jsonl`, `reports-<region>-<day>.jsonl`). Mute is client-side.
 
 ## Files
 
@@ -32,6 +40,8 @@ The site stays offline-with-bots until `WARFARE_SERVER_URL` in `src/app/warfare/
 | `src/front-room.ts` | The room: input queue, rate limit, fixed 60 Hz step, 20 Hz snapshots, ledger flush. |
 | `src/visibility.ts` | Per-client snapshot: `canSee` filter for soldiers, Walkers and events. |
 | `src/ledger-sink.ts` | `LedgerSink` interface, `JsonlFileSink`, `MemorySink` (tests). |
+| `src/moderation-sink.ts` | Chat words and reports, apart from the ledger: `JsonlModerationSink`, `MemoryModerationSink`. |
+| `test/chat.test.ts` | Two clients chat, rate limit, swear mask, party member sent through a wall, no friendly fire, report. |
 | `test/front.test.ts` | Real server + two real clients: hidden-behind-a-wall is not sent, a kill reaches the sink. |
 | `../src/app/warfare/sim/protocol.ts` | Wire format shared with the browser (`InputMsg`, `SnapshotMsg`, `sanitizeInput`). |
 | `../src/app/warfare/client/net.ts` | Browser adapter: own-soldier prediction + replay, 100 ms interpolation for others. |
@@ -56,6 +66,7 @@ Point one browser at it (dev server, `npx ng serve`): in the console on the site
 | `LEDGER_DIR` | ./ledger | Where the JSON-lines ledger goes (a volume in Docker: `/data/ledger`). |
 | `WARFARE_BOTS` | 0 | Stand-in bots per front (0–20). |
 | `LEDGER_FLUSH_MS` | 3000 | Ledger drain interval (min 500). |
+| `MODERATION_DIR` | ./moderation | Chat words and player reports (JSON lines; moderators only). |
 
 ## Deploying (instructions only; nothing has been created)
 

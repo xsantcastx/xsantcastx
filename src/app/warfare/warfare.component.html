@@ -10,6 +10,8 @@
   <canvas #cv class="wf-canvas wf-hud" aria-hidden="true"></canvas>
   <!-- HUD plates, built and updated by client/hud-dom.ts outside Angular. -->
   <div #hud class="wf-h" [class.wf-h-off]="menuOpen()" aria-hidden="true"></div>
+  <!-- Chat window and party invite chip, built and updated by client/chat-ui.ts outside Angular. -->
+  <div #chat class="wf-chat" [class.wf-h-off]="menuOpen()"></div>
 
   @if (!started()) {
     <p class="wf-loading">{{ t('warfare.loading') }}</p>
@@ -30,7 +32,7 @@
     <div class="wf-locker" role="dialog" aria-modal="false" [attr.aria-label]="t('warfare.locker.title')" data-testid="wf-menu-panel">
       <div class="wf-l-dim"></div>
       <div class="wf-l-tabs" role="tablist">
-        @for (k of ['loadout', 'skins', 'stats']; track k) {
+        @for (k of ['loadout', 'skins', 'stats', 'front']; track k) {
           <button type="button" role="tab" class="wf-l-tab" [class.on]="tab() === k" [attr.aria-selected]="tab() === k"
             [attr.data-testid]="'wf-tab-' + k" (click)="tab.set($any(k))">{{ t('warfare.locker.tab.' + k) }}</button>
         }
@@ -103,6 +105,41 @@
                 }
               </div>
               <p class="wf-l-note">{{ t('warfare.locker.skinsNote') }}</p>
+            </section>
+          }
+
+          @if (tab() === 'front') {
+            <section class="wf-l-plate wf-l-wide" data-testid="wf-front">
+              @if (v.party; as p) {
+                <h3>{{ t('warfare.party.title', { n: p.members.length }) }}</h3>
+                <p class="wf-l-note">{{ t('warfare.party.line', { n: p.members.length, k: p.kills, z: p.zombieKills }) }}</p>
+                <div class="wf-l-roster">
+                  @for (m of p.members; track m.id) {
+                    <div class="wf-l-mate"><span class="wf-l-teal">◆</span> {{ m.me ? t('warfare.you') : m.name }}@if (!m.alive) { <span class="dim"> · {{ t('warfare.party.down') }}</span> }</div>
+                  }
+                </div>
+                <button type="button" class="wf-btn" data-testid="wf-leave" (click)="leaveParty()">{{ t('warfare.party.leave') }}</button>
+              } @else {
+                <p class="wf-l-note">{{ t('warfare.party.howTo') }}</p>
+              }
+              <h3>{{ t('warfare.front.list', { n: v.front.length + 1 }) }}</h3>
+              <table class="wf-l-front">
+                @for (s of v.front; track s.id) {
+                  <tr>
+                    <td>@if (s.inParty) { <span class="wf-l-teal">◆ </span> }{{ s.name }}</td>
+                    <td class="n">
+                      @if (!s.inParty && (v.party?.members?.length ?? 0) < 4) {
+                        <button type="button" class="wf-btn" [attr.data-testid]="'wf-invite-' + s.name" (click)="invite(s.id)">{{ t('warfare.party.invite') }}</button>
+                      }
+                      <button type="button" class="wf-btn" (click)="mute(s.name, !s.muted)">{{ t(s.muted ? 'warfare.chat.unmute' : 'warfare.chat.mute') }}</button>
+                      <button type="button" class="wf-btn" (click)="report(s.id)">{{ t('warfare.chat.report') }}</button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td class="dim">{{ t('warfare.front.empty') }}</td><td></td></tr>
+                }
+              </table>
+              <p class="wf-l-note">{{ t('warfare.front.note') }}</p>
             </section>
           }
 

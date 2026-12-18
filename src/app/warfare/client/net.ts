@@ -15,7 +15,8 @@ import type { FrontRoomConnection } from './colyseus-sdk';
 import { drainLedger } from '../sim/ledger';
 import {
   FRONT_ROOM, PROTOCOL_VERSION, SIM_HZ,
-  type InputMsg, type RosterMsg, type SnapshotMsg, type SoldierView, type WelcomeMsg, type ZombieView,
+  type ChatLineMsg, type InputMsg, type InviteMsg, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
+  type WelcomeMsg, type ZombieView,
 } from '../sim/protocol';
 import { addSoldier, moveSoldier, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 
@@ -53,6 +54,10 @@ export class FrontNet {
   /** Server time = local performance.now()/1000 + offset (smoothed). */
   private offset: number | null = null;
   private readonly zombies = new Map<number, Zombie>();
+  /** Your party as the server last sent it (positions even out of sight); null when in none. */
+  partyView: PartyView | null = null;
+  /** Chat, system lines and invites go here (client/social.ts NetSocial). */
+  social: { chat(m: ChatLineMsg): void; sys(m: SysMsg): void; invite(m: InviteMsg): void } | null = null;
 
   /** `meId` is the local id game.ts uses for you; the server's id for you is mapped onto it. */
   constructor(private readonly url: string, private readonly name: string, private readonly meId: string) {
@@ -72,11 +77,29 @@ export class FrontNet {
       });
       room.onMessage<RosterMsg>('roster', m => { this.roster = m; });
       room.onMessage<SnapshotMsg>('snap', m => { this.inbox.push(m); });
+      room.onMessage<ChatLineMsg>('chat', m => this.social?.chat(m));
+      room.onMessage<SysMsg>('sys', m => this.social?.sys(m));
+      room.onMessage<InviteMsg>('invite', m => this.social?.invite(m));
       room.onLeave(() => { this.status = 'offline'; this.room = null; });
     } catch (err) {
       console.warn('[warfare] could not reach the front server', err);
       this.status = 'offline';
     }
+  }
+
+  /** Send a chat, party or report message (the server checks all of it). */
+  send(type: 'chat' | 'party' | 'report', msg: object): void {
+    this.room?.send(type, msg);
+  }
+
+  get myServerId(): string | null { return this.serverId; }
+
+  /** Server time in seconds, or local time before the first snapshot. */
+  now(): number { return performance.now() / 1000 + (this.offset ?? 0); }
+
+  /** Everyone else on this front, from the roster (seen or not). */
+  rosterList(): { id: string; name: string }[] {
+    return Object.entries(this.roster).filter(([id]) => id !== this.serverId).map(([id, name]) => ({ id, name }));
   }
 
   close(): void {
@@ -128,6 +151,7 @@ export class FrontNet {
       }
     }
 
+    this.partyView = m.party ?? null;
     this.frames.push({ t: m.t, s: new Map(m.s.map(v => [v[0], v])), z: new Map(m.z.map(v => [v[0], v])) });
     if (this.frames.length > SNAP_KEEP) this.frames.shift();
     for (const e of m.e) world.events.push(this.localIds(e));

@@ -35,6 +35,8 @@ export interface HudFrame {
   gunRecord: string;
   altLine: string;
   feed: readonly FeedRow[];
+  /** Your party (not you): teal on the minimap wherever they are (client/social.ts). */
+  mates?: readonly { id: string; x: number; y: number }[];
 }
 
 const FEED_ROWS = 4;
@@ -180,12 +182,12 @@ export class WarHud {
 
     if (world.time - this.mapAt >= 0.1 || world.time < this.mapAt) {
       this.mapAt = world.time;
-      this.drawMap(world, me);
+      this.drawMap(world, me, f.mates ?? []);
     }
   }
 
   /** The round minimap: heat rings, Haven, the outposts (the safe one lit), soldiers, you. */
-  private drawMap(world: World, me: Soldier): void {
+  private drawMap(world: World, me: Soldier, mates: readonly { id: string; x: number; y: number }[]): void {
     const cv = this.map;
     const size = cv.clientWidth;
     if (!size) return;
@@ -220,9 +222,14 @@ export class WarHud {
     const { index } = activeOutpost(world.time);
     OUTPOSTS.forEach((o, i) => ring(o.x, o.y, OUTPOST_RADIUS, i === index ? '#7fb2ff' : 'rgba(154,140,120,0.5)', i !== index));
     g.fillStyle = '#c0392b';
+    const team = new Set(mates.map(m => m.id));
     for (const s of world.soldiers.values()) {
-      if (!s.alive || s.id === me.id) continue;
+      if (!s.alive || s.id === me.id || team.has(s.id)) continue;
       g.beginPath(); g.arc(s.x * k, s.y * k, 2, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = '#5fd4c4'; g.strokeStyle = '#000'; g.lineWidth = 1;
+    for (const m of mates) {
+      g.beginPath(); g.arc(m.x * k, m.y * k, 3.5, 0, Math.PI * 2); g.fill(); g.stroke();
     }
     if (me.alive) {
       // You: a bone-white arrowhead pointing where you aim.

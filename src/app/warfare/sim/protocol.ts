@@ -5,6 +5,7 @@
  * agree on every message. Clients send inputs only; the server runs the sim (world.ts) and sends each
  * client a snapshot of what that client's soldier can see (`canSee`), never more (no wallhacks).
  */
+import type { ChatChannel } from './chat';
 import type { WarEvent } from './world';
 import type { WeaponId } from './rules';
 
@@ -70,7 +71,27 @@ export interface SnapshotMsg {
   z: ZombieView[];
   /** Events since the last snapshot that you are allowed to know about. */
   e: WarEvent[];
+  /** Your party, when you are in one: members' positions are sent even out of sight (sim/party.ts). */
+  party?: PartyView;
 }
+
+// ── Chat and parties (sim/chat.ts, sim/party.ts) ─────────────────────────────
+
+/** Client → server: one chat line. The server cleans, rate limits and masks it. */
+export interface ChatSendMsg { ch: ChatChannel; text: string }
+/** Server → each recipient: a chat line as it was let through. */
+export interface ChatLineMsg { ch: ChatChannel; from: string; name: string; text: string }
+/** Server → one client: a system line, an i18n key with its values (warfare.i18n.ts). */
+export interface SysMsg { key: string; vars?: Record<string, string | number> }
+/** Client → server: party actions. The server checks every one against its own party table. */
+export interface PartyOpMsg { op: 'invite' | 'accept' | 'decline' | 'leave'; to?: string }
+/** Server → the invitee. */
+export interface InviteMsg { from: string; name: string; ttl: number }
+/** Client → server: report a soldier (written to the server's report log with their recent lines). */
+export interface ReportMsg { id: string }
+/** A party member: [id, name, x, y, alive 1/0]. Position only, nothing else. */
+export type PartyMemberView = [string, string, number, number, 0 | 1];
+export interface PartyView { id: string; k: number; z: number; m: PartyMemberView[] }
 
 const NAME_MAX = 16;
 

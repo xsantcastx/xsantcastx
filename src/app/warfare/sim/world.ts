@@ -17,6 +17,7 @@ import {
 } from './guns';
 import { createLedger, record, type Ledger } from './ledger';
 import { buildAshfall, circleFree, rayToWall, rng, type WarMap } from './map';
+import { createParties, partyKill, sameParty, type Parties } from './party';
 import {
   BOT_AIM_ERROR, BOT_COUNT, BOT_RETREAT_HP, BOT_SIGHT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
   HEAT_HP_STEP, heatAt, MAP_PX, RESPAWN_S, SOLDIER_HP, SOLDIER_RADIUS, SOLDIER_SPEED, SPAWN_SHIELD_S,
@@ -125,6 +126,8 @@ export interface World {
   spawnCheckAt: number;
   /** Camping watch and the day/night log (sim/zombies.ts). */
   undead: UndeadState;
+  /** Parties of up to four (sim/party.ts): no friendly fire inside one. */
+  parties: Parties;
 }
 
 const CX = MAP_PX / 2;
@@ -150,6 +153,7 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     nextZombieId: 1,
     spawnCheckAt: 0,
     undead: createUndead(),
+    parties: createParties(),
   };
   for (let i = 0; i < bots; i++) addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true);
   for (let i = 0; i < ZOMBIE_TARGET; i++) spawnZombie(w, true);
@@ -338,7 +342,7 @@ function useGun(w: World, s: Soldier): void {
     if (t !== null && t < dist) { dist = t; hitZ = z; hitS = null; }
   }
   for (const o of w.soldiers.values()) {
-    if (o === s || !o.alive) continue;
+    if (o === s || !o.alive || sameParty(w, s.id, o.id)) continue; // shots pass through your party
     const t = rayCircle(ox, oy, dx, dy, o.x, o.y, SOLDIER_RADIUS);
     if (t !== null && t < dist) { dist = t; hitS = o; hitZ = null; }
   }
@@ -362,6 +366,7 @@ function useGun(w: World, s: Soldier): void {
     if (hitZ.hp <= 0) {
       w.zombies.splice(w.zombies.indexOf(hitZ), 1);
       s.zombieKills++;
+      partyKill(w, s.id, true);
       w.events.push({ type: 'zombieKill', killer: s.id, x: hitZ.x, y: hitZ.y });
       const kp = gunZombieKill(w.armory, w.ledger, w.time, gun.serial, zombieType, dist, hitZ);
       record(w.ledger, { t: w.time, kind: 'zombieKill', actor: s.id, target: zid, weapon: gun.id, serial: gun.serial, kp, x: hitZ.x, y: hitZ.y, dist, zombieType });
@@ -389,6 +394,7 @@ function canBeHurt(w: World, s: Soldier): boolean {
  * a risen soldier shot down counts as a zombie kill for the shooter and goes back to the normal timer.
  */
 function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, weapon: WeaponId | null, dist = 0, zombie?: Zombie): void {
+  if (by && sameParty(w, by.id, s.id)) return; // no friendly fire inside a party (sim/party.ts)
   s.hp -= dmg;
   if (s.hp > 0) return;
   s.hp = 0;
@@ -402,6 +408,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   const lost = s.guns[s.active];
   if (by && wasRisen) {
     by.zombieKills++;
+    partyKill(w, by.id, true);
     w.events.push({ type: 'zombieKill', killer: by.id, x: s.x, y: s.y });
     const used = by.guns[by.active].serial;
     const kp = by.risen ? 0 : gunZombieKill(w.armory, w.ledger, w.time, used, 'walker', dist, s);
@@ -414,6 +421,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
     dropGun(w.armory, w.ledger, w.time, lost.serial, s);
   } else if (by) {
     by.kills++;
+    partyKill(w, by.id, false);
     w.events.push({ type: 'kill', killer: by.id, killerName: by.name, victim: s.id, victimName: s.name, weapon: weapon ?? 'ridgeback' });
     const used = by.guns[by.active].serial;
     const kp = gunPlayerKill(w.armory, w.ledger, w.time, used, s, gunRecord(w.armory, lost.serial)?.tier ?? 0, dist);
@@ -559,7 +567,7 @@ function think(w: World, s: Soldier): void {
       if (d < best && canSee(w, s, z.x, z.y)) { best = d; tx = z.x; ty = z.y; found = true; }
     }
     for (const o of w.soldiers.values()) {
-      if (o === s || !o.alive || o.inSafe || w.time < o.shieldUntil) continue;
+      if (o === s || !o.alive || o.inSafe || w.time < o.shieldUntil || sameParty(w, s.id, o.id)) continue;
       const d = Math.hypot(o.x - s.x, o.y - s.y) * 1.6; // much keener on the dead than on people
       if (d < best && canSee(w, s, o.x, o.y)) { best = d; tx = o.x; ty = o.y; found = true; }
     }
