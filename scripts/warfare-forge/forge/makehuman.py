@@ -48,6 +48,8 @@ def macros(b):
         'height': 0.5, 'cupsize': 0.5, 'firmness': 0.6,
         'race': {'asian': 0.2, 'caucasian': 0.6, 'african': 0.2},
     }
+    if b.get('plan') == 'brute':
+        d.update(muscle=1.0, weight=clamp(0.75 + 0.5 * (bulk - 1.0)))
     for k, v in (b.get('mh') or {}).items():
         if k == 'race':
             d['race'].update(v)
@@ -73,6 +75,40 @@ def targets(b):
     t += _pm('torso/measure-waist-circ-%', b.get('waist', 1.0) - 1.0, 5.5)
     t += _pm('torso/measure-shoulder-dist-%', b.get('shoulders', 1.0) - 1.0, 4.0)
     t += _pm('torso/measure-hips-circ-%', b.get('hips', 1.0) - 1.0, 4.0)
+    t += _pm('arms/measure-upperarm-length-%', b.get('arm_len', 1.0) - 1.0, 6.0)
+    t += _pm('arms/measure-lowerarm-length-%', b.get('arm_len', 1.0) - 1.0, 6.0)
+    for sd in 'lr':
+        t += _pm(sd + '-hand-fingers-length-%', b.get('finger_len', 1.0) - 1.0 + 0.8 * b.get('claws', 0.0), 2.0)
+    t = [('hands/' + p if p.startswith(('l-hand', 'r-hand')) else p, w) for p, w in t]
+    # the dead: what rot takes from a MakeHuman face (sockets, cheeks, nose, lips, a slack jaw)
+    rot, g = b.get('rot', 0.0), b.get('gaunt', 0.0)
+    for sd in 'lr':
+        t += _pm('cheek/%s-cheek-volume-%%' % sd, -(0.6 * rot + 0.5 * g))
+        t += _pm('cheek/%s-cheek-bones-%%' % sd, 0.7 * rot)
+    if rot:
+        t += [('eyes/%s-eye-push1-in' % sd, min(1.0, rot)) for sd in 'lr']
+        t += [('forehead/forehead-temple-decr', min(1.0, rot))]
+    t += _pm('nose/nose-scale-depth-%', -b.get('nose_gone', 0.0))
+    t += _pm('nose/nose-scale-vert-%', -0.6 * b.get('nose_gone', 0.0))
+    t += _pm('mouth/mouth-lowerlip-volume-%', -b.get('lipless', 0.0))
+    t += _pm('mouth/mouth-upperlip-volume-%', -b.get('lipless', 0.0))
+    t += _pm('chin/chin-jaw-drop-%', b.get('jaw_open', 0.0))
+    t += _pm('chin/chin-prognathism-%', b.get('underbite', 0.0))
+    t += _pm('head/head-scale-vert-%', 0.6 * b.get('skull_long', 0.0))
+    t += _pm('head/head-back-scale-depth-%', b.get('skull_long', 0.0))
+    if b.get('brow'):
+        t += [('eyebrows/eyebrows-trans-forward', min(1.0, b['brow'])), ('forehead/forehead-nubian-incr', min(1.0, 0.6 * b['brow']))]
+    if b.get('plan') == 'brute':
+        t += [('torso/torso-vshape-incr', 1.0), ('torso/torso-muscle-dorsi-incr', 1.0), ('torso/torso-muscle-pectoral-incr', 1.0)]
+        for sd in 'lr':
+            t += [('arms/%s-upperarm-muscle-incr' % sd, 1.0), ('arms/%s-lowerarm-muscle-incr' % sd, 1.0),
+                  ('arms/%s-upperarm-shoulder-muscle-incr' % sd, 1.0)]
+    if b.get('asym'):
+        import random
+        r = random.Random(b.get('seed', 1))
+        for n in ('brown-1', 'cheek-1', 'cheek-2', 'ear-1', 'ear-3', 'eye-1', 'eye-3', 'jaw-1', 'jaw-2', 'mouth-1',
+                  'nose-1', 'nose-3', 'temple-1', 'top-1'):
+            t.append(('asym/asym-%s-%s' % (n, r.choice('lr')), min(1.0, r.uniform(0.3, 1.0) * b['asym'])))
     for path, w in (b.get('mh_targets') or {}).items():   # raw targets, e.g. {"head/head-fat-decr": 0.5}
         t.append((path, w))
     return t
@@ -82,7 +118,10 @@ def _load_targets(TS, obj, tl):
     import os
     root = os.path.join(os.path.dirname(importlib.import_module(EXT).__file__), 'data', 'targets')
     for path, w in tl:
-        TS.load_target(obj, os.path.join(root, path + '.target.gz'), weight=w)
+        f = os.path.join(root, path + '.target.gz')
+        if not os.path.exists(f):
+            raise FileNotFoundError('MakeHuman target not found: ' + path)
+        TS.load_target(obj, f, weight=w)
 
 
 def _centroids(obj):
@@ -119,8 +158,8 @@ def build(b, name='body', proxy=None, subdiv=1):
             if kb.name != 'mix':
                 obj.shape_key_remove(kb)
         obj.shape_key_remove(obj.data.shape_keys.key_blocks['mix'])
-    C = _centroids(obj)
-    P = _forge_rest_pose(HS, obj)      # straight arms 40 degrees down, legs under the hips, like joints()
+    P = _forge_rest_pose(HS, obj, b)
+    C = _centroids(obj)               # measured after the pose (the helpers are skinned too)      # straight arms 40 degrees down, legs under the hips, like joints()
     if proxy:
         # a CC0 low-poly proxy (makehuman/proxymeshes, from MakeHuman's system assets) fitted over the
         # posed base mesh: clean game topology instead of a decimated 19k-vertex mesh
@@ -160,8 +199,14 @@ def build(b, name='body', proxy=None, subdiv=1):
     J['spine'] = C['joint-spine-3'].copy()
     J['chest'] = C['joint-spine-1'].copy()
     J['neck'] = C['joint-neck'].copy()
-    J['head'] = C['joint-head'].copy()
+    # the head joint goes where the Forge's head maths expects it relative to the eyes, so every piece
+    # placed on the face (eyes, teeth, hats, helmets) lands on the MakeHuman face; bone pivot moves ~5 cm
+    hs = b['head'] * b['height'] / 1.8
+    eyes = (C['helper-l-eye'] + C['helper-r-eye']) / 2
+    J['head'] = Vector((0, eyes.y + 0.0712 * hs, eyes.z - 0.012 * hs - 0.1 * hs))
     J['head_end'] = Vector((0, J['head'].y, b['height']))
+    if J['head'].z <= J['neck'].z + 0.02:
+        J['head'] = J['neck'] + Vector((0, 0, 0.03))
     for side, mh in (('L', 'l'), ('R', 'r')):
         c = lambda j: C['joint-%s-%s' % (mh, j)].copy()
         p = lambda j: (P[j[:-5] + '_' + mh + '_tail'] if j.endswith('_tail') else P[j + '_' + mh]).copy()
@@ -177,7 +222,6 @@ def build(b, name='body', proxy=None, subdiv=1):
         J['toe.' + side] = Vector((ball.x, ball.y, 0.03 * h))
         J['toe_end.' + side] = Vector((tip.x, tip.y, 0.03 * h))
     # eyes gear: eyeball centre relative to the head centre the gear uses (face.head_centre)
-    hs = b['head'] * h
     hc = J['head'] + Vector((0, 0, 0.1 * hs))
     eye = C['helper-l-eye'] - hc
     return obj, J, (eye.x, eye.y, eye.z)
@@ -193,7 +237,7 @@ def _body_only(obj):
     bm.to_mesh(obj.data); bm.free()
 
 
-def _forge_rest_pose(HS, obj):
+def _forge_rest_pose(HS, obj, b=None):
     """Pose MakeHuman's rest (arms ~49 degrees down with bent elbows, feet wide) into the Forge's rest
     (body.joints: arms straight and 40 degrees down, knees and ankles under the hips), so the Forge's
     clips and poses mean the same on both bodies. Uses MPFB's own CC0 game-engine rig and weights,
@@ -210,6 +254,17 @@ def _forge_rest_pose(HS, obj):
                  ('foot_' + side, None), ('upperarm_' + side, down(s)), ('lowerarm_' + side, down(s) + Vector((0, -0.03, 0))),
                  ('hand_' + side, down(s))]
     keep = {n: (pose[n].tail - pose[n].head).normalized() for n, d in want if d is None}
+    hunch, hf = (b or {}).get('hunch', 0.0), (b or {}).get('head_forward', 0.0)
+    if hunch or hf:   # the dead and Brutes stoop: bend the spine and neck forward, lift the face again
+        from mathutils import Quaternion
+        bends = (('spine_02', 10 * hunch), ('spine_03', 16 * hunch), ('neck_01', 14 * hunch + 300 * hf),
+                 ('head', -(26 * hunch + 300 * hf) * 0.8))
+        for n, deg in bends:
+            pb = pose[n]
+            bpy.context.view_layer.update()
+            m = pb.matrix.copy(); loc = m.to_translation()
+            q = Quaternion((1, 0, 0), math.radians(deg))
+            pb.matrix = Matrix.Translation(loc) @ q.to_matrix().to_4x4() @ Matrix.Translation(-loc) @ m
     for n, d in want:
         pb = pose[n]
         bpy.context.view_layer.update()

@@ -944,11 +944,11 @@ def g_hair_clumps(ctx, p):
         th = th if abs(th) > 0.5 else th * 3
         el = rr.uniform(0.25, 1.1)
         d = Vector((math.sin(th) * math.cos(el), math.cos(th) * math.cos(el) * 0.9 + 0.1, math.sin(el)))
-        c = hc + Vector((0, 0.012 * hs, 0.012 * hs)) + d.normalized() * 0.1 * hs
+        c, d = _on_skull(ctx, d.normalized(), 0.004 * hs)   # on the real scalp, whatever head it is
         out.append((sphere(c, rr.uniform(0.025, 0.04) * hs, m, scale=(1, 1, 0.4), rot=_rot_to(d), segs=8, rings=5, name='hair'), 'head'))
     for i in range(p.get('strands', 4)):
         th = rr.uniform(1.0, 2.6) * rr.choice((-1, 1))
-        c = hc + Vector((math.sin(th) * 0.095 * hs, math.cos(th) * 0.095 * hs + 0.01, 0.04 * hs))
+        c, _n = _on_skull(ctx, Vector((math.sin(th), math.cos(th), 0.4)).normalized(), 0.0)
         L = rr.uniform(0.08, 0.16) * hs
         pts = [c, c + Vector((math.sin(th) * 0.012, math.cos(th) * 0.012, -L * 0.5)), c + Vector((math.sin(th) * 0.018, math.cos(th) * 0.02, -L))]
         out.append((_tube(pts, 0.007, m, segs=4, r2=0.002, name='strand'), 'head'))
