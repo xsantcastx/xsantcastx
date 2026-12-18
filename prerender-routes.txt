@@ -1,8 +1,11 @@
 /
 /apps/eclipse-realms
+/apps/warfare
 /apps/decanter
 /apps/cronta
 /apps/carnet
 /play
+/play/realms
+/play/warfare
 /apps/decanter/games
 /apps/decanter/gta-6-mac

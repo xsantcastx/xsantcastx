@@ -38,13 +38,13 @@ describe('StoreComponent (the front door)', () => {
     expect(el.querySelector('a[href*="github"]:not([href^="https://github.com/xsantcastx/decanter-releases/releases/download/"])')).toBeNull();
   });
 
-  it('opens cronta.app as an external, noopener link and Eclipse Realms at /play', () => {
+  it('opens cronta.app as an external, noopener link and Eclipse Realms at /play/realms', () => {
     const { el } = create();
     const ext = el.querySelector('.card[data-skin="cronta"] a.btn-primary') as HTMLAnchorElement;
     expect(ext.getAttribute('href')).toBe('https://cronta.app');
     expect(ext.getAttribute('rel')).toBe('noopener');
     const play = el.querySelector('.card[data-skin="eclipse"] a.btn-primary') as HTMLAnchorElement;
-    expect(play.getAttribute('href')).toBe('/play');
+    expect(play.getAttribute('href')).toBe('/play/realms');
   });
 
   it('filters by category chip and by search', () => {

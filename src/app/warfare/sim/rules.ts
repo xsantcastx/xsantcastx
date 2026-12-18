@@ -1,0 +1,118 @@
+/**
+ * rules.ts — every balance number of XsantcastX Warfare M0 in one place (Design team owns this file).
+ *
+ * Distances are world pixels (one tile = 32 px, about 2 metres). Times are seconds.
+ * The sim (world.ts) reads only from here, so a balance pass is a diff of this file.
+ */
+
+export const TILE = 32;
+/** Ashfall, M0 cut: 100 × 100 tiles (3.2 km² of ruined city at 2 m a tile is the full map; M0 ships a 200 m square). */
+export const MAP_TILES = 100;
+export const MAP_PX = MAP_TILES * TILE;
+
+/** Haven, the central safe zone. No weapon fires inside; nobody inside takes damage. */
+export const HAVEN_RADIUS = 7.5 * TILE;
+/**
+ * Outposts: three small safe zones on the outer ring, and only ONE is safe at a time. The safe one
+ * rotates on a timer with a countdown on the HUD, so the fighting keeps moving round the map
+ * (owner's idea, 2026-12-18). Haven in the centre is always safe.
+ */
+export interface OutpostDef { id: 'north' | 'east' | 'west'; x: number; y: number }
+export const OUTPOST_RADIUS = 4 * TILE;
+const ring = MAP_PX * 0.36;
+export const OUTPOSTS: readonly OutpostDef[] = [
+  { id: 'north', x: MAP_PX / 2, y: MAP_PX / 2 - ring },
+  { id: 'east', x: MAP_PX / 2 + ring * Math.cos(Math.PI / 6), y: MAP_PX / 2 + ring * Math.sin(Math.PI / 6) },
+  { id: 'west', x: MAP_PX / 2 - ring * Math.cos(Math.PI / 6), y: MAP_PX / 2 + ring * Math.sin(Math.PI / 6) },
+];
+/** Owner: about an hour per outpost. The HUD warns in the last minute. */
+export const OUTPOST_ROTATE_S = 60 * 60;
+export const OUTPOST_WARN_S = 60;
+
+/** Index of the outpost that is safe at world time t, and seconds until it rotates. */
+export function activeOutpost(t: number): { index: number; closesIn: number } {
+  const n = Math.floor(t / OUTPOST_ROTATE_S);
+  return { index: n % OUTPOSTS.length, closesIn: (n + 1) * OUTPOST_ROTATE_S - t };
+}
+
+/** Shooting or being shot outside a safe zone tags you: the Haven border blocks you while tagged. */
+export const COMBAT_TAG_S = 10;
+/** Protection after walking out of Haven, cancelled when you fire. */
+export const SPAWN_SHIELD_S = 3;
+export const RESPAWN_S = 5;
+
+export const SOLDIER_RADIUS = 11;
+export const SOLDIER_SPEED = 170;
+export const SOLDIER_HP = 100;
+/** Health comes back slowly inside Haven only. */
+export const HAVEN_REGEN_PER_S = 25;
+
+export type WeaponId = 'ridgeback' | 'warden';
+
+export interface WeaponDef {
+  id: WeaponId;
+  /** Slot: 0 = main, 1 = secondary. */
+  slot: 0 | 1;
+  /** Hold to keep firing (true) or one shot per press (false). */
+  auto: boolean;
+  /** Seconds between shots. */
+  interval: number;
+  damage: number;
+  range: number;
+  /** Radians of random spread either side of the aim line. */
+  spread: number;
+  magazine: number;
+  reloadS: number;
+}
+
+/**
+ * The two starter guns. Original XsantcastX designs (names, look and numbers): a sidegrade pair,
+ * the rifle wins at range and sustained fire, the pistol swaps fast and hits harder per shot.
+ */
+export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
+  ridgeback: { id: 'ridgeback', slot: 0, auto: true, interval: 0.1, damage: 18, range: 720, spread: 0.045, magazine: 30, reloadS: 1.9 },
+  warden: { id: 'warden', slot: 1, auto: false, interval: 0.2, damage: 30, range: 520, spread: 0.02, magazine: 12, reloadS: 1.1 },
+};
+/** Switching guns takes this long before the new one can fire. */
+export const SWAP_S = 0.25;
+
+export const ZOMBIE_RADIUS = 11;
+export const WALKER = {
+  hp: 60,
+  speed: 58,
+  /** Damage per bite, and seconds between bites. */
+  bite: 12,
+  biteEvery: 0.9,
+  /** Walkers notice the closest soldier within this range (and anyone who shot near them). */
+  sight: 330,
+  hearing: 520,
+};
+/** Walker health grows with Heat: hp × (1 + HEAT_HP_STEP × (heat − 1)). */
+export const HEAT_HP_STEP = 0.25;
+/** How many Walkers roam the map at once, and how far from any soldier a new one may rise. */
+export const ZOMBIE_TARGET = 55;
+export const ZOMBIE_SPAWN_MIN_DIST = 640;
+
+/**
+ * Vision (owner, 2026-12-18, Project Zomboid style): you see only inside a cone where you face, out
+ * to VISION_RANGE, and walls block it; everything else is pitch black. A small circle round you
+ * (AWARENESS) is always seen, so a Walker at your back still shows when it is on top of you.
+ * The game server uses the same test to decide what each player is sent (no wallhacks).
+ */
+export const VISION_RANGE = 15 * TILE;
+export const VISION_FOV = (100 * Math.PI) / 180;
+export const AWARENESS = 1.6 * TILE;
+
+/** Stand-in soldiers so a front feels alive before the multiplayer server is live. */
+export const BOT_COUNT = 7;
+export const BOT_SIGHT = 430;
+/** Radians of aim error a bot adds to every shot. */
+export const BOT_AIM_ERROR = 0.18;
+export const BOT_RETREAT_HP = 35;
+
+/** Heat 1 next to Haven up to 5 in the far corners. */
+export function heatAt(x: number, y: number): number {
+  const c = MAP_PX / 2;
+  const d = Math.hypot(x - c, y - c) / (c * Math.SQRT2);
+  return Math.min(5, 1 + Math.floor(d * 5));
+}

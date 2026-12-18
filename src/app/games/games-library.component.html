@@ -1,0 +1,49 @@
+<noscript>
+  <section class="gl">
+    <h1>Games by XsantcastX</h1>
+    <p>Free browser games from XsantcastX Development Studio: Eclipse Realms, a pixel-art online RPG, and XsantcastX Warfare, a 24/7 war zone with zombies. They need JavaScript to run.</p>
+  </section>
+</noscript>
+<main class="gl">
+  <header class="gl-head">
+    <a class="gl-back" routerLink="/">{{ t('games.back') }}</a>
+    <p class="gl-studio">{{ t('games.studio') }}</p>
+    <h1>{{ t('games.title') }}</h1>
+    <p class="gl-lead">{{ t('games.lead') }}</p>
+  </header>
+
+  <ul class="gl-grid">
+    <li class="gl-card gl-warfare">
+      <div class="gl-art" aria-hidden="true">
+        <svg viewBox="0 0 32 18" shape-rendering="crispEdges">
+          <rect width="32" height="18" fill="#2b2925"/>
+          <rect y="12" width="32" height="6" fill="#3b3833"/>
+          <path d="M1 12V7h3V4h2v8h2V6h4v6h2V3h3v9h3V8h4v4h2V5h3v7z" fill="#1b1a18"/>
+          <rect x="0" y="0" width="32" height="2" fill="#8a221e"/>
+          <rect x="0" y="2" width="32" height="1" fill="#6a3422"/>
+          <circle cx="16" cy="11" r="3.5" fill="none" stroke="#3fb5ad" stroke-width="1"/>
+          <rect x="15.5" y="6" width="1" height="3" fill="#3fb5ad"/>
+          <rect x="15.5" y="13" width="1" height="3" fill="#3fb5ad"/>
+          <rect x="11" y="10.5" width="3" height="1" fill="#3fb5ad"/>
+          <rect x="18" y="10.5" width="3" height="1" fill="#3fb5ad"/>
+        </svg>
+      </div>
+      <div class="gl-body">
+        <p class="gl-badge">{{ t('games.warfare.badge') }}</p>
+        <h2>{{ t('games.warfare.name') }}</h2>
+        <p>{{ t('games.warfare.pitch') }}</p>
+        <a class="gl-play" routerLink="/play/warfare" data-testid="play-warfare">{{ t('games.warfare.play') }}</a>
+      </div>
+    </li>
+    <li class="gl-card gl-realms">
+      <div class="gl-art" aria-hidden="true">
+        <img src="/assets/brand/icon-192.png" alt="" width="96" height="96">
+      </div>
+      <div class="gl-body">
+        <h2>{{ t('games.realms.name') }}</h2>
+        <p>{{ t('games.realms.pitch') }}</p>
+        <a class="gl-play" routerLink="/play/realms" data-testid="play-realms">{{ t('games.realms.play') }}</a>
+      </div>
+    </li>
+  </ul>
+</main>

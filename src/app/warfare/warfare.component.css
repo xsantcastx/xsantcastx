@@ -1,0 +1,117 @@
+:host {
+  display: block;
+  position: fixed;
+  inset: 0;
+  /* The in-world consent bar docks below the game, never over it (cookie-banner.component.ts). */
+  bottom: var(--gf-consent-h, 0px);
+  background: #050507;
+  color: #f2efe8;
+  font-family: var(--font-body, system-ui, sans-serif);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 10;
+}
+
+.wf-root { position: absolute; inset: 0; }
+
+.wf-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+}
+/* The HUD canvas sits over the 3D one and takes the pointer (aim, fire, thumb sticks). */
+.wf-hud { z-index: 1; }
+
+.wf-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.wf-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: 0.04em;
+}
+
+.wf-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid #050404;
+  border-radius: 3px;
+  background: linear-gradient(#2a2220, #16110f);
+  box-shadow: 0 0 0 1px #6e5424, inset 0 1px 0 rgba(217, 164, 65, 0.25);
+  color: #e8dcc0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.wf-btn:focus-visible { outline: 3px solid #d9a441; outline-offset: 2px; }
+.wf-primary { background: linear-gradient(#6e1c16, #3d0d0a); }
+
+/* Everything in the DOM sits over both canvases. */
+.wf-menu-btn, .wf-touch-btns, .wf-menu, .wf-loading { z-index: 2; }
+
+.wf-menu-btn {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+}
+
+/*
+ * Phone buttons: a row along the bottom edge, left of the aim stick (canvas-drawn, 180 px wide),
+ * clear of the middle of the world. Tall screens stack them above the aim stick instead.
+ */
+.wf-touch-btns {
+  position: absolute;
+  right: calc(max(12px, env(safe-area-inset-right)) + 176px);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+}
+.wf-touch-btns .wf-btn { font-size: 0.8rem; padding: 0 10px; }
+@media (min-height: 600px) {
+  .wf-touch-btns {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 160px);
+    flex-direction: column;
+  }
+}
+
+.wf-menu {
+  position: absolute;
+  top: max(60px, calc(env(safe-area-inset-top) + 60px));
+  left: max(8px, env(safe-area-inset-left));
+  width: min(360px, calc(100vw - 16px));
+  max-height: calc(100% - 80px);
+  overflow: auto;
+  padding: 16px;
+  background: rgba(12, 9, 8, 0.95);
+  border: 2px solid #050404;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #6e5424, 0 10px 40px rgba(0, 0, 0, 0.7);
+}
+.wf-menu h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.wf-menu h2, .wf-menu h3 { font-family: Georgia, 'Times New Roman', serif; }
+.wf-menu h3 { margin: 12px 0 4px; font-size: 0.95rem; color: #d9a441; }
+.wf-menu p { margin: 0 0 8px; line-height: 1.4; font-size: 0.9rem; }
+.wf-note { color: #c9c3b8; }
+.wf-menu-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }

@@ -4,7 +4,7 @@ The working build tracker for turning Eclipse Realms into one walkable world.
 Update it in the same commit that lands the work; an item is only `[x]` once it
 is merged to `main` **and** checked in a production build.
 
-Last updated: 2026-11-18
+Last updated: 2026-12-18
 
 Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]` later / blocked
 
@@ -19,6 +19,17 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > (`carnet-ranking/{uid}` in Firestore, Google sign-in, rules in `firestore.rules`, one composite index).
 > `src/carnet/fb.js` is the Firebase 12.17.1 SDK bundled with esbuild (lazy-loaded only for the ranking);
 > `src/carnet/q.js` question ids are array positions, so only append questions, never reorder.
+
+> **2026-12-18, owner's request:** `/play` is now the studio's **games library** (`src/app/games/`): Eclipse Realms
+> and **XsantcastX Warfare**. Eclipse Realms moved to `/play/realms`, and every `/play?…` deep link (the redirect
+> table, the firebase.json 301s, the e2e suite) still opens the RPG directly: bare `/play` is the library, `/play`
+> with any query is the RPG (`canMatch` in app-routing.module.ts). Warfare M0 is at `/play/warfare`
+> (`src/app/warfare/`, its own lazy chunk; design doc https://claude.ai/artifact/E6qujvKrk3skJiDavHjgsi; handoff
+> `docs/handoff/warfare-m0.md`). It runs the shared sim on the device with stand-in bots until the game server
+> exists; creating the servers (two small VMs, EU + US, ≤ $30/month approved) still needs the owner's go-ahead.
+> Warfare's look is its own (owner, 2026-12-18): dark isometric 3D in Three.js in the spirit of Diablo 2
+> Resurrected, original art; the repo's Terraria pixel-art rule is Eclipse Realms', not Warfare's. Vision is a
+> Zomboid-style cone with walls blocking sight (server-authoritative later).
 
 ---
 

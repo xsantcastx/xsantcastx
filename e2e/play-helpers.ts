@@ -57,9 +57,12 @@ export async function playerX(page: Page): Promise<number> {
   return Number(await canvas(page).getAttribute('data-player-x'));
 }
 
-/** Open /play (optionally with a query) and wait for the engine to report a position. */
+/**
+ * Open Eclipse Realms (optionally with a query) and wait for the engine to report a position.
+ * Bare `/play` is the games library since 2026-12-18, so no query means `/play/realms`.
+ */
 export async function openPlay(page: Page, query = ''): Promise<void> {
-  await page.goto(`/play${query}`);
+  await page.goto(query ? `/play${query}` : '/play/realms');
   await expect(canvas(page)).toHaveAttribute('data-player-x', /\d/, { timeout: 20000 });
   // The engine binds after hydration; give it the first frames.
   await page.waitForTimeout(400);

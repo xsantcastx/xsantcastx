@@ -88,7 +88,7 @@ export const DECANTER_DONATE_URL = 'https://donate.stripe.com/7sY8wO0PX2DUbNW22x
 
 export const STORE_TITLE = 'xsantcastx — projects: a browser RPG, a Mac app and a time clock';
 export const STORE_DESCRIPTION =
-  'Projects by xsantcastx: Eclipse Realms, a pixel-art online RPG you play in your browser; Decanter, a free Mac app for Windows games; Cronta, a time clock for small shops; and Teórico DGT, a free app to pass the Spanish driving theory test.';
+  'Projects by xsantcastx: Eclipse Realms, a pixel-art online RPG you play in your browser; XsantcastX Warfare, a dark isometric war zone with zombies; Decanter, a free Mac app for Windows games; Cronta, a time clock for small shops; and Teórico DGT, a free app to pass the Spanish driving theory test.';
 
 export interface StoreShelf {
   id: string;
@@ -123,7 +123,7 @@ export const PROJECTS: readonly StoreProject[] = [
     categories: ['games', 'web'],
     platforms: ['Browser', 'Phone', 'Desktop'],
     note: 'Free to play · Nothing to install',
-    cta: { label: 'Play free in your browser', route: '/play' },
+    cta: { label: 'Play free in your browser', route: '/play/realms' },
     shelves: ['play'],
     icon: { src: '/assets/brand/icon-192.png', alt: 'Eclipse Realms icon' },
     art: { src: '/assets/og/og-godforge.jpg', alt: 'A violet-lit anvil on a stone altar beneath an eclipse, ringed by broken pillars', width: 1200, height: 630 },
@@ -151,7 +151,46 @@ export const PROJECTS: readonly StoreProject[] = [
       description: 'Eclipse Realms is a free pixel-art online RPG: pick a calling, explore a shared world and dark dungeons, and hunt for loot. Play in your browser, nothing to install.',
       ogImage: `${SITE_URL}/assets/og/og-godforge.jpg`,
     },
-    schema: { type: 'VideoGame', applicationCategory: 'GameApplication', operatingSystem: 'Any', free: true, url: `${SITE_URL}/play` },
+    schema: { type: 'VideoGame', applicationCategory: 'GameApplication', operatingSystem: 'Any', free: true, url: `${SITE_URL}/play/realms` },
+  },
+  {
+    id: 'warfare',
+    name: 'XsantcastX Warfare',
+    skin: 'eclipse',
+    status: 'live',
+    pitch: 'A dark 24/7 isometric war zone with zombies. Drop in and fight.',
+    blurb: 'Press Play and you are in Ashfall, a ruined city at war: walk out of the Haven safe zone and fight other soldiers and the walking dead for kills. Free, in your browser. Early build.',
+    kicker: 'New · early build',
+    categories: ['games', 'web'],
+    platforms: ['Browser', 'Phone', 'Desktop'],
+    note: 'Free to play · Nothing to install · Early build',
+    cta: { label: 'Drop in now', route: '/play/warfare' },
+    shelves: ['play'],
+    icon: { src: `${A}/warfare/icon-192.png`, alt: 'XsantcastX Warfare icon: a soldier in a ruined street at night' },
+    art: { src: `${A}/warfare/shot-1280.png`, alt: 'Dark isometric 3D: a soldier with a rifle torch firing down a ruined street at night, with the HUD in the corners', width: 1280, height: 720 },
+    features: [
+      'Press Play and you spawn in Haven, the safe zone in the middle of the map. No menus, no waiting.',
+      'Walk out and anyone can shoot you: other soldiers and the zombies that roam the ruins.',
+      'One of three outer Outposts is safe too, and the safe one rotates every hour, so the fight keeps moving.',
+      'A main rifle and a secondary pistol; kills this life and kills today on the HUD.',
+      'You only see what your soldier sees: walls block sight and everything behind you stays dark.',
+    ],
+    requirements: [
+      { label: 'Price', value: 'Free to play. Cosmetics only, earned in the game, never real money' },
+      { label: 'Works on', value: 'Any modern browser, on phone or desktop' },
+      { label: 'Status', value: 'Early build: one front on your device with stand-in soldiers until the live servers open' },
+      { label: 'Languages', value: 'English and Spanish' },
+    ],
+    shots: [
+      { kind: 'image', src: `${A}/warfare/shot-1280.png`, width: 1280, height: 720, alt: 'A soldier firing down a dark ruined street at a zombie, lit by the rifle torch, with the minimap and kill counter in the corners.', caption: 'Out in the war zone' },
+      { kind: 'image', src: `${A}/warfare/haven-1280.png`, width: 1280, height: 720, alt: 'Haven, the firelit safe zone in the middle of the city, with soldiers gathering before heading out.', caption: 'Haven, the safe zone' },
+    ],
+    seo: {
+      title: 'XsantcastX Warfare — a free isometric war zone in your browser',
+      description: 'XsantcastX Warfare is a free 24/7 isometric shooter in your browser: drop into the ruined city of Ashfall, fight other soldiers and zombies, and keep count of your kills. Nothing to install.',
+      ogImage: `${SITE_URL}${A}/warfare/shot-1280.png`,
+    },
+    schema: { type: 'VideoGame', applicationCategory: 'GameApplication', operatingSystem: 'Any', free: true, url: `${SITE_URL}/play/warfare` },
   },
   {
     id: 'decanter',

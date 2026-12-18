@@ -1,0 +1,511 @@
+/**
+ * world.ts — the Warfare simulation: soldiers, guns, Walkers, Haven rules and kills.
+ *
+ * Pure TypeScript with no DOM, so the same file runs in the browser today (one local front with
+ * stand-in bots) and on the game server later (design doc: "the server decides everything").
+ * Clients only ever send a SoldierInput; everything else is decided here.
+ *
+ *   const w = createWorld(seed);
+ *   const me = addSoldier(w, 'you', 'Guest 1234', false);
+ *   setInput(w, me.id, input);   // every frame
+ *   step(w, 1 / 60);             // fixed steps
+ *   w.events                     // shots, hits and kills since the last drain
+ */
+import { createLedger, record, type Ledger } from './ledger';
+import { buildAshfall, circleFree, rayToWall, rng, type WarMap } from './map';
+import {
+  BOT_AIM_ERROR, BOT_COUNT, BOT_RETREAT_HP, BOT_SIGHT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
+  HEAT_HP_STEP, heatAt, MAP_PX, RESPAWN_S, SOLDIER_HP, SOLDIER_RADIUS, SOLDIER_SPEED, SPAWN_SHIELD_S,
+  SWAP_S, TILE, WALKER, activeOutpost, OUTPOST_RADIUS, OUTPOSTS, AWARENESS, VISION_FOV, VISION_RANGE, WeaponId, WEAPONS, ZOMBIE_RADIUS, ZOMBIE_SPAWN_MIN_DIST, ZOMBIE_TARGET,
+} from './rules';
+
+export interface SoldierInput {
+  /** Movement, each axis −1..1 (a stick can give anything in between). */
+  mx: number;
+  my: number;
+  /** Aim angle in radians, world space. */
+  aim: number;
+  fire: boolean;
+  reload: boolean;
+  /** Switch to slot 0 (main) or 1 (secondary). */
+  swap: 0 | 1 | null;
+}
+
+export interface GunState {
+  id: WeaponId;
+  ammo: number;
+}
+
+export interface Soldier {
+  id: string;
+  name: string;
+  bot: boolean;
+  x: number;
+  y: number;
+  aim: number;
+  hp: number;
+  alive: boolean;
+  respawnAt: number;
+  guns: [GunState, GunState];
+  active: 0 | 1;
+  nextShotAt: number;
+  reloadUntil: number;
+  /** Shot or was shot outside a safe zone until this time: Haven's border blocks them. */
+  combatUntil: number;
+  shieldUntil: number;
+  /** In Haven or the open Outpost: cannot fire or be hurt. */
+  inSafe: boolean;
+  /** Kills this life: players and zombies. Reset on death. */
+  kills: number;
+  zombieKills: number;
+  killedBy: string | null;
+  input: SoldierInput;
+  firePressed: boolean;
+  /** Bot brain. */
+  goalX: number;
+  goalY: number;
+  thinkAt: number;
+}
+
+export interface Zombie {
+  id: number;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  heat: number;
+  targetId: string | null;
+  biteAt: number;
+  wander: number;
+  /** Heard a shot: walk toward this point until it is reached or a soldier is seen. */
+  noiseX: number;
+  noiseY: number;
+  noiseUntil: number;
+}
+
+export type WarEvent =
+  | { type: 'shot'; by: string; weapon: WeaponId; x1: number; y1: number; x2: number; y2: number }
+  | { type: 'hit'; x: number; y: number; zombie: boolean }
+  | { type: 'kill'; killer: string; killerName: string; victim: string; victimName: string; weapon: WeaponId }
+  | { type: 'zombieKill'; killer: string; x: number; y: number }
+  | { type: 'death'; victim: string; by: string }
+  | { type: 'bite'; target: string };
+
+export interface World {
+  time: number;
+  map: WarMap;
+  soldiers: Map<string, Soldier>;
+  zombies: Zombie[];
+  events: WarEvent[];
+  /** Every shot, hit, kill, death, reload, swap and zone crossing, plus running totals (sim/ledger.ts). */
+  ledger: Ledger;
+  rand: () => number;
+  nextZombieId: number;
+  spawnCheckAt: number;
+}
+
+const CX = MAP_PX / 2;
+const CY = MAP_PX / 2;
+const BOT_NAMES = ['Vex', 'Kilo-4', 'Rook', 'Sable', 'Mako', 'Juno', 'Brask', 'Tally', 'Onyx', 'Quill'];
+
+const idleInput = (): SoldierInput => ({ mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null });
+
+/**
+ * `startTime` is the world clock in seconds. Clients pass wall-clock time so the Outpost rotation
+ * is the same for everyone (and matches the server once fronts are live).
+ */
+export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): World {
+  const w: World = {
+    time: startTime,
+    map: buildAshfall(seed),
+    soldiers: new Map(),
+    zombies: [],
+    events: [],
+    ledger: createLedger(),
+    rand: rng(seed ^ 0x9e3779b9),
+    nextZombieId: 1,
+    spawnCheckAt: 0,
+  };
+  for (let i = 0; i < bots; i++) addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true);
+  for (let i = 0; i < ZOMBIE_TARGET; i++) spawnZombie(w, true);
+  return w;
+}
+
+export function inHaven(x: number, y: number): boolean {
+  return Math.hypot(x - CX, y - CY) < HAVEN_RADIUS;
+}
+
+/** Inside Haven or inside the Outpost that is safe right now. */
+export function inSafeZone(x: number, y: number, t: number): boolean {
+  if (inHaven(x, y)) return true;
+  const o = OUTPOSTS[activeOutpost(t).index];
+  return Math.hypot(x - o.x, y - o.y) < OUTPOST_RADIUS;
+}
+
+export function addSoldier(w: World, id: string, name: string, bot: boolean): Soldier {
+  const s: Soldier = {
+    id, name, bot, x: CX, y: CY, aim: 0, hp: SOLDIER_HP, alive: true, respawnAt: 0,
+    guns: [{ id: 'ridgeback', ammo: WEAPONS.ridgeback.magazine }, { id: 'warden', ammo: WEAPONS.warden.magazine }],
+    active: 0, nextShotAt: 0, reloadUntil: 0, combatUntil: 0, shieldUntil: 0, inSafe: true,
+    kills: 0, zombieKills: 0, killedBy: null, input: idleInput(), firePressed: false,
+    goalX: CX, goalY: CY, thinkAt: 0,
+  };
+  placeInHaven(w, s);
+  w.soldiers.set(id, s);
+  record(w.ledger, { t: w.time, kind: 'spawn', actor: id, x: s.x, y: s.y });
+  return s;
+}
+
+export function setInput(w: World, id: string, input: SoldierInput): void {
+  const s = w.soldiers.get(id);
+  if (s) s.input = input;
+}
+
+function placeInHaven(w: World, s: Soldier): void {
+  for (let i = 0; i < 40; i++) {
+    const a = w.rand() * Math.PI * 2;
+    const r = w.rand() * (HAVEN_RADIUS - 2 * TILE);
+    const x = CX + Math.cos(a) * r, y = CY + Math.sin(a) * r;
+    if (circleFree(w.map, x, y, SOLDIER_RADIUS)) { s.x = x; s.y = y; return; }
+  }
+  s.x = CX; s.y = CY;
+}
+
+/** Advance the world by dt seconds. */
+export function step(w: World, dt: number): void {
+  w.time += dt;
+  for (const s of w.soldiers.values()) {
+    if (!s.alive) {
+      if (w.time >= s.respawnAt) respawn(w, s);
+      continue;
+    }
+    if (s.bot) think(w, s);
+    moveSoldier(w, s, dt);
+    useGun(w, s);
+  }
+  for (const z of w.zombies) moveZombie(w, z, dt);
+  if (w.time >= w.spawnCheckAt) {
+    w.spawnCheckAt = w.time + 1;
+    if (w.zombies.length < ZOMBIE_TARGET) spawnZombie(w, false);
+  }
+}
+
+function respawn(w: World, s: Soldier): void {
+  s.alive = true;
+  s.hp = SOLDIER_HP;
+  s.guns[0].ammo = WEAPONS[s.guns[0].id].magazine;
+  s.guns[1].ammo = WEAPONS[s.guns[1].id].magazine;
+  s.active = 0;
+  s.reloadUntil = 0;
+  s.combatUntil = 0;
+  s.kills = 0;
+  s.zombieKills = 0;
+  s.killedBy = null;
+  s.inSafe = true;
+  placeInHaven(w, s);
+  record(w.ledger, { t: w.time, kind: 'spawn', actor: s.id, x: s.x, y: s.y });
+}
+
+function moveSoldier(w: World, s: Soldier, dt: number): void {
+  const inp = s.input;
+  s.aim = inp.aim;
+  let mx = inp.mx, my = inp.my;
+  const len = Math.hypot(mx, my);
+  if (len > 1) { mx /= len; my /= len; }
+  const speed = SOLDIER_SPEED * dt;
+  const tagged = w.time < s.combatUntil;
+  const tryMove = (nx: number, ny: number) => {
+    if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS)) return false;
+    // Combat tag: a tagged soldier outside Haven cannot step in.
+    if (tagged && !s.inSafe && inSafeZone(nx, ny, w.time)) return false;
+    s.x = nx; s.y = ny;
+    return true;
+  };
+  if (mx) tryMove(s.x + mx * speed, s.y);
+  if (my) tryMove(s.x, s.y + my * speed);
+
+  const wasIn = s.inSafe;
+  s.inSafe = inSafeZone(s.x, s.y, w.time);
+  if (wasIn && !s.inSafe) s.shieldUntil = w.time + SPAWN_SHIELD_S;
+  if (wasIn !== s.inSafe) record(w.ledger, { t: w.time, kind: s.inSafe ? 'enterSafe' : 'leaveSafe', actor: s.id, x: s.x, y: s.y });
+  if (s.inSafe) {
+    s.combatUntil = 0;
+    s.hp = Math.min(SOLDIER_HP, s.hp + HAVEN_REGEN_PER_S * dt);
+  }
+}
+
+function useGun(w: World, s: Soldier): void {
+  const inp = s.input;
+  if (inp.swap !== null && inp.swap !== s.active) {
+    s.active = inp.swap;
+    s.reloadUntil = 0;
+    record(w.ledger, { t: w.time, kind: 'swap', actor: s.id, weapon: s.guns[s.active].id, x: s.x, y: s.y });
+    s.nextShotAt = Math.max(s.nextShotAt, w.time + SWAP_S);
+  }
+  const gun = s.guns[s.active];
+  const def = WEAPONS[gun.id];
+  if (s.reloadUntil && w.time >= s.reloadUntil) {
+    gun.ammo = def.magazine;
+    s.reloadUntil = 0;
+    record(w.ledger, { t: w.time, kind: 'reload', actor: s.id, weapon: gun.id, x: s.x, y: s.y });
+  }
+  if (inp.reload && !s.reloadUntil && gun.ammo < def.magazine) s.reloadUntil = w.time + def.reloadS;
+
+  const pressedNow = inp.fire && !s.firePressed;
+  s.firePressed = inp.fire;
+  if (!inp.fire || s.inSafe || s.reloadUntil || w.time < s.nextShotAt) return;
+  if (!def.auto && !pressedNow) return;
+  if (gun.ammo <= 0) { s.reloadUntil = w.time + def.reloadS; return; }
+
+  gun.ammo--;
+  s.nextShotAt = w.time + def.interval;
+  s.shieldUntil = 0;
+  s.combatUntil = w.time + COMBAT_TAG_S;
+  if (gun.ammo === 0) s.reloadUntil = w.time + def.reloadS;
+
+  const a = s.aim + (w.rand() * 2 - 1) * def.spread + (s.bot ? (w.rand() * 2 - 1) * BOT_AIM_ERROR : 0);
+  const dx = Math.cos(a), dy = Math.sin(a);
+  const ox = s.x + dx * (SOLDIER_RADIUS + 4), oy = s.y + dy * (SOLDIER_RADIUS + 4);
+  let dist = rayToWall(w.map, ox, oy, dx, dy, def.range);
+
+  // Nearest body on the line: a zombie or another soldier who can be hurt.
+  let hitZ: Zombie | null = null;
+  let hitS: Soldier | null = null;
+  for (const z of w.zombies) {
+    const t = rayCircle(ox, oy, dx, dy, z.x, z.y, ZOMBIE_RADIUS);
+    if (t !== null && t < dist) { dist = t; hitZ = z; hitS = null; }
+  }
+  for (const o of w.soldiers.values()) {
+    if (o === s || !o.alive) continue;
+    const t = rayCircle(ox, oy, dx, dy, o.x, o.y, SOLDIER_RADIUS);
+    if (t !== null && t < dist) { dist = t; hitS = o; hitZ = null; }
+  }
+  const x2 = ox + dx * dist, y2 = oy + dy * dist;
+  w.events.push({ type: 'shot', by: s.id, weapon: gun.id, x1: ox, y1: oy, x2, y2 });
+  record(w.ledger, { t: w.time, kind: 'shot', actor: s.id, weapon: gun.id, x: s.x, y: s.y, dist });
+
+  // Gunfire draws the dead.
+  for (const z of w.zombies) {
+    if (!z.targetId && Math.hypot(z.x - s.x, z.y - s.y) < WALKER.hearing) {
+      z.noiseX = s.x; z.noiseY = s.y; z.noiseUntil = w.time + 6;
+    }
+  }
+
+  if (hitZ) {
+    hitZ.hp -= def.damage;
+    hitZ.targetId = s.id;
+    w.events.push({ type: 'hit', x: x2, y: y2, zombie: true });
+    const zid = `z:${hitZ.id}`;
+    record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: zid, weapon: gun.id, x: x2, y: y2, dmg: def.damage, hpAfter: Math.max(0, hitZ.hp), dist });
+    if (hitZ.hp <= 0) {
+      w.zombies.splice(w.zombies.indexOf(hitZ), 1);
+      s.zombieKills++;
+      w.events.push({ type: 'zombieKill', killer: s.id, x: hitZ.x, y: hitZ.y });
+      record(w.ledger, { t: w.time, kind: 'zombieKill', actor: s.id, target: zid, weapon: gun.id, x: hitZ.x, y: hitZ.y, dist });
+    }
+  } else if (hitS) {
+    if (canBeHurt(w, hitS)) {
+      hitS.combatUntil = w.time + COMBAT_TAG_S;
+      w.events.push({ type: 'hit', x: x2, y: y2, zombie: false });
+      record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: hitS.id, weapon: gun.id, x: x2, y: y2, dmg: def.damage, hpAfter: Math.max(0, hitS.hp - def.damage), dist });
+      damageSoldier(w, hitS, def.damage, s, gun.id, dist);
+    }
+  }
+}
+
+function canBeHurt(w: World, s: Soldier): boolean {
+  return s.alive && !s.inSafe && w.time >= s.shieldUntil;
+}
+
+function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, weapon: WeaponId | null, dist = 0, zombieId?: number): void {
+  s.hp -= dmg;
+  if (s.hp > 0) return;
+  s.hp = 0;
+  s.alive = false;
+  s.respawnAt = w.time + RESPAWN_S;
+  s.killedBy = by ? by.name : null;
+  s.firePressed = false;
+  if (by) {
+    by.kills++;
+    w.events.push({ type: 'kill', killer: by.id, killerName: by.name, victim: s.id, victimName: s.name, weapon: weapon ?? 'ridgeback' });
+    record(w.ledger, { t: w.time, kind: 'kill', actor: by.id, target: s.id, weapon: weapon ?? undefined, x: s.x, y: s.y, dist });
+  }
+  record(w.ledger, { t: w.time, kind: 'death', actor: s.id, target: by ? by.id : `z:${zombieId ?? 0}`, weapon: weapon ?? undefined, x: s.x, y: s.y });
+  w.events.push({ type: 'death', victim: s.id, by: by ? by.id : 'zombie' });
+}
+
+/** Distance along a unit ray to a circle, or null when it misses. */
+function rayCircle(ox: number, oy: number, dx: number, dy: number, cx: number, cy: number, r: number): number | null {
+  const fx = cx - ox, fy = cy - oy;
+  const t = fx * dx + fy * dy;
+  if (t < 0) return null;
+  const d2 = fx * fx + fy * fy - t * t;
+  if (d2 > r * r) return null;
+  return t - Math.sqrt(r * r - d2);
+}
+
+export function lineOfSight(w: World, x1: number, y1: number, x2: number, y2: number): boolean {
+  const d = Math.hypot(x2 - x1, y2 - y1);
+  if (d < 1) return true;
+  return rayToWall(w.map, x1, y1, (x2 - x1) / d, (y2 - y1) / d, d) >= d;
+}
+
+// ── Vision ─────────────────────────────────────────────────────────────────
+
+/** Can soldier `s` see the point (x, y)? Inside the awareness circle, or inside the cone with a clear line. */
+export function canSee(w: World, s: Soldier, x: number, y: number): boolean {
+  const dx = x - s.x, dy = y - s.y;
+  const d = Math.hypot(dx, dy);
+  if (d <= AWARENESS) return true;
+  if (d > VISION_RANGE) return false;
+  const off = Math.atan2(Math.sin(Math.atan2(dy, dx) - s.aim), Math.cos(Math.atan2(dy, dx) - s.aim));
+  if (Math.abs(off) > VISION_FOV / 2) return false;
+  return lineOfSight(w, s.x, s.y, x, y);
+}
+
+/**
+ * The lit area as a fan of ray ends (world px): `rays` rays across the cone, each stopped by the first
+ * wall. The client paints everything outside it black.
+ */
+export function visionFan(w: World, s: Soldier, rays = 96): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i <= rays; i++) {
+    const a = s.aim - VISION_FOV / 2 + (VISION_FOV * i) / rays;
+    const dx = Math.cos(a), dy = Math.sin(a);
+    const d = rayToWall(w.map, s.x, s.y, dx, dy, VISION_RANGE);
+    out.push({ x: s.x + dx * d, y: s.y + dy * d });
+  }
+  return out;
+}
+
+// ── Walkers ────────────────────────────────────────────────────────────────
+
+function spawnZombie(w: World, anywhere: boolean): void {
+  for (let tries = 0; tries < 30; tries++) {
+    const x = TILE * 2 + w.rand() * (MAP_PX - TILE * 4);
+    const y = TILE * 2 + w.rand() * (MAP_PX - TILE * 4);
+    const heat = heatAt(x, y);
+    // More Walkers where it is hotter: accept a spot with chance heat / 5.
+    if (heat < 2 || w.rand() * 5 > heat || inSafeZone(x, y, w.time)) continue;
+    if (!circleFree(w.map, x, y, ZOMBIE_RADIUS)) continue;
+    if (!anywhere) {
+      let near = false;
+      for (const s of w.soldiers.values()) if (!s.bot && Math.hypot(s.x - x, s.y - y) < ZOMBIE_SPAWN_MIN_DIST) near = true;
+      if (near) continue;
+    }
+    const hp = Math.round(WALKER.hp * (1 + HEAT_HP_STEP * (heat - 1)));
+    w.zombies.push({ id: w.nextZombieId++, x, y, hp, maxHp: hp, heat, targetId: null, biteAt: 0, wander: w.rand() * Math.PI * 2, noiseX: 0, noiseY: 0, noiseUntil: 0 });
+    return;
+  }
+}
+
+function moveZombie(w: World, z: Zombie, dt: number): void {
+  // Closest soldier it can see, outside Haven (the dead never cross the Haven line).
+  let target: Soldier | null = null;
+  let best = WALKER.sight;
+  for (const s of w.soldiers.values()) {
+    if (!s.alive || s.inSafe) continue;
+    const d = Math.hypot(s.x - z.x, s.y - z.y);
+    if (d < best && (s.id === z.targetId || lineOfSight(w, z.x, z.y, s.x, s.y))) { best = d; target = s; }
+  }
+  z.targetId = target ? target.id : null;
+
+  let gx: number, gy: number;
+  if (target) { gx = target.x; gy = target.y; }
+  else if (w.time < z.noiseUntil) { gx = z.noiseX; gy = z.noiseY; }
+  else {
+    if (w.rand() < dt * 0.4) z.wander += (w.rand() - 0.5) * 2;
+    gx = z.x + Math.cos(z.wander) * 50; gy = z.y + Math.sin(z.wander) * 50;
+  }
+  const speed = WALKER.speed * (target ? 1 : 0.45) * dt;
+  const d = Math.hypot(gx - z.x, gy - z.y);
+  if (target && d < SOLDIER_RADIUS + ZOMBIE_RADIUS + 4) {
+    if (w.time >= z.biteAt) {
+      z.biteAt = w.time + WALKER.biteEvery;
+      if (canBeHurt(w, target)) {
+        target.combatUntil = w.time + COMBAT_TAG_S;
+        w.events.push({ type: 'bite', target: target.id });
+        record(w.ledger, { t: w.time, kind: 'bite', actor: target.id, target: `z:${z.id}`, x: target.x, y: target.y, dmg: WALKER.bite, hpAfter: Math.max(0, target.hp - WALKER.bite) });
+        damageSoldier(w, target, WALKER.bite, null, null, 0, z.id);
+      }
+    }
+    return;
+  }
+  if (d < 2) return;
+  const base = Math.atan2(gy - z.y, gx - z.x);
+  // Slide round walls: try straight, then ever wider turns either side.
+  for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+    const a = base + off;
+    const nx = z.x + Math.cos(a) * speed, ny = z.y + Math.sin(a) * speed;
+    if (circleFree(w.map, nx, ny, ZOMBIE_RADIUS) && !inSafeZone(nx, ny, w.time)) {
+      z.x = nx; z.y = ny;
+      if (!target && off !== 0) z.wander = a;
+      return;
+    }
+  }
+  z.wander += Math.PI / 2;
+}
+
+// ── Stand-in bots ──────────────────────────────────────────────────────────
+
+function think(w: World, s: Soldier): void {
+  const inp = s.input;
+  inp.reload = false;
+  inp.swap = null;
+  // Pick the closest thing worth shooting that it can see.
+  let tx = 0, ty = 0, best = BOT_SIGHT, found = false;
+  if (!s.inSafe || w.time >= s.thinkAt) {
+    for (const z of w.zombies) {
+      const d = Math.hypot(z.x - s.x, z.y - s.y);
+      if (d < best && canSee(w, s, z.x, z.y)) { best = d; tx = z.x; ty = z.y; found = true; }
+    }
+    for (const o of w.soldiers.values()) {
+      if (o === s || !o.alive || o.inSafe || w.time < o.shieldUntil) continue;
+      const d = Math.hypot(o.x - s.x, o.y - s.y) * 1.6; // much keener on the dead than on people
+      if (d < best && canSee(w, s, o.x, o.y)) { best = d; tx = o.x; ty = o.y; found = true; }
+    }
+  }
+  const retreat = s.hp < BOT_RETREAT_HP;
+  if (retreat) { s.goalX = CX; s.goalY = CY; }
+  else if (Math.hypot(s.goalX - s.x, s.goalY - s.y) < TILE || w.time >= s.thinkAt) {
+    // Head out to a random street, mostly the inner and middle rings.
+    s.thinkAt = w.time + 8 + w.rand() * 10;
+    const a = w.rand() * Math.PI * 2;
+    const r = HAVEN_RADIUS + TILE * 3 + w.rand() * MAP_PX * 0.32;
+    s.goalX = Math.max(TILE * 3, Math.min(MAP_PX - TILE * 3, CX + Math.cos(a) * r));
+    s.goalY = Math.max(TILE * 3, Math.min(MAP_PX - TILE * 3, CY + Math.sin(a) * r));
+  }
+
+  const toGoal = Math.atan2(s.goalY - s.y, s.goalX - s.x);
+  if (found && !s.inSafe) {
+    inp.aim = Math.atan2(ty - s.y, tx - s.x);
+    inp.fire = !s.input.fire || WEAPONS[s.guns[s.active].id].auto; // semi-auto: release between shots
+    // Back off from what it shoots at, strafe a little.
+    const keep = best < 160 ? -1 : best > 300 ? 1 : 0;
+    const strafe = Math.sin(w.time * 1.7 + s.id.length) * 0.6;
+    inp.mx = Math.cos(inp.aim) * keep + Math.cos(inp.aim + Math.PI / 2) * strafe;
+    inp.my = Math.sin(inp.aim) * keep + Math.sin(inp.aim + Math.PI / 2) * strafe;
+    if (retreat) { inp.mx = Math.cos(toGoal); inp.my = Math.sin(toGoal); }
+  } else {
+    inp.fire = false;
+    inp.aim = toGoal;
+    inp.mx = Math.cos(toGoal);
+    inp.my = Math.sin(toGoal);
+    if (s.guns[s.active].ammo < WEAPONS[s.guns[s.active].id].magazine / 2) inp.reload = true;
+  }
+  // Stuck on a wall: turn and pick a new goal soon.
+  const ahead = circleFree(w.map, s.x + inp.mx * 6, s.y + inp.my * 6, SOLDIER_RADIUS);
+  if (!ahead) {
+    const side = Math.cos(w.time * 0.5 + s.id.length) > 0 ? 1 : -1;
+    const a = Math.atan2(inp.my, inp.mx) + side * Math.PI / 2;
+    inp.mx = Math.cos(a); inp.my = Math.sin(a);
+    if (w.rand() < 0.02) s.thinkAt = w.time;
+  }
+}
+
+/** Empty and return the events since the last call. */
+export function drainEvents(w: World): WarEvent[] {
+  const e = w.events;
+  w.events = [];
+  return e;
+}

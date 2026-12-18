@@ -1,0 +1,81 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #15141a;
+  color: #f2efe8;
+  font-family: var(--font-body, system-ui, sans-serif);
+}
+
+.gl {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: max(20px, env(safe-area-inset-top)) 20px 40px;
+}
+
+.gl-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #c9c3b8;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.gl-back:hover, .gl-back:focus-visible { color: #ffffff; }
+
+.gl-studio { margin: 12px 0 0; color: #7fe0d6; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.8rem; }
+.gl-head h1 { margin: 4px 0 6px; font-size: clamp(2rem, 6vw, 3rem); }
+.gl-lead { margin: 0 0 24px; color: #c9c3b8; }
+
+.gl-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.gl-card {
+  display: flex;
+  flex-direction: column;
+  background: #211f26;
+  border: 2px solid #0d0d0c;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px #34313b;
+}
+
+.gl-art {
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  background: #2b2440;
+}
+.gl-art svg { width: 100%; height: 100%; image-rendering: pixelated; }
+.gl-art img { image-rendering: pixelated; }
+.gl-warfare .gl-art { background: #2b2925; }
+
+.gl-body { padding: 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.gl-body h2 { margin: 0; font-size: 1.35rem; }
+.gl-body p { margin: 0; line-height: 1.45; color: #d9d4ca; }
+.gl-badge { color: #f0c27a !important; font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+
+.gl-play {
+  margin-top: auto;
+  align-self: flex-start;
+  min-height: 48px;
+  padding: 0 22px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  border: 2px solid #0d0d0c;
+  background: #2f8f8a;
+  box-shadow: inset 0 -3px 0 #1d5c59, inset 0 2px 0 #5fc9c1;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 1rem;
+  text-decoration: none;
+}
+.gl-realms .gl-play { background: #6a4bc4; box-shadow: inset 0 -3px 0 #43307f, inset 0 2px 0 #9478e6; }
+.gl-play:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }

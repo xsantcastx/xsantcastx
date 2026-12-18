@@ -1,0 +1,81 @@
+/**
+ * play-warfare.spec.ts — XsantcastX Warfare M0 (design doc, 2026-12-18; QA team's first deliverable:
+ * "a test that joins a front and gets a kill on every build").
+ *
+ * /play is the games library; its Warfare button drops you straight into Haven with the rifle.
+ * You can't fire inside Haven; outside it a Walker goes down to your rifle and the kill counters
+ * (this life and today) go up. Old RPG deep links (`/play?…`) and /play/realms still open Eclipse Realms.
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+interface WarState {
+  x: number; y: number; alive: boolean; inSafe: boolean; hp: number; kills: number; zombieKills: number;
+  ammo: number; active: number; today: { players: number; zombies: number };
+}
+const state = (page: Page) => page.evaluate(() => (window as unknown as { __warfare: { state(): WarState } }).__warfare.state());
+
+test('the library drops you into Warfare, and a Walker kill counts', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
+  await page.goto('/play');
+  await expect(page.getByRole('heading', { name: 'Games', level: 1 })).toBeVisible();
+  await expect(page.getByTestId('play-realms')).toHaveAttribute('href', '/play/realms');
+
+  await page.getByTestId('play-warfare').click();
+  await expect(page).toHaveURL(/\/play\/warfare$/);
+  await page.waitForFunction(() => 'state' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+
+  // Haven: spawned safe, and the trigger does nothing.
+  let s = await state(page);
+  expect(s.inSafe).toBe(true);
+  expect(s.alive).toBe(true);
+  const box = (await page.locator('canvas.wf-hud').boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(400);
+  await page.mouse.up();
+  expect((await state(page)).ammo).toBe(30);
+
+  // Out in the war zone with a Walker in front of you: hold the trigger until it drops.
+  await page.evaluate(() => (window as unknown as { __warfare: { stageZombie(): void } }).__warfare.stageZombie());
+  await page.waitForTimeout(200);
+  s = await state(page);
+  const target = await page.evaluate(([x, y]) => (window as unknown as { __warfare: { screenOf(x: number, y: number): { x: number; y: number } } }).__warfare.screenOf(x, y), [s.x + 90, s.y]);
+  await page.mouse.move(target.x, target.y);
+  await page.mouse.down();
+  await expect.poll(async () => (await state(page)).zombieKills, { timeout: 5000 }).toBeGreaterThan(0);
+  await page.mouse.up();
+  s = await state(page);
+  expect(s.ammo).toBeLessThan(30);
+  expect(s.today.zombies).toBeGreaterThan(0);
+
+  // The menu opens with Esc and links back to the library.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('wf-menu-panel')).toBeVisible();
+  await page.getByRole('link', { name: 'Games library' }).click();
+  await expect(page).toHaveURL(/\/play$/);
+});
+
+test('old /play deep links and /play/realms still open Eclipse Realms', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
+  await page.goto('/play/realms');
+  await expect(page.locator('app-play-shell')).toBeAttached();
+  await page.goto('/play?hour=12');
+  await expect(page.locator('app-play-shell')).toBeAttached();
+  await expect(page.getByTestId('play-warfare')).toHaveCount(0);
+});
+
+test('closing a deep-linked panel in Eclipse Realms keeps you in the game, not the library', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
+  await page.goto('/play?at=vault');
+  await expect(page.locator('app-play-shell')).toBeAttached();
+  // Drop the query the way closing a panel does (router navigation to a bare /play).
+  await page.evaluate(() => {
+    history.replaceState(history.state, '', '/play?at=vault');
+  });
+  await page.waitForTimeout(500);
+  const shell = page.locator('app-play-shell');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await expect(shell).toBeAttached();
+  await expect(page.getByTestId('play-warfare')).toHaveCount(0);
+});
