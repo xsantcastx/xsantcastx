@@ -1,0 +1,212 @@
+{
+ "id": "doc_ivy",
+ "kind": "character",
+ "clips": "npc",
+ "note": "Haven NPC: Doc Ivy, the field surgeon who cures infection. Grim, tired, fifties, grey-streaked hair, two scars; a long surgeon's coat soaked in old blood over olive scrubs, rubber gloves, red medic armband.",
+ "body": {
+  "sex": 1,
+  "height": 1.69,
+  "bulk": 0.9,
+  "shoulders": 0.86,
+  "chest": 0.94,
+  "waist": 0.84,
+  "hips": 1.12,
+  "belly": 0.9,
+  "arm_bulk": 0.8,
+  "leg_bulk": 0.95,
+  "hand": 0.86,
+  "head": 0.96,
+  "neck": 0.88,
+  "jaw": 0.82,
+  "chin": 0.9,
+  "lips": 1.2,
+  "nose": 0.9,
+  "beard": "none",
+  "hair": "slick",
+  "hair_len": 0.3,
+  "face_gaunt": 0.6,
+  "eyes_deep": 0.7,
+  "brow": 0.35,
+  "frown": 0.7,
+  "scars": 2,
+  "age": 0.65,
+  "iris": "#4d5a52",
+  "grey": 0.55,
+  "mh": {
+   "muscle": 0.55,
+   "weight": 0.4,
+   "race": {
+    "caucasian": 0.6,
+    "asian": 0.1,
+    "african": 0.3
+   }
+  },
+  "mh_targets": {
+   "head/head-oval": 0.5,
+   "cheek/l-cheek-bones-incr": 0.6,
+   "cheek/r-cheek-bones-incr": 0.6,
+   "mouth/mouth-angles-down": 0.5,
+   "nose/nose-hump-incr": 0.3
+  }
+ },
+ "tris": 6500,
+ "total_tris": 11000,
+ "texture": 1024,
+ "materials": {
+  "skin": {
+   "kind": "skin",
+   "color": "skin_mid",
+   "wear": 0,
+   "dirt": 0.6
+  },
+  "hair": {
+   "kind": "fabric",
+   "color": "#1e1712",
+   "wear": 0,
+   "dirt": 0.3,
+   "scale": 3.0
+  },
+  "scrubs": {
+   "kind": "fabric",
+   "color": "#36402f",
+   "wear": 0.5,
+   "dirt": 0.8,
+   "blood": 0.5
+  },
+  "trousers": {
+   "kind": "fabric",
+   "color": "#2b2a24",
+   "wear": 0.5,
+   "dirt": 1.0,
+   "blood": 0.2
+  },
+  "glove": {
+   "kind": "rubber",
+   "color": "#2c3a40",
+   "dirt": 0.5
+  },
+  "apron": {
+   "kind": "leather",
+   "color": "#2a201a",
+   "wear": 0.6,
+   "dirt": 0.7,
+   "blood": 1.0
+  },
+  "strap": {
+   "kind": "leather",
+   "color": "#1c1510",
+   "wear": 0.6,
+   "dirt": 0.8
+  },
+  "pouch": {
+   "kind": "fabric",
+   "color": "#3a3326",
+   "wear": 0.6,
+   "dirt": 0.9
+  },
+  "team": {
+   "kind": "fabric",
+   "color": "#7a1e1a",
+   "wear": 0.4,
+   "dirt": 0.6
+  },
+  "cloak": {
+   "kind": "fabric",
+   "color": "#7e7a6a",
+   "wear": 0.7,
+   "dirt": 1.0,
+   "blood": 1.0
+  },
+  "boots": {
+   "kind": "leather",
+   "color": "#2a1f17",
+   "wear": 0.6,
+   "dirt": 1.0
+  },
+  "sole": {
+   "kind": "rubber",
+   "color": "black",
+   "dirt": 1.0
+  },
+  "laces": {
+   "kind": "fabric",
+   "color": "#141312",
+   "wear": 0.2,
+   "dirt": 0.8
+  },
+  "labcoat": {
+   "kind": "fabric",
+   "color": "#7e7a6a",
+   "wear": 0.7,
+   "dirt": 1.0,
+   "blood": 1.0
+  }
+ },
+ "outfit": {
+  "torso": "labcoat",
+  "upper_arm": "labcoat",
+  "forearm": "skin",
+  "hand": "glove",
+  "hips": "trousers",
+  "thigh": "trousers",
+  "shin": "trousers",
+  "foot": "boots"
+ },
+ "thickness": {
+  "scrubs": 0.008,
+  "trousers": 0.01,
+  "glove": 0.003,
+  "boots": 0.02,
+  "labcoat": 0.014
+ },
+ "gear": [
+  {
+   "type": "hair",
+   "style": "slick",
+   "recede": 0.0,
+   "locks": 24,
+   "strands": 4,
+   "loose": 0,
+   "rows": 5
+  },
+  {
+   "type": "eyes_human"
+  },
+  {
+   "type": "boots",
+   "sole": "sole",
+   "lugs": true,
+   "laces": "laces",
+   "toe_cap": "sole",
+   "shaft": "boots"
+  },
+  {
+   "type": "cuffs",
+   "trouser": "trousers",
+   "boot": "boots",
+   "sleeve": "labcoat"
+  },
+  {
+   "type": "belt",
+   "pouches": [
+    30,
+    150,
+    210
+   ],
+   "holster": false,
+   "mat": "strap",
+   "pouch_mat": "pouch"
+  },
+  {
+   "type": "armband",
+   "side": "L",
+   "mat": "team"
+  },
+  {
+   "type": "robe",
+   "mat": "cloak",
+   "rag": 0.5,
+   "seed": 8
+  }
+ ]
+}
