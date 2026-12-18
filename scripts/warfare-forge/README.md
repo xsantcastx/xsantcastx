@@ -20,6 +20,7 @@ PY=/tmp/bpyenv/bin/python
 $PY scripts/warfare-forge/forge.py scripts/warfare-forge/specs/items/helmet_combat.json   # one piece + its skins
 $PY scripts/warfare-forge/forge.py scripts/warfare-forge/specs/**/*.json --attachments    # everything (~6 min)
 $PY scripts/warfare-forge/preview.py scripts/warfare-forge/specs/loadouts/soldier.json /tmp/soldier.png --clip aim
+$PY scripts/warfare-forge/hero.py scripts/warfare-forge/specs/loadouts/gravewarden.json /tmp/gw-f.png --base base_female --quick
 ```
 
 Output goes to `src/assets/warfare/models/`:
@@ -31,7 +32,17 @@ Output goes to `src/assets/warfare/models/`:
 | `characters/<id>.glb` | all-in-one NPCs and the undead (walker, brute, ghoul) with their clips | `specs/characters/*.json` |
 | `guns/<id>.glb`, `guns/attachments/<id>.glb` | guns with socket empties, attachments | `specs/guns/*.json`, `forge/guns.py` |
 
+**Male and female.** Every item is built once per base body in `forge/modular.BASES`
+(`base`, `base_female`): `items/<id>[_<skin>].glb` fits the male base, `items/<id>[_<skin>]@base_female.glb`
+the female one. Both bases share the skeleton and bone names, and gear is measured from the body it is
+built on (joints, torso girth, limb radii), so a cuirass or plate carrier is shaped to that torso
+rather than stretched. In the game, pick the item file that matches the player's base. `--bases=base`
+limits a build; an item spec's `"bases": ["base"]` narrows it (body-independent props).
+`characters/player_female.glb` comes from `specs/players/base_female.json`.
+
 `specs/loadouts/*.json` are presets (base + items + chosen skins) for bots, previews and starter kits.
+`--base base_female` on hero.py/preview.py wears a loadout on the other body; the loadout's `body`
+only applies to its own base, `"bodies": {"base_female": {...}}` holds the overrides for the other.
 
 ## Spec kinds
 
