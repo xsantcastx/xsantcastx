@@ -121,6 +121,12 @@ bakes it into a small `_spec` map, and export writes `KHR_materials_specular` po
 (`specularTexture`, alpha = specularFactor). three.js then loads the item as a
 `MeshPhysicalMaterial` with `specularIntensityMap`; nothing to do in game code.
 
+Real surface detail: `forge/texlib.py` layers one CC0 scan per material kind (`texlib.json`: Poly
+Haven id, licence, strength, tile) under the procedural look: the scan's grain, roughness and height
+modulate ours, the kind keeps its tint, wear and dirt. Fetch once with `$PY scripts/warfare-forge/forge/texlib.py`
+(it also fetches on first use) into `.texcache/` (git-ignored). Offline it falls back to procedural;
+`FORGE_TEXLIB=0` turns it off for before/after renders. Only CC0 sets go in `texlib.json`.
+
 ## Equipping in Three.js
 
 ```ts
