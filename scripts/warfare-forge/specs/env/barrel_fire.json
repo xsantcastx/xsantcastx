@@ -1,0 +1,23 @@
+{
+  "kind": "env",
+  "id": "barrel_fire",
+  "from": "barrel_rust",
+  "tags": [
+    "fire",
+    "light",
+    "burning"
+  ],
+  "ops": [
+    {
+      "remove": [
+        "lid"
+      ]
+    },
+    {
+      "params": {
+        "fire": true
+      }
+    }
+  ],
+  "about": "Burn barrel with glowing embers: a warm light source."
+}

@@ -1,0 +1,35 @@
+{
+  "kind": "env",
+  "id": "jersey_barrier",
+  "piece": "jersey",
+  "tags": [
+    "barrier",
+    "roadblock",
+    "concrete",
+    "military",
+    "checkpoint"
+  ],
+  "materials": {
+    "concrete": {
+      "kind": "concrete",
+      "color": "#55524c",
+      "wear": 0.6
+    },
+    "paint": {
+      "kind": "concrete",
+      "color": "#8a6a24",
+      "wear": 0.9
+    }
+  },
+  "params": {},
+  "seed": 7,
+  "tris": 600,
+  "about": "Concrete jersey barrier with hazard stripes.",
+  "category": "props/cover",
+  "texture": 512,
+  "solid": "crate",
+  "footprint": [
+    1,
+    1
+  ]
+}

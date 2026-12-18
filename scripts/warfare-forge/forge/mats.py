@@ -7,6 +7,7 @@ zombie_skin, metal_painted, gunmetal, polymer, wood, cloth_torn, eyes_glow, fles
 """
 import math
 import bpy
+from . import texlib
 
 PALETTE = {
     # Ashfall war colours: desaturated, sooty. Hex sRGB.
@@ -136,6 +137,28 @@ RICH = ('bone', 'leather', 'fabric', 'cloth_torn', 'skin', 'wood', 'hair')
 SPEC = {'hair': 0.45, 'fabric': 0.1, 'cloth_torn': 0.1, 'leather': 0.3, 'skin': 0.32, 'bone': 0.35, 'wood': 0.2}
 
 
+_MH_LUM = 0.35   # mean luminance of the MakeHuman skin texture (set when it is loaded)
+
+
+def _mh_skin_tex():
+    """MakeHuman's CC0 old-skin texture from the system assets (forge/mhproxy.py ROOT), or None."""
+    import os
+    global _MH_LUM
+    from .mhproxy import ROOT
+    p = os.path.join(ROOT, 'skins', 'old_caucasian_male', 'old_lightskinned_male_diffuse.png')
+    if not os.path.exists(p):
+        return None
+    im = bpy.data.images.load(p, check_existing=True)
+    if not im.get('forge_lum'):
+        import numpy as np
+        px = np.empty(im.size[0] * im.size[1] * im.channels, dtype=np.float32)
+        im.pixels.foreach_get(px)
+        px = px.reshape(-1, im.channels)[::17, :3]
+        im['forge_lum'] = float((px @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)).mean())
+    _MH_LUM = im['forge_lum']
+    return p
+
+
 def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
     """Grounded surfaces for bone, leather, fabric, torn cloth, skin and wood: colour built as
     relative tints of the base (so near-black cloth still varies), multi-scale grime (fine recesses,
@@ -247,11 +270,28 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
         col = _mix(g, _tint(base, 0.8), _tint(base, 1.04), m1)
         col = _mix(g, col, _tint(base, (1.08, 0.8, 0.78)), _mul(g, _ramp_f(g, m1, 0.55, 0.8), 0.6))
         col = _mix(g, col, _tint(base, (0.8, 0.86, 1.0)), _mul(g, _ramp_f(g, m2, 0.45, 0.7), 0.5))
+        # MakeHuman bodies: the CC0 old-skin photo texture (system assets) under everything, as luminance
+        # detail only (wrinkles, pores, blotches, veins) so the colour stays ours; 0 on other bodies
+        tex = _mh_skin_tex()
+        if tex:
+            on = g.n('ShaderNodeAttribute', _attribute_name='mh_skin').outputs['Fac']
+            uvn = g.n('ShaderNodeUVMap', _uv_map='mh_uv')
+            it = g.n('ShaderNodeTexImage')
+            it.image = bpy.data.images.load(tex, check_existing=True)
+            g.set(it, 'Vector', uvn.outputs['UV'])
+            lum = g.n('ShaderNodeRGBToBW', Color=it.outputs['Color']).outputs[0]
+            det = _math(g, 'DIVIDE', lum, _MH_LUM, clamp=False)
+            det = _math(g, 'POWER', det, 1.6, clamp=False)                                    # a touch more contrast
+            kd = _add(g, 1.0, _mul(g, on, _math(g, 'SUBTRACT', det, 1.0, clamp=False)))
+            col = _mix(g, col, g.n('ShaderNodeCombineColor', Red=kd, Green=kd, Blue=kd).outputs[0], 1.0, 'MULTIPLY')
+            mh_bump = _mul(g, on, lum)
+        else:
+            mh_bump = None
         fa = g.n('ShaderNodeAttribute', _attribute_name='face')
         fz = g.n('ShaderNodeSeparateColor', Color=fa.outputs['Color'])
         red, lip, brow, shade = fz.outputs[0], fz.outputs[1], fz.outputs[2], fa.outputs['Alpha']
         col = _mix(g, col, _tint(base, (1.0, 0.58, 0.56)), _mul(g, red, 0.7))
-        col = _mix(g, col, _tint(base, (0.5, 0.55, 0.68)), _mul(g, shade, 0.65))
+        col = _mix(g, col, _tint(base, (0.3, 0.31, 0.4)), _mul(g, shade, 0.85))          # sunk, bruised sockets
         stub = _ramp_f(g, _noise(g, 900 * scale, 1, 0.5, obj).outputs['Fac'], 0.5, 0.62)       # stubble dots in the shadow
         col = _mix(g, col, _tint(base, 0.45), _mul(g, _mul(g, shade, stub), 0.35))
         col = _mix(g, col, _tint(base, (0.56, 0.34, 0.38)), lip)
@@ -272,9 +312,17 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
         g.set(wr, 'Vector', _warp(g, obj, 0.05, 10))
         bump_h = _add(g, _mul(g, pores, 0.1), _mul(g, pit, 0.16), _mul(g, wr.outputs['Distance'], 0.5), _mul(g, m1, 0.1),
                       _mul(g, _mul(g, brow, hairs), 0.25))
+        if mh_bump is not None:
+            bump_h = _add(g, bump_h, _mul(g, mh_bump, 0.8))
+        # scars (face.py `scar` attribute): pale, glossy, raised tissue with a dark, puckered edge
+        scar = g.n('ShaderNodeAttribute', _attribute_name='scar').outputs['Fac']
+        rim = _mul(g, _mul(g, scar, _math(g, 'SUBTRACT', 1.0, scar)), 4.0)
+        col = _mix(g, col, _tint(base, (1.45, 1.12, 1.1)), _ramp_f(g, scar, 0.25, 0.7))
+        col = _mix(g, col, _tint(base, (0.4, 0.24, 0.24)), _mul(g, rim, 0.85))
+        bump_h = _add(g, bump_h, _mul(g, _ramp_f(g, scar, 0.2, 0.9), 0.9), _mul(g, rim, -0.3))
         # oily on the nose and forehead, satin lips, dry and matte elsewhere; pores break up the sheen
         r = _add(g, 0.56, _mul(g, m1, 0.12), _mul(g, grime, 0.25), _mul(g, red, -0.14), _mul(g, lip, -0.16),
-                 _mul(g, pit, 0.06), _mul(g, brow, 0.2))
+                 _mul(g, pit, 0.06), _mul(g, brow, 0.2), _mul(g, scar, -0.25))
         extra = {'Subsurface Weight': 0.3, 'Subsurface Radius': (1.0, 0.38, 0.22), 'Subsurface Scale': 0.008}
         strength = 0.22
     elif k == 'hair':
@@ -558,6 +606,19 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         bn = _noise(g, 7, 6, 0.75, obj)
         spots = _ramp(g, bn.outputs['Fac'], 0.66 - 0.12 * blood, 0.69 - 0.12 * blood)
         col = _mix(g, col, rgb('blood'), spots)
+    # Real surface under the procedural look (forge/texlib.py, texlib.json): a CC0 scan's luminance and
+    # roughness, as ratios around 1, modulate ours and its height adds to the bump. Tint, wear, dirt
+    # and blood stay ours; the scan adds real grain, pores and pitting. None when off or offline.
+    tl = texlib.layer(g, k, obj, scale)
+    if tl:
+        w = tl['w']
+        if 'albedo' in tl and w['albedo']:
+            col = _mix(g, col, _add(g, 1.0 - w['albedo'], _mul(g, tl['albedo'], w['albedo'])), 1.0, 'MULTIPLY')
+        if 'rough' in tl and w['rough']:
+            rough = _math(g, 'MINIMUM', _mul(g, rough, _add(g, 1.0 - w['rough'], _mul(g, tl['rough'], w['rough']))), 1.0)
+        if 'height' in tl and w['height']:
+            hv = _mul(g, g.n('ShaderNodeSeparateColor', Color=tl['height']).outputs[0], w['height'])
+            bump_h = hv if bump_h is None else _add(g, bump_h, hv)
     bsdf = g.n('ShaderNodeBsdfPrincipled', Roughness=rough, Metallic=metal)
     g.set(bsdf, 'Base Color', col)
     for key, v in extra.items():

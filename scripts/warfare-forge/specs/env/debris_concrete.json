@@ -1,0 +1,22 @@
+{
+  "kind": "env",
+  "id": "debris_concrete",
+  "from": "debris_scatter",
+  "tags": [
+    "concrete"
+  ],
+  "ops": [
+    {
+      "materials": {
+        "rubble": {
+          "kind": "concrete",
+          "color": "concrete"
+        }
+      }
+    },
+    {
+      "seed": 4
+    }
+  ],
+  "about": "Concrete debris scatter."
+}

@@ -1,0 +1,23 @@
+{
+  "kind": "env",
+  "id": "wall_plaster",
+  "from": "wall_brick",
+  "tags": [
+    "plaster",
+    "old town",
+    "residential"
+  ],
+  "ops": [
+    {
+      "materials": {
+        "wall": {
+          "kind": "plaster",
+          "color": "plaster_ochre",
+          "color2": "brick_red",
+          "soot": 0.6
+        }
+      }
+    }
+  ],
+  "about": "Ochre plaster over brick, flaking off in patches."
+}

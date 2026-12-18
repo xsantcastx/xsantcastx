@@ -1,0 +1,31 @@
+{
+  "kind": "env",
+  "id": "wall_concrete_post",
+  "from": "wall_brick_post",
+  "ops": [
+    {
+      "materials": {
+        "wall": {
+          "kind": "concrete",
+          "color": "concrete",
+          "soot": 0.55,
+          "wear": 0.5
+        },
+        "trim": {
+          "kind": "concrete",
+          "color": "concrete_dark"
+        },
+        "rubble": {
+          "kind": "concrete",
+          "color": "concrete"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "concrete",
+    "docks",
+    "military"
+  ],
+  "about": "Concrete pillar: corners and wall ends in the docks, military base and power plant."
+}

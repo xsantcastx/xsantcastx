@@ -1,0 +1,19 @@
+{
+  "kind": "env",
+  "id": "lamp_street_dead",
+  "from": "lamp_street",
+  "tags": [
+    "dead",
+    "broken",
+    "dark"
+  ],
+  "ops": [
+    {
+      "remove": [
+        "glow"
+      ]
+    }
+  ],
+  "light": null,
+  "about": "The same lamp, shot out."
+}

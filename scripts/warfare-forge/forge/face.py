@@ -29,12 +29,16 @@ EYE_X = 0.0315          # eye centre: half the distance between the pupils
 
 def eye_centre(b, hs):
     """Eyeball centre offset from the head centre (metres), shared by the sculpt and the eyes gear."""
+    if b.get('eye_at'):       # MakeHuman heads measure their own eye sockets (forge/makehuman.py)
+        return Vector(b['eye_at'])
     deep = b.get('eyes_deep', 0.0) + 0.5 * b.get('age', 0.0) * 0.4
     return Vector((EYE_X * hs, (-0.0712 + 0.006 * deep) * hs, 0.012 * hs))
 
 
 def head_centre(J, b):
     hs = b['head'] * b['height'] / 1.8
+    if b.get('head_c'):                   # MakeHuman heads: measured from the eyes (body.build_body)
+        return Vector(b['head_c']), hs
     return J['head'] + Vector((0, 0, 0.1 * hs)), hs
 
 
@@ -128,14 +132,107 @@ def sculpt_head(b, J, name='head'):
     return obj
 
 
-def _zones(obj, hc, hs, b, lz):
+SCARS = (((0.05, 0.068), (0.016, -0.05), 0.0065),     # down through the left brow and lid to the cheek
+         ((-0.07, -0.01), (-0.026, -0.052), 0.0055),    # across the right cheek
+         ((0.013, -0.044), (-0.005, -0.114), 0.005),    # through the lips to the chin
+         ((-0.052, 0.078), (-0.012, 0.046), 0.0045))    # a nick over the right brow
+
+
+def mh_targets(b):
+    """The Forge's face knobs as MakeHuman CC0 face targets {target name: weight 0..1}, for living heads
+    built on MakeHuman (forge/makehuman.py). Neutral knobs give nothing. Knobs: face_gaunt (and gaunt x0.6),
+    eyes_deep, brow, nose (1 neutral), lips (1), chin (1), jaw (1), age, frown, face_long."""
+    g = min(1.0, b.get('face_gaunt', 0.0) + 0.6 * b.get('gaunt', 0.0))
+    deep, brow, age = b.get('eyes_deep', 0.0), b.get('brow', 0.0), b.get('age', 0.0)
+    nose, lips, chin, jaw = b.get('nose', 1.0), b.get('lips', 1.0), b.get('chin', 1.0), b.get('jaw', 1.0)
+    frown, long_ = b.get('frown', 0.0), b.get('face_long', 0.0)
+    t = {}
+
+    def add(name, w):
+        if w > 0:
+            t[name] = t.get(name, 0.0) + w
+    for s in ('l', 'r'):
+        add(s + '-cheek-volume-decr', g)                     # hollow cheeks
+        add(s + '-cheek-bones-incr', 0.7 * g)                # sharp cheekbones
+        add(s + '-cheek-inner-decr', 0.5 * g)
+        add(s + '-eye-push1-in', deep)                       # eyes sunk under the brow
+        add(s + '-eye-push2-in', 0.8 * deep)
+        add(s + '-eye-bag-incr', 0.5 * age)
+        add(s + '-eye-height2-incr', 0.7)                      # open the eyes (the base squints)
+        add(s + '-eye-height1-incr', 0.4)
+        add(s + '-eye-eyefold-down', 0.15 * deep + 0.15 * age)  # a heavier upper lid
+    add('forehead-temple-decr', 0.8 * g)                     # hollow temples
+    add('head-fat-decr', 0.6 * g)
+    add('head-oval', 0.5 * g + long_)
+    add('head-scale-vert-incr', 0.4 * long_)
+    add('head-age-incr', age)
+    add('eyebrows-trans-forward', 0.5 * brow + 0.4 * deep)   # brow ridge over the eyes
+    add('eyebrows-angle-up', 0.6 * frown)                    # outer brows up, inner down: a frown
+    add('nose-scale-vert-incr', 3 * (nose - 1)); add('nose-scale-vert-decr', 3 * (1 - nose))
+    add('nose-hump-incr', 2 * (nose - 1))
+    add('nose-point-width-decr', 0.5 * g); add('nose-width1-decr', 0.4 * g)   # a thinner, sharper nose
+    add('mouth-upperlip-volume-incr', 2 * (lips - 1)); add('mouth-upperlip-volume-decr', 2 * (1 - lips))
+    add('mouth-lowerlip-volume-incr', 2 * (lips - 1)); add('mouth-lowerlip-volume-decr', 1.5 * (1 - lips))
+    add('mouth-cupidsbow-incr', 0.5)                         # a shaped upper lip
+    add('mouth-angles-down', 0.25 * age + 0.2 * frown)
+    add('mouth-laugh-lines-in', 0.5 * age + 0.3 * g)         # nasolabial folds
+    add('chin-prominent-incr', 3 * (chin - 1)); add('chin-prominent-decr', 3 * (1 - chin))
+    add('chin-height-incr', 2 * (chin - 1) + 0.5 * long_)
+    add('chin-width-decr', 3 * (1 - jaw) + 0.4 * g); add('chin-width-incr', 3 * (jaw - 1))
+    add('chin-bones-decr', 3 * (1 - jaw) + 0.3 * g)
+    add('neck-scale-horiz-decr', 0.5 * g)
+    # grim set of the face from MakeHuman's CC0 expression units: brows lowered, lips pressed thin,
+    # mouth corners pulled down, neck cords standing out; the eyes kept open
+    ex = 'expression/units/caucasian/'
+    for side in ('left', 'right'):
+        add(ex + 'eyebrows-%s-down' % side, 0.7 * frown)
+        add(ex + 'eye-%s-opened-up' % side, 0.45 * frown)            # a wide, hard stare
+    add(ex + 'mouth-compression', 0.7 * frown)
+    add(ex + 'mouth-depression', 0.35 * frown)
+    add(ex + 'neck-platysma', 0.6 * g * frown)
+    return t
+
+
+def zone_head(obj, J, b):
+    """Paint the face colour zones (`face` attribute, see _zones) onto a MakeHuman head: its landmarks
+    (eye centres, the nose tip, the chin) are measured and mapped onto the sculpted head's, so one set of
+    zone shapes serves both."""
+    hc, hs = head_centre(J, b)
+    eye = Vector(b['eye_at'])
+    vs = [v.co for v in obj.data.vertices]
+    near = [c for c in vs if abs(c.x - hc.x) < 0.006 and hc.z + eye.z - 0.09 * hs < c.z < hc.z + eye.z and c.y < hc.y]
+    tip = min(near, key=lambda c: c.y) if near else hc + Vector((0, -0.114 * hs, -0.032 * hs))
+    low = [c for c in vs if abs(c.x - hc.x) < 0.01 and c.y < hc.y + eye.y and c.z < tip.z]
+    chin = min(low, key=lambda c: c.z) if low else hc + Vector((0, -0.083 * hs, -0.13 * hs))
+    # canonical sculpt landmarks (head units): eye (EYE_X, -0.0712, 0.012), nose tip (-0.114, -0.032), chin -0.124
+    ec = Vector((EYE_X, -0.0712, 0.012))
+    sx = (eye.x / hs) / EYE_X
+    ez, nz, cz = eye.z / hs, (tip.z - hc.z) / hs, (chin.z - hc.z) / hs
+    ty = (tip.y - hc.y) / hs
+
+    def to_canon(co):
+        p = (co - hc) / hs
+        z = p.z
+        if z >= nz:      # eye..nose span
+            zc = ec.z + (z - ez) * (ec.z + 0.032) / max(1e-4, ez - nz)
+        else:            # nose..chin span
+            zc = -0.032 + (z - nz) * (0.124 - 0.032) / max(1e-4, nz - cz)
+        return Vector((p.x / sx, p.y - ty - 0.114, zc))
+    _zones(obj, hc, hs, b, -0.063, to_canon=to_canon, eye_c=ec)
+
+
+def _zones(obj, hc, hs, b, lz, to_canon=None, eye_c=None):
     """Paint the face's colour zones into a point attribute `face` (RGBA) that the skin shader reads
     (mats.py, kind skin), the way a texture artist zones a face: R blood under thin skin (nose, cheeks,
     ears, lids, knuckle-pink), G the lips, B the eyebrows, A cool shadow (eye sockets, a shaved jaw's
     stubble). The body around it has none, so it stays 0 there."""
     me = obj.data
     a = me.color_attributes.get('face') or me.color_attributes.new('face', 'FLOAT_COLOR', 'POINT')
-    ec = eye_centre(b, hs) / hs
+    sa = me.attributes.get('scar') or me.attributes.new('scar', 'FLOAT', 'POINT')
+    # battle scars (body knob scars: how many of these, in order): (start, end, width) on the face seen
+    # from the front, head units, +x = the figure's left
+    scars = SCARS[:int(b.get('scars', 0))]
+    ec = eye_c if eye_c is not None else eye_centre(b, hs) / hs
 
     def blob(p, c, r):
         d = (p - Vector(c)).length / r
@@ -150,7 +247,20 @@ def _zones(obj, hc, hs, b, lz):
 
     age = b.get('age', 0.0)
     for v in me.vertices:
-        p = (v.co - hc) / hs
+        p = to_canon(v.co) if to_canon else (v.co - hc) / hs
+        if p.length > 0.3:
+            a.data[v.index].color = (0, 0, 0, 0)
+            sa.data[v.index].value = 0.0
+            continue
+        sc = 0.0
+        if p.y < -0.02:
+            pf0 = Vector((p.x, 0, p.z))
+            for (x0, z0), (x1, z1), w in scars:
+                ab = Vector((x1 - x0, 0, z1 - z0)); t = max(0.0, min(1.0, (pf0 - Vector((x0, 0, z0))).dot(ab) / ab.length_squared))
+                d = (pf0 - Vector((x0, 0, z0)) - ab * t).length
+                ww = w * (0.35 + 0.65 * math.sin(math.pi * t))            # tapered ends
+                sc = max(sc, max(0.0, 1 - (d / ww) ** 2))
+        sa.data[v.index].value = sc
         front = p.y < -0.03
         red = shade = lip = brow = 0.0
         if front:
@@ -166,14 +276,14 @@ def _zones(obj, hc, hs, b, lz):
             for s in (1, -1):
                 brow = max(brow, seg(pf, (s * 0.011, 0, ec.z + 0.021), (s * 0.034, 0, ec.z + 0.027), 0.0068),
                            0.8 * seg(pf, (s * 0.034, 0, ec.z + 0.027), (s * 0.056, 0, ec.z + 0.017), 0.005))
-                shade = max(shade, 0.85 * blob(p, (s * ec.x, -0.084, ec.z + 0.002), 0.024),
+                shade = max(shade, blob(p, (s * ec.x, -0.084, ec.z + 0.002), 0.03),
                             0.9 * seg(pf, (s * (ec.x - 0.012), 0, ec.z + 0.013), (s * (ec.x + 0.014), 0, ec.z + 0.012), 0.006),  # under the brow
                             seg(pf, (s * (ec.x - 0.013), 0, ec.z + 0.006), (s * (ec.x + 0.013), 0, ec.z + 0.006), 0.0045))  # upper lid shadow
                 lip = max(lip, 0.55 * seg(pf, (s * (ec.x - 0.011), 0, ec.z - 0.0058), (s * (ec.x + 0.011), 0, ec.z - 0.0052), 0.0016)
                           * (1.0 if p.y < -0.076 else 0.0))   # wet pink line on the lower lid margin
             # stubble shadow on the jaw, upper lip and chin (none on the lips themselves)
             jaw = max(0.0, min(1.0, (-0.045 - p.z) / 0.03)) * max(0.0, min(1.0, (-0.035 - p.y) / 0.02))
-            stub = {'none': 0.0, 'stubble': 0.45, 'full': 0.7}.get(b.get('beard', 'stubble'), 0.45)
+            stub = {'none': 0.0, 'stubble': 0.3, 'full': 0.5}.get(b.get('beard', 'stubble'), 0.45)
             shade = max(shade, stub * (1 - 0.6 * age) * jaw * (1 - lip))
         if abs(p.x) > 0.07 and abs(p.y) < 0.035 and -0.05 < p.z < 0.03:                    # ears
             red = max(red, 0.7)
@@ -325,6 +435,7 @@ def g_eyes_human(ctx, p):
     if ctx.b.get('rot', 0):
         return []
     white, iris = _eye_mats(ctx)
+    extra = [(bpy.data.objects[n], 'head') for n in ctx.b.get('mh_proxies', []) if n in bpy.data.objects]
     hs = ctx.hs
     out = []
     for s in (1, -1):
@@ -342,7 +453,7 @@ def g_eyes_human(ctx, p):
         out.append((sphere(c + d * (EYE_R * hs * 0.84), EYE_R * hs * 0.64, ctx.M['limbal'], scale=(1, 0.3, 1), rot=_dir_rot(d), segs=12, rings=5, name='iris'), 'head'))
         out.append((sphere(c + d * (EYE_R * hs * 1.08), EYE_R * hs * 0.2, ctx.M['pupil'], scale=(1, 0.3, 1), rot=_dir_rot(d), segs=8, rings=4, name='iris'), 'head'))
         out.append((sphere(ic, EYE_R * hs * 0.52, iris, scale=(1, 0.35, 1), rot=_dir_rot(d), segs=10, rings=5, name='iris'), 'head'))
-    return out
+    return out + extra
 
 
 def _dir_rot(d):

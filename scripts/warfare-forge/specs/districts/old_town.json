@@ -1,0 +1,35 @@
+{
+  "kind": "district",
+  "id": "old_town",
+  "about": "Old Town, north-west of Haven: sooty brick and flaking plaster terraces, tight streets, warm iron lamps, drizzle.",
+  "tags": ["district", "old town", "brick", "plaster"],
+  "region": [24, 26, 26, 22],
+  "seed": 3,
+  "walls": {
+    "straight": {"wall_brick": 3, "wall_brick_window": 4, "wall_plaster": 2, "wall_plaster_window": 3},
+    "broken": {"wall_brick_broken": 3, "wall_brick_window_broken": 2, "wall_plaster_broken": 2, "wall_brick_stump": 1},
+    "broken_rate": 0.22,
+    "post": {"wall_brick_post": 5, "wall_brick_post_broken": 1},
+    "arm": "wall_brick_arm",
+    "arm_broken": "wall_brick_arm_broken"
+  },
+  "ground": {
+    "road": {"slab_asphalt": 14, "slab_asphalt_lane": 2, "slab_asphalt_manhole": 1},
+    "kerb": "slab_pavement",
+    "lot": {"slab_dirt": 3, "slab_pavement": 1},
+    "floor": "slab_floor",
+    "plaza": "slab_plaza"
+  },
+  "crates": {"crate_wood": 3, "crate_wood_open": 2, "crate_wood_plain": 1, "barrel_oil": 1},
+  "rubble": {"rubble_heap": 1},
+  "dressing": {
+    "lamp_every": 9, "lamps": {"lamp_street": 4, "lamp_street_dead": 1},
+    "wreck_rate": 0.025, "wrecks": {"car_wreck": 1, "car_wreck_red": 1, "car_wreck_burnt": 1},
+    "road_junk_rate": 0.025, "road_junk": {"debris_scatter": 2, "tyre_stack": 1, "barricade_planks": 1},
+    "wall_junk_rate": 0.18, "wall_junk": {"barrel_rust": 2, "dumpster": 1, "crate_wood_small": 2, "tyre_stack": 1, "barrel_fire": 1, "bollard": 1},
+    "lot_debris_rate": 0.12, "lot_debris": {"debris_scatter": 3, "tree_burnt": 1},
+    "floor_debris_rate": 0.1, "floor_debris": {"debris_scatter": 1},
+    "braziers": 3
+  },
+  "mood": {"moon": 3.2, "moon_color": "#6f8fd8", "sky": "#0b1020", "sky_strength": 1.2, "lamp_watts": 2600, "exposure": 0.5}
+}

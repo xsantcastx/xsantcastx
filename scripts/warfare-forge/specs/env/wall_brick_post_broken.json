@@ -1,0 +1,16 @@
+{
+  "kind": "env",
+  "id": "wall_brick_post_broken",
+  "from": "wall_brick_post",
+  "tags": [
+    "broken"
+  ],
+  "ops": [
+    {
+      "params": {
+        "broken": 0.6
+      }
+    }
+  ],
+  "about": "Broken brick pillar."
+}

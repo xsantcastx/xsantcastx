@@ -241,15 +241,63 @@ export function makeSoldierMesh(me: boolean): Group {
   return g;
 }
 
-/** Walk cycle and breathing. `phase` is seconds; `moving` says whether the legs should stride. */
-export function animateSoldier(fig: Group, phase: number, moving: boolean, speed = 9): void {
-  const s = moving ? Math.sin(phase * speed) : 0;
-  (fig.getObjectByName('legL') as Group).rotation.z = s * 0.55;
-  (fig.getObjectByName('legR') as Group).rotation.z = -s * 0.55;
+/** A body pose: hip height, torso pitch (negative leans forward), each leg's swing (positive is forward). */
+interface Pose { hip: number; pitch: number; legL: number; legR: number; roll: number; splay: number }
+
+/**
+ * Stand, crouch or prone, walking or still (owner's playtest, 2026-12-18: crouch and prone looked wrong).
+ * Crouched: hips drop to crate height on one knee, torso tipped forward, short careful steps.
+ * Prone: flat on the belly, rifle out in front, legs straight back; moving is a crawl, elbows and knees
+ * working in turn. Poses blend over ~0.15 s, so going down or getting up is a movement, not a snap.
+ * `phase` is seconds; `dt` the frame time used for the blend.
+ */
+export function animateSoldier(fig: Group, phase: number, moving: boolean, stance: 'stand' | 'crouch' | 'prone' = 'stand', dt = 1 / 60): void {
+  let target: Pose;
+  if (stance === 'prone') {
+    const c = moving ? Math.sin(phase * 5) : 0;
+    target = { hip: 0.13 + Math.abs(c) * 0.012, pitch: -Math.PI / 2 + 0.06, legL: -Math.PI / 2 + 0.06 + c * 0.12, legR: -Math.PI / 2 + 0.06 - c * 0.12, roll: c * 0.07, splay: 0.12 + c * 0.1 };
+  } else if (stance === 'crouch') {
+    const c = moving ? Math.sin(phase * 6) : 0;
+    target = { hip: 0.3 + (moving ? Math.abs(Math.cos(phase * 6)) * 0.02 : Math.sin(phase * 1.8) * 0.004), pitch: -0.32, legL: 0.95 + c * 0.3, legR: -1.15 - c * 0.3, roll: c * 0.03, splay: 0 };
+  } else {
+    const c = moving ? Math.sin(phase * 9) : 0;
+    target = { hip: 0.5 + (moving ? Math.abs(Math.cos(phase * 9)) * 0.035 : Math.sin(phase * 1.8) * 0.006), pitch: moving ? -0.06 : 0, legL: c * 0.55, legR: -c * 0.55, roll: c * 0.04, splay: 0 };
+  }
+  const cur = (fig.userData['pose'] as Pose | undefined) ?? { ...target };
+  const k = 1 - Math.exp(-dt * 14);
+  // Legs and pitch follow the stance quickly but never jump, so the stride itself is not smoothed away.
+  const blend = (a: number, b: number, fast: boolean) => (fast ? b : a + (b - a) * k);
+  const settled = Math.abs(cur.hip - target.hip) < 0.03 && Math.abs(cur.pitch - target.pitch) < 0.08;
+  const pose: Pose = {
+    hip: blend(cur.hip, target.hip, false),
+    pitch: blend(cur.pitch, target.pitch, false),
+    legL: blend(cur.legL, target.legL, settled),
+    legR: blend(cur.legR, target.legR, settled),
+    roll: blend(cur.roll, target.roll, settled),
+    splay: blend(cur.splay, target.splay, settled),
+  };
+  fig.userData['pose'] = pose;
   const upper = fig.getObjectByName('upper') as Group;
-  upper.position.y = 0.5 + (moving ? Math.abs(Math.cos(phase * speed)) * 0.035 : Math.sin(phase * 1.8) * 0.006);
-  upper.rotation.x = moving ? s * 0.04 : 0;
-  upper.rotation.z = moving ? -0.06 : 0; // lean into the stride
+  const legL = fig.getObjectByName('legL') as Group, legR = fig.getObjectByName('legR') as Group;
+  upper.position.y = pose.hip;
+  upper.rotation.z = pose.pitch;
+  upper.rotation.x = pose.roll;
+  legL.position.y = legR.position.y = pose.hip;
+  legL.rotation.z = pose.legL;
+  legR.rotation.z = pose.legR;
+  legL.rotation.x = -pose.splay;
+  legR.rotation.x = pose.splay;
+  // Guns ride the torso; keep them level with the ground and, going prone, slide them out in front of the
+  // head so the rifle lies forward on the ground instead of pointing into it.
+  const w = Math.min(1, Math.max(0, -pose.pitch / (Math.PI / 2)));
+  const lie = w * w;
+  for (const [name, x0, x1, y1] of [['rifle', 0.3, 0.08, 0.62], ['pistol', 0.42, 0.1, 0.66]] as const) {
+    const gunMesh = fig.getObjectByName(name);
+    if (!gunMesh) continue;
+    gunMesh.rotation.z = -pose.pitch;
+    gunMesh.position.x = x0 + (x1 - x0) * lie;
+    gunMesh.position.y = 0.27 + (y1 - 0.27) * lie;
+  }
 }
 
 // ── Walkers ──────────────────────────────────────────────────────────────────

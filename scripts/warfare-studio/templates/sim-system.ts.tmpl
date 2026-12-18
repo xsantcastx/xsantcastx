@@ -1,0 +1,39 @@
+/**
+ * {{file}}.ts — {{title}} (design card: docs/warfare/design/{{id}}.md).
+ *
+ * Pure TypeScript, no DOM: the game server runs this, the offline client runs the same code, so a
+ * client can never decide the outcome. Every number is in the block below with its reason, every
+ * thing that happens is a ledger row ('{{kind}}'), and the random rolls come from w.rand (never
+ * Math.random), so a front replays the same from its seed.
+ *
+ * Wire it in: call `{{camel}}Tick(w)` from `step()` in world.ts, and keep its state on World.
+ */
+import { record } from './ledger';
+import type { World } from './world';
+
+// ── Numbers (Design owns these; each one says why) ─────────────────────────
+
+/** Seconds between two {{title}} checks. Placeholder: set it from the design card. */
+export const {{CONST}}_EVERY_S = 60;
+
+// ── State ──────────────────────────────────────────────────────────────────
+
+export interface {{Pascal}}State {
+  /** World time of the next check. */
+  nextAt: number;
+  /** How many times it has happened on this front. */
+  count: number;
+}
+
+export const create{{Pascal}} = (): {{Pascal}}State => ({ nextAt: {{CONST}}_EVERY_S, count: 0 });
+
+// ── Rules ──────────────────────────────────────────────────────────────────
+
+/** Advance {{title}}. Returns true on a step where it happened. */
+export function {{camel}}Tick(w: World, st: {{Pascal}}State): boolean {
+  if (w.time < st.nextAt) return false;
+  st.nextAt = w.time + {{CONST}}_EVERY_S;
+  st.count++;
+  record(w.ledger, { t: w.time, kind: '{{kind}}', actor: 'world', x: 0, y: 0, n: st.count });
+  return true;
+}

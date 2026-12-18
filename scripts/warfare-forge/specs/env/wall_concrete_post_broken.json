@@ -1,0 +1,16 @@
+{
+  "kind": "env",
+  "id": "wall_concrete_post_broken",
+  "from": "wall_concrete_post",
+  "ops": [
+    {
+      "params": {
+        "broken": 0.6
+      }
+    }
+  ],
+  "tags": [
+    "broken"
+  ],
+  "about": "Broken concrete pillar."
+}

@@ -1,0 +1,34 @@
+{
+  "kind": "env",
+  "id": "dumpster",
+  "piece": "dumpster",
+  "tags": [
+    "dumpster",
+    "bin",
+    "alley",
+    "cover"
+  ],
+  "materials": {
+    "metal": {
+      "kind": "metal_painted",
+      "color": "#2c3b2e",
+      "wear": 0.12,
+      "dirt": 0.8
+    },
+    "rubber": {
+      "kind": "rubber",
+      "color": "black"
+    }
+  },
+  "params": {},
+  "seed": 8,
+  "tris": 900,
+  "about": "Steel skip bin, lid propped open: alley cover.",
+  "category": "props/cover",
+  "texture": 512,
+  "solid": "crate",
+  "footprint": [
+    1,
+    1
+  ]
+}

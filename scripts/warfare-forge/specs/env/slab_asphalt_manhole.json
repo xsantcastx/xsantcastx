@@ -1,0 +1,16 @@
+{
+  "kind": "env",
+  "id": "slab_asphalt_manhole",
+  "from": "slab_asphalt",
+  "tags": [
+    "manhole"
+  ],
+  "ops": [
+    {
+      "params": {
+        "manhole": true
+      }
+    }
+  ],
+  "about": "Road slab with an iron manhole cover."
+}

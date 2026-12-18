@@ -1,0 +1,35 @@
+{
+  "kind": "env",
+  "id": "barrel_oil",
+  "piece": "barrel",
+  "tags": [
+    "barrel",
+    "drum",
+    "oil",
+    "cover"
+  ],
+  "materials": {
+    "metal": {
+      "kind": "metal_painted",
+      "color": "#3a4a3a",
+      "wear": 0.12,
+      "dirt": 0.8
+    },
+    "glow": {
+      "kind": "glow",
+      "color": "#ff4a0a",
+      "emit": 4
+    }
+  },
+  "params": {},
+  "seed": 3,
+  "tris": 900,
+  "about": "Dented oil drum.",
+  "category": "props/barrels",
+  "texture": 512,
+  "solid": "crate",
+  "footprint": [
+    1,
+    1
+  ]
+}

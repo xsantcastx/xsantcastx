@@ -16,7 +16,8 @@ import {
   nameGun, settleKillLoot, type Armory, type GunSummary,
 } from './guns';
 import { createLedger, record, type Ledger } from './ledger';
-import { buildAshfall, circleFree, rayToWall, rng, type WarMap } from './map';
+import { coverOf, placeProps } from './props';
+import { attachCover, buildAshfall, circleFree, rayToWall, rng, type WarMap } from './map';
 import { createParties, partyKill, sameParty, type Parties } from './party';
 import {
   BOT_AIM_ERROR, BOT_COUNT, BOT_RETREAT_HP, BOT_SIGHT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
@@ -153,7 +154,7 @@ const idleInput = (): SoldierInput => ({ mx: 0, my: 0, aim: 0, fire: false, relo
 export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): World {
   const w: World = {
     time: startTime,
-    map: buildAshfall(seed),
+    map: withCover(buildAshfall(seed)),
     soldiers: new Map(),
     zombies: [],
     events: [],
@@ -168,6 +169,12 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
   for (let i = 0; i < bots; i++) addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true);
   for (let i = 0; i < ZOMBIE_TARGET; i++) spawnZombie(w, true);
   return w;
+}
+
+/** Ashfall with its solid props (sandbags, cars, hedgehogs, lamps, tents) turned into collision and low cover. */
+function withCover(map: WarMap): WarMap {
+  attachCover(map, coverOf(placeProps(map)));
+  return map;
 }
 
 export function inHaven(x: number, y: number): boolean {

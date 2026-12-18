@@ -1,7 +1,7 @@
 """Render a preview PNG of any spec in the game's isometric light (Cycles, CPU).
 
     python scripts/warfare-forge/preview.py <spec.json> out.png [--clip aim] [--frame 1] [--gun ridgeback]
-        [--front] [--samples 20] [--size 560x760]
+        [--front] [--samples 20] [--size 560x760] [--base base_female]
 
 spec kinds: loadout (base + items), item (worn on the bare base), base, character (NPC/undead), gun.
 Soldiers (base, items, loadouts) hold --gun on the weapon bone when posed with a soldier clip;
@@ -21,6 +21,7 @@ def main(argv):
     ap.add_argument('spec'); ap.add_argument('out')
     ap.add_argument('--clip', default=None); ap.add_argument('--frame', type=int, default=1)
     ap.add_argument('--gun', default='ridgeback'); ap.add_argument('--front', action='store_true')
+    ap.add_argument('--base', default=None, help='wear it on this body (specs/players/<id>, e.g. base_female)')
     ap.add_argument('--samples', type=int, default=20); ap.add_argument('--size', default='560x760')
     a = ap.parse_args(argv)
     import bpy
@@ -33,7 +34,7 @@ def main(argv):
     rig = None
     soldier = False
     if kind in ('loadout', 'item', 'base'):
-        base = modular.load(spec.get('base', 'base'), 'players') if kind != 'base' else spec
+        base = modular.loadout_base(spec, a.base) if kind != 'base' else spec
         items = [modular.load(n, 'items') for n in spec.get('items', [])] if kind == 'loadout' else ([spec] if kind == 'item' else [])
         for s in items:
             bake.register(s)

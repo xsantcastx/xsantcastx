@@ -1,0 +1,33 @@
+{
+  "kind": "env",
+  "id": "barricade_planks",
+  "piece": "barricade",
+  "tags": [
+    "barricade",
+    "roadblock",
+    "wood",
+    "wire"
+  ],
+  "materials": {
+    "wood": {
+      "kind": "wood",
+      "color": "#3b2e20",
+      "wear": 0.6,
+      "dirt": 0.7
+    },
+    "steel": {
+      "kind": "rust"
+    }
+  },
+  "params": {},
+  "seed": 6,
+  "tris": 1500,
+  "about": "Planks nailed across posts, barbed wire on top.",
+  "category": "props/cover",
+  "texture": 512,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

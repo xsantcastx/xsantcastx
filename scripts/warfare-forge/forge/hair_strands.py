@@ -64,7 +64,7 @@ def material(colour, name='hair_strands_hero'):
 def _guide(ctx, a, rr, hang, rows=16, recede=0.12):
     """One guide path (points, outward normals) for lock position a in -1..1 (0 = centre parting line)."""
     az0 = a * 92
-    el0 = gear._hairline(az0) + rr.uniform(0, 2) + 12 * recede * max(0.0, 1 - abs(abs(az0) - 45) / 30)
+    el0 = gear._hairline(az0) + ctx.b.get('hairline', 0.0) + rr.uniform(0, 2) + 12 * recede * max(0.0, 1 - abs(abs(az0) - 45) / 30)
     az1 = 180 - a * (34 + 8 * rr.uniform(-1, 1))
     el1 = (-58 if not hang else -32) + 8 * abs(a) + rr.uniform(-4, 4)
     mid_az, mid_el = a * 95, 82 - 62 * abs(a) ** 1.3

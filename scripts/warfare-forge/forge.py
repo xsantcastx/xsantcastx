@@ -1,12 +1,16 @@
 """Warfare Forge front door: build any spec (character or gun) into a compressed GLB.
 
     python scripts/warfare-forge/forge.py specs/characters/soldier.json specs/guns/*.json [--attachments]
-        [--preview out.png] [--no-compress] [--lods]
+        [--preview out.png] [--no-compress] [--lods] [--bases=base,base_female]
+
+Items are built once per base body in forge/modular.BASES (items/<id>.glb for the default male base,
+items/<id>@<base>.glb for each other); --bases= limits a run, an item's own "bases" narrows it.
 
 --lods (or a spec's "lods" block) also writes <id>_lod1.glb and <id>_lod2.glb (forge/lod.py).
 A spec's "highpoly" block bakes a displaced high-poly copy onto the game mesh (forge/bake.py).
 
 Spec kinds: base (players/), item (items/: one equippable piece + its skins), loadout (presets),
+env (env/: city pieces, props, ground slabs; variants via "from" + "ops", see forge/library.py),
 character (all-in-one NPCs and the undead), gun (guns/).
 
 Runs on Blender-as-a-module (`pip install bpy`, Python 3.13). Writes to src/assets/warfare/models/
@@ -45,7 +49,9 @@ def main(argv):
     all_lods = '--lods' in argv
     specs = [a for a in argv if a.endswith('.json')]
     from forge import character, guns, util, modular, bake, lod
+    only = next((a.split('=', 1)[1].split(',') for a in argv if a.startswith('--bases=')), None)
     built = []
+    raw = set()
     lods = {}                              # built path -> (model type, spec "lods" block or None)
     base_spec = modular.load('base', 'players')
     for p in specs:
@@ -60,11 +66,23 @@ def main(argv):
                 lods[built[-1]] = ('character', spec.get('lods') if isinstance(spec.get('lods'), dict) else None)
             continue
         if kind == 'item':
-            paths = modular.build_item(spec, base_spec, OUT)
-            built += paths; print(f'{spec["id"]}: {len(paths)} GLB (with skins)')
-            if all_lods or spec.get('lods'):
-                for bp in paths:
-                    lods[bp] = ('item', spec.get('lods') if isinstance(spec.get('lods'), dict) else None)
+            for base in spec.get('bases', modular.BASES):
+                if only and base not in only:
+                    continue
+                paths = modular.build_item(spec, modular.load(base, 'players'), OUT, base)
+                built += paths; print(f'{spec["id"]}@{base}: {len(paths)} GLB (with skins)')
+                if all_lods or spec.get('lods'):
+                    for bp in paths:
+                        lods[bp] = ('item', spec.get('lods') if isinstance(spec.get('lods'), dict) else None)
+            continue
+        if kind == 'env':
+            from forge import env, library
+            full = library.resolve(spec)
+            path = os.path.join(OUT, 'env', spec['id'] + '.glb')
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            obj = env.build(full, path)
+            raw.add(path)   # env GLBs ship uncompressed: the site's CSP has no 'wasm-unsafe-eval' for MeshoptDecoder
+            built.append(path); print(f'{spec["id"]}: {util.tri_count(obj)} tris (env)')
             continue
         if kind == 'loadout':
             print(f'{spec["id"]}: loadout (preset, nothing to export; render it with preview.py)')
@@ -98,7 +116,7 @@ def main(argv):
                 built.append(lp)
                 print(f'  {os.path.basename(lp)}: {t} tris')
     for path in built:
-        if do_compress:
+        if do_compress and path not in raw:
             compress(path)
         print(f'  {os.path.relpath(path, ROOT)}  {os.path.getsize(path) // 1024} KB')
 

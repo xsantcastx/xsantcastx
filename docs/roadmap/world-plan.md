@@ -37,6 +37,14 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > armour orbs, ammo by the crosshair, no minimap: the map will be an item). Everything is logged as rows in
 > `sim/ledger.ts` (owner: "collect stats for everything"). Figures are built by swappable factories so the
 > in-house Blender/glTF models can replace them.
+>
+> **2026-12-18, Warfare city (owner: "start creating the city, the environment, everything", and keep every asset
+> in one place agents can search, copy, edit and save back):** the Forge has an environment kit
+> (`scripts/warfare-forge/forge/env.py`, `specs/env/`, 53 pieces: walls that auto-tile on the 2 m grid, ground
+> slabs, props, lights), one asset library for everything (`library/registry.json`, `assets.py`, variants as
+> `"from"` + `"ops"` specs) exposed to agents as the `warfare-assets` MCP server (`.mcp.json`), and a district
+> builder (`district.py`) that dresses the real `sim/map.ts` Ashfall and writes layouts the client can load.
+> Not wired into `/play/warfare` yet.
 
 ---
 

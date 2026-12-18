@@ -40,6 +40,31 @@ def load(path_or_id, folder):
     return json.load(open(p))
 
 
+# Base bodies every item is built for: the first is the default (items/<id>.glb), each other one
+# gets its own fitted copy (items/<id>@<base>.glb). Gear reads the body's joints and girth, so one
+# build per body is what makes every piece fit both. An item spec may narrow it with "bases".
+BASES = ['base', 'base_female']
+
+
+def item_name(item_id, variant=None, base=None):
+    """items/ file stem: <id>[_<skin>][@<base>] (no @ for the default base)."""
+    return item_id + (('_' + variant) if variant else '') + (('@' + base) if base and base != BASES[0] else '')
+
+
+def loadout_base(spec, base=None):
+    """The base-body spec a loadout wears, with its body and skin/hair overrides. `base` (default:
+    the loadout's own "base") switches the body; overrides for another body come from
+    spec["bodies"][base], the loadout's own "body" only applies to its own base."""
+    own = spec.get('base', BASES[0])
+    base = base or own
+    b = copy.deepcopy(load(base, 'players'))
+    body = spec.get('body', {}) if base == own else spec.get('bodies', {}).get(base, {})
+    b.setdefault('body', {}).update(body)
+    for k, d in spec.get('base_materials', {}).items():
+        b.setdefault('materials', {}).setdefault(k, {}).update(d)
+    return b
+
+
 def _mats(defs, prefix):
     M = {}
     for i, (k, d) in enumerate({**DEFAULT_MATS, **defs}.items()):
@@ -239,8 +264,8 @@ def build_base(spec, out_dir):
     return _export_one(os.path.join(out_dir, 'characters', spec.get('id', 'player') + '.glb'), B.rig, mesh, True)
 
 
-def build_item(spec, base_spec, out_dir):
-    """Exports the item and each of its variants (skins). A skin that only changes instance params
+def build_item(spec, base_spec, out_dir, base=None):
+    """Exports the item and each of its variants (skins), fitted to base_spec (named `base`). A skin that only changes instance params
     (colour, wear, dirt of existing slots) is an instance of the master material: same mesh, same
     normal/ORM maps, its colour map made from the first bake (bake.instance). Any other skin, or one
     with "rebake": true, is rebuilt and baked on its own."""
@@ -250,7 +275,7 @@ def build_item(spec, base_spec, out_dir):
     B = Base(base_spec)
     B.body.hide_render = True
     mesh = B.item(spec)
-    paths.append(_export_one(os.path.join(out_dir, 'items', spec['id'] + '.glb'), B.rig, mesh))
+    paths.append(_export_one(os.path.join(out_dir, 'items', item_name(spec['id'], None, base) + '.glb'), B.rig, mesh))
     rebuild = []
     for variant, v in spec.get('variants', {}).items():
         name = spec['id'] + '_' + variant
@@ -260,14 +285,13 @@ def build_item(spec, base_spec, out_dir):
             rebuild.append(variant)
             continue
         bake.apply_instance(mesh, spec['id'], name, over, defs)
-        paths.append(_export_one(os.path.join(out_dir, 'items', name + '.glb'), B.rig, mesh))
+        paths.append(_export_one(os.path.join(out_dir, 'items', item_name(spec['id'], variant, base) + '.glb'), B.rig, mesh))
     for variant in rebuild:
         util.reset()
         B = Base(base_spec)
         B.body.hide_render = True
         mesh = B.item(spec, variant)
-        name = spec['id'] + '_' + variant
-        paths.append(_export_one(os.path.join(out_dir, 'items', name + '.glb'), B.rig, mesh))
+        paths.append(_export_one(os.path.join(out_dir, 'items', item_name(spec['id'], variant, base) + '.glb'), B.rig, mesh))
     bake.INSTANCE_DATA.pop(spec['id'], None)
     return paths
 

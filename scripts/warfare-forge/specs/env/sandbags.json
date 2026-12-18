@@ -1,0 +1,30 @@
+{
+  "kind": "env",
+  "id": "sandbags",
+  "piece": "sandbags",
+  "tags": [
+    "sandbags",
+    "cover",
+    "military",
+    "wall"
+  ],
+  "materials": {
+    "bag": {
+      "kind": "fabric",
+      "color": "khaki",
+      "dirt": 0.8,
+      "wear": 0.3
+    }
+  },
+  "params": {},
+  "seed": 4,
+  "tris": 2500,
+  "about": "Three-high sandbag wall, one tile long.",
+  "category": "props/cover",
+  "texture": 512,
+  "solid": "crate",
+  "footprint": [
+    1,
+    1
+  ]
+}

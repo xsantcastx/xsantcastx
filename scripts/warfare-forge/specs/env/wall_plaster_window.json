@@ -1,0 +1,16 @@
+{
+  "kind": "env",
+  "id": "wall_plaster_window",
+  "from": "wall_plaster",
+  "tags": [
+    "window"
+  ],
+  "ops": [
+    {
+      "params": {
+        "window": true
+      }
+    }
+  ],
+  "about": "Plaster wall with a window."
+}

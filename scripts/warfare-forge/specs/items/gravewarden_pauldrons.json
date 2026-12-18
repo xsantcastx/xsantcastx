@@ -11,6 +11,11 @@
  "category": "armour",
  "texture": 512,
  "tris": 3000,
+ "game": {
+  "color": 384,
+  "normal": 256,
+  "rough": 128
+ },
  "note": "Gravewarden pauldrons: one tall blade-finned pauldron with a grimy skull on the right, a small layered one on the left. Part of the Gravewarden skin set; original design.",
  "materials": {
   "iron": {

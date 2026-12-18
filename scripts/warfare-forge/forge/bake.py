@@ -501,6 +501,20 @@ def apply_instance(obj, name, new_name, overrides, base_defs):
 
 
 # ------------------------------------------------------------------------------------ the bake
+def _drop_alpha_cards(obj):
+    """Alpha cards (MakeHuman CC0 eyebrows and eyelashes, mats prop forge_alpha) can't live in the one
+    opaque baked atlas: they'd export as solid slabs. The game keeps the skin's painted brows instead;
+    hero renders (no bake) keep the cards."""
+    import bmesh
+    idx = {i for i, sl in enumerate(obj.material_slots) if sl.material and sl.material.get('forge_alpha')}
+    if not idx:
+        return
+    bm = bmesh.new(); bm.from_mesh(obj.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in idx], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(obj.data); bm.free()
+
+
 def bake(obj, size=1024, out_dir=None, name=None, samples=4, game=None, highpoly=None):
     """Returns the new single (master instance) material. Textures are packed into the .blend and
     written by glTF export. game (or GAME[item id]): {"tris": decimate to this and bake high to low,
@@ -509,6 +523,7 @@ def bake(obj, size=1024, out_dir=None, name=None, samples=4, game=None, highpoly
     target), "cage" (metres)}; see HIGH_DEFAULTS. Set FORGE_BAKE_DEBUG=<dir> to write every map as PNG."""
     import numpy as np
     name = name or obj.name
+    _drop_alpha_cards(obj)
     s = bpy.context.scene
     s.render.engine = 'CYCLES'
     s.cycles.device = 'CPU'
