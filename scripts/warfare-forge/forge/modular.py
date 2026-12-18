@@ -174,6 +174,13 @@ class Base:
         if do_bake and budget and util.tri_count(mesh) > budget:
             mesh = util.decimate_to(mesh, budget)
         if do_bake:
+            if not variant and spec.get('variants'):   # skins: one probe colour pass makes them exact
+                def _probe(colors, mdefs=mdefs, iid=iid):
+                    d2 = copy.deepcopy(mdefs)
+                    for k, c in colors.items():
+                        d2.setdefault(k, {})['color'] = c
+                    return _mats(d2, iid + '~probe')
+                bake.PROBE[iid] = _probe
             bake.bake(mesh, size=spec.get('texture', 512), name=iid)
         self._parent(mesh)
         mesh['slot'] = spec.get('slot', 'misc')
@@ -258,14 +265,34 @@ def build_base(spec, out_dir):
 
 
 def build_item(spec, base_spec, out_dir, base=None):
-    """Exports the item and each of its variants (skins), fitted to base_spec (named `base`)."""
+    """Exports the item and each of its variants (skins), fitted to base_spec (named `base`). A skin that only changes instance params
+    (colour, wear, dirt of existing slots) is an instance of the master material: same mesh, same
+    normal/ORM maps, its colour map made from the first bake (bake.instance). Any other skin, or one
+    with "rebake": true, is rebuilt and baked on its own."""
     paths = []
-    for variant in [None] + list(spec.get('variants', {}).keys()):
+    defs = {**DEFAULT_MATS, **spec.get('materials', {})}
+    util.reset()
+    B = Base(base_spec)
+    B.body.hide_render = True
+    mesh = B.item(spec)
+    paths.append(_export_one(os.path.join(out_dir, 'items', item_name(spec['id'], None, base) + '.glb'), B.rig, mesh))
+    rebuild = []
+    for variant, v in spec.get('variants', {}).items():
+        name = spec['id'] + '_' + variant
+        over = v.get('materials', {})
+        if v.get('rebake') or set(v) - {'materials'} or not bake.instance_ok(defs, over) \
+                or spec['id'] not in bake.INSTANCE_DATA:
+            rebuild.append(variant)
+            continue
+        bake.apply_instance(mesh, spec['id'], name, over, defs)
+        paths.append(_export_one(os.path.join(out_dir, 'items', item_name(spec['id'], variant, base) + '.glb'), B.rig, mesh))
+    for variant in rebuild:
         util.reset()
         B = Base(base_spec)
         B.body.hide_render = True
         mesh = B.item(spec, variant)
         paths.append(_export_one(os.path.join(out_dir, 'items', item_name(spec['id'], variant, base) + '.glb'), B.rig, mesh))
+    bake.INSTANCE_DATA.pop(spec['id'], None)
     return paths
 
 

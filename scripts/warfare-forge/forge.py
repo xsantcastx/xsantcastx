@@ -1,10 +1,13 @@
 """Warfare Forge front door: build any spec (character or gun) into a compressed GLB.
 
     python scripts/warfare-forge/forge.py specs/characters/soldier.json specs/guns/*.json [--attachments]
-        [--preview out.png] [--no-compress] [--bases=base,base_female]
+        [--preview out.png] [--no-compress] [--lods] [--bases=base,base_female]
 
 Items are built once per base body in forge/modular.BASES (items/<id>.glb for the default male base,
 items/<id>@<base>.glb for each other); --bases= limits a run, an item's own "bases" narrows it.
+
+--lods (or a spec's "lods" block) also writes <id>_lod1.glb and <id>_lod2.glb (forge/lod.py).
+A spec's "highpoly" block bakes a displaced high-poly copy onto the game mesh (forge/bake.py).
 
 Spec kinds: base (players/), item (items/: one equippable piece + its skins), loadout (presets),
 env (env/: city pieces, props, ground slabs; variants via "from" + "ops", see forge/library.py),
@@ -43,19 +46,24 @@ def compress(path):
 def main(argv):
     do_compress = '--no-compress' not in argv
     attachments = '--attachments' in argv
+    all_lods = '--lods' in argv
     specs = [a for a in argv if a.endswith('.json')]
-    from forge import character, guns, util, modular, bake
+    from forge import character, guns, util, modular, bake, lod
     only = next((a.split('=', 1)[1].split(',') for a in argv if a.startswith('--bases=')), None)
     built = []
     raw = set()
+    lods = {}                              # built path -> (model type, spec "lods" block or None)
     base_spec = modular.load('base', 'players')
     for p in specs:
         spec = json.load(open(p))
-        if spec.get('game'):               # game budget: lighter mesh (full one baked into normals), map sizes
-            bake.GAME[spec['id']] = spec['game']
+        if isinstance(spec, dict):         # "game" budget and "highpoly" detail blocks (see forge/bake.py)
+            bake.register(spec)
+        n_before = len(built)
         kind = spec.get('kind') or ('gun' if 'receiver' in spec else 'character')
         if kind == 'base':
             built.append(modular.build_base(spec, OUT)); print(f'{spec["id"]}: base body')
+            if all_lods or spec.get('lods'):
+                lods[built[-1]] = ('character', spec.get('lods') if isinstance(spec.get('lods'), dict) else None)
             continue
         if kind == 'item':
             for base in spec.get('bases', modular.BASES):
@@ -63,6 +71,9 @@ def main(argv):
                     continue
                 paths = modular.build_item(spec, modular.load(base, 'players'), OUT, base)
                 built += paths; print(f'{spec["id"]}@{base}: {len(paths)} GLB (with skins)')
+                if all_lods or spec.get('lods'):
+                    for bp in paths:
+                        lods[bp] = ('item', spec.get('lods') if isinstance(spec.get('lods'), dict) else None)
             continue
         if kind == 'env':
             from forge import env, library
@@ -86,6 +97,10 @@ def main(argv):
             guns.export(obj, emp, path)
             print(f'{spec["id"]}: {util.tri_count(obj)} tris')
         built.append(path)
+        if all_lods or spec.get('lods'):
+            t = 'gun' if kind == 'gun' else 'character' if kind in ('character', 'base') else 'item'
+            for bp in built[n_before:]:
+                lods[bp] = (t, spec.get('lods') if isinstance(spec.get('lods'), dict) else None)
     if attachments:
         for name in guns.ATTACHMENTS:
             util.reset()
@@ -93,6 +108,13 @@ def main(argv):
             path = os.path.join(OUT, 'guns', 'attachments', name + '.glb')
             guns.export(obj, emp, path)
             built.append(path)
+            if all_lods:
+                lods[path] = ('gun', None)
+    for path in list(built):
+        if path in lods:
+            for lp, t in lod.make(path, *lods[path]):
+                built.append(lp)
+                print(f'  {os.path.basename(lp)}: {t} tris')
     for path in built:
         if do_compress and path not in raw:
             compress(path)
