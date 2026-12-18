@@ -266,16 +266,17 @@ def _wall(b, x0, x1, y, h_at, rg, thick=0.55, course=0.21, brick=0.44):
 
 import os
 RIM = float(os.environ.get('FORGE_RIM', 1.5))
-MOON = float(os.environ.get('FORGE_MOON', 0.6))
-FIRE = float(os.environ.get('FORGE_FIRE', 0.8))
-FILL = float(os.environ.get('FORGE_FILL', 0.6))
-LEGS = float(os.environ.get('FORGE_LEGS', 0.8))            # warm fire spill on the legs (figures only)
+MOON = float(os.environ.get('FORGE_MOON', 1.0))
+FIRE = float(os.environ.get('FORGE_FIRE', 0.55))
+FILL = float(os.environ.get('FORGE_FILL', 1.0))
+LEGS = float(os.environ.get('FORGE_LEGS', 0.25))            # warm fire spill on the legs (figures only)
 SKIN_LIGHT = float(os.environ.get('FORGE_SKIN_RIM', 0.06))  # share of the rims that bare skin takes
+HAIR_RIM = float(os.environ.get('FORGE_HAIR_RIM', 0.45))  # share of the rims that hair takes (D2's cold hair edge)
 SKIN_FILL = float(os.environ.get('FORGE_SKIN_FILL', 0.1))   # share of the fill that bare skin takes
 
 
 def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250), samples=64, fog=0.02,
-             fire=(0.35, -2.4, 0.0), seed=3, subjects=None, skin=None):
+             fire=(0.35, -2.4, 0.0), seed=3, subjects=None, skin=None, hair=None):
     """subjects: the figure's gear meshes; skin: its bare-skin meshes (face, hair, eyes). The cold rims
     and the fill are tuned for dark iron and cloth; pale skin takes a fraction of them (SKIN_LIGHT), so
     the face is modelled by the fire key instead of washed flat white."""
@@ -443,11 +444,13 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
         return o
     light('fire', 'POINT', 300 * FIRE, (1.0, 0.58, 0.3), (fx, fy, 0.45), size=0.25)
     light('fire_low', 'POINT', 120 * FIRE, (1.0, 0.35, 0.08), (fx, fy, 0.15), size=0.2)
-    # the fire's spill up the legs: a low warm panel at the fire aimed at the knees (the D2R campfire
-    # look: greaves and boots glow orange, the light falls off up the body). Figures only.
-    legs_at = Vector((fx, fy, 0.25)) + (Vector((focus[0], focus[1], 0.25)) - Vector((fx, fy, 0.25))).normalized() * 0.35
-    fire_legs = light('fire_legs', 'AREA', 260 * FIRE * LEGS, (1.0, 0.45, 0.14), legs_at, size=0.6,
-                      rot=(Vector((focus[0], focus[1], 0.55)) - legs_at).to_track_quat('-Z', 'Y').to_euler())
+    # the fire's spill on the feet: a low warm panel at the fire aimed at the shins, so boots and greaves
+    # catch the fire (the D2R campfire look) while the steel above stays cold grey. It was 4x stronger,
+    # deep orange and aimed at the knees: on metallic iron that tinted the whole figure bronze.
+    legs_at = Vector((fx, fy, 0.12)) + (Vector((focus[0], focus[1], 0.12)) - Vector((fx, fy, 0.12))).normalized() * 0.35
+    fire_legs = light('fire_legs', 'AREA', 260 * FIRE * LEGS, (1.0, 0.6, 0.36), legs_at, size=0.4,
+                      rot=(Vector((focus[0], focus[1], 0.3)) - legs_at).to_track_quat('-Z', 'Y').to_euler())
+    fire_legs.data.spread = math.radians(70)
     # Night-key-art lighting: a warm fire key low on one side, a cold moon from high behind on the
     # other (it rakes the far side of the figure and leaves the wall faces toward the camera dark, so
     # the silhouette sits on black), a weak cool fill from the camera's other side so the shadow side
@@ -476,14 +479,14 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
             r_.light_linking.receiver_collection = coll
         if skin:                 # per-material balance: skin gets weak twins of the rims, the fill skips it
             skc = bpy.data.collections.new('skin')
-            for o in skin:
+            for o in list(skin) + list(hair or []):     # hair is pale too: same weak rims and fill
                 skc.objects.link(o)
             for r_ in (rim, rim2):
                 t = r_.copy(); t.data = r_.data.copy(); t.name = r_.name + '_skin'
                 t.data.energy *= SKIN_LIGHT; link(t)
                 t.light_linking.receiver_collection = skc
             fcoll = bpy.data.collections.new('fill_rx')       # fill: everything except the skin
-            for o in skin:
+            for o in list(skin) + list(hair or []):
                 fcoll.objects.link(o)
             fill.light_linking.receiver_collection = fcoll
             for co_ in fcoll.collection_objects:
@@ -491,6 +494,14 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
             fs = fill.copy(); fs.data = fill.data.copy(); fs.name = 'fill_skin'
             fs.data.energy *= SKIN_FILL; link(fs)
             fs.light_linking.receiver_collection = skc
+        if hair:                 # hair: its own stronger cold rim twins, the silver edge on D2's necro
+            hc = bpy.data.collections.new('hair')
+            for o in hair:
+                hc.objects.link(o)
+            for r_ in (rim, rim2):
+                t = r_.copy(); t.data = r_.data.copy(); t.name = r_.name + '_hair'
+                t.data.energy *= HAIR_RIM; link(t)
+                t.light_linking.receiver_collection = hc
         if not subjects:         # everything is skin-lit (a bare base body): an empty receiver collection
             for r_ in (rim, rim2, fire_legs):   # would light the whole scene, so the full rims go dark
                 r_.data.energy = 0.0

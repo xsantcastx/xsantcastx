@@ -1,0 +1,34 @@
+{
+  "kind": "env",
+  "id": "debris_scatter",
+  "piece": "debris",
+  "tags": [
+    "debris",
+    "rubble",
+    "ground",
+    "scatter"
+  ],
+  "materials": {
+    "rubble": {
+      "kind": "brick",
+      "color": "brick_brown"
+    },
+    "wood": {
+      "kind": "burnt"
+    },
+    "steel": {
+      "kind": "rust"
+    }
+  },
+  "params": {},
+  "seed": 3,
+  "tris": 1800,
+  "about": "Broken brick, planks and rebar spread flat: walk-over dressing.",
+  "category": "props/debris",
+  "texture": 512,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

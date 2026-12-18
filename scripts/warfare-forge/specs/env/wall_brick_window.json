@@ -1,0 +1,16 @@
+{
+  "kind": "env",
+  "id": "wall_brick_window",
+  "from": "wall_brick",
+  "tags": [
+    "window"
+  ],
+  "ops": [
+    {
+      "params": {
+        "window": true
+      }
+    }
+  ],
+  "about": "Brick wall with a window hole, sill, lintel and a hanging shutter."
+}

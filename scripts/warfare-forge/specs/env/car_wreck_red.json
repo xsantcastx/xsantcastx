@@ -1,0 +1,24 @@
+{
+  "kind": "env",
+  "id": "car_wreck_red",
+  "from": "car_wreck",
+  "tags": [
+    "red"
+  ],
+  "ops": [
+    {
+      "materials": {
+        "paint_car": {
+          "kind": "metal_painted",
+          "color": "#5a2324",
+          "wear": 0.12,
+          "dirt": 0.8
+        }
+      }
+    },
+    {
+      "seed": 6
+    }
+  ],
+  "about": "Burnt-out car, faded red."
+}

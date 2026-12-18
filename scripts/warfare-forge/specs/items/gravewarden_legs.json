@@ -11,6 +11,11 @@
  "category": "armour",
  "texture": 768,
  "tris": 3500,
+ "game": {
+  "color": 512,
+  "normal": 384,
+  "rough": 192
+ },
  "note": "Gravewarden legs: mail leggings, faulds, tassets and a scale-mail coat skirt edged in iron with an oxblood lining. Part of the Gravewarden skin set; original design.",
  "materials": {
   "iron": {

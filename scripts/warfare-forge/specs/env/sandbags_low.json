@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "sandbags_low",
+  "from": "sandbags",
+  "tags": [
+    "low"
+  ],
+  "ops": [
+    {
+      "params": {
+        "rows": 2
+      }
+    }
+  ],
+  "solid": null,
+  "about": "Two-high sandbags (shin cover, does not block)."
+}

@@ -14,8 +14,8 @@
 import type { FrontRoomConnection } from './colyseus-sdk';
 import { drainLedger } from '../sim/ledger';
 import {
-  FRONT_ROOM, PROTOCOL_VERSION, SIM_HZ,
-  type ChatLineMsg, type InputMsg, type InviteMsg, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
+  applyMeDelta, FRONT_ROOM, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
+  type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
   type WelcomeMsg, type ZombieView,
 } from '../sim/protocol';
 import { addSoldier, moveSoldier, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
@@ -33,7 +33,7 @@ export function frontServerUrl(): string | null {
 }
 
 /** How far behind the newest snapshot others are drawn (two snapshot gaps, rides out one lost packet). */
-const INTERP_DELAY_S = 0.1;
+const INTERP_DELAY_S = 2 / SNAPSHOT_HZ;
 const STEP = 1 / SIM_HZ;
 /** Snapshots kept for interpolation. */
 const SNAP_KEEP = 30;
@@ -49,6 +49,8 @@ export class FrontNet {
   private seq = 0;
   private pending: InputMsg[] = [];
   private inbox: SnapshotMsg[] = [];
+  /** Your soldier as the server last described it, rebuilt from the snapshot deltas. */
+  private meView: MeView | null = null;
   private frames: Frame[] = [];
   private roster: RosterMsg = {};
   /** Server time = local performance.now()/1000 + offset (smoothed). */
@@ -72,6 +74,7 @@ export class FrontNet {
       room.onMessage<WelcomeMsg>('welcome', m => {
         if (m.v !== PROTOCOL_VERSION) console.warn(`[warfare] server protocol ${m.v}, client ${PROTOCOL_VERSION}`);
         this.serverId = m.id;
+        this.meView = null;
         this.offset = m.time - performance.now() / 1000;
         this.status = 'online';
       });
@@ -132,9 +135,11 @@ export class FrontNet {
     const est = m.t - performance.now() / 1000;
     this.offset = this.offset === null ? est : this.offset + (est - this.offset) * 0.1;
 
+    // Your soldier arrives as a delta: fold it into the last full view (sim/protocol.ts applyMeDelta).
+    this.meView = applyMeDelta(this.meView, m.me);
     const me = world.soldiers.get(this.meId);
-    if (me) {
-      const v = m.me;
+    const v = this.meView;
+    if (me && v) {
       me.x = v.x; me.y = v.y; me.hp = v.hp; me.alive = v.alive; me.respawnAt = v.respawnAt;
       me.guns[0].id = v.guns[0][0]; me.guns[0].ammo = v.guns[0][1];
       me.guns[1].id = v.guns[1][0]; me.guns[1].ammo = v.guns[1][1];

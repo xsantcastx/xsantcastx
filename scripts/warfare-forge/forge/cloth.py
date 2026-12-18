@@ -15,7 +15,11 @@ def g_hood(ctx, p):
     and whose brow sags over the face (the face sits in shadow), creases running back from the
     rim, a soft point falling down the back; a mantle under it on the shoulders. p: mantle (true;
     false drops it for a slim, vertical read), skirt (0.5: how far the hood's hem spreads onto the
-    shoulders), scale (hood size), depth, droop, open."""
+    shoulders), scale (hood size), depth, droop, open; peak (0..1: the back draws up into a point at
+    the back-top instead of a soft fall), hem (lowest elevation, degrees, -58; lower = a longer cowl
+    skirt), rag (0..1 torn hem), creases (crease depth scale), sim (drop the skirt as real cloth onto the
+    shoulders, the head part pinned), frames, bending, push (collider offset: rest the skirt
+    over armour and a standing collar), skirt_y (spread the skirt front and back too), seed."""
     hc, hs = ctx.head_c, ctx.hs
     m = ctx.mat(p.get('mat', 'cloak'))
     out = []
@@ -24,8 +28,10 @@ def g_hood(ctx, p):
     c = hc + Vector((0, 0.015, 0.0))
     deep, droop = p.get('depth', 0.06) * hs, p.get('droop', 0.035) * hs
     ow, tc, oh = math.radians(p.get('open', 40)), -0.25, 0.62   # opening: half width, centre and half height (t units)
-    nu, nv = 56, 22
-    ph0, ph1 = math.radians(-58), math.radians(88)
+    nu, nv = 56, 22 + int(max(0, -58 - p.get('hem', -58)) / 6)
+    ph0, ph1 = math.radians(p.get('hem', -58)), math.radians(88)
+    peak, cr = p.get('peak', 0.0), p.get('creases', 1.0)
+    rg = random.Random(p.get('seed', 5))
     bm = bmesh.new()
     rows, keep = [], []
     for i in range(nv + 1):
@@ -42,19 +48,31 @@ def g_hood(ctx, p):
             co = c + d
             co.y -= deep * e * (0.3 + 0.7 * up)
             co.z -= droop * e * up * up
-            co += d.normalized() * (0.007 * hs * math.sin(df * 7 + 2.2 * t) * (1 - 0.7 * e))   # creases
+            co += d.normalized() * (0.007 * cr * hs * math.sin(df * 7 + 2.2 * t) * (1 - 0.7 * e))   # creases
             b = max(0.0, (df - 1.9) / 1.24)
-            co.y += 0.07 * hs * b * max(0.0, t) ** 2                                   # the back point
-            co.z -= 0.03 * hs * b * max(0.0, t) ** 4
+            co.y += (0.07 + 0.06 * peak) * hs * b * max(0.0, t) ** 2                    # the back point
+            co.z -= 0.03 * (1 - peak) * hs * b * max(0.0, t) ** 4
+            if peak:                                                                   # drawn up and pinched to a peak
+                bb = max(0.0, (df - 1.2) / 1.94)
+                co.z += 0.035 * peak * hs * bb ** 2 * max(0.0, t) ** 3
+                co.y += 0.05 * peak * hs * bb ** 2 * max(0.0, t) ** 2
+                co.x = c.x + (co.x - c.x) * (1 - 0.45 * peak * bb * max(0.0, t) ** 2)
             if t < -0.4:                                                               # skirt onto the shoulders
                 co.x *= 1 + p.get('skirt', 0.5) * (-0.4 - t)
+                if p.get('skirt_y'):                                                       # spread front and back too
+                    co.y = c.y + (co.y - c.y) * (1 + p['skirt_y'] * (-0.4 - t))
                 co.y += 0.06 * (-0.4 - t) * (1 if df > 1.2 else 0.3)
             row.append((bm.verts.new(co), q))
         rows.append(row)
+    rag = p.get('rag', 0.0)
+    cut, cc = [], 0.0
+    for j in range(nu):                    # ragged hem: each column ends at its own row, a few long tongues
+        cc = 0.5 * cc + 0.5 * rg.random() * 3 * rag
+        cut.append(int(cc) + (rg.randint(2, 3) if rg.random() < 0.12 * rag else 0))
     for i in range(nv):
         for j in range(nu):
             ring = [rows[i][j], rows[i][(j + 1) % nu], rows[i + 1][(j + 1) % nu], rows[i + 1][j]]
-            if sum(q for _, q in ring) / 4 < 1.0:
+            if sum(q for _, q in ring) / 4 < 1.0 or i < cut[j]:
                 continue
             bm.faces.new([v for v, _ in ring])
     crown = [bm.edges.get((rows[nv][j][0], rows[nv][(j + 1) % nu][0])) for j in range(nu)]
@@ -74,6 +92,17 @@ def g_hood(ctx, p):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new('hood'); bm.to_mesh(me); bm.free()
     o = link(bpy.data.objects.new('hood', me)); me.materials.append(m)
+    if p.get('sim') and getattr(ctx, 'ref', None) is not None:
+        # the head part holds its cut; everything below the jaw falls as cloth onto the shoulders
+        pin = o.vertex_groups.new(name='pin')
+        zp = c.z - 0.35 * R[2]
+        for vx in me.vertices:
+            w = max(0.0, min(1.0, (vx.co.z - zp) / (0.25 * R[2]) + 1))
+            if w > 0:
+                pin.add([vx.index], w, 'REPLACE')
+        o = _drape(o, ctx, frames=p.get('frames', 60), bending=p.get('bending', 40.0), mass=0.9, push=p.get('push', 0.03))
+        bm2 = bmesh.new(); bm2.from_mesh(o.data)
+        bmesh.ops.recalc_face_normals(bm2, faces=bm2.faces); bm2.to_mesh(o.data); bm2.free()
     o = apply_mod(o, 'SOLIDIFY', thickness=0.01, offset=0)
     out.append((sculpt(o, 0.06, 0.004), 'head'))
     if not p.get('mantle', True):
@@ -117,10 +146,10 @@ def _collider(ctx, push=0.03):
     return o
 
 
-def _drape(o, ctx, frames=80, bending=70.0, mass=0.8):
+def _drape(o, ctx, frames=80, bending=70.0, mass=0.8, push=0.03):
     """Drop the cloth under gravity for `frames` (its 'pin' vertex group held), colliding with the
     body; keep the last frame as plain mesh. A real cloth bake, headless."""
-    col = _collider(ctx)
+    col = _collider(ctx, push)
     if col is None:
         return o
     sc = bpy.context.scene

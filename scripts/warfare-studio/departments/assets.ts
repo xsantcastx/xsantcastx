@@ -1,0 +1,79 @@
+/**
+ * Assets: the Warfare Forge (scripts/warfare-forge/, owned by its own thread) is the model for every
+ * department: spec in, one command, checked output. The studio only fronts it: lists what exists,
+ * builds through it, and checks that every shipped model has a spec (nothing bought or hand-placed).
+ */
+import { spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { listFiles, pass, read, rel, ROOT, warn, fail, worst, type Department, type GateResult } from '../lib/kit';
+
+const FORGE = path.join(ROOT, 'scripts', 'warfare-forge');
+const SPECS = path.join(FORGE, 'specs');
+const MODELS = path.join(ROOT, 'src', 'assets', 'warfare', 'models');
+const forgeHere = () => fs.existsSync(path.join(FORGE, 'forge.py'));
+
+export function checkAssets(): GateResult {
+  if (!forgeHere()) return warn('the Forge is not on this branch yet (scripts/warfare-forge/): asset checks start when it lands');
+  const out: GateResult[] = [];
+  // The Forge's own conventions (its README): a spec's "id" names its GLB (specs/players/base.json builds
+  // characters/player.glb), and an item builds one file per skin, <id>_<skin>.glb. Ids are unique per kind.
+  const ids = new Map<string, string>();
+  const itemIds: string[] = [];
+  for (const f of listFiles(SPECS, n => n.endsWith('.json'))) {
+    const kind = path.basename(path.dirname(f));
+    let spec: { id?: unknown };
+    try { spec = JSON.parse(read(f)); } catch (e) { out.push(fail(`${rel(f)}: not valid JSON (${(e as Error).message})`)); continue; }
+    if (typeof spec.id !== 'string' || !/^[a-z0-9_]+$/.test(spec.id)) { out.push(fail(`${rel(f)}: needs an "id" of lowercase letters, digits and _`)); continue; }
+    const key = `${kind}/${spec.id}`;
+    if (ids.has(key)) out.push(fail(`${rel(f)}: id "${spec.id}" already used by ${ids.get(key)}`));
+    ids.set(key, rel(f));
+    if (kind === 'items') itemIds.push(spec.id);
+  }
+  const built = new Set([...ids.keys()].map(k => k.split('/')[1]));
+  // Attachments are built from code (forge/guns.py ATTACHMENTS), not from spec files.
+  const orphans = listFiles(MODELS, n => n.endsWith('.glb'))
+    .filter(f => !f.includes(`${path.sep}attachments${path.sep}`))
+    .filter(f => {
+      const name = path.basename(f, '.glb');
+      return !built.has(name) && !itemIds.some(id => name.startsWith(id + '_'));
+    });
+  if (orphans.length) out.push(fail(`models with no Forge spec (every model must be rebuildable): ${orphans.map(rel).join(', ')}`));
+  out.push(pass(`${ids.size} Forge specs; every shipped model (${listFiles(MODELS, n => n.endsWith('.glb')).length}) traces to a spec or the attachment list`));
+  return worst(out);
+}
+
+export const assets: Department = {
+  id: 'assets',
+  title: 'Assets (the Forge)',
+  playbook: 'scripts/warfare-studio/departments/assets.md',
+  commands: {
+    list: {
+      help: 'Every Forge spec and whether its model is built.',
+      run() {
+        if (!forgeHere()) { console.log('The Forge is not on this branch yet (scripts/warfare-forge/).'); return; }
+        const glbs = listFiles(MODELS, n => n.endsWith('.glb'));
+        for (const f of listFiles(SPECS, n => n.endsWith('.json'))) {
+          const kind = path.basename(path.dirname(f));
+          const id = String(JSON.parse(read(f)).id ?? path.basename(f, '.json'));
+          const mine = glbs.filter(g => { const n = path.basename(g, '.glb'); return n === id || (kind === 'items' && n.startsWith(id + '_')); });
+          const kb = mine.reduce((t, g) => t + fs.statSync(g).size, 0) / 1024;
+          const note = kind === 'loadouts' ? 'preset (no model of its own)' : mine.length ? `built: ${mine.length} file${mine.length > 1 ? 's' : ''}, ${Math.round(kb)} KB` : 'not built';
+          console.log(`${kind.padEnd(11)} ${id.padEnd(18)} ${note}`);
+        }
+      },
+    },
+    build: {
+      help: 'Build specs through the Forge (needs its Python venv with bpy; see the Forge README).',
+      usage: '<specs/characters/soldier.json ...> [--attachments]',
+      run(a) {
+        if (!forgeHere()) throw new Error('The Forge is not on this branch yet (scripts/warfare-forge/).');
+        const py = process.env['FORGE_PYTHON'] ?? (fs.existsSync(path.join(FORGE, '.venv', 'bin', 'python')) ? path.join(FORGE, '.venv', 'bin', 'python') : 'python3');
+        const args = [path.join(FORGE, 'forge.py'), ...a._.map(s => path.resolve(FORGE, s)), ...(a['attachments'] ? ['--attachments'] : [])];
+        const r = spawnSync(py, args, { cwd: ROOT, stdio: 'inherit' });
+        if (r.status !== 0) process.exitCode = r.status ?? 1;
+      },
+    },
+  },
+  gates: [{ id: 'forge', what: 'Every Forge spec is valid and every shipped model can be rebuilt from a spec', run: checkAssets }],
+};

@@ -1,0 +1,19 @@
+{
+  "name": "warfare-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "XsantcastX Warfare studio toolkit: one front door for every department (design, gameplay, netcode, economy, security, QA, live ops, assets).",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "~5.9.3",
+    "msgpackr": "^2.1.4"
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "studio": "tsc -p . && node dist/scripts/warfare-studio/studio.js",
+    "check": "tsc -p . && node dist/scripts/warfare-studio/studio.js check"
+  }
+}

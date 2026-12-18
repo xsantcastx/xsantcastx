@@ -68,5 +68,20 @@ L += ['', '### Body knobs (`body` block)', '', ', '.join(f'`{k}`={v}' for k, v i
       '### Palette', '', ', '.join(f'`{k}` {v}' for k, v in mats.PALETTE.items()), '',
       '### Clip sets', '', ', '.join(f'`{k}`' for k in character.CLIPS) +
       '. Soldier clips: idle, walk, run, aim, fire, reload, hit, die. Undead: idle, walk, run, attack, hit, die.', '']
+# Environment kit (city pieces, ground, props): the library registry is the full index (assets.py / MCP).
+from forge import library, env_mats  # noqa: E402
+L += ['## Environment kit (Ashfall city)', '',
+      'Search, derive and build these with `python3 assets.py ...` or the `warfare-assets` MCP server. '
+      'Variants are `"from"` + `"ops"` specs (forge/library.py). Districts: `district.py`.', '',
+      '| | id | category | from | parts | about | file |', '|---|---|---|---|---|---|---|']
+for e in library.index():
+    if e['kind'] != 'env':
+        continue
+    L.append(f"| {thumb(e['id'])} | {e['id']} | {e['category']} | {e.get('from') or '-'} | {', '.join(e.get('parts') or [])} | "
+             f"{e.get('about', '')} | env/{e['id']}.glb, {kb('env/' + e['id'] + '.glb')} |")
+L += ['', '### Env piece types (`"piece"` in an env spec)', '']
+for k, v in library.pieces().items():
+    L.append(f'- `{k}`: ' + v.replace('\n', ' '))
+L += ['', '### Env material kinds', '', ', '.join(env_mats.ENV_KINDS) + ', plus every kind above. Extra option: `soot`.', '']
 open(os.path.join(HERE, 'CATALOGUE.md'), 'w').write('\n'.join(L))
 print('CATALOGUE.md:', len(L), 'lines')

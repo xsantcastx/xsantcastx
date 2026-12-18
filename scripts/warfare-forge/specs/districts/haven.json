@@ -1,0 +1,100 @@
+{
+  "kind": "district",
+  "id": "haven",
+  "about": "Haven, the safe centre square: worn flagstones ringed by braziers, the ruins around it patched with sandbags.",
+  "tags": [
+    "district",
+    "haven",
+    "safe zone",
+    "plaza"
+  ],
+  "region": [
+    36,
+    36,
+    28,
+    28
+  ],
+  "seed": 5,
+  "walls": {
+    "straight": {
+      "wall_brick": 3,
+      "wall_brick_window": 4,
+      "wall_plaster": 2,
+      "wall_plaster_window": 3
+    },
+    "broken": {
+      "wall_brick_broken": 3,
+      "wall_brick_window_broken": 2,
+      "wall_plaster_broken": 2,
+      "wall_brick_stump": 1
+    },
+    "broken_rate": 0.22,
+    "post": {
+      "wall_brick_post": 5,
+      "wall_brick_post_broken": 1
+    },
+    "arm": "wall_brick_arm",
+    "arm_broken": "wall_brick_arm_broken"
+  },
+  "ground": {
+    "road": {
+      "slab_asphalt": 14,
+      "slab_asphalt_lane": 2,
+      "slab_asphalt_manhole": 1
+    },
+    "kerb": "slab_pavement",
+    "lot": {
+      "slab_pavement": 2,
+      "slab_dirt": 1
+    },
+    "floor": "slab_floor",
+    "plaza": "slab_plaza"
+  },
+  "crates": {
+    "crate_wood": 2,
+    "crate_wood_plain": 2,
+    "ammo_box": 1
+  },
+  "rubble": {
+    "rubble_heap": 1
+  },
+  "dressing": {
+    "lamp_every": 8,
+    "lamps": {
+      "lamp_street": 1
+    },
+    "wreck_rate": 0.01,
+    "wrecks": {
+      "car_wreck_burnt": 1
+    },
+    "road_junk_rate": 0.02,
+    "road_junk": {
+      "sandbags": 2,
+      "jersey_barrier": 2
+    },
+    "wall_junk_rate": 0.2,
+    "wall_junk": {
+      "sandbags_curved": 2,
+      "crate_wood_small": 2,
+      "barrel_fire": 1,
+      "ammo_box_open": 1
+    },
+    "lot_debris_rate": 0.05,
+    "lot_debris": {
+      "debris_scatter": 1
+    },
+    "floor_debris_rate": 0.06,
+    "floor_debris": {
+      "debris_scatter": 1
+    },
+    "braziers": 2
+  },
+  "mood": {
+    "moon": 3.0,
+    "moon_color": "#6f8fd8",
+    "sky": "#0b1020",
+    "sky_strength": 1.2,
+    "lamp_watts": 2600,
+    "exposure": 0.5
+  }
+}

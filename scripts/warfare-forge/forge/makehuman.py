@@ -83,9 +83,9 @@ def targets(b):
         t += _pm(sd + '-hand-fingers-length-%', b.get('finger_len', 1.0) - 1.0 + 0.8 * b.get('claws', 0.0), 2.0)
     t = [('hands/' + p if p.startswith(('l-hand', 'r-hand')) else p, w) for p, w in t]
     # the dead: what rot takes from a MakeHuman face (sockets, cheeks, nose, lips, a slack jaw)
-    rot, g = b.get('rot', 0.0), b.get('gaunt', 0.0)
+    rot = b.get('rot', 0.0)
     for sd in 'lr':
-        t += _pm('cheek/%s-cheek-volume-%%' % sd, -(0.6 * rot + 0.5 * g))
+        t += _pm('cheek/%s-cheek-volume-%%' % sd, -0.6 * rot)   # gaunt and brow faces: face.mh_targets
         t += _pm('cheek/%s-cheek-bones-%%' % sd, 0.7 * rot)
     if rot:
         t += [('eyes/%s-eye-push1-in' % sd, min(1.0, rot)) for sd in 'lr']
@@ -98,8 +98,6 @@ def targets(b):
     t += _pm('chin/chin-prognathism-%', b.get('underbite', 0.0))
     t += _pm('head/head-scale-vert-%', 0.6 * b.get('skull_long', 0.0))
     t += _pm('head/head-back-scale-depth-%', b.get('skull_long', 0.0))
-    if b.get('brow'):
-        t += [('eyebrows/eyebrows-trans-forward', min(1.0, b['brow'])), ('forehead/forehead-nubian-incr', min(1.0, 0.6 * b['brow']))]
     if b.get('plan') == 'brute':
         t += [('torso/torso-vshape-incr', 1.0), ('torso/torso-muscle-dorsi-incr', 1.0), ('torso/torso-muscle-pectoral-incr', 1.0)]
         for sd in 'lr':
@@ -134,6 +132,14 @@ def _load_targets(TS, obj, tl):
         TS.load_target(obj, f, weight=w)
 
 
+def _data_target(rel):
+    """A target by its path under MPFB's data/targets (expression units: 'expression/units/caucasian/...')."""
+    import os
+    mod = importlib.import_module(EXT)
+    p = os.path.join(os.path.dirname(mod.__file__), 'data', 'targets', rel + '.target.gz')
+    return p if os.path.exists(p) else None
+
+
 def _centroids(obj):
     """Joint helper cubes -> their centres (MakeHuman marks every joint with a little cube)."""
     gi = {g.index: g.name for g in obj.vertex_groups}
@@ -159,6 +165,11 @@ def build(b, name='body', proxy=None, subdiv=1):
     HS, TS = _services()
     obj = HS.create_human(mask_helpers=False, feet_on_ground=True, macro_detail_dict=macros(b))
     obj.name = name
+    from . import face                 # the face knobs as MakeHuman's CC0 face targets (face.mh_targets)
+    for tname, w in face.mh_targets(b).items():
+        path = TS.target_full_path(tname) if '/' not in tname else _data_target(tname)
+        if path and w > 0.005:
+            TS.load_target(obj, path, weight=min(1.0, w), name=tname)
     for m in list(obj.modifiers):
         obj.modifiers.remove(m)
     _load_targets(TS, obj, targets(b))
@@ -169,7 +180,9 @@ def build(b, name='body', proxy=None, subdiv=1):
                 obj.shape_key_remove(kb)
         obj.shape_key_remove(obj.data.shape_keys.key_blocks['mix'])
     P = _forge_rest_pose(HS, obj, b)
-    C = _centroids(obj)               # measured after the pose (the helpers are skinned too)      # straight arms 40 degrees down, legs under the hips, like joints()
+    C = _centroids(obj)               # measured after the pose (the helpers are skinned too)
+    from . import mhproxy              # CC0 eyebrows and eyelashes, fitted on the full base mesh (they use its helpers)
+    b['mh_proxies'] = mhproxy.dress_face(obj, b)
     if proxy:
         # a CC0 low-poly proxy (makehuman/proxymeshes, from MakeHuman's system assets) fitted over the
         # posed base mesh: clean game topology instead of a decimated 19k-vertex mesh
@@ -202,6 +215,9 @@ def build(b, name='body', proxy=None, subdiv=1):
         v.co = (v.co - up) * k
     C = {n: (c - up) * k for n, c in C.items()}
     P = {n: (c - up) * k for n, c in P.items()}
+    for n in b['mh_proxies']:
+        for v in bpy.data.objects[n].data.vertices:
+            v.co = (v.co - up) * k
     h = b['height'] / 1.8
     J = {'root': Vector((0, 0, 0))}
     th = C['joint-l-upper-leg']

@@ -1,9 +1,13 @@
 # Warfare Forge: our own 3D model maker
 
 Every 3D model in XsantcastX Warfare is made here, from code: soldiers, the undead, guns,
-attachments, clothes and armour. Nothing is bought or downloaded (owner's decision, 2026-12-18).
+attachments, clothes and armour. Nothing is bought; free CC0 assets and open-source tools are used where they save time (owner, 2026-12-18; licence rules in PIPELINE.md).
 A short JSON spec goes in; a game-ready GLB comes out (skinned, animated where it moves, one baked
 texture set, meshopt-compressed).
+
+**Read [PIPELINE.md](PIPELINE.md) first:** how pro studios build characters, items and props, what the
+Forge already does, what it is missing, and the free CC0 tools and libraries we use instead of
+rebuilding them (MPFB2 bodies, clothes fitting, Poly Haven / ambientCG materials, trim sheets).
 
 ## Setup (once per machine)
 
@@ -26,6 +30,16 @@ git clone --depth 1 https://github.com/makehumancommunity/mpfb2.git /tmp/mpfb2
 $PY -I -c "import bpy; bpy.ops.extensions.package_install_files(filepath='/tmp/mpfb.zip', repo='user_default', enable_on_install=True); bpy.ops.wm.save_userpref()"
 ```
 
+MakeHuman's CC0 system assets (eyebrows, eyelashes, hair, skins; `forge/mhproxy.py`, the skin shader):
+
+```bash
+mkdir -p /tmp/mhassets && curl -sLo /tmp/mhassets/sys.zip https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
+unzip -q /tmp/mhassets/sys.zip -d /tmp/mhassets/sys      # or point FORGE_MH_ASSETS at it
+```
+
+Without them, MakeHuman bodies build without brows, lashes and the skin photo detail. Read only at
+build time, never committed; only the CC0 pack is used (no CC-BY community assets).
+
 Never run Python from inside the `mpfb` folder: its `types.py` shadows the standard library.
 Body knobs that drive it: `height`, `sex` (0 male, 1 female; same skeleton, so every item fits
 both), `bulk`, `gaunt`, `age`, and `mh` for raw MPFB macros (`{"mh": {"muscle": 0.8}}`). `source`
@@ -42,6 +56,7 @@ PY=/tmp/bpyenv/bin/python
 $PY scripts/warfare-forge/forge.py scripts/warfare-forge/specs/items/helmet_combat.json   # one piece + its skins
 $PY scripts/warfare-forge/forge.py scripts/warfare-forge/specs/**/*.json --attachments    # everything (~6 min)
 $PY scripts/warfare-forge/preview.py scripts/warfare-forge/specs/loadouts/soldier.json /tmp/soldier.png --clip aim
+$PY scripts/warfare-forge/hero.py scripts/warfare-forge/specs/loadouts/gravewarden.json /tmp/gw-f.png --base base_female --quick
 ```
 
 Output goes to `src/assets/warfare/models/`:
@@ -53,7 +68,17 @@ Output goes to `src/assets/warfare/models/`:
 | `characters/<id>.glb` | all-in-one NPCs and the undead (walker, brute, ghoul) with their clips | `specs/characters/*.json` |
 | `guns/<id>.glb`, `guns/attachments/<id>.glb` | guns with socket empties, attachments | `specs/guns/*.json`, `forge/guns.py` |
 
+**Male and female.** Every item is built once per base body in `forge/modular.BASES`
+(`base`, `base_female`): `items/<id>[_<skin>].glb` fits the male base, `items/<id>[_<skin>]@base_female.glb`
+the female one. Both bases share the skeleton and bone names, and gear is measured from the body it is
+built on (joints, torso girth, limb radii), so a cuirass or plate carrier is shaped to that torso
+rather than stretched. In the game, pick the item file that matches the player's base. `--bases=base`
+limits a build; an item spec's `"bases": ["base"]` narrows it (body-independent props).
+`characters/player_female.glb` comes from `specs/players/base_female.json`.
+
 `specs/loadouts/*.json` are presets (base + items + chosen skins) for bots, previews and starter kits.
+`--base base_female` on hero.py/preview.py wears a loadout on the other body; the loadout's `body`
+only applies to its own base, `"bodies": {"base_female": {...}}` holds the overrides for the other.
 
 ## Spec kinds
 
@@ -88,7 +113,16 @@ sphere, torus, solidify). It is then usable as `{"type": "<name>", ...}` in any 
 - **Skin sets swap per slot.** The Gravewarden is split into ten items (`specs/items/gravewarden_*.json`,
   slots torso, vest, shoulders, arms, hands, legs, knees, feet, cape, belt), each tagged `"set": "gravewarden"`;
   any piece can go on any loadout (see `specs/loadouts/soldier_gravewarden_mix.json`). Ordinary item budgets apply
-  per piece. New slots: `shoulders`, `arms`, `cape`.
+  per piece. New slots: `shoulders`, `arms`, `cape`. Heads: `gravewarden_helm` (iron half-helm, bone-spike
+  crown, bone face guard; gear `necro_helm`) and `gravewarden_helm_cowl` (deep hood over the face guard).
+  Measured 2026-12-18 (tris / KB): mail 2.2k/115, chest 5.5k/221, pauldrons 2.9k/151, arms 1.9k/142,
+  gloves 0.5k/29, legs 3.5k/148, greaves 2.0k/126, boots 1.5k/171, cape 1.8k/66, belt 1.5k/146,
+  helm 3.0k/103, cowl 3.0k/54. The larger pieces carry a `game` block (colour 384-512, normal 256-384).
+- **Chest exception:** a bone-cage chest (`gravewarden_chest`, slot vest, collar and back vertebrae
+  included) may run to 6k tris and 240 KB: it is the set's focal piece and replaces the collar and
+  back pieces a kit would otherwise wear. Every other piece keeps the item budget.
+- `forge/export.py` runs `mesh.validate()` before export: decimation and welding leave duplicate
+  faces (the exporter used to warn "Mesh ... is not valid"); they are now removed and logged.
 - **Hero armour budget** (legacy, one item that fills torso, arms, hands, legs, feet and back at once, like
   the Gravewarden set): ≤ 14k tris, ≤ 600 KB, maps colour 768 / normal 512 / roughness 256. It
   replaces six or seven ordinary slots (6 × 200 KB), so it still costs less than a full kit of
@@ -123,6 +157,12 @@ bakes it into a small `_spec` map, and export writes `KHR_materials_specular` po
 (`specularTexture`, alpha = specularFactor). three.js then loads the item as a
 `MeshPhysicalMaterial` with `specularIntensityMap`; nothing to do in game code.
 
+Real surface detail: `forge/texlib.py` layers one CC0 scan per material kind (`texlib.json`: Poly
+Haven id, licence, strength, tile) under the procedural look: the scan's grain, roughness and height
+modulate ours, the kind keeps its tint, wear and dirt. Fetch once with `$PY scripts/warfare-forge/forge/texlib.py`
+(it also fetches on first use) into `.texcache/` (git-ignored). Offline it falls back to procedural;
+`FORGE_TEXLIB=0` turns it off for before/after renders. Only CC0 sets go in `texlib.json`.
+
 ## Equipping in Three.js
 
 ```ts
@@ -147,6 +187,67 @@ function equip(itemScene: Object3D): void {       // an items/<id>.glb scene
 // Guns: player.getObjectByName('weapon')!.add(gunScene); gunScene.rotation.x = -Math.PI / 2;
 // Shadows: set light.shadow.normalBias ≈ 0.02 or skinned meshes show stripe acne.
 ```
+
+## The asset library (one place for every asset)
+
+Every asset, environment pieces, items, skins, characters, guns and attachments, is listed in
+`library/registry.json` (generated; never edit by hand). Agents and people use the same library:
+
+```bash
+python3 scripts/warfare-forge/assets.py search crate open          # find (words match id, tags, category, about)
+python3 scripts/warfare-forge/assets.py get crate_wood             # files, parts, lineage, resolved spec
+python3 scripts/warfare-forge/assets.py tree wall_brick            # an asset and every variant made from it
+python3 scripts/warfare-forge/assets.py derive crate_wood crate_wood_bloody --ops '[{"materials": {"wood": {"blood": 0.7}}}]' --tags blood --about "..."
+python3 scripts/warfare-forge/assets.py build crate_wood_bloody    # GLB + thumbnail, registry refreshed
+python3 scripts/warfare-forge/assets.py index                      # after adding or editing specs by hand
+```
+
+The **`warfare-assets` MCP server** (`mcp_server.py`, registered in the repo's `.mcp.json`) gives any
+agent the same verbs as tools: `search_assets`, `get_asset`, `asset_tree`, `list_categories`,
+`list_pieces`, `derive_asset`, `build_asset`. Search before you make anything; derive from the
+closest asset instead of starting over.
+
+**Variants** are specs with `"from": "<parent id>"` and `"ops"`, applied in order:
+`{"remove": [parts]}`, `{"keep": [parts]}`, `{"params": {...}}`, `{"materials": {key: {...}}}`,
+`{"scale": [x, y, z]}`, `{"seed": n}`, `{"texture": n}`. Tags add up; any other top-level key
+(about, category, solid, light) replaces the parent's. The crate without its lid is
+`{"from": "crate_wood", "ops": [{"remove": ["lid"]}]}`. Part names are in `get_asset` (`parts`).
+
+## Environment kit (the Ashfall city)
+
+`specs/env/*.json` (kind `env`) build city pieces from the piece types in `forge/env.py`: `wall`,
+`wall_post`, `slab`, `crate`, `ammo_box`, `barrel`, `sandbags`, `car`, `lamp`, `brazier`, `debris`,
+`rubble_heap`, `barricade`, `jersey`, `dumpster`, `tyres`, `tree_burnt`, `bollard`. Materials come from
+`forge/env_mats.py` (brick, plaster, concrete, asphalt, paving, rust, burnt, glass, glow, soil, plus
+every kind in mats.py). Output: `src/assets/warfare/models/env/<id>.glb`.
+
+Conventions the district builder and the game rely on:
+- One map tile = 2 m. A piece's origin is the centre of its tile, on the ground. Scale 0.5 in the
+  game's tile units, like the characters.
+- Walls run west to east along X. Corners, T-junctions and wall ends are a `*_post` on the tile
+  centre plus `*_arm` pieces (half a tile, centre to the east edge) turned toward each neighbour.
+- `solid` says how the sim treats the tile: `"wall"`, `"crate"` (low cover) or null (walk-through).
+- `light` gives a point light for anything that glows: colour, position in the piece, range (m).
+
+```bash
+$PY scripts/warfare-forge/forge.py scripts/warfare-forge/specs/env/*.json      # build the kit (~3 min, 3 at a time with xargs -P 3)
+$PY scripts/warfare-forge/env_preview.py --sheet /tmp/kit.png                  # thumbnails (catalogue/) + contact sheet
+```
+
+## Districts
+
+`specs/districts/<id>.json` dress a region of the **real** Ashfall map (the sim's own `map.ts`, run
+with the game seed) with the kit: which walls, ground, crates, rubble and dressing (lamps, wrecks,
+junk, debris, braziers) and the night mood.
+
+```bash
+$PY scripts/warfare-forge/district.py scripts/warfare-forge/specs/districts/old_town.json \
+    --render /tmp/old_town.png --zoom 31,31,20       # zoom: tile x, tile y, tiles across (the game shows ~24)
+```
+
+It writes `library/districts/<id>.json`, the layout the game can load: `pieces` [{asset, tx, ty,
+rot (degrees, counter-clockwise from above), dx, dy (tiles)}] and `lights` [{tx, ty, h, color,
+range}] in tile units. Needs Node (esbuild via npx) to read the map.
 
 ## Quality bar
 

@@ -1,0 +1,20 @@
+{
+  "kind": "env",
+  "id": "wall_brick_broken",
+  "from": "wall_brick",
+  "tags": [
+    "broken",
+    "ruin"
+  ],
+  "ops": [
+    {
+      "params": {
+        "broken": 0.55
+      }
+    },
+    {
+      "seed": 3
+    }
+  ],
+  "about": "Shell-hit brick wall: jagged top, rebar, rubble at its feet."
+}

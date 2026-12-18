@@ -502,6 +502,25 @@ def build_body(b, tris=6000, resolution=0.008, name='body'):
             # renders (large budgets) keep the full base mesh
             px = b['mh_proxy'] if b['mh_proxy'] is not None else ('male1591' if tris <= 9000 else None)
             obj, J, b['eye_at'] = makehuman.build(b, name, proxy=px)
+            from . import face
+            # the head centre every head piece (hair, eyes, hoods, the face zones) is placed from, put
+            # where the sculpt has it relative to the eyes: MakeHuman's head joint sits lower in the skull
+            hs = b['head'] * b['height'] / 1.8
+            eye = J['head'] + Vector((0, 0, 0.1 * hs)) + Vector(b['eye_at'])
+            hc = Vector((0, eye.y + 0.0712 * hs, eye.z - 0.012 * hs))
+            b['head_c'] = tuple(hc)
+            b['eye_at'] = tuple(eye - hc)
+            b.setdefault('hairline', 9.0)      # degrees: MakeHuman foreheads are taller than the sculpt's
+            face.zone_head(obj, J, b)          # the skin shader's face colour zones, fitted to this head
+            # MakeHuman's UVs, kept under their own name for the CC0 skin texture (mats.py, skin); the
+            # bake makes its own atlas in a fresh active 'UVMap'
+            if obj.data.uv_layers:
+                obj.data.uv_layers[0].name = 'mh_uv'
+                obj.data.uv_layers.new(name='UVMap')
+                obj.data.uv_layers.active = obj.data.uv_layers['UVMap']
+                at = obj.data.attributes.new('mh_skin', 'FLOAT', 'POINT')
+                for d in at.data:
+                    d.value = 1.0
             obj = decimate_to(obj, tris)
             shade_smooth(obj)
             return obj, J, b

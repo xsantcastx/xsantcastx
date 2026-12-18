@@ -1,7 +1,7 @@
 """Hero render: a loadout (or several, side by side) at full detail by a campfire at night.
 
     python scripts/warfare-forge/hero.py specs/loadouts/gravewarden.json out.png [--samples 64] [--size 1000x1250]
-        [--also specs/loadouts/soldier.json ...] [--quick]
+        [--base base_female] [--quick]
 
 Full detail means: no decimation, live procedural materials (no bake), a dense body. Use it for key
 art and for judging a model against a reference; the game uses the baked GLBs from forge.py."""
@@ -48,15 +48,13 @@ def main(argv):
     ap.add_argument('--cam', default='0.9,-6.2,1.35'); ap.add_argument('--focus', default='0,0,1.0')
     ap.add_argument('--lens', type=float, default=50); ap.add_argument('--fire', default='0.9,-1.5,0')
     ap.add_argument('--cards', action='store_true', help='render the game hair (lock cards) instead of strands')
+    ap.add_argument('--base', default=None, help='wear the loadout on this body (specs/players/<id>, e.g. base_female)')
     ap.add_argument('--gun', default=None, help='soldiers: hold this gun (specs/guns/<id>) at low ready')
     a = ap.parse_args(argv)
     import bpy
     from forge import modular, anim, stage
     spec = json.load(open(a.spec))
-    base = copy.deepcopy(modular.load(spec.get('base', 'base'), 'players'))
-    base.setdefault('body', {}).update(spec.get('body', {}))
-    for k, d in spec.get('base_materials', {}).items():
-        base['materials'].setdefault(k, {}).update(d)
+    base = modular.loadout_base(spec, a.base)
     base['tris'] = 60000 if not a.quick else 20000
     items = [modular.load(n, 'items') for n in spec.get('items', [])]
     B, meshes = modular.assemble(base, items, spec.get('variants'), do_bake=False)
@@ -84,6 +82,7 @@ def main(argv):
         if 'staff' in m.name:      # planted staves ride 'root': stand them in the posed hand
             m.location = (grip.x + 0.01, grip.y - 0.015, 0)
     meshes, skin = split_skin(meshes)
+    hair = []                     # strand hair: lit apart from the skin (a cold rim edge)
     if not items:                 # a bare base body: its undershirt and shorts are soft cloth, not iron, so
         skin, meshes = skin + meshes, []   # light them like the skin (the iron-tuned rims blow them out)
     if B.b.get('hair') == 'slick' and not a.cards:
@@ -96,11 +95,11 @@ def main(argv):
                 bm = bmesh.new(); bm.from_mesh(o.data)
                 bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in idx], context='FACES')
                 bm.to_mesh(o.data); bm.free()
-        skin.append(hair_strands.grow(B.ctx, base['materials'].get('hair', {}).get('color', '#d8d2c8'), rig=B.rig,
+        hair.append(hair_strands.grow(B.ctx, base['materials'].get('hair', {}).get('color', '#d8d2c8'), rig=B.rig,
                                       per_guide=80 if not a.quick else 56))
     W, H = (int(x) for x in a.size.split('x'))
     stage.campfire(focus=tuple(float(x) for x in a.focus.split(',')), cam=tuple(float(x) for x in a.cam.split(',')),
-                   lens=a.lens, fire=tuple(float(x) for x in a.fire.split(',')), subjects=meshes, skin=skin, res=(W, H), samples=a.samples if not a.quick else 16, fog=a.fog)
+                   lens=a.lens, fire=tuple(float(x) for x in a.fire.split(',')), subjects=meshes, skin=skin, hair=hair, res=(W, H), samples=a.samples if not a.quick else 16, fog=a.fog)
     bpy.context.scene.render.filepath = os.path.abspath(a.out)
     bpy.ops.render.render(write_still=True)
 

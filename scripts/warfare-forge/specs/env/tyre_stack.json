@@ -1,0 +1,27 @@
+{
+  "kind": "env",
+  "id": "tyre_stack",
+  "piece": "tyres",
+  "tags": [
+    "tyres",
+    "junk",
+    "scatter"
+  ],
+  "materials": {
+    "rubber": {
+      "kind": "rubber",
+      "color": "#151516"
+    }
+  },
+  "params": {},
+  "seed": 9,
+  "tris": 1500,
+  "about": "A stack of old tyres.",
+  "category": "props/junk",
+  "texture": 512,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

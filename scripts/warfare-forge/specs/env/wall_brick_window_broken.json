@@ -1,0 +1,20 @@
+{
+  "kind": "env",
+  "id": "wall_brick_window_broken",
+  "from": "wall_brick_window",
+  "tags": [
+    "broken",
+    "ruin"
+  ],
+  "ops": [
+    {
+      "params": {
+        "broken": 0.35
+      }
+    },
+    {
+      "seed": 7
+    }
+  ],
+  "about": "Window wall with the top bitten off."
+}

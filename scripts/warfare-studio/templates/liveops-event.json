@@ -1,0 +1,12 @@
+{
+  "id": "{{id}}",
+  "title": "{{title}}",
+  "doc": "Where the owner approved it (ideas board row or design doc section).",
+  "owner-call": "Pending",
+  "live": false,
+  "repeat": "weekly",
+  "at": { "weekday": 6, "hourUtc": 18, "minute": 0 },
+  "durationMin": 120,
+  "effects": {},
+  "flag": "warfare.event.{{camel}}"
+}

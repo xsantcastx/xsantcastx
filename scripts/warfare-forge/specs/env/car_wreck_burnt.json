@@ -1,0 +1,24 @@
+{
+  "kind": "env",
+  "id": "car_wreck_burnt",
+  "from": "car_wreck",
+  "tags": [
+    "burnt",
+    "shell"
+  ],
+  "ops": [
+    {
+      "materials": {
+        "paint_car": {
+          "kind": "burnt"
+        }
+      }
+    },
+    {
+      "remove": [
+        "glass"
+      ]
+    }
+  ],
+  "about": "Car burnt down to the shell, no glass."
+}

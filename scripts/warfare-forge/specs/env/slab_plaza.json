@@ -1,0 +1,29 @@
+{
+  "kind": "env",
+  "id": "slab_plaza",
+  "piece": "slab",
+  "tags": [
+    "ground",
+    "plaza",
+    "haven",
+    "safe zone"
+  ],
+  "materials": {
+    "ground": {
+      "kind": "paving",
+      "color": "#5a5246",
+      "dirt": 0.35
+    }
+  },
+  "params": {},
+  "seed": 6,
+  "about": "Haven and outpost paving: big worn flagstones.",
+  "category": "ground/slabs",
+  "texture": 512,
+  "tris": 400,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}
