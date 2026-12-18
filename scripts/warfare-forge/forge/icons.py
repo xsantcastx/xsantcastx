@@ -100,6 +100,12 @@ def catalogue():
         out[s['id']] = dict(w=inv['w'], h=inv['h'], slot=inv.get('slot', 'loot'), stack=inv.get('stack', 1),
                             cat=inv.get('angle', 'loot'), glb=os.path.join(MODELS, 'loot', s['id'] + '.glb'),
                             skins=[], folder='loot', ingame=inv.get('ingame', True))
+        # a wearable pickup (nvg, thermal) also has its worn item, specs/items/<id>_worn.json
+        worn = os.path.join(MODELS, 'items', s['id'] + '_worn.glb')
+        if os.path.exists(worn):
+            fem = worn[:-4] + '@base_female.glb'
+            out[s['id']]['extra'] = {**out[s['id']].get('extra', {}), 'worn': _rel(worn),
+                                     'worn_female': _rel(fem) if os.path.exists(fem) else None}
     for f in sorted(os.listdir(os.path.join(spec_dir, 'guns'))):
         if not f.endswith('.json'):
             continue
