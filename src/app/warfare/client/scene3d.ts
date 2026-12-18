@@ -85,6 +85,9 @@ export class WarScene {
   private readonly risen = new Map<string, Group>();
   private readonly ambient = new AmbientLight(0x4a4660, 0.9);
   private readonly hemi = new HemisphereLight(0x5a6688, 0x1a120c, 0.55);
+  /** Daylight 0 (night) … 1 (full day), from applyDaylight. */
+  private day = 0;
+  private readonly sunOffset = new Vector3();
   private dressing: Dressing | null = null;
   /** The Forge city kit once loaded: it replaces the box walls, crates and built-in props. */
   private city: CityKit | null = null;
@@ -404,7 +407,8 @@ export class WarScene {
     this.focus.set(camX / TILE, 0, camY / TILE);
     this.camera.position.copy(this.focus).addScaledVector(CAM_DIR, 40);
     this.camera.lookAt(this.focus);
-    this.moon.position.copy(this.focus).add(new Vector3(-14, 26, 8));
+    // By day the key light is a low sun, so walls and soldiers throw long shadows (D2R daylight ref).
+    this.moon.position.copy(this.focus).add(this.sunOffset.set(-14 - 8 * this.day, 26 - 10 * this.day, 8 + 4 * this.day));
     this.moon.target.position.copy(this.focus);
 
     const me = world.soldiers.get(this.meId);
@@ -441,7 +445,7 @@ export class WarScene {
     this.glows.forEach((g, i) => { const k = 1.5 + Math.sin(t * 11 + i * 1.7) * 0.12 + Math.sin(t * 27 + i) * 0.06; g.scale.set(k, k, 1); });
     if (me) this.cutAway(me.x / TILE, me.y / TILE);
     this.houses?.update(me && me.alive ? me.x : -1, me && me.alive ? me.y : -1, dt);
-    this.dressing?.update(t, dt, this.focus.x, this.focus.z);
+    this.dressing?.update(t, dt, this.focus.x, this.focus.z, this.day);
     this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen, dt);
     this.syncRisen(world, t, seen, dt);
@@ -544,15 +548,19 @@ export class WarScene {
    */
   private applyDaylight(t: number): void {
     const day = clockAt(t).daylight;
+    this.day = day;
     const mix = (night: number, dayHex: number, out: Color) => out.setHex(night).lerp(new Color(dayHex), day);
-    mix(0x9db4e6, 0xb9b4a8, this.moon.color);
-    this.moon.intensity = 1.15 + 1.9 * day;
-    mix(0x4a4660, 0x77736b, this.ambient.color);
-    this.ambient.intensity = 0.9 + 1.1 * day;
-    mix(0x5a6688, 0x9a978f, this.hemi.color);
-    mix(0x1a120c, 0x2c261f, this.hemi.groundColor);
-    this.hemi.intensity = 0.55 + 0.75 * day;
-    mix(0x050507, 0x1d1c1a, this.scene.background as Color);
+    // Day (owner's D2R refs): a warm, low sun through the ash, golden on stone and sand, with dark
+    // contrasting shadow. Not the flat grey dusk it was, which read as night.
+    mix(0x9db4e6, 0xffd9a6, this.moon.color);
+    this.moon.intensity = 1.15 + 5.8 * day;
+    mix(0x4a4660, 0x6e5f4c, this.ambient.color);
+    this.ambient.intensity = 0.9 + 0.5 * day;
+    mix(0x5a6688, 0xc8b08a, this.hemi.color);
+    mix(0x1a120c, 0x3a2a1a, this.hemi.groundColor);
+    this.hemi.intensity = 0.55 + 1.6 * day;
+    mix(0x050507, 0x2a2219, this.scene.background as Color);
+    this.renderer.toneMappingExposure = 1.05 + 0.45 * day;
     this.lantern.intensity *= 1 - 0.7 * day;
     this.torch.intensity = 30 * (1 - 0.6 * day);
     this.bloom.strength = 0.6 - 0.2 * day;

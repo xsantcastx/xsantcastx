@@ -63,7 +63,7 @@
               <div class="wf-l-slots">
                 @for (g of v.guns; track g.id; let i = $index) {
                   <button type="button" class="wf-l-slot" [class.on]="pick() === i" [attr.aria-pressed]="pick() === i" (click)="pick.set($any(i))">
-                    <span class="wf-l-slot-art" [attr.data-gun]="g.id"></span>
+                    <span class="wf-l-slot-art"><img [src]="'/assets/warfare/icons/' + g.id + '.webp'" alt="" decoding="async"></span>
                     <b>{{ t('warfare.gun.' + g.id) }}</b>
                     <span>{{ t(i === 0 ? 'warfare.locker.main' : 'warfare.locker.secondary') }}@if (v.active === i) { · {{ t('warfare.locker.inHand') }} }</span>
                   </button>
@@ -123,10 +123,18 @@
 
           @if (tab() === 'skins') {
             <section class="wf-l-plate wf-l-wide">
+              <h2 class="wf-l-cart">{{ t('warfare.locker.tab.skins') }}</h2>
               <h3>{{ t('warfare.locker.skinsFor', { gun: t('warfare.gun.' + v.guns[pick()].id) }) }}</h3>
               <div class="wf-l-skins">
                 @for (s of skins; track s.id) {
-                  <div class="wf-l-skin" [class.on]="s.owned">
+                  <div class="wf-l-skin" [class.on]="s.owned" [class.locked]="!s.owned">
+                    <!-- The picked gun's Forge icon, recoloured by the skin (keeps the icon's light, takes the skin's hue). -->
+                    <span class="wf-l-skin-art" aria-hidden="true">
+                      <img [src]="'/assets/warfare/icons/' + v.guns[pick()].id + '.webp'" alt="" decoding="async">
+                      @if (s.id !== 'factory') {
+                        <i [style.background-color]="s.color" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
+                      }
+                    </span>
                     <span class="wf-l-swatch" [style.background]="s.color"></span>
                     <b>{{ t('warfare.skin.' + s.id) }}</b>
                     <span>{{ t(s.owned ? 'warfare.locker.equipped' : 'warfare.locker.locked') }}</span>
@@ -139,6 +147,7 @@
 
           @if (tab() === 'front') {
             <section class="wf-l-plate wf-l-wide" data-testid="wf-front">
+              <h2 class="wf-l-cart">{{ t('warfare.locker.tab.front') }}</h2>
               @if (v.party; as p) {
                 <h3>{{ t('warfare.party.title', { n: p.members.length }) }}</h3>
                 <p class="wf-l-note">{{ t('warfare.party.line', { n: p.members.length, k: p.kills, z: p.zombieKills }) }}</p>
@@ -152,7 +161,7 @@
                 <p class="wf-l-note">{{ t('warfare.party.howTo') }}</p>
               }
               <h3>{{ t('warfare.front.list', { n: v.front.length + 1 }) }}</h3>
-              <table class="wf-l-front">
+              <table class="wf-l-front wf-l-rows">
                 @for (s of v.front; track s.id) {
                   <tr>
                     <td>@if (s.inParty) { <span class="wf-l-teal">◆ </span> }{{ s.name }}</td>
@@ -174,6 +183,7 @@
 
           @if (tab() === 'stats') {
             <section class="wf-l-plate wf-l-wide" data-testid="wf-stats">
+              <h2 class="wf-l-cart">{{ t('warfare.locker.tab.stats') }}</h2>
               <div class="wf-l-tiles">
                 <div><span>{{ t('warfare.stat.kills') }}</span><b>{{ v.stats.kills }}</b></div>
                 <div><span>{{ t('warfare.stat.zombieKills') }}</span><b>{{ v.stats.zombieKills }}</b></div>
@@ -191,7 +201,7 @@
               <div class="wf-l-cols">
                 <div>
                   <h3>{{ t('warfare.locker.byWeapon') }}</h3>
-                  <table>
+                  <table class="wf-l-rows">
                     <tr class="head"><td></td><td class="n">{{ t('warfare.stat.kills') }}</td><td class="n">{{ t('warfare.stat.zombieKills') }}</td><td class="n">{{ t('warfare.stat.accuracy') }}</td></tr>
                     @for (g of v.guns; track g.id) {
                       <tr><td>{{ t('warfare.gun.' + g.id) }}</td><td class="n">{{ g.kills }}</td><td class="n">{{ g.zombieKills }}</td><td class="n">{{ pct(g.hits, g.shots) }}</td></tr>

@@ -454,13 +454,14 @@
 .wf-l-slot span:last-child { align-self: start; text-transform: uppercase; letter-spacing: 0.1em; }
 .wf-l-slot.on { border-color: var(--wf-ember); box-shadow: 0 0 18px rgb(255 122 42 / 0.3); }
 .wf-l-slot.on b { color: var(--wf-ember); }
-/* Placeholder gun silhouettes until the gun art lands (original shapes, CSS only). */
-.wf-l-slot-art { grid-row: 1 / 3; height: 72px; position: relative; }
-.wf-l-slot-art::before, .wf-l-slot-art::after { content: ''; position: absolute; background: rgb(70 60 50); border: 1px solid rgb(0 0 0); }
-.wf-l-slot-art[data-gun='ridgeback']::before { left: 6px; right: 4px; top: 28px; height: 10px; border-radius: 2px; }
-.wf-l-slot-art[data-gun='ridgeback']::after { left: 46px; top: 36px; width: 10px; height: 22px; transform: skewX(12deg); }
-.wf-l-slot-art[data-gun='warden']::before { left: 30px; width: 58px; top: 26px; height: 11px; border-radius: 2px; }
-.wf-l-slot-art[data-gun='warden']::after { left: 34px; top: 35px; width: 12px; height: 24px; transform: skewX(-14deg); }
+/* The gun's Forge icon (rendered from its GLB by forge.py), lit in a dark socket like a D2R item cell. */
+.wf-l-slot-art {
+  grid-row: 1 / 3; height: 72px; display: grid; place-items: center;
+  background: radial-gradient(ellipse at 50% 55%, rgb(60 48 36 / 0.55), rgb(6 5 4 / 0.9) 75%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0), inset 0 0 0 2px rgb(74 60 44 / 0.6), inset 0 0 14px rgb(0 0 0 / 0.8);
+}
+.wf-l-slot-art img { max-width: 100%; max-height: 64px; object-fit: contain; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.9)); }
+.wf-l-slot.on .wf-l-slot-art { box-shadow: inset 0 0 0 1px rgb(0 0 0), inset 0 0 0 2px rgb(176 138 74 / 0.8), inset 0 0 18px rgb(255 122 42 / 0.25); }
 
 .wf-l-card { flex: 1; min-width: 0; }
 .wf-l-gunname { font-size: 34px; margin: 4px 0; font-weight: 700; }
@@ -688,3 +689,57 @@
 @media (max-height: 520px) {
   :host ::ng-deep .wf-b-toggle { top: max(8px, env(safe-area-inset-top)); right: calc(max(8px, env(safe-area-inset-right)) + 100px); }
 }
+
+/* ── Review 3: Skins / Stats / Front as D2R panels (ref-inv: carved title plaque, recessed sockets) ── */
+.wf-l-body .wf-l-wide { width: 100%; max-width: 1120px; margin: 0 auto; align-self: flex-start; }
+.wf-l-cart {
+  display: flex; align-items: center; gap: 16px; margin: -4px 0 18px;
+  color: rgb(214 192 150); font-size: 20px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+  text-shadow: 0 1px 0 rgb(0 0 0), 0 0 12px rgb(0 0 0);
+}
+.wf-l-cart::before, .wf-l-cart::after {
+  content: ''; flex: 1; height: 6px;
+  background: linear-gradient(180deg, rgb(14 11 9), rgb(74 60 44 / 0.85) 40%, rgb(14 11 9));
+  box-shadow: 0 0 0 1px rgb(0 0 0);
+}
+.wf-l-cart::before { margin-left: 52px; }
+.wf-l-cart::after { margin-right: 52px; }
+.wf-l-wide > .wf-l-cart + h3 { margin-top: 0; }
+
+/* Skins: the gun itself in each socket; locked skins sit on the D2R "can't use" red. */
+.wf-l-skins { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.wf-l-skin { opacity: 1; padding: 10px 8px; gap: 6px; background: rgb(10 8 7 / 0.7); box-shadow: inset 0 0 0 1px rgb(0 0 0), inset 0 0 14px rgb(0 0 0 / 0.8); }
+.wf-l-skin-art {
+  position: relative; width: 100%; height: 66px; display: grid; place-items: center;
+  background: radial-gradient(ellipse at 50% 55%, rgb(60 48 36 / 0.5), rgb(6 5 4 / 0.92) 75%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0), inset 0 0 0 2px rgb(74 60 44 / 0.6), inset 0 0 14px rgb(0 0 0 / 0.8);
+}
+.wf-l-skin-art img, .wf-l-skin-art i { grid-area: 1 / 1; width: 88%; height: 58px; object-fit: contain; }
+.wf-l-skin-art img { filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.9)); }
+.wf-l-skin-art i { mask: center / contain no-repeat; mix-blend-mode: color; opacity: 0.9; }
+.wf-l-skin.locked .wf-l-skin-art { background: radial-gradient(ellipse at 50% 55%, rgb(96 22 18 / 0.55), rgb(30 6 5 / 0.95) 75%); }
+.wf-l-skin.locked .wf-l-skin-art img { filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.9)) brightness(0.8); }
+.wf-l-skin.on .wf-l-skin-art { box-shadow: inset 0 0 0 1px rgb(0 0 0), inset 0 0 0 2px rgb(176 138 74 / 0.8), inset 0 0 18px rgb(255 122 42 / 0.25); }
+.wf-l-skin b { font-family: var(--wf-display); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 13px; }
+.wf-l-skin .wf-l-swatch { width: 100%; height: 4px; border: 0; border-radius: 0; box-shadow: 0 0 0 1px rgb(0 0 0); }
+
+/* Stats: D2R character sheet, a carved label over a recessed black value well. */
+.wf-l-tiles { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.wf-l-tiles div {
+  padding: 0; gap: 0; border: 1px solid rgb(0 0 0);
+  background: linear-gradient(180deg, rgb(40 34 28 / 0.9), rgb(16 13 11 / 0.95));
+  box-shadow: inset 0 0 0 1px rgb(128 104 72 / 0.45);
+}
+.wf-l-tiles span { padding: 6px 10px 4px; font-family: var(--wf-display); font-weight: 700; color: rgb(176 138 74); font-size: 11px; text-align: center; }
+.wf-l-tiles b {
+  margin: 0 6px 6px; padding: 4px 8px; text-align: center; font-size: 22px; color: var(--wf-bone);
+  background: rgb(4 3 2); box-shadow: inset 0 0 0 1px rgb(0 0 0), inset 0 2px 8px rgb(0 0 0 / 0.9), 0 1px 0 rgb(128 104 72 / 0.35);
+}
+
+/* Ledger rows (Stats by gun, Front roster): recessed bands like D2R list wells. */
+.wf-l-rows { border-collapse: separate; border-spacing: 0 4px; }
+.wf-l-plate .wf-l-rows td { border: 0; padding: 8px 10px; background: rgb(8 6 5 / 0.72); box-shadow: inset 0 1px 0 rgb(0 0 0), inset 0 -1px 0 rgb(74 60 44 / 0.35); }
+.wf-l-plate .wf-l-rows tr.head td { background: none; box-shadow: none; padding-bottom: 0; font-family: var(--wf-display); color: rgb(176 138 74); font-weight: 700; }
+.wf-l-plate .wf-l-rows td:first-child { font-family: var(--wf-display); font-weight: 700; letter-spacing: 0.04em; }
+.wf-l-plate .wf-l-rows tr:hover td { background: rgb(30 22 16 / 0.85); }
+.wf-l-front td.n { width: 1%; }

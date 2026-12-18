@@ -130,16 +130,55 @@ function firePitGeo(): BufferGeometry {
 }
 
 function tentGeo(): BufferGeometry {
-  const CANVAS = 0x5a5440, PATCH = 0x4a4a36;
-  return bakeParts([
-    { geo: box(1.5, 0.025, 0.78), color: CANVAS, at: [0, 0.32, 0.27], rot: [0.85, 0, 0], jitter: 0.12 }, // roof panels
-    { geo: box(1.5, 0.025, 0.78), color: CANVAS, at: [0, 0.32, -0.27], rot: [-0.85, 0, 0], jitter: 0.12 },
-    { geo: box(0.4, 0.03, 0.3), color: PATCH, at: [0.25, 0.36, 0.24], rot: [0.85, 0, 0] },
-    { geo: cyl(0.02, 0.02, 1.6, 4), color: 0x2a1e14, at: [0, 0.62, 0], rot: [0, 0, Math.PI / 2] }, // ridge pole
-    { geo: box(0.03, 0.64, 0.03), color: 0x2a1e14, at: [0.76, 0.31, 0] }, // poles
-    { geo: box(0.03, 0.64, 0.03), color: 0x2a1e14, at: [-0.76, 0.31, 0] },
-    { geo: new CylinderGeometry(0.001, 0.36, 0.56, 3), color: 0x0c0a08, at: [0.755, 0.28, 0], rot: [0, Math.PI / 2, 0], scale: [0.05, 1, 1] }, // dark doorway
-  ], 50, 0.25);
+  // A weathered ridge tent like the D2R camp's: canvas faded on top and mud-dark at the hem, sagging
+  // between crossed poles, a patch, the door flap rolled back, guy ropes pegged out. Footprint stays
+  // inside the sim's two 0.42 circles (sim/props.ts coverOf).
+  const TOP = 0x6b6249, MID = 0x5a5240, HEM = 0x3a3428, PATCH = 0x4c4a35, WOOD = 0x2e2014, ROPE = 0x8a7a5a;
+  const parts: Part[] = [];
+  // Each roof side in three strips, the middle one dipped a little: the canvas sags between poles.
+  for (const side of [1, -1]) {
+    [-0.52, 0, 0.52].forEach((x, i) => {
+      const sag = i === 1 ? 0.035 : 0;
+      parts.push({ geo: box(0.53, 0.025, 0.5), color: TOP, at: [x, 0.47 - sag, side * 0.17], rot: [side * 0.85, 0, 0], jitter: 0.14 });
+      parts.push({ geo: box(0.53, 0.03, 0.34), color: MID, at: [x, 0.2 - sag * 0.5, side * 0.37], rot: [side * 0.85, 0, 0], jitter: 0.14 });
+    });
+    parts.push({ geo: box(1.62, 0.07, 0.04), color: HEM, at: [0, 0.035, side * 0.46], jitter: 0.2 }); // mud-dark skirt
+    // Guy ropes from the pole tops to pegs out at the corners.
+    for (const end of [0.8, -0.8]) {
+      parts.push({ geo: box(0.012, 0.012, 0.62), color: ROPE, at: [end * 1.05, 0.33, side * 0.26], rot: [side * 0.95, 0, 0] });
+      parts.push({ geo: box(0.03, 0.1, 0.03), color: WOOD, at: [end * 1.05, 0.04, side * 0.5], rot: [side * 0.3, 0, 0] });
+    }
+  }
+  parts.push({ geo: box(0.36, 0.03, 0.26), color: PATCH, at: [0.3, 0.42, 0.2], rot: [0.85, 0, 0.05] }); // patch
+  parts.push({ geo: box(0.2, 0.03, 0.14), color: 0x5e3a24, at: [-0.45, 0.3, -0.3], rot: [-0.85, 0, 0] }); // rust-stained patch
+  parts.push({ geo: cyl(0.022, 0.022, 1.7, 5), color: WOOD, at: [0, 0.71, 0], rot: [0, 0, Math.PI / 2] }); // ridge pole
+  // Crossed end poles that stick out past the ridge.
+  for (const x of [0.8, -0.8]) for (const lean of [0.32, -0.32]) {
+    parts.push({ geo: box(0.035, 0.86, 0.035), color: WOOD, at: [x, 0.38, 0], rot: [lean, 0, 0] });
+  }
+  // The door end: a dark mouth with the flap rolled back on one side.
+  parts.push({ geo: new CylinderGeometry(0.001, 0.4, 0.62, 3), color: 0x0a0806, at: [0.79, 0.31, 0], rot: [0, Math.PI / 2, 0], scale: [0.05, 1, 1] });
+  parts.push({ geo: cyl(0.05, 0.05, 0.55, 6), color: MID, at: [0.82, 0.28, 0.2], rot: [0.55, 0, 0] }); // rolled flap
+  // Back end closed with canvas.
+  parts.push({ geo: new CylinderGeometry(0.001, 0.42, 0.66, 3), color: HEM, at: [-0.8, 0.33, 0], rot: [0, Math.PI / 2, 0], scale: [0.04, 1, 1] });
+  return bakeParts(parts, 50, 0.25);
+}
+
+function barrelsGeo(): BufferGeometry {
+  // The camp's other stack (D2R camp: barrels and split logs by the tents), inside the 0.3 cover circle.
+  const OAK = 0x4a3220, OAK2 = 0x3c2818, HOOP = 0x1e1b18;
+  const parts: Part[] = [];
+  const barrel = (x: number, z: number, h: number, tone: number) => {
+    parts.push({ geo: cyl(0.13, 0.11, h, 9), color: tone, at: [x, h / 2, z], jitter: 0.15 });
+    for (const y of [0.15, 0.85]) parts.push({ geo: cyl(0.135, 0.135, 0.025, 9), color: HOOP, at: [x, h * y, z] });
+    parts.push({ geo: cyl(0.115, 0.115, 0.01, 9), color: 0x231710, at: [x, h + 0.003, z] }); // lid
+  };
+  barrel(-0.12, -0.08, 0.36, OAK);
+  barrel(0.14, -0.1, 0.32, OAK2);
+  for (let i = 0; i < 3; i++) parts.push({ geo: cyl(0.045, 0.05, 0.5, 6), color: i % 2 ? 0x4e3a26 : 0x3e2c1c, at: [-0.02 + (i - 1) * 0.1, 0.05, 0.2], rot: [0, 0.15, Math.PI / 2], jitter: 0.2 }); // logs
+  for (let i = 0; i < 2; i++) parts.push({ geo: cyl(0.045, 0.05, 0.48, 6), color: 0x4a3622, at: [0.03 + (i - 0.5) * 0.1, 0.13, 0.2], rot: [0, 0.1, Math.PI / 2], jitter: 0.2 });
+  parts.push({ geo: box(0.08, 0.06, 0.08), color: 0x6e5a3c, at: [0.28, 0.03, 0.18], rot: [0, 0.6, 0] }); // split chunk
+  return bakeParts(parts, 51, 0.15);
 }
 
 export { HAVEN_FIRE } from '../sim/props';
@@ -177,7 +216,8 @@ function decalMesh(scene: Scene, tex: Texture, list: Placed[], opts: { roughness
 
 export interface Dressing {
   /** Lamp flicker, drifting ash, embers and fog, centred on the camera focus (tile units). */
-  update(t: number, dt: number, fx: number, fz: number): void;
+  /** `day` 0 (night) … 1 (full day): street lamps fade out by day; the fire pit keeps burning. */
+  update(t: number, dt: number, fx: number, fz: number, day?: number): void;
   /** The built-in car, sandbag and lamp meshes, hidden once the city kit (city.ts) draws those props. */
   readonly kitted: InstancedMesh[];
 }
@@ -189,7 +229,9 @@ export function buildDressing(scene: Scene, map: WarMap, seed = 7): Dressing {
   instanced(scene, tentGeo(), paint, tents);
   instanced(scene, firePitGeo(), paint, [pit]);
   instanced(scene, kerbGeo(), paint, kerbs, false);
-  instanced(scene, campGeo(), paint, camps);
+  // Alternate the camp stacks round Haven: ammo and bedroll, then barrels and split logs.
+  instanced(scene, campGeo(), paint, camps.filter((_, i) => i % 2 === 0));
+  instanced(scene, barrelsGeo(), paint, camps.filter((_, i) => i % 2 === 1));
   instanced(scene, debrisGeo(), paint, debris);
   instanced(scene, bonesGeo(), paint, bones, false);
   const kitted = [
@@ -249,9 +291,10 @@ export function buildDressing(scene: Scene, map: WarMap, seed = 7): Dressing {
 
   return {
     kitted,
-    update(t: number, dt: number, fx: number, fz: number): void {
+    update(t: number, dt: number, fx: number, fz: number, day = 0): void {
       lit.forEach((l, i) => {
         let k = 0.9 + Math.sin(t * 13 + l.phase) * 0.06 + Math.sin(t * 31 + l.phase * 2) * 0.04;
+        if (l.y > 1) k *= 1 - 0.9 * day; // a lamp's glow is lost in daylight (they read as lit lamps at noon)
         if (l.dying && Math.sin(t * 2.3 + l.phase) > 0.75) k *= Math.sin(t * 40 + l.phase) > 0 ? 0.15 : 0.7; // a failing bulb stutters
         m.compose(new Vector3(l.x, l.y, l.z), face, new Vector3(l.size * k, l.size * k * (l.y < 1 ? 1.5 : 1), 1));
         glows.setMatrixAt(i, m);
