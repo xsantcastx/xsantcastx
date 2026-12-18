@@ -98,7 +98,7 @@ def main(argv):
                 bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in idx], context='FACES')
                 bm.to_mesh(o.data); bm.free()
         hair += groom.grow(B, style=style if style in groom.STYLES else 'none', colour=base['materials'].get('hair', {}).get('color', '#2a2119'),
-                           rig=B.rig, quality=1.0 if not a.quick else 0.5, collide=[m for m in meshes if 'staff' not in m.name])
+                           rig=B.rig, quality=1.0 if not a.quick else 0.8, collide=[m for m in meshes if 'staff' not in m.name])
     # feet and knee gear: small curved plates and pads right over the fire-lit ground mirror the cold rims as white
     # glare, so the stage gives them a weak share of the rims (like the skin)
     slot_of = {it['id']: it.get('slot') for it in items}
@@ -107,9 +107,12 @@ def main(argv):
     meshes = [m for m in meshes if m not in feet and m not in knees]
     hb = B.rig.pose.bones.get('head')
     head_at = tuple(B.rig.matrix_world @ hb.head.lerp(hb.tail, 0.45)) if hb else None
+    from forge.mats import rgb
+    if 'FORGE_HAIR_RIM' not in os.environ and sum(rgb(base['materials'].get('hair', {}).get('color', '#2a2119'))[:3]) > 1.2:
+        stage.HAIR_RIM = 0.22         # pale (silver, white) hair: the full rims turn it into a white halo
     W, H = (int(x) for x in a.size.split('x'))
     stage.campfire(focus=tuple(float(x) for x in a.focus.split(',')), cam=tuple(float(x) for x in a.cam.split(',')),
-                   lens=a.lens, fire=tuple(float(x) for x in a.fire.split(',')), subjects=meshes, skin=skin, hair=hair, feet=feet, knees=knees, head_at=head_at, res=(W, H), samples=a.samples if not a.quick else 16, fog=a.fog)
+                   lens=a.lens, fire=tuple(float(x) for x in a.fire.split(',')), subjects=meshes, skin=skin, hair=hair, feet=feet, knees=knees, head_at=head_at, res=(W, H), samples=a.samples if not a.quick else (32 if hair else 16), fog=a.fog)
     bpy.context.scene.render.filepath = os.path.abspath(a.out)
     bpy.ops.render.render(write_still=True)
 

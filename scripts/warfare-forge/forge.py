@@ -78,6 +78,15 @@ def main(argv):
                     for bp in paths:
                         lods[bp] = ('item', spec.get('lods') if isinstance(spec.get('lods'), dict) else None)
             continue
+        if kind == 'hair':                 # hair and beards: groom -> shell + cards (hair.py)
+            import importlib.util as _iu
+            _sp = _iu.spec_from_file_location('forge_hair', os.path.join(HERE, 'hair.py'))
+            _hm = _iu.module_from_spec(_sp); _sp.loader.exec_module(_hm)
+            for base in spec.get('bases', modular.BASES):
+                if not only or base in only:
+                    paths = _hm.build_spec(spec, base, OUT)
+                    built += paths; print(f'{spec["id"]}@{base}: {len(paths)} GLB (hair)')
+            continue
         if kind in ('env', 'loot'):
             from forge import env, library
             full = library.resolve(spec)

@@ -1,0 +1,20 @@
+{
+ "id": "hair_slick",
+ "kind": "hair",
+ "slot": "hair",
+ "tags": [
+  "hair",
+  "look"
+ ],
+ "category": "hair",
+ "style": "slick",
+ "hair_len": 0.22,
+ "tucked": true,
+ "variants": {
+  "silver": {
+   "colour": "#d8d2c8",
+   "grey": 0.0
+  }
+ },
+ "note": "Greasy hair combed straight back, hanging past the collar. Silver = the Gravewarden. Tucked = worn under a cape or high collar. Grown with forge/groom.py, baked to shell + cards by hair.py."
+}

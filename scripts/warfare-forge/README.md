@@ -120,12 +120,20 @@ normals), both textured from images *rendered from strands* (an 8-lock atlas and
 per colour). Alpha clip 0.5 (glTF MASK), double sided, ~1-2.2k tris per piece, one GLB per piece on
 the `head` bone so hair and beard swap like any item:
 
+Specs: `specs/items/hair_*.json`, `beard_*.json` (`"kind": "hair"`, no `inv`: hair is a look, not
+loot; `style` or `beard`, `hair_len`, `colour`, `grey`, `variants` for colours, `bases`, `tucked`).
+
 ```bash
-$PY scripts/warfare-forge/hair.py                                   # every style + beard, both bodies
-$PY scripts/warfare-forge/hair.py --style long_greasy --beard none --base base_female --preview /tmp/h.png
+$PY scripts/warfare-forge/hair.py                                   # every hair/beard spec, every base
+$PY scripts/warfare-forge/hair.py specs/items/hair_slick.json --bases=base --preview=/tmp/h.png
+$PY scripts/warfare-forge/forge.py specs/items/hair_slick.json      # the same through the front door
 ```
 
-Writes `items/hair_<style>[@base_female].glb` and `items/beard_<kind>[@base_female].glb`.
+Writes `items/<id>[_<variant>][_tucked][@base_female].glb`. **Tucked**: long styles also build a copy
+that stops at the collar line; the game shows it while a cape or a high collar is worn, so cards never
+poke through them (strand hair in hero.py instead falls over the cape: it collides with worn gear).
+Pale hair: hero.py lowers the stage's hair rims to 0.22 by default (env `FORGE_HAIR_RIM` overrides),
+and the head key light skips the hair (it flattened strands into a bright cap).
 
 ## Spec kinds
 
