@@ -157,6 +157,14 @@ sphere, torus, solidify). It is then usable as `{"type": "<name>", ...}` in any 
   `socket_muzzle`, `socket_under`, `socket_side`, `socket_mag`, `socket_offhand`. `socket_side` is turned 90° about Y
   on long guns (side pieces are built hanging -Z like under-rail ones and land on the right-hand rail), so parent an
   attachment to its socket (`socket.add(att)`), never just copy the socket's position. Pistols put it under the dust cover.
+- **In hand, on the ground, at the muzzle.** At the game camera (36–80 px per metre) a real-size gun is a thin dark line
+  and every class looks the same, so, as top-down and isometric shooters do, guns are drawn bigger in the hand than in
+  the world: each gun spec has `"hold": {"scale": [girth, length, girth]}` (gun-local X, Y, Z; pistol 1.6/1.5 up to
+  rifle 1.4/1.15). Apply it to the gun node only while it is held (attachments parented to its sockets scale with it);
+  drops, the bag and icons stay 1.0. Every gun GLB has `pose_ground` (lying on its left side, right side up): lay a
+  dropped gun with `gun.matrix = spot * inverse(pose_ground.matrix)`. `socket_muzzle` sits on the bore for the flash
+  (fire along local -Y); every muzzle attachment carries its own `socket_muzzle` at its tip, so chain the flash there
+  when one is fitted.
 - **Inventory sizes.** Every gun spec has `"inv": {"w", "h", "slot"}` (cells, columns x rows; slot `gun` or `sidearm`);
   every attachment has its row in `guns.ATTACHMENT_INV` (w, h, mount, fits, slot `attachment`). Rule: pistol 2x1, SMG
   3x2, rifle and shotgun 4x2, DMR, sniper and LMG 5x2; short attachments 1 cell, every scope and can 2x1, every mag 1x2,

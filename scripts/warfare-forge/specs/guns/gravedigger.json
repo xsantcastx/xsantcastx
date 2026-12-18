@@ -1,6 +1,7 @@
 {
   "id": "gravedigger", "name": "Gravedigger", "class": "lmg",
   "inv": {"w": 5, "h": 2, "slot": "gun"},
+  "hold": {"scale": [1.5, 1.15, 1.5]},
   "notes": "Belt-fed LMG: long heavy receiver with a hinged feed cover, ammo box hanging under the left side feeding a brass belt, heavy barrel with gas tube, carry handle and a deployed bipod.",
   "finish": {"furniture": "metal_painted", "furniture_color": "olive", "metal_color": "gunmetal", "wear": 0.45, "dirt": 0.32},
   "bore_z": 0.088,

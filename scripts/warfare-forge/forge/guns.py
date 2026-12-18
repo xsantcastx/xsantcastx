@@ -746,6 +746,18 @@ def finish(parts, name, sockets, size=512, do_bake=True, rots=None):
     return obj, empties
 
 
+def ground_pose(obj):
+    """Empty 'pose_ground' for a gun dropped on the ground, lying on its left side (+X down) so the right side
+    with the ejection port, bolt and side rail faces the sky. It marks the contact point on the gun with its local
+    +Z pointing up out of the ground. To lay the gun down in the game: gun.matrix = groundSpot * inverse(pose.matrix)
+    (Three.js: gun.matrix.copy(spot).multiply(pose.matrix.clone().invert()))."""
+    vs = [v.co for v in obj.data.vertices]
+    xm = max(v.x for v in vs)
+    y0, y1 = min(v.y for v in vs), max(v.y for v in vs)
+    z0, z1 = min(v.z for v in vs), max(v.z for v in vs)
+    return _empty('pose_ground', (xm, (y0 + y1) / 2, (z0 + z1) / 2), obj, (0.0, math.radians(-90), 0.0))
+
+
 def _demetal(obj):
     """bake.py bakes the DIFFUSE colour pass, which Cycles scales by (1 - metallic): metals would bake
     near-black. Zero Metallic before baking; bake.py still restores metal via forge_metal + roughness."""
@@ -777,7 +789,8 @@ def build_gun(spec, do_bake=True):
         P.sockets['socket_side'] = HG['side']; P.rot['socket_side'] = SIDE_ROT
     for k, v in spec.get('sockets', {}).items():
         P.sockets[k] = tuple(v)
-    return finish(P.objs, spec['id'], P.sockets, do_bake=do_bake, rots=P.rot)
+    obj, empties = finish(P.objs, spec['id'], P.sockets, do_bake=do_bake, rots=P.rot)
+    return obj, empties + [ground_pose(obj)]
 
 
 # ----------------------------------------------------------------------------------------- attachments
@@ -979,6 +992,9 @@ def build_attachment(name, do_bake=True):
     else:
         raise ValueError('attachment ' + name)
     obj, _ = finish(P.objs, name, {}, size=256, do_bake=do_bake)
+    if ATTACHMENT_INV[name]['mount'] == 'muzzle':
+        # the flash and smoke move to the end of a can, brake or comp: chain VFX to this instead of the gun's socket
+        return obj, [_empty('socket_muzzle', (0.0, min(v.co.y for v in obj.data.vertices), 0.0), obj)]
     return obj, []
 
 
