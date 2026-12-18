@@ -1,5 +1,6 @@
 {
   "id": "hornet", "name": "Hornet", "class": "smg",
+  "inv": {"w": 3, "h": 2, "slot": "gun"},
   "notes": "Compact SMG: one chunky polymer receiver with an angled nose and hand stop, straight box mag, skeleton stock.",
   "finish": {"furniture": "polymer", "furniture_color": "polymer", "metal_color": "gunmetal", "wear": 0.3, "dirt": 0.22},
   "bore_z": 0.072,

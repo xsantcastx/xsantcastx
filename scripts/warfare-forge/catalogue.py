@@ -49,11 +49,16 @@ for s in specs('loadouts'):
     v = s.get('variants', {})
     L.append(f'- **{s["id"]}**: ' + ', '.join(i + (f' ({v[i]})' if i in v else '') for i in s['items']))
 
-L += ['', '## Guns', '', '| id | class | file |', '|---|---|---|']
+L += ['', '## Guns', '', '| id | class | inventory | file |', '|---|---|---|---|']
 for s in specs('guns'):
-    L.append(f'| {s["id"]} | {s.get("class", s.get("receiver", {}).get("style", ""))} | guns/{s["id"]}.glb, {kb("guns/" + s["id"] + ".glb")} |')
+    iv = s.get('inv', {})
+    L.append(f'| {s["id"]} | {s.get("class", s.get("receiver", {}).get("style", ""))} | {iv.get("w", "?")}x{iv.get("h", "?")} {iv.get("slot", "")} | guns/{s["id"]}.glb, {kb("guns/" + s["id"] + ".glb")} |')
 from forge import guns  # noqa: E402
-L += ['', 'Attachments: ' + ', '.join(f'{a} ({kb("guns/attachments/" + a + ".glb")})' for a in guns.ATTACHMENTS)]
+L += ['', '## Attachments', '', 'Sizes are inventory cells (w x h); mount is the gun socket (`socket_<mount>`).', '',
+      '| id | name | inventory | mount | fits | file |', '|---|---|---|---|---|---|']
+for a in guns.ATTACHMENTS:
+    iv = guns.ATTACHMENT_INV[a]
+    L.append(f'| {a} | {iv["name"]} | {iv["w"]}x{iv["h"]} | {iv["mount"]} | {", ".join(iv["fits"])} | guns/attachments/{a}.glb, {kb("guns/attachments/" + a + ".glb")} |')
 
 L += ['', '## Parts you can build with', '', '### Gear pieces (`{"type": ...}` in any spec)', '']
 for name, fn in sorted(gear.GEAR.items()):
