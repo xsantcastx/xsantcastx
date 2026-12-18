@@ -90,7 +90,7 @@ def catalogue():
         out[s['id']] = dict(w=inv['w'], h=inv['h'], slot=inv.get('slot', s.get('slot')), stack=inv.get('stack', 1),
                             cat=inv.get('angle', CATEGORY.get(s.get('slot'), 'armour')),
                             glb=os.path.join(MODELS, 'items', s['id'] + '.glb'), skins=list(s.get('variants', {})),
-                            folder='items', ingame=inv.get('ingame', True))
+                            folder='items', ingame=inv.get('ingame', True), tier=s.get('tier'))
     for f in sorted(os.listdir(os.path.join(spec_dir, 'loot'))) if os.path.isdir(os.path.join(spec_dir, 'loot')) else []:
         if not f.endswith('.json'):
             continue
@@ -143,6 +143,8 @@ def write_manifest(cat=None):
              'glb': _rel(c['glb']) if os.path.exists(c['glb']) else None,
              'glb_female': _rel(fem) if os.path.exists(fem) else None,
              'lods': lods, 'icon': _rel(icon) if os.path.exists(icon) else None, **c.get('extra', {})}
+        if c.get('tier'):
+            e['tier'] = c['tier']
         skins = {}
         for v in c['skins']:
             g = base + '_' + v + '.glb'
@@ -253,7 +255,24 @@ def _mean_lum(img):
     return float((lum * a).sum() / a.sum())
 
 
-def render(glb, out, w, h, cat='armour'):
+def _tier_ticks(img, tier):
+    """Armour tier on the icon (forge/tiers.py): 1-3 short bone-white bars stacked in the top-left
+    corner, each with a dark outline, the way loot shooters stamp a class on gear. Painted into the
+    already scaled icon's pixels (alpha kept)."""
+    import numpy as np
+    W, H = img.size
+    px = np.empty(W * H * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(H, W, 4)                 # Blender rows run bottom to top
+    bw, bh, gap, x0, y0 = 12, 4, 3, 5, 5
+    for i in range(tier):
+        top = H - 1 - (y0 + i * (bh + gap))
+        px[top - bh:top + 2, x0 - 1:x0 + bw + 1] = (0.03, 0.03, 0.03, 1.0)
+        px[top - bh + 1:top + 1, x0:x0 + bw] = (0.86, 0.82, 0.72, 1.0)
+    img.pixels.foreach_set(px.ravel())
+
+
+def render(glb, out, w, h, cat='armour', tier=None):
     """Render one GLB (plain or compressed) into a w x h-cell icon at `out` (.webp or .png)."""
     import bpy
     from mathutils import Vector
@@ -308,6 +327,8 @@ def render(glb, out, w, h, cat='armour'):
             bpy.ops.render.render(write_still=True)
             img = bpy.data.images.load(raw)
         img.scale(w * CELL, h * CELL)
+        if tier:
+            _tier_ticks(img, tier)
         os.makedirs(os.path.dirname(out), exist_ok=True)
         img.filepath_raw = out
         img.file_format = 'WEBP' if out.endswith('.webp') else 'PNG'
@@ -326,7 +347,7 @@ def render_all(ids=None):
             if not os.path.exists(glb):
                 print(f'{name}: no GLB, skipped')
                 continue
-            p = render(glb, os.path.join(ICONS, name + '.webp'), c['w'], c['h'], c['cat'])
+            p = render(glb, os.path.join(ICONS, name + '.webp'), c['w'], c['h'], c['cat'], c.get('tier'))
             done.append(p)
             print(f'{name}: icon {c["w"]}x{c["h"]} -> {_rel(p)} ({os.path.getsize(p) // 1024} KB)')
     write_manifest(cat)

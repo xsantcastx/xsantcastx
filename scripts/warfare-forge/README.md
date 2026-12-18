@@ -482,6 +482,31 @@ To make a new house prefab:
 3. Look at it: `$PY scripts/warfare-forge/house.py specs/prefabs/<id>.json --render out.png` (night,
    roof off, near walls cut low) and again with `--roof`.
 
+## Armour tiers (`forge/tiers.py`)
+
+Every armour slot comes in three tiers, so a player reads an enemy's protection at a glance, the way
+Tarkov's armour classes, The Division's gear and Hunt's kits do:
+
+1. **Coverage grows with the tier.** Tier 1 covers the vitals, tier 2 adds plates and pads, and tier 3
+   closes the gaps (visor, nape, collar, groin, shoulders, shins). At isometric zoom the silhouette shows the tier.
+2. **The material climbs.** Tier 1 is cloth and polymer, tier 2 is painted plates, tier 3 is thick
+   chipped steel.
+3. **The icon is stamped.** A spec's `"tier": 1-3` puts 1-3 bars in the icon's top-left corner, and
+   items.json carries `tier`.
+
+| Slot (grid) | Tier 1 | Tier 2 | Tier 3 |
+|---|---|---|---|
+| head (2x2) | `helmet_bump` | `helmet_combat` | `helmet_heavy` (visor `up`/`down`) |
+| vest (3x3) | `vest_soft` | `plate_carrier` | `plate_heavy` |
+| torso (2x3) | `jacket_field` | `smock_padded` | `shirt_ballistic` |
+| legs (2x2) | `trousers_cargo` | `trousers_armoured` | `legs_heavy` |
+
+The ids, rarities and armour numbers live in the sim (`src/app/warfare/sim/items.ts`), and worn armour
+caps at 100. The loadouts `soldier_tier1..3` wear one whole tier. `tiers._limb_plate` puts a curved
+plate on any limb, ray cast to the body. Measure it mid-segment, because near the joints the ray
+runs into the pelvis. In hero renders, an item spec with `"rim": "low"` gets the weak rim share that
+feet and knees get, because big curved leg plates mirror the cold rims as white.
+
 ## Quality bar
 
 Render a preview of anything you add (`preview.py`, and the game-light viewer if you have one) and

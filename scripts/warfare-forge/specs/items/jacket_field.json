@@ -2,7 +2,12 @@
   "id": "jacket_field",
   "kind": "item",
   "slot": "torso",
-  "inv": {"w": 2, "h": 3, "stack": 1},
+  "tier": 1,
+  "inv": {
+    "w": 2,
+    "h": 3,
+    "stack": 1
+  },
   "texture": 1024,
   "materials": {
     "jacket": {

@@ -103,7 +103,8 @@ def main(argv):
     # glare, so the stage gives them a weak share of the rims (like the skin)
     slot_of = {it['id']: it.get('slot') for it in items}
     feet = [m for m in meshes if slot_of.get(m.name.split('.')[0]) == 'feet']
-    knees = [m for m in meshes if slot_of.get(m.name.split('.')[0]) == 'knees']
+    low_rim = {it['id'] for it in items if it.get('rim') == 'low'}   # big curved leg plates mirror the rims like sabatons
+    knees = [m for m in meshes if slot_of.get(m.name.split('.')[0]) == 'knees' or m.name.split('.')[0] in low_rim]
     meshes = [m for m in meshes if m not in feet and m not in knees]
     hb = B.rig.pose.bones.get('head')
     head_at = tuple(B.rig.matrix_world @ hb.head.lerp(hb.tail, 0.45)) if hb else None

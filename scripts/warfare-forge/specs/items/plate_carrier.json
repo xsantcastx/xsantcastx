@@ -2,7 +2,12 @@
   "id": "plate_carrier",
   "kind": "item",
   "slot": "vest",
-  "inv": {"w": 3, "h": 3, "stack": 1},
+  "tier": 2,
+  "inv": {
+    "w": 3,
+    "h": 3,
+    "stack": 1
+  },
   "texture": 1024,
   "materials": {
     "vest": {
