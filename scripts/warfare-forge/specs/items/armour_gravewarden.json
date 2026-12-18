@@ -18,9 +18,9 @@
    {"regions": ["foot"], "mat": "leather", "thickness": 0.006}
  ],
  "gear": [
-   {"type": "cuirass", "plates": 3},
+   {"type": "cuirass", "plates": 4},
    {"type": "fauld", "rows": 2},
-      {"type": "pauldron", "sides": ["L", "R"], "size": 1.75, "size_L": 1.15, "lames": 3, "skull": "L", "fringe": 7},
+      {"type": "pauldron", "sides": ["L", "R"], "size": 1.75, "size_L": 1.15, "lames": 3, "skull": "L", "horns": "R", "fringe": 7},
    {"type": "bracer"},
    {"type": "greave"},
    {"type": "sabaton"},
