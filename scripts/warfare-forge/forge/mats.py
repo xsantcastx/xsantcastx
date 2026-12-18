@@ -308,18 +308,61 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         fine = _noise(g, 160 * scale, 2, 0.5, obj)
         bump_h = _math(g, 'ADD', _math(g, 'MULTIPLY', folds.outputs['Fac'], 0.5), _math(g, 'MULTIPLY', fine.outputs['Fac'], 0.12))
     elif k in ('zombie_skin', 'flesh'):
-        mott = _noise(g, 14 * scale, 6, 0.6, obj)
-        col = _mix(g, tuple(v * 0.8 for v in base[:3]) + (1,), tuple(min(1, v * 1.1) for v in base[:3]) + (1,), mott.outputs['Fac'])
+        # shared: domain-warped mottling, crease occlusion (broad + tight) and concave pointiness
+        pt = g.n('ShaderNodeNewGeometry').outputs['Pointiness']
+        cav = _f(g, _ramp(g, pt, 0.42, 0.495, (1, 1, 1, 1), (0, 0, 0, 1)))
+        ao_b = g.n('ShaderNodeAmbientOcclusion', Distance=0.06)
+        ao_s = g.n('ShaderNodeAmbientOcclusion', Distance=0.015, _only_local=True)
+        crease = _add(g, _mul(g, _math(g, 'SUBTRACT', 1.0, ao_b.outputs['AO']), 1.2),
+                      _mul(g, _math(g, 'SUBTRACT', 1.0, ao_s.outputs['AO']), 2.0), _mul(g, cav, 0.5))
+        crease = _math(g, 'MINIMUM', crease, 1.0)
+        wv = _warp(g, obj, 0.3, 2.0 * scale)
+        m1 = _noise(g, 6 * scale, 6, 0.6, wv).outputs['Fac']
+        m2 = _noise(g, 2.2 * scale, 4, 0.5, obj).outputs['Fac']
+        pores = _noise(g, 300 * scale, 2, 0.5, obj).outputs['Fac']
+        extra = {}
+        grime_k, dirt = dirt, 0          # this branch lays its own grime; skip the generic brown dirt pass
         if k == 'zombie_skin':
-            veins = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=12 * scale)
-            g.set(veins, 'Vector', obj)
-            vm = _ramp(g, veins.outputs['Distance'], 0.0, 0.025, (0.45, 0.45, 0.45, 1), (0, 0, 0, 1))
-            col = _mix(g, col, rgb('bruise'), _math(g, 'MULTIPLY', g.n('ShaderNodeSeparateColor', Color=vm).outputs[0], _noise(g, 3, 2, 0.5, obj).outputs['Fac']))
-            sores = _noise(g, 5 * scale, 5, 0.6, obj)
-            col = _mix(g, col, rgb('#3a1410'), _ramp(g, sores.outputs['Fac'], 0.63, 0.7))
-        if k == 'flesh':
-            rough = 0.45
-        bump_h = _math(g, 'MULTIPLY', _noise(g, 60 * scale, 4, 0.6, obj).outputs['Fac'], 0.3)
+            # dead skin: grey-green mottling bruising to purple, dark veins under it, wet sores with a
+            # peeling pale rim, grime packed in every crease; only the sores and creases are wet
+            col = _mix(g, _tint(base, 0.5), _tint(base, 1.05), m1)
+            col = _mix(g, col, _tint(base, (0.8, 1.15, 0.75)), _mul(g, _ramp_f(g, _noise(g, 4 * scale, 5, 0.6, wv).outputs['Fac'], 0.52, 0.75), 0.7))
+            bruise = _ramp_f(g, m2, 0.5, 0.74)
+            col = _mix(g, col, _tint(base, (1.25, 0.7, 1.35)), _mul(g, bruise, 0.85))
+            col = _mix(g, col, rgb('#1a0c1c'), _mul(g, _ramp_f(g, m2, 0.66, 0.8), 0.6))      # bruise cores
+            veins = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=9 * scale)
+            g.set(veins, 'Vector', _warp(g, obj, 0.18, 6 * scale))
+            vl = _f(g, _ramp(g, veins.outputs['Distance'], 0.0, 0.02, (1, 1, 1, 1), (0, 0, 0, 1)))
+            vl = _mul(g, vl, _ramp_f(g, _noise(g, 3 * scale, 3, 0.5, obj).outputs['Fac'], 0.42, 0.62))
+            col = _mix(g, col, rgb('#0e0812'), _mul(g, vl, 0.75))
+            sn = _noise(g, 5 * scale, 5, 0.6, wv).outputs['Fac']
+            sore = _ramp_f(g, sn, 0.645, 0.685)
+            rim = _mul(g, _ramp_f(g, sn, 0.6, 0.645), _math(g, 'SUBTRACT', 1.0, sore))
+            col = _mix(g, col, _tint(base, (1.9, 1.75, 1.2)), _mul(g, rim, 0.55))            # peeling, pale dead edge
+            col = _mix(g, col, rgb('#260605'), sore)                                          # raw, wet sore
+            flake = _ramp_f(g, _noise(g, 22 * scale, 4, 0.7, obj).outputs['Fac'], 0.62, 0.66)
+            col = _mix(g, col, _tint(base, 1.6), _mul(g, flake, 0.35))
+            grime = _math(g, 'MINIMUM', _mul(g, crease, 0.6 + 0.6 * grime_k), 1.0)
+            col = _mix(g, col, rgb('#080605'), grime)
+            wet = _math(g, 'MAXIMUM', sore, _mul(g, crease, 0.15))
+            rough = _math(g, 'MAXIMUM', _add(g, 0.8, _mul(g, wet, -0.55), _mul(g, flake, 0.15), _mul(g, m1, 0.08)), 0.18)
+            bump_h = _add(g, _mul(g, pores, 0.12), _mul(g, m1, 0.15), _mul(g, vl, 0.25), _mul(g, sore, -0.5), _mul(g, rim, 0.25))
+            # dry dead skin is matte (a full dielectric sheen reads pale on near-black albedo); wet bits gloss
+            extra = {'Coat Weight': _mul(g, sore, 0.6), 'Coat Roughness': 0.2, 'Specular IOR Level': _add(g, 0.22, _mul(g, wet, 0.5))}
+            bump_s = 0.3
+        else:
+            # raw meat: dark red, glistening, fibres along the body, black clotted crevices, yellow fat
+            fib = g.n('ShaderNodeTexWave', Scale=60 * scale, Distortion=4, Detail=3, _wave_type='BANDS', _bands_direction='Z')
+            g.set(fib, 'Vector', _warp(g, obj, 0.08, 8 * scale))
+            ff = fib.outputs['Fac']
+            col = _mix(g, _tint(base, 0.6), _tint(base, 1.5), _mul(g, _add(g, _mul(g, m1, 0.6), _mul(g, ff, 0.4)), 1.0))
+            fat = _ramp_f(g, _noise(g, 14 * scale, 4, 0.6, wv).outputs['Fac'], 0.66, 0.72)
+            col = _mix(g, col, rgb('#5a4216'), _mul(g, fat, 0.6))
+            col = _mix(g, col, rgb('#0c0101'), _math(g, 'MINIMUM', _mul(g, crease, 0.6 + 0.4 * grime_k), 1.0))
+            rough = _add(g, 0.22, _mul(g, m1, 0.15), _mul(g, fat, 0.1))
+            bump_h = _add(g, _mul(g, ff, 0.35), _mul(g, pores, 0.1), _mul(g, m1, 0.2))
+            extra = {'Coat Weight': 0.6, 'Coat Roughness': 0.15}
+            bump_s = 0.35
     elif k in ('metal_painted', 'gunmetal', 'polymer'):
         mott = _noise(g, 18 * scale, 6, 0.6, obj)
         col = _mix(g, base, tuple(v * 0.75 for v in base[:3]) + (1,), _ramp(g, mott.outputs['Fac'], 0.3, 0.75))

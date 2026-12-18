@@ -19,6 +19,11 @@
     "head_forward": 0.14,
     "asym": 1.2,
     "jaw": 1.4,
+    "rot": 0.85,
+    "jaw_open": 0.15,
+    "nose_gone": 0.6,
+    "brow": 1.2,
+    "underbite": 1.0,
     "seed": 23
   },
   "tris": 5600,

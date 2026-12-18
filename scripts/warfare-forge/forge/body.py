@@ -10,6 +10,7 @@ import bpy
 from .util import link, bake_mesh, apply_mod, decimate_to, shade_smooth, look_quat
 
 VISIBLE = 0.575   # metaball surface sits at ~0.575 x radius (threshold 0.6, stiffness 2)
+FACE_KEEP = 0.04  # undead: Decimate vertex weight on the face (0.04 ~ 1.7x the face's share of triangles)
 
 DEFAULT_BODY = {
     'height': 1.8,        # metres, crown of the head
@@ -29,6 +30,14 @@ DEFAULT_BODY = {
     'gaunt': 0.0,         # 0 healthy .. 1 skin on bones (thins limbs, shows ribs)
     'asym': 0.0,          # random lopsidedness (zombies)
     'jaw': 1.0,
+    # undead faces (all 0 = the living human head, unchanged)
+    'rot': 0.0,           # decay: deep eye sockets, hollow cheeks and temples, sharp cheekbones, torn ear
+    'jaw_open': 0.0,      # slack jaw hanging open (0..1)
+    'nose_gone': 0.0,     # nose rotted off: a nasal cavity instead
+    'lipless': 0.0,       # lips gone: the teeth show in a grin
+    'brow': 0.0,          # heavy brow ridge (Brutes)
+    'underbite': 0.0,     # lower jaw pushed forward (Brutes)
+    'skull_long': 0.0,    # elongated cranium (Ghouls)
     'seed': 1,
 }
 
@@ -244,19 +253,32 @@ def sculpt_human(b, J, meta):
     m.capsule(J['neck'] + Vector((0, 0.01, 0)), J['head'] + Vector((0, 0.015, 0.02)), 0.052 * k * b['neck'])
     for s in (1, -1):  # the two cords from behind the ears to the notch between the collarbones
         m.capsule(hc + Vector((s * 0.05 * hs, 0.01, -0.06 * hs)), ch + Vector((s * 0.015, -0.085 * k, 0.15 * k)), 0.012 * k)
-    m.ellipsoid(hc + Vector((0, 0.012 * hs, 0.012 * hs)), 0.078 * hs, 0.096 * hs, 0.104 * hs)             # cranium
-    m.ellipsoid(hc + Vector((0, 0.035 * hs, -0.015 * hs)), 0.066 * hs, 0.06 * hs, 0.065 * hs)            # back of the skull
-    m.ellipsoid(hc + Vector((0, -0.05 * hs, -0.07 * hs)), 0.054 * hs * b['jaw'], 0.052 * hs, 0.05 * hs)  # jaw
-    m.ellipsoid(hc + Vector((0, -0.08 * hs, -0.105 * hs)), 0.021 * hs * b['jaw'], 0.016 * hs, 0.017 * hs, stiff=1.3)  # chin
+    rot, jo, ng, ll = b['rot'], b['jaw_open'], b['nose_gone'], b['lipless']
+    sl, ub = b['skull_long'], b['underbite']
+    jd = Vector((0, -0.014 * ub * hs, -0.026 * jo * hs))     # where the lower jaw hangs
+    m.ellipsoid(hc + Vector((0, (0.012 + 0.02 * sl) * hs, (0.012 + 0.012 * sl) * hs)), 0.078 * hs * (1 - 0.06 * sl),
+                0.096 * hs * (1 + 0.22 * sl), 0.104 * hs * (1 + 0.08 * sl))                        # cranium
+    m.ellipsoid(hc + Vector((0, (0.035 + 0.045 * sl) * hs, (-0.015 + 0.02 * sl) * hs)), 0.066 * hs, 0.06 * hs, 0.065 * hs)  # back of the skull
+    m.ellipsoid(hc + Vector((0, -0.05 * hs, -0.07 * hs)) + jd, 0.054 * hs * b['jaw'], 0.052 * hs, 0.05 * hs)  # jaw
+    m.ellipsoid(hc + Vector((0, -0.08 * hs, -0.105 * hs)) + jd, 0.021 * hs * b['jaw'], 0.016 * hs, 0.017 * hs, stiff=1.3)  # chin
     m.ellipsoid(hc + Vector((0, -0.045 * hs, -0.025 * hs)), 0.054 * hs, 0.046 * hs, 0.058 * hs)            # face block (maxilla)
-    m.capsule(hc + Vector((0, -0.09 * hs, 0.018 * hs)), hc + Vector((0, -0.112 * hs, -0.032 * hs)), 0.0095 * hs, stiff=1.6)  # nose
-    m.ellipsoid(hc + Vector((0, -0.104 * hs, -0.038 * hs)), 0.017 * hs, 0.01 * hs, 0.01 * hs, stiff=1.4)  # nostrils
+    if ng < 0.5:
+        m.capsule(hc + Vector((0, -0.09 * hs, 0.018 * hs)), hc + Vector((0, -0.112 * hs, -0.032 * hs)), 0.0095 * hs, stiff=1.6)  # nose
+        m.ellipsoid(hc + Vector((0, -0.104 * hs, -0.038 * hs)), 0.017 * hs, 0.01 * hs, 0.01 * hs, stiff=1.4)  # nostrils
     m.ellipsoid(hc + Vector((0, -0.088 * hs, 0.034 * hs)), 0.045 * hs, 0.012 * hs, 0.011 * hs, stiff=0.85)  # brow ridge
-    m.ellipsoid(hc + Vector((0, -0.094 * hs, -0.066 * hs)), 0.02 * hs, 0.01 * hs, 0.008 * hs, stiff=1.0)  # lips
+    if ll < 0.5:
+        m.ellipsoid(hc + Vector((0, -0.094 * hs, -0.066 * hs)), 0.02 * hs, 0.01 * hs, 0.008 * hs, stiff=1.0)  # lips
     for s in (1, -1):
-        m.ellipsoid(hc + Vector((s * 0.078 * hs, 0.005, -0.005)), 0.01 * hs, 0.02 * hs, 0.028 * hs)                    # ears
+        torn = rot > 0 and s < 0
+        m.ellipsoid(hc + Vector((s * 0.078 * hs, 0.005, -0.005 - (0.008 * hs if torn else 0))), 0.01 * hs,
+                    0.02 * hs * (0.6 if torn else 1), 0.028 * hs * (0.55 if torn else 1))                    # ears
         m.ellipsoid(hc + Vector((s * 0.05 * hs, -0.07 * hs, -0.018 * hs)), 0.018 * hs, 0.014 * hs, 0.012 * hs, stiff=1.0)  # cheekbones
         m.ellipsoid(hc + Vector((s * 0.034 * hs, -0.088 * hs, 0.012 * hs)), 0.02 * hs, 0.014 * hs, 0.012 * hs, stiff=1.2, neg=True)  # eye sockets
+    if b['brow']:   # a heavy shelf of brow over the eyes
+        m.ellipsoid(hc + Vector((0, -0.09 * hs, 0.036 * hs)), 0.062 * hs, 0.022 * hs * b['brow'], 0.017 * hs, stiff=1.6)
+        m.ellipsoid(hc + Vector((0, -0.105 * hs, 0.058 * hs)), 0.04 * hs, 0.02 * hs, 0.012 * hs, stiff=1.0, neg=True)  # sloped forehead above it
+    if rot:
+        _rot_face(m, hc, hs, b, jd)
     # ── limbs
     for side, s in (('L', 1), ('R', -1)):
         sp, el, wr, he = J['upper_arm.' + side], J['forearm.' + side], J['hand.' + side], J['hand_end.' + side]
@@ -347,6 +369,30 @@ def hand(m, wr, he, s, hs, claws=0.0, flen=1.0):
     m.solid_capsule(t1, t2, 0.0098 * hs)
 
 
+def _rot_face(m, hc, hs, b, jd):
+    """The dead: carve what rot takes away. Every cut is a centimetre or more so it survives the voxel
+    remesh and the game budget: sockets sunk deep under the brow, hollows under the cheekbones and at
+    the temples, a sharp zygomatic arch, a nasal cavity, a mouth hole between the jaws, a bitten ear."""
+    rot = b['rot']
+    V = lambda x, y, z: hc + Vector((x * hs, y * hs, z * hs))
+
+    def E(c, rx, ry, rz, **kw):
+        return m.ellipsoid(c, rx * hs, ry * hs, rz * hs, **kw)
+    for s in (1, -1):
+        E(V(s * 0.035, -0.083, 0.007), 0.024 * rot, 0.024, 0.021, stiff=1.7, neg=True)        # deep sockets
+        E(V(s * 0.08, -0.045, 0.02), 0.01, 0.022, 0.018, stiff=1.0, neg=True)                   # temple hollows
+        E(V(s * 0.064, -0.066, -0.055), 0.013 * rot, 0.016, 0.028, stiff=1.0, neg=True)        # sunken cheeks
+        m.capsule(V(s * 0.04, -0.084, -0.022), V(s * 0.074, -0.03, -0.012), 0.012 * hs, stiff=2.0)         # zygomatic arch
+        m.capsule(V(s * 0.052, -0.04, -0.105) + jd, V(s * 0.062, -0.0, -0.06), 0.009 * hs, stiff=1.6)     # jaw hinge line
+    if b['nose_gone']:
+        E(V(0, -0.098, -0.03), 0.013, 0.022, 0.019, stiff=1.6, neg=True)                         # nasal cavity
+        E(V(0, -0.093, -0.002), 0.006, 0.012, 0.012, stiff=1.2)                                    # nasal bone stub
+    mo = 0.008 + 0.016 * b['jaw_open'] + 0.004 * b['lipless']
+    E(V(0, -0.096, -0.058) + jd * 0.5, 0.034 + 0.01 * b['lipless'], 0.03, mo, stiff=1.8, neg=True)  # mouth hole
+    E(V(-0.081, 0.004, 0.012), 0.016, 0.014, 0.012, stiff=1.4, neg=True)                         # bitten ear
+    E(V(0, -0.035, -0.13) + jd, 0.05, 0.045, 0.014, stiff=1.2, neg=True)                         # under the jaw: frees it from the neck
+
+
 def _euler(x, y, z):
     from mathutils import Euler
     return Euler((math.radians(x), math.radians(y), math.radians(z))).to_quaternion()
@@ -384,15 +430,34 @@ def build_body(b, tris=6000, resolution=0.008, name='body'):
     if b['asym']:
         import random
         r = random.Random(b['seed'])
+        hc = J['head'] + Vector((0, 0, 0.1 * b['head'] * b['height'] / 1.8))
         for e in meta.mb.elements:
-            e.co = Vector(e.co) + Vector((r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(-1, 1))) * 0.012 * b['asym']
-            e.radius *= 1 + r.uniform(-0.12, 0.12) * b['asym']
+            # the face keeps a little lopsidedness, but not so much that the jitter melts its features
+            f = 0.25 if b['rot'] and (Vector(e.co) - hc).length < 0.14 else 1.0
+            e.co = Vector(e.co) + Vector((r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(-1, 1))) * 0.012 * b['asym'] * f
+            e.radius *= 1 + r.uniform(-0.12, 0.12) * b['asym'] * f
     obj = bake_mesh(meta.obj, name)
     if meta.solids:
         from .util import join
         obj = join([obj] + meta.solids, name)
     obj = apply_mod(obj, 'REMESH', mode='VOXEL', voxel_size=0.0055)
     obj = apply_mod(obj, 'SMOOTH', factor=0.5, iterations=3)
+    if b['rot']:
+        # undead faces carry most of the detail: the collapse spares the face (weighted group, inverted
+        # so weight 1 = keep) and takes the triangles from the body instead
+        hs = b['head'] * b['height'] / 1.8
+        hc = J['head'] + Vector((0, 0, 0.1 * hs))
+        vg = obj.vertex_groups.new(name='_face')
+        for v in obj.data.vertices:
+            d = v.co - hc
+            if d.length < 0.15 * hs:
+                vg.add([v.index], FACE_KEEP if d.y < 0.02 * hs else FACE_KEEP * 0.5, 'REPLACE')
+        from .util import tri_count
+        n = tri_count(obj)
+        if n > tris:
+            obj = apply_mod(obj, 'DECIMATE', ratio=tris / n, use_collapse_triangulate=True,
+                            vertex_group='_face', invert_vertex_group=True, vertex_group_factor=1.0)
+        obj.vertex_groups.remove(obj.vertex_groups['_face'])
     obj = decimate_to(obj, tris)
     shade_smooth(obj)
     return obj, J, b

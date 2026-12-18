@@ -444,25 +444,42 @@ def g_boots(ctx, p):
 
 
 def g_eyes(ctx, p):
+    """Two glowing eyes. On a rotted face (body knob `rot`) they are small embers set deep in the
+    sockets, so the light comes from inside the skull rather than sitting on its surface."""
     hc, hs = ctx.head_c, ctx.hs
     m = ctx.mat(p.get('mat', 'eyes'))
-    return [(sphere(hc + Vector((s * 0.035 * hs, -0.083 * hs, 0.012 * hs)), 0.014 * hs, m, segs=8, rings=6, name='eye'), 'head') for s in (1, -1)]
+    rot = ctx.b.get('rot', 0.0)
+    y, z, r = -0.083 + 0.012 * rot, 0.012 - 0.005 * rot, 0.014 - 0.0055 * rot
+    return [(sphere(hc + Vector((s * 0.035 * hs, y * hs, z * hs)), r * hs, m, segs=8, rings=6, name='eye'), 'head') for s in (1, -1)]
 
 
 def g_teeth(ctx, p):
-    """A grin of broken teeth (the dead): small uneven blocks along the mouth line."""
+    """A grin of broken teeth (the dead): small uneven blocks along the mouth line. The lower row
+    follows the body's slack jaw (`jaw_open`, `underbite`); on a rotted face (`rot`) the teeth sit in
+    receding dark gums (the 'gore' material) and a few are missing."""
     import random
     r = random.Random(p.get('seed', 2))
     hc, hs = ctx.head_c, ctx.hs
     m = ctx.mat(p.get('mat', 'teeth'))
+    b = ctx.b
+    rot, jo, ub = b.get('rot', 0.0), b.get('jaw_open', 0.0), b.get('underbite', 0.0)
     out = []
     n = p.get('count', 8)
     for row, dz in (('up', -0.048), ('down', -0.066 - 0.01 * p.get('open', 0.5))):
+        lo = row == 'down'
+        jy, jz = (-0.014 * ub, -0.026 * jo) if lo else (0.0, 0.0)
+        w = 1.0 + 0.25 * ub if lo else 1.0
         for i in range(n):
+            if rot and r.random() < 0.18 * rot:
+                r.random(); continue                     # a gap where a tooth fell out
             a = (i / (n - 1) - 0.5) * 1.6
-            pos = hc + Vector((math.sin(a) * 0.033 * hs, -0.088 * hs + (1 - math.cos(a)) * 0.03 * hs, dz * hs))
-            h = r.uniform(0.008, 0.016) * hs * p.get('size', 1.0)
+            pos = hc + Vector((math.sin(a) * 0.033 * hs * w, (-0.088 + jy) * hs + (1 - math.cos(a)) * 0.03 * hs, (dz + jz) * hs))
+            h = r.uniform(0.008, 0.016) * hs * p.get('size', 1.0) * (1.35 if lo and ub else 1.0)
             out.append((box(pos, (0.007 * hs, 0.006 * hs, h), m, bevel=0.0015, segs=1, rot=(r.uniform(-15, 15), 0, math.degrees(-a)), name='tooth'), 'head'))
+        if rot and 'gore' in ctx.M:
+            gz = (dz + jz + (0.011 if not lo else -0.011) * p.get('size', 1.0)) * hs
+            out.append((sphere(hc + Vector((0, (-0.08 + jy) * hs, gz)), 0.036 * hs * w, ctx.M['gore'],
+                               scale=(1, 0.55, 0.22), segs=10, rings=5, name='gum'), 'head'))
     return out
 
 
