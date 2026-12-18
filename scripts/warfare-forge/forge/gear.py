@@ -225,8 +225,8 @@ def g_hair(ctx, p):
     m = _hair_mat(ctx, p.get('mat', 'hair'))
     beard = _beard(ctx, p, m) if ctx.b.get('beard', 'stubble') == 'full' else []
     if style == 'slick':
-        # the scalp under slicked locks is skin (it shows in the gaps between them)
-        return [(_scalp(ctx, ctx.mat('skin'), 0.0012, recede=p.get('recede', 0.12)), 'head')] + _hair_slick(ctx, p, m) + beard
+        # no cap under slicked locks: the head's own skin shows in the gaps between them
+        return _hair_slick(ctx, p, m) + beard
     return [(_scalp(ctx, m, 0.0045 if style == 'buzz' else 0.009), 'head')] + beard
 
 
