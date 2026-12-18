@@ -38,6 +38,15 @@ DEFAULT_BODY = {
     'brow': 0.0,          # heavy brow ridge (Brutes)
     'underbite': 0.0,     # lower jaw pushed forward (Brutes)
     'skull_long': 0.0,    # elongated cranium (Ghouls)
+    # living faces (forge/face.py; neutral adult male by default)
+    'face_gaunt': 0.0,    # hollow cheeks and temples, sharp cheekbones (gaunt also feeds it x0.6)
+    'nose': 1.0,          # nose length and projection
+    'eyes_deep': 0.0,     # eyes sunk under the brow
+    'lips': 1.0,          # lip fullness
+    'chin': 1.0,
+    'age': 0.0,           # sagging, deeper folds, thinner lips, lines
+    'iris': '#3d4a52',    # eye colour
+    'hair': None,         # overrides the base hair gear's style: crop | buzz | slick | none
     'seed': 1,
 }
 
@@ -253,6 +262,8 @@ def sculpt_human(b, J, meta):
     m.capsule(J['neck'] + Vector((0, 0.01, 0)), J['head'] + Vector((0, 0.015, 0.02)), 0.052 * k * b['neck'])
     for s in (1, -1):  # the two cords from behind the ears to the notch between the collarbones
         m.capsule(hc + Vector((s * 0.05 * hs, 0.01, -0.06 * hs)), ch + Vector((s * 0.015, -0.085 * k, 0.15 * k)), 0.012 * k)
+    if not b['rot']:
+        return _limbs(b, J, meta, k, ab, lb)   # the living head is sculpted on its own (forge/face.py)
     rot, jo, ng, ll = b['rot'], b['jaw_open'], b['nose_gone'], b['lipless']
     sl, ub = b['skull_long'], b['underbite']
     jd = Vector((0, -0.014 * ub * hs, -0.026 * jo * hs))     # where the lower jaw hangs
@@ -279,6 +290,11 @@ def sculpt_human(b, J, meta):
         m.ellipsoid(hc + Vector((0, -0.105 * hs, 0.058 * hs)), 0.04 * hs, 0.02 * hs, 0.012 * hs, stiff=1.0, neg=True)  # sloped forehead above it
     if rot:
         _rot_face(m, hc, hs, b, jd)
+    _limbs(b, J, meta, k, ab, lb)
+
+
+def _limbs(b, J, meta, k, ab, lb):
+    m = meta
     # ── limbs
     for side, s in (('L', 1), ('R', -1)):
         sp, el, wr, he = J['upper_arm.' + side], J['forearm.' + side], J['hand.' + side], J['hand_end.' + side]
@@ -442,9 +458,13 @@ def build_body(b, tris=6000, resolution=0.008, name='body'):
         obj = join([obj] + meta.solids, name)
     obj = apply_mod(obj, 'REMESH', mode='VOXEL', voxel_size=0.0055)
     obj = apply_mod(obj, 'SMOOTH', factor=0.5, iterations=3)
+    if not b['rot']:
+        from . import face
+        obj = face.union_head(obj, face.sculpt_head(b, J, name + '_head'))
     if b['rot']:
         # undead faces carry most of the detail: the collapse spares the face (weighted group, inverted
-        # so weight 1 = keep) and takes the triangles from the body instead
+        # so weight 1 = keep) and takes the triangles from the body instead. Living heads are sculpted
+        # finer (face.py) and keep a fair share through the plain collapse; weighting them broke heat skinning.
         hs = b['head'] * b['height'] / 1.8
         hc = J['head'] + Vector((0, 0, 0.1 * hs))
         vg = obj.vertex_groups.new(name='_face')

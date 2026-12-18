@@ -27,8 +27,6 @@
    {"type": "greave"},
    {"type": "sabaton"},
    {"type": "tasset", "lames": 3},
-   {"type": "hood"},
-   {"type": "skull_mask"},
    {"type": "spine_ridge", "count": 11},
    {"type": "robe", "length": 0.78, "gap": 6, "hem": 1.6, "mat": "scale", "lining": "lining", "trim": "iron", "rag": 0, "sim": true, "bending": 60, "thick": 0.008},
    {"type": "robe", "top": "shoulders", "length": 1.32, "gap": 205, "hem": 2.4, "folds": 11, "seed": 3, "mat": "cape", "lining": "lining", "rag": 0.45, "weight": 1.6, "thick": 0.008, "sim": true, "bending": 45},
