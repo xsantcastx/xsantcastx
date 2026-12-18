@@ -1,0 +1,25 @@
+{
+  "id": "walker",
+  "kind": "character",
+  "clips": "zombie",
+  "body": {"height": 1.76, "bulk": 0.92, "gaunt": 0.7, "hunch": 0.55, "head_forward": 0.05, "asym": 1.0, "arm_len": 1.08, "jaw": 1.1, "seed": 7},
+  "tris": 3800,
+  "total_tris": 5200,
+  "texture": 1024,
+  "materials": {
+    "skin":   {"kind": "zombie_skin", "color": "#47504a", "wear": 0, "dirt": 0.7, "blood": 0.5},
+    "shirt":  {"kind": "cloth_torn", "color": "flannel_red", "wear": 0.3, "dirt": 0.9, "blood": 0.7},
+    "jeans":  {"kind": "cloth_torn", "color": "denim", "wear": 0.4, "dirt": 1.0, "blood": 0.4},
+    "shoes":  {"kind": "leather", "color": "#2a2420", "wear": 0.5, "dirt": 1.0},
+    "rags":   {"kind": "cloth_torn", "color": "#3a3530", "wear": 0.2, "dirt": 1.0, "blood": 0.5},
+    "bone":   {"kind": "bone", "color": "bone", "wear": 0.2, "dirt": 0.7, "blood": 0.4}
+  },
+  "outfit": {"head": "skin", "neck": "skin", "torso": "shirt", "upper_arm": "shirt", "forearm": "skin",
+             "hand": "skin", "hips": "jeans", "thigh": "jeans", "shin": "jeans", "foot": "shoes"},
+  "thickness": {"shirt": 0.01, "jeans": 0.01, "shoes": 0.012},
+  "gear": [
+    {"type": "eyes"},
+    {"type": "rags", "count": 5, "seed": 11},
+    {"type": "cuffs", "trouser": "jeans", "boot": "shoes", "sleeve": "shirt"}
+  ]
+}

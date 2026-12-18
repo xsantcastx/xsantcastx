@@ -1,0 +1,14 @@
+{
+  "id": "gravedigger", "name": "Gravedigger", "class": "lmg",
+  "notes": "Belt-fed LMG: long heavy receiver with a hinged feed cover, ammo box hanging under the left side feeding a brass belt, heavy barrel with gas tube, carry handle and a deployed bipod.",
+  "finish": {"furniture": "metal_painted", "furniture_color": "olive", "metal_color": "gunmetal", "wear": 0.45, "dirt": 0.22},
+  "bore_z": 0.088,
+  "receiver": {"style": "lmg", "front": -0.25, "back": 0.075, "width": 0.05, "top": 0.028, "bottom": 0.052, "guard_front": -0.075},
+  "handguard": {"style": "lmg", "length": 0.17, "width": 0.058, "height": 0.054, "chamfer": 0.01, "slots": 3, "under_rail": false},
+  "barrel": {"length": 0.25, "r": 0.0135, "gas_tube": 0.15},
+  "muzzle": {"style": "flash", "length": 0.06, "r": 0.016},
+  "stock": {"style": "fixed", "length": 0.25, "height": 0.13, "comb": 0.02, "grip_drop": 0.05, "cheek": false, "width": 0.046},
+  "grip": {"angle": 18, "length": 0.08, "depth": 0.038, "width": 0.032},
+  "magazine": {"style": "ammo_box", "x": 0.018, "y": -0.15, "w": 0.07, "l": 0.13, "h": 0.105, "rounds": 6},
+  "extras": [{"type": "carry_handle", "y": -0.23}, {"type": "bipod", "back": -0.12, "z": -0.03, "length": 0.21, "spread": 16, "rake": 14}]
+}

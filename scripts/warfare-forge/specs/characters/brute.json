@@ -1,0 +1,105 @@
+{
+  "id": "brute",
+  "kind": "character",
+  "clips": "brute",
+  "body": {
+    "plan": "brute",
+    "height": 2.45,
+    "bulk": 1.1,
+    "shoulders": 1.45,
+    "chest": 1.15,
+    "belly": 1.1,
+    "arm_len": 1.2,
+    "arm_bulk": 1.2,
+    "leg_bulk": 1.15,
+    "hand": 1.25,
+    "head": 1.0,
+    "neck": 1.6,
+    "hunch": 0.5,
+    "head_forward": 0.14,
+    "asym": 1.2,
+    "jaw": 1.4,
+    "seed": 23
+  },
+  "tris": 5500,
+  "total_tris": 7500,
+  "texture": 1024,
+  "materials": {
+    "skin": {
+      "kind": "zombie_skin",
+      "color": "#4a4640",
+      "wear": 0,
+      "dirt": 0.7,
+      "blood": 0.8,
+      "scale": 0.7
+    },
+    "pants": {
+      "kind": "cloth_torn",
+      "color": "#2c2a26",
+      "wear": 0.2,
+      "dirt": 1.0,
+      "blood": 0.5
+    },
+    "rags": {
+      "kind": "cloth_torn",
+      "color": "#3a2f28",
+      "wear": 0.2,
+      "dirt": 1.0,
+      "blood": 0.6
+    },
+    "bone": {
+      "kind": "bone",
+      "color": "#8a7c60",
+      "wear": 0.3,
+      "dirt": 0.7,
+      "blood": 0.6
+    },
+    "strap": {
+      "kind": "leather",
+      "color": "#2a1e16",
+      "wear": 0.5,
+      "dirt": 0.8
+    },
+    "eyes": {
+      "kind": "eyes_glow",
+      "color": "#ff6a1e",
+      "emit": 9.0
+    }
+  },
+  "outfit": {
+    "head": "skin",
+    "neck": "skin",
+    "torso": "skin",
+    "upper_arm": "skin",
+    "forearm": "skin",
+    "hand": "skin",
+    "hips": "pants",
+    "thigh": "pants",
+    "shin": "skin",
+    "foot": "skin"
+  },
+  "thickness": {
+    "pants": 0.012
+  },
+  "gear": [
+    {
+      "type": "eyes"
+    },
+    {
+      "type": "spikes",
+      "count": 8,
+      "seed": 4
+    },
+    {
+      "type": "rags",
+      "count": 7,
+      "seed": 9
+    },
+    {
+      "type": "belt",
+      "pouches": [],
+      "holster": false,
+      "mat": "strap"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "soldier",
+  "kind": "character",
+  "clips": "soldier",
+  "body": {"height": 1.8, "bulk": 1.05, "shoulders": 1.05},
+  "tris": 5200,
+  "texture": 1024,
+  "materials": {
+    "jacket":   {"kind": "camo", "color": "ranger_green", "color2": "khaki", "color3": "olive_dark", "wear": 0.4, "dirt": 0.6},
+    "trousers": {"kind": "camo", "color": "ranger_green", "color2": "khaki", "color3": "olive_dark", "wear": 0.4, "dirt": 0.8},
+    "gloves":   {"kind": "leather", "color": "black", "wear": 0.3, "dirt": 0.4},
+    "boots":    {"kind": "leather", "color": "coyote", "wear": 0.5, "dirt": 0.9},
+    "vest":     {"kind": "fabric", "color": "coyote", "wear": 0.5, "dirt": 0.6},
+    "pouch":    {"kind": "fabric", "color": "tan", "wear": 0.5, "dirt": 0.6},
+    "helmet":   {"kind": "metal_painted", "color": "olive", "wear": 0.6, "dirt": 0.5},
+    "pack":     {"kind": "fabric", "color": "olive_dark", "wear": 0.4, "dirt": 0.6},
+    "bedroll":  {"kind": "fabric", "color": "khaki", "wear": 0.3, "dirt": 0.6},
+    "holster":  {"kind": "polymer", "color": "black", "wear": 0.3, "dirt": 0.3},
+    "pad":      {"kind": "polymer", "color": "black", "wear": 0.5, "dirt": 0.6},
+    "scarf":    {"kind": "fabric", "color": "khaki", "wear": 0.2, "dirt": 0.6},
+    "team":     {"kind": "fabric", "color": "teal", "wear": 0.2, "dirt": 0.3},
+    "skin":     {"kind": "skin", "color": "skin_mid", "wear": 0, "dirt": 0.6}
+  },
+  "outfit": {"head": "skin", "neck": "scarf", "torso": "jacket", "upper_arm": "jacket", "forearm": "jacket",
+             "hand": "gloves", "hips": "trousers", "thigh": "trousers", "shin": "trousers", "foot": "boots"},
+  "thickness": {"jacket": 0.012, "trousers": 0.01, "boots": 0.014, "gloves": 0.004, "scarf": 0.01},
+  "gear": [
+    {"type": "helmet", "style": "combat", "band": "team"},
+    {"type": "goggles", "up": true},
+    {"type": "mask"},
+    {"type": "plate_carrier", "pouches": 3, "patch": "team"},
+    {"type": "belt", "pouches": [35, 145]},
+    {"type": "backpack", "size": 0.85},
+    {"type": "knee_pads"},
+    {"type": "cuffs"},
+    {"type": "armband", "side": "L"},
+    {"type": "boots"}
+  ]
+}
