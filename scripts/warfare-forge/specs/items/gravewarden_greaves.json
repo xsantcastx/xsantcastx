@@ -2,6 +2,7 @@
  "id": "gravewarden_greaves",
  "kind": "item",
  "slot": "knees",
+ "inv": {"w": 2, "h": 1, "stack": 1},
  "set": "gravewarden",
  "tags": [
   "skin",

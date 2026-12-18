@@ -1,13 +1,15 @@
 """Warfare Forge front door: build any spec (character or gun) into a compressed GLB.
 
     python scripts/warfare-forge/forge.py specs/characters/soldier.json specs/guns/*.json [--attachments]
-        [--preview out.png] [--no-compress] [--lods] [--bases=base,base_female]
+        [--preview out.png] [--no-compress] [--lods] [--bases=base,base_female] [--no-icons]
 
 Items are built once per base body in forge/modular.BASES (items/<id>.glb for the default male base,
 items/<id>@<base>.glb for each other); --bases= limits a run, an item's own "bases" narrows it.
 
 --lods (or a spec's "lods" block) also writes <id>_lod1.glb and <id>_lod2.glb (forge/lod.py).
 A spec's "highpoly" block bakes a displaced high-poly copy onto the game mesh (forge/bake.py).
+Every built item with an "inv" block, gun and attachment also gets its inventory icon and its entry in
+src/assets/warfare/items.json (forge/icons.py; --no-icons skips both).
 
 Spec kinds: base (players/), item (items/: one equippable piece + its skins), loadout (presets),
 env (env/: city pieces, props, ground slabs; variants via "from" + "ops", see forge/library.py),
@@ -119,6 +121,16 @@ def main(argv):
         if do_compress and path not in raw:
             compress(path)
         print(f'  {os.path.relpath(path, ROOT)}  {os.path.getsize(path) // 1024} KB')
+    if '--no-icons' not in argv:
+        # inventory icons for what was built (items with an "inv" block, guns, attachments) + items.json
+        from forge import icons
+        made = {os.path.basename(p)[:-4] for p in built if '@' not in p and '_lod' not in p}
+        cat = icons.catalogue()
+        ids = [i for i, c in cat.items() if i in made or any(i + '_' + v in made for v in c['skins'])]
+        if ids:
+            icons.render_all(ids)
+        else:
+            icons.write_manifest(cat)
 
 
 if __name__ == '__main__':

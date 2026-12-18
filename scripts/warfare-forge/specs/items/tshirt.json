@@ -1,4 +1,4 @@
-{"id": "tshirt", "kind": "item", "slot": "torso", "texture": 512,
+{"id": "tshirt", "kind": "item", "slot": "torso", "inv": {"w": 2, "h": 3, "stack": 1}, "texture": 512,
  "materials": {"shirt": {"kind": "fabric", "color": "#5a5850", "wear": 0.3, "dirt": 0.7}},
  "garment": [{"regions": ["torso", "upper_arm"], "mat": "shirt", "thickness": 0.009}],
  "variants": {"black": {"materials": {"shirt": {"color": "#1e1e20"}}},

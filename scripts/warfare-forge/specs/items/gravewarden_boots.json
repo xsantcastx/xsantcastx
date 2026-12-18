@@ -2,6 +2,7 @@
  "id": "gravewarden_boots",
  "kind": "item",
  "slot": "feet",
+ "inv": {"w": 2, "h": 2, "stack": 1},
  "set": "gravewarden",
  "tags": [
   "skin",
