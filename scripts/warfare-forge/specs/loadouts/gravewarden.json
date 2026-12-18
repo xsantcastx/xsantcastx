@@ -25,7 +25,9 @@
   "iris": "#7d95a3",
   "hair": "slick",
   "hair_len": 0.13,
-  "beard": "stubble"
+  "beard": "stubble",
+  "frown": 0.3,
+  "face_long": 0.3
  },
  "base_materials": {
   "skin": {
