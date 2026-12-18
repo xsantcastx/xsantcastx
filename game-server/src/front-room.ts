@@ -145,6 +145,7 @@ export class FrontRoom extends Room {
       const next = p.queue[0];
       next.reload ||= old.reload;
       if (next.swap === null) next.swap = old.swap;
+      if (!next.stance) next.stance = old.stance;
     }
   }
 
@@ -263,8 +264,8 @@ export class FrontRoom extends Room {
     for (const [id, p] of this.players) {
       const next = p.queue.shift();
       if (next) { p.last = next; p.ack = next.seq; }
-      const inp = next ?? { ...p.last, reload: false, swap: null };
-      setInput(this.world, id, { mx: inp.mx, my: inp.my, aim: inp.aim, fire: inp.fire, reload: inp.reload, swap: inp.swap });
+      const inp = next ?? { ...p.last, reload: false, swap: null, stance: null };
+      setInput(this.world, id, { mx: inp.mx, my: inp.my, aim: inp.aim, fire: inp.fire, reload: inp.reload, swap: inp.swap, stance: inp.stance ?? null });
     }
     step(this.world, STEP);
     for (const e of drainEvents(this.world)) this.events.push(e);

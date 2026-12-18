@@ -22,6 +22,7 @@ import {
   BOT_AIM_ERROR, BOT_COUNT, BOT_RETREAT_HP, BOT_SIGHT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
   HEAT_HP_STEP, heatAt, MAP_PX, RESPAWN_S, SOLDIER_HP, SOLDIER_RADIUS, SOLDIER_SPEED, SPAWN_SHIELD_S,
   SWAP_S, TILE, WALKER, activeOutpost, OUTPOST_RADIUS, OUTPOSTS, AWARENESS, VISION_FOV, VISION_RANGE, WeaponId, WEAPONS, ZOMBIE_RADIUS, ZOMBIE_SPAWN_MIN_DIST, ZOMBIE_TARGET,
+  STANCES, ZOMBIE_HEAD, type Stance,
 } from './rules';
 import {
   bloaterBlast, createUndead, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
@@ -38,6 +39,8 @@ export interface SoldierInput {
   reload: boolean;
   /** Switch to slot 0 (main) or 1 (secondary). */
   swap: 0 | 1 | null;
+  /** Ask for a stance (stand, crouch, prone); null or missing keeps the current one. */
+  stance?: Stance | null;
 }
 
 export interface GunState {
@@ -69,6 +72,8 @@ export interface Soldier {
   shieldUntil: number;
   /** In Haven or the open Outpost: cannot fire or be hurt. */
   inSafe: boolean;
+  /** Standing, crouched or prone: sets speed, how far you see, and whether low cover hides you. */
+  stance: Stance;
   /** Kills this life: players and zombies. Reset on death. */
   kills: number;
   zombieKills: number;
@@ -103,7 +108,9 @@ export interface Zombie {
 
 export type WarEvent =
   | { type: 'shot'; by: string; weapon: WeaponId; x1: number; y1: number; x2: number; y2: number }
-  | { type: 'hit'; x: number; y: number; zombie: boolean }
+  // For a soldier hit: who was hit, and where the shot came from (fromX/fromY are left out for a silenced gun
+  // once the server filters it, so the victim only gets a rough direction).
+  | { type: 'hit'; x: number; y: number; zombie: boolean; victim?: string; fromX?: number; fromY?: number; silenced?: boolean }
   | { type: 'kill'; killer: string; killerName: string; victim: string; victimName: string; weapon: WeaponId; asZombie?: boolean }
   | { type: 'zombieKill'; killer: string; x: number; y: number }
   | { type: 'death'; victim: string; by: string }
@@ -175,7 +182,7 @@ export function addSoldier(w: World, id: string, name: string, bot: boolean): So
   const s: Soldier = {
     id, name, bot, x: CX, y: CY, aim: 0, hp: SOLDIER_HP, alive: true, respawnAt: 0,
     guns: [{ id: START_KIT[0], ammo: 0, serial: '' }, { id: START_KIT[1], ammo: 0, serial: '' }],
-    active: 0, nextShotAt: 0, reloadUntil: 0, combatUntil: 0, shieldUntil: 0, inSafe: true,
+    active: 0, nextShotAt: 0, reloadUntil: 0, combatUntil: 0, shieldUntil: 0, inSafe: true, stance: 'stand',
     kills: 0, zombieKills: 0, killedBy: null, input: idleInput(), firePressed: false,
     goalX: CX, goalY: CY, thinkAt: 0,
   };
@@ -278,7 +285,12 @@ export function moveSoldier(w: World, s: Soldier, dt: number): void {
   let mx = inp.mx, my = inp.my;
   const len = Math.hypot(mx, my);
   if (len > 1) { mx /= len; my /= len; }
-  const speed = SOLDIER_SPEED * dt;
+  const want = s.risen ? 'stand' : inp.stance ?? s.stance;
+  if (want !== s.stance && STANCES[want]) {
+    s.stance = want;
+    record(w.ledger, { t: w.time, kind: 'stance', actor: s.id, x: s.x, y: s.y, name: want });
+  }
+  const speed = SOLDIER_SPEED * dt * (s.risen ? 1 : STANCES[s.stance].speed);
   const tagged = w.time < s.combatUntil;
   const tryMove = (nx: number, ny: number) => {
     if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS)) return false;
@@ -332,19 +344,32 @@ function useGun(w: World, s: Soldier): void {
   const a = s.aim + (w.rand() * 2 - 1) * def.spread + (s.bot ? (w.rand() * 2 - 1) * BOT_AIM_ERROR : 0);
   const dx = Math.cos(a), dy = Math.sin(a);
   const ox = s.x + dx * (SOLDIER_RADIUS + 4), oy = s.y + dy * (SOLDIER_RADIUS + 4);
-  let dist = rayToWall(w.map, ox, oy, dx, dy, def.range);
+  // Walls stop every shot; a crate stops it only where the shot passes below its top (fired low, or aimed
+  // down at someone low behind it). Standing, you shoot over crates.
+  const eye = STANCES[s.stance].eye;
+  let dist = rayToWall(w.map, ox, oy, dx, dy, def.range, eye);
 
-  // Nearest body on the line: a zombie or another soldier who can be hurt.
+  // Bodies on the line, nearest first: a zombie or another soldier who can be hurt.
   let hitZ: Zombie | null = null;
   let hitS: Soldier | null = null;
+  const bodies: { t: number; z?: Zombie; o?: Soldier; head: number }[] = [];
   for (const z of w.zombies) {
     const t = rayCircle(ox, oy, dx, dy, z.x, z.y, ZOMBIE_RADIUS);
-    if (t !== null && t < dist) { dist = t; hitZ = z; hitS = null; }
+    if (t !== null && t < dist) bodies.push({ t, z, head: ZOMBIE_HEAD });
   }
   for (const o of w.soldiers.values()) {
     if (o === s || !o.alive || sameParty(w, s.id, o.id)) continue; // shots pass through your party
     const t = rayCircle(ox, oy, dx, dy, o.x, o.y, SOLDIER_RADIUS);
-    if (t !== null && t < dist) { dist = t; hitS = o; hitZ = null; }
+    if (t !== null && t < dist) bodies.push({ t, o, head: o.risen ? ZOMBIE_HEAD : STANCES[o.stance].head });
+  }
+  bodies.sort((p, q) => p.t - q.t);
+  for (const b of bodies) {
+    // Low behind a crate: the shot meets the crate first.
+    const cover = rayToWall(w.map, ox, oy, dx, dy, b.t, eye, b.head);
+    if (cover < b.t) { dist = cover; break; }
+    dist = b.t;
+    if (b.z) hitZ = b.z; else hitS = b.o!;
+    break;
   }
   const x2 = ox + dx * dist, y2 = oy + dy * dist;
   w.events.push({ type: 'shot', by: s.id, weapon: gun.id, x1: ox, y1: oy, x2, y2 });
@@ -376,7 +401,7 @@ function useGun(w: World, s: Soldier): void {
   } else if (hitS) {
     if (canBeHurt(w, hitS)) {
       hitS.combatUntil = w.time + COMBAT_TAG_S;
-      w.events.push({ type: 'hit', x: x2, y: y2, zombie: false });
+      w.events.push({ type: 'hit', x: x2, y: y2, zombie: false, victim: hitS.id, fromX: s.x, fromY: s.y, silenced: !!def.silenced });
       record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: hitS.id, weapon: gun.id, serial: gun.serial, x: x2, y: y2, dmg, hpAfter: Math.max(0, hitS.hp - dmg), dist });
       gunHit(w.armory, gun.serial, dmg);
       damageSoldier(w, hitS, dmg, s, gun.id, dist);
@@ -450,23 +475,43 @@ function rayCircle(ox: number, oy: number, dx: number, dy: number, cx: number, c
   return t - Math.sqrt(r * r - d2);
 }
 
-export function lineOfSight(w: World, x1: number, y1: number, x2: number, y2: number): boolean {
+/** A clear line from (x1, y1) at height h1 to (x2, y2) at height h2 (soldier heights; crates are low cover). */
+export function lineOfSight(w: World, x1: number, y1: number, x2: number, y2: number, h1?: number, h2?: number): boolean {
   const d = Math.hypot(x2 - x1, y2 - y1);
   if (d < 1) return true;
-  return rayToWall(w.map, x1, y1, (x2 - x1) / d, (y2 - y1) / d, d) >= d;
+  return rayToWall(w.map, x1, y1, (x2 - x1) / d, (y2 - y1) / d, d, h1, h2) >= d;
+}
+
+/** How high a soldier's head is right now (the dead stand tall). */
+export function headOf(s: Soldier): number {
+  return s.risen ? ZOMBIE_HEAD : STANCES[s.stance].head;
 }
 
 // ── Vision ─────────────────────────────────────────────────────────────────
 
 /** Can soldier `s` see the point (x, y)? Inside the awareness circle, or inside the cone with a clear line. */
-export function canSee(w: World, s: Soldier, x: number, y: number): boolean {
+export function canSee(w: World, s: Soldier, x: number, y: number, targetHead = ZOMBIE_HEAD): boolean {
   const dx = x - s.x, dy = y - s.y;
   const d = Math.hypot(dx, dy);
   if (d <= AWARENESS) return true;
-  if (d > VISION_RANGE) return false;
+  // Inside a safe zone there is no cone: you see the whole zone (owner, 2026-12-18).
+  if (s.inSafe && inSafeZone(x, y, w.time) && sameSafeZone(s.x, s.y, x, y)) return true;
+  const st = s.risen ? STANCES.stand : STANCES[s.stance];
+  if (d > VISION_RANGE * st.vision) return false;
   const off = Math.atan2(Math.sin(Math.atan2(dy, dx) - s.aim), Math.cos(Math.atan2(dy, dx) - s.aim));
   if (Math.abs(off) > VISION_FOV / 2) return false;
-  return lineOfSight(w, s.x, s.y, x, y);
+  return lineOfSight(w, s.x, s.y, x, y, st.eye, targetHead);
+}
+
+/** Can soldier `s` see soldier `o` (their stance decides whether a crate hides them)? */
+export function canSeeSoldier(w: World, s: Soldier, o: Soldier): boolean {
+  return canSee(w, s, o.x, o.y, headOf(o));
+}
+
+/** Both points inside the same safe zone (Haven, or the open Outpost). */
+function sameSafeZone(x1: number, y1: number, x2: number, y2: number): boolean {
+  if (inHaven(x1, y1)) return inHaven(x2, y2);
+  return !inHaven(x2, y2);
 }
 
 /**
@@ -478,7 +523,8 @@ export function visionFan(w: World, s: Soldier, rays = 96): { x: number; y: numb
   for (let i = 0; i <= rays; i++) {
     const a = s.aim - VISION_FOV / 2 + (VISION_FOV * i) / rays;
     const dx = Math.cos(a), dy = Math.sin(a);
-    const d = rayToWall(w.map, s.x, s.y, dx, dy, VISION_RANGE);
+    const range = VISION_RANGE * (s.risen ? 1 : STANCES[s.stance].vision);
+    const d = rayToWall(w.map, s.x, s.y, dx, dy, range, s.risen ? STANCES.stand.eye : STANCES[s.stance].eye);
     out.push({ x: s.x + dx * d, y: s.y + dy * d });
   }
   return out;
@@ -513,7 +559,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
   for (const s of w.soldiers.values()) {
     if (!s.alive || s.inSafe || s.risen) continue;
     const d = Math.hypot(s.x - z.x, s.y - z.y);
-    if (d < best && (s.id === z.targetId || lineOfSight(w, z.x, z.y, s.x, s.y))) { best = d; target = s; }
+    if (d < best && (s.id === z.targetId || lineOfSight(w, z.x, z.y, s.x, s.y, ZOMBIE_HEAD, headOf(s)))) { best = d; target = s; }
   }
   z.targetId = target ? target.id : null;
 
@@ -569,7 +615,7 @@ function think(w: World, s: Soldier): void {
     for (const o of w.soldiers.values()) {
       if (o === s || !o.alive || o.inSafe || w.time < o.shieldUntil || sameParty(w, s.id, o.id)) continue;
       const d = Math.hypot(o.x - s.x, o.y - s.y) * 1.6; // much keener on the dead than on people
-      if (d < best && canSee(w, s, o.x, o.y)) { best = d; tx = o.x; ty = o.y; found = true; }
+      if (d < best && canSeeSoldier(w, s, o)) { best = d; tx = o.x; ty = o.y; found = true; }
     }
   }
   const retreat = s.hp < BOT_RETREAT_HP;

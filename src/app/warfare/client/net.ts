@@ -115,7 +115,7 @@ export class FrontNet {
     if (!me) return;
 
     if (this.room && this.serverId) {
-      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: input.reload, swap: input.swap };
+      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: input.reload, swap: input.swap, stance: input.stance ?? null };
       this.room.send('input', msg);
       this.pending.push(msg);
       if (this.pending.length > SIM_HZ * 2) this.pending.shift();
@@ -190,7 +190,7 @@ export class FrontNet {
       const s = world.soldiers.get(id) ?? this.addOther(world, id);
       const x = lerp(va[1], vb[1]), y = lerp(va[2], vb[2]);
       s.input.mx = x - s.x; s.input.my = y - s.y; // walking animation
-      s.x = x; s.y = y; s.aim = lerpAngle(va[3], vb[3]); s.hp = vb[4]; s.active = vb[5]; s.alive = true;
+      s.x = x; s.y = y; s.aim = lerpAngle(va[3], vb[3]); s.hp = vb[4]; s.active = vb[5]; s.stance = vb[6] ?? 'stand'; s.alive = true;
       s.name = this.roster[id] ?? s.name;
     }
 

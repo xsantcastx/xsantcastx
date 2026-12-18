@@ -38,9 +38,10 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.btn.menu': { en: 'Locker', es: 'Taquilla' },
   'warfare.btn.reload': { en: 'Reload', es: 'Recargar' },
   'warfare.btn.swap': { en: 'Swap gun', es: 'Cambiar arma' },
+  'warfare.btn.stance': { en: 'Stance', es: 'Postura' },
 
   'warfare.menu.library': { en: 'Back to the games library', es: 'Volver a la biblioteca de juegos' },
-  'warfare.menu.keys': { en: 'WASD move · mouse aim · click fire · R reload · 1/2 or Q swap gun · Enter chat · Esc locker', es: 'WASD moverse · ratón apuntar · clic disparar · R recargar · 1/2 o Q cambiar arma · Intro chat · Esc taquilla' },
+  'warfare.menu.keys': { en: 'WASD move · mouse aim · click fire · R reload · 1/2 or Q swap gun · C crouch · Z prone · Enter chat · Esc locker', es: 'WASD moverse · ratón apuntar · clic disparar · R recargar · 1/2 o Q cambiar arma · C agacharse · Z tumbarse · Intro chat · Esc taquilla' },
   'warfare.menu.touch': { en: 'Left thumb moves. Right thumb aims and fires while held.', es: 'El pulgar izquierdo mueve. El derecho apunta y dispara mientras lo mantienes.' },
   'warfare.menu.running': { en: 'The fight keeps going while this is open, so open it in a safe zone.', es: 'El combate sigue mientras esto está abierto, así que ábrelo en una zona segura.' },
   'warfare.menu.rules': { en: 'Haven, in the centre, is always safe. One of the three outer Outposts is safe too, and which one rotates every hour. Shoot or get shot and safe zones close to you for 10 seconds.', es: 'Haven, en el centro, siempre es seguro. Uno de los tres puestos exteriores también lo es, y cuál rota cada hora. Si disparas o te disparan, las zonas seguras se te cierran 10 segundos.' },

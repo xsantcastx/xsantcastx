@@ -7,7 +7,7 @@
  */
 import type { ChatChannel } from './chat';
 import type { WarEvent } from './world';
-import type { WeaponId } from './rules';
+import type { Stance, WeaponId } from './rules';
 
 export const PROTOCOL_VERSION = 1;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
@@ -29,6 +29,7 @@ export interface InputMsg {
   fire: boolean;
   reload: boolean;
   swap: 0 | 1 | null;
+  stance?: Stance | null;
 }
 
 /** Server → client once, right after joining. */
@@ -56,7 +57,7 @@ export interface MeView {
 }
 
 /** Another soldier you can see: [id, x, y, aim, hp, active gun]. Dead or unseen soldiers are left out. */
-export type SoldierView = [string, number, number, number, number, 0 | 1];
+export type SoldierView = [string, number, number, number, number, 0 | 1, Stance?];
 /** A Walker you can see: [id, x, y, hp, maxHp, heat]. */
 export type ZombieView = [number, number, number, number, number, number];
 
@@ -123,5 +124,5 @@ export function sanitizeInput(raw: unknown): InputMsg | null {
   const a = r['aim'];
   const aim = typeof a === 'number' && Number.isFinite(a) ? Math.atan2(Math.sin(a), Math.cos(a)) : 0;
   const sw = r['swap'];
-  return { seq, mx, my, aim, fire: r['fire'] === true, reload: r['reload'] === true, swap: sw === 0 || sw === 1 ? sw : null };
+  return { seq, mx, my, aim, fire: r['fire'] === true, reload: r['reload'] === true, swap: sw === 0 || sw === 1 ? sw : null, stance: r['stance'] === 'stand' || r['stance'] === 'crouch' || r['stance'] === 'prone' ? r['stance'] : null };
 }

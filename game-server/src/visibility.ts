@@ -3,7 +3,7 @@
  * the client uses to paint the dark, so a modified client cannot draw soldiers or Walkers behind walls:
  * they are simply never sent.
  */
-import { canSee, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
+import { canSee, canSeeSoldier, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
 import { partyOf } from '../../src/app/warfare/sim/party';
 import type { MeView, PartyView, SnapshotMsg, SoldierView, ZombieView } from '../../src/app/warfare/sim/protocol';
 
@@ -23,8 +23,8 @@ export function meView(s: Soldier): MeView {
 export function visibleTo(w: World, me: Soldier): { s: SoldierView[]; z: ZombieView[] } {
   const s: SoldierView[] = [];
   for (const o of w.soldiers.values()) {
-    if (o === me || !o.alive || !canSee(w, me, o.x, o.y)) continue;
-    s.push([o.id, r1(o.x), r1(o.y), r3(o.aim), Math.ceil(o.hp), o.active]);
+    if (o === me || !o.alive || !canSeeSoldier(w, me, o)) continue;
+    s.push([o.id, r1(o.x), r1(o.y), r3(o.aim), Math.ceil(o.hp), o.active, o.stance]);
   }
   const z: ZombieView[] = [];
   for (const q of w.zombies) {
@@ -45,7 +45,17 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
     switch (e.type) {
       case 'kill': case 'death': out.push(e); break;
       case 'bite': if (e.target === me.id) out.push(e); break;
-      case 'hit': if (canSee(w, me, e.x, e.y)) out.push(e); break;
+      case 'hit': {
+        if (!canSee(w, me, e.x, e.y)) break;
+        if (e.victim === me.id) {
+          // Hit-direction arc: the exact source for a loud gun; a silenced one gives only a rough bearing.
+          if (!e.silenced) out.push(e);
+          else { const { fromX, fromY, ...rest } = e; out.push({ ...rest, ...roughFrom(me, fromX ?? me.x, fromY ?? me.y) }); }
+        } else {
+          const { fromX: _x, fromY: _y, ...rest } = e; out.push(rest);
+        }
+        break;
+      }
       case 'zombieKill': if (e.killer === me.id || canSee(w, me, e.x, e.y)) out.push(e); break;
       case 'shot': {
         if (e.by === me.id || canSee(w, me, e.x1, e.y1)) { out.push(e); break; }
@@ -92,4 +102,10 @@ export function snapshotFor(w: World, me: Soldier, ack: number, events: readonly
   const { s, z } = visibleTo(w, me);
   const party = partyView(w, me);
   return { t: w.time, ack, me: meView(me), s, z, e: eventsFor(w, me, events), ...(party ? { party } : {}) };
+}
+
+/** A silenced hit: a point 300 px out on a bearing up to ±60° off the true one, so the arc is vague. */
+function roughFrom(me: Soldier, fx: number, fy: number): { fromX: number; fromY: number } {
+  const a = Math.atan2(fy - me.y, fx - me.x) + (Math.random() * 2 - 1) * (Math.PI / 3);
+  return { fromX: me.x + Math.cos(a) * 300, fromY: me.y + Math.sin(a) * 300 };
 }

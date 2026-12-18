@@ -63,6 +63,8 @@ export interface WeaponDef {
   spread: number;
   magazine: number;
   reloadS: number;
+  /** A silenced gun: whoever it hits only learns roughly where the shot came from. */
+  silenced?: boolean;
 }
 
 /**
@@ -116,3 +118,19 @@ export function heatAt(x: number, y: number): number {
   const d = Math.hypot(x - c, y - c) / (c * Math.SQRT2);
   return Math.min(5, 1 + Math.floor(d * 5));
 }
+
+// ── Stances and cover (owner, 2026-12-18) ─────────────────────────────────
+// Heights are in soldier heights (a standing soldier is 1.0). Crates and sandbags are low cover: a standing
+// soldier sees and shoots over them; crouched or prone behind one, you are hidden from anyone not close and
+// above you. Lower stances move slower and see less far, so camping low is a trade, and flanking still works
+// because cover only covers one side.
+export type Stance = 'stand' | 'crouch' | 'prone';
+export const STANCES: Record<Stance, { eye: number; head: number; speed: number; vision: number }> = {
+  stand: { eye: 0.92, head: 0.95, speed: 1, vision: 1 },
+  crouch: { eye: 0.47, head: 0.5, speed: 0.55, vision: 0.85 },
+  prone: { eye: 0.18, head: 0.2, speed: 0.3, vision: 0.65 },
+};
+/** Top of a crate, in soldier heights (the 3D crate is drawn to match). */
+export const CRATE_HEIGHT = 0.6;
+/** Head height of the dead (they are always on their feet). */
+export const ZOMBIE_HEAD = 0.9;

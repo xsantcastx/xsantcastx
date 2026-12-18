@@ -15,7 +15,7 @@ import type { UndeadKind } from './zombies';
 
 export type LedgerKind =
   | 'spawn' | 'shot' | 'hit' | 'kill' | 'zombieKill' | 'death' | 'bite'
-  | 'reload' | 'swap' | 'enterSafe' | 'leaveSafe'
+  | 'reload' | 'swap' | 'enterSafe' | 'leaveSafe' | 'stance'
   // A gun's life (sim/guns.ts): made, changed hands, dropped, tiered up, named, fitted.
   | 'gunIssued' | 'gunTaken' | 'gunDropped' | 'gunTier' | 'gunNamed' | 'gunAttach'
   // The dead (sim/zombies.ts): rose as a zombie, the risen minute ended, caught in a Bloater's burst,
@@ -189,6 +189,7 @@ export function record(l: Ledger, e: Omit<LedgerEntry, 'seq'>): void {
     case 'infected': a.infections++; break;
     case 'restless': a.restless++; break;
     case 'gunIssued': case 'gunTaken': case 'gunDropped': case 'gunTier': case 'gunNamed': case 'gunAttach': break;
+    case 'stance': break;
     case 'enterSafe': case 'leaveSafe': case 'riseEnd': case 'nightfall': case 'dawn': break;
     case 'partyCreate': case 'partyInvite': case 'partyJoin': case 'partyLeave': case 'chat': break;
   }

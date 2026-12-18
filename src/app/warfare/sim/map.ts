@@ -5,7 +5,7 @@
  * Streets run on a 12-tile grid; each block holds a broken building (walls with doors and holes,
  * rubble, supply crates). The Haven square in the centre is open paving.
  */
-import { HAVEN_RADIUS, MAP_PX, MAP_TILES, OUTPOST_RADIUS, OUTPOSTS, TILE } from './rules';
+import { CRATE_HEIGHT, HAVEN_RADIUS, MAP_PX, MAP_TILES, OUTPOST_RADIUS, OUTPOSTS, TILE } from './rules';
 
 export const Tile = {
   Ground: 0,
@@ -137,7 +137,15 @@ export function circleFree(map: WarMap, x: number, y: number, r: number): boolea
  * Distance along a ray until it meets a solid tile (DDA grid walk), capped at maxDist.
  * Bullets and line-of-sight both use it.
  */
-export function rayToWall(map: WarMap, x: number, y: number, dx: number, dy: number, maxDist: number): number {
+export function rayToWall(map: WarMap, x: number, y: number, dx: number, dy: number, maxDist: number, h0?: number, h1?: number): number {
+  // With heights (h0 at the start, h1 at maxDist, in soldier heights), a crate only stops the line where the
+  // line passes below the crate's top; without them every crate is solid.
+  const low = (t: number) => {
+    if (h0 === undefined) return true;
+    const end = h1 ?? h0;
+    const at = (d: number) => h0 + (end - h0) * Math.min(1, d / Math.max(1, maxDist));
+    return Math.min(at(t), at(t + TILE)) < CRATE_HEIGHT;
+  };
   let tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
   const stepX = dx > 0 ? 1 : -1, stepY = dy > 0 ? 1 : -1;
   const tDeltaX = dx === 0 ? Infinity : Math.abs(TILE / dx);
@@ -149,7 +157,8 @@ export function rayToWall(map: WarMap, x: number, y: number, dx: number, dy: num
     if (tMaxX < tMaxY) { t = tMaxX; tMaxX += tDeltaX; tx += stepX; }
     else { t = tMaxY; tMaxY += tDeltaY; ty += stepY; }
     if (t >= maxDist) break;
-    if (isSolid(tileAt(map, tx, ty))) return t;
+    const tile = tileAt(map, tx, ty);
+    if (tile === Tile.Wall || (tile === Tile.Crate && low(t))) return t;
   }
   return maxDist;
 }

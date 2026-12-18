@@ -19,7 +19,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Tile, tileAt } from '../sim/map';
-import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, TILE } from '../sim/rules';
+import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
 import type { Soldier, World, Zombie } from '../sim/world';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
@@ -343,7 +343,7 @@ export class WarScene {
   }
 
   /** `seen(x, y)`: is that point in your sight? Soldiers and Walkers outside it are not drawn. */
-  render(world: World, camX: number, camY: number, dt: number, seen: (x: number, y: number) => boolean): void {
+  render(world: World, camX: number, camY: number, dt: number, seen: (x: number, y: number, head?: number) => boolean): void {
     const t = world.time;
     this.renderer.info.reset();
     this.focus.set(camX / TILE, 0, camY / TILE);
@@ -412,20 +412,24 @@ export class WarScene {
     this.composer.render(dt);
   }
 
-  private syncSoldiers(world: World, t: number, seen: (x: number, y: number) => boolean): void {
+  private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean): void {
     for (const s of world.soldiers.values()) {
       let fig = this.soldiers.get(s.id);
       if (!fig) { fig = this.soldierFigure(s.id === this.meId); this.soldiers.set(s.id, fig); }
-      fig.visible = s.alive && !s.risen && (s.id === this.meId || seen(s.x, s.y));
+      fig.visible = s.alive && !s.risen && (s.id === this.meId || seen(s.x, s.y, STANCES[s.stance].head));
       if (!s.alive) continue;
       this.place(fig, s.x, s.y, s.aim);
       animateSoldier(fig, t, s.input.mx !== 0 || s.input.my !== 0);
+      // Stance: crouched is folded down to crate height; prone lies flat along the aim, head first.
+      fig.scale.y = s.stance === 'crouch' ? 0.58 : 1;
+      fig.rotation.z = s.stance === 'prone' ? -Math.PI / 2 : 0;
+      fig.position.y = s.stance === 'prone' ? 0.14 : 0;
       fig.getObjectByName('rifle')!.visible = s.guns[s.active].id === 'ridgeback';
       fig.getObjectByName('pistol')!.visible = s.guns[s.active].id === 'warden';
     }
   }
 
-  private syncWalkers(world: World, t: number, seen: (x: number, y: number) => boolean): void {
+  private syncWalkers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean): void {
     const alive = new Set<number>();
     for (const z of world.zombies) {
       alive.add(z.id);
@@ -452,7 +456,7 @@ export class WarScene {
   }
 
   /** Soldiers playing a zombie for their risen minute: the soldier figure hides, this one shows. */
-  private syncRisen(world: World, t: number, seen: (x: number, y: number) => boolean): void {
+  private syncRisen(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean): void {
     for (const s of world.soldiers.values()) {
       let fig = this.risen.get(s.id);
       if (!s.alive || !s.risen) { if (fig) { this.scene.remove(fig); this.risen.delete(s.id); } continue; }

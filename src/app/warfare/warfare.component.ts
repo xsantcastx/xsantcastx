@@ -117,6 +117,10 @@ export class WarfareComponent {
     this.game?.press('reload');
   }
 
+  stance(): void {
+    this.game?.press('stance');
+  }
+
   swap(): void {
     this.game?.press('swap');
   }

@@ -7,11 +7,12 @@
  * over the middle half of the world; on phones the two thumb sticks sit in the bottom corners.
  */
 import {
-  activeOutpost, AWARENESS, heatAt, HAVEN_RADIUS, MAP_PX, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, WEAPONS, type WeaponDef, type WeaponId,
+  activeOutpost, AWARENESS, heatAt, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
 } from '../sim/rules';
+import type { Stance } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
 import { WarHud, type ChipTone, type FeedRow } from './hud-dom';
-import { activeGunSummary, addSoldier, canSee, createWorld, drainEvents, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
+import { activeGunSummary, addSoldier, canSee, headOf, createWorld, drainEvents, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
 import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
 import { clockAt, rise, RISEN } from '../sim/zombies';
@@ -81,6 +82,11 @@ export class WarfareGame {
   private mouseDown = false;
   private pressedReload = false;
   private pressedSwap: 0 | 1 | null = null;
+  /** Hit-direction arcs: world bearing toward the shooter, seconds shown, vague for a silenced gun. */
+  private hitArcs: { a: number; age: number; wide: boolean }[] = [];
+  private lastFrameDt = 0;
+  /** Stance the player asked for (C crouch, Z prone, or the phone's Stance button); null = keep. */
+  private pressedStance: Stance | null = null;
   private moveStick: Stick | null = null;
   private aimStick: Stick | null = null;
   private lastAim = 0;
@@ -170,7 +176,8 @@ export class WarfareGame {
   leaveParty(): void { this.social.leaveParty(); }
 
   /** From the phone buttons. */
-  press(what: 'reload' | 'swap'): void {
+  press(what: 'reload' | 'swap' | 'stance'): void {
+    if (what === 'stance') { this.pressedStance = this.me.stance === 'stand' ? 'crouch' : this.me.stance === 'crouch' ? 'prone' : 'stand'; return; }
     if (what === 'reload') this.pressedReload = true;
     else this.pressedSwap = this.me.active === 0 ? 1 : 0;
   }
@@ -178,12 +185,14 @@ export class WarfareGame {
   // ── Loop ─────────────────────────────────────────────────────────────────
 
   private tick(dt: number): void {
+    this.lastFrameDt = dt;
     this.acc += dt;
     while (this.acc >= STEP) {
       if (this.net) this.net.step(this.world, this.readInput());
       else { setInput(this.world, ME, this.readInput()); step(this.world, STEP); }
       this.pressedReload = false;
       this.pressedSwap = null;
+      this.pressedStance = null;
       this.acc -= STEP;
       this.consumeEvents();
     }
@@ -197,7 +206,7 @@ export class WarfareGame {
     const k = 1 - Math.exp(-dt * 10);
     this.camX += (tx - this.camX) * k;
     this.camY += (ty - this.camY) * k;
-    const seen = (x: number, y: number) => !this.me.alive || canSee(this.world, this.me, x, y);
+    const seen = (x: number, y: number, head?: number) => !this.me.alive || canSee(this.world, this.me, x, y, head);
     this.view.render(this.world, this.camX, this.camY, dt, seen);
     this.drawHud();
   }
@@ -229,7 +238,7 @@ export class WarfareGame {
       aim = Math.atan2(my, mx); // no aim stick: face where you walk
     }
     this.lastAim = aim;
-    return { mx, my, aim, fire, reload: this.pressedReload || this.keys.has('KeyR'), swap: this.pressedSwap };
+    return { mx, my, aim, fire, reload: this.pressedReload || this.keys.has('KeyR'), swap: this.pressedSwap, stance: this.pressedStance };
   }
 
   private consumeEvents(): void {
@@ -239,6 +248,12 @@ export class WarfareGame {
         if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.view.addTracer(e.x1, e.y1, e.x2, e.y2);
       } else if (e.type === 'hit') {
         if (this.onScreen(e.x, e.y)) this.view.addHit(e.x, e.y, e.zombie);
+        if (e.victim === ME && e.fromX !== undefined && e.fromY !== undefined) {
+          // Offline the sim knows the exact source; a silenced gun still only shows a rough bearing.
+          const fuzz = e.silenced ? (Math.random() * 2 - 1) * (Math.PI / 3) : 0;
+          this.hitArcs.push({ a: Math.atan2(e.fromY - this.me.y, e.fromX - this.me.x) + fuzz, age: 0, wide: !!e.silenced });
+          if (this.hitArcs.length > 6) this.hitArcs.shift();
+        }
       } else if (e.type === 'zombieKill') {
         this.view.addBlood(e.x, e.y);
         if (e.killer === ME) this.today = addTodayKill('zombies');
@@ -288,8 +303,8 @@ export class WarfareGame {
     return p.x > -80 && p.y > -80 && p.x < this.w + 80 && p.y < this.h + 80;
   }
 
-  private sees(x: number, y: number): boolean {
-    return !this.me.alive || canSee(this.world, this.me, x, y);
+  private sees(x: number, y: number, head?: number): boolean {
+    return !this.me.alive || canSee(this.world, this.me, x, y, head);
   }
 
   /**
@@ -332,6 +347,20 @@ export class WarfareGame {
     g.fill();
     const head = this.view.toScreen(this.me.x, this.me.y, 1.4);
     g.beginPath(); g.ellipse(head.x, head.y + 10, 26, 44, 0, 0, Math.PI * 2); g.fill();
+    // Inside a safe zone there is no cone: the whole zone is open to you (owner, 2026-12-18).
+    if (this.me.inSafe) {
+      const inHavenNow = Math.hypot(this.me.x - MAP_PX / 2, this.me.y - MAP_PX / 2) < HAVEN_RADIUS;
+      const o = OUTPOSTS[activeOutpost(this.world.time).index];
+      const cx = inHavenNow ? MAP_PX / 2 : o.x, cy = inHavenNow ? MAP_PX / 2 : o.y;
+      const r = (inHavenNow ? HAVEN_RADIUS : OUTPOST_RADIUS) + TILE * 0.6;
+      g.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const q = this.view.toScreen(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y);
+      }
+      g.fill();
+    }
     g.globalCompositeOperation = 'source-over';
     const hud = this.ctx;
     hud.save();
@@ -355,7 +384,7 @@ export class WarfareGame {
     // In a safe zone a tag can be clicked to invite, so it says so.
     const canInvite = this.me.alive && this.me.inSafe && (party?.members.length ?? 1) < 4;
     for (const s of this.world.soldiers.values()) {
-      if (s.id === ME || !s.alive || mates.has(s.id) || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y)) continue;
+      if (s.id === ME || !s.alive || mates.has(s.id) || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y, headOf(s))) continue;
       const p = this.view.toScreen(s.x, s.y, 1.6);
       this.bar(p.x, p.y, 30, s.hp / SOLDIER_HP, '#b8322a');
       this.tag(s.name, p.x, p.y - 5, '#e0c38a');
@@ -371,7 +400,7 @@ export class WarfareGame {
     for (const m of party?.members ?? []) {
       if (m.me || !m.alive) continue;
       const s = this.world.soldiers.get(m.id);
-      const live = s && s.alive && this.sees(s.x, s.y);
+      const live = s && s.alive && this.sees(s.x, s.y, headOf(s));
       const x = live ? s.x : m.x, y = live ? s.y : m.y;
       if (!this.onScreen(x, y)) continue;
       const p = this.view.toScreen(x, y, 1.6);
@@ -453,6 +482,8 @@ export class WarfareGame {
       mates: this.social.party()?.members.filter(m => !m.me && m.alive) ?? [],
     }, this.world, me, me.alive);
 
+    this.drawHitArcs();
+
     // Phone sticks.
     if (this.host.touch) {
       this.drawStick(this.moveStick, 90, this.h - 90);
@@ -507,6 +538,46 @@ export class WarfareGame {
     return { text: t('warfare.outpost.safeNow', { name: t(`warfare.outpost.${o.id}`), time: clock(closesIn) }), tone: 'info' };
   }
 
+  /**
+   * Hit direction (owner, 2026-12-18): a red arc round your soldier pointing at whoever shot you; a silenced
+   * gun gives only a wide, faint arc. Each fades out over 1.6 s.
+   */
+  private drawHitArcs(): void {
+    if (!this.hitArcs.length) return;
+    const g = this.ctx;
+    const me = this.view.toScreen(this.me.x, this.me.y, 0.5);
+    const r = Math.min(this.w, this.h) * 0.24;
+    const dt = this.lastFrameDt;
+    this.hitArcs = this.hitArcs.filter(h => (h.age += dt) < 1.6);
+    for (const h of this.hitArcs) {
+      // Bearing on screen: project a point 100 px toward the shooter.
+      const p = this.view.toScreen(this.me.x + Math.cos(h.a) * 100, this.me.y + Math.sin(h.a) * 100, 0.5);
+      const sa = Math.atan2(p.y - me.y, p.x - me.x);
+      const half = h.wide ? Math.PI / 3 : Math.PI / 9;
+      const fade = Math.min(1, (1.6 - h.age) / 0.6) * (h.wide ? 0.45 : 0.9);
+      g.save();
+      g.lineCap = 'round';
+      g.strokeStyle = `rgba(210,30,24,${fade})`;
+      g.shadowColor = 'rgba(255,40,30,0.8)';
+      g.shadowBlur = 12;
+      g.lineWidth = h.wide ? 10 : 7;
+      g.beginPath();
+      g.arc(me.x, me.y, r, sa - half, sa + half);
+      g.stroke();
+      if (!h.wide) {
+        // A small arrowhead at the arc's middle, pointing out toward the shooter.
+        const tx = me.x + Math.cos(sa) * (r + 14), ty = me.y + Math.sin(sa) * (r + 14);
+        g.fillStyle = `rgba(230,40,30,${fade})`;
+        g.beginPath();
+        g.moveTo(tx, ty);
+        g.lineTo(me.x + Math.cos(sa - 0.07) * (r + 2), me.y + Math.sin(sa - 0.07) * (r + 2));
+        g.lineTo(me.x + Math.cos(sa + 0.07) * (r + 2), me.y + Math.sin(sa + 0.07) * (r + 2));
+        g.fill();
+      }
+      g.restore();
+    }
+  }
+
   private drawStick(stick: Stick | null, homeX: number, homeY: number): void {
     const g = this.ctx;
     const ox = stick ? stick.ox : homeX, oy = stick ? stick.oy : homeY;
@@ -536,6 +607,8 @@ export class WarfareGame {
       if (e.code === 'Digit1') this.pressedSwap = 0;
       if (e.code === 'Digit2') this.pressedSwap = 1;
       if (e.code === 'KeyQ') this.pressedSwap = this.me.active === 0 ? 1 : 0;
+      if (e.code === 'KeyC') this.pressedStance = this.me.stance === 'crouch' ? 'stand' : 'crouch';
+      if (e.code === 'KeyZ') this.pressedStance = this.me.stance === 'prone' ? 'stand' : 'prone';
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
     on(window, 'keyup', e => this.keys.delete(e.code));
