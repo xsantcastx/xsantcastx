@@ -29,6 +29,8 @@ EYE_X = 0.0315          # eye centre: half the distance between the pupils
 
 def eye_centre(b, hs):
     """Eyeball centre offset from the head centre (metres), shared by the sculpt and the eyes gear."""
+    if b.get('eye_at'):       # MakeHuman heads measure their own eye sockets (forge/makehuman.py)
+        return Vector(b['eye_at'])
     deep = b.get('eyes_deep', 0.0) + 0.5 * b.get('age', 0.0) * 0.4
     return Vector((EYE_X * hs, (-0.0712 + 0.006 * deep) * hs, 0.012 * hs))
 

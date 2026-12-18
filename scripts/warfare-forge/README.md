@@ -13,6 +13,25 @@ python3 -m venv /tmp/bpyenv && /tmp/bpyenv/bin/pip install bpy   # Blender 5.3 a
 
 Node is needed for compression (`npx @gltf-transform/cli@4`, fetched on first use).
 
+### MakeHuman bodies (once per machine)
+
+Living humans (players, survivors, the Gravewarden) use MakeHuman's CC0 base mesh through MPFB2
+(`forge/makehuman.py`); the undead and Brutes keep the Forge sculpt. Without MPFB2 the Forge falls
+back to the sculpt and prints a note. MPFB2's code is GPL-3 and is only run as a tool, never copied
+into the repo or the game; its assets and everything made with them are CC0 (its LICENSE.md, part D).
+
+```bash
+git clone --depth 1 https://github.com/makehumancommunity/mpfb2.git /tmp/mpfb2
+(cd /tmp/mpfb2/src && zip -qr /tmp/mpfb.zip mpfb)
+$PY -I -c "import bpy; bpy.ops.extensions.package_install_files(filepath='/tmp/mpfb.zip', repo='user_default', enable_on_install=True); bpy.ops.wm.save_userpref()"
+```
+
+Never run Python from inside the `mpfb` folder: its `types.py` shadows the standard library.
+Body knobs that drive it: `height`, `sex` (0 male, 1 female; same skeleton, so every item fits
+both), `bulk`, `gaunt`, `age`, and `mh` for raw MPFB macros (`{"mh": {"muscle": 0.8}}`). `source`
+forces `"makehuman"` or `"sculpt"`. Its rest pose is turned into the Forge's (arms straight, 40
+degrees down; knees under the hips) before the joints are measured, so the clips mean the same.
+
 ## Make things
 
 ```bash
