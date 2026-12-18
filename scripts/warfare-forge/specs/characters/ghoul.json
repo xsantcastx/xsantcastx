@@ -17,6 +17,11 @@
     "jaw": 1.3,
     "head": 0.95,
     "leg_bulk": 0.95,
+    "rot": 1.0,
+    "jaw_open": 0.35,
+    "nose_gone": 1.0,
+    "lipless": 1.0,
+    "skull_long": 1.0,
     "seed": 31
   },
   "tris": 4600,
