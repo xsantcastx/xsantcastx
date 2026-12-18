@@ -1,4 +1,5 @@
-import { circleFree, Tile } from './map';
+import { buildAshfall, circleFree, Tile } from './map';
+import { coverOf, placeProps } from './props';
 import { SOLDIER_RADIUS, TILE, ZOMBIE_RADIUS } from './rules';
 import { addSoldier, createWorld, step, type SoldierInput, type World } from './world';
 
@@ -13,6 +14,8 @@ describe('Warfare collision (playtest: zombies walked through cover)', () => {
     const cover = w.map.cover!;
     expect(cover.length).toBeGreaterThan(50);
     for (const c of cover.slice(0, 40)) expect(circleFree(w.map, c.x, c.y, 4)).toBeFalse();
+    // The renderer and the server place the very same props from the map and seed.
+    expect(coverOf(placeProps(buildAshfall(1)))).toEqual(cover);
   });
 
   it('a Walker chasing you round a crate never steps into it', () => {
