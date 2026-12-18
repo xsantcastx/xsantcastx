@@ -146,6 +146,8 @@ export class FrontNet {
       me.active = v.active; me.nextShotAt = v.nextShotAt; me.reloadUntil = v.reloadUntil;
       me.combatUntil = v.combatUntil; me.shieldUntil = v.shieldUntil; me.inSafe = v.inSafe;
       me.kills = v.kills; me.zombieKills = v.zombieKills; me.killedBy = v.killedBy;
+      // Only the clock reaches the client: who bit you stays on the server's ledger.
+      me.infection = v.infectedUntil ? { since: me.infection?.since ?? world.time, until: v.infectedUntil, by: me.infection?.by ?? '', byKind: me.infection?.byKind ?? 'walker' } : null;
       // Replay what the server has not applied yet.
       this.pending = this.pending.filter(p => p.seq > m.ack);
       if (me.alive) {

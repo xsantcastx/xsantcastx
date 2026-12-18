@@ -12,6 +12,7 @@
  */
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS } from '../sim/rules';
 import type { Soldier, World } from '../sim/world';
+import { paintRot, paintWear } from './grime';
 
 export type ChipTone = 'info' | 'warn' | 'alert';
 
@@ -23,6 +24,10 @@ export interface HudFrame {
   hpMax: number;
   /** Playing a zombie: the health orb turns green. */
   risen: boolean;
+  /** Bitten: the screen rots green and this countdown banner shows (client/grime.ts). */
+  infected: { title: string; sub: string } | null;
+  /** UI wear, 0 (fresh) … 5 (ten days alive): rust, grime, scratches and blood on the orb cages. */
+  wear: number;
   armour: number;
   armourMax: number;
   /** The minimap, only with a compass and M pressed. */
@@ -101,6 +106,11 @@ function materials(): Record<Mat, HTMLCanvasElement> {
   return mats;
 }
 
+/** The rusted iron the cages are made of, for the Locker's plates (client/grime.ts). */
+export function ironTexture(): HTMLCanvasElement {
+  return materials().iron;
+}
+
 // ── The orb gauge ───────────────────────────────────────────────────────────────────────────────
 
 /** Design space: a 220-unit box, the glass radius 62, spikes out to 98. Scaled to the canvas. */
@@ -115,16 +125,18 @@ class Orb {
   private drawnFill = -1;
   private drawnKey = '';
   private drawnAt = 0;
+  private wear = 0;
 
-  constructor(parent: HTMLElement, cls: string, private readonly textured: boolean) {
+  constructor(parent: HTMLElement, cls: string, private readonly textured: boolean, private readonly seed: number) {
     this.cv = el('canvas', `wf-h-orb ${cls}`, parent);
     this.g = this.cv.getContext('2d')!;
     const ro = new ResizeObserver(([e]) => { this.css = e.contentRect.width; this.drawnFill = -1; });
     ro.observe(this.cv);
   }
 
-  draw(fill: number, liquid: readonly string[], now: number): void {
+  draw(fill: number, liquid: readonly string[], now: number, wear: number): void {
     if (!this.css) return;
+    if (wear !== this.wear) { this.wear = wear; this.cage = null; this.drawnFill = -1; }
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const px = Math.round(this.css * dpr);
     if (px !== this.px) { this.px = px; this.cv.width = this.cv.height = px; this.cage = null; this.drawnFill = -1; }
@@ -133,7 +145,7 @@ class Orb {
     // Redraw when the level or colour changed, or ~20 fps while the surface sways.
     if (Math.abs(fill - this.drawnFill) < 0.002 && key === this.drawnKey && (!moving || now - this.drawnAt < 50)) return;
     this.drawnFill = fill; this.drawnKey = key; this.drawnAt = now;
-    this.cage ??= paintCage(px);
+    this.cage ??= paintCage(px, this.wear, this.seed);
     const g = this.g;
     const k = px / BOX;
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -165,7 +177,7 @@ function rivet(g: CanvasRenderingContext2D, x: number, y: number, r: number): vo
 }
 
 /** The spiked iron cage, stone ring and rivets: static, painted once per size. */
-function paintCage(px: number): HTMLCanvasElement {
+function paintCage(px: number, wear: number, seed: number): HTMLCanvasElement {
   const m = materials();
   const c = document.createElement('canvas');
   c.width = c.height = px;
@@ -193,6 +205,13 @@ function paintCage(px: number): HTMLCanvasElement {
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
     rivet(g, C + Math.cos(a) * (R + 7), C + Math.sin(a) * (R + 7), 3.5);
+  }
+  // Wear lands on the iron and stone only (source-atop), never on the glass.
+  if (wear > 0) {
+    g.save();
+    g.globalCompositeOperation = 'source-atop';
+    paintWear(g, BOX, BOX, wear, seed + wear * 101);
+    g.restore();
   }
   return c;
 }
@@ -259,20 +278,32 @@ export class WarHud {
   private readonly kill: HTMLElement;
   private readonly health: Orb;
   private readonly armour: Orb;
+  private readonly rot: HTMLCanvasElement;
+  private readonly infect: HTMLElement;
+  private readonly infectTitle: HTMLElement;
+  private readonly infectSub: HTMLElement;
+  private rotSize = '';
 
   constructor(private readonly root: HTMLElement) {
     root.replaceChildren();
+    // Bitten: green rot over the whole screen, under everything else on the HUD.
+    this.rot = el('canvas', 'wf-h-rot', root);
+    this.rot.style.display = 'none';
     // Top centre: the one notice that matters now, and a brief kill line under it.
     const notes = el('div', 'wf-h-notes', root);
     this.chip = el('div', 'wf-h-plate wf-h-chip', notes);
     this.kill = el('div', 'wf-h-kill', notes);
     this.kill.style.display = 'none';
+    this.infect = el('div', 'wf-h-infect', notes);
+    this.infectTitle = el('div', 'wf-h-infect-t', this.infect);
+    this.infectSub = el('div', 'wf-h-infect-s', this.infect);
+    this.infect.style.display = 'none';
     // TODO(compass): the map is an item. A found or bought compass sets game.ts `hasCompass`; M opens this.
     this.map = el('canvas', 'wf-h-map', root);
     this.map.style.display = 'none';
     this.mapCtx = this.map.getContext('2d')!;
-    this.health = new Orb(root, 'wf-h-orb-hp', true);
-    this.armour = new Orb(root, 'wf-h-orb-ar', false);
+    this.health = new Orb(root, 'wf-h-orb-hp', true, 3);
+    this.armour = new Orb(root, 'wf-h-orb-ar', false, 8);
   }
 
   /** Write a string only when it changed (no DOM work on a quiet frame). */
@@ -307,10 +338,26 @@ export class WarHud {
       this.prop(this.kill, 'a', a, () => { this.kill.style.opacity = a; });
     }
 
+    const inf = alive ? f.infected : null;
+    this.prop(this.infect, 'show', String(!!inf), () => {
+      this.infect.style.display = inf ? '' : 'none';
+      this.rot.style.display = inf ? '' : 'none';
+      this.root.classList.toggle('wf-h-infected', !!inf);
+    });
+    if (inf) {
+      this.set(this.infectTitle, inf.title);
+      this.set(this.infectSub, inf.sub);
+      // Painted once per screen size (the rot is static; CSS makes it breathe).
+      const w = this.root.clientWidth, h = this.root.clientHeight, size = `${w}x${h}`;
+      if (w && h && size !== this.rotSize) { this.rotSize = size; paintRot(this.rot, w, h); }
+    }
+    const wear = String(f.wear);
+    this.prop(this.root, 'wear', wear, () => { this.root.dataset['wear'] = wear; });
+
     const now = performance.now();
     const hp = Math.max(0, Math.min(1, f.hp / f.hpMax));
-    this.health.draw(alive ? hp : 0, f.risen ? ROT : BLOOD, now);
-    this.armour.draw(Math.max(0, Math.min(1, f.armour / (f.armourMax || 1))), STEEL, now);
+    this.health.draw(alive ? hp : 0, f.risen || inf ? ROT : BLOOD, now, f.wear);
+    this.armour.draw(Math.max(0, Math.min(1, f.armour / (f.armourMax || 1))), STEEL, now, f.wear);
 
     this.prop(this.map, 'show', String(f.map), () => { this.map.style.display = f.map ? '' : 'none'; });
     if (f.map && (world.time - this.mapAt >= 0.1 || world.time < this.mapAt)) {
