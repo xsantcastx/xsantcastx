@@ -2,7 +2,7 @@
  "id": "soldier_vet_brute",
  "kind": "loadout",
  "base": "base",
- "note": "Soldier preset (owner: no clones in the war zone). Breacher: the biggest man in the squad, flattened nose, all four scars, full kit and mask.",
+ "note": "Soldier preset (owner: no clones in the war zone). Breacher: the biggest man in the squad, flattened nose, all four scars, full kit and mask. Face (MakeHuman targets): block head, wide undershot jaw, flattened wide nose, shelf brow, small tight ears.",
  "body": {
   "age": 0.6,
   "scars": 4,
@@ -23,7 +23,24 @@
     "asian": 0.0
    }
   },
-  "height": 1.93
+  "height": 1.93,
+  "mh_targets": {
+   "head/head-rectangular": 0.8,
+   "head/head-fat-incr": 0.3,
+   "chin/chin-width-incr": 0.8,
+   "chin/chin-height-incr": 0.5,
+   "chin/chin-prognathism-incr": 0.5,
+   "nose/nose-flaring-incr": 0.7,
+   "nose/nose-scale-horiz-incr": 0.7,
+   "nose/nose-compression-compress": 0.6,
+   "eyebrows/eyebrows-trans-forward": 0.8,
+   "eyebrows/eyebrows-angle-down": 0.5,
+   "ears/l-ear-scale-decr": 0.4,
+   "ears/r-ear-scale-decr": 0.4,
+   "ears/l-ear-flap-decr": 0.5,
+   "ears/r-ear-flap-decr": 0.5
+  },
+  "grey": 0.12
  },
  "base_materials": {
   "skin": {
