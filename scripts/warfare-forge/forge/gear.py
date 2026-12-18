@@ -51,6 +51,15 @@ class Ctx:
         rs.sort()
         return (rs[int(len(rs) * 0.5)] if rs else 0.05), c, d
 
+    def reach(self, a, b, t, d):
+        """Distance from a point on limb a->b out to the body surface along direction d (a ray cast),
+        for gear that sits on one side of a limb (holsters, cargo pockets, pads). limb()'s median
+        radius over-reads muscular MakeHuman thighs (the other thigh and the glutes fall in its
+        slab), which left the holster and cargo pockets floating off the leg."""
+        r, c, _ = self.limb(a, b, t)
+        hit = self.surface(c, d, 0.3)
+        return ((hit[0] - c).length if hit else r), c
+
     def mat(self, key, fallback='gear'):
         return self.M.get(key) or self.M.get(fallback) or next(iter(self.M.values()))
 
@@ -584,7 +593,7 @@ def g_belt(ctx, p):
         out.append((cyl(pos, 0.035, 0.12, pm, rot=(0, 90, 90 - p['dump']), segs=10, name='dump'), 'hips'))
         out.append((box(pos + Vector((0, 0, 0.035)), (0.13, 0.02, 0.02), m, bevel=0.003, rot=(0, 0, 90 - p['dump']), name='dump_strap'), 'hips'))
     if p.get('holster', True):
-        r, c, d = ctx.limb('thigh.R', 'shin.R', 0.25)
+        r, c = ctx.reach('thigh.R', 'shin.R', 0.25, (-1, 0, 0))
         out.append((box(c + Vector((-r - 0.02, -0.01, 0)), (0.04, 0.1, 0.16), ctx.mat('holster'), bevel=0.01, rot=(0, 0, 0), name='holster'), 'thigh.R'))
     return out
 
@@ -594,7 +603,7 @@ def g_belt(ctx, p):
 def g_knee_pads(ctx, p):
     out = []
     for s in 'LR':
-        r, c, d = ctx.limb('thigh.' + s, 'shin.' + s, 0.98)
+        r, c = ctx.reach('thigh.' + s, 'shin.' + s, 0.98, (0, -1, 0))
         out.append((sphere(c + Vector((0, -r - 0.002, 0.0)), 0.05, ctx.mat(p.get('mat', 'pad')), scale=(1, 0.5, 1.2), name='kneepad'), 'shin.' + s))
     return out
 
@@ -633,7 +642,7 @@ def g_thigh_pockets(ctx, p):
     """Cargo pockets on the outside of both thighs."""
     out = []
     for s, sg in (('L', 1), ('R', -1)):
-        r, c, d = ctx.limb('thigh.' + s, 'shin.' + s, 0.5)
+        r, c = ctx.reach('thigh.' + s, 'shin.' + s, 0.5, (sg, 0, 0))
         out.append((box(c + Vector((sg * (r + 0.018), -0.005, 0)), (0.025, 0.1, 0.13), ctx.mat(p.get('mat', 'trousers')), bevel=0.008, name='cargo'), 'thigh.' + s))
         out.append((box(c + Vector((sg * (r + 0.022), -0.005, 0.07)), (0.028, 0.104, 0.02), ctx.mat(p.get('mat', 'trousers')), bevel=0.005, name='flap'), 'thigh.' + s))
     return out

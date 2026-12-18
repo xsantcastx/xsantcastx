@@ -278,7 +278,7 @@ SKIN_FILL = float(os.environ.get('FORGE_SKIN_FILL', 0.1))   # share of the fill 
 
 
 def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250), samples=64, fog=0.02,
-             fire=(0.35, -2.4, 0.0), seed=3, subjects=None, skin=None, hair=None, feet=None, head_at=None):
+             fire=(0.35, -2.4, 0.0), seed=3, subjects=None, skin=None, hair=None, feet=None, knees=None, head_at=None):
     """subjects: the figure's gear meshes; skin: its bare-skin meshes (face, hair, eyes). The cold rims
     and the fill are tuned for dark iron and cloth; pale skin takes a fraction of them (SKIN_LIGHT), so
     the face is modelled by the fire key instead of washed flat white."""
@@ -504,16 +504,20 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
                 t = r_.copy(); t.data = r_.data.copy(); t.name = r_.name + '_hair'
                 t.data.energy *= HAIR_RIM; link(t)
                 t.light_linking.receiver_collection = hc
-        if feet:                 # feet gear: the warm fire spill in full, the cold rims at a small share
-            ftc = bpy.data.collections.new('feet')
-            for o in feet:
+        if feet or knees:        # feet gear: the warm fire spill in full, the cold rims at a small share;
+            ftc = bpy.data.collections.new('feet')    # knee pads: the small rim share only (the spill
+            for o in list(feet or []) + list(knees or []):  # is aimed at the shins and lit them up grey)
                 ftc.objects.link(o)
             for r_ in (rim, rim2):
                 t = r_.copy(); t.data = r_.data.copy(); t.name = r_.name + '_feet'
                 t.data.energy *= FEET_RIM; link(t)
                 t.light_linking.receiver_collection = ftc
-            fl = fire_legs.copy(); fl.data = fire_legs.data.copy(); fl.name = 'fire_legs_feet'; link(fl)
-            fl.light_linking.receiver_collection = ftc
+            if feet:
+                fc = bpy.data.collections.new('feet_only')
+                for o in feet:
+                    fc.objects.link(o)
+                fl = fire_legs.copy(); fl.data = fire_legs.data.copy(); fl.name = 'fire_legs_feet'; link(fl)
+                fl.light_linking.receiver_collection = fc
         if skin and head_at and HEAD_KEY > 0:
             # a hard, small key raking from high on the side away from the fire and a little in front:
             # it carves the brow, sunk sockets, cheekbones and scars like the D2 necro portrait, while the
