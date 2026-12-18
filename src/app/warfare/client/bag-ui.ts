@@ -16,7 +16,7 @@ import type { BagOp } from '../sim/bag';
 import type { Inventory } from '../sim/inventory';
 import { type EquipSlot, type GunClass, gunStats, type ItemDef, itemDef, ITEMS, type Mount, MOUNTS, type Rarity } from '../sim/items';
 import { WEAPONS } from '../sim/rules';
-import { bagArtVars } from './bag-art';
+import { bagArtVars, loadStonePhoto } from './bag-art';
 import type { Translate } from './social';
 
 export interface BagCell {
@@ -163,7 +163,10 @@ export class BagPanel {
 
   setOpen(on: boolean): void {
     // The painted stone, iron and leather are made the first time the inventory opens, not at load.
-    if (on && !this.painted) { this.painted = true; for (const [k, v] of Object.entries(bagArtVars())) this.root.style.setProperty(k, v); }
+    if (on && !this.painted) {
+      this.painted = true;
+      void loadStonePhoto().then(() => { for (const [k, v] of Object.entries(bagArtVars())) this.root.style.setProperty(k, v); });
+    }
     this.opened = on;
     this.root.classList.toggle('wf-b-open', on);
     this.toggle.setAttribute('aria-expanded', String(on));

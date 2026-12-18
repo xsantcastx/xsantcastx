@@ -611,7 +611,7 @@
   min-width: 64px; min-height: 44px;
 }
 :host ::ng-deep .wf-b-stage {
-  display: none; position: absolute; inset: 0; align-items: center; justify-content: flex-end; gap: 110px;
+  display: none; position: absolute; inset: 0; align-items: center; justify-content: flex-end; gap: 130px;
   padding: 12px max(12px, 3vw, 190px) 12px 12px; box-sizing: border-box; pointer-events: none;
 }
 :host ::ng-deep .wf-b-open .wf-b-stage { display: flex; }
@@ -622,13 +622,14 @@
   position: relative; pointer-events: auto; box-sizing: border-box; color: var(--wf-bone);
   border: 40px solid transparent; border-image: var(--wf-b-frame) 44 / 40px round;
   background: radial-gradient(ellipse at 50% 45%, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / 0.72) 100%), var(--wf-b-stone);
-  background-size: auto, 256px; background-clip: padding-box;
+  background-size: auto, 384px; background-clip: padding-box;
   box-shadow: 0 0 0 2px rgb(0 0 0), 0 0 0 5px rgb(92 90 84), 0 0 0 6px rgb(150 146 138 / 0.5), 0 0 0 9px rgb(40 39 36), 0 0 0 10px rgb(0 0 0), 0 18px 60px rgb(0 0 0 / 0.85);
 }
-/* D2R's heavy carved clasp on the frame's outer side. */
+/* D2R's gothic stone pillar standing against the frame's outer side (9-slice: cap, repeating shaft, plinth). */
 :host ::ng-deep .wf-b-main::after {
-  content: ''; position: absolute; left: -96px; top: 50%; width: 110px; height: 170px; transform: translateY(-50%) scaleX(-1);
-  background: var(--wf-b-clasp) center / contain no-repeat; pointer-events: none;
+  content: ''; position: absolute; left: -100px; top: -6px; bottom: -6px; width: 64px; box-sizing: border-box;
+  border-style: solid; border-width: 70px 0; border-color: transparent; border-image: var(--wf-b-pillar) 70 0 fill / 70px 0 stretch round;
+  filter: drop-shadow(4px 0 6px rgb(0 0 0 / 0.9)); pointer-events: none;
 }
 :host ::ng-deep .wf-b-main { padding: calc(var(--cell) * 0.75) calc(var(--cell) * 0.2) calc(var(--cell) * 0.15); }
 
@@ -638,7 +639,7 @@
   background: var(--wf-b-plaque) center / 100% 100% no-repeat; pointer-events: none;
   display: grid; place-items: center; padding-top: 2px; box-sizing: border-box;
   font: 400 22px var(--wf-serif); font-variant: small-caps; letter-spacing: 0.3em; text-transform: none;
-  color: rgb(196 158 92); text-shadow: 0 1px 0 rgb(0 0 0), 0 0 10px rgb(0 0 0 / 0.9);
+  color: rgb(206 170 104); text-shadow: 0 -1px 0 rgb(0 0 0 / 0.95), 0 1px 0 rgb(255 236 200 / 0.28), 0 0 6px rgb(0 0 0 / 0.7);
 }
 :host ::ng-deep .wf-b-plaque-s { width: 300px; font-size: 19px; }
 :host ::ng-deep .wf-b-close {
@@ -656,9 +657,9 @@
 :host ::ng-deep .wf-b-slot, :host ::ng-deep .wf-b-grid {
   box-sizing: border-box;
   background: linear-gradient(rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.38)), var(--wf-b-leather); background-size: auto, 256px;
-  border: 3px solid rgb(54 52 48); border-top-color: rgb(128 124 116); border-left-color: rgb(112 108 100);
-  box-shadow: 0 0 0 1px rgb(0 0 0), 0 0 0 4px rgb(40 38 35 / 0.9), 0 0 0 5px rgb(0 0 0 / 0.8),
-    inset 0 0 0 1px rgb(0 0 0), inset 0 0 calc(var(--cell) * 0.45) rgb(0 0 0 / 0.95);
+  border: 5px solid rgb(30 29 27); border-top-color: rgb(150 146 138); border-left-color: rgb(124 120 112);
+  box-shadow: 0 0 0 1px rgb(0 0 0), 0 0 0 3px rgb(88 85 79), 0 0 0 4px rgb(18 17 16), 0 0 0 5px rgb(0 0 0 / 0.8), 3px 4px 6px rgb(0 0 0 / 0.8),
+    inset 0 0 0 1px rgb(0 0 0), inset 1px 1px 0 2px rgb(0 0 0 / 0.6), inset 0 0 calc(var(--cell) * 0.45) rgb(0 0 0 / 0.95);
 }
 :host ::ng-deep .wf-b-slot { position: absolute; display: grid; place-items: center; }
 :host ::ng-deep .wf-b-slot-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -674,6 +675,8 @@
 :host ::ng-deep .wf-b-slot > .wf-b-item:hover { background: rgb(255 255 255 / 0.04); }
 :host ::ng-deep .wf-b-slot > .wf-b-item { position: absolute; inset: 2px; width: auto; height: auto; background: none; box-shadow: none; overflow: hidden; }
 :host ::ng-deep .wf-b-slot > .wf-b-item .wf-b-icon { width: 100%; height: 100%; }
+/* Gloves and boots fill their wells, centred, as D2R's do. */
+:host ::ng-deep .wf-b-slot-hands > .wf-b-item .wf-b-icon, :host ::ng-deep .wf-b-slot-feet > .wf-b-item .wf-b-icon { transform: scale(1.4); }
 :host ::ng-deep .wf-b-slot > .wf-b-item.wf-b-r-common, :host ::ng-deep .wf-b-slot > .wf-b-item.wf-b-r-uncommon { outline: none; }
 :host ::ng-deep .wf-b-slot > .wf-b-item .wf-b-icon { filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.95)); }
 /* Long guns stand upright in the weapon columns, as D2R draws its weapons. */
@@ -756,7 +759,7 @@
   background: radial-gradient(circle at 38% 35%, rgb(255 233 160), rgb(176 122 32) 60%, rgb(58 34 6));
   box-shadow: 0 0 0 1px rgb(40 24 6), 0 1px 3px rgb(0 0 0);
 }
-:host ::ng-deep .wf-b-scrap { font: 400 20px var(--wf-serif); letter-spacing: 0.06em; color: rgb(226 196 140); text-shadow: 0 1px 0 rgb(0 0 0); }
+:host ::ng-deep .wf-b-scrap { font: 400 21px var(--wf-serif); letter-spacing: 0.12em; color: rgb(214 184 124); text-shadow: 0 -1px 0 rgb(0 0 0 / 0.95), 0 1px 0 rgb(255 236 200 / 0.28); }
 :host ::ng-deep .wf-b-armour { position: absolute; right: 2px; font-size: 14px; color: rgb(168 196 230); text-shadow: 0 1px 2px rgb(0 0 0); }
 :host ::ng-deep .wf-b-using { position: absolute; left: 2px; font-size: 14px; color: var(--wf-good); }
 
@@ -794,6 +797,7 @@
 
 @media (max-width: 900px) {
   :host ::ng-deep .wf-b-stage { flex-direction: column-reverse; justify-content: flex-start; align-items: center; gap: 56px; padding: 56px 8px 12px; overflow: auto; pointer-events: auto; }
+  :host ::ng-deep .wf-b-main::after { display: none; }
   :host ::ng-deep .wf-b-plaque { width: 280px; height: 66px; top: -42px; padding-top: 24px; font-size: 17px; }
   :host ::ng-deep .wf-b-panel { border-width: 16px; border-image-width: 16px; }
 }

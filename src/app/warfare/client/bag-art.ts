@@ -9,6 +9,23 @@
 type Mat = 'stone' | 'leather' | 'carved';
 let mats: Record<Mat, HTMLCanvasElement> | null = null;
 
+/**
+ * The stone grain is a real photo scan, not noise: Poly Haven "Rock Wall 02" by Rob Tuytel (CC0),
+ * greyscaled, sharpened and normalised to mean 128 (src/assets/warfare/ui/stone.webp, 512 px, tiles).
+ * Each material re-levels it. If it fails to load, the painted noise below is used instead.
+ */
+const STONE_PHOTO = '/assets/warfare/ui/stone.webp';
+let photo: HTMLImageElement | null = null;
+let photoLoad: Promise<void> | null = null;
+export function loadStonePhoto(): Promise<void> {
+  return (photoLoad ??= new Promise<void>(res => {
+    const im = new Image();
+    im.onload = () => { photo = im; res(); };
+    im.onerror = () => res();
+    im.src = STONE_PHOTO;
+  }));
+}
+
 function noise(seed: number) {
   let sd = seed;
   const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
@@ -38,12 +55,20 @@ function materials(): Record<Mat, HTMLCanvasElement> {
   if (mats) return mats;
   const { rnd, fbm } = noise(3);
   const make = (kind: Mat, n = 256): HTMLCanvasElement => {
+    if (photo && kind !== 'leather') n = photo.width;
     const [c, g] = canvas(n, n);
+    let src: Uint8ClampedArray | null = null;
+    if (photo && kind !== 'leather') { g.drawImage(photo, 0, 0, n, n); src = g.getImageData(0, 0, n, n).data; }
     const im = g.createImageData(n, n);
     const d = im.data;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       let r: number, gg: number, b: number;
-      if (kind === 'stone') {
+      const p = src ? src[(y * n + x) * 4] : -1;
+      if (p >= 0) {
+        // Scanned rock, re-levelled: the slate floor dark and gritty, the frame stone lighter.
+        const v = kind === 'stone' ? 6 + p * 0.5 : 26 + p * 0.66;
+        r = v; gg = v * 0.99; b = v * 0.97;
+      } else if (kind === 'stone') {
         // The cracked slate behind the slots (D2R's inventory floor): dark, cold grey.
         const big = fbm(x / 70, y / 70), mid = fbm(x / 14, y / 14, 3), grit = fbm(x / 2.2, y / 2.2, 2);
         const v = 8 + Math.pow(big, 1.6) * 90 + mid * 26 + grit * 12;
@@ -60,7 +85,7 @@ function materials(): Record<Mat, HTMLCanvasElement> {
       d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
     }
     g.putImageData(im, 0, 0);
-    if (kind === 'stone') {
+    if (kind === 'stone' && !src) {
       // Cracks.
       g.strokeStyle = 'rgba(0,0,0,0.6)';
       for (let k = 0; k < 22; k++) {
@@ -81,7 +106,7 @@ function materials(): Record<Mat, HTMLCanvasElement> {
 const cache = new Map<string, string>();
 const once = (k: string, f: () => string) => cache.get(k) ?? (cache.set(k, f()), cache.get(k)!);
 
-export const stoneUrl = () => once('stone', () => materials().stone.toDataURL('image/jpeg', 0.86));
+export const stoneUrl = () => once('stone', () => materials().stone.toDataURL('image/jpeg', 0.9));
 export const leatherUrl = () => once('leather', () => materials().leather.toDataURL('image/jpeg', 0.86));
 
 /** Bevel a path: light on the top-left, dark on the bottom-right (carved stone edge). */
@@ -167,7 +192,7 @@ function tablet(W: number, H: number, cut: number): string {
   const k = 7;
   q.moveTo(cut + k * 0.6, k); q.lineTo(W - cut - k * 0.6, k); q.lineTo(W - k * 1.2, H / 2); q.lineTo(W - cut - k * 0.6, H - k); q.lineTo(cut + k * 0.6, H - k); q.lineTo(k * 1.2, H / 2); q.closePath();
   g.save(); g.clip(q);
-  const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(0,0,0,0.62)'); v.addColorStop(1, 'rgba(0,0,0,0.42)');
+  const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(0,0,0,0.38)'); v.addColorStop(1, 'rgba(0,0,0,0.22)');
   g.fillStyle = v; g.fillRect(0, 0, W, H); g.restore();
   g.strokeStyle = 'rgba(0,0,0,0.9)'; g.lineWidth = 1.5; g.stroke(q);
   g.save(); g.translate(1, 1); g.strokeStyle = 'rgba(230,226,215,0.18)'; g.stroke(q); g.restore();
@@ -177,28 +202,34 @@ export const plaqueUrl = () => once('plaque', () => tablet(360, 58, 26));
 export const goldUrl = () => once('gold', () => tablet(240, 46, 18));
 
 /**
- * The heavy carved clasp D2R hangs on the frame's side: a stone boss with an interlaced knot, scrolled
- * wings and a centre stud (110 x 170).
+ * The gothic side pillar D2R stands against the inventory frame: a carved stone column with a pointed,
+ * crocketed cap, a fluted shaft banded every 80 px (so the middle repeats seamlessly) and a stepped plinth.
+ * 64 x 300, 9-slice vertically: cap 70, shaft 160, plinth 70 (border-image-slice 70 0).
  */
-export const claspUrl = () => once('clasp', () => {
-  const W = 110, H = 170, cx = W / 2, cy = H / 2;
+export const PILLAR_CAP = 70;
+export const pillarUrl = () => once('pillar', () => {
+  const W = 64, H = 300, C = PILLAR_CAP, cx = W / 2;
   const [c, g] = canvas(W, H);
   const stone = g.createPattern(materials().carved, 'repeat')!;
-  const body = new Path2D();
-  body.moveTo(cx, 4); body.quadraticCurveTo(W - 8, 20, W - 10, cy - 30); body.quadraticCurveTo(W, cy, W - 10, cy + 30);
-  body.quadraticCurveTo(W - 8, H - 20, cx, H - 4); body.quadraticCurveTo(8, H - 20, 10, cy + 30); body.quadraticCurveTo(0, cy, 10, cy - 30);
-  body.quadraticCurveTo(8, 20, cx, 4); body.closePath();
-  g.save(); g.shadowColor = 'rgba(0,0,0,0.95)'; g.shadowBlur = 10; g.fillStyle = stone; g.fill(body); g.restore();
-  bevel(g, body, 4, 0.4, 0.85);
-  // Interlaced knot: three overlapping rings plus a lozenge.
-  engrave(g, () => {
-    for (const [dx, dy, r] of [[0, -32, 18], [0, 32, 18], [0, 0, 22]] as const) { g.moveTo(cx + dx + r, cy + dy); g.arc(cx + dx, cy + dy, r, 0, Math.PI * 2); }
-    g.moveTo(cx, cy - 62); g.lineTo(cx + 30, cy); g.lineTo(cx, cy + 62); g.lineTo(cx - 30, cy); g.closePath();
-  }, 2.2);
-  engrave(g, () => { g.moveTo(cx - 36, cy - 50); g.quadraticCurveTo(cx - 46, cy, cx - 36, cy + 50); g.moveTo(cx + 36, cy - 50); g.quadraticCurveTo(cx + 46, cy, cx + 36, cy + 50); }, 1.8);
-  const boss = new Path2D(); boss.arc(cx, cy, 9, 0, Math.PI * 2);
-  const gr = g.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, 9); gr.addColorStop(0, '#d8d2c4'); gr.addColorStop(0.5, '#6a665e'); gr.addColorStop(1, '#141210');
-  g.fillStyle = gr; g.fill(boss);
+  const fill = (p: Path2D, w = 3) => { g.save(); g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 6; g.fillStyle = stone; g.fill(p); g.restore(); bevel(g, p, w, 0.42, 0.9); };
+  // Shaft (the repeating middle): full height so the cap and plinth sit over it.
+  const shaft = new Path2D(); shaft.rect(10, C - 6, W - 20, H - 2 * C + 12); fill(shaft, 2.5);
+  engrave(g, () => { for (const x of [cx - 9, cx, cx + 9]) { g.moveTo(x, C); g.lineTo(x, H - C); } }, 2);
+  for (const y of [C, C + 80, H - C]) {
+    const band = new Path2D(); band.rect(6, y - 7, W - 12, 14); fill(band, 2);
+    engrave(g, () => { g.moveTo(10, y); g.lineTo(W - 10, y); }, 1.2);
+  }
+  // Cap: pointed gothic arch with a finial and side crockets.
+  const cap = new Path2D();
+  cap.moveTo(4, C - 4); cap.lineTo(4, 40); cap.quadraticCurveTo(6, 18, cx, 6); cap.quadraticCurveTo(W - 6, 18, W - 4, 40); cap.lineTo(W - 4, C - 4); cap.closePath();
+  fill(cap, 3);
+  engrave(g, () => { g.moveTo(14, C - 10); g.lineTo(14, 44); g.quadraticCurveTo(16, 28, cx, 18); g.quadraticCurveTo(W - 16, 28, W - 14, 44); g.lineTo(W - 14, C - 10); }, 1.8);
+  engrave(g, () => { g.moveTo(cx + 6, 46); g.arc(cx, 46, 6, 0, Math.PI * 2); }, 1.6);
+  const fin = new Path2D(); fin.moveTo(cx, 0); fin.lineTo(cx + 5, 9); fin.lineTo(cx, 13); fin.lineTo(cx - 5, 9); fin.closePath(); fill(fin, 1.5);
+  // Plinth: two steps.
+  const pl1 = new Path2D(); pl1.rect(6, H - C + 8, W - 12, 26); fill(pl1, 2.5);
+  const pl2 = new Path2D(); pl2.rect(2, H - C + 34, W - 4, C - 38); fill(pl2, 3);
+  engrave(g, () => { g.moveTo(cx + 7, H - C + 21); g.arc(cx, H - C + 21, 7, 0, Math.PI * 2); }, 1.6);
   return c.toDataURL('image/png');
 });
 
@@ -210,6 +241,6 @@ export function bagArtVars(): Record<string, string> {
     '--wf-b-frame': `url(${frameUrl()})`,
     '--wf-b-plaque': `url(${plaqueUrl()})`,
     '--wf-b-gold': `url(${goldUrl()})`,
-    '--wf-b-clasp': `url(${claspUrl()})`,
+    '--wf-b-pillar': `url(${pillarUrl()})`,
   };
 }
