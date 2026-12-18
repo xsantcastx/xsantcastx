@@ -1,0 +1,16 @@
+{
+  "kind": "env",
+  "id": "door_brick_damaged",
+  "from": "door_brick",
+  "ops": [
+    {
+      "params": {
+        "state": "damaged"
+      }
+    }
+  ],
+  "tags": [
+    "damaged"
+  ],
+  "about": "House door split by blows: a splintered hole, knocked ajar."
+}

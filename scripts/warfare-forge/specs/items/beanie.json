@@ -1,4 +1,4 @@
-{"id": "beanie", "kind": "item", "slot": "head", "texture": 256,
+{"id": "beanie", "kind": "item", "slot": "head", "inv": {"w": 2, "h": 2, "stack": 1}, "texture": 256,
  "materials": {"beanie": {"kind": "fabric", "color": "#2a2826", "wear": 0.1, "dirt": 0.6}},
  "gear": [{"type": "helmet", "style": "beanie", "mat": "beanie"}],
  "variants": {"red": {"materials": {"beanie": {"color": "flannel_red"}}}}}

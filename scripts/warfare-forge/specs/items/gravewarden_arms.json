@@ -2,6 +2,7 @@
  "id": "gravewarden_arms",
  "kind": "item",
  "slot": "arms",
+ "inv": {"w": 2, "h": 2, "stack": 1},
  "set": "gravewarden",
  "tags": [
   "skin",

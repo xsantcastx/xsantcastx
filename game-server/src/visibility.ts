@@ -22,6 +22,7 @@ export function meView(s: Soldier): MeView {
     guns: [[s.guns[0].id, s.guns[0].ammo], [s.guns[1].id, s.guns[1].ammo]],
     active: s.active, nextShotAt: r2(s.nextShotAt), reloadUntil: r2(s.reloadUntil), combatUntil: r2(s.combatUntil),
     shieldUntil: r2(s.shieldUntil), inSafe: s.inSafe, kills: s.kills, zombieKills: s.zombieKills, killedBy: s.killedBy,
+    infectedUntil: s.infection ? r2(s.infection.until) : 0,
   };
 }
 
@@ -51,6 +52,8 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
   for (const e of events) {
     switch (e.type) {
       case 'kill': case 'death': out.push(e); break;
+      // Doors and windows are part of the map everyone shares (sim/houses.ts): every client keeps them in step.
+      case 'opening': out.push(e); break;
       case 'bite': if (e.target === me.id) out.push(e); break;
       case 'hit': {
         if (!canSee(w, me, e.x, e.y)) break;

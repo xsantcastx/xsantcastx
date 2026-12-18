@@ -1,0 +1,252 @@
+"""Loot: pickups and drops for the inventory, built like env props (forge/env.py contract: each piece
+`p_<name>(ctx, prm)` returns named parts, the spec picks materials, env.build bakes one texture set).
+
+How the pieces are drawn so they read from the game's isometric camera (the D2R / PoE / Hunt habit):
+- Real proportions, shown bigger: specs carry "scale" (about 1.6, 2.2 for the tiny ones) so a pickup
+  is still a readable blob from 15 m. Modelled here at real size, in metres.
+- The camera sees tops: what tells the item apart (the medkit's cross, the calibre colour band, the
+  banknotes, the glowing lenses) is on the top face or faces up.
+- One loud colour per family: medical red and white, ammo olive with a calibre band, valuables brass and
+  money green, tech black with an emissive lens, the bounty a blood-stained sack.
+- A distinct outline each (can, case, roll, vial, pile, twin tubes, sack, duffel), lying flat and at rest
+  on z = 0, origin at the centre of the footprint. Low-poly: <= 1.5k tris, small bake.
+
+Specs live in specs/loot/<id>.json with "inv": {"w", "h", "slot", "stack"}; the inventory thread owns
+those numbers (src/app/warfare/sim/items.ts)."""
+import math
+from .shapes import box, cyl, sphere, torus
+from .env import jitter
+
+
+def _rounds(ctx, kind, n, at, brass, tip, spread=0.035):
+    """Loose cartridges (or shotgun shells) lying beside a can: bright brass reads from far."""
+    out = []
+    x0, y0 = at
+    for i in range(n):
+        a = ctx.rand.uniform(-35, 35) + (90 if i % 2 else 0)
+        x, y = x0 + i * spread * 0.8, y0 + ctx.rand.uniform(-0.015, 0.015)
+        if kind == 'shell':
+            r, L = 0.0105, 0.07
+            out.append(cyl((x, y, r), r, L * 0.75, tip, rot=(90, 0, a), segs=8, bevel=0))
+            dx, dy = math.sin(math.radians(a)), -math.cos(math.radians(a))
+            out.append(cyl((x - dx * L * 0.47, y - dy * L * 0.47, r), r * 1.05, L * 0.22, brass, rot=(90, 0, a), segs=8, bevel=0))
+        else:
+            r, L = {'pistol': (0.0048, 0.029), 'rifle': (0.0048, 0.057), 'heavy': (0.006, 0.071)}[kind]
+            out.append(cyl((x, y, r), r, L * 0.62, brass, rot=(90, 0, a), segs=6, bevel=0))
+            dx, dy = math.sin(math.radians(a)), -math.cos(math.radians(a))
+            out.append(cyl((x + dx * L * 0.47, y + dy * L * 0.47, r), r, L * 0.32, tip, rot=(90, 0, a), segs=6, r2=r * 0.25, bevel=0))
+    return out
+
+
+def p_loot_ammo(ctx, p):
+    """Steel ammo can with a carry handle and a calibre colour band on the lid, a few rounds spilled
+    beside it. params: calibre pistol|rifle|shell|heavy. Parts: can, lid, handle, band, rounds."""
+    cal = p.get('calibre', 'rifle')
+    w, d, h = {'pistol': (0.2, 0.09, 0.13), 'rifle': (0.27, 0.11, 0.17), 'shell': (0.25, 0.13, 0.16),
+               'heavy': (0.3, 0.15, 0.19)}[cal]
+    m, steel, band = ctx.mat('main'), ctx.mat('metal', 'main'), ctx.mat('band', 'main')
+    parts = {'can': [box((0, 0, h * 0.44), (w, d, h * 0.88), m, bevel=0.008, segs=1)],
+             'lid': [box((0, 0, h * 0.93), (w + 0.012, d + 0.012, h * 0.12), m, bevel=0.006, segs=1),
+                     box((w / 2 + 0.006, 0, h * 0.78), (0.016, 0.04, 0.05), steel, bevel=0.003, segs=1)],   # latch
+             'handle': [box((0, 0, h + 0.012), (w * 0.42, 0.016, 0.01), steel, bevel=0.002, segs=1),
+                        box((-w * 0.21, 0, h + 0.006), (0.01, 0.016, 0.014), steel, bevel=0, segs=1),
+                        box((w * 0.21, 0, h + 0.006), (0.01, 0.016, 0.014), steel, bevel=0, segs=1)],
+             # the calibre band: across the lid top (seen from above) and down the front
+             'band': [box((-w * 0.3, 0, h + 0.0005), (0.045, d + 0.014, 0.003), band, bevel=0, segs=1),
+                      box((0, -d / 2 - 0.002, h * 0.45), (w * 0.7, 0.003, 0.04), band, bevel=0, segs=1)]}
+    parts['rounds'] = _rounds(ctx, cal, 4 if cal != 'shell' else 3, (-w * 0.25, -d / 2 - 0.05),
+                              ctx.mat('brass', 'metal'), ctx.mat('tip', 'band'), spread=0.04)
+    return parts
+
+
+def p_loot_medkit(ctx, p):
+    """Soft red trauma case with a big white cross on top, grab handle, zip seam. Parts: case, cross,
+    zip, handle."""
+    w, d, h = 0.2, 0.32, 0.085
+    red, white, dark = ctx.mat('main'), ctx.mat('cross', 'main'), ctx.mat('dark', 'main')
+    case = box((0, 0, h / 2), (w, d, h), red, bevel=0.028, segs=2)
+    jitter(case, 0.004, 12, ctx.seed, keep_bottom=True)            # padded, not a brick
+    return {'case': [case],
+            'cross': [box((0, 0, h + 0.001), (0.13, 0.04, 0.006), white, bevel=0.002, segs=1),
+                      box((0, 0, h + 0.001), (0.04, 0.13, 0.006), white, bevel=0.002, segs=1)],
+            'zip': [box((0, 0, h * 0.62), (w + 0.004, d + 0.004, 0.008), dark, bevel=0, segs=1)],
+            'handle': [box((0, d / 2 + 0.008, h * 0.75), (0.09, 0.014, 0.022), dark, bevel=0.004, segs=1)]}
+
+
+def p_loot_bandage(ctx, p):
+    """A white gauze roll lying on its side, its loose end trailing flat on the ground, a pinned clip.
+    Parts: roll, tail, clip."""
+    r, L = 0.038, 0.075
+    cloth, clip = ctx.mat('main'), ctx.mat('metal', 'main')
+    roll = cyl((0, 0, r), r, L, cloth, rot=(0, 90, 0), segs=14, bevel=0.004)
+    tail = box((0.0, -r - 0.06, 0.002), (L * 0.95, 0.13, 0.003), cloth, bevel=0, rot=(0, 0, 8))
+    return {'roll': [roll], 'tail': [tail],
+            'clip': [box((0, -r - 0.11, 0.005), (0.03, 0.012, 0.004), clip, bevel=0, rot=(0, 0, 8))]}
+
+
+def p_loot_antidote(ctx, p):
+    """Glass vial of glowing green antidote lying on its side, rubber stopper and a crimped cap.
+    Parts: glass, liquid, cap, label."""
+    r, L = 0.016, 0.085
+    return {'glass': [cyl((0, 0, r), r, L, ctx.mat('glass'), rot=(0, 90, 0), segs=12, bevel=0.002)],
+            # the liquid shows through as the outer surface of the middle: a bake has no see-through glass
+            'liquid': [cyl((-0.004, 0, r), r * 1.03, L * 0.62, ctx.mat('glow'), rot=(0, 90, 0), segs=12, bevel=0)],
+            'cap': [cyl((L / 2 + 0.008, 0, r), r * 1.05, 0.018, ctx.mat('cap', 'glass'), rot=(0, 90, 0), segs=12, bevel=0.002)],
+            'label': [cyl((-0.004, 0, r), r * 1.06, 0.022, ctx.mat('label', 'glass'), rot=(0, 90, 0), segs=12, bevel=0)]}
+
+
+def p_loot_scrap(ctx, p):
+    """A small heap of salvage: bent plates, a pipe, a gear, nuts and a spring. Parts: plates, pipe,
+    gear, bits."""
+    rust, steel = ctx.mat('main'), ctx.mat('metal', 'main')
+    R = ctx.rand
+    plates = []
+    for i in range(4):
+        a = R.uniform(0, 360)
+        o = box((R.uniform(-0.05, 0.05), R.uniform(-0.05, 0.05), 0.02 + i * 0.012), (R.uniform(0.1, 0.16), R.uniform(0.06, 0.1), 0.008),
+                rust if i % 2 == 0 else steel, bevel=0, rot=(R.uniform(-18, 18), R.uniform(-14, 14), a), segs=1)
+        plates.append(jitter(o, 0.012, 9, R.randint(0, 99), keep_bottom=False))
+    pipe = cyl((0.03, -0.06, 0.016), 0.016, 0.2, steel, rot=(90, 0, 60), segs=8, bevel=0, cap=False)
+    gear = [torus((-0.07, 0.05, 0.01), 0.04, 0.011, rust, rot=(0, 0, 0), scale=(1, 1, 0.8), segs=12, ring=4)]
+    gear += [box((-0.07 + 0.052 * math.cos(t), 0.05 + 0.052 * math.sin(t), 0.01), (0.016, 0.014, 0.016), rust, bevel=0,
+                 rot=(0, 0, math.degrees(t)), segs=1) for t in [k * math.pi / 4 for k in range(8)]]
+    bits = [cyl((R.uniform(-0.12, 0.12), R.uniform(-0.12, 0.12), 0.006), 0.012, 0.012, steel, segs=6, bevel=0) for _ in range(4)]
+    bits.append(torus((0.09, 0.06, 0.012), 0.015, 0.004, steel, rot=(90, 0, 30), scale=(1, 1, 2.6), segs=8, ring=3))
+    return {'plates': plates, 'pipe': [pipe], 'gear': gear, 'bits': bits}
+
+
+def p_loot_cash_box(ctx, p):
+    """Grey steel cash box, lid flung open, banknote bundles and a coin roll inside (the green reads
+    from above). Parts: box, lid, notes, bands, handle."""
+    w, d, h = 0.17, 0.27, 0.09
+    m, inside, notes, band = ctx.mat('main'), ctx.mat('dark', 'main'), ctx.mat('notes'), ctx.mat('band', 'notes')
+    t = 0.006
+    walls = [box((0, 0, t / 2), (w, d, t), m, bevel=0, segs=1),
+             box((-w / 2 + t / 2, 0, h / 2), (t, d, h), m, bevel=0.002, segs=1), box((w / 2 - t / 2, 0, h / 2), (t, d, h), m, bevel=0.002, segs=1),
+             box((0, -d / 2 + t / 2, h / 2), (w, t, h), m, bevel=0.002, segs=1), box((0, d / 2 - t / 2, h / 2), (w, t, h), m, bevel=0.002, segs=1),
+             box((0, 0, t + 0.001), (w - 2 * t, d - 2 * t, 0.002), inside, bevel=0, segs=1)]
+    # lid hinged on the back (+Y) edge, swung open past upright
+    lid = box((0, d / 2 + 0.012, h + 0.05), (w + 0.006, 0.012, 0.1 * 1.0), m, bevel=0.003, segs=1, rot=(-12, 0, 0))
+    stacks, bands = [], []
+    for i, (x, y) in enumerate(((-0.035, -0.06), (0.035, -0.05), (-0.03, 0.06), (0.04, 0.065))):
+        hh = h * (0.95 if i % 2 else 0.8)
+        stacks.append(box((x, y, t + hh / 2), (0.065, 0.11, hh), notes, bevel=0.002, segs=1, rot=(0, 0, ctx.rand.uniform(-6, 6))))
+        bands.append(box((x, y, t + hh / 2), (0.067, 0.025, hh + 0.003), band, bevel=0, segs=1, rot=(0, 0, 0)))
+    loose = box((0.02, -d / 2 - 0.05, 0.002), (0.065, 0.11, 0.004), notes, bevel=0, rot=(0, 0, 35), segs=1)
+    return {'box': walls, 'lid': [lid], 'notes': stacks + [loose], 'bands': bands,
+            'handle': [box((0, -d / 2 - 0.008, h * 0.6), (0.06, 0.012, 0.012), ctx.mat('metal', 'main'), bevel=0.003, segs=1)]}
+
+
+def p_loot_safe(ctx, p):
+    """Small floor safe: heavy box, combination dial, three-spoke handle, hinges, feet. A world prop
+    you crack open. Parts: body, door, dial, handle, hinges, feet."""
+    w, d, h = 0.46, 0.42, 0.5
+    m, steel, brass = ctx.mat('main'), ctx.mat('metal', 'main'), ctx.mat('brass', 'metal')
+    door_y = -d / 2 - 0.012
+    return {'body': [box((0, 0, 0.03 + h / 2), (w, d, h), m, bevel=0.02, segs=2)],
+            'door': [box((0, door_y + 0.006, 0.03 + h / 2), (w - 0.07, 0.014, h - 0.07), m, bevel=0.006, segs=1)],
+            'dial': [cyl((-0.06, door_y - 0.006, 0.03 + h * 0.62), 0.045, 0.02, brass, rot=(90, 0, 0), segs=16, bevel=0.003),
+                     cyl((-0.06, door_y - 0.006, 0.03 + h * 0.62), 0.056, 0.006, steel, rot=(90, 0, 0), segs=16, bevel=0)],
+            'handle': [cyl((0.09, door_y - 0.01, 0.03 + h * 0.45), 0.015, 0.03, steel, rot=(90, 0, 0), segs=8, bevel=0)] +
+                      [cyl((0.09 + 0.035 * math.cos(a), door_y - 0.022, 0.03 + h * 0.45 + 0.035 * math.sin(a)), 0.007, 0.07, steel,
+                           rot=(0, 90 - math.degrees(a), 0), segs=6, bevel=0)
+                       for a in (math.pi / 2, math.pi / 2 + 2.094, math.pi / 2 + 4.189)],
+            'hinges': [cyl((w / 2 - 0.03, door_y, 0.03 + z), 0.012, 0.07, steel, segs=8, bevel=0) for z in (0.12, h - 0.12)],
+            'feet': [box((sx * (w / 2 - 0.04), sy * (d / 2 - 0.04), 0.015), (0.06, 0.06, 0.03), steel, bevel=0.004, segs=1)
+                     for sx in (-1, 1) for sy in (-1, 1)]}
+
+
+def _strap(ctx, mat, at=(0, 0.04), R=0.085):
+    """Head harness lying flat behind the optic: a big oval loop on the ground (strong outline)."""
+    return [torus((at[0], at[1] + R * 0.9, 0.006), R, 0.006, mat, scale=(1.05, 0.85, 0.5), segs=16, ring=4),
+            box((at[0], at[1] + R * 0.9, 0.004), (0.02, R * 1.7, 0.005), mat, bevel=0, segs=1)]
+
+
+def p_loot_nvg(ctx, p):
+    """Night-vision goggles: twin tubes on a bridge, green-glowing objectives, head harness. Parts:
+    bridge, tubes, lenses, strap."""
+    body, glow = ctx.mat('main'), ctx.mat('glow')
+    r, L = 0.021, 0.075
+    tubes, lenses = [], []
+    for sx in (-1, 1):
+        tubes.append(cyl((sx * 0.033, -0.01, r + 0.004), r, L, body, rot=(90, 0, 0), segs=12, bevel=0.003))
+        tubes.append(cyl((sx * 0.033, -0.01 - L / 2 - 0.008, r + 0.004), r * 1.12, 0.018, body, rot=(90, 0, 0), segs=12, bevel=0.002))
+        lenses.append(cyl((sx * 0.033, -0.01 - L / 2 - 0.018, r + 0.004), r * 0.85, 0.003, glow, rot=(90, 0, 0), segs=12, bevel=0))
+    return {'bridge': [box((0, 0.015, 0.022), (0.05, 0.04, 0.034), body, bevel=0.006, segs=1)], 'tubes': tubes,
+            'lenses': lenses, 'strap': _strap(ctx, ctx.mat('strap', 'main'))}
+
+
+def p_loot_thermal(ctx, p):
+    """Thermal goggles: one wide germanium objective in a boxy housing, amber-glowing lens, an eyecup
+    pair behind, head harness. Parts: housing, lens, eyecups, strap."""
+    body, glow = ctx.mat('main'), ctx.mat('glow')
+    return {'housing': [box((0, 0, 0.03), (0.11, 0.07, 0.05), body, bevel=0.008, segs=1),
+                        cyl((0, -0.05, 0.032), 0.03, 0.04, body, rot=(90, 0, 0), segs=14, bevel=0.003)],
+            'lens': [cyl((0, -0.071, 0.032), 0.025, 0.003, glow, rot=(90, 0, 0), segs=14, bevel=0)],
+            'eyecups': [cyl((sx * 0.03, 0.045, 0.03), 0.018, 0.025, ctx.mat('strap', 'main'), rot=(90, 0, 0), segs=10, bevel=0.003)
+                        for sx in (-1, 1)],
+            'strap': _strap(ctx, ctx.mat('strap', 'main'), at=(0, 0.06))}
+
+
+def p_loot_bounty_sack(ctx, p):
+    """The bounty: a lumpy burlap sack, round bulge (a head) at the bottom, neck twisted and tied with
+    rope, blood soaked through. Parts: sack, neck, rope."""
+    cloth, rope = ctx.mat('main'), ctx.mat('rope', 'main')
+    sack = sphere((0, 0, 0.13), 0.16, cloth, scale=(1.0, 0.95, 0.85), segs=14, rings=9)
+    jitter(sack, 0.018, 9, ctx.seed, keep_bottom=False)
+    for v in sack.data.vertices:          # sit it on the ground: flatten what is below the floor
+        if v.co.z < 0.0:
+            v.co.z = 0.0
+    neck = cyl((0.0, 0.04, 0.27), 0.05, 0.08, cloth, rot=(-25, 0, 0), segs=10, r2=0.025, bevel=0)
+    tuft = cyl((0.0, 0.08, 0.33), 0.025, 0.06, cloth, rot=(-35, 0, 0), segs=8, r2=0.045, bevel=0)
+    jitter(tuft, 0.008, 20, ctx.seed + 1, keep_bottom=False)
+    return {'sack': [sack], 'neck': [neck, tuft],
+            'rope': [torus((0.0, 0.055, 0.3), 0.03, 0.007, rope, rot=(-25, 0, 0), segs=12, ring=4),
+                     cyl((0.06, 0.02, 0.012), 0.006, 0.22, rope, rot=(90, 0, 70), segs=5, bevel=0)]}
+
+
+def p_loot_drop_bag(ctx, p):
+    """A dead soldier's dropped loot: a dirty duffel slumped on the ground, end straps, a shoulder
+    strap trailing, a strip of reflective tape on top so it reads as 'loot here'. Parts: bag, ends,
+    straps, tape."""
+    cloth, dark, tape = ctx.mat('main'), ctx.mat('strap', 'main'), ctx.mat('tape', 'strap')
+    L, r = 0.62, 0.16
+    bag = cyl((0, 0, r * 0.8), r, L, cloth, rot=(0, 90, 0), segs=12, bevel=0)
+    for v in bag.data.vertices:            # slumped: flatter on top and bottom, wider sides
+        v.co.z = r * 0.8 + (v.co.z - r * 0.8) * 0.72
+        if v.co.z < 0:
+            v.co.z = 0
+    jitter(bag, 0.02, 5, ctx.seed, keep_bottom=False)
+    ends = [sphere((sx * L / 2, 0, r * 0.8), r * 0.95, cloth, scale=(0.3, 1, 0.72), segs=10, rings=6) for sx in (-1, 1)]
+    zc, hz = r * 0.8, r * 0.72                 # the slumped bag's centre height and half height
+    straps = [box((sx * L * 0.28, 0, zc), (0.04, 2 * r + 0.02, 2 * hz + 0.02), dark, bevel=0, segs=1) for sx in (-1, 1)]
+    straps.append(box((0.05, -r - 0.12, 0.004), (0.5, 0.035, 0.006), dark, bevel=0, rot=(0, 0, -12), segs=1))
+    return {'bag': [bag], 'ends': ends, 'straps': straps,
+            'tape': [box((0, 0, zc + hz + 0.012), (L * 0.6, 0.05, 0.02), tape, bevel=0, segs=1),
+                     box((0, -r - 0.004, zc), (L * 0.6, 0.02, 0.05), tape, bevel=0, segs=1)]}
+
+
+def p_loot_supply_crate(ctx, p):
+    """Air-dropped supply crate: ribbed olive steel box, hazard-orange corner bumpers and band, a red
+    strobe beacon on the lid and the spent parachute slumped over one end. Parts: crate, ribs,
+    bumpers, band, beacon, chute, cords."""
+    w, d, h = 1.1, 0.8, 0.7
+    m, steel, orange, glow = ctx.mat('main'), ctx.mat('metal', 'main'), ctx.mat('band'), ctx.mat('glow')
+    chute = ctx.mat('chute', 'band')
+    parts = {'crate': [box((0, 0, h / 2 + 0.04), (w, d, h), m, bevel=0.02, segs=1)],
+             'ribs': [box((x, 0, h / 2 + 0.04), (0.04, d + 0.02, h - 0.06), steel, bevel=0.004, segs=1) for x in (-0.2, 0.2)],
+             'bumpers': [box((sx * w / 2, sy * d / 2, h / 2 + 0.04), (0.1, 0.1, h + 0.04), orange, bevel=0.012, segs=1)
+                         for sx in (-1, 1) for sy in (-1, 1)] +
+                        [box((sx * 0.4, 0, 0.02), (0.12, d, 0.04), steel, bevel=0.004, segs=1) for sx in (-1, 1)],   # skids
+             'band': [box((0, 0, h + 0.042), (w * 0.4, d + 0.004, 0.006), orange, bevel=0, segs=1)],
+             'beacon': [cyl((-0.3, -0.2, h + 0.06), 0.04, 0.04, steel, segs=10, bevel=0.003),
+                        cyl((-0.3, -0.2, h + 0.1), 0.03, 0.05, glow, segs=10, bevel=0.003)]}
+    ch = sphere((w / 2 + 0.05, 0.05, h * 0.7), 0.42, chute, scale=(0.55, 1.05, 0.8), segs=12, rings=8)
+    jitter(ch, 0.05, 4, ctx.seed, keep_bottom=False)
+    for v in ch.data.vertices:
+        v.co.z = max(0.0, v.co.z)
+        if v.co.x < w / 2 - 0.05 and v.co.z < h + 0.03:          # keep the canopy outside the box sides
+            v.co.x = w / 2 - 0.05 + (w / 2 - 0.05 - v.co.x) * 0.15
+    parts['chute'] = [ch]
+    parts['cords'] = [cyl((w / 2 - 0.1, sy * 0.25, h + 0.02), 0.006, 0.4, steel, rot=(0, 70, sy * 20), segs=4, bevel=0) for sy in (-1, 1)]
+    return parts

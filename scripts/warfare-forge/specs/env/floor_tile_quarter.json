@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "floor_tile_quarter",
+  "from": "floor_tile",
+  "ops": [
+    {
+      "params": {
+        "part": "quarter",
+        "debris": 0
+      }
+    }
+  ],
+  "tags": [
+    "quarter"
+  ],
+  "about": "Quarter tile floor: runs the floor under a corner post up to its inside face."
+}

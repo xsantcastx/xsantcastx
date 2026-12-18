@@ -97,16 +97,17 @@ def main(argv):
                 bm.to_mesh(o.data); bm.free()
         hair.append(hair_strands.grow(B.ctx, base['materials'].get('hair', {}).get('color', '#d8d2c8'), rig=B.rig,
                                       per_guide=80 if not a.quick else 56))
-    # feet gear: small curved plates right over the fire-lit ground mirror the cold rims as white
+    # feet and knee gear: small curved plates and pads right over the fire-lit ground mirror the cold rims as white
     # glare, so the stage gives them a weak share of the rims (like the skin)
-    feet_ids = {it['id'] for it in items if it.get('slot') == 'feet'}
-    feet = [m for m in meshes if m.name.split('.')[0] in feet_ids]
-    meshes = [m for m in meshes if m not in feet]
+    slot_of = {it['id']: it.get('slot') for it in items}
+    feet = [m for m in meshes if slot_of.get(m.name.split('.')[0]) == 'feet']
+    knees = [m for m in meshes if slot_of.get(m.name.split('.')[0]) == 'knees']
+    meshes = [m for m in meshes if m not in feet and m not in knees]
     hb = B.rig.pose.bones.get('head')
     head_at = tuple(B.rig.matrix_world @ hb.head.lerp(hb.tail, 0.45)) if hb else None
     W, H = (int(x) for x in a.size.split('x'))
     stage.campfire(focus=tuple(float(x) for x in a.focus.split(',')), cam=tuple(float(x) for x in a.cam.split(',')),
-                   lens=a.lens, fire=tuple(float(x) for x in a.fire.split(',')), subjects=meshes, skin=skin, hair=hair, feet=feet, head_at=head_at, res=(W, H), samples=a.samples if not a.quick else 16, fog=a.fog)
+                   lens=a.lens, fire=tuple(float(x) for x in a.fire.split(',')), subjects=meshes, skin=skin, hair=hair, feet=feet, knees=knees, head_at=head_at, res=(W, H), samples=a.samples if not a.quick else 16, fog=a.fog)
     bpy.context.scene.render.filepath = os.path.abspath(a.out)
     bpy.ops.render.render(write_still=True)
 

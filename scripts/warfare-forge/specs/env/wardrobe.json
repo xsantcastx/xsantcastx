@@ -1,0 +1,33 @@
+{
+  "kind": "env",
+  "id": "wardrobe",
+  "piece": "wardrobe",
+  "tags": [
+    "interior",
+    "wardrobe",
+    "bedroom"
+  ],
+  "materials": {
+    "wood": {
+      "kind": "wood",
+      "color": "#3a281c",
+      "wear": 0.5,
+      "dirt": 0.6
+    },
+    "dark": {
+      "kind": "burnt",
+      "color": "#0e0b09"
+    }
+  },
+  "params": {},
+  "seed": 59,
+  "about": "Tall wardrobe, one door hanging open on an empty inside.",
+  "category": "interior/furniture",
+  "texture": 512,
+  "tris": 900,
+  "solid": "wall",
+  "footprint": [
+    1,
+    1
+  ]
+}

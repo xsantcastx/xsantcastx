@@ -21,9 +21,13 @@ export type LedgerKind =
   // The dead (sim/zombies.ts): rose as a zombie, the risen minute ended, caught in a Bloater's burst,
   // the restless dead found a camper, and the day/night clock turning (actor 'world').
   | 'infected' | 'riseEnd' | 'blast' | 'restless' | 'nightfall' | 'dawn'
+  // Bitten and still alive: the three-minute infection started, Doc Ivy cured it, or it ran out ('turned').
+  | 'bitten' | 'cured' | 'turned'
   // Parties and chat (sim/party.ts, sim/chat.ts). A chat row keeps the channel and the length only;
   // the words themselves go to the server's separate moderation log, never to the ledger.
-  | 'partyCreate' | 'partyInvite' | 'partyJoin' | 'partyLeave' | 'chat';
+  | 'partyCreate' | 'partyInvite' | 'partyJoin' | 'partyLeave' | 'chat'
+  // Houses (sim/openings.ts): a door or window opened, shut, boarded, torn at or broken (name = kind:what).
+  | 'opening';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */
@@ -58,7 +62,8 @@ export interface LedgerEntry {
   zombieType?: UndeadKind;
   /** A kill or bite made by a soldier playing a zombie. */
   asZombie?: boolean;
-  /** A count: zombies pulled ('restless'), kills made while risen ('riseEnd'), characters in a chat line ('chat'). */
+  /** A count: zombies pulled ('restless'), kills made while risen ('riseEnd'), characters in a chat line ('chat'),
+   *  seconds carried before the cure ('cured'). */
   n?: number;
   /** The party a party row is about (sim/party.ts). */
   party?: string;
@@ -90,6 +95,10 @@ export interface SoldierStats {
   longestKill: number;
   /** Times this soldier died to the dead and rose as a zombie. */
   infections: number;
+  /** Bites lived through that infected you, cures at Doc Ivy, and infections that ran out. */
+  bitten: number;
+  cured: number;
+  turned: number;
   /** As a risen zombie: players bitten to death, bites landed, damage done. */
   risenKills: number;
   risenBites: number;
@@ -105,7 +114,7 @@ export const emptyStats = (): SoldierStats => ({
   shots: 0, hits: 0, hitsOnPlayers: 0, hitsOnZombies: 0, damageDealt: 0, damageTaken: 0,
   kills: 0, zombieKills: 0, deaths: 0, deathsToZombies: 0, bitesTaken: 0, reloads: 0, swaps: 0, spawns: 0,
   killsByVictim: {}, deathsByKiller: {}, byWeapon: {}, longestKill: 0,
-  infections: 0, risenKills: 0, risenBites: 0, risenDamage: 0, blastsTaken: 0, restless: 0,
+  infections: 0, bitten: 0, cured: 0, turned: 0, risenKills: 0, risenBites: 0, risenDamage: 0, blastsTaken: 0, restless: 0,
   zombieKillsByType: {}, deathsByZombieType: {},
 });
 
@@ -187,6 +196,9 @@ export function record(l: Ledger, e: Omit<LedgerEntry, 'seq'>): void {
       a.damageTaken += e.dmg ?? 0;
       break;
     case 'infected': a.infections++; break;
+    case 'bitten': a.bitten++; break;
+    case 'cured': a.cured++; break;
+    case 'turned': a.turned++; break;
     case 'restless': a.restless++; break;
     case 'gunIssued': case 'gunTaken': case 'gunDropped': case 'gunTier': case 'gunNamed': case 'gunAttach': break;
     case 'stance': break;

@@ -1,0 +1,46 @@
+{
+  "kind": "env",
+  "id": "counter_kitchen",
+  "piece": "counter",
+  "tags": [
+    "interior",
+    "counter",
+    "kitchen",
+    "cupboard"
+  ],
+  "materials": {
+    "cabinet": {
+      "kind": "metal_painted",
+      "color": "#4e5a50",
+      "wear": 0.12,
+      "dirt": 0.7
+    },
+    "top": {
+      "kind": "polymer",
+      "color": "#2c2a27",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "steel": {
+      "kind": "gunmetal",
+      "color": "steel",
+      "wear": 0.12,
+      "dirt": 0.5
+    },
+    "dark": {
+      "kind": "burnt",
+      "color": "#0e0b09"
+    }
+  },
+  "params": {},
+  "seed": 54,
+  "about": "Kitchen counter, a full tile wide (rows join): cupboards, one door ajar, worktop.",
+  "category": "interior/furniture",
+  "texture": 512,
+  "tris": 1200,
+  "solid": "crate",
+  "footprint": [
+    1,
+    1
+  ]
+}

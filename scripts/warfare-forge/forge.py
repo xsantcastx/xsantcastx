@@ -1,13 +1,15 @@
 """Warfare Forge front door: build any spec (character or gun) into a compressed GLB.
 
     python scripts/warfare-forge/forge.py specs/characters/soldier.json specs/guns/*.json [--attachments]
-        [--preview out.png] [--no-compress] [--lods] [--bases=base,base_female]
+        [--preview out.png] [--no-compress] [--lods] [--bases=base,base_female] [--no-icons]
 
 Items are built once per base body in forge/modular.BASES (items/<id>.glb for the default male base,
 items/<id>@<base>.glb for each other); --bases= limits a run, an item's own "bases" narrows it.
 
 --lods (or a spec's "lods" block) also writes <id>_lod1.glb and <id>_lod2.glb (forge/lod.py).
 A spec's "highpoly" block bakes a displaced high-poly copy onto the game mesh (forge/bake.py).
+Every built item with an "inv" block, gun and attachment also gets its inventory icon and its entry in
+src/assets/warfare/items.json (forge/icons.py; --no-icons skips both).
 
 Spec kinds: base (players/), item (items/: one equippable piece + its skins), loadout (presets),
 env (env/: city pieces, props, ground slabs; variants via "from" + "ops", see forge/library.py),
@@ -30,10 +32,10 @@ OUT = os.path.join(ROOT, 'src', 'assets', 'warfare', 'models')
 WEBP_QUALITY = 80      # lossy colour/normal/roughness; alpha (specular) stays lossless
 
 
-def compress(path):
+def compress(path, meshopt=True):
     """Textures to WebP, then meshopt geometry. Both via gltf-transform (WebP through sharp)."""
     tmp = path + '.tmp.glb'
-    for step in (['webp', '--quality', str(WEBP_QUALITY)], ['meshopt']):
+    for step in (['webp', '--quality', str(WEBP_QUALITY)], ['meshopt'])[:2 if meshopt else 1]:
         r = subprocess.run(['npx', '-y', '@gltf-transform/cli@4', step[0], path, tmp, *step[1:]],
                            capture_output=True, text=True)
         if r.returncode != 0 or not os.path.exists(tmp):
@@ -52,6 +54,7 @@ def main(argv):
     only = next((a.split('=', 1)[1].split(',') for a in argv if a.startswith('--bases=')), None)
     built = []
     raw = set()
+    webp_only = set()                      # loot: WebP textures (no WASM needed), geometry left plain
     lods = {}                              # built path -> (model type, spec "lods" block or None)
     base_spec = modular.load('base', 'players')
     for p in specs:
@@ -75,13 +78,13 @@ def main(argv):
                     for bp in paths:
                         lods[bp] = ('item', spec.get('lods') if isinstance(spec.get('lods'), dict) else None)
             continue
-        if kind == 'env':
+        if kind in ('env', 'loot'):
             from forge import env, library
             full = library.resolve(spec)
-            path = os.path.join(OUT, 'env', spec['id'] + '.glb')
+            path = os.path.join(OUT, kind, spec['id'] + '.glb')
             os.makedirs(os.path.dirname(path), exist_ok=True)
             obj = env.build(full, path)
-            raw.add(path)   # env GLBs ship uncompressed: the site's CSP has no 'wasm-unsafe-eval' for MeshoptDecoder
+            (webp_only if kind == 'loot' else raw).add(path)   # env GLBs ship uncompressed: the site's CSP has no 'wasm-unsafe-eval' for MeshoptDecoder
             built.append(path); print(f'{spec["id"]}: {util.tri_count(obj)} tris (env)')
             continue
         if kind == 'loadout':
@@ -117,8 +120,18 @@ def main(argv):
                 print(f'  {os.path.basename(lp)}: {t} tris')
     for path in built:
         if do_compress and path not in raw:
-            compress(path)
+            compress(path, meshopt=path not in webp_only)
         print(f'  {os.path.relpath(path, ROOT)}  {os.path.getsize(path) // 1024} KB')
+    if '--no-icons' not in argv:
+        # inventory icons for what was built (items with an "inv" block, guns, attachments) + items.json
+        from forge import icons
+        made = {os.path.basename(p)[:-4] for p in built if '@' not in p and '_lod' not in p}
+        cat = icons.catalogue()
+        ids = [i for i, c in cat.items() if i in made or any(i + '_' + v in made for v in c['skins'])]
+        if ids:
+            icons.render_all(ids)
+        else:
+            icons.write_manifest(cat)
 
 
 if __name__ == '__main__':

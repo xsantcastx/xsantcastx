@@ -1,0 +1,18 @@
+{
+  "kind": "env",
+  "id": "window_brick_cracked",
+  "from": "window_brick",
+  "ops": [
+    {
+      "materials": {
+        "glass": {
+          "cracks": 0.9
+        }
+      }
+    }
+  ],
+  "tags": [
+    "cracked"
+  ],
+  "about": "House window with a cracked web across the glass."
+}

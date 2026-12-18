@@ -1,0 +1,489 @@
+{
+ "backpack_assault": {
+  "glb": "assets/warfare/models/items/backpack_assault.glb",
+  "glb_female": null,
+  "h": 3,
+  "icon": "assets/warfare/icons/backpack_assault.webp",
+  "lods": [],
+  "skins": {
+   "coyote": {
+    "glb": "assets/warfare/models/items/backpack_assault_coyote.glb",
+    "icon": "assets/warfare/icons/backpack_assault_coyote.webp"
+   }
+  },
+  "slot": "back",
+  "stack": 1,
+  "w": 3
+ },
+ "beanie": {
+  "glb": "assets/warfare/models/items/beanie.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/beanie.webp",
+  "lods": [],
+  "skins": {
+   "red": {
+    "glb": "assets/warfare/models/items/beanie_red.glb",
+    "icon": "assets/warfare/icons/beanie_red.webp"
+   }
+  },
+  "slot": "head",
+  "stack": 1,
+  "w": 2
+ },
+ "belt_rig": {
+  "glb": "assets/warfare/models/items/belt_rig.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/belt_rig.webp",
+  "lods": [],
+  "slot": "belt",
+  "stack": 1,
+  "w": 2
+ },
+ "boots_combat": {
+  "glb": "assets/warfare/models/items/boots_combat.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/boots_combat.webp",
+  "lods": [],
+  "skins": {
+   "black": {
+    "glb": "assets/warfare/models/items/boots_combat_black.glb",
+    "icon": "assets/warfare/icons/boots_combat_black.webp"
+   }
+  },
+  "slot": "feet",
+  "stack": 1,
+  "w": 2
+ },
+ "cap_patrol": {
+  "glb": "assets/warfare/models/items/cap_patrol.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/cap_patrol.webp",
+  "lods": [],
+  "skins": {
+   "black": {
+    "glb": "assets/warfare/models/items/cap_patrol_black.glb",
+    "icon": "assets/warfare/icons/cap_patrol_black.webp"
+   }
+  },
+  "slot": "head",
+  "stack": 1,
+  "w": 2
+ },
+ "ext_mag_rifle": {
+  "glb": "assets/warfare/models/guns/attachments/ext_mag_rifle.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/ext_mag_rifle.webp",
+  "lods": [],
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
+ },
+ "foregrip": {
+  "glb": "assets/warfare/models/guns/attachments/foregrip.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/foregrip.webp",
+  "lods": [],
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
+ },
+ "gloves_tactical": {
+  "glb": "assets/warfare/models/items/gloves_tactical.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/gloves_tactical.webp",
+  "lods": [],
+  "skins": {
+   "tan": {
+    "glb": "assets/warfare/models/items/gloves_tactical_tan.glb",
+    "icon": "assets/warfare/icons/gloves_tactical_tan.webp"
+   }
+  },
+  "slot": "hands",
+  "stack": 1,
+  "w": 2
+ },
+ "goggles": {
+  "glb": "assets/warfare/models/items/goggles.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/goggles.webp",
+  "lods": [],
+  "slot": "eyes",
+  "stack": 1,
+  "w": 2
+ },
+ "gravedigger": {
+  "glb": "assets/warfare/models/guns/gravedigger.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/gravedigger.webp",
+  "lods": [],
+  "slot": "gun",
+  "stack": 1,
+  "w": 5
+ },
+ "gravewarden_arms": {
+  "glb": "assets/warfare/models/items/gravewarden_arms.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/gravewarden_arms.webp",
+  "lods": [],
+  "slot": "arms",
+  "stack": 1,
+  "w": 2
+ },
+ "gravewarden_belt": {
+  "glb": "assets/warfare/models/items/gravewarden_belt.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/gravewarden_belt.webp",
+  "lods": [],
+  "slot": "belt",
+  "stack": 1,
+  "w": 2
+ },
+ "gravewarden_boots": {
+  "glb": "assets/warfare/models/items/gravewarden_boots.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/gravewarden_boots.webp",
+  "lods": [],
+  "slot": "feet",
+  "stack": 1,
+  "w": 2
+ },
+ "gravewarden_cape": {
+  "glb": "assets/warfare/models/items/gravewarden_cape.glb",
+  "glb_female": null,
+  "h": 3,
+  "icon": "assets/warfare/icons/gravewarden_cape.webp",
+  "lods": [],
+  "slot": "cape",
+  "stack": 1,
+  "w": 2
+ },
+ "gravewarden_chest": {
+  "glb": "assets/warfare/models/items/gravewarden_chest.glb",
+  "glb_female": "assets/warfare/models/items/gravewarden_chest@base_female.glb",
+  "h": 3,
+  "icon": "assets/warfare/icons/gravewarden_chest.webp",
+  "lods": [],
+  "slot": "vest",
+  "stack": 1,
+  "w": 3
+ },
+ "gravewarden_gloves": {
+  "glb": "assets/warfare/models/items/gravewarden_gloves.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/gravewarden_gloves.webp",
+  "lods": [],
+  "slot": "hands",
+  "stack": 1,
+  "w": 2
+ },
+ "gravewarden_greaves": {
+  "glb": "assets/warfare/models/items/gravewarden_greaves.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/gravewarden_greaves.webp",
+  "lods": [],
+  "slot": "knees",
+  "stack": 1,
+  "w": 2
+ },
+ "gravewarden_helm": {
+  "glb": "assets/warfare/models/items/gravewarden_helm.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/gravewarden_helm.webp",
+  "lods": [],
+  "slot": "head",
+  "stack": 1,
+  "w": 2
+ },
+ "gravewarden_helm_cowl": {
+  "glb": "assets/warfare/models/items/gravewarden_helm_cowl.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/gravewarden_helm_cowl.webp",
+  "lods": [],
+  "slot": "head",
+  "stack": 1,
+  "w": 2
+ },
+ "gravewarden_legs": {
+  "glb": "assets/warfare/models/items/gravewarden_legs.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/gravewarden_legs.webp",
+  "lods": [],
+  "slot": "legs",
+  "stack": 1,
+  "w": 2
+ },
+ "gravewarden_mail": {
+  "glb": "assets/warfare/models/items/gravewarden_mail.glb",
+  "glb_female": null,
+  "h": 3,
+  "icon": "assets/warfare/icons/gravewarden_mail.webp",
+  "lods": [],
+  "slot": "torso",
+  "stack": 1,
+  "w": 2
+ },
+ "gravewarden_pauldrons": {
+  "glb": "assets/warfare/models/items/gravewarden_pauldrons.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/gravewarden_pauldrons.webp",
+  "lods": [],
+  "slot": "shoulders",
+  "stack": 1,
+  "w": 2
+ },
+ "helmet_combat": {
+  "glb": "assets/warfare/models/items/helmet_combat.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/helmet_combat.webp",
+  "lods": [
+   "assets/warfare/models/items/helmet_combat_lod1.glb",
+   "assets/warfare/models/items/helmet_combat_lod2.glb"
+  ],
+  "skins": {
+   "black": {
+    "glb": "assets/warfare/models/items/helmet_combat_black.glb",
+    "icon": "assets/warfare/icons/helmet_combat_black.webp"
+   },
+   "tan": {
+    "glb": "assets/warfare/models/items/helmet_combat_tan.glb",
+    "icon": "assets/warfare/icons/helmet_combat_tan.webp"
+   }
+  },
+  "slot": "head",
+  "stack": 1,
+  "w": 2
+ },
+ "hornet": {
+  "glb": "assets/warfare/models/guns/hornet.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/hornet.webp",
+  "lods": [],
+  "slot": "gun",
+  "stack": 1,
+  "w": 3
+ },
+ "jacket_field": {
+  "glb": "assets/warfare/models/items/jacket_field.glb",
+  "glb_female": null,
+  "h": 3,
+  "icon": "assets/warfare/icons/jacket_field.webp",
+  "lods": [
+   "assets/warfare/models/items/jacket_field_lod1.glb",
+   "assets/warfare/models/items/jacket_field_lod2.glb"
+  ],
+  "skins": {
+   "desert": {
+    "glb": "assets/warfare/models/items/jacket_field_desert.glb",
+    "icon": "assets/warfare/icons/jacket_field_desert.webp"
+   },
+   "night": {
+    "glb": "assets/warfare/models/items/jacket_field_night.glb",
+    "icon": "assets/warfare/icons/jacket_field_night.webp"
+   },
+   "urban": {
+    "glb": "assets/warfare/models/items/jacket_field_urban.glb",
+    "icon": "assets/warfare/icons/jacket_field_urban.webp"
+   }
+  },
+  "slot": "torso",
+  "stack": 1,
+  "w": 2
+ },
+ "knee_pads": {
+  "glb": "assets/warfare/models/items/knee_pads.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/knee_pads.webp",
+  "lods": [],
+  "slot": "knees",
+  "stack": 1,
+  "w": 2
+ },
+ "longreach": {
+  "glb": "assets/warfare/models/guns/longreach.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/longreach.webp",
+  "lods": [],
+  "slot": "gun",
+  "stack": 1,
+  "w": 5
+ },
+ "mask_shemagh": {
+  "glb": "assets/warfare/models/items/mask_shemagh.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/mask_shemagh.webp",
+  "lods": [],
+  "skins": {
+   "black": {
+    "glb": "assets/warfare/models/items/mask_shemagh_black.glb",
+    "icon": "assets/warfare/icons/mask_shemagh_black.webp"
+   }
+  },
+  "slot": "face",
+  "stack": 1,
+  "w": 2
+ },
+ "mule12": {
+  "glb": "assets/warfare/models/guns/mule12.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/mule12.webp",
+  "lods": [],
+  "slot": "gun",
+  "stack": 1,
+  "w": 4
+ },
+ "plate_carrier": {
+  "glb": "assets/warfare/models/items/plate_carrier.glb",
+  "glb_female": null,
+  "h": 3,
+  "icon": "assets/warfare/icons/plate_carrier.webp",
+  "lods": [],
+  "skins": {
+   "black": {
+    "glb": "assets/warfare/models/items/plate_carrier_black.glb",
+    "icon": "assets/warfare/icons/plate_carrier_black.webp"
+   },
+   "ranger": {
+    "glb": "assets/warfare/models/items/plate_carrier_ranger.glb",
+    "icon": "assets/warfare/icons/plate_carrier_ranger.webp"
+   }
+  },
+  "slot": "vest",
+  "stack": 1,
+  "w": 3
+ },
+ "red_dot": {
+  "glb": "assets/warfare/models/guns/attachments/red_dot.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/red_dot.webp",
+  "lods": [],
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
+ },
+ "ridgeback": {
+  "glb": "assets/warfare/models/guns/ridgeback.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/ridgeback.webp",
+  "lods": [
+   "assets/warfare/models/guns/ridgeback_lod1.glb",
+   "assets/warfare/models/guns/ridgeback_lod2.glb"
+  ],
+  "slot": "gun",
+  "stack": 1,
+  "w": 4
+ },
+ "scope_4x": {
+  "glb": "assets/warfare/models/guns/attachments/scope_4x.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/scope_4x.webp",
+  "lods": [],
+  "slot": "attachment",
+  "stack": 1,
+  "w": 2
+ },
+ "suppressor": {
+  "glb": "assets/warfare/models/guns/attachments/suppressor.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/suppressor.webp",
+  "lods": [],
+  "slot": "attachment",
+  "stack": 1,
+  "w": 2
+ },
+ "torch": {
+  "glb": "assets/warfare/models/guns/attachments/torch.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/torch.webp",
+  "lods": [],
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
+ },
+ "trousers_cargo": {
+  "glb": "assets/warfare/models/items/trousers_cargo.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/trousers_cargo.webp",
+  "lods": [],
+  "skins": {
+   "desert": {
+    "glb": "assets/warfare/models/items/trousers_cargo_desert.glb",
+    "icon": "assets/warfare/icons/trousers_cargo_desert.webp"
+   },
+   "jeans": {
+    "glb": "assets/warfare/models/items/trousers_cargo_jeans.glb",
+    "icon": "assets/warfare/icons/trousers_cargo_jeans.webp"
+   },
+   "urban": {
+    "glb": "assets/warfare/models/items/trousers_cargo_urban.glb",
+    "icon": "assets/warfare/icons/trousers_cargo_urban.webp"
+   }
+  },
+  "slot": "legs",
+  "stack": 1,
+  "w": 2
+ },
+ "tshirt": {
+  "glb": "assets/warfare/models/items/tshirt.glb",
+  "glb_female": null,
+  "h": 3,
+  "icon": "assets/warfare/icons/tshirt.webp",
+  "lods": [],
+  "skins": {
+   "black": {
+    "glb": "assets/warfare/models/items/tshirt_black.glb",
+    "icon": "assets/warfare/icons/tshirt_black.webp"
+   },
+   "bloodied": {
+    "glb": "assets/warfare/models/items/tshirt_bloodied.glb",
+    "icon": "assets/warfare/icons/tshirt_bloodied.webp"
+   },
+   "olive": {
+    "glb": "assets/warfare/models/items/tshirt_olive.glb",
+    "icon": "assets/warfare/icons/tshirt_olive.webp"
+   }
+  },
+  "slot": "torso",
+  "stack": 1,
+  "w": 2
+ },
+ "warden": {
+  "glb": "assets/warfare/models/guns/warden.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/warden.webp",
+  "lods": [],
+  "slot": "sidearm",
+  "stack": 1,
+  "w": 2
+ }
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "door_brick_broken",
+  "from": "door_brick",
+  "ops": [
+    {
+      "params": {
+        "state": "broken"
+      }
+    }
+  ],
+  "tags": [
+    "broken"
+  ],
+  "about": "Door smashed in: leaf torn off and lying inside, jambs splintered.",
+  "solid": null
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "door_interior_open",
+  "from": "door_interior",
+  "ops": [
+    {
+      "params": {
+        "state": "open"
+      }
+    }
+  ],
+  "tags": [
+    "open"
+  ],
+  "about": "Interior door standing open.",
+  "solid": null
+}

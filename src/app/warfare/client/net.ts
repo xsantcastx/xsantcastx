@@ -13,6 +13,7 @@
  */
 import type { FrontRoomConnection } from './colyseus-sdk';
 import { drainLedger } from '../sim/ledger';
+import { applyOpeningState } from '../sim/houses';
 import {
   applyMeDelta, FRONT_ROOM, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
   type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
@@ -61,6 +62,9 @@ export class FrontNet {
   /** Chat, system lines and invites go here (client/social.ts NetSocial). */
   social: { chat(m: ChatLineMsg): void; sys(m: SysMsg): void; invite(m: InviteMsg): void } | null = null;
 
+  /** Door and window states from the welcome, folded into the map on the next step. */
+  private doors: [number, number][] | null = null;
+
   /** `meId` is the local id game.ts uses for you; the server's id for you is mapped onto it. */
   constructor(private readonly url: string, private readonly name: string, private readonly meId: string) {
     void this.connect();
@@ -77,6 +81,7 @@ export class FrontNet {
         this.meView = null;
         this.offset = m.time - performance.now() / 1000;
         this.status = 'online';
+        this.doors = m.doors ?? null;
       });
       room.onMessage<RosterMsg>('roster', m => { this.roster = m; });
       room.onMessage<SnapshotMsg>('snap', m => { this.inbox.push(m); });
@@ -118,10 +123,15 @@ export class FrontNet {
     if (!me) return;
 
     if (this.room && this.serverId) {
-      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: input.reload, swap: input.swap, stance: input.stance ?? null };
+      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: input.reload, swap: input.swap, stance: input.stance ?? null, use: !!input.use, barricade: !!input.barricade };
       this.room.send('input', msg);
       this.pending.push(msg);
       if (this.pending.length > SIM_HZ * 2) this.pending.shift();
+    }
+    if (this.doors) {
+      for (const [i, st] of this.doors) { const o = world.map.openings?.get(i); if (o) applyOpeningState(o, st); }
+      for (const [i] of this.doors) world.events.push({ type: 'opening', i, s: 0, why: 'damage' });
+      this.doors = null;
     }
     // Predict your own movement now; guns, hits and kills wait for the server.
     me.input = input;
@@ -146,6 +156,8 @@ export class FrontNet {
       me.active = v.active; me.nextShotAt = v.nextShotAt; me.reloadUntil = v.reloadUntil;
       me.combatUntil = v.combatUntil; me.shieldUntil = v.shieldUntil; me.inSafe = v.inSafe;
       me.kills = v.kills; me.zombieKills = v.zombieKills; me.killedBy = v.killedBy;
+      // Only the clock reaches the client: who bit you stays on the server's ledger.
+      me.infection = v.infectedUntil ? { since: me.infection?.since ?? world.time, until: v.infectedUntil, by: me.infection?.by ?? '', byKind: me.infection?.byKind ?? 'walker' } : null;
       // Replay what the server has not applied yet.
       this.pending = this.pending.filter(p => p.seq > m.ack);
       if (me.alive) {
@@ -159,7 +171,11 @@ export class FrontNet {
     this.partyView = m.party ?? null;
     this.frames.push({ t: m.t, s: new Map(m.s.map(v => [v[0], v])), z: new Map(m.z.map(v => [v[0], v])) });
     if (this.frames.length > SNAP_KEEP) this.frames.shift();
-    for (const e of m.e) world.events.push(this.localIds(e));
+    for (const e of m.e) {
+      // Doors and windows: the server's word is the map's state (sim/houses.ts).
+      if (e.type === 'opening') { const o = world.map.openings?.get(e.i); if (o) applyOpeningState(o, e.s); }
+      world.events.push(this.localIds(e));
+    }
   }
 
   /** Your server id becomes game.ts's local id in events, so the HUD code needs no change. */

@@ -137,7 +137,7 @@ RICH = ('bone', 'leather', 'fabric', 'cloth_torn', 'skin', 'wood', 'hair')
 SPEC = {'hair': 0.45, 'fabric': 0.1, 'cloth_torn': 0.1, 'leather': 0.3, 'skin': 0.32, 'bone': 0.35, 'wood': 0.2,
         # the soldier kit had none of this: camo, polymer and paint sat under the default 4% veil, which
         # is why a #323a2a field jacket rendered pale grey-green next to the necro's black wool
-        'camo': 0.1, 'polymer': 0.28, 'rubber': 0.2, 'metal_painted': 0.35}
+        'camo': 0.1, 'polymer': 0.1, 'rubber': 0.1, 'metal_painted': 0.3}
 GRIT = ('camo', 'polymer', 'rubber', 'metal_painted')   # non-rich kinds that get the rich kinds' crease grime
 
 

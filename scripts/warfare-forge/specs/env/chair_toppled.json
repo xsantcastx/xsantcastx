@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "chair_toppled",
+  "from": "chair_wood",
+  "ops": [
+    {
+      "params": {
+        "toppled": true
+      }
+    }
+  ],
+  "tags": [
+    "toppled",
+    "clutter"
+  ],
+  "about": "Kitchen chair knocked over on its back."
+}

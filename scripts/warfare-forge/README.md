@@ -140,6 +140,28 @@ sphere, torus, solidify). It is then usable as `{"type": "<name>", ...}` in any 
   normal 70, roughness 24, specular 6. The next saving is the mesh (half the file): fewer split
   vertices in `forge/armour.py`, not more texture cuts.
 
+## Inventory icons and items.json
+
+Every item spec that can sit in a bag has an `inv` block: `{"w": 2, "h": 3, "stack": 1}` (cells,
+columns x rows; optional `slot` to override the spec's, `angle` to override the camera category).
+Sizes agreed with the inventory thread (2026-12-18): head 2x2, eyes 2x1, face 2x1, torso 2x3, vest 3x3,
+shoulders 2x2, arms 2x2, hands 2x1, belt 2x1, legs 2x2, knees 2x1, feet 2x2, cape 2x3, back 3x3; guns by
+class (pistol 2x1, smg 3x2, shotgun and assault rifle 4x2, lmg and sniper 5x2); attachments in
+`forge/icons.py` ATTACH_INV.
+
+```bash
+$PY scripts/warfare-forge/forge/icons.py                        # all icons + items.json (~15 s an icon)
+$PY scripts/warfare-forge/forge/icons.py gravewarden_chest --sheet /tmp/icons.png
+$PY scripts/warfare-forge/forge/icons.py --manifest              # items.json only
+```
+
+Icons are `src/assets/warfare/icons/<id>[_<skin>].webp`, 64 px a cell, transparent, rendered from the
+item's own game GLB: a fixed ortho angle per category (armour front, head three-quarter, paired arms and
+hands as one side, guns side on), framed on the projected bounds, three times larger then filtered down,
+warm key, cold rim, weak fill on black. forge.py renders the icons of what it builds (`--no-icons` skips).
+`src/assets/warfare/items.json` maps each id to `w, h, slot, stack, glb, glb_female, lods, icon, skins`
+(paths relative to `src/`); the game's sim/items.ts catalogue uses the same ids.
+
 ## Game budget (`"game"` in an item spec)
 
 ```json
@@ -310,6 +332,24 @@ function equip(itemScene: Object3D): void {       // an items/<id>.glb scene
 // Shadows: set light.shadow.normalBias ≈ 0.02 or skinned meshes show stripe acne.
 ```
 
+## Loot and drops (`specs/loot/`, `forge/loot.py`)
+
+Pickups for the inventory and the world props that hold loot, built like env props (`"kind": "loot"`,
+`"piece": "loot_<name>"`, same parts/materials/variants contract) and written to
+`src/assets/warfare/models/loot/<id>.glb` (WebP textures, plain geometry: no MeshoptDecoder needed).
+Inventory items carry `"inv": {"w", "h", "slot", "stack"}`; the inventory thread owns those numbers
+(`src/app/warfare/sim/items.ts`). World props carry `"world": true`. Loose items on the ground reuse
+their own GLB lying flat.
+
+Reading rules (how D2R, PoE and Hunt make drops read from far):
+- Real proportions, shown bigger: `"scale"` 1.6 (2.0 to 3.0 for tiny things) so a pickup is a readable
+  blob at game zoom. Modelled at real size.
+- The identity faces up (the camera sees tops): medkit cross, calibre band on the ammo lid, banknotes.
+- One loud colour per family: medical red/white, ammo olive + calibre band (pistol yellow, rifle blue,
+  shell red, heavy orange), money green, tech black + emissive lens, bounty blood-soaked burlap.
+- A distinct outline each, at rest on z = 0, origin at the footprint centre. Budget <= 1.5k tris and
+  <= 80 KB (the set is 130 to 830 tris, 22 to 67 KB).
+
 ## The asset library (one place for every asset)
 
 Every asset, environment pieces, items, skins, characters, guns and attachments, is listed in
@@ -370,6 +410,33 @@ $PY scripts/warfare-forge/district.py scripts/warfare-forge/specs/districts/old_
 It writes `library/districts/<id>.json`, the layout the game can load: `pieces` [{asset, tx, ty,
 rot (degrees, counter-clockwise from above), dx, dy (tiles)}] and `lights` [{tx, ty, h, color,
 range}] in tile units. Needs Node (esbuild via npx) to read the map.
+
+## House interiors and prefabs
+
+Enterable houses (Project-Zomboid style: hide inside, the undead smash doors and windows) are built
+from the `interior/*` kit: `floor_wood|tile|carpet` (+ `_half` / `_quarter` for under walls),
+`house_wall` (+ `_arm`, `_arm_r`: brick outside, wallpaper on the +Y inside face), `wall_interior`
+(+ `_arm`, `_post`), `door_brick` (+ `_open`, `_damaged`, `_broken`, `_boarded_1..3`),
+`door_interior` (+ `_open`, `_broken`), `window_brick` (+ `_cracked`, `_broken`, `_boarded_1..3`),
+`stairs_wood`, furniture (bed, table, chair, counter/sink, stove, fridge, sofa, bookcase, wardrobe,
+rug), clutter and `roof_slate` / `roof_tar`. Damage and barricade states are variants (`state`,
+`boards` params; cracked glass is `{"materials": {"glass": {"cracks": 0.9}}}`). Furniture stands
+with its back on its tile's +Y edge and faces -Y. `solid`: `"door"` for a closed door (the sim
+decides how a zombie breaks it), `"window"` for an empty frame, `"wall"`, `"crate"` or null.
+
+To make a new house prefab:
+
+1. Write `specs/prefabs/<id>.json`: `{"kind": "prefab", "id", "about", "rows": [...], "roof":
+   "roof_slate", "seed", "pitch"}`. Rows use the sim's legend (row 0 north, 1 char = 1 tile):
+   `#` wall, `+` partition, `D` door, `W` window, `.` floor, `S` stairs, `b t c o s h w f` = bed,
+   table, counter, stove, sofa, shelf, wardrobe, fridge. If `src/app/warfare/sim/houses.ts` defines
+   the same id, its plan wins.
+2. `python3 scripts/warfare-forge/house.py specs/prefabs/<id>.json` writes
+   `library/prefabs/<id>.json` (pieces with `layer` floor | wall | furniture | clutter | roof, in the
+   district format) and `specs/env/roof_<id>.json` (the roof sized to the footprint); build that roof
+   with `assets.py build roof_<id>`.
+3. Look at it: `$PY scripts/warfare-forge/house.py specs/prefabs/<id>.json --render out.png` (night,
+   roof off, near walls cut low) and again with `--roof`.
 
 ## Quality bar
 
