@@ -13,6 +13,7 @@
  "tris": 1500,
  "note": "Gravewarden sabatons: laminated iron over leather boots. Part of the Gravewarden skin set; original design.",
  "materials": {
+  "sabaton": {"kind": "iron", "color": "#43464c", "wear": 0.3, "dirt": 0.7},
   "iron": {
    "kind": "iron",
    "color": "#5c5f66",
@@ -124,7 +125,8 @@
   {
    "type": "sabaton",
    "lames": 5,
-   "rims": true
+   "rims": true,
+   "mat": "sabaton"
   }
  ],
  "variants": {}

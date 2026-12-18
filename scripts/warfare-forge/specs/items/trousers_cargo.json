@@ -6,9 +6,9 @@
   "materials": {
     "trousers": {
       "kind": "camo",
-      "color": "#22261c",
-      "color2": "#38352a",
-      "color3": "#151610",
+      "color": "#1e2318",
+      "color2": "#2f2d22",
+      "color3": "#10120c",
       "wear": 0.5,
       "dirt": 1.0,
       "scale": 2.4

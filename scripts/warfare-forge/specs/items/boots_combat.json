@@ -6,7 +6,7 @@
   "materials": {
     "boots": {
       "kind": "fabric",
-      "color": "#3a3024",
+      "color": "#2a2119",
       "wear": 0.35,
       "dirt": 0.8
     },
