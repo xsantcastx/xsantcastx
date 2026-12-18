@@ -48,10 +48,13 @@ test('the library drops you into Warfare, and a Walker kill counts', async ({ pa
   expect(s.ammo).toBeLessThan(30);
   expect(s.today.zombies).toBeGreaterThan(0);
 
-  // The menu opens with Esc and links back to the library.
+  // Esc opens the Locker: the gun card, the Stats tab (from the war ledger), and the way back to the library.
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('wf-menu-panel')).toBeVisible();
-  await page.getByRole('link', { name: 'Games library' }).click();
+  await expect(page.getByTestId('wf-gun-card')).toContainText('Ridgeback rifle');
+  await page.getByTestId('wf-tab-stats').click();
+  await expect(page.getByTestId('wf-stats')).toContainText('Zombie kills');
+  await page.getByRole('link', { name: 'Back to the games library' }).click();
   await expect(page).toHaveURL(/\/play$/);
 });
 

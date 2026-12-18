@@ -4,8 +4,9 @@
  * No menus before the fight: the route spawns you in Haven with the Ridgeback rifle and the Warden
  * pistol. The world is the shared simulation in sim/ (the multiplayer server will run the same
  * code); this component only turns keys, mouse and thumbs into a SoldierInput and draws what the
- * sim says (a Three.js scene plus a 2D HUD canvas over it), outside Angular's change detection. The menu and the phone buttons are
- * plain DOM so they are real, focusable, ≥ 44 px buttons.
+ * sim says (a Three.js scene, a 2D canvas for sight and sticks, DOM HUD plates), outside Angular's change detection.
+ * Esc (or the Locker button) opens the Locker: loadout, skins and your ledger stats, with the war zone still
+ * running behind it. The Locker and the phone buttons are plain DOM so they are real, focusable, ≥ 44 px buttons.
  */
 import {
   afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, NgZone, signal, viewChild,
@@ -13,7 +14,21 @@ import {
 import { RouterLink } from '@angular/router';
 import { TranslationService } from '../translation.service';
 import { WARFARE_I18N } from './warfare.i18n';
-import { WarfareGame } from './client/game';
+import { metres, WarfareGame, type LockerView } from './client/game';
+
+export type LockerTab = 'loadout' | 'skins' | 'stats';
+
+/** Placeholder skins: cosmetic only, never sold for real money. Only Factory is owned today. */
+export const SKINS = [
+  { id: 'factory', color: '#5b544a', owned: true },
+  { id: 'ash', color: '#8d877c', owned: false },
+  { id: 'rust', color: '#8a3f1e', owned: false },
+  { id: 'bone', color: '#d9ccb0', owned: false },
+  { id: 'night', color: '#1f2633', owned: false },
+  { id: 'ember', color: '#c4541f', owned: false },
+  { id: 'moss', color: '#4e5a32', owned: false },
+  { id: 'blood', color: '#6e1717', owned: false },
+] as const;
 
 @Component({
   selector: 'app-warfare',
@@ -28,11 +43,19 @@ export class WarfareComponent {
   private readonly zone = inject(NgZone);
   private readonly glCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('gl');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
+  private readonly hud = viewChild.required<ElementRef<HTMLElement>>('hud');
 
   readonly started = signal(false);
   readonly menuOpen = signal(false);
   readonly touch = signal(false);
+  readonly tab = signal<LockerTab>('loadout');
+  /** Which gun the Locker's detail card shows (0 main, 1 secondary). */
+  readonly pick = signal<0 | 1>(0);
+  readonly view = signal<LockerView | null>(null);
+  readonly skins = SKINS;
+  readonly metres = metres;
   private game: WarfareGame | null = null;
+  private refresh = 0;
 
   constructor() {
     this.i18n.register(WARFARE_I18N);
@@ -43,13 +66,14 @@ export class WarfareComponent {
         this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
           t: (key, vars) => this.t(key, vars),
           touch: this.touch(),
-          onMenu: () => this.zone.run(() => this.menuOpen.update(v => !v)),
+          onMenu: () => this.zone.run(() => this.toggleMenu()),
+          hud: this.hud().nativeElement,
         });
         this.game.start();
       });
       this.started.set(true);
     });
-    destroyRef.onDestroy(() => this.game?.stop());
+    destroyRef.onDestroy(() => { this.game?.stop(); clearInterval(this.refresh); });
   }
 
   t(key: string, vars?: Record<string, string | number>): string {
@@ -57,7 +81,28 @@ export class WarfareComponent {
   }
 
   toggleMenu(): void {
-    this.menuOpen.update(v => !v);
+    const open = !this.menuOpen();
+    this.menuOpen.set(open);
+    clearInterval(this.refresh);
+    if (!open) return;
+    // The fight goes on behind the Locker, so its numbers refresh once a second while it is open.
+    const read = () => this.view.set(this.game?.locker() ?? null);
+    read();
+    this.pick.set(this.view()?.active ?? 0);
+    this.refresh = this.zone.runOutsideAngular(() => window.setInterval(() => this.zone.run(read), 1000));
+  }
+
+  pct(n: number, of: number): string {
+    return of ? `${Math.round((n / of) * 100)}%` : '–';
+  }
+
+  kd(kills: number, deaths: number): string {
+    return deaths ? (kills / deaths).toFixed(2) : String(kills);
+  }
+
+  /** Shots a second, from the gun's interval. */
+  rate(interval: number): string {
+    return (1 / interval).toFixed(1);
   }
 
   reload(): void {

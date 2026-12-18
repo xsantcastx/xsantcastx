@@ -8,6 +8,8 @@
   <h1 class="wf-sr">{{ t('warfare.title') }}</h1>
   <canvas #gl class="wf-canvas" [attr.aria-label]="t('warfare.canvasLabel')"></canvas>
   <canvas #cv class="wf-canvas wf-hud" aria-hidden="true"></canvas>
+  <!-- HUD plates, built and updated by client/hud-dom.ts outside Angular. -->
+  <div #hud class="wf-h" [class.wf-h-off]="menuOpen()" aria-hidden="true"></div>
 
   @if (!started()) {
     <p class="wf-loading">{{ t('warfare.loading') }}</p>
@@ -25,16 +27,139 @@
   }
 
   @if (menuOpen()) {
-    <div class="wf-menu" role="dialog" aria-modal="false" [attr.aria-label]="t('warfare.menu.title')" data-testid="wf-menu-panel">
-      <h2>{{ t('warfare.menu.title') }}</h2>
-      <p class="wf-note">{{ t('warfare.menu.running') }}</p>
-      <h3>{{ t('warfare.menu.controls') }}</h3>
-      <p>{{ touch() ? t('warfare.menu.touch') : t('warfare.menu.keys') }}</p>
-      <p>{{ t('warfare.menu.rules') }}</p>
-      <p class="wf-note">{{ t('warfare.menu.early') }}</p>
-      <div class="wf-menu-actions">
-        <button type="button" class="wf-btn wf-primary" (click)="toggleMenu()">{{ t('warfare.menu.resume') }}</button>
-        <a class="wf-btn" routerLink="/play">{{ t('warfare.menu.library') }}</a>
+    <div class="wf-locker" role="dialog" aria-modal="false" [attr.aria-label]="t('warfare.locker.title')" data-testid="wf-menu-panel">
+      <div class="wf-l-dim"></div>
+      <div class="wf-l-tabs" role="tablist">
+        @for (k of ['loadout', 'skins', 'stats']; track k) {
+          <button type="button" role="tab" class="wf-l-tab" [class.on]="tab() === k" [attr.aria-selected]="tab() === k"
+            [attr.data-testid]="'wf-tab-' + k" (click)="tab.set($any(k))">{{ t('warfare.locker.tab.' + k) }}</button>
+        }
+        <button type="button" class="wf-l-tab wf-l-back" (click)="toggleMenu()">{{ t('warfare.locker.back') }}</button>
+      </div>
+
+      @if (view(); as v) {
+        <div class="wf-l-body">
+          @if (tab() === 'loadout') {
+            <section class="wf-l-plate wf-l-doll">
+              <div class="wf-l-small">{{ t('warfare.locker.soldier') }}</div>
+              <div class="wf-l-serif wf-l-who">{{ v.name }}</div>
+              <div class="wf-l-slots">
+                @for (g of v.guns; track g.id; let i = $index) {
+                  <button type="button" class="wf-l-slot" [class.on]="pick() === i" [attr.aria-pressed]="pick() === i" (click)="pick.set($any(i))">
+                    <span class="wf-l-slot-art" [attr.data-gun]="g.id"></span>
+                    <b>{{ t('warfare.gun.' + g.id) }}</b>
+                    <span>{{ t(i === 0 ? 'warfare.locker.main' : 'warfare.locker.secondary') }}@if (v.active === i) { · {{ t('warfare.locker.inHand') }} }</span>
+                  </button>
+                }
+              </div>
+              <p class="wf-l-note">{{ t('warfare.menu.rules') }}</p>
+            </section>
+
+            @if (v.guns[pick()]; as g) {
+              <section class="wf-l-plate wf-l-card" data-testid="wf-gun-card">
+                <div class="wf-l-small">{{ t('warfare.kind.' + g.id) }} · {{ t(pick() === 0 ? 'warfare.locker.main' : 'warfare.locker.secondary') }}</div>
+                <h2 class="wf-l-serif wf-l-gunname">{{ t('warfare.gun.' + g.id) }} <span class="wf-l-tier">{{ t('warfare.locker.starter') }}</span></h2>
+                <div class="wf-l-small">{{ t('warfare.locker.issued') }}</div>
+                <div class="wf-l-cols">
+                  <div>
+                    <h3>{{ t('warfare.locker.gunStats') }}</h3>
+                    <table>
+                      <tr><td>{{ t('warfare.stat.damage') }}</td><td class="n">{{ g.def.damage }}</td></tr>
+                      <tr><td>{{ t('warfare.stat.rate') }}</td><td class="n">{{ rate(g.def.interval) }}/s</td></tr>
+                      <tr><td>{{ t('warfare.stat.mode') }}</td><td class="n">{{ t(g.def.auto ? 'warfare.stat.auto' : 'warfare.stat.semi') }}</td></tr>
+                      <tr><td>{{ t('warfare.stat.range') }}</td><td class="n">{{ metres(g.def.range) }} m</td></tr>
+                      <tr><td>{{ t('warfare.stat.magazine') }}</td><td class="n">{{ g.ammo }} / {{ g.def.magazine }}</td></tr>
+                      <tr><td>{{ t('warfare.stat.reload') }}</td><td class="n">{{ g.def.reloadS }} s</td></tr>
+                    </table>
+                  </div>
+                  <div>
+                    <h3>{{ t('warfare.locker.killRecord') }}</h3>
+                    <table>
+                      <tr><td>{{ t('warfare.stat.players') }}</td><td class="n">{{ g.kills }}</td></tr>
+                      <tr><td>{{ t('warfare.stat.walkers') }}</td><td class="n">{{ g.zombieKills }}</td></tr>
+                      <tr><td>{{ t('warfare.stat.shots') }}</td><td class="n">{{ g.shots }}</td></tr>
+                      <tr><td>{{ t('warfare.stat.hits') }}</td><td class="n">{{ g.hits }}</td></tr>
+                      <tr><td class="em">{{ t('warfare.stat.accuracy') }}</td><td class="n em">{{ pct(g.hits, g.shots) }}</td></tr>
+                    </table>
+                  </div>
+                </div>
+                <h3>{{ t('warfare.locker.lineage', { n: 1 }) }}</h3>
+                <div class="wf-l-lineage"><span class="on">{{ t('warfare.you') }}</span></div>
+                <p class="wf-l-note">{{ t('warfare.locker.lineageNote') }}</p>
+              </section>
+            }
+          }
+
+          @if (tab() === 'skins') {
+            <section class="wf-l-plate wf-l-wide">
+              <h3>{{ t('warfare.locker.skinsFor', { gun: t('warfare.gun.' + v.guns[pick()].id) }) }}</h3>
+              <div class="wf-l-skins">
+                @for (s of skins; track s.id) {
+                  <div class="wf-l-skin" [class.on]="s.owned">
+                    <span class="wf-l-swatch" [style.background]="s.color"></span>
+                    <b>{{ t('warfare.skin.' + s.id) }}</b>
+                    <span>{{ t(s.owned ? 'warfare.locker.equipped' : 'warfare.locker.locked') }}</span>
+                  </div>
+                }
+              </div>
+              <p class="wf-l-note">{{ t('warfare.locker.skinsNote') }}</p>
+            </section>
+          }
+
+          @if (tab() === 'stats') {
+            <section class="wf-l-plate wf-l-wide" data-testid="wf-stats">
+              <div class="wf-l-tiles">
+                <div><span>{{ t('warfare.stat.kills') }}</span><b>{{ v.stats.kills }}</b></div>
+                <div><span>{{ t('warfare.stat.zombieKills') }}</span><b>{{ v.stats.zombieKills }}</b></div>
+                <div><span>{{ t('warfare.stat.deaths') }}</span><b>{{ v.stats.deaths }}</b></div>
+                <div><span>{{ t('warfare.stat.kd') }}</span><b>{{ kd(v.stats.kills, v.stats.deaths) }}</b></div>
+                <div><span>{{ t('warfare.stat.shots') }}</span><b>{{ v.stats.shots }}</b></div>
+                <div><span>{{ t('warfare.stat.accuracy') }}</span><b>{{ pct(v.stats.hits, v.stats.shots) }}</b></div>
+                <div><span>{{ t('warfare.stat.longest') }}</span><b>{{ metres(v.stats.longestKill) }} m</b></div>
+                <div><span>{{ t('warfare.stat.dealt') }}</span><b>{{ v.stats.damageDealt }}</b></div>
+                <div><span>{{ t('warfare.stat.taken') }}</span><b>{{ v.stats.damageTaken }}</b></div>
+                <div><span>{{ t('warfare.stat.bites') }}</span><b>{{ v.stats.bitesTaken }}</b></div>
+                <div><span>{{ t('warfare.stat.reloads') }}</span><b>{{ v.stats.reloads }}</b></div>
+                <div><span>{{ t('warfare.stat.spawns') }}</span><b>{{ v.stats.spawns }}</b></div>
+              </div>
+              <div class="wf-l-cols">
+                <div>
+                  <h3>{{ t('warfare.locker.byWeapon') }}</h3>
+                  <table>
+                    <tr class="head"><td></td><td class="n">{{ t('warfare.stat.kills') }}</td><td class="n">{{ t('warfare.stat.zombieKills') }}</td><td class="n">{{ t('warfare.stat.accuracy') }}</td></tr>
+                    @for (g of v.guns; track g.id) {
+                      <tr><td>{{ t('warfare.gun.' + g.id) }}</td><td class="n">{{ g.kills }}</td><td class="n">{{ g.zombieKills }}</td><td class="n">{{ pct(g.hits, g.shots) }}</td></tr>
+                    }
+                  </table>
+                </div>
+                <div>
+                  <h3>{{ t('warfare.locker.victims') }}</h3>
+                  <table>
+                    @for (r of v.victims; track r.name) {
+                      <tr><td>{{ r.name }}</td><td class="n">{{ r.n }}</td></tr>
+                    } @empty {
+                      <tr><td class="dim">{{ t('warfare.locker.none') }}</td><td></td></tr>
+                    }
+                  </table>
+                  <h3>{{ t('warfare.locker.nemesis') }}</h3>
+                  <table>
+                    @if (v.nemesis; as n) {
+                      <tr><td>{{ n.name }}</td><td class="n">{{ n.n }}</td></tr>
+                    } @else {
+                      <tr><td class="dim">{{ t('warfare.locker.none') }}</td><td></td></tr>
+                    }
+                  </table>
+                </div>
+              </div>
+              <p class="wf-l-note">{{ t('warfare.locker.statsNote') }}</p>
+            </section>
+          }
+        </div>
+      }
+
+      <div class="wf-l-foot">
+        <p class="wf-l-note">{{ touch() ? t('warfare.menu.touch') : t('warfare.menu.keys') }} · {{ t('warfare.menu.running') }}</p>
+        <a class="wf-btn" routerLink="/play" data-testid="wf-library">{{ t('warfare.menu.library') }}</a>
       </div>
     </div>
   }

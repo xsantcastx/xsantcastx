@@ -1,14 +1,16 @@
 /**
  * game.ts — the Warfare client: input → sim → canvas, sixty times a second.
  *
- * Runs outside Angular. The world is a Three.js scene (scene3d.ts) on one canvas; the HUD is 2D on a
- * second canvas laid over it; the DOM holds only the buttons and the menu.
+ * Runs outside Angular. The world is a Three.js scene (scene3d.ts) on one canvas; the sight mask, name
+ * tags and thumb sticks are 2D on a second canvas laid over it; the HUD plates are DOM (hud-dom.ts).
  * Layout follows the studio's phone rule: the HUD lives in the corners and the top strip, never
  * over the middle half of the world; on phones the two thumb sticks sit in the bottom corners.
  */
 import {
-  activeOutpost, AWARENESS, heatAt, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, WEAPONS,
+  activeOutpost, AWARENESS, heatAt, HAVEN_RADIUS, MAP_PX, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, WEAPONS, type WeaponDef, type WeaponId,
 } from '../sim/rules';
+import { statsOf, type SoldierStats } from '../sim/ledger';
+import { WarHud, type ChipTone, type FeedRow } from './hud-dom';
 import { activeGunSummary, addSoldier, canSee, createWorld, drainEvents, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
 import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
@@ -26,9 +28,24 @@ export interface GameHost {
   t: (key: string, vars?: Record<string, string | number>) => string;
   touch: boolean;
   onMenu: () => void;
+  /** Where the DOM HUD plates go (hud-dom.ts). */
+  hud: HTMLElement;
 }
 
-interface FeedLine { text: string; age: number; mine: boolean }
+/** What the Locker shows: your loadout and your ledger totals (read when it opens, refreshed while open). */
+export interface LockerView {
+  name: string;
+  active: 0 | 1;
+  guns: { id: WeaponId; ammo: number; def: WeaponDef; shots: number; hits: number; kills: number; zombieKills: number }[];
+  stats: SoldierStats;
+  victims: { name: string; n: number }[];
+  nemesis: { name: string; n: number } | null;
+}
+
+/** Map pixels to metres (one 32 px tile is about 2 m). */
+export const metres = (px: number) => Math.round(px / 16);
+
+interface FeedLine extends FeedRow { age: number }
 interface Stick { id: number; ox: number; oy: number; x: number; y: number }
 
 export class WarfareGame {
@@ -67,6 +84,7 @@ export class WarfareGame {
   private today: TodayKills = readToday();
   private readonly cleanups: (() => void)[] = [];
   private readonly mask = document.createElement('canvas');
+  private readonly dom: WarHud;
 
   constructor(glCanvas: HTMLCanvasElement, private readonly canvas: HTMLCanvasElement, private readonly host: GameHost) {
     this.ctx = canvas.getContext('2d')!;
@@ -75,6 +93,7 @@ export class WarfareGame {
     this.me = addSoldier(this.world, ME, guestName(), false);
     this.net = server ? new FrontNet(server, this.me.name, ME) : null;
     this.view = new WarScene(glCanvas, this.world, ME);
+    this.dom = new WarHud(host.hud);
   }
 
   start(): void {
@@ -101,6 +120,31 @@ export class WarfareGame {
     for (const c of this.cleanups) c();
     this.view.dispose();
     delete (window as unknown as Record<string, unknown>)['__warfare'];
+  }
+
+  /** The Locker's snapshot of your loadout and ledger totals. */
+  locker(): LockerView {
+    const st = statsOf(this.world.ledger, ME);
+    const nameOf = (id: string) => id === ME ? this.host.t('warfare.you')
+      : id.startsWith('z:') || id === 'zombie' ? this.host.t('warfare.feed.dead') : this.world.soldiers.get(id)?.name ?? id;
+    const top = (rec: Record<string, number>) => Object.entries(rec).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ name: nameOf(id), n }));
+    // Deaths to the dead are folded into one line, whichever zombie did it.
+    const killers: Record<string, number> = {};
+    for (const [id, n] of Object.entries(st.deathsByKiller)) {
+      const k = id.startsWith('z:') ? 'zombie' : id;
+      killers[k] = (killers[k] ?? 0) + n;
+    }
+    return {
+      name: this.me.name,
+      active: this.me.active,
+      guns: this.me.guns.map(g => {
+        const w = st.byWeapon[g.id] ?? { shots: 0, hits: 0, kills: 0, zombieKills: 0 };
+        return { id: g.id, ammo: g.ammo, def: WEAPONS[g.id], ...w };
+      }),
+      stats: st,
+      victims: top(st.killsByVictim).slice(0, 3),
+      nemesis: top(killers)[0] ?? null,
+    };
   }
 
   /** From the phone buttons. */
@@ -176,22 +220,31 @@ export class WarfareGame {
       } else if (e.type === 'kill') {
         const victim = this.world.soldiers.get(e.victim);
         if (victim) this.view.addBlood(victim.x, victim.y);
-        const name = (id: string, n: string) => id === ME ? this.host.t('warfare.you') : n;
-        this.feed.unshift({ text: `${name(e.killer, e.killerName)}  ▸  ${name(e.victim, e.victimName)}`, age: 0, mine: e.killer === ME || e.victim === ME });
-        this.feed.length = Math.min(this.feed.length, 5);
+        const t = this.host.t;
+        const name = (id: string, n: string) => id === ME ? t('warfare.you') : n;
+        const killer = this.world.soldiers.get(e.killer);
+        const dist = killer && victim ? ` · ${metres(Math.hypot(killer.x - victim.x, killer.y - victim.y))} m` : '';
+        this.pushFeed({ who: name(e.killer, e.killerName), verb: t('warfare.feed.killed'), whom: name(e.victim, e.victimName), tail: t(`warfare.gun.${e.weapon}`) + dist, mine: e.killer === ME || e.victim === ME });
         if (e.killer === ME) this.today = addTodayKill('players');
       } else if (e.type === 'blast') {
         if (this.onScreen(e.x, e.y)) this.view.addBlast(e.x, e.y);
       } else if (e.type === 'death' && e.by === 'zombie') {
         const victim = this.world.soldiers.get(e.victim);
         if (victim) this.view.addBlood(victim.x, victim.y);
+        const t = this.host.t;
+        if (victim) this.pushFeed({ who: t('warfare.feed.dead'), verb: t('warfare.feed.took'), whom: e.victim === ME ? t('warfare.you') : victim.name, tail: '', mine: e.victim === ME });
       }
     }
   }
 
+  private pushFeed(row: Omit<FeedRow, 'alpha'>): void {
+    this.feed.unshift({ ...row, age: 0, alpha: 1 });
+    this.feed.length = Math.min(this.feed.length, 4);
+  }
+
   private ageEffects(dt: number): void {
-    for (const f of this.feed) f.age += dt;
-    this.feed = this.feed.filter(f => f.age < 6);
+    for (const f of this.feed) { f.age += dt; f.alpha = Math.min(1, (8 - f.age) / 1.5); }
+    if (this.feed.length && this.feed[this.feed.length - 1].age >= 8) this.feed = this.feed.filter(f => f.age < 8);
   }
 
   // ── View ─────────────────────────────────────────────────────────────────
@@ -315,58 +368,35 @@ export class WarfareGame {
     const t = this.host.t;
     const me = this.me;
     const now = this.world.time;
-    const small = this.w < 600 || this.h < 500;
-    const left = 92; // right of the Menu button
-
-    // Top-left: health and where you are.
-    const pw = small ? 150 : 190;
-    panel(g, left, 8, pw, 40);
-    this.hudBar(left + 8, 14, pw - 16, 10, me.hp / (me.risen ? RISEN.hp : SOLDIER_HP), me.risen ? '#5f8a3a' : me.hp > 35 ? '#a8231c' : '#e0473f');
-    text(g, this.zoneLabel(), left + 8, 40, small ? 11 : 12, me.inSafe ? '#e0c38a' : '#f0c27a', 'left', pw - 16);
-
-    // Under it: the gun.
+    const zone = this.zoneLabel();
     const gun = me.guns[me.active];
     const def = WEAPONS[gun.id];
-    panel(g, left, 54, pw, 30);
-    const reloading = me.reloadUntil > 0;
-    text(g, t(`warfare.gun.${gun.id}`), left + 8, 74, small ? 11 : 12, '#f2efe8', 'left', pw - 70);
-    text(g, reloading ? t('warfare.reloading') : `${gun.ammo} / ${def.magazine}`, left + pw - 8, 74, 13, reloading ? '#f0c27a' : '#ffffff', 'right');
-    // Under it: the gun's own record (sim/guns.ts): tier, Kill Points, kills, owners.
-    const rec = activeGunSummary(this.world, me.id);
-    if (rec) {
-      panel(g, left, 88, pw, 22);
-      const head = rec.name ? `“${rec.name}” · ` : '';
-      text(g, head + t('warfare.gunRecord', { tier: t(`warfare.gunTier.${rec.tierId}`), kp: rec.kp, k: rec.playerKills + rec.zombieKills, o: rec.owners }),
-        left + 8, 103, 10, rec.tier ? '#e0c38a' : '#c9c3b8', 'left', pw - 16);
-    }
-
-    // Top-right: minimap, then kills.
-    const mm = small ? 96 : 132;
-    const mx = this.w - mm - 8;
-    this.drawMinimap(mx, 8, mm);
-    const kw = small ? 180 : 220;
-    panel(g, this.w - kw - 8, mm + 14, kw, 42);
-    text(g, t('warfare.kills.life', { n: me.kills + me.zombieKills }), this.w - 16, mm + 31, 13, '#ffffff', 'right', kw - 16);
-    text(g, t('warfare.kills.today', { p: this.today.players, z: this.today.zombies }), this.w - 16, mm + 49, 11, '#c9c3b8', 'right', kw - 16);
-
-    // Top strip, centred: the one most important notice. On narrow screens it drops under the corners.
-    const notice = this.notice();
-    const noticeY = small ? mm + 66 : 10;
-    if (notice && me.alive) {
-      const wdt = this.w - 16;
-      g.font = '600 13px Georgia, "Times New Roman", serif';
-      const need = Math.min(wdt, g.measureText(notice.text).width + 24);
-      panel(g, (this.w - need) / 2, noticeY, need, 28, notice.color);
-      text(g, notice.text, this.w / 2, noticeY + 19, 13, '#ffffff', 'center', need - 16);
-    }
-
-    // Kill feed, under the counters (and under the notice on narrow screens).
-    const feedY = small ? noticeY + 50 : mm + 76;
-    this.feed.forEach((f, i) => {
-      g.globalAlpha = Math.min(1, (6 - f.age) / 1.5);
-      text(g, f.text, this.w - 16, feedY + i * 16, 12, f.mine ? '#fff3a0' : '#e8e2d6', 'right');
-    });
-    g.globalAlpha = 1;
+    const alt = me.guns[me.active === 0 ? 1 : 0];
+    const rec = statsOf(this.world.ledger, ME).byWeapon[gun.id];
+    const sum = activeGunSummary(this.world, ME);
+    const notice = me.alive ? this.notice() : null;
+    this.dom.update({
+      zone: zone.name,
+      zoneSub: zone.sub,
+      hot: !me.inSafe,
+      chip: notice,
+      name: me.name,
+      lifeLine: t('warfare.hud.life', { n: me.kills + me.zombieKills }),
+      hp: me.hp,
+      hpMax: me.risen ? RISEN.hp : SOLDIER_HP,
+      todayLine: t('warfare.kills.today', { p: this.today.players, z: this.today.zombies }),
+      gunName: t(`warfare.gun.${gun.id}`),
+      gunKind: t(`warfare.kind.${gun.id}`),
+      ammo: gun.ammo,
+      mag: def.magazine,
+      reloadFrac: me.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (me.reloadUntil - now) / def.reloadS)) : null,
+      reloadLabel: t('warfare.reloading'),
+      gunRecord: (sum ? (sum.name ? `“${sum.name}” · ` : '') + t('warfare.gunRecord', { tier: t(`warfare.gunTier.${sum.tierId}`), kp: sum.kp, k: sum.playerKills + sum.zombieKills, o: sum.owners }) + ' · ' : '')
+        + t('warfare.hud.gunRecord', { k: rec?.kills ?? 0, z: rec?.zombieKills ?? 0, a: rec && rec.shots ? Math.round((rec.hits / rec.shots) * 100) : 0 }),
+      altLine: this.host.touch ? t('warfare.hud.altTouch', { gun: t(`warfare.gun.${alt.id}`) })
+        : t('warfare.hud.altKeys', { slot: me.active === 0 ? 2 : 1, gun: t(`warfare.gun.${alt.id}`) }),
+      feed: this.feed,
+    }, this.world, me, me.alive);
 
     // Phone sticks.
     if (this.host.touch) {
@@ -382,13 +412,13 @@ export class WarfareGame {
     }
   }
 
-  private zoneLabel(): string {
+  private zoneLabel(): { name: string; sub: string } {
     const t = this.host.t;
     const me = this.me;
-    if (!me.inSafe) return t('warfare.zone.heat', { n: heatAt(me.x, me.y) });
-    if (Math.hypot(me.x - MAP_PX / 2, me.y - MAP_PX / 2) < HAVEN_RADIUS) return t('warfare.zone.haven');
+    if (!me.inSafe) return { name: t('warfare.hud.warzone'), sub: t('warfare.hud.heat', { n: heatAt(me.x, me.y) }) };
+    if (Math.hypot(me.x - MAP_PX / 2, me.y - MAP_PX / 2) < HAVEN_RADIUS) return { name: t('warfare.hud.haven'), sub: t('warfare.hud.safe') };
     const o = OUTPOSTS[activeOutpost(this.world.time).index];
-    return t('warfare.zone.outpost', { name: t(`warfare.outpost.${o.id}`) });
+    return { name: t('warfare.hud.outpost', { name: t(`warfare.outpost.${o.id}`) }), sub: t('warfare.hud.safe') };
   }
 
   /** Playing a zombie: the screen rots green from the edges in. */
@@ -402,55 +432,24 @@ export class WarfareGame {
     g.fillRect(0, 0, this.w, this.h);
   }
 
-  private notice(): { text: string; color: string } | null {
+  private notice(): { text: string; tone: ChipTone } {
     const t = this.host.t;
     const me = this.me;
     const now = this.world.time;
-    if (me.risen) return { text: t('warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), color: 'rgba(48,84,30,0.92)' };
-    if (!me.inSafe && now < me.combatUntil) return { text: t('warfare.tagged', { s: Math.ceil(me.combatUntil - now) }), color: 'rgba(150,30,30,0.9)' };
+    if (me.risen) return { text: t('warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), tone: 'alert' };
+    if (!me.inSafe && now < me.combatUntil) return { text: t('warfare.tagged', { s: Math.ceil(me.combatUntil - now) }), tone: 'alert' };
     const { index, closesIn } = activeOutpost(now);
     const o = OUTPOSTS[index];
     if (closesIn < OUTPOST_WARN_S) {
       const next = OUTPOSTS[(index + 1) % OUTPOSTS.length];
-      return { text: t('warfare.outpost.closing', { name: t(`warfare.outpost.${o.id}`), time: clock(closesIn), next: t(`warfare.outpost.${next.id}`) }), color: 'rgba(150,95,20,0.92)' };
+      return { text: t('warfare.outpost.closing', { name: t(`warfare.outpost.${o.id}`), time: clock(closesIn), next: t(`warfare.outpost.${next.id}`) }), tone: 'warn' };
     }
-    if (me.inSafe && me.input.fire) return { text: t('warfare.noFire'), color: 'rgba(74,52,18,0.92)' };
-    if (now < me.shieldUntil) return { text: t('warfare.shield'), color: 'rgba(74,52,18,0.92)' };
+    if (me.inSafe && me.input.fire) return { text: t('warfare.noFire'), tone: 'warn' };
+    if (now < me.shieldUntil) return { text: t('warfare.shield'), tone: 'warn' };
     const day = clockAt(now);
-    if (day.night) return { text: t('warfare.night', { time: clock(day.untilChange) }), color: 'rgba(22,30,58,0.92)' };
-    if (day.untilChange < NIGHT_WARN_S) return { text: t('warfare.nightFalls', { time: clock(day.untilChange) }), color: 'rgba(40,40,64,0.92)' };
-    if (me.inSafe) return { text: t('warfare.outpost.safeNow', { name: t(`warfare.outpost.${o.id}`), time: clock(closesIn) }), color: 'rgba(60,42,16,0.88)' };
-    return null;
-  }
-
-  private hudBar(x: number, y: number, w: number, h: number, frac: number, color: string): void {
-    const g = this.ctx;
-    g.fillStyle = '#0d0d0c'; g.fillRect(x - 2, y - 2, w + 4, h + 4);
-    g.fillStyle = '#3a3833'; g.fillRect(x, y, w, h);
-    g.fillStyle = color; g.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, frac))), h);
-    g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, frac))), 2);
-  }
-
-  private drawMinimap(x: number, y: number, size: number): void {
-    const g = this.ctx;
-    const k = size / MAP_PX;
-    panel(g, x - 4, y - 4, size + 8, size + 8);
-    // Heat bands, hottest at the corners.
-    const c = MAP_PX / 2;
-    g.save();
-    g.beginPath(); g.rect(x, y, size, size); g.clip();
-    const heatColors = ['#3b3a33', '#463a30', '#52352b', '#5e2f27', '#6b2722'];
-    for (let h = 5; h >= 1; h--) {
-      g.fillStyle = heatColors[h - 1];
-      g.beginPath(); g.arc(x + c * k, y + c * k, (h / 5) * c * Math.SQRT2 * k, 0, Math.PI * 2); g.fill();
-    }
-    g.restore();
-    const dot = (px: number, py: number, r: number, color: string) => { g.fillStyle = color; g.beginPath(); g.arc(x + px * k, y + py * k, r, 0, Math.PI * 2); g.fill(); };
-    dot(c, c, HAVEN_RADIUS * k, '#d9a441');
-    const { index } = activeOutpost(this.world.time);
-    OUTPOSTS.forEach((o, i) => dot(o.x, o.y, Math.max(3, OUTPOST_RADIUS * k), i === index ? '#d9a441' : '#7a746a'));
-    for (const s of this.world.soldiers.values()) if (s.alive && s.id !== ME) dot(s.x, s.y, 2, '#ff9a5c');
-    if (this.me.alive) dot(this.me.x, this.me.y, 3, '#ffffff');
+    if (day.night) return { text: t('warfare.night', { time: clock(day.untilChange) }), tone: 'info' };
+    if (day.untilChange < NIGHT_WARN_S) return { text: t('warfare.nightFalls', { time: clock(day.untilChange) }), tone: 'warn' };
+    return { text: t('warfare.outpost.safeNow', { name: t(`warfare.outpost.${o.id}`), time: clock(closesIn) }), tone: 'info' };
   }
 
   private drawStick(stick: Stick | null, homeX: number, homeY: number): void {
@@ -562,15 +561,6 @@ function stickVector(s: Stick): { x: number; y: number; len: number } {
   const d = Math.hypot(dx, dy);
   const len = Math.min(1, d / 52);
   return d < 1 ? { x: 0, y: 0, len: 0 } : { x: (dx / d) * len, y: (dy / d) * len, len };
-}
-
-/** A HUD plate: black iron edge, a thin tarnished-gold line, dark fill. */
-function panel(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill = 'rgba(14,11,10,0.86)'): void {
-  const X = Math.round(x), Y = Math.round(y), W = Math.round(w);
-  g.fillStyle = '#050404'; g.fillRect(X - 3, Y - 3, W + 6, h + 6);
-  g.fillStyle = '#6e5424'; g.fillRect(X - 1, Y - 1, W + 2, h + 2);
-  g.fillStyle = fill; g.fillRect(X, Y, W, h);
-  g.fillStyle = 'rgba(217,164,65,0.12)'; g.fillRect(X, Y, W, 1);
 }
 
 /** Outlined HUD text. With maxWidth, the font shrinks (down to 8 px) until the line fits. */
