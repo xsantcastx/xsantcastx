@@ -457,7 +457,7 @@ def g_goggles(ctx, p):
     up = p.get('up', True)
     z = 0.085 if up else 0.035
     y = -0.115 if up else -0.1
-    out = [(torus(hc + Vector((0, 0.0, z * hs)), 0.12 * hs, 0.007, ctx.mat('strap'), scale=(1, 1.08, 1), name='goggle_band'), 'head')]
+    out = [(torus(hc + Vector((0, 0.0, z * hs)), 0.12 * hs * p.get('band', 1.0), 0.007, ctx.mat('strap'), scale=(1, 1.08, 1), name='goggle_band'), 'head')]
     for s in (1, -1):
         out.append((cyl(hc + Vector((s * 0.035 * hs, y * hs, z * hs)), 0.026, 0.025, ctx.mat(p.get('mat', 'lens')), rot=(90 - (20 if up else 0), 0, 0), segs=10), 'head'))
     return out

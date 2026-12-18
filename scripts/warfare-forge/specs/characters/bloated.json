@@ -29,7 +29,7 @@
  "materials": {
   "skin": {
    "kind": "zombie_skin",
-   "color": "#4e4c34",
+   "color": "#3c3b2b",
    "wear": 0,
    "dirt": 0.6,
    "blood": 0.8

@@ -245,7 +245,8 @@
   },
   {
    "type": "goggles",
-   "up": true
+   "up": true,
+   "band": 0.8
   }
  ]
 }
