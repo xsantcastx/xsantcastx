@@ -79,6 +79,21 @@ RELAXED = {'upper_arm.L': {'rot': (6, 42, 0)}, 'upper_arm.R': {'rot': (4, -42, 0
            'head': {'rot': (-4, 0, 8)}, 'hips': {'rot': (0, 2, -6)}, 'thigh.L': {'rot': (-4, 0, 0)}, 'shin.L': {'rot': (8, 0, 0)}}
 
 
+# Key-art stance (hero renders): contrapposto. The weight sits on the right leg, straight and under
+# the body: the pelvis shifts over that foot and tips up on the right; the left leg rests, knee
+# bent, foot turned out a little ahead. Ribcage and shoulders tip back the other way (left shoulder
+# high), the head turns and drops a touch. Left arm hangs loose, a little off the body; the right arm
+# is bent with the hand out at the side at hip height, wrist turned so the fingers close round a
+# planted staff (hero.py stands the staff in that hand). Mix over RELAXED.
+HERO = {'hips': {'rot': (0, 8, -6), 'loc': (-0.045, 0, -0.015)},
+        'spine': {'rot': (2, -4, 3)}, 'chest': {'rot': (-3, -8, 6)},
+        'neck': {'rot': (6, 2, -4)}, 'head': {'rot': (10, 4, -10)},
+        'thigh.R': {'rot': (0, -10, 4)}, 'shin.R': {'rot': (2, 0, 0)}, 'foot.R': {'rot': (-2, 0, 0)},
+        'thigh.L': {'rot': (-18, -17, 12)}, 'shin.L': {'rot': (28, 0, 0)}, 'foot.L': {'rot': (-1, 5, 0)},
+        'upper_arm.L': {'rot': (8, 38, 4)}, 'forearm.L': {'rot': (-24, 0, -10)}, 'hand.L': {'rot': (-6, 0, 10)},
+        'upper_arm.R': {'rot': (28, -18, 21)}, 'forearm.R': {'rot': (-81, 0, -17)}, 'hand.R': {'rot': (-21, -38, 31)}}
+
+
 # ── armed soldier ──────────────────────────────────────────────────────────────
 
 AIM = {'gun': {'rot': (0, 0, 0)}, 'chest': {'rot': (4, 0, 0)}, 'head': {'rot': (4, 0, 0)}}

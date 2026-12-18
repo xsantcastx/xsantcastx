@@ -16,13 +16,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 
-# Weight on the right leg, hips dropped left, chest turned back against them, head down a touch:
-# the standing pose of key art (contrapposto), so nobody stands like a mannequin.
-HERO_POSE = {'hips': {'rot': (0, 4, -9)}, 'spine': {'rot': (0, -2, 4)}, 'chest': {'rot': (2, -3, 7)},
-             'head': {'rot': (8, 0, -10)}, 'thigh.L': {'rot': (-8, 0, -4)}, 'shin.L': {'rot': (14, 0, 0)},
-             'thigh.R': {'rot': (2, 0, 5)}, 'forearm.L': {'rot': (-28, 0, 0)}}
-
-
 def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('spec'); ap.add_argument('out')
@@ -42,7 +35,7 @@ def main(argv):
     items = [modular.load(n, 'items') for n in spec.get('items', [])]
     B, meshes = modular.assemble(base, items, spec.get('variants'), do_bake=False)
     pose = dict(anim.RELAXED)
-    pose.update(HERO_POSE)
+    pose.update(anim.HERO)        # contrapposto key-art stance (forge/anim.py)
     anim.apply_pose(B.rig, pose)
     bpy.context.view_layer.update()
     pb = B.rig.pose.bones['hand.R']

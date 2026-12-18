@@ -1,5 +1,5 @@
-"""Bodies from primitives: a skeleton of joints, then metaball "muscles" around it, melted into one
-skin, remeshed and decimated to a game budget. One function serves soldiers, survivors, zombies and
+"""Bodies from primitives: a skeleton of joints, then metaball "muscles" for the torso and head and
+lofted anatomical tubes for the limbs, melted into one skin, remeshed and decimated to a game budget. One function serves soldiers, survivors, zombies and
 Brutes: the spec's `body` block only moves numbers (height, bulk, hunch, arm length, head size...).
 
 Blender axes: Z up, the figure faces -Y, its left is +X.
@@ -147,81 +147,209 @@ class Meta:
             t0, t1 = i / steps, (i + 1) / steps
             self.capsule(a.lerp(b, t0), a.lerp(b, t1), r0 + (r1 - r0) * (t0 + t1) / 2, stiff)
 
+    def loft(self, path, profile, ref=Vector((0, 1, 0)), ring=20, step=0.012):
+        """A hard tube along a polyline of joints with a sculpted cross-section: profile rows are
+        (u, side half-width, ref half-depth, shift along ref), u = 0 at path[0], 1 at path[1], ...
+        Metaball capsule chains bulge where they meet; a loft keeps the knee, the calf and the wrist
+        exactly where the profile puts them. Ends are capped; the voxel remesh unions it with the rest."""
+        import bmesh
+        path = [Vector(p) for p in path]
+        n = len(path) - 1
+
+        def at(u):
+            u = max(0.0, min(n, u)); i = min(int(u), n - 1)
+            return path[i].lerp(path[i + 1], u - i)
+
+        def prof(u):
+            for (u0, *v0), (u1, *v1) in zip(profile, profile[1:]):
+                if u0 <= u <= u1:
+                    t = (u - u0) / max(u1 - u0, 1e-9)
+                    t = t * t * (3 - 2 * t)
+                    return [x0 + (x1 - x0) * t for x0, x1 in zip(v0, v1)]
+            return list(profile[0][1:] if u < profile[0][0] else profile[-1][1:])
+
+        u0, u1 = profile[0][0], profile[-1][0]
+        L = sum((at(u0 + (u1 - u0) * (i + 1) / 64) - at(u0 + (u1 - u0) * i / 64)).length for i in range(64))
+        cnt = max(4, int(L / step))
+        bm = bmesh.new()
+        rings = []
+        for i in range(cnt + 1):
+            u = u0 + (u1 - u0) * i / cnt
+            d = (at(u + 0.06) - at(u - 0.06)).normalized()
+            back = (ref - d * ref.dot(d)).normalized()
+            side = d.cross(back)
+            rs, rf, off = prof(u)
+            c = at(u) + back * off
+            rings.append([bm.verts.new(c + side * (rs * math.cos(TAU_ * j / ring)) + back * (rf * math.sin(TAU_ * j / ring)))
+                          for j in range(ring)])
+        for r0, r1 in zip(rings, rings[1:]):
+            for j in range(ring):
+                bm.faces.new((r0[j], r0[(j + 1) % ring], r1[(j + 1) % ring], r1[j]))
+        for r, rev in ((rings[0], True), (rings[-1], False)):
+            cv = bm.verts.new(sum((v.co for v in r), Vector()) / ring)
+            for j in range(ring):
+                f = (r[j], r[(j + 1) % ring], cv)
+                bm.faces.new(f[::-1] if rev else f)
+        me = bpy.data.meshes.new('loft'); bm.to_mesh(me); bm.free()
+        self.solids.append(link(bpy.data.objects.new('loft', me)))
+
+
+TAU_ = 2 * math.pi
+
 
 def sculpt_human(b, J, meta):
-    """Lay muscles and masses over the joints. Values are visible radii in metres."""
+    """Lay muscles and masses over the joints. Values are visible radii in metres.
+    Torso and head are metaball masses (pecs, abs, lats, blades, clavicles, face planes); arms, legs,
+    feet and palms are lofted tubes with anatomical cross-sections (quads, kneecap, calf, shin, elbow,
+    forearm, flat wrist); fingers are three-jointed solid capsules in a relaxed curl."""
     k = b['bulk'] * (b['height'] / 1.8)
     g = 1 - 0.45 * b['gaunt']      # gaunt thins the soft tissue
     ab = b['arm_bulk'] * k * g
     lb = b['leg_bulk'] * k * g
     m = meta
-    # torso
-    m.ellipsoid(J['hips'] + Vector((0, 0.01, 0.02)), 0.15 * b['hips'] * k, 0.105 * k, 0.11 * k)
-    for s in (1, -1):  # glutes
-        m.ellipsoid(J['hips'] + Vector((s * 0.07 * k, 0.07 * k, -0.04)), 0.075 * lb, 0.06 * lb, 0.08 * lb)
-    m.ellipsoid(J['spine'] + Vector((0, -0.01 * b['belly'], 0)), 0.135 * k * g, 0.1 * k * b['belly'] * g, 0.12 * k)
-    m.ellipsoid(J['chest'] + Vector((0, 0, 0.04)), 0.165 * k * b['chest'], 0.115 * k * b['chest'], 0.15 * k)
+    ch = J['chest']
+    # ── torso: pelvis, waist, ribcage, then the muscle groups that read through cloth and plate
+    m.ellipsoid(J['hips'] + Vector((0, 0.01, 0.02)), 0.145 * b['hips'] * k, 0.1 * k, 0.11 * k)
+    for s in (1, -1):  # glutes, hip sides (cover the top of the thigh lofts)
+        m.ellipsoid(J['hips'] + Vector((s * 0.065 * k, 0.055 * k, -0.04)), 0.07 * lb, 0.055 * lb, 0.08 * lb)
+        m.ellipsoid(J['hips'] + Vector((s * 0.1 * k, 0.0, -0.03)), 0.06 * lb, 0.07 * lb, 0.07 * lb)
+    m.ellipsoid(J['spine'] + Vector((0, -0.01 * b['belly'], 0)), 0.122 * k * g, 0.095 * k * b['belly'] * g, 0.12 * k)  # waist
+    m.ellipsoid(ch + Vector((0, 0, 0.04)), 0.162 * k * b['chest'], 0.112 * k * b['chest'], 0.15 * k)                    # ribcage
     for s in (1, -1):
-        # pecs and lats
-        m.ellipsoid(J['chest'] + Vector((s * 0.075 * k, -0.06 * k, 0.07)), 0.085 * k * g, 0.045 * k * g, 0.065 * k * g)
-        m.ellipsoid(J['chest'] + Vector((s * 0.11 * k, 0.03, 0.0)), 0.07 * k * g, 0.07 * k * g, 0.12 * k)
-        # trapezius slope neck -> shoulder
-        m.capsule(J['neck'] + Vector((s * 0.03, 0.01, -0.02)), J['upper_arm.' + ('L' if s > 0 else 'R')] + Vector((-s * 0.04, 0.01, 0.02)), 0.045 * k)
+        # pecs: broad, flat plates with a shelf at the bottom edge
+        m.ellipsoid(ch + Vector((s * 0.07 * k, -0.078 * k, 0.07)), 0.085 * k * g, 0.045 * k * g, 0.062 * k * g,
+                    rot=_euler(0, s * 12, 0))
+        m.ellipsoid(ch + Vector((s * 0.115 * k, 0.03, 0.0)), 0.068 * k * g, 0.07 * k * g, 0.125 * k)          # lats
+        m.ellipsoid(ch + Vector((s * 0.075 * k, 0.095 * k, 0.07)), 0.06 * k, 0.025 * k, 0.07 * k)              # shoulder blades
+        m.ellipsoid(J['spine'] + Vector((s * 0.1 * k, -0.035 * k, 0.0)), 0.045 * k * g, 0.06 * k * g, 0.09 * k)  # obliques
+        side = 'L' if s > 0 else 'R'
+        # trapezius slope neck -> shoulder, and the collarbone ridge in front
+        m.capsule(J['neck'] + Vector((s * 0.03, 0.015, -0.01)), J['upper_arm.' + side] + Vector((-s * 0.03, 0.015, 0.025)), 0.044 * k)
+        m.capsule(ch + Vector((s * 0.02, -0.095 * k, 0.15 * k)), J['upper_arm.' + side] + Vector((-s * 0.03, -0.035, 0.03)), 0.014 * k)
+        # abs: three pairs of shallow blocks
+        for i in range(3):
+            m.ellipsoid(Vector((s * 0.035 * k, J['spine'][1] - 0.085 * k * g - 0.004 * i, J['spine'][2] + 0.1 * k - i * 0.065 * k)),
+                        0.03 * k, 0.014 * k, 0.03 * k, stiff=1.2)
+    # grooves: sternum line, under the pecs, the spine
+    m.capsule(ch + Vector((0, -0.12 * k, 0.15 * k)), J['spine'] + Vector((0, -0.1 * k, -0.02)), 0.009 * k, stiff=1.0).use_negative = True
+    m.capsule(J['spine'] + Vector((0, 0.09 * k, -0.05)), ch + Vector((0, 0.11 * k, 0.12)), 0.01 * k, stiff=1.0).use_negative = True
     if b['gaunt'] > 0.3:  # ribs show through: carve shallow grooves
         for i in range(4):
-            z = J['chest'][2] - 0.02 - i * 0.035
+            z = ch[2] - 0.02 - i * 0.035
             for s in (1, -1):
-                m.ellipsoid(Vector((s * 0.09 * k, J['chest'][1] - 0.115 * k, z)), 0.06, 0.012, 0.009, stiff=1.0, neg=True)
-    # neck and head
-    m.capsule(J['neck'], J['head'] + Vector((0, 0.01, 0.02)), 0.052 * k * b['neck'])
+                m.ellipsoid(Vector((s * 0.09 * k, ch[1] - 0.115 * k, z)), 0.06, 0.012, 0.009, stiff=1.0, neg=True)
+    # ── neck and head
     hs = b['head'] * (b['height'] / 1.8)
     hc = J['head'] + Vector((0, 0, 0.1 * hs))
-    m.ellipsoid(hc, 0.083 * hs, 0.1 * hs, 0.11 * hs)                                  # skull
-    m.ellipsoid(hc + Vector((0, -0.045 * hs, -0.07 * hs)), 0.06 * hs * b['jaw'], 0.06 * hs, 0.05 * hs)  # jaw
-    m.ellipsoid(hc + Vector((0, -0.095 * hs, 0.0)), 0.015 * hs, 0.02 * hs, 0.03 * hs)  # nose
-    m.ellipsoid(hc + Vector((0, -0.085 * hs, 0.035 * hs)), 0.07 * hs, 0.025 * hs, 0.018 * hs)  # brow
+    m.capsule(J['neck'] + Vector((0, 0.01, 0)), J['head'] + Vector((0, 0.015, 0.02)), 0.052 * k * b['neck'])
+    for s in (1, -1):  # the two cords from behind the ears to the notch between the collarbones
+        m.capsule(hc + Vector((s * 0.05 * hs, 0.01, -0.06 * hs)), ch + Vector((s * 0.015, -0.085 * k, 0.15 * k)), 0.012 * k)
+    m.ellipsoid(hc + Vector((0, 0.012 * hs, 0.012 * hs)), 0.078 * hs, 0.096 * hs, 0.104 * hs)             # cranium
+    m.ellipsoid(hc + Vector((0, 0.035 * hs, -0.015 * hs)), 0.066 * hs, 0.06 * hs, 0.065 * hs)            # back of the skull
+    m.ellipsoid(hc + Vector((0, -0.05 * hs, -0.07 * hs)), 0.054 * hs * b['jaw'], 0.052 * hs, 0.05 * hs)  # jaw
+    m.ellipsoid(hc + Vector((0, -0.08 * hs, -0.105 * hs)), 0.021 * hs * b['jaw'], 0.016 * hs, 0.017 * hs, stiff=1.3)  # chin
+    m.ellipsoid(hc + Vector((0, -0.045 * hs, -0.025 * hs)), 0.054 * hs, 0.046 * hs, 0.058 * hs)            # face block (maxilla)
+    m.capsule(hc + Vector((0, -0.09 * hs, 0.018 * hs)), hc + Vector((0, -0.112 * hs, -0.032 * hs)), 0.0095 * hs, stiff=1.6)  # nose
+    m.ellipsoid(hc + Vector((0, -0.104 * hs, -0.038 * hs)), 0.017 * hs, 0.01 * hs, 0.01 * hs, stiff=1.4)  # nostrils
+    m.ellipsoid(hc + Vector((0, -0.088 * hs, 0.034 * hs)), 0.045 * hs, 0.012 * hs, 0.011 * hs, stiff=0.85)  # brow ridge
+    m.ellipsoid(hc + Vector((0, -0.094 * hs, -0.066 * hs)), 0.02 * hs, 0.01 * hs, 0.008 * hs, stiff=1.0)  # lips
     for s in (1, -1):
-        m.ellipsoid(hc + Vector((s * 0.083 * hs, 0.0, 0.0)), 0.012 * hs, 0.025 * hs, 0.032 * hs)  # ears
-        m.ellipsoid(hc + Vector((s * 0.035 * hs, -0.088 * hs, 0.012 * hs)), 0.022 * hs, 0.015 * hs, 0.014 * hs, stiff=1.2, neg=True)  # eye sockets
-    # limbs
+        m.ellipsoid(hc + Vector((s * 0.078 * hs, 0.005, -0.005)), 0.01 * hs, 0.02 * hs, 0.028 * hs)                    # ears
+        m.ellipsoid(hc + Vector((s * 0.05 * hs, -0.07 * hs, -0.018 * hs)), 0.018 * hs, 0.014 * hs, 0.012 * hs, stiff=1.0)  # cheekbones
+        m.ellipsoid(hc + Vector((s * 0.034 * hs, -0.088 * hs, 0.012 * hs)), 0.02 * hs, 0.014 * hs, 0.012 * hs, stiff=1.2, neg=True)  # eye sockets
+    # ── limbs
     for side, s in (('L', 1), ('R', -1)):
         sp, el, wr, he = J['upper_arm.' + side], J['forearm.' + side], J['hand.' + side], J['hand_end.' + side]
-        m.ball(sp + Vector((s * 0.01, 0, 0.0)), 0.068 * ab)                      # deltoid
-        m.limb(sp, el, 0.052 * ab, 0.04 * ab, 4)
-        m.ellipsoid(sp.lerp(el, 0.5) + Vector((0, -0.015, 0)), 0.042 * ab, 0.045 * ab, 0.07 * ab, rot=look_quat(el - sp) @ _xz())  # biceps
-        m.limb(el, wr, 0.045 * ab, 0.03 * ab, 4)
-        m.ellipsoid(el.lerp(wr, 0.3), 0.048 * ab, 0.045 * ab, 0.06 * ab, rot=look_quat(wr - el) @ _xz())  # forearm meat
-        hand(m, wr, he, s, b['hand'] * k, b.get('claws', 0.0), b.get('finger_len', 1.0))
-        hp, kn, an, to, te = J['thigh.' + side], J['shin.' + side], J['foot.' + side], J['toe.' + side], J['toe_end.' + side]
-        m.limb(hp, kn, 0.085 * lb, 0.055 * lb, 5)
-        m.ellipsoid(hp.lerp(kn, 0.4) + Vector((0, -0.02, 0)), 0.075 * lb, 0.07 * lb, 0.14 * lb, rot=look_quat(kn - hp) @ _xz())  # quads
-        m.ball(kn, 0.052 * lb)
-        m.limb(kn, an, 0.05 * lb, 0.036 * lb, 5)
-        m.ellipsoid(kn.lerp(an, 0.3) + Vector((0, 0.03, 0)), 0.05 * lb, 0.05 * lb, 0.1 * lb, rot=look_quat(an - kn) @ _xz())  # calf
-        m.ball(an, 0.034 * k)                                                                    # ankle (never starves away)
-        m.ellipsoid(an.lerp(te, 0.45) + Vector((0, 0, -0.02)), 0.045 * k, 0.12 * k, 0.04 * k)   # foot
+        # deltoid: a cap over the shoulder, front and back heads
+        m.ellipsoid(sp + Vector((s * 0.008, 0.002, -0.03)), 0.052 * ab, 0.06 * ab, 0.075 * ab, rot=_euler(0, s * 40, 0))
+        m.ellipsoid(sp + Vector((s * 0.01, -0.03, -0.03)), 0.036 * ab, 0.03 * ab, 0.05 * ab, rot=_euler(0, s * 40, 0))
+        # arm: shoulder -> elbow -> wrist -> knuckles, one tube (biceps in front, elbow point behind,
+        # forearm meat near the elbow, flat wrist, palm)
+        kn = wr.lerp(he, 0.55)
+        hw = b['hand'] * k
+        meta.loft([sp, el, wr, kn], [
+            (0.05, 0.054 * ab, 0.056 * ab, 0.0),
+            (0.38, 0.051 * ab, 0.058 * ab, -0.008 * ab),    # biceps
+            (0.65, 0.047 * ab, 0.053 * ab, -0.005 * ab),
+            (0.9, 0.039 * ab, 0.042 * ab, 0.003 * ab),
+            (1.0, 0.038 * ab, 0.041 * ab, 0.008 * ab),      # elbow point
+            (1.2, 0.047 * ab, 0.048 * ab, 0.0),             # forearm muscle
+            (1.5, 0.038 * ab, 0.039 * ab, 0.0),
+            (1.92, 0.022 * ab, 0.031 * ab, 0.0),           # wrist: flat, wide front to back
+            (2.0, 0.02 * hw, 0.03 * hw, 0.0),
+            (2.45, 0.018 * hw, 0.043 * hw, 0.0),            # palm
+            (2.85, 0.014 * hw, 0.041 * hw, 0.0),            # knuckles
+            (3.0, 0.012 * hw, 0.032 * hw, 0.0),
+        ])
+        hand(m, wr, he, s, hw, b.get('claws', 0.0), b.get('finger_len', 1.0))
+        hp, kq, an, te = J['thigh.' + side], J['shin.' + side], J['foot.' + side], J['toe_end.' + side]
+        top = hp + Vector((-s * 0.02, 0.0, 0.07))
+        # leg: hip -> knee -> ankle (quads in front, kneecap, calf behind, slim ankle)
+        meta.loft([top, hp, kq, an], [
+            (0.0, 0.07 * lb, 0.08 * lb, 0.0),
+            (0.6, 0.092 * lb, 0.098 * lb, 0.0),
+            (1.0, 0.098 * lb, 0.1 * lb, -0.002),
+            (1.35, 0.092 * lb, 0.094 * lb, -0.012 * lb),   # quads
+            (1.7, 0.074 * lb, 0.076 * lb, -0.008 * lb),
+            (1.9, 0.058 * lb, 0.06 * lb, -0.002),
+            (2.0, 0.055 * lb, 0.062 * lb, -0.009 * lb),  # kneecap
+            (2.12, 0.053 * lb, 0.056 * lb, 0.004),
+            (2.32, 0.058 * lb, 0.068 * lb, 0.02 * lb),   # calf, behind the shin
+            (2.5, 0.054 * lb, 0.061 * lb, 0.015 * lb),
+            (2.8, 0.037 * lb, 0.04 * lb, 0.004),
+            (3.0, 0.032 * k, 0.035 * k, 0.0),           # ankle
+        ])
+        # foot: heel -> instep -> ball -> toes (flat sole, arch)
+        heel = Vector((an.x, an.y + 0.05 * k, 0.04 * k))
+        tip = Vector((te.x, te.y + 0.005, 0.028 * k))
+        meta.loft([heel, tip], [
+            (0.0, 0.026 * k, 0.03 * k, 0.0),
+            (0.12, 0.032 * k, 0.045 * k, 0.012 * k),
+            (0.3, 0.036 * k, 0.05 * k, 0.018 * k),
+            (0.55, 0.042 * k, 0.034 * k, 0.004 * k),
+            (0.75, 0.046 * k, 0.024 * k, -0.004 * k),   # ball of the foot
+            (0.9, 0.043 * k, 0.019 * k, -0.006 * k),
+            (1.0, 0.032 * k, 0.012 * k, -0.008 * k),
+        ], ref=Vector((0, 0, 1)), ring=16)
 
 
 def hand(m, wr, he, s, hs, claws=0.0, flen=1.0):
-    """Palm, four fingers (slightly curled, spread front to back) and a thumb pointing forward.
+    """Four three-jointed fingers fanned from a knuckle arc in a relaxed curl toward the palm (which
+    faces the thigh), and an opposed thumb. The palm itself is the end of the arm loft.
     claws > 0 lengthens and sharpens the fingers (ghouls)."""
     d = (he - wr).normalized()
     fwd = Vector((0, -1, 0))
-    side = d.cross(fwd).normalized()               # palm normal-ish (points away from / into the body)
-    palm_c = wr + d * 0.045 * hs
-    m.ellipsoid(palm_c, 0.017 * hs, 0.04 * hs, 0.05 * hs, rot=look_quat(d) @ _xz())
-    curl = side * (0.012 * hs)
-    for i, off in enumerate((-0.025, -0.0085, 0.0085, 0.024)):
-        base = wr + d * 0.075 * hs + fwd * off * hs
-        L = (0.062 if i in (1, 2) else 0.052) * hs * flen * (1 + 0.6 * claws)
-        fan = fwd * off * 0.35 * hs                     # fingers spread a little toward the tips
-        mid = base + d * L * 0.5 + curl * 0.3 + fan * 0.5
-        tip = base + d * L + curl * (0.9 + claws) + fan
-        r = 0.0085 * hs * (1 - 0.2 * claws)
-        m.solid_capsule(base, mid, r)
-        m.solid_capsule(mid, tip, r * (0.88 - 0.4 * claws))
-    tb = wr + d * 0.035 * hs + fwd * 0.03 * hs
-    m.solid_capsule(tb, tb + d * 0.04 * hs + fwd * 0.025 * hs - curl * 0.4, 0.0105 * hs)
+    fwd = (fwd - d * fwd.dot(d)).normalized()
+    n = d.cross(fwd).normalized()                  # palm normal: toward the body
+    if n.x * s > 0:
+        n = -n
+    hl = (he - wr).length / 0.17                   # hand length scale vs a 17 cm hand
+    curl = (24, 44, 34) if not claws else (10, 22, 30)
+    for i, (off, ln, dz) in enumerate(((0.027, 0.95, -0.004), (0.009, 1.0, 0.0), (-0.009, 0.95, -0.003), (-0.026, 0.78, -0.012))):
+        base = wr + d * (0.1 + dz) * hl + fwd * off * hs + n * 0.002
+        segs = [0.042, 0.027, 0.021]
+        r = 0.0084 * hs * (1 - 0.2 * claws)
+        a = 0.0
+        p = base
+        spread = fwd * off * 1.6
+        for j, L in enumerate(segs):
+            L = L * ln * hl * flen * (1 + 0.6 * claws)
+            a += curl[j]
+            dirn = (d * math.cos(math.radians(a)) + n * math.sin(math.radians(a)) + spread).normalized()
+            q = p + dirn * L
+            m.solid_capsule(p, q, r * (1, 0.9, 0.82 - 0.35 * claws)[j])
+            p = q
+    # thumb: from the heel of the palm, angled forward and across toward the fingers
+    tb = wr + d * 0.03 * hl + fwd * 0.022 * hs + n * 0.008
+    t1 = tb + (d * 0.6 + fwd * 0.55 + n * 0.35).normalized() * 0.04 * hl
+    t2 = t1 + (d * 0.75 + fwd * 0.2 + n * 0.6).normalized() * 0.03 * hl
+    m.solid_capsule(tb, t1, 0.0125 * hs)
+    m.solid_capsule(t1, t2, 0.0098 * hs)
+
+
+def _euler(x, y, z):
+    from mathutils import Euler
+    return Euler((math.radians(x), math.radians(y), math.radians(z))).to_quaternion()
 
 
 def _xz():
