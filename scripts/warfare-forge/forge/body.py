@@ -23,7 +23,10 @@ DEFAULT_BODY = {
     'arm_bulk': 1.0,
     'leg_bulk': 1.0,
     'leg_len': 1.0,       # leg length (ankle -> hip); the hips rise, the waist shortens, chest/head stay put
-    'waist': 1.0,         # waist width: < 1 tapers the midriff in between ribcage and pelvis (heroic V)
+    'waist': 1.0,
+    'sex': 0.0,           # 0 male .. 1 female: same skeleton and bone names (every item fits both); moves
+                          # proportions (narrower shoulders, wider pelvis, knees in) and soft tissue (breasts,
+                          # hips, glutes, softer muscle). Height stays the spec's.         # waist width: < 1 tapers the midriff in between ribcage and pelvis (heroic V)
     'hand': 1.0,          # hand size
     'head': 1.0,          # head size
     'neck': 1.0,
@@ -56,7 +59,8 @@ DEFAULT_BODY = {
 def joints(b):
     """Rest joints (A-pose, arms 40 degrees down) in metres for a body spec."""
     h = b['height'] / 1.8
-    sh = 0.19 * b['shoulders'] * h
+    f = b['sex']
+    sh = 0.19 * b['shoulders'] * h * (1 - 0.1 * f)
     hunch = b['hunch']
     J = {}
     J['root'] = Vector((0, 0, 0))
@@ -69,7 +73,7 @@ def joints(b):
     J['neck'] = Vector((0, -0.14 * hunch - b['head_forward'] * 0.5, 1.53 * h - 0.16 * hunch))
     J['head'] = Vector((0, -0.20 * hunch - b['head_forward'], 1.62 * h - 0.18 * hunch))
     J['head_end'] = J['head'] + Vector((0, -0.02, 0.2 * h * b['head']))
-    al = b['arm_len'] * h
+    al = b['arm_len'] * h * (1 - 0.03 * f)
     for side, s in (('L', 1), ('R', -1)):
         cl = J['chest'] + Vector((s * 0.03, -0.01, 0.15 * h))
         J['shoulder.' + side] = cl
@@ -81,11 +85,11 @@ def joints(b):
         wr = el + down * 0.26 * al + Vector((0, -0.02, 0))
         J['hand.' + side] = wr
         J['hand_end.' + side] = wr + down * 0.185 * al * b['hand']
-        hp = J['hips'] + Vector((s * 0.095 * b['hips'] * h, 0, -0.04 * h))
+        hp = J['hips'] + Vector((s * 0.095 * b['hips'] * h * (1 + 0.1 * f), 0, -0.04 * h))
         J['thigh.' + side] = hp
-        kn = Vector((s * 0.105 * h, -0.02 - 0.05 * hunch, 0.09 * h + 0.44 * h * b['leg_len']))
+        kn = Vector((s * 0.105 * h * (1 - 0.1 * f), -0.02 - 0.05 * hunch, 0.09 * h + 0.44 * h * b['leg_len']))
         J['shin.' + side] = kn
-        an = Vector((s * 0.11 * h, 0.02, 0.09 * h))
+        an = Vector((s * 0.11 * h * (1 - 0.08 * f), 0.02, 0.09 * h))
         J['foot.' + side] = an
         J['toe.' + side] = Vector((s * 0.115 * h, -0.13 * h, 0.03 * h))
         J['toe_end.' + side] = Vector((s * 0.115 * h, -0.20 * h, 0.03 * h))
@@ -227,33 +231,45 @@ def sculpt_human(b, J, meta):
     forearm, flat wrist); fingers are three-jointed solid capsules in a relaxed curl."""
     k = b['bulk'] * (b['height'] / 1.8)
     g = 1 - 0.45 * b['gaunt']      # gaunt thins the soft tissue
-    ab = b['arm_bulk'] * k * g
-    lb = b['leg_bulk'] * k * g
+    f = b['sex']
+    F = lambda male, female: male + (female - male) * f
+    ab = b['arm_bulk'] * k * g * F(1, 0.84)
+    lb = b['leg_bulk'] * k * g * F(1, 0.98)
+    mus = F(1, 0.45)               # muscle definition (pecs, abs, deltoid heads, erectors)
     m = meta
     ch = J['chest']
     # ── torso: pelvis, waist, ribcage, then the muscle groups that read through cloth and plate
-    m.ellipsoid(J['hips'] + Vector((0, 0.01, 0.02)), 0.135 * b['hips'] * k, 0.095 * k, 0.11 * k)
+    m.ellipsoid(J['hips'] + Vector((0, 0.01, 0.02)), 0.135 * b['hips'] * k * F(1, 1.17), 0.095 * k * F(1, 1.05), 0.11 * k)
     for s in (1, -1):  # glutes (two rounded masses, high and behind), the hip side over the trochanter
-        m.ellipsoid(J['hips'] + Vector((s * 0.058 * k, 0.07 * k, -0.045)), 0.062 * lb, 0.05 * lb, 0.072 * lb,
-                    rot=_euler(0, s * -15, 0))
-        m.ellipsoid(J['hips'] + Vector((s * 0.105 * k, 0.012, -0.065)), 0.04 * lb, 0.06 * lb, 0.075 * lb)
+        m.ellipsoid(J['hips'] + Vector((s * F(0.058, 0.066) * k, F(0.07, 0.074) * k, F(-0.045, -0.06))),
+                    F(0.062, 0.075) * lb, F(0.05, 0.06) * lb, F(0.072, 0.085) * lb, rot=_euler(0, s * -15, 0))
+        m.ellipsoid(J['hips'] + Vector((s * F(0.105, 0.112) * k, 0.012, F(-0.065, -0.08))),
+                    F(0.04, 0.052) * lb, F(0.06, 0.068) * lb, F(0.075, 0.09) * lb)
     m.capsule(J['hips'] + Vector((0, 0.115 * k, 0.0)), J['hips'] + Vector((0, 0.1 * k, -0.11)), 0.008 * k,
               stiff=1.0).use_negative = True                                                      # cleft
-    w = b['waist']
+    w = b['waist'] * F(1, 0.86)
     m.ellipsoid(J['spine'] + Vector((0, -0.01 * b['belly'], 0)), 0.114 * k * g * w, 0.095 * k * b['belly'] * g * (0.5 + 0.5 * w), 0.12 * k)  # waist
-    m.ellipsoid(ch + Vector((0, 0, 0.04)), 0.162 * k * b['chest'], 0.112 * k * b['chest'], 0.15 * k)                    # ribcage
+    # upper abdomen / lower ribs: bridges the ribcage into the waist so narrow waists never tear apart
+    m.ellipsoid(J['spine'].lerp(ch, 0.5), 0.13 * k * g * (0.4 + 0.6 * w), 0.092 * k * g, 0.1 * k, stiff=1.6)
+    m.ellipsoid(ch + Vector((0, 0, 0.04)), 0.162 * k * b['chest'] * F(1, 0.94), 0.112 * k * b['chest'] * F(1, 0.94), 0.15 * k * F(1, 0.96))  # ribcage
     for s in (1, -1):
         # pecs: broad, flat plates with a shelf at the bottom edge
-        m.ellipsoid(ch + Vector((s * 0.07 * k, -0.078 * k, 0.07)), 0.085 * k * g, 0.045 * k * g, 0.062 * k * g,
-                    rot=_euler(0, s * 12, 0))
+        m.ellipsoid(ch + Vector((s * 0.07 * k, -0.078 * k, 0.07)), 0.085 * k * g * F(1, 0.75), 0.045 * k * g * F(1, 0.55),
+                    0.062 * k * g, rot=_euler(0, s * 12, 0))
+        # side of the chest under the armpit (serratus): fills the pit between pec, lat and arm
+        m.ellipsoid(ch + Vector((s * 0.115 * k, -0.025 * k, 0.05 * k)), 0.05 * k, 0.065 * k, 0.08 * k, stiff=1.4)
+        if f > 0:   # breasts: low on the chest, turned slightly outward, a soft fold underneath
+            bs = f * b.get('bust', 1.0)
+            m.ellipsoid(ch + Vector((s * 0.068 * k, -0.088 * k - 0.012 * bs, -0.015 * k)), 0.054 * k * bs ** 0.5,
+                        0.05 * k * bs, 0.052 * k * bs ** 0.5, rot=_euler(0, 0, s * 14), stiff=1.6)
         # lats: wedges from the armpit fanning down into the waist (the V), not side balloons
-        m.ellipsoid(ch + Vector((s * 0.1 * k, 0.045 * k, -0.05)), 0.052 * k * g, 0.05 * k * g, 0.135 * k,
+        m.ellipsoid(ch + Vector((s * 0.1 * k * F(1, 0.9), 0.045 * k, -0.05)), 0.052 * k * g * F(1, 0.88), 0.05 * k * g, 0.135 * k,
                     rot=_euler(0, s * 22, 0))
         m.ellipsoid(ch + Vector((s * 0.07 * k, 0.09 * k, 0.07)), 0.055 * k, 0.022 * k, 0.065 * k, stiff=1.6,
                     rot=_euler(0, s * -12, 0))                                                         # shoulder blades
         # erector spinae: two ropes either side of the spine groove, lower back
         m.capsule(J['spine'] + Vector((s * 0.03 * k, 0.07 * k, -0.1)), ch + Vector((s * 0.035 * k, 0.085 * k, -0.02)),
-                  0.024 * k, stiff=1.6)
+                  0.024 * k * F(1, 0.8), stiff=1.6)
         m.ellipsoid(J['spine'] + Vector((s * 0.094 * k * w, -0.03 * k, 0.0)), 0.04 * k * g * w, 0.06 * k * g, 0.09 * k)  # obliques
         side = 'L' if s > 0 else 'R'
         # trapezius slope neck -> shoulder, and the collarbone ridge in front
@@ -262,7 +278,7 @@ def sculpt_human(b, J, meta):
         # abs: three pairs of shallow blocks
         for i in range(3):
             m.ellipsoid(Vector((s * 0.035 * k, J['spine'][1] - 0.085 * k * g - 0.004 * i, J['spine'][2] + 0.1 * k - i * 0.065 * k)),
-                        0.03 * k, 0.014 * k, 0.03 * k, stiff=1.2)
+                        0.03 * k, 0.014 * k * mus, 0.03 * k, stiff=1.2)
     # grooves: sternum line, under the pecs, the spine
     m.capsule(ch + Vector((0, -0.12 * k, 0.15 * k)), J['spine'] + Vector((0, -0.1 * k, -0.02)), 0.009 * k, stiff=1.0).use_negative = True
     m.capsule(J['spine'] + Vector((0, 0.095 * k, -0.08)), ch + Vector((0, 0.11 * k, 0.12)), 0.007 * k, stiff=1.0).use_negative = True
@@ -314,6 +330,9 @@ def sculpt_human(b, J, meta):
 
 def _limbs(b, J, meta, k, ab, lb):
     m = meta
+    f = b['sex']
+    F = lambda male, female: male + (female - male) * f
+    tf = F(1, 1.09)               # women carry the upper thigh fuller
     # ── limbs
     for side, s in (('L', 1), ('R', -1)):
         sp, el, wr, he = J['upper_arm.' + side], J['forearm.' + side], J['hand.' + side], J['hand_end.' + side]
@@ -324,7 +343,7 @@ def _limbs(b, J, meta, k, ab, lb):
         # arm: shoulder -> elbow -> wrist -> knuckles, one tube (biceps in front, elbow point behind,
         # forearm meat near the elbow, flat wrist, palm)
         kn = wr.lerp(he, 0.55)
-        hw = b['hand'] * k
+        hw = b['hand'] * k * F(1, 0.9)
         meta.loft([sp, el, wr, kn], [
             (0.05, 0.058 * ab, 0.06 * ab, 0.0),
             (0.38, 0.056 * ab, 0.064 * ab, -0.006 * ab),    # biceps in front, triceps behind
@@ -346,9 +365,9 @@ def _limbs(b, J, meta, k, ab, lb):
         meta.loft([top, hp, kq, an], [
             # (u, half-width, half-depth, shift back, shift out): u 1 = hip joint, 2 = knee, 3 = ankle
             (0.0, 0.07 * lb, 0.08 * lb, 0.0, 0.0),
-            (0.6, 0.082 * lb, 0.094 * lb, 0.0, -0.006 * s),
-            (1.0, 0.088 * lb, 0.097 * lb, -0.004, -0.004 * s),
-            (1.3, 0.086 * lb, 0.094 * lb, -0.014 * lb, 0.002 * s),   # quads: full in front and outside
+            (0.6, 0.082 * lb * tf, 0.094 * lb * tf, 0.0, -0.006 * s),
+            (1.0, 0.088 * lb * tf, 0.097 * lb * tf, -0.004, -0.004 * s),
+            (1.3, 0.086 * lb * tf, 0.094 * lb, -0.014 * lb, 0.002 * s),   # quads: full in front and outside
             (1.6, 0.077 * lb, 0.082 * lb, -0.016 * lb, 0.002 * s),
             (1.84, 0.063 * lb, 0.064 * lb, -0.008 * lb, -0.007 * s),  # vastus medialis teardrop, inside, above the knee
             (2.0, 0.051 * lb, 0.056 * lb, -0.006 * lb, -0.002 * s),  # knee: narrower than the thigh, kneecap in front
