@@ -269,10 +269,16 @@ RIM = float(os.environ.get('FORGE_RIM', 1.5))
 MOON = float(os.environ.get('FORGE_MOON', 0.6))
 FIRE = float(os.environ.get('FORGE_FIRE', 0.8))
 FILL = float(os.environ.get('FORGE_FILL', 0.6))
+LEGS = float(os.environ.get('FORGE_LEGS', 0.8))            # warm fire spill on the legs (figures only)
+SKIN_LIGHT = float(os.environ.get('FORGE_SKIN_RIM', 0.06))  # share of the rims that bare skin takes
+SKIN_FILL = float(os.environ.get('FORGE_SKIN_FILL', 0.1))   # share of the fill that bare skin takes
 
 
 def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250), samples=64, fog=0.02,
-             fire=(0.35, -2.4, 0.0), seed=3, subjects=None):
+             fire=(0.35, -2.4, 0.0), seed=3, subjects=None, skin=None):
+    """subjects: the figure's gear meshes; skin: its bare-skin meshes (face, hair, eyes). The cold rims
+    and the fill are tuned for dark iron and cloth; pale skin takes a fraction of them (SKIN_LIGHT), so
+    the face is modelled by the fire key instead of washed flat white."""
     s = bpy.context.scene
     s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'
     s.cycles.samples = samples; s.cycles.use_denoising = True
@@ -437,13 +443,18 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
         return o
     light('fire', 'POINT', 300 * FIRE, (1.0, 0.58, 0.3), (fx, fy, 0.45), size=0.25)
     light('fire_low', 'POINT', 120 * FIRE, (1.0, 0.35, 0.08), (fx, fy, 0.15), size=0.2)
+    # the fire's spill up the legs: a low warm panel at the fire aimed at the knees (the D2R campfire
+    # look: greaves and boots glow orange, the light falls off up the body). Figures only.
+    legs_at = Vector((fx, fy, 0.25)) + (Vector((focus[0], focus[1], 0.25)) - Vector((fx, fy, 0.25))).normalized() * 0.35
+    fire_legs = light('fire_legs', 'AREA', 260 * FIRE * LEGS, (1.0, 0.45, 0.14), legs_at, size=0.6,
+                      rot=(Vector((focus[0], focus[1], 0.55)) - legs_at).to_track_quat('-Z', 'Y').to_euler())
     # Night-key-art lighting: a warm fire key low on one side, a cold moon from high behind on the
     # other (it rakes the far side of the figure and leaves the wall faces toward the camera dark, so
     # the silhouette sits on black), a weak cool fill from the camera's other side so the shadow side
     # still reads, and two cold rims behind the figure that outline it.
     fd = Vector((fx, fy, 0)) - Vector(focus); fd.z = 0
     side = -1.0 if fd.x >= 0 else 1.0               # the moon and the fill come from the side away from the fire
-    light('fill', 'AREA', 70 * FILL, (0.62, 0.72, 1.0), (cam[0] + side * 2.2, cam[1] + 0.6, 2.2), size=3.0,
+    fill = light('fill', 'AREA', 70 * FILL, (0.62, 0.72, 1.0), (cam[0] + side * 2.2, cam[1] + 0.6, 2.2), size=3.0,
           rot=(Vector(focus) - Vector((cam[0] + side * 2.2, cam[1] + 0.6, 2.2))).to_track_quat('-Z', 'Y').to_euler())
     moon = light('moon', 'SUN', 1.7 * MOON, (0.55, 0.65, 1.0), (0, 0, 10),
                  rot=Vector((-side * 0.5, -0.75, -0.6)).to_track_quat('-Z', 'Y').to_euler())
@@ -461,8 +472,25 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
         coll = bpy.data.collections.new('subjects')
         for o in subjects:
             coll.objects.link(o)
-        for r_ in (rim, rim2):
+        for r_ in (rim, rim2, fire_legs):
             r_.light_linking.receiver_collection = coll
+        if skin:                 # per-material balance: skin gets weak twins of the rims, the fill skips it
+            skc = bpy.data.collections.new('skin')
+            for o in skin:
+                skc.objects.link(o)
+            for r_ in (rim, rim2):
+                t = r_.copy(); t.data = r_.data.copy(); t.name = r_.name + '_skin'
+                t.data.energy *= SKIN_LIGHT; link(t)
+                t.light_linking.receiver_collection = skc
+            fcoll = bpy.data.collections.new('fill_rx')       # fill: everything except the skin
+            for o in skin:
+                fcoll.objects.link(o)
+            fill.light_linking.receiver_collection = fcoll
+            for co_ in fcoll.collection_objects:
+                co_.light_linking.link_state = 'EXCLUDE'
+            fs = fill.copy(); fs.data = fill.data.copy(); fs.name = 'fill_skin'
+            fs.data.energy *= SKIN_FILL; link(fs)
+            fs.light_linking.receiver_collection = skc
     # ground fog
     if fog:
         bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 1.5), scale=(30, 30, 3))
