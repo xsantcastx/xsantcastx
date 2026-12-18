@@ -132,6 +132,12 @@ def sculpt_head(b, J, name='head'):
     return obj
 
 
+SCARS = (((0.05, 0.068), (0.016, -0.05), 0.0065),     # down through the left brow and lid to the cheek
+         ((-0.07, -0.01), (-0.026, -0.052), 0.0055),    # across the right cheek
+         ((0.013, -0.044), (-0.005, -0.114), 0.005),    # through the lips to the chin
+         ((-0.052, 0.078), (-0.012, 0.046), 0.0045))    # a nick over the right brow
+
+
 def mh_targets(b):
     """The Forge's face knobs as MakeHuman CC0 face targets {target name: weight 0..1}, for living heads
     built on MakeHuman (forge/makehuman.py). Neutral knobs give nothing. Knobs: face_gaunt (and gaunt x0.6),
@@ -149,8 +155,8 @@ def mh_targets(b):
         add(s + '-cheek-volume-decr', g)                     # hollow cheeks
         add(s + '-cheek-bones-incr', 0.7 * g)                # sharp cheekbones
         add(s + '-cheek-inner-decr', 0.5 * g)
-        add(s + '-eye-push1-in', 0.8 * deep)                 # eyes sunk under the brow
-        add(s + '-eye-push2-in', 0.5 * deep)
+        add(s + '-eye-push1-in', deep)                       # eyes sunk under the brow
+        add(s + '-eye-push2-in', 0.8 * deep)
         add(s + '-eye-bag-incr', 0.5 * age)
         add(s + '-eye-height2-incr', 0.7)                      # open the eyes (the base squints)
         add(s + '-eye-height1-incr', 0.4)
@@ -180,7 +186,7 @@ def mh_targets(b):
     ex = 'expression/units/caucasian/'
     for side in ('left', 'right'):
         add(ex + 'eyebrows-%s-down' % side, 0.7 * frown)
-        add(ex + 'eye-%s-opened-up' % side, 0.25 * frown)
+        add(ex + 'eye-%s-opened-up' % side, 0.45 * frown)            # a wide, hard stare
     add(ex + 'mouth-compression', 0.7 * frown)
     add(ex + 'mouth-depression', 0.35 * frown)
     add(ex + 'neck-platysma', 0.6 * g * frown)
@@ -222,6 +228,10 @@ def _zones(obj, hc, hs, b, lz, to_canon=None, eye_c=None):
     stubble). The body around it has none, so it stays 0 there."""
     me = obj.data
     a = me.color_attributes.get('face') or me.color_attributes.new('face', 'FLOAT_COLOR', 'POINT')
+    sa = me.attributes.get('scar') or me.attributes.new('scar', 'FLOAT', 'POINT')
+    # battle scars (body knob scars: how many of these, in order): (start, end, width) on the face seen
+    # from the front, head units, +x = the figure's left
+    scars = SCARS[:int(b.get('scars', 0))]
     ec = eye_c if eye_c is not None else eye_centre(b, hs) / hs
 
     def blob(p, c, r):
@@ -240,7 +250,17 @@ def _zones(obj, hc, hs, b, lz, to_canon=None, eye_c=None):
         p = to_canon(v.co) if to_canon else (v.co - hc) / hs
         if p.length > 0.3:
             a.data[v.index].color = (0, 0, 0, 0)
+            sa.data[v.index].value = 0.0
             continue
+        sc = 0.0
+        if p.y < -0.02:
+            pf0 = Vector((p.x, 0, p.z))
+            for (x0, z0), (x1, z1), w in scars:
+                ab = Vector((x1 - x0, 0, z1 - z0)); t = max(0.0, min(1.0, (pf0 - Vector((x0, 0, z0))).dot(ab) / ab.length_squared))
+                d = (pf0 - Vector((x0, 0, z0)) - ab * t).length
+                ww = w * (0.35 + 0.65 * math.sin(math.pi * t))            # tapered ends
+                sc = max(sc, max(0.0, 1 - (d / ww) ** 2))
+        sa.data[v.index].value = sc
         front = p.y < -0.03
         red = shade = lip = brow = 0.0
         if front:
@@ -256,14 +276,14 @@ def _zones(obj, hc, hs, b, lz, to_canon=None, eye_c=None):
             for s in (1, -1):
                 brow = max(brow, seg(pf, (s * 0.011, 0, ec.z + 0.021), (s * 0.034, 0, ec.z + 0.027), 0.0068),
                            0.8 * seg(pf, (s * 0.034, 0, ec.z + 0.027), (s * 0.056, 0, ec.z + 0.017), 0.005))
-                shade = max(shade, 0.85 * blob(p, (s * ec.x, -0.084, ec.z + 0.002), 0.024),
+                shade = max(shade, blob(p, (s * ec.x, -0.084, ec.z + 0.002), 0.03),
                             0.9 * seg(pf, (s * (ec.x - 0.012), 0, ec.z + 0.013), (s * (ec.x + 0.014), 0, ec.z + 0.012), 0.006),  # under the brow
                             seg(pf, (s * (ec.x - 0.013), 0, ec.z + 0.006), (s * (ec.x + 0.013), 0, ec.z + 0.006), 0.0045))  # upper lid shadow
                 lip = max(lip, 0.55 * seg(pf, (s * (ec.x - 0.011), 0, ec.z - 0.0058), (s * (ec.x + 0.011), 0, ec.z - 0.0052), 0.0016)
                           * (1.0 if p.y < -0.076 else 0.0))   # wet pink line on the lower lid margin
             # stubble shadow on the jaw, upper lip and chin (none on the lips themselves)
             jaw = max(0.0, min(1.0, (-0.045 - p.z) / 0.03)) * max(0.0, min(1.0, (-0.035 - p.y) / 0.02))
-            stub = {'none': 0.0, 'stubble': 0.45, 'full': 0.7}.get(b.get('beard', 'stubble'), 0.45)
+            stub = {'none': 0.0, 'stubble': 0.3, 'full': 0.5}.get(b.get('beard', 'stubble'), 0.45)
             shade = max(shade, stub * (1 - 0.6 * age) * jaw * (1 - lip))
         if abs(p.x) > 0.07 and abs(p.y) < 0.035 and -0.05 < p.z < 0.03:                    # ears
             red = max(red, 0.7)
