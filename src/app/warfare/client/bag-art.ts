@@ -45,8 +45,9 @@ function materials(): Record<Mat, HTMLCanvasElement> {
       let r: number, gg: number, b: number;
       if (kind === 'stone') {
         // The cracked slate behind the slots (D2R's inventory floor): dark, cold grey.
-        const v = 26 + fbm(x / 60, y / 60) * 36 + fbm(x / 9, y / 9, 3) * 16;
-        r = v * 0.98; gg = v * 0.98; b = v * 0.97;
+        const big = fbm(x / 70, y / 70), mid = fbm(x / 14, y / 14, 3), grit = fbm(x / 2.2, y / 2.2, 2);
+        const v = 8 + Math.pow(big, 1.6) * 90 + mid * 26 + grit * 12;
+        r = v; gg = v * 0.99; b = v * 0.98;
       } else if (kind === 'carved') {
         // D2R's frame stone: cool grey, fine grit, soft mottling.
         const v = 58 + fbm(x / 50, y / 50) * 46 + fbm(x / 6, y / 6, 3) * 22 + fbm(x / 1.6, y / 1.6, 2) * 10;
@@ -62,8 +63,8 @@ function materials(): Record<Mat, HTMLCanvasElement> {
     if (kind === 'stone') {
       // Cracks.
       g.strokeStyle = 'rgba(0,0,0,0.6)';
-      for (let k = 0; k < 14; k++) {
-        g.lineWidth = 0.6 + rnd() * 1.2;
+      for (let k = 0; k < 22; k++) {
+        g.lineWidth = 0.6 + rnd() * 1.6;
         g.beginPath();
         let x = rnd() * n, y = rnd() * n;
         g.moveTo(x, y);
@@ -175,6 +176,32 @@ function tablet(W: number, H: number, cut: number): string {
 export const plaqueUrl = () => once('plaque', () => tablet(360, 58, 26));
 export const goldUrl = () => once('gold', () => tablet(240, 46, 18));
 
+/**
+ * The heavy carved clasp D2R hangs on the frame's side: a stone boss with an interlaced knot, scrolled
+ * wings and a centre stud (110 x 170).
+ */
+export const claspUrl = () => once('clasp', () => {
+  const W = 110, H = 170, cx = W / 2, cy = H / 2;
+  const [c, g] = canvas(W, H);
+  const stone = g.createPattern(materials().carved, 'repeat')!;
+  const body = new Path2D();
+  body.moveTo(cx, 4); body.quadraticCurveTo(W - 8, 20, W - 10, cy - 30); body.quadraticCurveTo(W, cy, W - 10, cy + 30);
+  body.quadraticCurveTo(W - 8, H - 20, cx, H - 4); body.quadraticCurveTo(8, H - 20, 10, cy + 30); body.quadraticCurveTo(0, cy, 10, cy - 30);
+  body.quadraticCurveTo(8, 20, cx, 4); body.closePath();
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.95)'; g.shadowBlur = 10; g.fillStyle = stone; g.fill(body); g.restore();
+  bevel(g, body, 4, 0.4, 0.85);
+  // Interlaced knot: three overlapping rings plus a lozenge.
+  engrave(g, () => {
+    for (const [dx, dy, r] of [[0, -32, 18], [0, 32, 18], [0, 0, 22]] as const) { g.moveTo(cx + dx + r, cy + dy); g.arc(cx + dx, cy + dy, r, 0, Math.PI * 2); }
+    g.moveTo(cx, cy - 62); g.lineTo(cx + 30, cy); g.lineTo(cx, cy + 62); g.lineTo(cx - 30, cy); g.closePath();
+  }, 2.2);
+  engrave(g, () => { g.moveTo(cx - 36, cy - 50); g.quadraticCurveTo(cx - 46, cy, cx - 36, cy + 50); g.moveTo(cx + 36, cy - 50); g.quadraticCurveTo(cx + 46, cy, cx + 36, cy + 50); }, 1.8);
+  const boss = new Path2D(); boss.arc(cx, cy, 9, 0, Math.PI * 2);
+  const gr = g.createRadialGradient(cx - 3, cy - 3, 1, cx, cy, 9); gr.addColorStop(0, '#d8d2c4'); gr.addColorStop(0.5, '#6a665e'); gr.addColorStop(1, '#141210');
+  g.fillStyle = gr; g.fill(boss);
+  return c.toDataURL('image/png');
+});
+
 /** CSS custom properties the Bag's styles read. */
 export function bagArtVars(): Record<string, string> {
   return {
@@ -183,5 +210,6 @@ export function bagArtVars(): Record<string, string> {
     '--wf-b-frame': `url(${frameUrl()})`,
     '--wf-b-plaque': `url(${plaqueUrl()})`,
     '--wf-b-gold': `url(${goldUrl()})`,
+    '--wf-b-clasp': `url(${claspUrl()})`,
   };
 }
