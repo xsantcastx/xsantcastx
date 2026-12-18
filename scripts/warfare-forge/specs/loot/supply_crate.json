@@ -9,19 +9,22 @@
       "kind": "metal_painted",
       "color": "olive",
       "wear": 0.3,
-      "dirt": 0.6
+      "dirt": 0.6,
+      "scale": 1.0
     },
     "metal": {
       "kind": "metal_painted",
       "color": "gunmetal",
       "wear": 0.3,
-      "dirt": 0.6
+      "dirt": 0.6,
+      "scale": 1.0
     },
     "band": {
       "kind": "metal_painted",
       "color": "#d0601a",
       "wear": 0.25,
-      "dirt": 0.4
+      "dirt": 0.4,
+      "scale": 1.0
     },
     "glow": {
       "kind": "glow",
@@ -32,7 +35,8 @@
       "kind": "fabric",
       "color": "#b8b2a0",
       "wear": 0.3,
-      "dirt": 0.6
+      "dirt": 0.6,
+      "scale": 1.5
     }
   },
   "world": true,
@@ -48,5 +52,28 @@
   ],
   "texture": 512,
   "tris": 1400,
-  "seed": 3
+  "seed": 3,
+  "weather": {
+    "main": {
+      "chips": 0.5,
+      "rust": 0.4,
+      "grime": 0.7,
+      "scale": 1.0
+    },
+    "band": {
+      "chips": 0.6,
+      "rust": 0.15,
+      "grime": 0.6,
+      "scale": 1.0
+    },
+    "metal": {
+      "rust": 0.5,
+      "grime": 0.6,
+      "scale": 1.0
+    },
+    "chute": {
+      "grime": 0.8,
+      "scale": 1.5
+    }
+  }
 }

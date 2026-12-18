@@ -250,3 +250,88 @@ def p_loot_supply_crate(ctx, p):
     parts['chute'] = [ch]
     parts['cords'] = [cyl((w / 2 - 0.1, sy * 0.25, h + 0.02), 0.006, 0.4, steel, rot=(0, 70, sy * 20), segs=4, bevel=0) for sy in (-1, 1)]
     return parts
+
+
+# ---------------------------------------------------------------------------------------------
+# weathering: the grit pass laid over any finished material (spec "weather": {material key: {...}})
+# ---------------------------------------------------------------------------------------------
+
+def weather(mat, rust=0.0, chips=0.0, grime=0.0, seep=0.0, blood=0.0, scale=1.0, seed=0):
+    """Wear a finished material in place (it keeps its own graph; this inserts layers in front of the
+    Principled BSDF's colour, roughness and metallic). Same idea as a substance 'smart material':
+    - chips: paint knocked off the edges (Bevel-node edge mask x noise) to bare dark steel;
+    - rust: orange-brown blooms from the edges and the bottom, streaks running down;
+    - grime: black dirt packed in recesses (AO) and a dusty ground line;
+    - seep / blood: dark stains soaked into cloth, pooled low (seep) or splashed (blood).
+    Object space, so pieces of one asset share one pattern; `scale` sets the pattern size."""
+    import bpy
+    from .mats import G, _mix, _math, _ramp, _ramp_f, _noise, _mul, _add, rgb
+    nt = mat.node_tree
+    bs = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if bs is None:
+        return
+    g = G.__new__(G); g.nt = nt; g.x = -2000
+
+    def upstream(name):
+        s = bs.inputs[name]
+        if s.is_linked:
+            return s.links[0].from_socket
+        v = s.default_value
+        return tuple(v) if hasattr(v, '__len__') else v
+
+    col, rough, metal = upstream('Base Color'), upstream('Roughness'), upstream('Metallic')
+    obj = g.n('ShaderNodeTexCoord').outputs['Object']
+    if seed:
+        off = g.n('ShaderNodeVectorMath', _operation='ADD', Vector=obj)
+        off.inputs[1].default_value = (seed * 5.3, seed * 2.9, seed * 4.1)
+        obj = off.outputs[0]
+    geo = g.n('ShaderNodeNewGeometry')
+    z = g.n('ShaderNodeSeparateXYZ', Vector=obj).outputs['Z']
+    bev = g.n('ShaderNodeBevel', Radius=0.012 * scale ** -0.5, _samples=8)
+    vd = g.n('ShaderNodeVectorMath', _operation='DOT_PRODUCT', Vector=bev.outputs[0])
+    g.set(vd, 1, geo.outputs['Normal'])
+    edge = _ramp_f(g, _math(g, 'SUBTRACT', 1.0, vd.outputs['Value']), 0.002, 0.03)    # 1 on worn edges
+    ao = g.n('ShaderNodeAmbientOcclusion', Distance=0.04 / scale)
+    cav = _math(g, 'SUBTRACT', 1.0, ao.outputs['AO'])
+    low = _ramp_f(g, z, 0.06 / scale, 0.0)                                             # 1 at the ground line
+    if chips:
+        cn = _noise(g, 55 * scale, 5, 0.7, obj).outputs['Fac']
+        ch = _mul(g, edge, _ramp_f(g, cn, 0.55 - 0.3 * chips, 0.58 - 0.3 * chips))
+        flake = _ramp_f(g, _noise(g, 22 * scale, 6, 0.8, obj).outputs['Fac'], 0.66 - 0.14 * chips, 0.68 - 0.14 * chips)
+        ch = _math(g, 'MAXIMUM', ch, _mul(g, flake, 0.85))
+        col = _mix(g, col, rgb('#5d5a55'), _mul(g, ch, 0.9))                           # bare steel
+        rough = _mix(g, (rough,) * 3 + (1,) if not hasattr(rough, 'is_output') else rough, (0.45, 0.45, 0.45, 1), ch)
+        rough = g.n('ShaderNodeSeparateColor', Color=rough).outputs[0]
+        metal = _math(g, 'MAXIMUM', metal, _mul(g, ch, 0.8))
+    if rust:
+        rn = _noise(g, 14 * scale, 7, 0.68, obj).outputs['Fac']
+        st = g.n('ShaderNodeVectorMath', _operation='MULTIPLY', Vector=obj)
+        st.inputs[1].default_value = (16 * scale, 16 * scale, 1.6 * scale)               # streaks run down
+        streak = _ramp_f(g, _noise(g, 1.0, 3, 0.5, st.outputs[0]).outputs['Fac'], 0.6, 0.7)
+        bloom = _add(g, _mul(g, edge, 0.7), _mul(g, low, 0.6), _mul(g, cav, 0.6), _mul(g, streak, 0.45))
+        rm = _ramp_f(g, _mul(g, rn, _add(g, 0.5, _mul(g, bloom, 0.8))), 0.72 - 0.3 * rust, 0.78 - 0.3 * rust)
+        rcol = _mix(g, rgb('#5a2a12'), rgb('#8a4a1e'), _noise(g, 60 * scale, 3, 0.6, obj).outputs['Fac'])
+        col = _mix(g, col, rcol, rm)
+        rough = _math(g, 'MAXIMUM', rough, _mul(g, rm, 0.92))
+        metal = _math(g, 'MINIMUM', metal, _math(g, 'SUBTRACT', 1.0, rm))
+    if grime:
+        gn = _noise(g, 9 * scale, 5, 0.6, obj).outputs['Fac']
+        gm = _math(g, 'MINIMUM', _mul(g, _add(g, _mul(g, cav, 1.6), _mul(g, low, 0.8), _mul(g, _ramp_f(g, gn, 0.55, 0.8), 0.5)), grime), 0.9)
+        col = _mix(g, col, rgb('#0b0907'), gm)
+        rough = _math(g, 'MAXIMUM', rough, _mul(g, gm, 0.9))
+    if seep:
+        sn = _noise(g, 4 * scale, 6, 0.65, obj).outputs['Fac']
+        sm = _ramp_f(g, _add(g, _mul(g, sn, 0.8), _mul(g, low, 0.5 * seep), 0.0), 0.76 - 0.2 * seep, 0.8 - 0.2 * seep)
+        col = _mix(g, col, rgb('#230605'), _mul(g, sm, 0.92))
+        rim = _mul(g, _ramp_f(g, _add(g, _mul(g, sn, 0.8), _mul(g, low, 0.5 * seep)), 0.7 - 0.2 * seep, 0.76 - 0.2 * seep), 0.35)
+        col = _mix(g, col, rgb('#3a1a10'), _math(g, 'SUBTRACT', rim, _mul(g, sm, 0.35)))  # dried tide line
+        rough = _math(g, 'MINIMUM', rough, _math(g, 'SUBTRACT', 1.0, _mul(g, sm, 0.45)))  # still a bit wet
+    if blood:
+        bn = _noise(g, 22 * scale, 8, 0.7, obj).outputs['Fac']
+        bm = _ramp_f(g, bn, 0.7 - 0.12 * blood, 0.72 - 0.12 * blood)
+        col = _mix(g, col, rgb('#3a0807'), bm)
+    for name, v in (('Base Color', col), ('Roughness', rough), ('Metallic', metal)):
+        if hasattr(v, 'is_output') or isinstance(v, bpy.types.NodeSocket):
+            for l in list(bs.inputs[name].links):
+                nt.links.remove(l)
+            nt.links.new(v, bs.inputs[name])

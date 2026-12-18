@@ -435,6 +435,47 @@ def g_goggles(ctx, p):
     return out
 
 
+
+def _optic_frame(ctx):
+    """Where a worn optic sits: the eye line (face.eye_centre, so it fits sculpted and MakeHuman heads,
+    male and female) and the head harness every head-mounted optic shares."""
+    from .face import eye_centre
+    hc, hs = ctx.head_c, ctx.hs
+    e = eye_centre(ctx.b, hs)
+    eye = hc + Vector((0, e.y, e.z - 0.01 * hs))      # centre line between the eyes (optics sit a touch low)
+    strap = ctx.mat('strap')
+    harness = [(torus(hc + Vector((0, 0.005 * hs, e.z + 0.012 * hs)), 0.112 * hs, 0.008, strap, scale=(0.98, 1.1, 1),
+                      rot=(-8, 0, 0), segs=20, ring=5, name='optic_band'), 'head'),
+               (torus(hc + Vector((0, 0.01 * hs, 0.02 * hs)), 0.112 * hs, 0.008, strap, scale=(0.92, 1.0, 1.1),
+                      rot=(0, 90, 0), segs=20, ring=5, name='optic_crown'), 'head')]
+    return eye, abs(e.x), hs, harness
+
+
+def g_nvg_worn(ctx, p):
+    """Night-vision goggles flipped down over the eyes: bridge on the brow, twin tubes forward with
+    green-glowing objectives, head harness. Parts sized to the eye line."""
+    eye, ex, hs, out = _optic_frame(ctx)
+    body, glow = ctx.mat('body'), ctx.mat('glow')
+    out.append((box(eye + Vector((0, -0.05 * hs, 0.035 * hs)), (0.07 * hs, 0.045 * hs, 0.035 * hs), body, bevel=0.006, name='nvg_bridge'), 'head'))
+    for s in (1, -1):
+        c = eye + Vector((s * ex, -0.075 * hs, 0))
+        out.append((cyl(c, 0.021, 0.075, body, rot=(90, 0, 0), segs=12, bevel=0.003, name='nvg_tube'), 'head'))
+        out.append((cyl(c + Vector((0, -0.042, 0)), 0.0235, 0.016, body, rot=(90, 0, 0), segs=12, bevel=0.002, name='nvg_objective'), 'head'))
+        out.append((cyl(c + Vector((0, -0.051, 0)), 0.018, 0.003, glow, rot=(90, 0, 0), segs=12, bevel=0, name='nvg_lens'), 'head'))
+    return out
+
+
+def g_thermal_worn(ctx, p):
+    """Thermal goggles down over the eyes: a boxy housing across both eyes with one wide amber-glowing
+    objective in the middle, head harness."""
+    eye, ex, hs, out = _optic_frame(ctx)
+    body, glow = ctx.mat('body'), ctx.mat('glow')
+    out.append((box(eye + Vector((0, -0.045 * hs, 0.004 * hs)), (2 * ex + 0.05, 0.05 * hs, 0.05 * hs), body, bevel=0.008, name='thermal_housing'), 'head'))
+    c = eye + Vector((0, -0.085 * hs, 0.006 * hs))
+    out.append((cyl(c, 0.03, 0.04, body, rot=(90, 0, 0), segs=14, bevel=0.003, name='thermal_objective'), 'head'))
+    out.append((cyl(c + Vector((0, -0.021, 0)), 0.025, 0.003, glow, rot=(90, 0, 0), segs=14, bevel=0, name='thermal_lens'), 'head'))
+    return out
+
 def g_mask(ctx, p):
     """Lower-face wrap (shemagh / balaclava front). "down": true pulls it under the chin as a loose
     neck wrap so the face reads; "folds" sculpts cloth wrinkles into it (metres)."""

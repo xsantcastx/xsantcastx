@@ -10,13 +10,15 @@
       "color": "#5a5238",
       "wear": 0.4,
       "dirt": 0.9,
-      "blood": 0.2
+      "blood": 0.2,
+      "scale": 1.5
     },
     "strap": {
       "kind": "fabric",
       "color": "black",
       "wear": 0.3,
-      "dirt": 0.6
+      "dirt": 0.6,
+      "scale": 1.5
     },
     "tape": {
       "kind": "glow",
@@ -32,5 +34,16 @@
   ],
   "tris": 1400,
   "texture": 512,
-  "seed": 3
+  "seed": 3,
+  "weather": {
+    "main": {
+      "grime": 0.9,
+      "seep": 0.4,
+      "scale": 1.5
+    },
+    "strap": {
+      "grime": 0.7,
+      "scale": 1.5
+    }
+  }
 }

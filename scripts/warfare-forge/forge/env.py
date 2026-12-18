@@ -489,6 +489,11 @@ def make_parts(spec):
     from . import env_mats
     mats = {k: env_mats.make(v.get('kind', 'concrete'), f"{spec['id']}_{k}", **{a: b for a, b in v.items() if a != 'kind'})
             for k, v in spec.get('materials', {}).items()}
+    if spec.get('weather'):            # the grit pass (forge/loot.py weather): rust, chips, grime, stains
+        from .loot import weather
+        for k, w in spec['weather'].items():
+            if k in mats:
+                weather(mats[k], seed=spec.get('seed', 0), **w)
     ctx = Ctx(mats, spec.get('seed', 0))
     piece = spec['piece']
     from . import loot                 # loot pickups and drops (forge/loot.py) use the same contract

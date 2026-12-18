@@ -23,13 +23,15 @@
       "kind": "rubber",
       "color": "#5a1a1a",
       "wear": 0.1,
-      "dirt": 0.2
+      "dirt": 0.2,
+      "scale": 6
     },
     "label": {
       "kind": "fabric",
       "color": "#d8d0b8",
       "wear": 0.2,
-      "dirt": 0.4
+      "dirt": 0.4,
+      "scale": 6
     }
   },
   "inv": {
@@ -44,5 +46,15 @@
   ],
   "tris": 900,
   "texture": 256,
-  "seed": 3
+  "seed": 3,
+  "weather": {
+    "label": {
+      "grime": 0.6,
+      "scale": 6
+    },
+    "cap": {
+      "grime": 0.5,
+      "scale": 6
+    }
+  }
 }
