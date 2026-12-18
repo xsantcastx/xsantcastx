@@ -1,5 +1,5 @@
-{"id": "armour_gravewarden", "kind": "item", "slot": "armour", "texture": 2048, "tris": 14000,
- "note": "Gravewarden: a necromancer's war-gear. Blackened iron lames, bone trim, a skull on the left pauldron, blade fins on the right, dagged blade-like lames, vertebrae down the back, a deep cowl, a scale coat skirt edged in iron, an oxblood-lined cape, a wide war belt hung with chains and talismans. Original design.",
+{"id": "armour_gravewarden", "kind": "item", "slot": "armour", "texture": 1024, "tris": 14000,
+ "note": "Gravewarden: a necromancer's war-gear. Blackened iron lames, bone trim, one tall blade-finned pauldron on the right over a small layered one on the left, a laminar cuirass of narrow lames with a riveted keel strap, segmented arms and elbow fans, ridged greaves with fanned knee cops, vertebrae down the back, a deep cowl, a scale coat skirt edged in iron, an oxblood-lined cape, a wide war belt hung with chains and talismans. Original design.",
  "materials": {
    "iron":    {"kind": "iron", "color": "#5c5f66", "wear": 0.7, "dirt": 0.15},
    "rivet":   {"kind": "iron", "color": "#4a4440", "wear": 0.9, "dirt": 0.3},
@@ -20,18 +20,19 @@
    {"regions": ["foot"], "mat": "leather", "thickness": 0.006}
  ],
  "gear": [
-   {"type": "cuirass", "plates": 4},
+   {"type": "cuirass", "style": "laminar", "bands": 12},
    {"type": "fauld", "rows": 2},
-   {"type": "pauldron", "sides": ["L", "R"], "size": 1.4, "size_L": 1.1, "lames": 4, "flat": 0.45, "tilt": 42, "flare": 0.75, "dag": 15, "lame_step": 12, "skull": "L", "fins": 3, "fin_side": "R", "fin_mat": "metal", "fringe": 5},
-   {"type": "bracer"},
-   {"type": "greave"},
-   {"type": "sabaton"},
+   {"type": "pauldron", "sides": ["R"], "size": 1.45, "lames": 5, "flat": 0.55, "tilt": 44, "flare": 0.3, "dag": 14, "lame_step": 11, "fins": 3, "fin_len": 1.25, "fin_splay": 0.35, "fin_mat": "iron", "fringe": 4},
+   {"type": "pauldron", "sides": ["L"], "size": 0.72, "lames": 3, "flat": 0.6, "tilt": 32, "flare": 0.2, "lame_step": 12, "fringe": 0},
+   {"type": "arm_lames", "rere": 5, "vamb": 5},
+   {"type": "greave", "bands": 5, "knee": "cop", "knee_r": 0.066, "fan": 1.25},
+   {"type": "sabaton", "lames": 5, "rims": true},
    {"type": "tasset", "lames": 3},
-   {"type": "hood"},
+   {"type": "hood", "mantle": false, "skirt": 0.15, "scale": 0.9},
    {"type": "skull_mask"},
    {"type": "spine_ridge", "count": 11},
-   {"type": "robe", "length": 0.78, "gap": 6, "hem": 1.6, "mat": "scale", "lining": "lining", "trim": "iron", "rag": 0, "sim": true, "bending": 60, "thick": 0.008},
-   {"type": "robe", "top": "shoulders", "length": 1.32, "gap": 205, "hem": 2.4, "folds": 11, "seed": 3, "mat": "cape", "lining": "lining", "rag": 0.45, "weight": 1.6, "thick": 0.008, "sim": true, "bending": 45},
+   {"type": "robe", "length": 0.78, "gap": 6, "hem": 1.4, "mat": "scale", "lining": "lining", "trim": "iron", "rag": 0, "sim": true, "bending": 60, "thick": 0.008},
+   {"type": "robe", "top": "shoulders", "length": 1.32, "gap": 205, "hem": 1.6, "folds": 11, "seed": 3, "mat": "cape", "lining": "lining", "rag": 0.45, "weight": 1.6, "thick": 0.008, "sim": true, "bending": 45},
    {"type": "war_belt", "mat": "leather", "iron": "iron", "trim": "bone"}
  ],
  "variants": {}}

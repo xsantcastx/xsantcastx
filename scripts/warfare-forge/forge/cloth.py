@@ -13,11 +13,14 @@ from .armour import shell, sculpt, tube
 def g_hood(ctx, p):
     """A deep cowl: a closed hood with a face-shaped opening whose rim stands forward as a tunnel
     and whose brow sags over the face (the face sits in shadow), creases running back from the
-    rim, a soft point falling down the back; a mantle under it on the shoulders."""
+    rim, a soft point falling down the back; a mantle under it on the shoulders. p: mantle (true;
+    false drops it for a slim, vertical read), skirt (0.5: how far the hood's hem spreads onto the
+    shoulders), scale (hood size), depth, droop, open."""
     hc, hs = ctx.head_c, ctx.hs
     m = ctx.mat(p.get('mat', 'cloak'))
     out = []
-    R = (0.165 * hs, 0.2 * hs, 0.19 * hs)
+    sc = p.get('scale', 1.0)
+    R = (0.165 * hs * sc, 0.2 * hs * sc, 0.19 * hs * sc)
     c = hc + Vector((0, 0.015, 0.0))
     deep, droop = p.get('depth', 0.06) * hs, p.get('droop', 0.035) * hs
     ow, tc, oh = math.radians(p.get('open', 40)), -0.25, 0.62   # opening: half width, centre and half height (t units)
@@ -44,7 +47,7 @@ def g_hood(ctx, p):
             co.y += 0.07 * hs * b * max(0.0, t) ** 2                                   # the back point
             co.z -= 0.03 * hs * b * max(0.0, t) ** 4
             if t < -0.4:                                                               # skirt onto the shoulders
-                co.x *= 1 + 0.5 * (-0.4 - t)
+                co.x *= 1 + p.get('skirt', 0.5) * (-0.4 - t)
                 co.y += 0.06 * (-0.4 - t) * (1 if df > 1.2 else 0.3)
             row.append((bm.verts.new(co), q))
         rows.append(row)
@@ -73,6 +76,8 @@ def g_hood(ctx, p):
     o = link(bpy.data.objects.new('hood', me)); me.materials.append(m)
     o = apply_mod(o, 'SOLIDIFY', thickness=0.01, offset=0)
     out.append((sculpt(o, 0.06, 0.004), 'head'))
+    if not p.get('mantle', True):
+        return out
     # mantle on the shoulders
     nz = ctx.J['neck'].z - 0.02
     mt = shell(Vector((0, ctx.J['neck'].y + 0.01, nz)), (0.2 * ctx.k, 0.15 * ctx.k, 0.11 * ctx.k), (0, 360), (-35, 40), m, nu=48, nv=8, flare=0.35, thick=0.007, scallop=-8, name='mantle')
