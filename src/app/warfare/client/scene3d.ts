@@ -21,7 +21,9 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { Tile, tileAt } from '../sim/map';
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
 import type { Soldier, World, Zombie } from '../sim/world';
+import { buildCity, type CityKit } from './city';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
+import { placeProps } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
 import { bloodTexture, brickTexture, FLOOR_SPAN, floorTextures, glowTexture, stoneTopTexture, woodTexture } from './textures';
 import { clockAt, kindOf } from '../sim/zombies';
@@ -79,6 +81,8 @@ export class WarScene {
   private readonly ambient = new AmbientLight(0x4a4660, 0.9);
   private readonly hemi = new HemisphereLight(0x5a6688, 0x1a120c, 0.55);
   private dressing: Dressing | null = null;
+  /** The Forge city kit once loaded: it replaces the box walls, crates and built-in props. */
+  private city: CityKit | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -213,6 +217,14 @@ export class WarScene {
     crateMesh.castShadow = true; crateMesh.receiveShadow = true;
     this.scene.add(crateMesh);
     this.dressing = buildDressing(this.scene, map);
+    // The city kit streams in after the first frame; the boxes stand in until it has (or if it fails).
+    buildCity(this.scene, map, placeProps(map, 7)).then(city => {
+      this.city = city;
+      wallMesh.visible = false;
+      crateMesh.visible = false;
+      for (const mesh of this.dressing?.kitted ?? []) mesh.visible = false;
+      city.cut(this.cutaway);
+    }).catch(err => console.warn('Warfare city kit did not load; keeping the plain walls.', err));
   }
 
   private buildSafeZones(): { haven: Mesh; outposts: Mesh[] } {
@@ -278,6 +290,7 @@ export class WarScene {
     for (const k of want) if (!this.cutaway.has(k)) set(k, true);
     this.cutaway = want;
     mesh.instanceMatrix.needsUpdate = true;
+    this.city?.cut(want);
   }
 
   // ── Figures ───────────────────────────────────────────────────────────────
