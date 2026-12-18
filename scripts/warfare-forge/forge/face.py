@@ -65,12 +65,12 @@ def sculpt_head(b, J, name='head'):
     # face block (maxilla), cheek mass, muzzle over the teeth
     E(0, -0.05, -0.028, 0.053 - 0.004 * gaunt, 0.045, 0.052)
     for s in (1, -1):
-        E(s * 0.038, -0.05, -0.045, 0.022 * (1 - 0.35 * gaunt), 0.024, 0.028 * (1 + 0.15 * age), stiff=1.2)  # cheeks
+        E(s * 0.036, -0.05, -0.045, 0.022 * (1 - 0.55 * gaunt), 0.024 * (1 - 0.2 * gaunt), 0.028 * (1 + 0.15 * age), stiff=1.2)  # cheeks
         # zygomatic: cheekbone point under the outer eye, arch running back to the ear
         E(s * 0.05, -0.067, -0.014, 0.019, 0.013, 0.0115, stiff=1.6 + 0.6 * gaunt)
         C((s * 0.055, -0.06, -0.016), (s * 0.072, -0.02, -0.01), 0.006 + 0.003 * gaunt, stiff=1.1 + 0.6 * gaunt)
         # mandible: ramus from under the ear down to the jaw angle, body forward to the chin
-        ga = (s * 0.06 * jaw, 0.0, -0.088)
+        ga = (s * 0.06 * jaw * (1 - 0.1 * gaunt), 0.0, -0.09)
         C((s * 0.062, 0.004, -0.04), ga, 0.013, stiff=1.1)
         C(ga, (s * 0.024, -0.078, -0.108), 0.0125, stiff=1.1)
     E(0, -0.068, -0.062, 0.034, 0.03, 0.03, stiff=1.4)                                    # muzzle
@@ -86,8 +86,8 @@ def sculpt_head(b, J, name='head'):
     # nose: bridge, tip, wings, columella; nostrils carved under the wings
     nl = nose
     tip = (0, -0.114 * (0.93 + 0.07 * nl), -0.032 * nl)
-    C((0, -0.091, 0.019), (0, -0.104 - 0.006 * nl, -0.012 * nl), 0.0072, stiff=1.8)        # bridge (nasal bone)
-    C((0, -0.104 - 0.006 * nl, -0.012 * nl), tip, 0.0082, stiff=1.8)
+    C((0, -0.091, 0.019), (0, -0.104 - 0.006 * nl, -0.012 * nl), 0.0058, stiff=1.8)        # bridge (nasal bone)
+    C((0, -0.104 - 0.006 * nl, -0.012 * nl), tip, 0.0072, stiff=1.8)
     E(*tip, 0.0105, 0.0095, 0.0095, stiff=2.0)                                             # tip
     for s in (1, -1):
         E(s * 0.0125, -0.1 - 0.004 * nl, -0.035 * nl, 0.0085, 0.0085, 0.0075, stiff=1.8)  # alae
@@ -107,7 +107,7 @@ def sculpt_head(b, J, name='head'):
     for s in (1, -1):
         x = s * ec.x
         E(x, -0.088 + 0.004 * deep, ec.z + 0.002, 0.021, 0.014 + 0.004 * deep, 0.0135, stiff=1.1 + 0.4 * deep, neg=True)
-        E(x, ec.y - EYE_R * 0.72, ec.z + 0.0098, 0.013, 0.0055, 0.0036, stiff=1.6, rot=_ry(-s * 6))           # upper lid
+        E(x, ec.y - EYE_R * 0.72, ec.z + 0.0088, 0.0135, 0.006, 0.0042, stiff=1.6, rot=_ry(-s * 6))           # upper lid, heavy
         E(x, ec.y - EYE_R * 0.7, ec.z - 0.0098, 0.0115, 0.0048, 0.0028, stiff=1.4)                              # lower lid
     # ears: a tilted shell with the bowl carved out
     for s in (1, -1):
@@ -162,10 +162,14 @@ def _zones(obj, hc, hs, b, lz):
             for s in (1, -1):
                 brow = max(brow, seg(pf, (s * 0.011, 0, ec.z + 0.021), (s * 0.034, 0, ec.z + 0.027), 0.0068),
                            0.8 * seg(pf, (s * 0.034, 0, ec.z + 0.027), (s * 0.056, 0, ec.z + 0.017), 0.005))
-                shade = max(shade, 0.85 * blob(p, (s * ec.x, -0.084, ec.z + 0.002), 0.024))
+                shade = max(shade, 0.85 * blob(p, (s * ec.x, -0.084, ec.z + 0.002), 0.024),
+                            seg(pf, (s * (ec.x - 0.013), 0, ec.z + 0.006), (s * (ec.x + 0.013), 0, ec.z + 0.006), 0.0045))  # upper lid shadow
+                lip = max(lip, 0.55 * seg(pf, (s * (ec.x - 0.011), 0, ec.z - 0.0058), (s * (ec.x + 0.011), 0, ec.z - 0.0052), 0.0016)
+                          * (1.0 if p.y < -0.076 else 0.0))   # wet pink line on the lower lid margin
             # stubble shadow on the jaw, upper lip and chin (none on the lips themselves)
             jaw = max(0.0, min(1.0, (-0.045 - p.z) / 0.03)) * max(0.0, min(1.0, (-0.035 - p.y) / 0.02))
-            shade = max(shade, 0.45 * (1 - 0.6 * age) * jaw * (1 - lip))
+            stub = {'none': 0.0, 'stubble': 0.45, 'full': 0.7}.get(b.get('beard', 'stubble'), 0.45)
+            shade = max(shade, stub * (1 - 0.6 * age) * jaw * (1 - lip))
         if abs(p.x) > 0.07 and abs(p.y) < 0.035 and -0.05 < p.z < 0.03:                    # ears
             red = max(red, 0.7)
         a.data[v.index].color = (min(1.0, red), min(1.0, lip), min(1.0, brow), min(1.0, shade))
@@ -179,7 +183,7 @@ def _cut(obj, b, hc, hs, lz):
     cutters = []
     for s in (1, -1):
         c = hc + Vector((s * ec.x, ec.y - EYE_R * 0.55 * hs, ec.z + 0.0008 * hs))
-        cutters.append(sphere(c, 0.0142 * hs, scale=(1, 0.75, 0.4), rot=(0, -s * 7, 0), segs=20, rings=10, name='cut'))
+        cutters.append(sphere(c + Vector((0, 0, -0.0008 * hs)), 0.0136 * hs, scale=(1, 0.75, 0.33), rot=(0, -s * 7, 0), segs=20, rings=10, name='cut'))
     cutters.append(sphere(hc + Vector((0, -0.094 * hs, (lz - 0.0005) * hs)), 0.021 * hs, scale=(1, 0.42, 0.07),
                           segs=20, rings=8, name='cut'))
     for c in cutters:
@@ -205,19 +209,30 @@ def _brushes(obj, hc, hs, b, gaunt, age):
             for i in range(n):
                 dabs.append((a.lerp(c, i / n), r * hs, d * hs / 1.0))
     ec = eye_centre(b, hs) / hs
+    lz_ = -0.063
     for s in (1, -1):
         x = s * ec.x
+        k_s = 1.0 if s > 0 else 0.78          # the face is not a mirror: one side's folds and hollows run deeper
         # upper lid fold: a crease just under the brow, following the lid
         stroke([(x - s * 0.012, -0.084, ec.z + 0.016), (x, -0.086, ec.z + 0.019), (x + s * 0.013, -0.08, ec.z + 0.014)], 0.0035, -0.0016 - 0.001 * age)
         # under-eye: tear trough and a soft bag (age)
         stroke([(s * 0.018, -0.088, ec.z - 0.012), (x + s * 0.004, -0.085, ec.z - 0.016), (x + s * 0.016, -0.078, ec.z - 0.01)], 0.004, -0.0012 - 0.0018 * age)
         # nasolabial fold: from the nose wing down past the mouth corner
-        stroke([(s * 0.02, -0.094, -0.038), (s * 0.028, -0.09, -0.055), (s * 0.031, -0.083, -0.075)], 0.0045, -0.0016 - 0.0025 * age - 0.001 * gaunt)
+        stroke([(s * 0.02, -0.094, -0.038), (s * 0.028, -0.09, -0.055), (s * 0.031, -0.083, -0.075)], 0.005, (-0.0026 - 0.003 * age - 0.0015 * gaunt) * k_s)
         # eyebrows: a low ridge of hair over the brow bone (coloured by the skin shader's brow zone)
         stroke([(s * 0.012, -0.095, ec.z + 0.022), (s * 0.034, -0.092, ec.z + 0.027), (s * 0.056, -0.078, ec.z + 0.018)], 0.005, 0.0007)
         # hollow under the cheekbone, temple hollow
-        dabs.append((V(s * 0.054, -0.05, -0.052), 0.02 * hs, -0.006 * gaunt * hs))
-        dabs.append((V(s * 0.072, -0.045, 0.03), 0.016 * hs, -0.004 * gaunt * hs))
+        dabs.append((V(s * 0.054, -0.05, -0.052), 0.022 * hs, -0.009 * gaunt * k_s * hs))
+        dabs.append((V(s * 0.072, -0.045, 0.03), 0.019 * hs, -0.0075 * gaunt * hs))
+        # a hard shadow line under the cheekbone, from the zygoma toward the mouth corner
+        stroke([(s * 0.062, -0.058, -0.03), (s * 0.048, -0.072, -0.046), (s * 0.036, -0.082, -0.058)], 0.0045, -0.0022 * gaunt * k_s)
+        # philtrum: two ridges from the nose to the cupid's bow with the groove between
+        stroke([(s * 0.0042, -0.104, -0.043), (s * 0.0052, -0.103, -0.054)], 0.0022, 0.0008)
+        # frown: the inner brow pulled down and in, two short vertical creases between the brows
+        dabs.append((V(s * 0.014, -0.094, ec.z + 0.03), 0.011 * hs, 0.0012 * hs))
+        stroke([(s * 0.0055, -0.095, ec.z + 0.036), (s * 0.0045, -0.096, ec.z + 0.02)], 0.0018, -0.0011)
+        # mouth corners turned down a touch
+        dabs.append((V(s * 0.024, -0.088, lz_ - 0.006), 0.006 * hs, -0.0012 * hs))
         # jowl sag and crow's feet with age
         if age:
             dabs.append((V(s * 0.045, -0.06, -0.09), 0.015 * hs, 0.002 * age * hs))
@@ -238,7 +253,15 @@ def _brushes(obj, hc, hs, b, gaunt, age):
                 w = t * t * (3 - 2 * t)
                 off = min(off, d * w) if d < 0 else max(off, d * w)
         if off:
-            me.vertices[i].co = co + n * off
+            co = co + n * off
+        # lopsided like a lived-in face: the nose bent a hair to one side, one mouth corner and that
+        # side of the jaw a touch lower
+        p = (co - hc) / hs
+        if p.y < -0.06 and -0.06 < p.z < 0.0:
+            co = co + Vector((0.0011 * hs * max(0.0, 1 - abs(p.x) / 0.03), 0, 0))
+        if p.x > 0 and p.z < -0.04:
+            co = co + Vector((0, 0, -0.0012 * hs * min(1.0, p.x / 0.03)))
+        me.vertices[i].co = co
     me.update()
 
 
@@ -270,12 +293,23 @@ def union_head(body_obj, head_obj):
 
 # ── eyes ────────────────────────────────────────────────────────────────────
 
+def _dull(m):
+    """Eyes take only a soft sheen. Glossy eyeballs mirrored the stage's big soft key and fill lights
+    as discs that covered the whole eye opening, so the eyes looked like two lamps."""
+    bs = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    bs.inputs['Roughness'].default_value = 0.6
+    bs.inputs['Specular IOR Level'].default_value = 0.12
+    return m
+
+
 def _eye_mats(ctx):
     from . import mats
     if 'eyeball' not in ctx.M:
-        ctx.M['eyeball'] = mats.make('eye', 'eyeball', color='#7d756b', wear=0, dirt=0, rough=0.12)   # a real sclera sits well below white
+        # a real sclera sits well below white, and it is the cornea over the iris that is glassy: a glossy
+        # white ball mirrored the stage's big soft lights and read as two glowing lamps
+        ctx.M['eyeball'] = _dull(mats.make('eye', 'eyeball', color='#5c554d', wear=0, dirt=0))
     if 'iris' not in ctx.M:
-        ctx.M['iris'] = mats.make('eye', 'iris', color=ctx.b.get('iris', '#3d4a52'), wear=0, dirt=0, rough=0.1)
+        ctx.M['iris'] = _dull(mats.make('eye', 'iris', color=ctx.b.get('iris', '#3d4a52'), wear=0, dirt=0))
     return ctx.M['eyeball'], ctx.M['iris']
 
 
@@ -295,7 +329,14 @@ def g_eyes_human(ctx, p):
         # iris: a slightly domed disc on the front of the ball, looking a touch inward and down
         d = Vector((-s * 0.06, -1, -0.05)).normalized()
         ic = c + d * (EYE_R * hs * 0.86)
-        out.append((sphere(ic, EYE_R * hs * 0.5, iris, scale=(1, 0.35, 1), rot=_dir_rot(d), segs=10, rings=5, name='iris'), 'head'))
+        # limbal ring (a darker rim round the iris) and the pupil, so pale irises still read as eyes
+        if 'limbal' not in ctx.M:
+            from . import mats
+            ctx.M['limbal'] = _dull(mats.make('eye', 'limbal', color='#26323a', wear=0, dirt=0))
+            ctx.M['pupil'] = _dull(mats.make('eye', 'pupil', color='#050505', wear=0, dirt=0))
+        out.append((sphere(c + d * (EYE_R * hs * 0.84), EYE_R * hs * 0.64, ctx.M['limbal'], scale=(1, 0.3, 1), rot=_dir_rot(d), segs=12, rings=5, name='iris'), 'head'))
+        out.append((sphere(c + d * (EYE_R * hs * 1.08), EYE_R * hs * 0.2, ctx.M['pupil'], scale=(1, 0.3, 1), rot=_dir_rot(d), segs=8, rings=4, name='iris'), 'head'))
+        out.append((sphere(ic, EYE_R * hs * 0.52, iris, scale=(1, 0.35, 1), rot=_dir_rot(d), segs=10, rings=5, name='iris'), 'head'))
     return out
 
 

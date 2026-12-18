@@ -284,14 +284,14 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
         sa = g.n('ShaderNodeAttribute', _attribute_name='strand')
         sv = g.n('ShaderNodeSeparateXYZ', Vector=sa.outputs['Vector'])
         u, v, tone = sv.outputs['X'], sv.outputs['Y'], sv.outputs['Z']
-        fc = g.n('ShaderNodeCombineXYZ', X=_math(g, 'MULTIPLY', u, 38.0, clamp=False),
+        fc = g.n('ShaderNodeCombineXYZ', X=_math(g, 'MULTIPLY', u, 22.0, clamp=False),
                  Y=_math(g, 'MULTIPLY', v, 1.5, clamp=False), Z=_math(g, 'MULTIPLY', tone, 7.0, clamp=False))
         fn = _noise(g, 1.0, 2, 0.5, fc.outputs[0])
         fibre = _ramp_f(g, fn.outputs['Fac'], 0.35, 0.65)
         col = _mix(g, _tint(base, 0.72), _tint(base, 1.12), _add(g, _mul(g, tone, 0.6), _mul(g, fibre, 0.4)))
         col = _mix(g, col, _tint(base, 0.4), _math(g, 'MINIMUM', _mul(g, crease, 0.9), 1.0))
-        col = _mix(g, col, _tint(base, 0.6), _ramp(g, v, 0.0, 0.12, (1, 1, 1, 1), (0, 0, 0, 1)))  # roots
-        col = _mix(g, col, _tint(base, (1.08, 1.06, 1.0)), _mul(g, _ramp_f(g, v, 0.8, 1.0), 0.5))  # dry ends
+        col = _mix(g, col, _tint(base, (0.36, 0.36, 0.37)), _ramp(g, v, 0.0, 0.3, (1, 1, 1, 1), (0, 0, 0, 1)))  # dark grey roots
+        col = _mix(g, col, _tint(base, (1.15, 1.17, 1.2)), _mul(g, _ramp_f(g, v, 0.55, 1.0), 0.7))   # silver tips
         bump_h = _mul(g, fibre, 0.6)
         r = _add(g, 0.42, _mul(g, fibre, 0.12), _mul(g, crease, 0.2))
         extra = {'Sheen Weight': 0.25, 'Sheen Roughness': 0.3, 'Sheen Tint': (1.0, 1.0, 1.0, 1.0)}
