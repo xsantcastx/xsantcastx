@@ -146,8 +146,8 @@ Every item spec that can sit in a bag has an `inv` block: `{"w": 2, "h": 3, "sta
 columns x rows; optional `slot` to override the spec's, `angle` to override the camera category).
 Sizes agreed with the inventory thread (2026-12-18): head 2x2, eyes 2x1, face 2x1, torso 2x3, vest 3x3,
 shoulders 2x2, arms 2x2, hands 2x1, belt 2x1, legs 2x2, knees 2x1, feet 2x2, cape 2x3, back 3x3; guns by
-class (pistol 2x1, smg 3x2, shotgun and assault rifle 4x2, lmg and sniper 5x2); attachments in
-`forge/icons.py` ATTACH_INV.
+class or their spec's inv block (pistol 2x1, smg 3x2, shotgun and assault rifle 4x2, lmg, dmr and sniper 5x2); attachments in
+`forge/gun_inv.py` ATTACHMENT_INV (with each one's mount socket and the gun classes it fits; both go into items.json).
 
 ```bash
 $PY scripts/warfare-forge/forge/icons.py                        # all icons + items.json (~15 s an icon)

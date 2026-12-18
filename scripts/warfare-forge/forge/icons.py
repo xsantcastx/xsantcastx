@@ -21,7 +21,8 @@ importer (WebP textures import as they are).
 
 An inv block with "ingame": false (the staff, until melee lands) gets its icon but stays out of the
 manifest. Manifest: src/assets/warfare/items.json, keyed by item id (the ids the game's sim/items.ts uses):
-{id: {w, h, slot, stack, glb, glb_female, lods, icon, skins}}; paths relative to src/."""
+{id: {w, h, slot, stack, glb, glb_female, lods, icon, skins}}, plus class for guns and mount/fits for
+attachments (from forge/gun_inv.py); paths relative to src/."""
 import json
 import math
 import os
@@ -59,13 +60,13 @@ CATEGORY = {'head': 'head', 'eyes': 'head', 'face': 'head', 'torso': 'armour', '
             'hand': 'staff'}
 LIFT = 0.16        # dark items: lift the icon's exposure until its mean brightness reaches this (sRGB 0..1)
 
-# guns and attachments have no item spec slot; sizes agreed with the inventory thread
+# guns: size from the spec's "inv" block, else by class; attachments: forge/gun_inv.py (the guns thread's
+# pure-data table, agreed with the inventory thread), which also gives each its mount socket and fits
 GUN_INV = {'pistol': (2, 1, 'sidearm'), 'smg': (3, 2, 'gun'), 'shotgun': (4, 2, 'gun'),
-           'assault_rifle': (4, 2, 'gun'), 'lmg': (5, 2, 'gun'), 'sniper': (5, 2, 'gun')}
-ATTACH_INV = {'red_dot': (1, 1), 'holo': (1, 1), 'compensator': (1, 1), 'muzzle_brake': (1, 1),
-              'foregrip': (1, 1), 'angled_grip': (1, 1), 'torch': (1, 1), 'laser': (1, 1),
-              'scope_4x': (2, 1), 'suppressor': (2, 1), 'suppressor_pistol': (2, 1), 'bipod': (2, 1),
-              'scope_8x': (3, 1), 'ext_mag_rifle': (1, 2), 'ext_mag_pistol': (1, 2), 'drum_rifle': (2, 2)}
+           'assault_rifle': (4, 2, 'gun'), 'lmg': (5, 2, 'gun'), 'dmr': (5, 2, 'gun'), 'sniper': (5, 2, 'gun')}
+if FORGE not in sys.path:
+    sys.path.insert(0, FORGE)
+from forge.gun_inv import ATTACHMENT_INV  # noqa: E402  (pure data, no bpy)
 
 
 def _rel(p):
@@ -94,11 +95,12 @@ def catalogue():
         inv = s.get('inv') or {}
         w, h, slot = GUN_INV.get(s.get('class'), (4, 2, 'gun'))
         out[s['id']] = dict(w=inv.get('w', w), h=inv.get('h', h), slot=inv.get('slot', slot), stack=1, cat='gun',
-                            glb=os.path.join(MODELS, 'guns', s['id'] + '.glb'), skins=[], folder='guns')
-    for name, (w, h) in ATTACH_INV.items():
+                            glb=os.path.join(MODELS, 'guns', s['id'] + '.glb'), skins=[], folder='guns',
+                            extra={'class': s.get('class')})
+    for name, a in ATTACHMENT_INV.items():
         p = os.path.join(MODELS, 'guns', 'attachments', name + '.glb')
-        if os.path.exists(p):
-            out[name] = dict(w=w, h=h, slot='attachment', stack=1, cat='gun', glb=p, skins=[], folder='guns/attachments')
+        out[name] = dict(w=a['w'], h=a['h'], slot=a['slot'], stack=a['stack'], cat='gun', glb=p, skins=[],
+                         folder='guns/attachments', extra={'mount': a['mount'], 'fits': list(a['fits'])})
     return out
 
 
@@ -116,7 +118,7 @@ def write_manifest(cat=None):
         e = {'w': c['w'], 'h': c['h'], 'slot': c['slot'], 'stack': c['stack'],
              'glb': _rel(c['glb']) if os.path.exists(c['glb']) else None,
              'glb_female': _rel(fem) if os.path.exists(fem) else None,
-             'lods': lods, 'icon': _rel(icon) if os.path.exists(icon) else None}
+             'lods': lods, 'icon': _rel(icon) if os.path.exists(icon) else None, **c.get('extra', {})}
         skins = {}
         for v in c['skins']:
             g = base + '_' + v + '.glb'
