@@ -59,6 +59,8 @@ export interface MeView {
   active: 0 | 1;
   nextShotAt: number; reloadUntil: number; combatUntil: number; shieldUntil: number;
   inSafe: boolean; kills: number; zombieKills: number; killedBy: string | null;
+  /** Bitten: when the infection turns you (0 = not infected). */
+  infectedUntil: number;
 }
 
 /** Your soldier's fields that changed since the last snapshot (see SnapshotMsg.me). */
@@ -66,7 +68,7 @@ export type MeDelta = Partial<MeView>;
 
 const ME_KEYS = [
   'x', 'y', 'aim', 'hp', 'alive', 'respawnAt', 'guns', 'active', 'nextShotAt', 'reloadUntil', 'combatUntil',
-  'shieldUntil', 'inSafe', 'kills', 'zombieKills', 'killedBy',
+  'shieldUntil', 'inSafe', 'kills', 'zombieKills', 'killedBy', 'infectedUntil',
 ] as const satisfies readonly (keyof MeView)[];
 
 /** Server side: the fields of `next` that differ from `prev` (all of them when there is no `prev`). */

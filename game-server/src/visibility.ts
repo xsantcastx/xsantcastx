@@ -22,6 +22,7 @@ export function meView(s: Soldier): MeView {
     guns: [[s.guns[0].id, s.guns[0].ammo], [s.guns[1].id, s.guns[1].ammo]],
     active: s.active, nextShotAt: r2(s.nextShotAt), reloadUntil: r2(s.reloadUntil), combatUntil: r2(s.combatUntil),
     shieldUntil: r2(s.shieldUntil), inSafe: s.inSafe, kills: s.kills, zombieKills: s.zombieKills, killedBy: s.killedBy,
+    infectedUntil: s.infection ? r2(s.infection.until) : 0,
   };
 }
 

@@ -2,7 +2,7 @@ import { drainLedger, statsOf } from './ledger';
 import { circleFree } from './map';
 import { HAVEN_RADIUS, heatAt, MAP_PX, TILE, WEAPONS } from './rules';
 import { addSoldier, createWorld, inHaven, step, type Soldier, type SoldierInput, type World, type Zombie } from './world';
-import { BLOAT_BLAST, CAMP_S, clockAt, DAY_CYCLE_S, NIGHT_S, pickKind, RISEN, ZOMBIE_TYPES, zombieSpeed, type ZombieKind } from './zombies';
+import { BLOAT_BLAST, CAMP_S, clockAt, DAY_CYCLE_S, INFECTION, NIGHT_S, pickKind, RISEN, ZOMBIE_TYPES, zombieSpeed, type ZombieKind } from './zombies';
 
 const input = (over: Partial<SoldierInput> = {}): SoldierInput => ({ mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null, ...over });
 
@@ -120,6 +120,58 @@ describe('Warfare zombies', () => {
     expect(me.risen).toBeNull();
     expect(inHaven(me.x, me.y)).toBeTrue();
     expect(drainLedger(w.ledger).some(r => r.kind === 'riseEnd' && r.actor === 'me')).toBeTrue();
+  });
+
+  it('a bite you live through infects you; Doc Ivy in Haven cures it, logged both ways', () => {
+    const w = quiet();
+    const p = clearSpot(w);
+    const me = outside(w, 'me', p.x, p.y);
+    const z = zombie(5, p.x + 20, p.y);
+    w.zombies.push(z);
+    for (let i = 0; i < 120 && !me.infection; i++) step(w, 1 / 60);
+    expect(me.alive).toBeTrue();
+    expect(me.infection).toBeTruthy();
+    expect(me.infection!.until).toBeCloseTo(me.infection!.since + INFECTION.seconds, 5);
+    expect(me.infection!.by).toBe('z:5');
+    const until = me.infection!.until;
+    // More bites don't restart the clock.
+    for (let i = 0; i < 60; i++) step(w, 1 / 60);
+    expect(me.infection!.until).toBe(until);
+    w.zombies.length = 0;
+    // Reaching Haven: Doc Ivy cures it.
+    me.x = MAP_PX / 2; me.y = MAP_PX / 2 + TILE * 2;
+    step(w, 1 / 60);
+    expect(me.infection).toBeNull();
+    const rows = drainLedger(w.ledger);
+    expect(rows.filter(r => r.kind === 'bitten' && r.actor === 'me').length).toBe(1);
+    expect(rows.find(r => r.kind === 'cured')!.target).toBe('z:5');
+    const st = statsOf(w.ledger, 'me');
+    expect(st.bitten).toBe(1);
+    expect(st.cured).toBe(1);
+    expect(st.turned).toBe(0);
+  });
+
+  it('an infection that runs out kills you where you stand and you rise as the dead', () => {
+    const w = quiet();
+    const p = clearSpot(w);
+    const me = outside(w, 'me', p.x, p.y);
+    w.zombies.push(zombie(6, p.x + 20, p.y, 'runner', 35));
+    for (let i = 0; i < 120 && !me.infection; i++) step(w, 1 / 60);
+    expect(me.infection).toBeTruthy();
+    w.zombies.length = 0;
+    me.hp = 100;
+    // An Outpost is safe, but Doc Ivy is only in Haven: stay out here until the clock runs out.
+    for (let t = 0; t < INFECTION.seconds + 1 && !me.risen; t += 0.25) step(w, 0.25);
+    expect(me.risen).toBeTruthy();
+    expect(me.infection).toBeNull();
+    const rows = drainLedger(w.ledger);
+    expect(rows.some(r => r.kind === 'turned' && r.actor === 'me' && r.target === 'z:6')).toBeTrue();
+    expect(rows.find(r => r.kind === 'death' && r.actor === 'me')!.zombieType).toBe('runner');
+    expect(rows.some(r => r.kind === 'infected' && r.actor === 'me')).toBeTrue();
+    expect(statsOf(w.ledger, 'me').turned).toBe(1);
+    // A fresh life starts clean.
+    for (let t = 0; t < RISEN.seconds + 1; t += 0.25) step(w, 0.25);
+    expect(me.infection).toBeNull();
   });
 
   it('a risen soldier bites with no guns; its kills count, and its victim rises too', () => {
