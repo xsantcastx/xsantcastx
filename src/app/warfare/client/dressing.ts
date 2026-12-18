@@ -15,7 +15,7 @@ import {
 import { rng, Tile, tileAt, type WarMap } from '../sim/map';
 import { HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, TILE } from '../sim/rules';
 import { bakeParts, type Part } from './figures';
-import { ashTexture, bloodTexture, flakeTexture, fogTexture, glowTexture, puddleTexture, scorchTexture } from './textures';
+import { ashTexture, bloodTexture, flakeTexture, fogTexture, puddleTexture, scorchTexture } from './textures';
 
 const BLOCK = 12, ROAD = 3;
 type V3 = [number, number, number];
@@ -285,8 +285,9 @@ export function buildDressing(scene: Scene, map: WarMap, seed = 7): Dressing {
   });
   // The fire pit's flames: three tongues and an ember pool, on the same flicker.
   for (let i = 0; i < 3; i++) lit.push({ x: pit.x + (i - 1) * 0.18, z: pit.z - (i - 1) * 0.12, y: 0.45 + (i % 2) * 0.15, size: 1.3 - (i % 2) * 0.4, pool: i === 1 ? 5 : 0, phase: i * 9.1, dying: false });
-  const glowMat = new MeshBasicMaterial({ map: glowTexture(), color: 0xffe0a8, blending: AdditiveBlending, depthWrite: false, transparent: true });
-  const poolMat = new MeshBasicMaterial({ map: glowTexture(), color: 0x6a4a22, blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.45 });
+  const flake = flakeTexture();
+  const glowMat = new MeshBasicMaterial({ map: flake, color: 0xffd49a, blending: AdditiveBlending, depthWrite: false, transparent: true });
+  const poolMat = new MeshBasicMaterial({ map: flake, color: 0x6e5532, blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.32 });
   const glows = new InstancedMesh(new PlaneGeometry(1, 1), glowMat, Math.max(1, lit.length));
   const pools = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), poolMat, Math.max(1, lit.length));
   glows.count = pools.count = lit.length;
@@ -303,8 +304,8 @@ export function buildDressing(scene: Scene, map: WarMap, seed = 7): Dressing {
   for (let i = 0; i < EMB; i++) embPos.set([r() * BOXW, r() * BOXH, r() * BOXW], i * 3);
   const ashGeo = new BufferGeometry(); ashGeo.setAttribute('position', new BufferAttribute(ashPos, 3).setUsage(DynamicDrawUsage));
   const embGeo = new BufferGeometry(); embGeo.setAttribute('position', new BufferAttribute(embPos, 3).setUsage(DynamicDrawUsage));
-  const ashPts = new Points(ashGeo, new PointsMaterial({ map: flakeTexture(), color: 0x8d8a86, size: 3.2, sizeAttenuation: false, transparent: true, opacity: 0.55, depthWrite: false }));
-  const embPts = new Points(embGeo, new PointsMaterial({ map: flakeTexture(), color: 0xff8a3a, size: 3, sizeAttenuation: false, transparent: true, opacity: 0.9, depthWrite: false, blending: AdditiveBlending }));
+  const ashPts = new Points(ashGeo, new PointsMaterial({ map: flake, color: 0x8d8a86, size: 3.2, sizeAttenuation: false, transparent: true, opacity: 0.55, depthWrite: false }));
+  const embPts = new Points(embGeo, new PointsMaterial({ map: flake, color: 0xff8a3a, size: 3, sizeAttenuation: false, transparent: true, opacity: 0.9, depthWrite: false, blending: AdditiveBlending }));
   ashPts.frustumCulled = embPts.frustumCulled = false;
   scene.add(ashPts, embPts);
   const ashVel = new Float32Array(ASH).map(() => 0.25 + r() * 0.35);

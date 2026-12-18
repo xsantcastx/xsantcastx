@@ -355,7 +355,7 @@ export class WarScene {
     const me = world.soldiers.get(this.meId);
     if (me) {
       // The lantern hangs on the camera side of you, so your own figure is lit where we see it.
-      this.lantern.position.set(me.x / TILE + 0.9, 2.6, me.y / TILE + 0.9);
+      this.lantern.position.set(me.x / TILE + 1.3, 2.3, me.y / TILE + 1.3);
       this.torch.visible = me.alive;
       this.torch.position.set(me.x / TILE + Math.cos(me.aim) * 0.3, 1.1, me.y / TILE + Math.sin(me.aim) * 0.3);
       this.torch.target.position.set(me.x / TILE + Math.cos(me.aim) * 6, 0, me.y / TILE + Math.sin(me.aim) * 6);

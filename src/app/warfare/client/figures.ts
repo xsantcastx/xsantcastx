@@ -89,7 +89,7 @@ function rimmed(m: MeshStandardMaterial): MeshStandardMaterial {
   m.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       float rimK = pow(1.0 - saturate(dot(normal, (isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(vViewPosition)))), 2.5);
-      outgoingLight += vec3(0.16, 0.17, 0.22) * rimK * (0.35 + 0.65 * diffuseColor.rgb * 3.0);
+      outgoingLight += vec3(0.11, 0.12, 0.16) * rimK * (0.35 + 0.65 * diffuseColor.rgb * 3.0);
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'wf-rim';
@@ -257,10 +257,10 @@ export function animateSoldier(fig: Group, phase: number, moving: boolean, speed
 /** How each kind of Walker is built. Unknown types fall back to the plain Walker. */
 interface ZombieKind { scale: number; width: number; hunch: number; skin: number; rag: number; belly: number; speed: number }
 const ZOMBIE_KINDS: Record<string, ZombieKind> = {
-  walker: { scale: 1, width: 1, hunch: 0.8, skin: 0x75825e, rag: 0x524840, belly: 0, speed: 4 },
-  runner: { scale: 0.95, width: 0.85, hunch: 1.05, skin: 0x84745e, rag: 0x4c4440, belly: 0, speed: 8 },
-  brute: { scale: 1.35, width: 1.4, hunch: 0.6, skin: 0x7a8866, rag: 0x463f30, belly: 0, speed: 3 },
-  bloater: { scale: 1.1, width: 1.2, hunch: 0.45, skin: 0x8a8c58, rag: 0x5a4e3c, belly: 0.26, speed: 2.5 },
+  walker: { scale: 1, width: 1, hunch: 0.8, skin: 0x66724f, rag: 0x524840, belly: 0, speed: 4 },
+  runner: { scale: 0.95, width: 0.85, hunch: 1.05, skin: 0x74664f, rag: 0x4c4440, belly: 0, speed: 8 },
+  brute: { scale: 1.35, width: 1.4, hunch: 0.6, skin: 0x6a7656, rag: 0x463f30, belly: 0, speed: 3 },
+  bloater: { scale: 1.1, width: 1.2, hunch: 0.45, skin: 0x7a7c4c, rag: 0x5a4e3c, belly: 0.26, speed: 2.5 },
   screamer: { scale: 0.92, width: 0.8, hunch: 0.35, skin: 0x948d80, rag: 0x40364a, belly: 0, speed: 5 },
 };
 function kindOf(type: string): ZombieKind {
