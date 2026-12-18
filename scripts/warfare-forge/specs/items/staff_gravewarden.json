@@ -1,0 +1,9 @@
+{"id": "staff_gravewarden", "kind": "item", "slot": "hand", "texture": 1024, "tris": 3000,
+ "note": "Gravewarden staff: black wood, iron bands, a bone cage round a skull with a green ember.",
+ "materials": {
+   "wood": {"kind": "wood", "color": "#22170f", "wear": 0.3, "dirt": 0.5},
+   "iron": {"kind": "iron", "color": "#2c2a29", "wear": 0.7, "dirt": 0.4},
+   "bone": {"kind": "bone", "color": "#c2b292", "wear": 0.2, "dirt": 0.6},
+   "glow": {"kind": "eyes_glow", "color": "#7cf0a8", "emit": 12}
+ },
+ "gear": [{"type": "staff", "bone": "root"}]}

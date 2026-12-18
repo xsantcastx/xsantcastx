@@ -353,3 +353,6 @@ def g_rags(ctx, p):
 
 
 GEAR = {k[2:]: v for k, v in dict(globals()).items() if k.startswith('g_') and callable(v)}
+
+from .armour import PIECES as _ARMOUR  # noqa: E402  (plate, bone-craft: forge/armour.py)
+GEAR.update(_ARMOUR)

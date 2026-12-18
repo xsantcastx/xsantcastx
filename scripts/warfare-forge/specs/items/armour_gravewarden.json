@@ -1,0 +1,32 @@
+{"id": "armour_gravewarden", "kind": "item", "slot": "armour", "texture": 2048, "tris": 14000,
+ "note": "Gravewarden: a necromancer's war-gear. Blackened iron lames, bone trim, a skull on the left pauldron and the belt, vertebrae down the back, a deep cowl. Original design.",
+ "materials": {
+   "iron":    {"kind": "iron", "color": "#5c5f66", "wear": 0.7, "dirt": 0.15},
+   "rivet":   {"kind": "iron", "color": "#4a4440", "wear": 0.9, "dirt": 0.3},
+   "bone":    {"kind": "bone", "color": "#c2b292", "wear": 0.2, "dirt": 0.6},
+   "leather": {"kind": "leather", "color": "#2a1e17", "wear": 0.5, "dirt": 0.6},
+   "cloth":   {"kind": "fabric", "color": "#1c1a1d", "wear": 0.3, "dirt": 0.8},
+   "mail":    {"kind": "mail", "color": "#7a7d84", "wear": 0.4, "dirt": 0.6},
+   "cloak":   {"kind": "cloth_torn", "color": "#1c0507", "wear": 0.3, "dirt": 0.9, "blood": 0.15}
+ },
+ "garment": [
+   {"regions": ["torso", "upper_arm", "forearm"], "mat": "mail", "thickness": 0.012},
+   {"regions": ["hand"], "mat": "leather", "thickness": 0.008},
+   {"regions": ["hips", "thigh", "shin"], "mat": "mail", "thickness": 0.01},
+   {"regions": ["foot"], "mat": "leather", "thickness": 0.006}
+ ],
+ "gear": [
+   {"type": "cuirass", "plates": 3},
+   {"type": "fauld", "rows": 2},
+      {"type": "pauldron", "sides": ["L", "R"], "size": 1.75, "size_L": 1.15, "lames": 3, "skull": "L", "fringe": 7},
+   {"type": "bracer"},
+   {"type": "greave"},
+   {"type": "sabaton"},
+   {"type": "tasset", "lames": 3},
+   {"type": "hood"},
+   {"type": "skull_mask"},
+   {"type": "skull_boss", "at": "belt"},
+   {"type": "spine_ridge", "count": 11},
+   {"type": "robe", "length": 0.92, "gap": 55}
+ ],
+ "variants": {}}

@@ -1,0 +1,5 @@
+{"id": "gravewarden", "kind": "loadout", "base": "base",
+ "note": "Necromancer set (owner's D2 comparison, 2026-12-18).",
+ "body": {"height": 1.86, "leg_bulk": 0.86, "arm_bulk": 0.9, "bulk": 0.95, "shoulders": 1.0},
+ "base_materials": {"skin": {"color": "#b8ab9c", "dirt": 0.8}, "hair": {"color": "#d8d2c8"}},
+ "items": ["armour_gravewarden", "staff_gravewarden"]}

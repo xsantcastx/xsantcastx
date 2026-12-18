@@ -114,7 +114,7 @@ class Base:
         me.materials.clear(); me.materials.append(mat)
         return o
 
-    def item(self, spec, variant=None):
+    def item(self, spec, variant=None, do_bake=True):
         """Build one item mesh (joined, weighted, parented, baked) in this scene."""
         mdefs = copy.deepcopy(spec.get('materials', {}))
         if variant:
@@ -131,9 +131,10 @@ class Base:
                 util.set_group(obj, bone); parts.append(obj)
         mesh = util.join(parts, iid)
         budget = spec.get('tris')
-        if budget and util.tri_count(mesh) > budget:
+        if do_bake and budget and util.tri_count(mesh) > budget:
             mesh = util.decimate_to(mesh, budget)
-        bake.bake(mesh, size=spec.get('texture', 512), name=iid)
+        if do_bake:
+            bake.bake(mesh, size=spec.get('texture', 512), name=iid)
         self._parent(mesh)
         mesh['slot'] = spec.get('slot', 'misc')
         return mesh
@@ -167,13 +168,15 @@ def build_item(spec, base_spec, out_dir):
     return paths
 
 
-def assemble(base_spec, item_specs, variants=None):
-    """Base + items on one rig in the current scene (renders, loadout previews). Returns (rig, meshes)."""
+def assemble(base_spec, item_specs, variants=None, do_bake=True):
+    """Base + items on one rig in the current scene (renders, loadout previews). Returns (rig, meshes).
+    do_bake=False keeps the live procedural materials and full detail (hero renders)."""
     util.reset()
     B = Base(base_spec)
     body = B.dress()
-    bake.bake(body, size=base_spec.get('texture', 1024), name='player')
+    if do_bake:
+        bake.bake(body, size=base_spec.get('texture', 1024), name='player')
     meshes = [body]
     for s in item_specs:
-        meshes.append(B.item(s, (variants or {}).get(s['id'])))
+        meshes.append(B.item(s, (variants or {}).get(s['id']), do_bake=do_bake))
     return B, meshes

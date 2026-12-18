@@ -81,6 +81,10 @@ def _ramp(g, fac, lo, hi, c0=(0, 0, 0, 1), c1=(1, 1, 1, 1)):
     return r.outputs['Color']
 
 
+def _ramp_f(g, fac, lo, hi):
+    return g.n('ShaderNodeSeparateColor', Color=_ramp(g, fac, lo, hi)).outputs[0]
+
+
 def _noise(g, scale, detail=6, rough=0.6, coord=None, dim='3D', w=0.0):
     n = g.n('ShaderNodeTexNoise', Scale=scale, Detail=detail, Roughness=rough)
     if coord is not None:
@@ -157,8 +161,53 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         col = _mix(g, base, tuple(v * 0.55 for v in base[:3]) + (1,), w.outputs['Fac'])
         bump_h = _math(g, 'MULTIPLY', w.outputs['Fac'], 0.2)
     elif k == 'bone':
-        col = _mix(g, base, rgb('#6b5a40'), _noise(g, 10, 5, 0.6, obj).outputs['Fac'])
-        bump_h = _math(g, 'MULTIPLY', _noise(g, 40, 4, 0.6, obj).outputs['Fac'], 0.2)
+        # aged bone: ivory to tobacco stain, porous grain, hairline cracks (voronoi edges)
+        stain = _noise(g, 9 * scale, 5, 0.6, obj)
+        col = _mix(g, base, rgb('#5e4a30'), _ramp(g, stain.outputs['Fac'], 0.42, 0.72))
+        cr = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=22 * scale)
+        g.set(cr, 'Vector', obj)
+        crack = _ramp(g, cr.outputs['Distance'], 0.0, 0.03, (1, 1, 1, 1), (0, 0, 0, 1))
+        crack_f = g.n('ShaderNodeSeparateColor', Color=crack).outputs[0]
+        col = _mix(g, col, rgb('#2a1e12'), _math(g, 'MULTIPLY', crack_f, 0.8))
+        pores = _noise(g, 140 * scale, 3, 0.6, obj).outputs['Fac']
+        bump_h = _math(g, 'SUBTRACT', _math(g, 'MULTIPLY', pores, 0.18), _math(g, 'MULTIPLY', crack_f, 0.25), clamp=False)
+        rough = min(rough, 0.62)
+    elif k == 'mail':
+        # scale mail: overlapping rounded scales (voronoi cells, stretched downward) on dark steel
+        st = g.n('ShaderNodeVectorMath', _operation='MULTIPLY', Vector=obj)
+        st.inputs[1].default_value = (1.0, 1.0, 0.7)
+        sc = g.n('ShaderNodeTexVoronoi', _feature='F1', Scale=95 * scale)
+        g.set(sc, 'Vector', st.outputs[0])
+        edge = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=95 * scale)
+        g.set(edge, 'Vector', st.outputs[0])
+        rim = _ramp(g, edge.outputs['Distance'], 0.0, 0.08, (0, 0, 0, 1), (1, 1, 1, 1))
+        rim_f = g.n('ShaderNodeSeparateColor', Color=rim).outputs[0]
+        col = _mix(g, tuple(v * 0.35 for v in base[:3]) + (1,), base, rim_f)
+        bump_h = _math(g, 'MULTIPLY', _math(g, 'SUBTRACT', 1.0, sc.outputs['Distance']), rim_f)
+        metal = 0.85
+        rough = 0.38
+    elif k == 'iron':
+        # blackened forged iron: hammer dents, rust blooms in the creases, polished where it rubs
+        ham = g.n('ShaderNodeTexVoronoi', _feature='F1', Scale=55 * scale)
+        g.set(ham, 'Vector', obj)
+        mott = _noise(g, 12 * scale, 6, 0.65, obj)
+        col = _mix(g, base, tuple(v * 0.55 for v in base[:3]) + (1,), _ramp(g, mott.outputs['Fac'], 0.3, 0.75))
+        ao_r = g.n('ShaderNodeAmbientOcclusion', Distance=0.04)
+        rust_n = _noise(g, 18 * scale, 8, 0.7, obj).outputs['Fac']
+        rust = _math(g, 'MULTIPLY', _math(g, 'SUBTRACT', 1.0, ao_r.outputs['AO']), _math(g, 'MULTIPLY', rust_n, 3.0))
+        col = _mix(g, col, rgb('#4a2614'), _math(g, 'MULTIPLY', _ramp_f(g, rust, 0.6, 1.4), 0.5 + dirt))
+        bump_h = _math(g, 'ADD', _math(g, 'MULTIPLY', ham.outputs['Distance'], 0.25), _math(g, 'MULTIPLY', _noise(g, 200 * scale, 2, 0.5, obj).outputs['Fac'], 0.05))
+        metal = 0.9 if not metal else metal
+        rough = _ramp(g, mott.outputs['Fac'], 0.3, 0.8, (0.2, 0.2, 0.2, 1), (0.5, 0.5, 0.5, 1))
+        rough = g.n('ShaderNodeSeparateColor', Color=rough).outputs[0]
+        # etched filigree: thin flowing grooves (distorted bands), dark in the cut, carved into the bump
+        wv = g.n('ShaderNodeTexWave', Scale=9 * scale, Distortion=9.0, Detail=3.0, _wave_type='BANDS', _bands_direction='Z')
+        g.set(wv, 'Vector', obj)
+        line = _ramp(g, wv.outputs['Fac'], 0.47, 0.5, (0, 0, 0, 1), (1, 1, 1, 1))
+        line2 = _ramp(g, wv.outputs['Fac'], 0.5, 0.53, (1, 1, 1, 1), (0, 0, 0, 1))
+        groove = _math(g, 'MULTIPLY', g.n('ShaderNodeSeparateColor', Color=line).outputs[0], g.n('ShaderNodeSeparateColor', Color=line2).outputs[0])
+        col = _mix(g, col, rgb('#0c0b0a'), _math(g, 'MULTIPLY', groove, 0.9))
+        bump_h = _math(g, 'SUBTRACT', bump_h, _math(g, 'MULTIPLY', groove, 0.6), clamp=False)
     elif k == 'eyes_glow':
         col = base
         emit = emit or 6.0
@@ -171,7 +220,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         chip = _noise(g, 40, 4, 0.7, obj)
         edge = _ramp(g, geo.outputs['Pointiness'], 0.52 - 0.02 * wear, 0.6 - 0.03 * wear)
         mask = _math(g, 'MULTIPLY', g.n('ShaderNodeSeparateColor', Color=edge).outputs[0], _math(g, 'GREATER_THAN', chip.outputs['Fac'], 0.55 - 0.2 * wear))
-        bare = rgb('steel') if k in ('metal_painted', 'gunmetal') else tuple(min(1, v * 1.8 + 0.03) for v in base[:3]) + (1,)
+        bare = rgb('#8d9298') if k == 'iron' else rgb('steel') if k in ('metal_painted', 'gunmetal') else tuple(min(1, v * 1.8 + 0.03) for v in base[:3]) + (1,)
         col = _mix(g, col, bare, _math(g, 'MULTIPLY', mask, min(1, wear * 1.4)))
     # Dirt: creases (ambient occlusion) and soot/mud, heavier low down.
     if dirt > 0:
@@ -193,7 +242,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         g.set(bsdf, 'Emission Color', col)
         g.set(bsdf, 'Emission Strength', emit)
     if bump_h is not None:
-        bump = g.n('ShaderNodeBump', Strength=0.22, Distance=0.003)
+        bump = g.n('ShaderNodeBump', Strength=0.6 if k == 'mail' else 0.22, Distance=0.003)
         g.set(bump, 'Height', bump_h)
         g.set(bsdf, 'Normal', bump.outputs['Normal'])
     out = g.n('ShaderNodeOutputMaterial')
