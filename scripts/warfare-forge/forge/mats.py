@@ -295,7 +295,7 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
         fz = g.n('ShaderNodeSeparateColor', Color=fa.outputs['Color'])
         red, lip, brow, shade = fz.outputs[0], fz.outputs[1], fz.outputs[2], fa.outputs['Alpha']
         col = _mix(g, col, _tint(base, (1.0, 0.58, 0.56)), _mul(g, red, 0.7))
-        col = _mix(g, col, _tint(base, (0.5, 0.55, 0.68)), _mul(g, shade, 0.65))
+        col = _mix(g, col, _tint(base, (0.3, 0.31, 0.4)), _mul(g, shade, 0.85))          # sunk, bruised sockets
         stub = _ramp_f(g, _noise(g, 900 * scale, 1, 0.5, obj).outputs['Fac'], 0.5, 0.62)       # stubble dots in the shadow
         col = _mix(g, col, _tint(base, 0.45), _mul(g, _mul(g, shade, stub), 0.35))
         col = _mix(g, col, _tint(base, (0.56, 0.34, 0.38)), lip)
@@ -318,9 +318,15 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
                       _mul(g, _mul(g, brow, hairs), 0.25))
         if mh_bump is not None:
             bump_h = _add(g, bump_h, _mul(g, mh_bump, 0.8))
+        # scars (face.py `scar` attribute): pale, glossy, raised tissue with a dark, puckered edge
+        scar = g.n('ShaderNodeAttribute', _attribute_name='scar').outputs['Fac']
+        rim = _mul(g, _mul(g, scar, _math(g, 'SUBTRACT', 1.0, scar)), 4.0)
+        col = _mix(g, col, _tint(base, (1.45, 1.12, 1.1)), _ramp_f(g, scar, 0.25, 0.7))
+        col = _mix(g, col, _tint(base, (0.4, 0.24, 0.24)), _mul(g, rim, 0.85))
+        bump_h = _add(g, bump_h, _mul(g, _ramp_f(g, scar, 0.2, 0.9), 0.9), _mul(g, rim, -0.3))
         # oily on the nose and forehead, satin lips, dry and matte elsewhere; pores break up the sheen
         r = _add(g, 0.56, _mul(g, m1, 0.12), _mul(g, grime, 0.25), _mul(g, red, -0.14), _mul(g, lip, -0.16),
-                 _mul(g, pit, 0.06), _mul(g, brow, 0.2))
+                 _mul(g, pit, 0.06), _mul(g, brow, 0.2), _mul(g, scar, -0.25))
         extra = {'Subsurface Weight': 0.3, 'Subsurface Radius': (1.0, 0.38, 0.22), 'Subsurface Scale': 0.008}
         strength = 0.22
     elif k == 'hair':

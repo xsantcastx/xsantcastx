@@ -15,7 +15,7 @@
   "leg_len": 1.1,
   "waist": 0.82,
   "face_gaunt": 1.0,
-  "eyes_deep": 0.7,
+  "eyes_deep": 1.0,
   "brow": 1.0,
   "age": 0.8,
   "nose": 1.08,
@@ -32,7 +32,8 @@
    "age": 0.85,
    "muscle": 0.35,
    "weight": 0.15
-  }
+  },
+  "scars": 3
  },
  "base_materials": {
   "skin": {
