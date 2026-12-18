@@ -249,25 +249,33 @@ class _Walker:
         seg = length / n
         ph = rr.uniform(0, 6.28)
         hc = self.ctx.head_c
-        for k in range(1, n + 1):
-            t = k / n
+        sub = max(1, int(math.ceil(seg / 0.005)))          # fine steps (5 mm): coarse ones jam in the nape crease
+        for kk in range(1, n * sub + 1):
+            t = kk / (n * sub)
             g = gravity(t, _canon(self.ctx, p))
             loc, nrm = self.nearest(p, hug=g < 0.5)
             want = flow(_canon(self.ctx, p), nrm)
             tang = (want - nrm * want.dot(nrm))
             tang = tang.normalized() if tang.length > 1e-6 else Vector((0, 0, -1))
-            d = tang.lerp(Vector((0, 0, -1)), g)
+            fall = Vector((0, 0, -1))
+            if g > 0:                                    # hanging hair spreads out over the collar and shoulders
+                o = Vector((p.x - hc.x, p.y - hc.y, 0))
+                if o.length > 1e-4:
+                    fall = (fall + o.normalized() * 0.35).normalized()
+            d = tang.lerp(fall, g)
             if wave:
                 side = d.cross(nrm).normalized()
                 d = d + side * wave * math.sin(ph + t * 9)
             d.normalize()
-            q = p + d * seg
+            q = p + d * (seg / sub)
             loc, nrm = self.nearest(q, hug=g < 0.5)
             h = (q - loc).dot(nrm)
             want_h = lift(t)
             if g < 0.5 or h < want_h:                    # hug the head at the hair's own height / collide
                 q = loc + nrm * (want_h if g < 0.5 else max(h, want_h))
-            pts.append(q); p = q
+            if kk % sub == 0:
+                pts.append(q)
+            p = q
         return pts
 
 
@@ -330,15 +338,22 @@ def material(colour, grey=0.0, name='groom', wet=0.0, root_dark=0.25):
         # white and silver: even a little melanin reads straw-blond, so pale hair is coloured
         # directly (a cool grey with dark roots) instead of by the melanin model
         h.parametrization = 'COLOR'
-        grey_c = (0.78, 0.8, 0.82, 1.0)
+        grey_c = (0.56, 0.58, 0.6, 1.0)
         dark = (0.06, 0.055, 0.05, 1.0)
         cr = nt.nodes.new('ShaderNodeMix'); cr.data_type = 'RGBA'
         rt = nt.nodes.new('ShaderNodeMapRange')
         nt.links.new(info.outputs['Intercept'], rt.inputs['Value'])
-        rt.inputs['From Max'].default_value = 0.09                         # dark only right at the root
+        rt.inputs['From Max'].default_value = 0.24                         # dark roots fading to silver
         rt.inputs['To Min'].default_value = 0.0; rt.inputs['To Max'].default_value = 1.0
         nt.links.new(rt.outputs['Result'], cr.inputs[0])
-        cr.inputs[6].default_value = dark; cr.inputs[7].default_value = grey_c   # A (root) .. B (length)
+        cr.inputs[6].default_value = dark   # A (root) .. B (length: a per-strand grey, silver .. iron)
+        sv = nt.nodes.new('ShaderNodeMix'); sv.data_type = 'RGBA'
+        nt.links.new(info.outputs['Random'], sv.inputs[0])
+        sv.inputs[6].default_value = (0.16, 0.165, 0.17, 1.0); sv.inputs[7].default_value = grey_c
+        pw = nt.nodes.new('ShaderNodeMath'); pw.operation = 'POWER'           # mostly silver, some iron-grey strands
+        nt.links.new(info.outputs['Random'], pw.inputs[0]); pw.inputs[1].default_value = 0.6
+        nt.links.new(pw.outputs[0], sv.inputs[0])
+        nt.links.new(sv.outputs[2], cr.inputs[7])
         nt.links.new(cr.outputs[2], h.inputs['Color'])
     out = nt.nodes.new('ShaderNodeOutputMaterial')
     nt.links.new(h.outputs[0], out.inputs['Surface'])
@@ -351,6 +366,10 @@ def material(colour, grey=0.0, name='groom', wet=0.0, root_dark=0.25):
 
 def _back(p, n):            # combed straight back, falling down the back of the head
     return Vector((0.15 * p.x, 1.0, -0.35))
+
+
+def _back_spread(p, n):     # combed back but each lock stays on its own side, so long hair hangs as a sheet, not a tail
+    return Vector((0.9 * p.x / 0.1, 1.0, -0.45))
 
 
 def _down_back(p, n):       # clipper direction: down and back, the way short hair lies
@@ -385,8 +404,9 @@ STYLES = {
                           density=1.6e6, clump=0.55, frizz=0.0035, radius=0.00006, wave=0.25, lift_tip=0.011)],
     'crop': [dict(zone='scalp', guides=300, length=0.022, flow=_forward, lift=0.003, gravity=0.0,
                   density=2.4e6, clump=0.45, frizz=0.003, radius=0.00006, wave=0.3, lift_tip=0.007)],
-    'slick': [dict(zone='scalp', guides=280, length=0.2, flow=_back, lift=0.0025, gravity='nape',
-                   density=2.2e6, clump=0.8, frizz=0.0008, radius=0.00006, wet=0.8, wave=0.08, noise=0.008)],
+    'slick': [dict(zone='scalp', guides=300, length=0.2, flow=_back_spread, lift=0.003, gravity='nape', volume=0.012,
+                   density=0.75e6, clump=0.95, clump_size=0.022, frizz=0.0008, radius=0.00013, wet=0.8, wave=0.1,
+                   noise=0.008)],
     'long_greasy': [dict(zone='scalp', guides=320, length=0.34, flow=_part, lift=0.003, gravity='ears',
                          density=2.4e6, recede=0.0, clump=0.82, frizz=0.004, radius=0.000065, wet=0.6, wave=0.12)],
 }
@@ -401,8 +421,9 @@ ZONES = {'scalp': zone_scalp, 'top': zone_top, 'sides': zone_sides, 'beard': zon
 
 def _gravity(kind, ctx):
     e = _eye(ctx)
-    if kind == 'nape':          # hugs the skull; hangs free once it is below the occipital bone
-        return lambda t, p: 0.0 if p.z > -0.02 or p.y < 0.03 else min(1.0, (-0.02 - p.z) / 0.03)
+    if kind == 'nape':          # hugs the skull; hangs free once it is below the occipital bone or the ears
+        # (past the widest point at the back the comb direction turns back up the skull's underside)
+        return lambda t, p: 0.0 if p.z > 0.02 or (p.y < 0.0 and abs(p.x) < 0.06) else min(1.0, (0.02 - p.z) / 0.04)
     if kind == 'ears':          # hangs free once below the temples
         return lambda t, p: 0.0 if p.z > 0.02 else min(1.0, (0.02 - p.z) / 0.03)
     if kind == 'beard':         # beard hair hangs once off the jaw
@@ -419,13 +440,14 @@ def _layer(B, L, colour, grey, name, seed, quality, rig, src, collide=()):
     roots = _scatter(surf, int(L['guides'] * (0.6 + 0.4 * quality)), seed, 'density')
     walker = _Walker(ctx, B.ref, collide if L['gravity'] in ('nape', 'ears') else ())
     grav = _gravity(L['gravity'], ctx)
-    lift0, lift_tip = L['lift'], L.get('lift_tip', L['lift'])
+    lift0, lift_tip, vol = L['lift'], L.get('lift_tip', L['lift']), L.get('volume', 0.0)
     strands = []
     for q in roots:
         ln = L['length'] * rr.uniform(0.75, 1.15)
         hv = rr.uniform(0.7, 1.3)
         strands.append(walker.walk(q, ln, L['flow'],
-                                   lambda t, hv=hv: (lift0 + (lift_tip - lift0) * t) * hv,
+                                   lambda t, hv=hv: (lift0 + (lift_tip - lift0) * t
+                                                     + vol * math.sin(math.pi * min(1.0, t / 0.55))) * hv,
                                    grav, rr, n=L.get('n', 14), wave=L.get('wave', 0.0)))
     obj = _curves(name, strands, surf)
     _mod(obj, 'Attach Hair Curves to Surface', surface_object=surf, surface_uv_map='UVMap', snap_to_surface=True)

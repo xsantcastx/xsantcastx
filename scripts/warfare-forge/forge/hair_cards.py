@@ -296,10 +296,15 @@ def material(name, image_path, rough=0.55):
     return m
 
 
-def build(B, objs, textures, name='hair'):
+TUCK_Z = -0.12   # canonical head height (below the head centre) where tucked hair stops: the collar line
+
+
+def build(B, objs, textures, name='hair', tuck=False):
     """Game meshes for the groom objects `objs` (groom.grow's output) on base B: shells for short
-    layers and under long ones, cards for anything longer than 1.5 cm. Returns one mesh object on the
-    head bone (vertex group 'head'), parented to B.rig."""
+    layers and under long ones, cards for anything longer than 1.5 cm. tuck: long hair stops at the
+    collar line (TUCK_Z), the version the game shows under a cape or a high collar, so the cards can
+    never poke through them. Returns one mesh object on the head bone (vertex group 'head'), parented
+    to B.rig."""
     from .util import join
     from .groom import _Walker
     ctx = B.ctx
@@ -325,6 +330,9 @@ def build(B, objs, textures, name='hair'):
         parts.append(sh)
         if long_:
             guides = [[Vector(tuple(q)) for q in row] for row in P]
+            if tuck:
+                hz = ctx.head_c.z + TUCK_Z * ctx.hs
+                guides = [g[:max(3, next((i for i, q in enumerate(g) if q.z < hz), len(g)))] for g in guides]
             area = sum(p.area for p in surf.data.polygons)
             n_max = 140 if length > 0.08 else 80
             spacing = math.sqrt(area / min(len(guides), n_max))

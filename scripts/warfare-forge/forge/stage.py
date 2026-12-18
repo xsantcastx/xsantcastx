@@ -525,7 +525,11 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
             hk_at = Vector(head_at) + across * (-side * 0.6) - away * 0.2 + Vector((0, 0, 0.55))
             hk = light('head_key', 'AREA', 22 * HEAD_KEY, (0.78, 0.85, 1.0), hk_at, size=0.12,
                        rot=(Vector(head_at) - hk_at).to_track_quat('-Z', 'Y').to_euler())
-            hk.light_linking.receiver_collection = skc
+            # (not the hair: a key from above flattens strand hair into a bright cap; it keeps the rims)
+            sko = bpy.data.collections.new('skin_only')
+            for o in skin:
+                sko.objects.link(o)
+            hk.light_linking.receiver_collection = sko
         if not subjects:         # everything is skin-lit (a bare base body): an empty receiver collection
             for r_ in (rim, rim2, fire_legs):   # would light the whole scene, so the full rims go dark
                 r_.data.energy = 0.0
