@@ -78,6 +78,11 @@ def build(b, name='body'):
     HS, TS = _services()
     obj = HS.create_human(mask_helpers=False, feet_on_ground=True, macro_detail_dict=macros(b))
     obj.name = name
+    from . import face                 # the face knobs as MakeHuman's CC0 face targets (face.mh_targets)
+    for tname, w in face.mh_targets(b).items():
+        path = TS.target_full_path(tname)
+        if path and w > 0.005:
+            TS.load_target(obj, path, weight=min(1.0, w), name=tname)
     for m in list(obj.modifiers):
         obj.modifiers.remove(m)
     if obj.data.shape_keys:          # bake the target mix into the mesh

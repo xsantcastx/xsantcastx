@@ -56,6 +56,8 @@ class Ctx:
 
     @property
     def head_c(self):
+        if self.b.get('head_c'):          # MakeHuman heads: measured from the eyes (body.build_body)
+            return Vector(self.b['head_c'])
         return self.J['head'] + Vector((0, 0, 0.1 * self.hs))
 
 
@@ -322,7 +324,7 @@ def _scalp(ctx, m, lift, recede=0.0):
         row = []
         for j in range(nu):
             az = -180 + 360 * j / nu
-            lo = _hairline(az) + recede * 30 * max(0.0, 1 - abs(abs(az) - 45) / 30)
+            lo = _hairline(az) + ctx.b.get('hairline', 0.0) * (1 - min(1.0, abs(az) / 120)) + recede * 30 * max(0.0, 1 - abs(abs(az) - 45) / 30)
             el = lo - 3 + (90 - lo + 3) * t ** 0.9
             q, _n = _on_skull(ctx, _head_dir(az, min(el, 89.5)), lift * (1 - 0.6 * (1 - t) ** 6))
             row.append(bm.verts.new(q))
@@ -362,7 +364,7 @@ def _hair_slick(ctx, p, m):
             a = -1 + 2 * (i + 0.5) / n + rr.uniform(-1, 1) * jit / n * 2
             a = max(-1.05, min(1.05, a))
             az0 = a * 92
-            el0 = _hairline(az0) + rr.uniform(0, 2.5) + 12 * p.get('recede', 0.12) * max(0.0, 1 - abs(abs(az0) - 45) / 30)
+            el0 = _hairline(az0) + ctx.b.get('hairline', 0.0) + rr.uniform(0, 2.5) + 12 * p.get('recede', 0.12) * max(0.0, 1 - abs(abs(az0) - 45) / 30)
             az1 = 180 - a * (36 + 8 * rr.uniform(-1, 1))
             el1 = (-58 if not hang else -30) + 8 * abs(a) + rr.uniform(-5, 5)   # long at the nape; long hair leaves the skull higher
             mid_az = a * 95 + rr.uniform(-4, 4) * (1 + layer)

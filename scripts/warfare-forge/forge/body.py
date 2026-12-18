@@ -494,6 +494,16 @@ def build_body(b, tris=6000, resolution=0.008, name='body'):
         from . import makehuman
         if makehuman.available():
             obj, J, b['eye_at'] = makehuman.build(b, name)
+            from . import face
+            # the head centre every head piece (hair, eyes, hoods, the face zones) is placed from, put
+            # where the sculpt has it relative to the eyes: MakeHuman's head joint sits lower in the skull
+            hs = b['head'] * b['height'] / 1.8
+            eye = J['head'] + Vector((0, 0, 0.1 * hs)) + Vector(b['eye_at'])
+            hc = Vector((0, eye.y + 0.0712 * hs, eye.z - 0.012 * hs))
+            b['head_c'] = tuple(hc)
+            b['eye_at'] = tuple(eye - hc)
+            b.setdefault('hairline', 9.0)      # degrees: MakeHuman foreheads are taller than the sculpt's
+            face.zone_head(obj, J, b)          # the skin shader's face colour zones, fitted to this head
             obj = decimate_to(obj, tris)
             shade_smooth(obj)
             return obj, J, b
