@@ -280,17 +280,17 @@ def g_cuirass(ctx, p):
     # breastplate: one domed plate with a centre ridge, chest to sternum
     zb = J['chest'].z + 0.02 * ctx.k
     fy, by, hw, cy = ctx.girth(zb, x_max=0.24)
-    Rb = (hw + 0.022, (by - fy) / 2 + 0.03, 0.15 * ctx.k)
+    Rb = (hw + 0.018, (by - fy) / 2 + 0.017, 0.16 * ctx.k)
     out.append((shell(Vector((0, cy, zb)), Rb, (198, 342), (-48, 62), m, nu=26, nv=12, thick=0.007, ridge=0.012, name='breastplate'), 'chest'))
     out += [(r, 'chest') for r in rivets(Vector((0, cy, zb)), Rb, (205, 335), -40, rv, n=9, r=0.0045)]
     # belly lames under it, each belling over the next
     n = p.get('plates', 3)
     for i in range(n):
-        z = zb - 0.12 * ctx.k - i * 0.055 * ctx.k
+        z = zb - 0.13 * ctx.k - i * 0.048 * ctx.k
         fy, by, hw, cy = ctx.girth(z, x_max=0.24)
-        R = (hw + 0.026 + 0.004 * i, (by - fy) / 2 + 0.032 + 0.004 * i, 0.045 * ctx.k)
+        R = (hw + 0.016 + 0.003 * i, (by - fy) / 2 + 0.016 + 0.003 * i, 0.036 * ctx.k)
         bone = 'spine' if z < J['spine'].z + 0.06 else 'chest'
-        out.append((shell(Vector((0, cy, z)), R, (200, 340), (-40, 40), m, nu=24, nv=4, flare=0.08, thick=0.006, ridge=0.006, name='lame'), bone))
+        out.append((shell(Vector((0, cy, z)), R, (205, 335), (-35, 40), m, nu=24, nv=4, flare=0.05, thick=0.004, name='lame'), bone))
         out += [(r, bone) for r in rivets(Vector((0, cy, z)), R, (210, 330), 25, rv, n=5, r=0.004)]
     # back plate, one piece
     z = (z_top + z_bot) / 2 + 0.03
@@ -502,14 +502,15 @@ def g_robe(ctx, p):
     J = ctx.J
     m = ctx.mat(p.get('mat', 'cloak'))
     rg = random.Random(p.get('seed', 7))
-    z0 = J['hips'].z + 0.05 * ctx.k
-    fy, by, hw, cy = ctx.girth(z0, x_max=0.3)
-    rx0, ry0 = hw + 0.03, (by - fy) / 2 + 0.035
+    cape = p.get('top') == 'shoulders'
+    z0 = (J['neck'].z - 0.06 * ctx.k) if cape else (J['hips'].z + 0.05 * ctx.k)
+    fy, by, hw, cy = ctx.girth(z0, x_max=0.3 if not cape else 0.45)
+    rx0, ry0 = hw + (0.05 if cape else 0.03), (by - fy) / 2 + (0.06 if cape else 0.035)
     L = p.get('length', 0.9) * ctx.k
     hem = p.get('hem', 1.9)                # hem width over waist width
     gap = math.radians(p.get('gap', 50))
     nu, nv = 64, 28
-    folds = p.get('folds', 9)
+    folds = p.get('folds', 13)
     bm = bmesh.new()
     rows = []
     for i in range(nv + 1):
@@ -518,8 +519,8 @@ def g_robe(ctx, p):
         k = 1 + (hem - 1) * v ** 1.3
         row = []
         for j in range(nu + 1):
-            a = -math.pi / 2 + gap / 2 + (2 * math.pi - gap) * j / nu
-            fold = 1 + 0.07 * v * math.sin(a * folds + rg.random() * 0.2) + 0.03 * v * math.sin(a * folds * 2.3)
+            a = (-math.pi / 2 if not cape else -math.pi / 2) + gap / 2 + (2 * math.pi - gap) * j / nu
+            fold = 1 + (0.03 + 0.1 * v) * math.sin(a * folds + rg.random() * 0.2) + 0.04 * v * math.sin(a * folds * 2.3 + 1.3)
             x = math.cos(a) * rx0 * k * fold
             y = cy + math.sin(a) * ry0 * k * fold
             if v > 0.85:
@@ -536,8 +537,8 @@ def g_robe(ctx, p):
     bmesh.ops.delete(bm, geom=loose, context='VERTS')
     me = bpy.data.meshes.new('robe'); bm.to_mesh(me); bm.free()
     o = link(bpy.data.objects.new('robe', me)); me.materials.append(m)
-    o = apply_mod(o, 'SOLIDIFY', thickness=0.005, offset=0)
-    return [(sculpt(o, 0.06, 0.02, levels=1), 'hips')]
+    o = apply_mod(o, 'SOLIDIFY', thickness=0.004, offset=0)
+    return [(sculpt(o, 0.05, 0.028, levels=1), 'chest' if cape else 'hips')]
 
 
 def g_staff(ctx, p):

@@ -136,7 +136,7 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
     light('fire_low', 'POINT', 120, (1.0, 0.35, 0.08), (fx, fy, 0.15), size=0.2)
     # soft warm bounce from behind the camera: something for metal to reflect
     light('bounce', 'AREA', 2, (1.0, 0.6, 0.35), (cam[0], cam[1] - 1.0, 1.6), size=4.0, rot=(math.radians(80), 0, 0))
-    moon = light('moon', 'SUN', 2.2, (0.55, 0.65, 1.0), (0, 0, 10), rot=(math.radians(50), 0, math.radians(-35)))
+    moon = light('moon', 'SUN', 1.7, (0.55, 0.65, 1.0), (0, 0, 10), rot=(math.radians(50), 0, math.radians(-35)))
     moon.data.angle = math.radians(2)
     rim = light('rim', 'AREA', 1800, (0.6, 0.7, 1.0), (focus[0] - 1.6, focus[1] + 2.6, 2.6), size=1.6)
     rim.rotation_euler = (Vector(focus) - rim.location).to_track_quat('-Z', 'Y').to_euler()
@@ -149,7 +149,7 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
         for r_ in (rim, rim2):
             r_.light_linking.receiver_collection = coll
     # wall behind: big stone blocks, a gate gap
-    wall_m = mats.make('metal_painted', 'wall', '#080707', wear=0.5, dirt=0.9, rough=0.95, scale=0.3)
+    wall_m = mats.make('metal_painted', 'wall', '#040404', wear=0.5, dirt=0.9, rough=0.95, scale=0.3)
     for i in range(14):
         x = -7 + i * 1.05 + rg.uniform(-0.05, 0.05)
         if 0.2 < x < 2.2:

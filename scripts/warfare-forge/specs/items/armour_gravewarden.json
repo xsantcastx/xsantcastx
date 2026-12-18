@@ -7,6 +7,8 @@
    "leather": {"kind": "leather", "color": "#2a1e17", "wear": 0.5, "dirt": 0.6},
    "cloth":   {"kind": "fabric", "color": "#1c1a1d", "wear": 0.3, "dirt": 0.8},
    "mail":    {"kind": "mail", "color": "#7a7d84", "wear": 0.4, "dirt": 0.6},
+   "cape":    {"kind": "cloth_torn", "color": "#121012", "wear": 0.3, "dirt": 0.9},
+   "metal":   {"kind": "iron", "color": "#6a6058", "wear": 0.9, "dirt": 0.2},
    "cloak":   {"kind": "cloth_torn", "color": "#1c0507", "wear": 0.3, "dirt": 0.9, "blood": 0.15}
  },
  "garment": [
@@ -27,6 +29,8 @@
    {"type": "skull_mask"},
    {"type": "skull_boss", "at": "belt"},
    {"type": "spine_ridge", "count": 11},
-   {"type": "robe", "length": 0.92, "gap": 55}
+   {"type": "robe", "length": 0.92, "gap": 55},
+   {"type": "robe", "top": "shoulders", "length": 1.32, "gap": 230, "hem": 1.6, "folds": 11, "seed": 3, "mat": "cape"},
+   {"type": "belt", "mat": "leather", "pouch_mat": "leather", "holster": false}
  ],
  "variants": {}}
