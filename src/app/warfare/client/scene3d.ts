@@ -8,8 +8,8 @@
  * are instanced; soldiers and Walkers are small built figures, pooled by id.
  */
 import {
-  ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry,
-  CanvasTexture, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight,
+  ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry,
+  Color, CylinderGeometry, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight,
   InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
   OrthographicCamera, PCFSoftShadowMap, Plane, PlaneGeometry, PointLight, Raycaster, RingGeometry, Scene, SphereGeometry,
   Sprite, SpotLight, SpriteMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material,
@@ -21,13 +21,15 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { Tile, tileAt } from '../sim/map';
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, TILE } from '../sim/rules';
 import type { Soldier, World, Zombie } from '../sim/world';
-import { brickTexture, floorTextures, stoneTopTexture, woodTexture } from './textures';
+import { buildDressing, type Dressing } from './dressing';
+import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
+import { bloodTexture, brickTexture, FLOOR_SPAN, floorTextures, glowTexture, stoneTopTexture, woodTexture } from './textures';
 import { clockAt, kindOf } from '../sim/zombies';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
 
 const WALL_H = 1.35;
 const CRATE_H = 0.6;
-const CHEST = 0.95;
+const CHEST = FIGURE_CHEST;
 /** Camera direction: 45° round, about 30° down, like the classic isometric ARPGs. */
 const CAM_DIR = new Vector3(1, 0.82, 1).normalize();
 
@@ -44,7 +46,7 @@ export class WarScene {
   private readonly lantern = new PointLight(0xffb066, 30, 9, 1.4);
   private readonly flash = new PointLight(0xffd27a, 0, 7, 2);
   /** The torch on your rifle: lights the cone you can see, and casts its own shadows. */
-  private readonly torch = new SpotLight(0xffe2b8, 38, 18, 0.78, 0.6, 0.9);
+  private readonly torch = new SpotLight(0xffd9a8, 30, 18, 0.78, 0.65, 1.1);
   private readonly havenFire = new PointLight(0xff9a3c, 60, 16, 1.4);
   private readonly outpostFire = new PointLight(0xff9a3c, 40, 10, 1.4);
   private readonly soldiers = new Map<string, Group>();
@@ -76,6 +78,7 @@ export class WarScene {
   private readonly risen = new Map<string, Group>();
   private readonly ambient = new AmbientLight(0x4a4660, 0.9);
   private readonly hemi = new HemisphereLight(0x5a6688, 0x1a120c, 0.55);
+  private dressing: Dressing | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -87,9 +90,14 @@ export class WarScene {
     this.scene.background = new Color(0x050507);
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.65, 0.55, 0.82);
+    this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.6, 0.55, 0.9);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    // Draw-call budget check for playtests: counts every pass of the frame (shadows, bloom).
+    this.renderer.info.autoReset = false;
+    if (typeof navigator !== 'undefined' && navigator.webdriver) {
+      (window as unknown as Record<string, unknown>)['__warfareGl'] = () => ({ ...this.renderer.info.render, programs: this.renderer.info.programs?.length });
+    }
 
     this.scene.add(this.ambient, this.hemi);
     this.moon.castShadow = true;
@@ -104,29 +112,10 @@ export class WarScene {
     this.scene.add(this.moon, this.moon.target, this.lantern, this.flash, this.havenFire, this.outpostFire);
 
     this.mats = {
-      uniform: new MeshStandardMaterial({ color: 0x3b4a3a, roughness: 0.9 }),
-      uniformMe: new MeshStandardMaterial({ color: 0x2f6f73, roughness: 0.85 }),
-      uniformBot: new MeshStandardMaterial({ color: 0x5a3f2c, roughness: 0.9 }),
-      dark: new MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.8 }),
-      gun: new MeshStandardMaterial({ color: 0x232426, roughness: 0.45, metalness: 0.6 }),
-      skin: new MeshStandardMaterial({ color: 0xc08a62, roughness: 0.8 }),
-      helmetMe: new MeshStandardMaterial({ color: 0x2c5e5a, roughness: 0.7, metalness: 0.1 }),
-      helmetBot: new MeshStandardMaterial({ color: 0x7a5432, roughness: 0.6, metalness: 0.2 }),
-      rot: new MeshStandardMaterial({ color: 0x5f7a48, roughness: 0.95 }),
-      rag: new MeshStandardMaterial({ color: 0x3e3348, roughness: 1 }),
-      eyes: new MeshStandardMaterial({ color: 0x000000, emissive: 0xd8e04a, emissiveIntensity: 2.2 }),
-      blood: new MeshStandardMaterial({ color: 0x3a0707, roughness: 0.4, transparent: true, opacity: 0.85, depthWrite: false }),
+      blood: new MeshStandardMaterial({ map: bloodTexture(97), roughness: 0.35, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }),
     };
     this.geos = {
-      torso: new CapsuleGeometry(0.2, 0.32, 4, 10),
-      head: new SphereGeometry(0.15, 14, 10),
-      helmet: new SphereGeometry(0.17, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-      leg: new BoxGeometry(0.12, 0.45, 0.14),
-      arm: new BoxGeometry(0.34, 0.1, 0.1),
-      rifle: new BoxGeometry(0.62, 0.07, 0.07),
-      pistol: new BoxGeometry(0.26, 0.07, 0.07),
-      shadow: new CircleGeometry(0.32, 16),
-      blood: new CircleGeometry(0.45, 12),
+      blood: new PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       spark: new BoxGeometry(0.05, 0.05, 0.05),
     };
 
@@ -148,20 +137,45 @@ export class WarScene {
     const n = map.size;
     const floors = floorTextures();
     const m = new Matrix4();
-    const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    // Floors: one instanced mesh per (kind, variant).
-    const buckets = new Map<string, [number, number][]>();
+    // Floors: one merged mesh per kind, textured in world space (no per-tile seams), with a painted
+    // tone in the vertex colours: slow blotchy light/dark across the city and soot pooled at wall feet.
+    const quads = new Map<number, number[]>();
     for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) {
       const t = tileAt(map, tx, ty);
-      const key = `${t}:${(tx * 7 + ty * 13) % 3}`;
-      if (!buckets.has(key)) buckets.set(key, []);
-      buckets.get(key)!.push([tx, ty]);
+      if (!quads.has(t)) quads.set(t, []);
+      quads.get(t)!.push(tx, ty);
     }
-    for (const [key, cells] of buckets) {
-      const [t, v] = key.split(':').map(Number);
-      const mat = new MeshStandardMaterial({ map: floors.get(t)![v], roughness: t === Tile.Road ? 0.55 : 0.95, metalness: 0 });
-      const mesh = new InstancedMesh(plane, mat, cells.length);
-      cells.forEach(([tx, ty], i) => { m.makeTranslation(tx + 0.5, 0, ty + 0.5); mesh.setMatrixAt(i, m); });
+    const tone = (x: number, y: number) => {
+      const big = valueNoise(x / 9, y / 9, 1) * 0.6 + valueNoise(x / 3.3, y / 3.3, 2) * 0.4;
+      let k = 0.55 + big * 0.6;
+      // Ambient occlusion: darker beside walls.
+      let walls = 0;
+      for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) if (tileAt(map, x + dx, y + dy) === Tile.Wall) walls++;
+      k *= 1 - walls * 0.16;
+      return k;
+    };
+    for (const [t, cells] of quads) {
+      if (t === Tile.Wall) continue;
+      const count = cells.length / 2;
+      const pos = new Float32Array(count * 18), uv = new Float32Array(count * 12), col = new Float32Array(count * 18), nor = new Float32Array(count * 18);
+      for (let i = 0; i < count; i++) {
+        const tx = cells[i * 2], ty = cells[i * 2 + 1];
+        const corners: [number, number][] = [[tx, ty], [tx, ty + 1], [tx + 1, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]];
+        corners.forEach(([x, y], j) => {
+          pos.set([x, 0, y], (i * 6 + j) * 3);
+          nor.set([0, 1, 0], (i * 6 + j) * 3);
+          uv.set([x / FLOOR_SPAN, -y / FLOOR_SPAN], (i * 6 + j) * 2);
+          const k = tone(x, y);
+          col.set([k, k * 0.97, k * 0.94], (i * 6 + j) * 3);
+        });
+      }
+      const geo = new BufferGeometry();
+      geo.setAttribute('position', new BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new BufferAttribute(nor, 3));
+      geo.setAttribute('uv', new BufferAttribute(uv, 2));
+      geo.setAttribute('color', new BufferAttribute(col, 3));
+      const mat = new MeshStandardMaterial({ map: floors.get(t)!, vertexColors: true, roughness: t === Tile.Road || t === Tile.Plaza ? 0.62 : 0.95, metalness: 0 });
+      const mesh = new Mesh(geo, mat);
       mesh.receiveShadow = true;
       this.scene.add(mesh);
     }
@@ -183,6 +197,8 @@ export class WarScene {
       wallMesh.setMatrixAt(i, m);
       this.wallIndex.set(ty * n + tx, { i, x: tx, y: ty, h });
     });
+    const tint = new Color();
+    walls.forEach(([tx, ty], i) => wallMesh.setColorAt(i, tint.setScalar(0.78 + valueNoise(tx / 4, ty / 4, 3) * 0.5)));
     this.wallMesh = wallMesh;
     this.mapSize = n;
     wallMesh.castShadow = true; wallMesh.receiveShadow = true;
@@ -196,6 +212,7 @@ export class WarScene {
     crateMesh.count = crates.length;
     crateMesh.castShadow = true; crateMesh.receiveShadow = true;
     this.scene.add(crateMesh);
+    this.dressing = buildDressing(this.scene, map);
   }
 
   private buildSafeZones(): { haven: Mesh; outposts: Mesh[] } {
@@ -266,37 +283,13 @@ export class WarScene {
   // ── Figures ───────────────────────────────────────────────────────────────
 
   private soldierFigure(me: boolean): Group {
-    const g = new Group();
-    const shadow = new Mesh(this.geos['shadow'], new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
-    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.01;
-    const legL = new Mesh(this.geos['leg'], this.mats['dark']); legL.position.set(0, 0.23, -0.09); legL.name = 'legL';
-    const legR = new Mesh(this.geos['leg'], this.mats['dark']); legR.position.set(0, 0.23, 0.09); legR.name = 'legR';
-    const torso = new Mesh(this.geos['torso'], me ? this.mats['uniformMe'] : this.mats['uniformBot']); torso.position.y = 0.72;
-    const head = new Mesh(this.geos['head'], this.mats['skin']); head.position.y = 1.12;
-    const helmet = new Mesh(this.geos['helmet'], me ? this.mats['helmetMe'] : this.mats['helmetBot']); helmet.position.y = 1.15;
-    const arms = new Mesh(this.geos['arm'], me ? this.mats['uniformMe'] : this.mats['uniformBot']); arms.position.set(0.18, CHEST, 0.08);
-    const rifle = new Mesh(this.geos['rifle'], this.mats['gun']); rifle.position.set(0.42, CHEST, 0.08); rifle.name = 'rifle';
-    const pistol = new Mesh(this.geos['pistol'], this.mats['gun']); pistol.position.set(0.38, CHEST, 0.08); pistol.name = 'pistol';
-    for (const part of [legL, legR, torso, head, helmet, arms, rifle, pistol]) part.castShadow = true;
-    g.add(shadow, legL, legR, torso, head, helmet, arms, rifle, pistol);
+    const g = makeSoldierMesh(me);
     this.scene.add(g);
     return g;
   }
 
-  private walkerFigure(): Group {
-    const g = new Group();
-    const shadow = new Mesh(this.geos['shadow'], new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
-    shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.01;
-    const legL = new Mesh(this.geos['leg'], this.mats['rag']); legL.position.set(0, 0.23, -0.09); legL.name = 'legL';
-    const legR = new Mesh(this.geos['leg'], this.mats['rag']); legR.position.set(0, 0.23, 0.09); legR.name = 'legR';
-    const torso = new Mesh(this.geos['torso'], this.mats['rag']); torso.position.set(0.08, 0.68, 0); torso.rotation.z = -0.45;
-    const head = new Mesh(this.geos['head'], this.mats['rot']); head.position.set(0.3, 1.0, 0);
-    const eyeL = new Mesh(this.geos['spark'], this.mats['eyes']); eyeL.position.set(0.43, 1.03, -0.05);
-    const eyeR = new Mesh(this.geos['spark'], this.mats['eyes']); eyeR.position.set(0.43, 1.03, 0.05);
-    const armL = new Mesh(this.geos['arm'], this.mats['rot']); armL.position.set(0.38, 0.86, -0.15); armL.name = 'armL';
-    const armR = new Mesh(this.geos['arm'], this.mats['rot']); armR.position.set(0.38, 0.86, 0.15); armR.name = 'armR';
-    for (const part of [legL, legR, torso, head, armL, armR]) part.castShadow = true;
-    g.add(shadow, legL, legR, torso, head, eyeL, eyeR, armL, armR);
+  private walkerFigure(type: string): Group {
+    const g = makeZombieMesh(type);
     this.scene.add(g);
     return g;
   }
@@ -326,8 +319,8 @@ export class WarScene {
 
   addBlood(x: number, y: number): void {
     const d = new Mesh(this.geos['blood'], this.mats['blood']);
-    d.rotation.x = -Math.PI / 2; d.rotation.z = Math.random() * Math.PI;
-    d.scale.setScalar(0.7 + Math.random() * 0.6);
+    d.rotation.y = Math.random() * Math.PI * 2;
+    d.scale.setScalar(0.9 + Math.random() * 0.8);
     d.position.set(x / TILE, 0.015, y / TILE);
     this.scene.add(d);
     this.fx.push({ mesh: d, age: 0, life: 25 });
@@ -352,6 +345,7 @@ export class WarScene {
   /** `seen(x, y)`: is that point in your sight? Soldiers and Walkers outside it are not drawn. */
   render(world: World, camX: number, camY: number, dt: number, seen: (x: number, y: number) => boolean): void {
     const t = world.time;
+    this.renderer.info.reset();
     this.focus.set(camX / TILE, 0, camY / TILE);
     this.camera.position.copy(this.focus).addScaledVector(CAM_DIR, 40);
     this.camera.lookAt(this.focus);
@@ -388,6 +382,7 @@ export class WarScene {
 
     this.glows.forEach((g, i) => { const k = 1.5 + Math.sin(t * 11 + i * 1.7) * 0.12 + Math.sin(t * 27 + i) * 0.06; g.scale.set(k, k, 1); });
     if (me) this.cutAway(me.x / TILE, me.y / TILE);
+    this.dressing?.update(t, dt, this.focus.x, this.focus.z);
     this.syncSoldiers(world, t, seen);
     this.syncWalkers(world, t, seen);
     this.syncRisen(world, t, seen);
@@ -422,7 +417,8 @@ export class WarScene {
       if (!fig) { fig = this.soldierFigure(s.id === this.meId); this.soldiers.set(s.id, fig); }
       fig.visible = s.alive && !s.risen && (s.id === this.meId || seen(s.x, s.y));
       if (!s.alive) continue;
-      this.place(fig, s.x, s.y, s.aim, t, s.input.mx !== 0 || s.input.my !== 0, 9);
+      this.place(fig, s.x, s.y, s.aim);
+      animateSoldier(fig, t, s.input.mx !== 0 || s.input.my !== 0);
       fig.getObjectByName('rifle')!.visible = s.guns[s.active].id === 'ridgeback';
       fig.getObjectByName('pistol')!.visible = s.guns[s.active].id === 'warden';
     }
@@ -433,13 +429,11 @@ export class WarScene {
     for (const z of world.zombies) {
       alive.add(z.id);
       let fig = this.walkers.get(z.id);
-      if (!fig) { fig = this.zombieFigure(kindOf(z)); this.walkers.set(z.id, fig); }
+      if (!fig) { fig = this.walkerFigure(kindOf(z)); this.walkers.set(z.id, fig); }
       fig.visible = seen(z.x, z.y);
       const facing = this.walkerFacing(world, z, fig);
-      this.place(fig, z.x, z.y, facing, t + z.id, true, 4);
-      const reach = Math.sin((t + z.id) * 3) * 0.06;
-      fig.getObjectByName('armL')!.position.x = 0.38 + reach;
-      fig.getObjectByName('armR')!.position.x = 0.38 - reach;
+      this.place(fig, z.x, z.y, facing);
+      animateZombie(fig, t + z.id * 0.37, true);
     }
     for (const [id, fig] of this.walkers) {
       if (alive.has(id)) continue;
@@ -451,7 +445,7 @@ export class WarScene {
   /** A figure from the zombie factory, or the scene's own Walker when it has none for that kind. */
   private zombieFigure(kind: Parameters<ZombieFigureFactory>[0]): Group {
     const fig = this.zombieFactory(kind);
-    if (!fig) return this.walkerFigure();
+    if (!fig) return this.walkerFigure(kind);
     this.scene.add(fig);
     return fig;
   }
@@ -463,7 +457,7 @@ export class WarScene {
       if (!s.alive || !s.risen) { if (fig) { this.scene.remove(fig); this.risen.delete(s.id); } continue; }
       if (!fig) { fig = this.zombieFigure('risen'); this.risen.set(s.id, fig); }
       fig.visible = s.id === this.meId || seen(s.x, s.y);
-      this.place(fig, s.x, s.y, s.aim, t, s.input.mx !== 0 || s.input.my !== 0, 6);
+      this.place(fig, s.x, s.y, s.aim);
     }
   }
 
@@ -513,13 +507,10 @@ export class WarScene {
     return a;
   }
 
-  /** Stand a figure at sim (x, y), facing sim angle `a` (0 = +x), with a walking swing. */
-  private place(fig: Group, x: number, y: number, a: number, t: number, moving: boolean, speed: number): void {
+  /** Stand a figure at sim (x, y), facing sim angle `a` (0 = +x). */
+  private place(fig: Group, x: number, y: number, a: number): void {
     fig.position.set(x / TILE, 0, y / TILE);
     fig.rotation.y = -a;
-    const swing = moving ? Math.sin(t * speed) * 0.5 : 0;
-    fig.getObjectByName('legL')!.rotation.z = swing;
-    fig.getObjectByName('legR')!.rotation.z = -swing;
   }
 
   // ── Screen ↔ world ────────────────────────────────────────────────────────
@@ -558,20 +549,13 @@ export class WarScene {
   }
 }
 
-/** A soft round glow for fire and embers. */
-function glowTexture(): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!;
-  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  r.addColorStop(0, 'rgba(255,230,170,1)');
-  r.addColorStop(0.25, 'rgba(255,150,50,0.75)');
-  r.addColorStop(1, 'rgba(255,80,0,0)');
-  g.fillStyle = r;
-  g.fillRect(0, 0, 64, 64);
-  const t = new CanvasTexture(c);
-  t.colorSpace = SRGBColorSpace;
-  return t;
+/** Smooth seeded 2D value noise in 0..1 (for painted tone variation across the map). */
+function valueNoise(x: number, y: number, seed: number): number {
+  const h = (i: number, j: number) => { const v = Math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 
 export type { Soldier };
