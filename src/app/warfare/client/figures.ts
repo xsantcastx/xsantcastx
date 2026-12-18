@@ -56,7 +56,8 @@ export function bakeParts(parts: Part[], seed: number, grime = 0.45): BufferGeom
       }
     }
     g.setAttribute('color', new BufferAttribute(col, 3));
-    g = g.toNonIndexed();
+    // g is already non-indexed (made so above); calling toNonIndexed() again only logged a Three.js warning
+    // per part, 267 of them on every load.
     return g;
   });
   const out = mergeGeometries(list, false)!;
