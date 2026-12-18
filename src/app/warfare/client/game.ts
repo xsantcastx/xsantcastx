@@ -10,6 +10,7 @@ import {
   activeOutpost, AWARENESS, heatAt, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, WEAPONS,
 } from '../sim/rules';
 import { addSoldier, canSee, createWorld, drainEvents, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
+import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
 import { addTodayKill, readToday, type TodayKills } from './today';
 
@@ -32,6 +33,8 @@ export class WarfareGame {
   private readonly world: World;
   private readonly me: Soldier;
   private readonly view: WarScene;
+  /** Set when a front server URL is configured (net.ts); null = offline with bots, the default. */
+  private readonly net: FrontNet | null;
   private raf = 0;
   private last = 0;
   private acc = 0;
@@ -64,8 +67,10 @@ export class WarfareGame {
 
   constructor(glCanvas: HTMLCanvasElement, private readonly canvas: HTMLCanvasElement, private readonly host: GameHost) {
     this.ctx = canvas.getContext('2d')!;
-    this.world = createWorld(ASHFALL_SEED, undefined, Date.now() / 1000);
+    const server = frontServerUrl();
+    this.world = createWorld(ASHFALL_SEED, server ? 0 : undefined, Date.now() / 1000);
     this.me = addSoldier(this.world, ME, guestName(), false);
+    this.net = server ? new FrontNet(server, this.me.name, ME) : null;
     this.view = new WarScene(glCanvas, this.world, ME);
   }
 
@@ -88,6 +93,7 @@ export class WarfareGame {
 
   stop(): void {
     this.running = false;
+    this.net?.close();
     cancelAnimationFrame(this.raf);
     for (const c of this.cleanups) c();
     this.view.dispose();
@@ -105,10 +111,10 @@ export class WarfareGame {
   private tick(dt: number): void {
     this.acc += dt;
     while (this.acc >= STEP) {
-      setInput(this.world, ME, this.readInput());
+      if (this.net) this.net.step(this.world, this.readInput());
+      else { setInput(this.world, ME, this.readInput()); step(this.world, STEP); }
       this.pressedReload = false;
       this.pressedSwap = null;
-      step(this.world, STEP);
       this.acc -= STEP;
       this.consumeEvents();
     }

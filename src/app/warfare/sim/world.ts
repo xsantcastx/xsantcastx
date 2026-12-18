@@ -206,7 +206,7 @@ function respawn(w: World, s: Soldier): void {
   record(w.ledger, { t: w.time, kind: 'spawn', actor: s.id, x: s.x, y: s.y });
 }
 
-function moveSoldier(w: World, s: Soldier, dt: number): void {
+export function moveSoldier(w: World, s: Soldier, dt: number): void {
   const inp = s.input;
   s.aim = inp.aim;
   let mx = inp.mx, my = inp.my;

@@ -1,0 +1,78 @@
+/**
+ * What one client is allowed to know. Everything goes through the sim's own `canSee`, the same test
+ * the client uses to paint the dark, so a modified client cannot draw soldiers or Walkers behind walls:
+ * they are simply never sent.
+ */
+import { canSee, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
+import type { MeView, SnapshotMsg, SoldierView, ZombieView } from '../../src/app/warfare/sim/protocol';
+
+const r1 = (v: number) => Math.round(v * 10) / 10;
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+
+export function meView(s: Soldier): MeView {
+  return {
+    x: s.x, y: s.y, aim: s.aim, hp: s.hp, alive: s.alive, respawnAt: s.respawnAt,
+    guns: [[s.guns[0].id, s.guns[0].ammo], [s.guns[1].id, s.guns[1].ammo]],
+    active: s.active, nextShotAt: s.nextShotAt, reloadUntil: s.reloadUntil, combatUntil: s.combatUntil,
+    shieldUntil: s.shieldUntil, inSafe: s.inSafe, kills: s.kills, zombieKills: s.zombieKills, killedBy: s.killedBy,
+  };
+}
+
+/** Soldiers (alive, not `me`) and Walkers that `me` can see right now. */
+export function visibleTo(w: World, me: Soldier): { s: SoldierView[]; z: ZombieView[] } {
+  const s: SoldierView[] = [];
+  for (const o of w.soldiers.values()) {
+    if (o === me || !o.alive || !canSee(w, me, o.x, o.y)) continue;
+    s.push([o.id, r1(o.x), r1(o.y), r3(o.aim), Math.ceil(o.hp), o.active]);
+  }
+  const z: ZombieView[] = [];
+  for (const q of w.zombies) {
+    if (!canSee(w, me, q.x, q.y)) continue;
+    z.push([q.id, r1(q.x), r1(q.y), Math.ceil(q.hp), q.maxHp, q.heat]);
+  }
+  return { s, z };
+}
+
+/**
+ * Events `me` may know about. Kills and deaths are public (the kill feed). A tracer is sent when you
+ * fired it or any of it is in your sight; if its start is hidden it is cut back to where it enters
+ * your sight, so a shot from the dark does not give away where the shooter stands.
+ */
+export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): WarEvent[] {
+  const out: WarEvent[] = [];
+  for (const e of events) {
+    switch (e.type) {
+      case 'kill': case 'death': out.push(e); break;
+      case 'bite': if (e.target === me.id) out.push(e); break;
+      case 'hit': if (canSee(w, me, e.x, e.y)) out.push(e); break;
+      case 'zombieKill': if (e.killer === me.id || canSee(w, me, e.x, e.y)) out.push(e); break;
+      case 'shot': {
+        if (e.by === me.id || canSee(w, me, e.x1, e.y1)) { out.push(e); break; }
+        const clipped = clipShot(w, me, e.x1, e.y1, e.x2, e.y2);
+        if (clipped) out.push({ ...e, by: '', x1: clipped.x, y1: clipped.y });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/** Walk back from the shot's end toward its start while still in sight; null if the end is hidden. */
+function clipShot(w: World, me: Soldier, x1: number, y1: number, x2: number, y2: number): { x: number; y: number } | null {
+  if (!canSee(w, me, x2, y2)) return null;
+  const len = Math.hypot(x1 - x2, y1 - y2);
+  const n = Math.ceil(len / 16);
+  let x = x2, y = y2;
+  for (let i = 1; i <= n; i++) {
+    const k = Math.min(1, (i * 16) / len);
+    const px = x2 + (x1 - x2) * k, py = y2 + (y1 - y2) * k;
+    if (!canSee(w, me, px, py)) break;
+    x = px; y = py;
+  }
+  return { x, y };
+}
+
+export function snapshotFor(w: World, me: Soldier, ack: number, events: readonly WarEvent[]): SnapshotMsg {
+  const { s, z } = visibleTo(w, me);
+  return { t: w.time, ack, me: meView(me), s, z, e: eventsFor(w, me, events) };
+}
