@@ -7,7 +7,7 @@ import bmesh
 import bpy
 from mathutils import Vector
 from .util import link, apply_mod
-from .armour import shell, sculpt
+from .armour import shell, sculpt, tube
 
 
 def g_hood(ctx, p):
@@ -156,7 +156,10 @@ def g_robe(ctx, p):
     """A long split robe from the belt to the ankles (or, with "top": "shoulders", a cape hung from
     the shoulders behind the pauldrons): open at the front (gap in degrees), riding the hips/chest.
     Folds gather fine at the top and open into a few heavy ones at the hem; the hem is ragged, cut
-    into strips. With "sim": true it is dropped as real cloth onto the body (pinned at the top)."""
+    into strips. With "sim": true it is dropped as real cloth onto the body (pinned at the top).
+    "lining": a material key for the inside face (a cape dark outside, oxblood within); "rag" (0..1)
+    scales the torn hem (0 = a clean, heavy hem); "trim": a material key for a rolled edge down the
+    front opening and round the hem (an iron- or bone-bound coat skirt); "weight": hem mass factor."""
     J = ctx.J
     m = ctx.mat(p.get('mat', 'cloak'))
     rg = random.Random(p.get('seed', 7))
@@ -192,17 +195,18 @@ def g_robe(ctx, p):
             row.append(bm.verts.new((math.cos(a) * rx0 * k * f, cy + math.sin(a) * ry0 * k * f, z)))
         rows.append(row)
     # ragged hem: each column ends at its own length, with a few long tears and dangling strips
+    rag = p.get('rag', 1.0)
     cut, c = [], 0.0
     for j in range(nu):
-        c = 0.5 * c + 0.5 * rg.random() * 4
-        cut.append(int(c + (rg.randint(3, 6) if rg.random() < 0.1 else 0)))
+        c = 0.5 * c + 0.5 * rg.random() * 4 * rag
+        cut.append(int(c + (rg.randint(3, 6) if rg.random() < 0.1 * rag else 0)))
     for i in range(nv):
         for j in range(nu):
             if i >= nv - cut[j]:
                 continue
             bm.faces.new((rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]))
     slits, j = set(), rg.randint(3, 6)
-    while j < nu - 2:                      # tears every few columns: strips a hand wide, not threads
+    while j < nu - 2 and rag > 0.3:                      # tears every few columns: strips a hand wide, not threads
         for i in range(nv - rg.randint(4, 11), nv):
             slits.add((i, j))
         j += rg.randint(4, 9)
@@ -215,6 +219,14 @@ def g_robe(ctx, p):
         bmesh.ops.split_edges(bm, edges=tear)
     loose = [v for v in bm.verts if not v.link_faces]
     bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    bm.verts.index_update()
+    # the edges a trim follows (indices survive the drape: cloth keeps the vertex order)
+    edges = []
+    if p.get('trim'):
+        for jj in (0, nu):
+            edges.append([rows[i][jj].index for i in range(nv + 1) if rows[i][jj].is_valid])
+        hem_i = nv - max(cut) - 1 if rag > 0 else nv
+        edges.append([rows[hem_i][jj].index for jj in range(nu + 1) if rows[hem_i][jj].is_valid])
     me = bpy.data.meshes.new('robe'); bm.to_mesh(me); bm.free()
     o = link(bpy.data.objects.new('robe', me)); me.materials.append(m)
     if sim:
@@ -223,9 +235,24 @@ def g_robe(ctx, p):
         for vx in me.vertices:
             if vx.co.z > top + 1e-4:
                 pin.add([vx.index], 1.0, 'REPLACE')
-        o = _drape(o, ctx, frames=p.get('frames', 80), bending=p.get('bending', 70.0))
-    o = apply_mod(o, 'SOLIDIFY', thickness=0.005, offset=0)
-    return [(sculpt(o, 0.05, 0.007 if sim else 0.012, levels=1), 'chest' if cape else 'hips')]
+        o = _drape(o, ctx, frames=p.get('frames', 80), bending=p.get('bending', 70.0), mass=0.8 * p.get('weight', 1.0))
+    me = o.data
+    # point every face out from the body axis, so the solidify's second shell is the inside
+    ax = Vector((0, cy, 0))
+    s_ = sum((f.center - ax - Vector((0, 0, f.center.z))).dot(f.normal) for f in me.polygons)
+    if s_ < 0:
+        me.flip_normals()
+    trims = [[me.vertices[i].co.copy() for i in e] for e in edges if len(e) > 2]
+    lining = p.get('lining')
+    if lining:
+        me.materials.append(ctx.mat(lining))
+    o = apply_mod(o, 'SOLIDIFY', thickness=p.get('thick', 0.005), offset=0, material_offset=1 if lining else 0,
+                  material_offset_rim=1 if lining else 0)
+    out = [(sculpt(o, 0.05, 0.007 if sim else 0.012, levels=1), 'chest' if cape else 'hips')]
+    tm = ctx.mat(p['trim']) if p.get('trim') else None
+    for pts in trims:
+        out.append((tube(pts, p.get('trim_r', 0.007) * ctx.k, tm, ring=7, name='robe_trim'), 'chest' if cape else 'hips'))
+    return out
 
 
 def g_tabard(ctx, p):

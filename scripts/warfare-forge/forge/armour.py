@@ -35,10 +35,11 @@ def shell_point(R, th, ph, flare=0.0, t=0.0):
 
 
 def shell(at, R, th, ph, mat, rot=(0, 0, 0), thick=0.006, nu=18, nv=6, flare=0.0, bevel=0.0025,
-          name='plate', ridge=0.0, scallop=0.0):
+          name='plate', ridge=0.0, scallop=0.0, dag=0.0, teeth=4):
     """A curved plate: the ellipsoid (radii R) between angles th=(a, b) round Z and ph=(lo, hi) up
     from the equator, in degrees. flare pushes the lower edge out (lames that bell over the one
-    below). ridge raises a centre crease along th's middle; scallop cuts the lower edge into tabs."""
+    below). ridge raises a centre crease along th's middle; scallop cuts the lower edge into tabs;
+    dag (degrees) pulls the lower edge down into `teeth` sharp points (blade-like lames)."""
     th0, th1 = (math.radians(a) for a in th)
     ph0, ph1 = (math.radians(a) for a in ph)
     bm = bmesh.new()
@@ -53,6 +54,8 @@ def shell(at, R, th, ph, mat, rot=(0, 0, 0), thick=0.006, nu=18, nv=6, flare=0.0
             pp = p
             if scallop and i == 0:
                 pp = p + math.radians(scallop) * (0.5 - 0.5 * math.cos(u * math.pi * 2 * 3))
+            if dag:
+                pp = pp - math.radians(dag) * (1 - v) * (1 - abs(math.sin(u * math.pi * teeth))) ** 2
             co = shell_point(R, a, pp, flare, 1 - v)
             if ridge:
                 co += co.normalized() * ridge * max(0, 1 - abs(u - 0.5) * 6)
@@ -390,11 +393,12 @@ def g_pauldron(ctx, p):
         rv = ctx.mat(p.get('rivet', 'rivet'))
         sh = J['upper_arm.' + side]
         c = sh + Vector((sgn * 0.015, 0.0, 0.035)) * ctx.k
-        tilt = (0, sgn * 38, 0)
+        tilt = (0, sgn * p.get('tilt', 38), 0)
+        flat, lflare, dag = p.get('flat', 0.62), p.get('flare', 0.2), p.get('dag', 0.0)
         M = _frame(c, tilt)
         bone = p.get('bone', 'shoulder') + '.' + side   # rides the collarbone: the arm swings under it
         r0 = 0.085 * sz
-        Rc = (r0, r0 * 1.12, r0 * 0.62)
+        Rc = (r0, r0 * 1.12, r0 * flat)
         # cap: a sharp crest over the outside, rolled rim, rivets round it
         out.append((shell(c, Rc, (o_ - 200, o_ + 200), (8, 88), m, rot=tilt, nu=32, nv=9,
                           thick=0.006, ridge=0.012 * sz, name='pauldron_cap'), bone))
@@ -402,7 +406,7 @@ def g_pauldron(ctx, p):
                          0.0055 * sz, rim_m, name='rim'), bone))
         out += [(o, bone) for o in rivets(c, Rc, (o_ - 140, o_ + 140), 16, rv, rot=tilt, n=9, r=0.0042 * sz)]
         # a second, smaller plate laid over the crown of the cap (layered, its own rim and rivets)
-        Ro = (r0 * 1.03, r0 * 1.15, r0 * 0.66)
+        Ro = (r0 * 1.03, r0 * 1.15, r0 * (flat + 0.04))
         out.append((shell(c, Ro, (o_ - 200, o_ + 200), (46, 88), m, rot=tilt, nu=32, nv=5,
                           thick=0.004, ridge=0.014 * sz, name='pauldron_crown'), bone))
         out.append((shell_rim(c, Ro, (o_ - 180, o_ + 180), 46, rim_m, rot=tilt, r=0.0045 * sz), bone))
@@ -412,13 +416,20 @@ def g_pauldron(ctx, p):
         lames = p.get('lames', 3)
         for i in range(lames):
             rr = prev * 1.05 + 0.003
-            lo = -8 - i * 14
+            lo = -8 - i * p.get('lame_step', 14)
             hi = lo + 22
             R = (rr, rr * 1.12, rr * 0.9)
-            out.append((shell(c, R, (o_ - 140, o_ + 140), (lo, hi), m, rot=tilt, nu=28, nv=4, flare=0.2,
-                              thick=0.004, ridge=0.007 * sz, name='pauldron_lame', scallop=(5 if i == lames - 1 else 0)), bone))
-            out.append((tube([M @ shell_point(R, math.radians(o_ + a), math.radians(lo), 0.2, 1.0) for a in range(-140, 141, 7)],
-                             0.0042 * sz, rim_m, name='rim'), bone))
+            fl = lflare * (1 + 0.35 * i)
+            dg = dag * (1 + 0.25 * i)
+            out.append((shell(c, R, (o_ - 140, o_ + 140), (lo, hi), m, rot=tilt, nu=32, nv=4, flare=fl,
+                              thick=0.004, ridge=0.007 * sz, name='pauldron_lame', dag=dg, teeth=4,
+                              scallop=(5 if i == lames - 1 and not dag else 0)), bone))
+            pts = []                 # the rolled rim follows the hem (and its points, when dagged)
+            for a in range(-140, 141, 4 if dag else 7):
+                u = (a + 140) / 280
+                ph_ = math.radians(lo) - math.radians(dg) * (1 - abs(math.sin(u * math.pi * 4))) ** 2
+                pts.append(M @ shell_point(R, math.radians(o_ + a), ph_, fl, 1.0))
+            out.append((tube(pts, (0.0032 if dag else 0.0042) * sz, rim_m, name='rim'), bone))
             out += [(o, bone) for o in rivets(c, R, (o_ - 120, o_ + 120), hi - 5, rv, rot=tilt, n=6, r=0.0038 * sz)]
             prev = rr
         if p.get('studs', False):
@@ -434,7 +445,7 @@ def g_pauldron(ctx, p):
         rg = random.Random(p.get('seed', 4) + sgn)
         for i in range(n):
             a = math.radians(o_ - 65 + i * 130 / max(1, n - 1))
-            w = M @ shell_point((prev, prev * 1.12, prev * 0.9), a, math.radians(lo), 0.2, 1.0)
+            w = M @ shell_point((prev, prev * 1.12, prev * 0.9), a, math.radians(lo), fl, 1.0)
             L = rg.uniform(0.035, 0.06) * sz
             for kk in range(2):
                 seg = cyl(w + Vector((0, 0, -L * (kk + 0.5) * 0.95)), 0.0055 * sz * (1 - 0.2 * kk), L * 0.9, bone_m, segs=7, bevel=0.002, name='fringe')
@@ -455,6 +466,22 @@ def g_pauldron(ctx, p):
                     r_b = 0.012 * sz * (1 - (t + 1) / 5) * (L / 0.12) ** 0.5 + 0.0008
                     out.append((_rod(pts[t], pts[t + 1], r_a, bone_m, r2=r_b, segs=8, name='horn'), bone))
                 out.append((torus(w, 0.014 * sz * (L / 0.12) ** 0.5, 0.0035 * sz, m, rot=tuple(math.degrees(x) for x in Vector((0, 0, 1)).rotation_difference((M.to_3x3() @ q).normalized()).to_euler()), segs=12, ring=5, name='horn_collar'), bone))
+        # blade fins: flat iron blades rising off the crest, swept up and back, sharp at the tip
+        for ph_a, ph_b, L, sweep in ((14, 40, 0.22, 0.12), (40, 62, 0.17, 0.25), (62, 82, 0.11, 0.4))[:p.get('fins', 0) if p.get('fin_side', side) == side else 0]:
+            qa, qb = shell_point(Rc, math.radians(o_), math.radians(ph_a)), shell_point(Rc, math.radians(o_), math.radians(ph_b))
+            wa, wb = M @ qa, M @ qb
+            nrm = (M.to_3x3() @ ((qa + qb) / 2)).normalized()
+            d = (nrm * 0.4 + Vector((0, sweep, 1.0))).normalized()
+            tip = (wa + wb) / 2 + d * L * sz
+            belly = wa.lerp(tip, 0.55) + Vector((0, -0.012 * sz, 0.0)) + nrm * 0.01 * sz
+            bmf = bmesh.new()
+            vs = [bmf.verts.new(x) for x in (wa, belly, tip, wb.lerp(tip, 0.5) + Vector((0, 0.008, 0)), wb)]
+            bmf.faces.new(vs)
+            mef = bpy.data.meshes.new('fin'); bmf.to_mesh(mef); bmf.free()
+            of = link(bpy.data.objects.new('fin', mef)); mef.materials.append(ctx.mat(p.get('fin_mat', p.get('mat', 'iron'))))
+            of = apply_mod(of, 'SOLIDIFY', thickness=0.007 * sz, offset=0)
+            of = apply_mod(of, 'BEVEL', width=0.0015, segments=1)
+            out.append((of, bone))
         # vertebra crest over the cap, front to back
         if p.get('crest', False):
             nv = p.get('crest_n', 6)
@@ -712,9 +739,12 @@ def g_spine_ridge(ctx, p):
 
 
 def g_staff(ctx, p):
-    """A tall staff in the right hand: iron-shod black wood, a bone cage and a skull at the head."""
+    """A tall staff: iron-shod black wood, a leather-bound grip where the hand holds it, a cage of
+    ribs round the shaft under the head and, at the top, a bone hand clutching a green ember
+    (p "head": "hand", the default) or the older skull in a bone cage ("skull")."""
     J = ctx.J
     m_w, m_i, m_b = ctx.mat(p.get('wood', 'wood')), ctx.mat(p.get('mat', 'iron')), ctx.mat(p.get('trim', 'bone'))
+    m_l = ctx.mat(p.get('wrap', 'leather'))
     bone = p.get('bone', 'hand.R')
     h = J['hand.R'] + (J['hand_end.R'] - J['hand.R']) * 0.45
     L = p.get('length', 1.95) * ctx.k
@@ -722,18 +752,116 @@ def g_staff(ctx, p):
     base = Vector((0, 0, 0)) if bone == 'root' else Vector((h.x - 0.05, h.y - 0.02, 0.0))
     top = base + Vector((0, 0, L))
     out = [(cyl((base + top) / 2, 0.016, L, m_w, r2=0.019, segs=10, bevel=0.0, name='staff'), bone)]
-    for z in (0.1, 0.55, 0.98):
-        out.append((torus(base + Vector((0, 0, L * z)), 0.02, 0.006, m_i, segs=14, ring=6, name='band'), bone))
-    head = top + Vector((0, 0, 0.07))
-    for i in range(5):
-        a = i * math.tau / 5
-        tip = head + Vector((math.cos(a) * 0.05, math.sin(a) * 0.05, 0.16))
-        mid = top + Vector((math.cos(a) * 0.065, math.sin(a) * 0.065, 0.08))
-        for a_, b_ in ((top, mid), (mid, tip)):
-            out.append((_rod(a_, b_, 0.006, m_b, r2=0.004, name='cage'), bone))
-    out += [(o, bone) for o in skull(head + Vector((0, 0, 0.02)), 0.085, m_b, jaw_open=12)]
-    if p.get('ember', True):
-        out.append((sphere(head + Vector((0, 0.01, 0.0)), 0.022, ctx.mat(p.get('glow', 'glow')), segs=12, rings=8, name='ember'), bone))
+    out.append((cyl(base + Vector((0, 0, 0.05)), 0.019, 0.1, m_i, r2=0.012, segs=10, bevel=0.002, name='ferrule'), bone))
+    for z in (0.1, 0.32, 0.75, 0.98):
+        out.append((torus(base + Vector((0, 0, L * z)), 0.021, 0.006, m_i, segs=14, ring=6, name='band'), bone))
+    # the grip: a leather wrap round the shaft where the hand holds it, iron collars at both ends
+    gz = h.z
+    for k in range(9):
+        out.append((torus(base + Vector((0, 0, gz - 0.14 + k * 0.035)), 0.0205, 0.0055, m_l, rot=(14, 0, 0), segs=12, ring=5, name='wrap'), bone))
+    for z in (gz - 0.17, gz + 0.18):
+        out.append((torus(base + Vector((0, 0, z)), 0.022, 0.0065, m_i, segs=14, ring=6, name='band'), bone))
+    if p.get('head', 'hand') == 'skull':
+        head = top + Vector((0, 0, 0.07))
+        for i in range(5):
+            a = i * math.tau / 5
+            tip = head + Vector((math.cos(a) * 0.05, math.sin(a) * 0.05, 0.16))
+            mid = top + Vector((math.cos(a) * 0.065, math.sin(a) * 0.065, 0.08))
+            for a_, b_ in ((top, mid), (mid, tip)):
+                out.append((_rod(a_, b_, 0.006, m_b, r2=0.004, name='cage'), bone))
+        out += [(o, bone) for o in skull(head + Vector((0, 0, 0.02)), 0.085, m_b, jaw_open=12)]
+        if p.get('ember', True):
+            out.append((sphere(head + Vector((0, 0.01, 0.0)), 0.022, ctx.mat(p.get('glow', 'glow')), segs=12, rings=8, name='ember'), bone))
+        return out
+    axis = Vector((top.x, top.y, 0))
+    # rib cage: three vertebrae up the back of the shaft, each with a pair of ribs bowing out round it
+    rz = top.z - 0.2
+    for i in range(3):
+        z = rz + i * 0.055
+        out += [(o, bone) for o in vertebra(axis + Vector((0, 0.024, z)), 0.028, m_b, rot=(-90, 0, 0))]
+        for sg in (-1, 1):
+            pts = []
+            for t in range(9):
+                a = math.radians(90 + sg * (20 + 150 * t / 8))
+                r = 0.026 + 0.03 * math.sin(math.pi * t / 8) * (1 - 0.15 * i)
+                pts.append(axis + Vector((math.cos(a) * r, math.sin(a) * r, z - 0.06 * math.sin(math.pi * t / 8))))
+            for a_, b_ in zip(pts, pts[1:]):
+                out.append((_rod(a_, b_, 0.0045, m_b, r2=0.0038, segs=6, name='rib'), bone))
+    out.append((torus(top + Vector((0, 0, -0.005)), 0.024, 0.008, m_i, segs=14, ring=6, name='band'), bone))
+    # the hand: a bony palm on the staff's end, four long fingers curling up and over the ember from
+    # behind, a thumb closing from the front, an iron claw on each tip
+    hsz = p.get('head_size', 1.0)
+    ec = top + Vector((0, 0, 0.1 * hsz))
+    out.append((sphere(top + Vector((0, 0, 0.028 * hsz)), 0.03 * hsz, m_b, scale=(1.0, 0.85, 1.0), segs=10, rings=7, name='palm'), bone))
+    out.append((sphere(ec, 0.034 * hsz, ctx.mat(p.get('glow', 'glow')), segs=14, rings=10, name='ember'), bone))
+    for i, (ang, ln) in enumerate(((-60, 0.95), (-20, 1.1), (20, 1.08), (60, 0.92), (180, 0.85))):
+        a = math.radians(ang + 90)                       # 0 = straight back (+Y); the thumb is in front
+        d = Vector((math.cos(a), math.sin(a), 0))
+        r = 0.05 * ln * hsz
+        pts = [top + Vector((0, 0, 0.03 * hsz)) + d * 0.024 * hsz]
+        for t in range(1, 5):
+            th = math.radians(-60 + 52 * t)              # sweep round the ember: below, out, up, over
+            pts.append(ec + d * (r * math.cos(th)) + Vector((0, 0, r * math.sin(th))) - d * (0.006 * hsz * t if t > 2 else 0))
+        for t, (a_, b_) in enumerate(zip(pts, pts[1:])):
+            rr = 0.0078 * hsz ** 0.7 * (1 - 0.16 * t)
+            out.append((_rod(a_, b_, rr, m_b, r2=rr * 0.85, segs=7, name='finger'), bone))
+            out.append((sphere(b_, rr * 1.18, m_b, segs=8, rings=5, name='knuckle'), bone))
+        tipd = (ec - pts[-1]).normalized()
+        out.append((_rod(pts[-1], pts[-1] + tipd * 0.022 * hsz + Vector((0, 0, -0.006)), 0.0042 * hsz, m_i, r2=0.0006, segs=6, name='claw'), bone))
+    return out
+
+
+def g_war_belt(ctx, p):
+    """A wide war belt: a deep leather band edged in iron, a big iron buckle plate (rolled rim,
+    corner rivets), and things hanging from it: chains swagged across the hips, bone talismans and
+    skull charms on cords. Rides the hips."""
+    J, k = ctx.J, ctx.k
+    m, mi, mb = ctx.mat(p.get('mat', 'leather')), ctx.mat(p.get('iron', 'iron')), ctx.mat(p.get('trim', 'bone'))
+    rv = ctx.mat(p.get('rivet', 'rivet'))
+    z = J['hips'].z + p.get('z', 0.06) * k
+    W = p.get('width', 0.075) * k
+    gap = p.get('gap', 0.03)
+    out = []
+    band, g = plate(ctx, m, (0, 360), lambda u: z - W / 2, lambda u: z + W / 2, gap,
+                    nodes=tuple(i / 12 for i in range(13)), nv=3, sub=2, thick=0.008, xlim=0.3, name='war_belt')
+    out.append((band, 'hips'))
+    for row in (g[0], g[-1]):
+        out.append((tube(row, 0.004 * k, mi, closed=True, name='belt_edge'), 'hips'))
+    for j in range(0, len(g[0]) - 1, 2):
+        out.append((_rivet_at(ctx, g[1][j], rv, r=0.0045, xlim=0.3), 'hips'))
+    # buckle: a heavy iron plate on the front, a rolled rim, corner rivets
+    front = _body_pt(ctx, z, -math.pi / 2, gap + 0.012, 0.3)
+    bw, bh = 0.13 * k, W * 1.35
+    out.append((box(front + Vector((0, -0.004, 0)), (bw, 0.014, bh), mi, bevel=0.005, name='buckle'), 'hips'))
+    out.append((tube([front + Vector((x, -0.012, y)) for x, y in ((-bw / 2, -bh / 2), (bw / 2, -bh / 2), (bw / 2, bh / 2), (-bw / 2, bh / 2))],
+                     0.006 * k, mi, closed=True, name='buckle_rim'), 'hips'))
+    for sx in (-1, 1):
+        for sz_ in (-1, 1):
+            out.append((sphere(front + Vector((sx * bw * 0.38, -0.013, sz_ * bh * 0.34)), 0.0065, rv, segs=8, rings=5, name='rivet'), 'hips'))
+    # chains swagged across each hip
+    for sgn in (1, -1):
+        a0, a1 = math.radians(-90 + sgn * 28), math.radians(-90 + sgn * 95)
+        n = 15
+        for i in range(n):
+            t = i / (n - 1)
+            a = a0 + (a1 - a0) * t
+            pt = _body_pt(ctx, z - W / 2, a, gap + 0.02, 0.3) + Vector((0, 0, -0.08 * k * math.sin(math.pi * t)))
+            out.append((torus(pt, 0.0085, 0.0026, mi, rot=(90 * (i % 2), 0, math.degrees(a) + 90), segs=10, ring=4, name='chain'), 'hips'))
+    # talismans on cords: finger bones and small skull charms
+    rg = random.Random(p.get('seed', 5))
+    for i, ang in enumerate(p.get('talismans', [-60, -120, -38, -142])):
+        a = math.radians(ang)
+        top_ = _body_pt(ctx, z - W / 2, a, gap + 0.024, 0.3)
+        Lc = rg.uniform(0.05, 0.1) * k
+        bot = top_ + Vector((0, 0, -Lc))
+        out.append((_rod(top_, bot, 0.0022, m, segs=5, name='cord'), 'hips'))
+        if i % 2 == 0:
+            for kk in range(2):
+                c0 = bot + Vector((0.009 * (kk - 0.5), 0, -0.02))
+                out.append((cyl(c0, 0.0055, 0.04, mb, segs=7, bevel=0.002, name='talisman'), 'hips'))
+                out.append((sphere(c0 + Vector((0, 0, -0.022)), 0.0068, mb, segs=8, rings=5, name='knuckle'), 'hips'))
+        else:
+            out += [(o, 'hips') for o in skull(bot + Vector((0, -0.004, -0.022)), 0.045 * k, mb, jaw_open=6, name='charm')]
     return out
 
 

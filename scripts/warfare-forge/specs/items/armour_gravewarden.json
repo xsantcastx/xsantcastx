@@ -1,5 +1,5 @@
 {"id": "armour_gravewarden", "kind": "item", "slot": "armour", "texture": 2048, "tris": 14000,
- "note": "Gravewarden: a necromancer's war-gear. Blackened iron lames, bone trim, a skull on the left pauldron and the belt, vertebrae down the back, a deep cowl. Original design.",
+ "note": "Gravewarden: a necromancer's war-gear. Blackened iron lames, bone trim, a skull on the left pauldron, blade fins on the right, dagged blade-like lames, vertebrae down the back, a deep cowl, a scale coat skirt edged in iron, an oxblood-lined cape, a wide war belt hung with chains and talismans. Original design.",
  "materials": {
    "iron":    {"kind": "iron", "color": "#5c5f66", "wear": 0.7, "dirt": 0.15},
    "rivet":   {"kind": "iron", "color": "#4a4440", "wear": 0.9, "dirt": 0.3},
@@ -9,7 +9,9 @@
    "mail":    {"kind": "mail", "color": "#7a7d84", "wear": 0.4, "dirt": 0.6},
    "cape":    {"kind": "cloth_torn", "color": "#121012", "wear": 0.3, "dirt": 0.9},
    "metal":   {"kind": "iron", "color": "#6a6058", "wear": 0.9, "dirt": 0.2},
-   "cloak":   {"kind": "cloth_torn", "color": "#1c0507", "wear": 0.3, "dirt": 0.9, "blood": 0.15}
+   "cloak":   {"kind": "cloth_torn", "color": "#1c0507", "wear": 0.3, "dirt": 0.9, "blood": 0.15},
+   "lining":  {"kind": "fabric", "color": "#3e080c", "wear": 0.3, "dirt": 0.5},
+   "scale":   {"kind": "mail", "color": "#5e6168", "wear": 0.5, "dirt": 0.5}
  },
  "garment": [
    {"regions": ["torso", "upper_arm", "forearm"], "mat": "mail", "thickness": 0.012},
@@ -20,17 +22,16 @@
  "gear": [
    {"type": "cuirass", "plates": 4},
    {"type": "fauld", "rows": 2},
-      {"type": "pauldron", "sides": ["L", "R"], "size": 1.75, "size_L": 1.15, "lames": 3, "skull": "L", "horns": "R", "fringe": 7},
+   {"type": "pauldron", "sides": ["L", "R"], "size": 1.4, "size_L": 1.1, "lames": 4, "flat": 0.45, "tilt": 42, "flare": 0.75, "dag": 15, "lame_step": 12, "skull": "L", "fins": 3, "fin_side": "R", "fin_mat": "metal", "fringe": 5},
    {"type": "bracer"},
    {"type": "greave"},
    {"type": "sabaton"},
    {"type": "tasset", "lames": 3},
    {"type": "hood"},
    {"type": "skull_mask"},
-   {"type": "skull_boss", "at": "belt"},
    {"type": "spine_ridge", "count": 11},
-   {"type": "robe", "length": 0.92, "gap": 55, "sim": true, "bending": 50},
-   {"type": "robe", "top": "shoulders", "length": 1.32, "gap": 205, "hem": 2.4, "folds": 11, "seed": 3, "mat": "cape", "sim": true, "bending": 35},
-   {"type": "belt", "mat": "leather", "pouch_mat": "leather", "holster": false}
+   {"type": "robe", "length": 0.78, "gap": 6, "hem": 1.6, "mat": "scale", "lining": "lining", "trim": "iron", "rag": 0, "sim": true, "bending": 60, "thick": 0.008},
+   {"type": "robe", "top": "shoulders", "length": 1.32, "gap": 205, "hem": 2.4, "folds": 11, "seed": 3, "mat": "cape", "lining": "lining", "rag": 0.45, "weight": 1.6, "thick": 0.008, "sim": true, "bending": 45},
+   {"type": "war_belt", "mat": "leather", "iron": "iron", "trim": "bone"}
  ],
  "variants": {}}
