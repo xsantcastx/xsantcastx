@@ -1,0 +1,19 @@
+{
+  "kind": "env",
+  "id": "wall_concrete_arm_broken",
+  "from": "wall_concrete_arm",
+  "ops": [
+    {
+      "params": {
+        "broken": 0.5
+      }
+    },
+    {
+      "seed": 9
+    }
+  ],
+  "tags": [
+    "broken"
+  ],
+  "about": "Broken half-tile concrete arm."
+}

@@ -1,0 +1,44 @@
+{
+  "kind": "env",
+  "id": "lamp_cobra",
+  "from": "lamp_street",
+  "tags": [
+    "modern",
+    "docks",
+    "industrial"
+  ],
+  "ops": [
+    {
+      "params": {
+        "style": "cobra",
+        "height": 5.2,
+        "arm": 1.1
+      }
+    },
+    {
+      "materials": {
+        "glow": {
+          "kind": "glow",
+          "color": "lamp_cold",
+          "emit": 8
+        },
+        "metal": {
+          "kind": "metal_painted",
+          "color": "slate",
+          "wear": 0.12,
+          "dirt": 0.8
+        }
+      }
+    }
+  ],
+  "light": {
+    "color": "lamp_cold",
+    "at": [
+      1.1,
+      0,
+      5.1
+    ],
+    "range": 12
+  },
+  "about": "Tall cobra-head lamp, cold light: docks, rail yard, power plant."
+}

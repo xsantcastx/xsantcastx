@@ -1,0 +1,41 @@
+{
+  "kind": "env",
+  "id": "ammo_box",
+  "piece": "ammo_box",
+  "tags": [
+    "ammo",
+    "military",
+    "loot",
+    "metal"
+  ],
+  "materials": {
+    "metal": {
+      "kind": "metal_painted",
+      "color": "olive_dark",
+      "wear": 0.12,
+      "dirt": 0.8
+    },
+    "steel": {
+      "kind": "metal_painted",
+      "color": "gunmetal",
+      "wear": 0.12,
+      "dirt": 0.8
+    },
+    "paint": {
+      "kind": "concrete",
+      "color": "#5e5642",
+      "wear": 0.9
+    }
+  },
+  "params": {},
+  "seed": 2,
+  "tris": 900,
+  "about": "Olive steel ammo box with handles: military loot.",
+  "category": "props/crates",
+  "texture": 512,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

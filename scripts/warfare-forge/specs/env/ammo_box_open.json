@@ -1,0 +1,18 @@
+{
+  "kind": "env",
+  "id": "ammo_box_open",
+  "from": "ammo_box",
+  "tags": [
+    "open",
+    "looted"
+  ],
+  "ops": [
+    {
+      "remove": [
+        "lid",
+        "latches"
+      ]
+    }
+  ],
+  "about": "Ammo box, lid gone."
+}

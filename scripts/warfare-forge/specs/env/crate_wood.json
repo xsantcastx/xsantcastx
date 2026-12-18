@@ -1,0 +1,47 @@
+{
+  "kind": "env",
+  "id": "crate_wood",
+  "piece": "crate",
+  "tags": [
+    "crate",
+    "cover",
+    "wood",
+    "supply",
+    "loot"
+  ],
+  "materials": {
+    "wood": {
+      "kind": "wood",
+      "color": "#4a3a26",
+      "wear": 0.5,
+      "dirt": 0.6
+    },
+    "steel": {
+      "kind": "metal_painted",
+      "color": "gunmetal",
+      "wear": 0.12,
+      "dirt": 0.8
+    },
+    "paint": {
+      "kind": "concrete",
+      "color": "#5e5440",
+      "dirt": 0.4,
+      "wear": 0.9
+    },
+    "dark": {
+      "kind": "soil",
+      "color": "#0d0b09"
+    }
+  },
+  "params": {},
+  "seed": 1,
+  "tris": 1500,
+  "about": "Wooden supply crate, crouch-cover high. The sim treats it as low cover.",
+  "category": "props/crates",
+  "texture": 512,
+  "solid": "crate",
+  "footprint": [
+    1,
+    1
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "kind": "env",
+  "id": "bollard",
+  "piece": "bollard",
+  "tags": [
+    "bollard",
+    "street",
+    "post"
+  ],
+  "materials": {
+    "metal": {
+      "kind": "metal_painted",
+      "color": "black",
+      "wear": 0.12,
+      "dirt": 0.8
+    }
+  },
+  "params": {},
+  "seed": 11,
+  "tris": 300,
+  "about": "Short iron bollard.",
+  "category": "props/street",
+  "texture": 512,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

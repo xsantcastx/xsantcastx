@@ -1,0 +1,101 @@
+{
+  "kind": "district",
+  "id": "military_base",
+  "about": "Military Base, deep west: concrete blocks, jersey barriers and sandbag nests, cold floodlights, falling ash.",
+  "tags": [
+    "district",
+    "military",
+    "concrete",
+    "checkpoint"
+  ],
+  "region": [
+    2,
+    50,
+    26,
+    22
+  ],
+  "seed": 7,
+  "walls": {
+    "straight": {
+      "wall_concrete": 4,
+      "wall_concrete_window": 3
+    },
+    "broken": {
+      "wall_concrete_broken": 3,
+      "wall_brick_stump": 1
+    },
+    "broken_rate": 0.18,
+    "post": {
+      "wall_concrete_post": 3,
+      "wall_concrete_post_broken": 1
+    },
+    "arm": "wall_concrete_arm",
+    "arm_broken": "wall_concrete_arm_broken"
+  },
+  "ground": {
+    "road": {
+      "slab_asphalt": 10,
+      "slab_asphalt_lane": 1
+    },
+    "kerb": "slab_pavement",
+    "lot": {
+      "slab_dirt": 2,
+      "slab_floor": 1
+    },
+    "floor": "slab_floor",
+    "plaza": "slab_plaza"
+  },
+  "crates": {
+    "ammo_box": 2,
+    "ammo_box_open": 1,
+    "crate_wood": 2,
+    "barrel_oil": 1
+  },
+  "rubble": {
+    "rubble_heap": 1
+  },
+  "dressing": {
+    "lamp_every": 9,
+    "lamps": {
+      "lamp_cobra": 3,
+      "lamp_street_dead": 1
+    },
+    "wreck_rate": 0.02,
+    "wrecks": {
+      "car_wreck_burnt": 2,
+      "car_wreck": 1
+    },
+    "road_junk_rate": 0.07,
+    "road_junk": {
+      "jersey_barrier": 3,
+      "sandbags": 2,
+      "sandbags_curved": 1,
+      "barricade_planks": 1
+    },
+    "wall_junk_rate": 0.25,
+    "wall_junk": {
+      "sandbags": 2,
+      "sandbags_low": 1,
+      "ammo_box": 1,
+      "barrel_oil": 1,
+      "jersey_barrier": 1
+    },
+    "lot_debris_rate": 0.1,
+    "lot_debris": {
+      "debris_concrete": 3,
+      "sandbags_curved": 1
+    },
+    "floor_debris_rate": 0.1,
+    "floor_debris": {
+      "debris_concrete": 1
+    }
+  },
+  "mood": {
+    "moon": 2.6,
+    "moon_color": "#7a8fb8",
+    "sky": "#0c0f16",
+    "sky_strength": 1.0,
+    "lamp_watts": 3200,
+    "exposure": 0.45
+  }
+}

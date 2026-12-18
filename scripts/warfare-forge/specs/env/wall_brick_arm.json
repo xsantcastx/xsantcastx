@@ -1,0 +1,19 @@
+{
+  "kind": "env",
+  "id": "wall_brick_arm",
+  "from": "wall_brick",
+  "tags": [
+    "arm",
+    "corner piece"
+  ],
+  "ops": [
+    {
+      "params": {
+        "x0": 0,
+        "x1": 1
+      }
+    }
+  ],
+  "tris": 1200,
+  "about": "Half-tile wall from the tile centre to its east edge: corners, T-junctions and ends are a post plus arms."
+}

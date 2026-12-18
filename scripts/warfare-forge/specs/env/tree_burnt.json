@@ -1,0 +1,29 @@
+{
+  "kind": "env",
+  "id": "tree_burnt",
+  "piece": "tree_burnt",
+  "tags": [
+    "tree",
+    "dead",
+    "burnt",
+    "woods",
+    "suburbs"
+  ],
+  "materials": {
+    "bark": {
+      "kind": "burnt",
+      "color": "#1a1410"
+    }
+  },
+  "params": {},
+  "seed": 10,
+  "tris": 1600,
+  "about": "Dead burnt tree, bare branches.",
+  "category": "nature",
+  "texture": 512,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "kind": "district",
+  "id": "docks",
+  "about": "The Docks, east by The Bay: concrete sheds, rusted drums, tall cold lamps, sea fog.",
+  "tags": [
+    "district",
+    "docks",
+    "concrete",
+    "industrial"
+  ],
+  "region": [
+    70,
+    36,
+    24,
+    24
+  ],
+  "seed": 9,
+  "walls": {
+    "straight": {
+      "wall_concrete": 4,
+      "wall_concrete_window": 3
+    },
+    "broken": {
+      "wall_concrete_broken": 3,
+      "wall_brick_stump": 1
+    },
+    "broken_rate": 0.18,
+    "post": {
+      "wall_concrete_post": 3,
+      "wall_concrete_post_broken": 1
+    },
+    "arm": "wall_concrete_arm",
+    "arm_broken": "wall_concrete_arm_broken"
+  },
+  "ground": {
+    "road": {
+      "slab_asphalt": 10,
+      "slab_asphalt_manhole": 1
+    },
+    "kerb": "slab_pavement",
+    "lot": {
+      "slab_floor": 2,
+      "slab_dirt": 1
+    },
+    "floor": "slab_floor",
+    "plaza": "slab_plaza"
+  },
+  "crates": {
+    "barrel_rust": 2,
+    "barrel_oil": 2,
+    "crate_wood": 2,
+    "crate_wood_plain": 1
+  },
+  "rubble": {
+    "rubble_heap": 1
+  },
+  "dressing": {
+    "lamp_every": 8,
+    "lamps": {
+      "lamp_cobra": 4,
+      "lamp_street_dead": 1
+    },
+    "wreck_rate": 0.03,
+    "wrecks": {
+      "car_wreck": 1,
+      "car_wreck_burnt": 1
+    },
+    "road_junk_rate": 0.04,
+    "road_junk": {
+      "tyre_stack": 2,
+      "debris_concrete": 2
+    },
+    "wall_junk_rate": 0.28,
+    "wall_junk": {
+      "barrel_rust": 3,
+      "barrel_oil": 2,
+      "dumpster": 1,
+      "tyre_stack": 1,
+      "crate_wood_plain": 1
+    },
+    "lot_debris_rate": 0.1,
+    "lot_debris": {
+      "debris_concrete": 2,
+      "barrel_rust": 1
+    },
+    "floor_debris_rate": 0.08,
+    "floor_debris": {
+      "debris_concrete": 1
+    }
+  },
+  "mood": {
+    "moon": 3.4,
+    "moon_color": "#7d97c4",
+    "sky": "#101622",
+    "sky_strength": 1.6,
+    "lamp_watts": 3000,
+    "exposure": 0.45
+  }
+}

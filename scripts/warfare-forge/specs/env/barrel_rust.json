@@ -1,0 +1,19 @@
+{
+  "kind": "env",
+  "id": "barrel_rust",
+  "from": "barrel_oil",
+  "tags": [
+    "rust"
+  ],
+  "ops": [
+    {
+      "materials": {
+        "metal": {
+          "kind": "rust",
+          "color": "rust"
+        }
+      }
+    }
+  ],
+  "about": "Rusted-through drum."
+}

@@ -1,0 +1,37 @@
+{
+  "kind": "env",
+  "id": "wall_concrete",
+  "from": "wall_brick",
+  "tags": [
+    "concrete",
+    "docks",
+    "military",
+    "industrial"
+  ],
+  "ops": [
+    {
+      "materials": {
+        "wall": {
+          "kind": "concrete",
+          "color": "concrete",
+          "soot": 0.55,
+          "wear": 0.5
+        },
+        "trim": {
+          "kind": "concrete",
+          "color": "concrete_dark"
+        },
+        "rubble": {
+          "kind": "concrete",
+          "color": "concrete"
+        }
+      }
+    },
+    {
+      "params": {
+        "cornice": false
+      }
+    }
+  ],
+  "about": "Poured concrete wall, stained and cracked: docks, military base, power plant."
+}

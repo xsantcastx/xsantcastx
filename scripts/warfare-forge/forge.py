@@ -4,6 +4,7 @@
         [--preview out.png] [--no-compress]
 
 Spec kinds: base (players/), item (items/: one equippable piece + its skins), loadout (presets),
+env (env/: city pieces, props, ground slabs; variants via "from" + "ops", see forge/library.py),
 character (all-in-one NPCs and the undead), gun (guns/).
 
 Runs on Blender-as-a-module (`pip install bpy`, Python 3.13). Writes to src/assets/warfare/models/
@@ -46,6 +47,14 @@ def main(argv):
         if kind == 'item':
             paths = modular.build_item(spec, base_spec, OUT)
             built += paths; print(f'{spec["id"]}: {len(paths)} GLB (with skins)')
+            continue
+        if kind == 'env':
+            from forge import env, library
+            full = library.resolve(spec)
+            path = os.path.join(OUT, 'env', spec['id'] + '.glb')
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            obj = env.build(full, path)
+            built.append(path); print(f'{spec["id"]}: {util.tri_count(obj)} tris (env)')
             continue
         if kind == 'loadout':
             print(f'{spec["id"]}: loadout (preset, nothing to export; render it with preview.py)')

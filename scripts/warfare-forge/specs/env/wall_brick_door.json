@@ -1,0 +1,23 @@
+{
+  "kind": "env",
+  "id": "wall_brick_door",
+  "from": "wall_brick",
+  "tags": [
+    "door",
+    "doorway"
+  ],
+  "ops": [
+    {
+      "params": {
+        "door": true
+      }
+    },
+    {
+      "remove": [
+        "cornice"
+      ]
+    }
+  ],
+  "solid": null,
+  "about": "Brick wall with a walk-through doorway (not solid)."
+}

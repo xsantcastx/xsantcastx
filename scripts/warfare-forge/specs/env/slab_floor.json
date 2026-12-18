@@ -1,0 +1,34 @@
+{
+  "kind": "env",
+  "id": "slab_floor",
+  "piece": "slab",
+  "tags": [
+    "ground",
+    "floor",
+    "interior"
+  ],
+  "materials": {
+    "ground": {
+      "kind": "concrete",
+      "color": "concrete_dark",
+      "dirt": 0.7
+    },
+    "rubble": {
+      "kind": "plaster",
+      "color": "plaster_grey"
+    }
+  },
+  "params": {
+    "debris": 8
+  },
+  "seed": 10,
+  "about": "Inside a ruin: dusty concrete floor with fallen plaster.",
+  "category": "ground/slabs",
+  "texture": 512,
+  "tris": 400,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

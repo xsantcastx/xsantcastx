@@ -1,0 +1,33 @@
+{
+  "kind": "env",
+  "id": "rubble_heap",
+  "piece": "rubble_heap",
+  "tags": [
+    "rubble",
+    "heap",
+    "cover",
+    "ruin"
+  ],
+  "materials": {
+    "rubble": {
+      "kind": "concrete",
+      "color": "concrete_dark",
+      "dirt": 0.7
+    },
+    "brick": {
+      "kind": "brick",
+      "color": "brick_red"
+    }
+  },
+  "params": {},
+  "seed": 5,
+  "tris": 2000,
+  "about": "A collapsed-wall mound: Rubble tiles in the sim.",
+  "category": "props/debris",
+  "texture": 512,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

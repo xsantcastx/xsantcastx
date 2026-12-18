@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "crate_wood_plain",
+  "from": "crate_wood",
+  "tags": [
+    "plain"
+  ],
+  "ops": [
+    {
+      "remove": [
+        "stencil",
+        "slats"
+      ]
+    }
+  ],
+  "about": "Plain crate: no stencil, no cross slats."
+}

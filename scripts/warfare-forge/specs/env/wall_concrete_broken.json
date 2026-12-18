@@ -1,0 +1,20 @@
+{
+  "kind": "env",
+  "id": "wall_concrete_broken",
+  "from": "wall_concrete",
+  "tags": [
+    "broken",
+    "ruin"
+  ],
+  "ops": [
+    {
+      "params": {
+        "broken": 0.6
+      }
+    },
+    {
+      "seed": 13
+    }
+  ],
+  "about": "Blown concrete wall with rebar sticking out."
+}

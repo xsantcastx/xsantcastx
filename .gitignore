@@ -134,3 +134,4 @@ playwright-report/
 e2e/artifacts/
 .lighthouseci/
 scripts/world-sim.generated.mjs
+scripts/warfare-forge/library/*.lock

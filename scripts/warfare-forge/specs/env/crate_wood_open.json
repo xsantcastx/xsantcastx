@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "crate_wood_open",
+  "from": "crate_wood",
+  "tags": [
+    "open",
+    "looted"
+  ],
+  "ops": [
+    {
+      "remove": [
+        "lid"
+      ]
+    }
+  ],
+  "about": "The same crate with its lid off (looted)."
+}
