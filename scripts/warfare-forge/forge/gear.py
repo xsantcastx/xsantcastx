@@ -518,14 +518,46 @@ def g_melee(ctx, p):
         ctx.b['_melee_weathered'] = True
     J = ctx.J
     h = J['hand.R'] + (J['hand_end.R'] - J['hand.R']) * 0.45
-    d = (J['hand_end.R'] - J['hand.R']).normalized()                     # wrist -> fingers
-    f = Vector((0, -1, 0))
-    g = (f - d * f.dot(d)).normalized()                                  # the fist's grip axis, pointing ahead
-    x = d.cross(g).cross(g).normalized() * -1                            # edge toward the fingers
-    y = g.cross(x).normalized()
+    # held ready: the weapon points ahead and up (p "ready", degrees above level, default 30) so its
+    # silhouette reads from the iso camera instead of hanging down the thigh; flat sides face left and
+    # right, edge down and forward. Fixed in the rest pose; clips move it with hand.R.
+    a = math.radians(p.get('ready', 30))
+    g = Vector((0, -math.cos(a), math.sin(a)))
+    y = Vector((1, 0, 0))
+    x = y.cross(g).normalized()
     M = Matrix((( x.x, y.x, g.x, h.x), (x.y, y.y, g.y, h.y), (x.z, y.z, g.z, h.z), (0, 0, 0, 1)))
     parts = place(MELEE[p['weapon']](ctx), M)                           # real size on every body
     return [(o, 'hand.R') for objs in parts.values() for o in objs]
+
+
+def g_bounty_sack_worn(ctx, p):
+    """The bounty carrier's sack slung on the back: the same sack as the ground drop (forge/loot.py),
+    a little smaller, hanging between the shoulder blades from a rope across the chest, so everyone
+    can see who carries the head. Bone: chest."""
+    from .loot import p_loot_bounty_sack
+    from .melee import place
+    if not hasattr(ctx, 'seed'):
+        ctx.seed = 5
+    J = ctx.J
+    if p.get('weather') and not ctx.b.get('_sack_weathered'):
+        from .loot import weather
+        for k, w in p['weather'].items():
+            if k in ctx.M:
+                weather(ctx.M[k], **w)
+        ctx.b['_sack_weathered'] = True
+    parts = p_loot_bounty_sack(ctx, {})
+    parts['rope'] = parts['rope'][:1]                       # keep the tie, drop the loose ground rope
+    back = J['chest'] + Vector((0.03, 0.2 * ctx.k, -0.12 * ctx.k))
+    M = Matrix.Translation(back) @ Matrix.Rotation(math.radians(-12), 4, 'X') @ Matrix.Rotation(math.radians(8), 4, 'Y') \
+        @ Matrix.Diagonal((0.8, 0.8, 0.8, 1)) @ Matrix.Translation((0, 0, -0.16))
+    out = [(o, 'chest') for objs in place(parts, M).values() for o in objs]
+    # the sling: a rope from the right shoulder across the chest to the left hip
+    sh, hip = J['shoulder.R'] + Vector((0, 0, 0.04)), J['thigh.L'] + Vector((0.04, 0, 0.1))
+    from .armour import _rod
+    for a_, b_ in ((sh + Vector((0, -0.12 * ctx.k, 0)), hip + Vector((0, -0.12 * ctx.k, 0))),
+                   (sh + Vector((0, 0.1 * ctx.k, 0)), back + Vector((0, 0, 0.05)))):
+        out.append((_rod(a_, b_, 0.008, ctx.mat('rope'), segs=5, name='sling'), 'chest'))
+    return out
 
 def g_mask(ctx, p):
     """Lower-face wrap (shemagh / balaclava front). "down": true pulls it under the chin as a loose

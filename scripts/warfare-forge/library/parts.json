@@ -84,6 +84,18 @@
   "books",
   "case"
  ],
+ "bounty_board": [
+  "board",
+  "braces",
+  "header",
+  "lantern",
+  "nails",
+  "posts",
+  "roof",
+  "scraps",
+  "sheets",
+  "swap_poster"
+ ],
  "bounty_sack": [
   "neck",
   "rope",
@@ -207,6 +219,11 @@
   "lumps",
   "planks",
   "rebar"
+ ],
+ "dog_tags": [
+  "chain",
+  "rims",
+  "tags"
  ],
  "door_brick": [
   "body",
@@ -723,6 +740,11 @@
   "plinth",
   "shutter",
   "sill"
+ ],
+ "wanted_poster": [
+  "nails",
+  "sheet",
+  "swap_poster"
  ],
  "wardrobe": [
   "body",

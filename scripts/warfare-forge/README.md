@@ -394,6 +394,12 @@ Reading rules (how D2R, PoE and Hunt make drops read from far):
 - A distinct outline each, at rest on z = 0, origin at the footprint centre. Budget <= 1.5k tris and
   <= 80 KB (the set is 130 to 830 tris, 22 to 67 KB).
 
+Held, worn and swap pieces: a melee pickup has `items/<id>_held` (g_melee, right fist, "ready" 30
+degrees up), a wearable one `items/<id>_worn`; items.json links them as `held` / `worn`. Parts named
+`swap_<name>` (wanted poster, bounty board) stay out of the bake as their own mesh + material with a 0..1
+UV and the spec's `swap_image` placeholder, so the game can put any texture on them. `"weather"` blocks
+(forge/loot.py weather: rust, chips, grime, seep, blood) grit any env, loot or held material.
+
 ## The asset library (one place for every asset)
 
 Every asset, environment pieces, items, skins, characters, guns and attachments, is listed in

@@ -265,6 +265,100 @@ def p_loot_throwable(ctx, p):
     from .melee import ground_pose
     return ground_pose('throwable', p['throwable'], ctx)
 
+
+def _uv_plane(w, h, at, mat=None, name='swap', rot_x=90):
+    """A w x h quad with a full 0..1 UV (for swap faces), standing up facing -Y at `at`."""
+    import bmesh, bpy
+    from .util import link
+    bm = bmesh.new()
+    vs = [bm.verts.new((x, 0, z)) for x, z in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2))]
+    f = bm.faces.new(vs)
+    uv = bm.loops.layers.uv.new('UVMap')
+    for loop, (u, v) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+        loop[uv].uv = (u, v)
+    bmesh.ops.recalc_face_normals(bm, faces=[f])
+    if f.normal.y > 0:
+        bmesh.ops.reverse_faces(bm, faces=[f])
+    bmesh.ops.translate(bm, verts=bm.verts, vec=at)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = link(bpy.data.objects.new(name, me))
+    if mat is not None:
+        me.materials.append(mat)
+    return o
+
+
+def p_wanted_poster(ctx, p):
+    """A wanted poster nailed up: aged paper sheet with curled corners and four nails, and a swap face
+    (mesh 'swap_poster', UV 0..1) the game textures with the bounty's poster. Wall prop: origin at
+    the sheet's centre, facing -Y (the district builder hangs it on a wall). params: width, height."""
+    w, h = p.get('width', 0.42), p.get('height', 0.56)
+    paper, iron = ctx.mat('paper'), ctx.mat('metal', 'paper')
+    sheet = box((0, 0.0, 0), (w + 0.02, 0.004, h + 0.02), paper, bevel=0, segs=1)
+    from .env import subdiv
+    subdiv(sheet, 3)
+    for v in sheet.data.vertices:                       # corners curl off the wall
+        cx, cz = abs(v.co.x) / (w / 2 + 0.01), abs(v.co.z) / (h / 2 + 0.01)
+        v.co.y -= 0.012 * max(0.0, cx + cz - 1.4) ** 1.5 * 4
+    nails = [cyl((sx * (w / 2 - 0.015), -0.004, sz * (h / 2 - 0.015)), 0.006, 0.006, iron, rot=(90, 0, 0), segs=6, bevel=0)
+             for sx in (-1, 1) for sz in (-1, 1)]
+    face = _uv_plane(w - 0.012, h - 0.012, (0, -0.0035, 0), None, 'swap_poster')
+    return {'sheet': [sheet], 'nails': nails, 'swap_poster': [face]}
+
+
+def p_bounty_board(ctx, p):
+    """Haven's bounty board: a plank notice board on two posts under a little shingle roof, a lantern
+    hanging from the eave, a header plank, and six poster slots (meshes swap_poster_0..5, UV 0..1) the
+    game fills with the live bounties. On the ground, origin at its centre, facing -Y."""
+    wood, dark, iron, paper = ctx.mat('wood'), ctx.mat('dark', 'wood'), ctx.mat('metal', 'wood'), ctx.mat('paper', 'wood')
+    glow = ctx.mat('glow', 'paper')
+    W, H = 2.2, 2.7
+    parts = {'posts': [box((sx * (W / 2 + 0.04), 0, H / 2), (0.14, 0.14, H), wood, bevel=0.01, segs=1) for sx in (-1, 1)]}
+    planks = []
+    for k in range(7):
+        z = 0.85 + k * 0.2
+        planks.append(box((0, 0.02, z), (W, 0.05, 0.19), wood if k % 2 else dark, bevel=0.006, segs=1,
+                          rot=(0, ctx.rand.uniform(-0.6, 0.6), 0)))
+    parts['board'] = planks
+    parts['header'] = [box((0, -0.02, H - 0.24), (W * 0.7, 0.05, 0.22), dark, bevel=0.01, segs=1)]
+    parts['roof'] = [box((0, sy * 0.2, H + 0.1), (W + 0.5, 0.5, 0.05), dark, bevel=0.005, segs=1, rot=(sy * 28, 0, 0)) for sy in (-1, 1)]
+    parts['braces'] = [box((sx * (W / 2 + 0.04), 0, 0.5), (0.06, 0.6, 0.06), wood, bevel=0.004, segs=1, rot=(40, 0, 0)) for sx in (-1, 1)]
+    pw, ph = 0.42, 0.56
+    sheets, faces, nails = [], [], []
+    for r_ in range(2):
+        for c_ in range(3):
+            x, z = (c_ - 1) * 0.62, 1.15 + r_ * 0.68
+            rz = ctx.rand.uniform(-4, 4)
+            sh = box((x, -0.008, z), (pw + 0.02, 0.004, ph + 0.02), paper, bevel=0, segs=1, rot=(0, rz, 0))
+            sheets.append(sh)
+            f = _uv_plane(pw - 0.012, ph - 0.012, (0, 0, 0), None, 'swap_poster')
+            from mathutils import Matrix
+            import math as _m
+            f.data.transform(Matrix.Translation((x, -0.0112, z)) @ Matrix.Rotation(_m.radians(rz), 4, 'Y'))
+            faces.append(f)
+            nails.append(cyl((x, -0.012, z + ph / 2 - 0.01), 0.008, 0.01, iron, rot=(90, 0, 0), segs=6, bevel=0))
+    parts['sheets'], parts['swap_poster'], parts['nails'] = sheets, faces, nails
+    lx = W / 2 - 0.1
+    parts['lantern'] = [cyl((lx, -0.32, H - 0.15), 0.004, 0.25, iron, segs=4, bevel=0),
+                        cyl((lx, -0.32, H - 0.36), 0.07, 0.03, iron, segs=8, bevel=0),
+                        cyl((lx, -0.32, H - 0.45), 0.055, 0.15, glow, segs=8, bevel=0),
+                        cyl((lx, -0.32, H - 0.54), 0.07, 0.03, iron, segs=8, bevel=0)]
+    parts['scraps'] = [box((ctx.rand.uniform(-0.9, 0.9), -0.006, ctx.rand.uniform(0.9, 2.1)), (0.12, 0.003, 0.08), paper, bevel=0,
+                           segs=1, rot=(0, ctx.rand.uniform(-20, 20), 0)) for _ in range(5)]
+    return parts
+
+
+def p_loot_dog_tags(ctx, p):
+    """A pair of dog tags on a ball chain, the tags fanned on top of the coiled chain, rubber silencer
+    rims. Parts: tags, rims, chain."""
+    steel, rubber = ctx.mat('main'), ctx.mat('rim', 'main')
+    tags, rims = [], []
+    for k, (x, y, a) in enumerate(((0.0, 0.0, 10), (0.014, 0.01, -22))):
+        tags.append(box((x, y, 0.003 + k * 0.0025), (0.029, 0.05, 0.0012), steel, bevel=0.006, segs=2, rot=(0, 0, a)))
+        rims.append(torus((x, y, 0.003 + k * 0.0025), 0.022, 0.002, rubber, rot=(0, 0, a), scale=(0.7, 1.15, 0.6), segs=14, ring=3))
+    chain = [torus((-0.005, 0.045, 0.002), 0.045, 0.0018, steel, scale=(1.0, 0.7, 0.5), segs=24, ring=3),
+             torus((0.01, 0.035, 0.003), 0.035, 0.0018, steel, rot=(0, 0, 40), scale=(1.0, 0.6, 0.5), segs=20, ring=3)]
+    return {'tags': tags, 'rims': rims, 'chain': chain}
+
 # ---------------------------------------------------------------------------------------------
 # weathering: the grit pass laid over any finished material (spec "weather": {material key: {...}})
 # ---------------------------------------------------------------------------------------------

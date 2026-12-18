@@ -84,7 +84,7 @@ def main(argv):
             path = os.path.join(OUT, kind, spec['id'] + '.glb')
             os.makedirs(os.path.dirname(path), exist_ok=True)
             obj = env.build(full, path)
-            (webp_only if kind == 'loot' else raw).add(path)   # env GLBs ship uncompressed: the site's CSP has no 'wasm-unsafe-eval' for MeshoptDecoder
+            (webp_only if kind == 'loot' or spec.get('swap_image') else raw).add(path)   # env GLBs ship uncompressed: the site's CSP has no 'wasm-unsafe-eval' for MeshoptDecoder
             built.append(path); print(f'{spec["id"]}: {util.tri_count(obj)} tris (env)')
             continue
         if kind == 'loadout':

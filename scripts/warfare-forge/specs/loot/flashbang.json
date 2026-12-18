@@ -47,9 +47,9 @@
     "why": "no use in the sim yet: melee and throwing land in a follow-up"
   },
   "scale": [
-    2.0,
-    2.0,
-    2.0
+    3.0,
+    3.0,
+    3.0
   ],
   "tris": 1200,
   "texture": 256,
