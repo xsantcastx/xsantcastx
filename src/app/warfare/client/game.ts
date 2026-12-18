@@ -22,11 +22,18 @@ import { wearLevel } from './grime';
 import { ELITE_TIER, GUN_TIERS, gunRecord, type HandOver, type KillType } from '../sim/guns';
 import { addTodayKill, readToday, type TodayKills } from './today';
 import { ChatPanel } from './chat-ui';
+import { BagPanel, type BagPile, type BagView, cellsOf, RARITY_COLOR } from './bag-ui';
+import { applyBagOp, type BagOp, type Blip, handStats, heartbeat, reserveAmmo } from '../sim/bag';
+import { BAG_COLS, bagRows } from '../sim/inventory';
+import { HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, type Mount } from '../sim/items';
+import { LOOT_REACH, materialise, nearestCrate, nearestPile, sizer, spill, takeFromPile } from '../sim/loot';
+import { addToBag } from '../sim/inventory';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
 
 /** Same seed for everyone, so every client and the server build the same Ashfall. */
 export const ASHFALL_SEED = 20261218;
 const STEP = 1 / 60;
+const RARITY_RANK = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 } as const;
 const ME = 'me';
 /** The HUD warns this long before night falls. */
 const NIGHT_WARN_S = 120;
@@ -41,6 +48,8 @@ export interface GameHost {
   hud: HTMLElement;
   /** Where the chat window and invite chip go (chat-ui.ts). */
   chat: HTMLElement;
+  /** Where the Bag screen and its phone button go (bag-ui.ts). */
+  bag: HTMLElement;
 }
 
 /** One gun's war record, printed on the Locker's war paper (sim/guns.ts GunRecord, read-only). */
@@ -121,11 +130,10 @@ export class WarfareGame {
   // effects and HUD state
   /** A kill by you or your party: one line under the notice chip for KILL_LINE_S. */
   private killLine: { text: string; age: number } | null = null;
-  /**
-   * The map is an item (design, 2026-12-18): no minimap in play. TODO(compass): a found or bought
-   * compass sets this; then M opens and closes the map.
-   */
-  private hasCompass = false;
+  /** The heartbeat sensor's last pulse (sim/bag.ts heartbeat): what it showed and when. */
+  private beat: { blips: Blip[]; at: number } = { blips: [], at: -99 };
+  /** The Bag screen (bag-ui.ts). */
+  readonly bag: BagPanel;
   /** When this life began (world seconds): the UI wears with time alive and is clean again after a death. */
   private lifeStart = 0;
   private living = false;
@@ -153,6 +161,11 @@ export class WarfareGame {
     this.dom = new WarHud(host.hud);
     this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
     this.chat = new ChatPanel(host.chat, this.social, host.t, host.touch, typing => { if (typing) { this.keys.clear(); this.mouseDown = false; } });
+    this.bag = new BagPanel(host.bag, {
+      view: () => this.bagView(),
+      rev: () => this.bagRev(),
+      op: (o: BagOp) => this.bagOp(o),
+    }, host.t, host.touch);
   }
 
   start(): void {
@@ -178,6 +191,7 @@ export class WarfareGame {
     cancelAnimationFrame(this.raf);
     for (const c of this.cleanups) c();
     this.view.dispose();
+    this.bag.dispose();
     delete (window as unknown as Record<string, unknown>)['__warfare'];
   }
 
@@ -262,6 +276,8 @@ export class WarfareGame {
     this.ageEffects(dt);
     this.social.update(this.world.time);
     this.chat.update();
+    this.bag.update();
+    this.pulse();
     // Camera follows you, leaning a little toward where you aim.
     const lean = this.host.touch ? 0 : 48;
     const tx = this.me.x + Math.cos(this.me.aim) * lean;
@@ -523,12 +539,14 @@ export class WarfareGame {
       wear: this.wear(),
       armour: me.armour,
       armourMax: me.maxArmour,
-      map: this.hasCompass && this.mapOpen,
+      map: this.hasMap() && this.mapOpen,
       mates: this.social.party()?.members.filter(m => !m.me && m.alive) ?? [],
     }, this.world, me, me.alive);
 
     this.drawHitArcs();
-    if (me.alive && !me.risen) this.drawDoorHint();
+    this.drawLoot();
+    if (me.alive && !me.risen && !this.drawLootHint()) this.drawDoorHint();
+    this.drawHeartbeat();
 
     // Phone sticks.
     if (this.host.touch) {
@@ -567,6 +585,120 @@ export class WarfareGame {
       g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(this.w / 2 - w / 2, y + 10, w, 6);
       g.fillStyle = '#d8a25a'; g.fillRect(this.w / 2 - w / 2, y + 10, w * k, 6);
     }
+  }
+
+  // ── Items: the Bag screen, loot on the ground, the heartbeat sensor ──────
+
+  /** The heartbeat sensor on the gun in hand is the map (owner, 2026-12-18: it replaces the compass). */
+  private hasMap(): boolean {
+    return this.me.alive && !this.me.risen && handStats(this.world, this.me).heartbeat;
+  }
+
+  private bagRev(): string {
+    const me = this.me;
+    const piles = this.nearPiles().map(p => p.id).join(',');
+    return `${me.invRev ?? 0}:${this.world.loot.rev}:${piles}:${me.alive}:${me.guns[0].serial}:${me.guns[1].serial}:${Math.round(me.armour)}:${me.using?.id ?? ''}:${me.scrap ?? 0}`;
+  }
+
+  private nearPiles() {
+    return this.world.loot.piles.filter(p => Math.hypot(p.x - this.me.x, p.y - this.me.y) <= LOOT_REACH);
+  }
+
+  bagView(): BagView {
+    const me = this.me, w = this.world, size = sizer(w);
+    const extra = (inst: { serial?: string; ammo?: number }) => {
+      if (!inst.serial) return {};
+      const rec = w.armory.guns.get(inst.serial);
+      const atts: Partial<Record<Mount, string>> = {};
+      for (const a of rec?.attachments ?? []) { const m = itemDef(a.id)?.attachment?.mount; if (m) atts[m] = a.id; }
+      const held = me.guns.find(g => g.serial === inst.serial);
+      return { serial: inst.serial, ammo: held ? held.ammo : inst.ammo, atts };
+    };
+    const { items, equip } = cellsOf(me.inv, uid => size(me.inv.items.get(uid)!), uid => extra(me.inv.items.get(uid)!));
+    const ground: BagPile[] = this.nearPiles().map(p => ({
+      pile: p.id, of: p.of ? (w.soldiers.get(p.of)?.name ?? p.of) : undefined,
+      items: p.items.map(i => { const [cw, ch] = size(i); return { uid: i.uid, id: i.id, qty: i.qty, x: 0, y: 0, w: cw, h: ch, rot: false, ...extra(i) }; }),
+    }));
+    return { cols: BAG_COLS, rows: bagRows(me.inv), items, equip, ground, scrap: me.scrap ?? 0, armour: me.armour, armourMax: me.maxArmour, using: me.using?.id ?? null, alive: me.alive };
+  }
+
+  /** A Bag screen action: the sim decides (offline here; through the front server when online). */
+  bagOp(op: BagOp): boolean {
+    if (this.net) { this.net.send('bag', op); return true; }
+    return applyBagOp(this.world, this.me, op);
+  }
+
+  /** Every pulse of the heartbeat sensor: who is near (offline the sim answers; online the server sends it). */
+  private pulse(): void {
+    const now = this.world.time;
+    if (now - this.beat.at < HEARTBEAT_PULSE_S) return;
+    this.beat = { blips: this.net ? this.net.beat.splice(0) : heartbeat(this.world, this.me), at: now };
+  }
+
+  /**
+   * The sensor's screen, Modern Warfare 3 style: a small round scope at the bottom centre, you in the
+   * middle, aim up; each pulse lights the blips, which fade until the next one. Only while the gun in
+   * hand carries a sensor.
+   */
+  private drawHeartbeat(): void {
+    if (!this.hasMap()) return;
+    const g = this.ctx, r = 46;
+    const cx = this.w / 2, cy = this.h - (this.host.touch ? 70 : 62);
+    const k = Math.max(0, 1 - (this.world.time - this.beat.at) / HEARTBEAT_PULSE_S);
+    g.save();
+    g.fillStyle = 'rgba(6,14,8,0.72)'; g.strokeStyle = 'rgba(120,200,120,0.55)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.strokeStyle = `rgba(120,220,120,${0.25 + 0.5 * k})`; g.lineWidth = 1;
+    g.beginPath(); g.arc(cx, cy, r * (1 - k), 0, Math.PI * 2); g.stroke();
+    // Rotate so your aim points up the scope.
+    const a = -this.me.aim - Math.PI / 2;
+    for (const b of this.beat.blips) {
+      const dx = b.x - this.me.x, dy = b.y - this.me.y;
+      const d = Math.min(1, Math.hypot(dx, dy) / HEARTBEAT_RANGE) * (r - 5);
+      const ang = Math.atan2(dy, dx) + a;
+      g.fillStyle = b.dead ? `rgba(140,220,90,${0.3 + 0.7 * k})` : `rgba(240,70,60,${0.3 + 0.7 * k})`;
+      g.beginPath(); g.arc(cx + Math.cos(ang) * d, cy + Math.sin(ang) * d, b.dead ? 2.5 : 3.5, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = '#e8dcc4'; g.beginPath(); g.arc(cx, cy, 2.5, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  /** Loot you can see, Diablo-style: its name on the ground in its rarity colour. */
+  private drawLoot(): void {
+    if (!this.me.alive) return;
+    const g = this.ctx, t = this.host.t;
+    for (const p of this.world.loot.piles) {
+      if (!this.onScreen(p.x, p.y) || !this.sees(p.x, p.y, 0.2)) continue;
+      const pt = this.view.toScreen(p.x, p.y, 0.15);
+      let label: string, color: string;
+      if (p.items.length === 1 && !p.of) {
+        const d = itemDef(p.items[0].id);
+        label = t(`warfare.item.${d?.id ?? p.items[0].id}`) + (p.items[0].qty > 1 ? ` x${p.items[0].qty}` : '');
+        color = RARITY_COLOR[d?.rarity ?? 'common'];
+      } else {
+        const best = p.items.map(i => itemDef(i.id)?.rarity ?? 'common').sort((a, b) => RARITY_RANK[b] - RARITY_RANK[a])[0] ?? 'common';
+        label = p.of ? t('warfare.loot.bagOf', { name: this.world.soldiers.get(p.of)?.name ?? '?' }) : t('warfare.loot.items', { n: p.items.length });
+        color = RARITY_COLOR[best];
+      }
+      g.font = '600 12px Georgia, "Times New Roman", serif';
+      const tw = g.measureText(label).width + 12;
+      g.fillStyle = 'rgba(8,6,5,0.72)';
+      g.fillRect(pt.x - tw / 2, pt.y - 22, tw, 17);
+      g.fillStyle = color;
+      g.beginPath(); g.moveTo(pt.x, pt.y - 3); g.lineTo(pt.x + 4, pt.y + 1); g.lineTo(pt.x, pt.y + 5); g.lineTo(pt.x - 4, pt.y + 1); g.fill();
+      text(g, label, pt.x, pt.y - 9, 12, color, 'center');
+    }
+  }
+
+  /** Beside a crate or loot: what the use key does there. Returns true when it drew a hint. */
+  private drawLootHint(): boolean {
+    const me = this.me, t = this.host.t, touch = this.host.touch;
+    const pile = nearestPile(this.world, me.x, me.y);
+    const crate = pile ? null : nearestCrate(this.world, me.x, me.y);
+    if (!pile && crate === null) return false;
+    const line = pile ? t(touch ? 'warfare.loot.tapTake' : 'warfare.loot.take') : t(touch ? 'warfare.loot.tapSearch' : 'warfare.loot.search');
+    text(this.ctx, line, this.w / 2, this.h - (touch ? 150 : 64), 14, '#e8dcc4', 'center');
+    return true;
   }
 
   /** How worn the UI is: 0 fresh … 5 after ten days of this life (client/grime.ts). The Locker reads it too. */
@@ -653,8 +785,8 @@ export class WarfareGame {
     const g = this.ctx;
     const me = this.me;
     const gun = me.guns[me.active];
-    const def = WEAPONS[gun.id];
-    const reload = me.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (me.reloadUntil - this.world.time) / def.reloadS)) : null;
+    const st = handStats(this.world, me);
+    const reload = me.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (me.reloadUntil - this.world.time) / st.reloadS)) : null;
     let x: number, y: number, ring: number;
     if (this.host.touch) {
       const s = this.aimStick;
@@ -674,10 +806,12 @@ export class WarfareGame {
       x = cx + 24; y = cy + 12;
     }
     if (!alive) return;
-    const low = gun.ammo <= Math.ceil(def.magazine * 0.2);
+    const low = gun.ammo <= Math.ceil(st.magazine * 0.2);
     const align: CanvasTextAlign = this.host.touch ? 'right' : 'left';
     g.font = '600 13px Georgia, "Times New Roman", serif';
-    const tail = ` / ${def.magazine}`;
+    // Rounds in the magazine / rounds of that calibre left in the bag.
+    const left = reserveAmmo(me);
+    const tail = ` / ${Number.isFinite(left) ? left : '∞'}`;
     const tw = g.measureText(tail).width;
     if (align === 'left') {
       text(g, String(gun.ammo), x, y, 16, low ? '#e8574a' : '#d9c08a', 'left');
@@ -729,7 +863,9 @@ export class WarfareGame {
       if (e.code === 'Digit2') this.pressedSwap = 1;
       if (e.code === 'KeyQ') this.pressedSwap = this.me.active === 0 ? 1 : 0;
       if (e.code === 'KeyC') this.pressedStance = this.me.stance === 'crouch' ? 'stand' : 'crouch';
-      if (e.code === 'KeyM' && this.hasCompass) this.mapOpen = !this.mapOpen;
+      if (e.code === 'KeyM' && this.hasMap()) this.mapOpen = !this.mapOpen;
+      if (this.bag.key(e.code)) return;
+      if (e.code === 'KeyB' || e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); this.bag.setOpen(!this.bag.isOpen); }
       if (e.code === 'KeyZ') this.pressedStance = this.me.stance === 'prone' ? 'stand' : 'prone';
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
@@ -775,7 +911,7 @@ export class WarfareGame {
         x: this.me.x, y: this.me.y, alive: this.me.alive, inSafe: this.me.inSafe, hp: this.me.hp,
         kills: this.me.kills, zombieKills: this.me.zombieKills, ammo: this.me.guns[this.me.active].ammo,
         active: this.me.active, today: this.today, zombies: this.world.zombies.length,
-        gun: activeGunSummary(this.world, this.me.id),
+        gun: activeGunSummary(this.world, this.me.id), armour: this.me.armour, scrap: this.me.scrap ?? 0, map: this.hasMap(),
         risen: !!this.me.risen, infected: !!this.me.infection, wear: this.wear(), night: clockAt(this.world.time).night, planks: this.me.planks, boarding: this.me.boarding,
         kinds: this.world.zombies.reduce<Record<string, number>>((n, z) => ((n[z.kind ?? 'walker'] = (n[z.kind ?? 'walker'] ?? 0) + 1), n), {}),
       }),
@@ -815,6 +951,20 @@ export class WarfareGame {
         this.camX = x; this.camY = y;
       },
       screenOf: (x: number, y: number) => this.view.toScreen(x, y),
+      /** Fill the bag with a spread of loot and drop a pile at your feet (screenshots and playtests). */
+      giveKit: () => {
+        const w = this.world, me = this.me, size = sizer(w);
+        for (const [id, n] of [['suppressor', 1], ['red_dot', 1], ['heartbeat_sensor', 1], ['medkit', 1], ['scrap', 120], ['thermal', 1], ['plate_carrier', 1]] as const) addToBag(me.inv, size, id, n);
+        const gun = spill(w, me.x, me.y, materialise(w, [{ id: 'hornet', qty: 1 }], me))!;
+        takeFromPile(w, me, gun);
+        spill(w, me.x + 10, me.y, materialise(w, [{ id: 'helmet_combat', qty: 1 }, { id: 'ammo_rifle', qty: 45 }, { id: 'scope_4x', qty: 1 }, { id: 'backpack_assault', qty: 1 }], me));
+        me.invRev = (me.invRev ?? 0) + 1;
+      },
+      bag: () => this.bagView(),
+      /** Lose this much health (medicine tests). */
+      hurt: (n: number) => { this.me.hp = Math.max(1, this.me.hp - n); },
+      bagOp: (op: BagOp) => this.bagOp(op),
+      piles: () => this.world.loot.piles.map(p => ({ id: p.id, x: p.x, y: p.y, n: p.items.length, of: p.of ?? null })),
       /** Move you (screenshots and playtests). */
       teleport: (x: number, y: number) => { this.me.x = x; this.me.y = y; this.camX = x; this.camY = y; },
       /** Raise a Walker at a point (screenshots and playtests). */

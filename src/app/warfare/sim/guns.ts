@@ -112,7 +112,7 @@ export interface Holder { id: string; name: string; x: number; y: number; level?
 
 /** Serial like "RB-000123" (weapon code + number on this front). */
 export function serialFor(weapon: WeaponId, n: number): string {
-  const code: Record<WeaponId, string> = { ridgeback: 'RB', warden: 'WD' };
+  const code: Record<WeaponId, string> = { ridgeback: 'RB', warden: 'WD', hornet: 'HN', mule12: 'MU', longreach: 'LR', gravedigger: 'GD', vigil: 'VG', stag: 'ST' };
   return `${code[weapon] ?? String(weapon).slice(0, 2).toUpperCase()}-${String(n).padStart(6, '0')}`;
 }
 

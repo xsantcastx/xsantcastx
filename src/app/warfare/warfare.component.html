@@ -23,6 +23,8 @@
   <div #hud class="wf-h" [class.wf-h-off]="menuOpen()" aria-hidden="true"></div>
   <!-- Chat window and party invite chip, built and updated by client/chat-ui.ts outside Angular. -->
   <div #chat class="wf-chat" [class.wf-h-off]="menuOpen()"></div>
+  <!-- The Bag screen and its phone button, built and updated by client/bag-ui.ts outside Angular. -->
+  <div #bag class="wf-bag" [class.wf-h-off]="menuOpen()"></div>
 
   @if (!started()) {
     <p class="wf-loading">{{ t('warfare.loading') }}</p>

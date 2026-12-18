@@ -45,6 +45,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > `"from"` + `"ops"` specs) exposed to agents as the `warfare-assets` MCP server (`.mcp.json`), and a district
 > builder (`district.py`) that dresses the real `sim/map.ts` Ashfall and writes layouts the client can load.
 > Not wired into `/play/warfare` yet.
+>
+> **2026-12-18, Warfare items (owner: "drops, UIs, inventories, attachments… make everything consistent"):**
+> one item catalogue (`sim/items.ts`: 8 guns, 19 attachments, gear, ammo, medicine, valuables) with one
+> Tarkov/D2 size rule shared with the Forge's `inv` blocks, a grid bag with body slots and gun sockets
+> (`sim/inventory.ts`, `sim/bag.ts`, the Bag screen `client/bag-ui.ts`), loot tables with a pity counter,
+> crates, zombie drops and death bags (`sim/loot.ts`), reloads from the bag, armour from gear, and the
+> heartbeat sensor that replaces the compass. Design card `docs/warfare/design/items-and-loot.md`.
 
 ---
 
