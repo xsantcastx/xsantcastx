@@ -1,6 +1,7 @@
 {
   "id": "warden", "name": "Warden", "class": "pistol",
   "inv": {"w": 2, "h": 1, "slot": "sidearm"},
+  "hold": {"scale": [1.6, 1.5, 1.6]},
   "notes": "The sidearm. Striker pistol: gunmetal slide with serrations, black polymer frame with dust-cover rail, flush mag.",
   "finish": {"metal": "blued", "furniture": "polymer", "furniture_color": "polymer", "metal_color": "gunmetal", "wear": 0.4, "dirt": 0.32},
   "bore_z": 0.052,
