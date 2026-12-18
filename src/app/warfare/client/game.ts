@@ -545,7 +545,7 @@ export class WarfareGame {
     // The dark closes in at the edges.
     const v = g.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.3, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
     v.addColorStop(0, 'rgba(0,0,0,0)');
-    v.addColorStop(1, 'rgba(0,0,0,0.75)');
+    v.addColorStop(1, `rgba(0,0,0,${0.75 - 0.3 * clockAt(this.world.time).daylight})`);
     g.fillStyle = v;
     g.fillRect(0, 0, this.w, this.h);
     this.drawDarkness();
