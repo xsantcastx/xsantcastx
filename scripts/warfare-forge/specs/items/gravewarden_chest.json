@@ -141,7 +141,8 @@
     "thick": 0.009,
     "mat": "collar",
     "rim": "iron",
-    "rim_r": 0.0045
+    "rim_r": 0.0045,
+    "reach": 0.1
    }
   },
   {
