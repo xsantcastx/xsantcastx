@@ -121,8 +121,9 @@ def rivets(at, R, th, ph, mat, rot=(0, 0, 0), n=6, r=0.006, flare=0.0, t=1.0, ou
     return res
 
 
-def skull(at, size, mat, rot=(0, 0, 0), jaw_open=0.0, name='skull', res=None):
-    """A sculpted skull, `size` = crown-to-chin height (m), facing -Y."""
+def skull(at, size, mat, rot=(0, 0, 0), jaw_open=0.0, name='skull', res=None, sockets=1.0):
+    """A sculpted skull, `size` = crown-to-chin height (m), facing -Y. sockets scales how deep and
+    wide the eye orbits and nose are carved."""
     s = size / 0.22
     mb = Meta(name, resolution=res or max(0.0025, 0.006 * s))
     P = lambda x, y, z: Vector((x * s, y * s, z * s))
@@ -136,8 +137,8 @@ def skull(at, size, mat, rot=(0, 0, 0), jaw_open=0.0, name='skull', res=None):
     mb.ellipsoid(P(0, -0.07, -0.03), 0.042 * s, 0.025 * s, 0.03 * s)
     # orbits and nose, carved
     for x in (-1, 1):
-        mb.ellipsoid(P(0.03 * x, -0.085, 0.018), 0.022 * s, 0.02 * s, 0.02 * s, neg=True)
-    mb.ellipsoid(P(0, -0.095, -0.012), 0.009 * s, 0.015 * s, 0.014 * s, neg=True)
+        mb.ellipsoid(P(0.03 * x, -0.085 + 0.012 * (sockets - 1), 0.018), 0.022 * s * sockets, 0.02 * s * sockets ** 1.5, 0.02 * s * sockets, neg=True)
+    mb.ellipsoid(P(0, -0.095, -0.012), 0.009 * s * sockets, 0.015 * s * sockets, 0.014 * s * sockets, neg=True)
     # temples sunk a little
     for x in (-1, 1):
         mb.ellipsoid(P(0.08 * x, -0.02, 0.02), 0.012 * s, 0.025 * s, 0.022 * s, neg=True)
@@ -535,7 +536,8 @@ def g_pauldron(ctx, p):
     horns (side with a row of swept-back bone horns along the crest), fins/fin_side/fin_len/fin_splay
     (blade fins rising off the crest; fin_len scales their length, fin_splay leans them outward, fin_sweep
     scales how far they rake back, fin_edge a bright material key for a honed edge bead, fin_lean how far they follow the plate's
-    outward normal, default 0.4), crown (material key of the top plate), skull_at ([round, up] degrees), skull_size, crest (vertebrae), mat, trim
+    outward normal, default 0.4), crown (material key of the top plate), skull_at ([round, up] degrees), skull_size, skull_mat,
+    skull_sockets (orbit depth scale), crest (vertebrae), mat, trim
     (bone material key), rim (rolled-edge material key, default the plate's own iron)."""
     J = ctx.J
     out = []
@@ -657,8 +659,8 @@ def g_pauldron(ctx, p):
             sth, sph = p.get('skull_at', (0, 30))     # (degrees round from the outside toward the front, up)
             q = shell_point((r0, r0 * 1.12, r0 * 0.85), math.radians(o_ - sgn * sth), math.radians(sph))
             w = M @ (q * 1.05)
-            out += [(o, bone) for o in skull(w, p.get('skull_size', 0.08) * sz, bone_m,
-                                              rot=(0, -sgn * 20, sgn * (75 - sth)), jaw_open=8)]
+            out += [(o, bone) for o in skull(w, p.get('skull_size', 0.08) * sz, ctx.mat(p.get('skull_mat', p.get('trim', 'bone'))),
+                                              rot=(0, -sgn * 20, sgn * (75 - sth)), jaw_open=8, sockets=p.get('skull_sockets', 1.0))]
     return out
 
 
@@ -725,17 +727,59 @@ def _laminar_front(ctx, p, m, rv, out, xl):
             out.append((_rivet_at(ctx, kg[i][2], rv, r=0.0042, xlim=xl), bone_of(kg[i][2].z)))
 
 
-def _rib(pts, r0, r1, mat, name='rib'):
-    """A thick rib along pts, tapering r0 -> r1: tapered rods with knuckle spheres at the joints."""
-    out = []
-    n = len(pts) - 1
-    for i in range(n):
-        ra, rb = r0 + (r1 - r0) * i / n, r0 + (r1 - r0) * (i + 1) / n
-        out.append(_rod(pts[i], pts[i + 1], ra, mat, r2=rb, segs=8, name=name))
-        if i:
-            out.append(sphere(pts[i], ra * 0.99, mat, segs=8, rings=5, name=name))
-    out.append(sphere(pts[-1], r1 * 1.1, mat, segs=8, rings=5, name=name))
-    return out
+def _rib(ctx, pts, w0, w1, d0, mat, twist=14.0, chips=3, seed=0, xl=0.19, name='rib'):
+    """A rib as one smooth bone bar swept along pts: a flattened oval section (half-height w, half-depth
+    d, the flat side facing out from the body) tapering from w0 at the root to w1 at a rounded tip,
+    turning `twist` degrees along its length, with `chips` small bites taken out of its edges."""
+    P = [Vector(p) for p in pts]
+    # resample twice as fine with a light smoothing pass so the bar curves, not kinks
+    Q = []
+    for i in range(len(P) - 1):
+        Q += [P[i], P[i].lerp(P[i + 1], 0.5)]
+    Q.append(P[-1])
+    for _ in range(2):
+        Q = [Q[0]] + [(Q[i - 1] + 2 * Q[i] + Q[i + 1]) / 4 for i in range(1, len(Q) - 1)] + [Q[-1]]
+    n, ring = len(Q), 12
+    rg = random.Random(seed)
+    bites = {(rg.randrange(3, n - 3), rg.choice((2, 3, 8, 9))): rg.uniform(0.45, 0.7) for _ in range(chips)}
+    bm = bmesh.new()
+    rows = []
+    for i, p in enumerate(Q):
+        t = i / (n - 1)
+        T = (Q[min(n - 1, i + 1)] - Q[max(0, i - 1)]).normalized()
+        O = _out(ctx, p, xl)
+        O = (O - T * O.dot(T)).normalized()
+        B = T.cross(O).normalized()
+        ang = math.radians(twist) * t
+        O, B = O * math.cos(ang) + B * math.sin(ang), B * math.cos(ang) - O * math.sin(ang)
+        w = w0 + (w1 - w0) * t ** 0.8
+        d = d0 * (1 - 0.35 * t)
+        if t > 0.9:                                  # round the tip off
+            q = math.sqrt(max(0.0, 1 - ((t - 0.9) / 0.1) ** 2)) * 0.6 + 0.4
+            w, d = w * q, d * q
+        row = []
+        for j in range(ring):
+            a = math.tau * j / ring
+            k_ = bites.get((i, j), 1.0)
+            # a flattened oval, a touch fuller on the outer face
+            off = O * (d * math.cos(a) * (1.15 if math.cos(a) > 0 else 0.85)) + B * (w * math.sin(a))
+            row.append(bm.verts.new(p + off * k_))
+        rows.append(row)
+    for i in range(n - 1):
+        A, Bn = rows[i], rows[i + 1]
+        for j in range(ring):
+            bm.faces.new((A[j], A[(j + 1) % ring], Bn[(j + 1) % ring], Bn[j]))
+    tip = bm.verts.new(Q[-1] + (Q[-1] - Q[-2]).normalized() * w1 * 0.3)
+    for j in range(ring):
+        bm.faces.new((rows[-1][j], rows[-1][(j + 1) % ring], tip))
+    bm.faces.new(list(reversed(rows[0])))
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    o = link(bpy.data.objects.new(name, me)); me.materials.append(mat)
+    for f in o.data.polygons:
+        f.use_smooth = True
+    return [o]
 
 
 def _bone_cage_front(ctx, p, m, rv, out, xl):
@@ -744,7 +788,8 @@ def _bone_cage_front(ctx, p, m, rv, out, xl):
     round the torso and down at the flanks, each rib clasped to the column by an iron saddle and
     bound halfway out by an iron band, and two iron filigree plates over the upper chest with a round
     boss medallion near each shoulder. p: ribs (5), reach (degrees round the flank, 92), rib_r, column (vertebrae), column_size, bone (material key, default 'bone'),
-    under (underlay material key), plate (filigree plate material key), filigree (scroll material key), boss (boss material key)."""
+    under (underlay material key), plate (filigree plate material key), plate_rim, plate_arc ([a0, a1] left plate,
+    mirrored), plate_gap, seed, filigree (scroll material key), boss (boss material key)."""
     J, k = ctx.J, ctx.k
     bm_ = ctx.mat(p.get('bone', 'bone'))
     um = ctx.mat(p.get('under', p.get('mat', 'iron')))
@@ -767,18 +812,23 @@ def _bone_cage_front(ctx, p, m, rv, out, xl):
     # ribs
     nr = p.get('ribs', 5)
     zr0, zr1 = J['chest'].z - 0.02 * k, J['spine'].z - 0.01 * k
+    rg = random.Random(p.get('seed', 11))
     for i in range(nr):
         z = zr0 + (zr1 - zr0) * i / max(1, nr - 1)
         reach = p.get('reach', 92) - 6 * i                      # how far round the flank (degrees from the centre)
+        if i == 0:
+            reach *= 0.72                                       # the top pair is short, tucked under the collarbones
         r0 = p.get('rib_r', 0.016) * k * (1 - 0.15 * i / nr)
         for sg in (-1, 1):
+            rch = reach + rg.uniform(-7, 7)                     # never two ribs alike
             pts = []
             for j in range(13):
                 t = j / 12
-                a = math.radians(270 + sg * (9 + reach * t))
-                zz = z + 0.012 * k * math.sin(t * math.pi * 0.6) - 0.07 * k * t ** 1.6   # up off the spine, then down the flank
+                a = math.radians(270 + sg * (9 + rch * t))
+                zz = z + 0.012 * k * math.sin(t * math.pi * 0.6) - 0.07 * k * t ** 1.6 * (rch / 90)   # up off the spine, then down the flank
                 pts.append(_body_pt(ctx, zz, a, 0.042 - 0.008 * t, xl))
-            out += [(o, bone_of(z)) for o in _rib(pts, r0, r0 * 0.55, bm_)]
+            out += [(o, bone_of(z)) for o in _rib(ctx, pts, r0 * 1.05, r0 * 0.45, r0 * 0.5, bm_, twist=sg * rg.uniform(8, 20),
+                                                  chips=rg.randint(1, 3), seed=rg.randrange(1 << 16), xl=xl)]
             # iron saddle clasping the rib to the column, two rivets
             q = pts[0]
             ob = _out(ctx, q, xl)
@@ -794,11 +844,13 @@ def _bone_cage_front(ctx, p, m, rv, out, xl):
     # filigree plates over the upper chest, a boss medallion near each shoulder
     zf_hi = J['neck'].z - 0.045 * k
     zf_lo = zr0 + 0.025 * k
-    for arc, sg in (((204, 250), -1), ((290, 336), 1)):
+    prim = ctx.mat(p.get('plate_rim', p.get('mat', 'iron')))
+    fa = p.get('plate_arc', (214, 258))
+    for arc, sg in ((tuple(fa), -1), ((540 - fa[1], 540 - fa[0]), 1)):
         pl, g = plate(ctx, ctx.mat(p.get('plate', p.get('mat', 'iron'))), arc, lambda u: zf_lo + 0.02 * k * (u if sg < 0 else 1 - u), lambda u: zf_hi - 0.02 * k * (1 - u if sg < 0 else u),
-                      0.034, nodes=(0, 0.5, 1), nv=4, sub=4, thick=0.004, xlim=xl, name='filigree_plate')
+                      p.get('plate_gap', 0.046), nodes=(0, 0.5, 1), nv=4, sub=4, thick=0.005, xlim=xl, name='filigree_plate')
         out.append((pl, 'chest'))
-        out.append((tube(_edge_loop(g), 0.0036, m, closed=True, name='rim'), 'chest'))
+        out.append((tube(_edge_loop(g), 0.0045, prim, closed=True, name='rim'), 'chest'))
         # scrolls: two spirals curling inward from the plate's centre, laid on its surface
         mid = g[2][len(g[0]) // 2]
         ob = _out(ctx, mid, xl)
