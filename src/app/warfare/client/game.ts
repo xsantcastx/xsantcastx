@@ -12,12 +12,15 @@ import {
 import { activeGunSummary, addSoldier, canSee, createWorld, drainEvents, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
 import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
+import { clockAt, rise, RISEN } from '../sim/zombies';
 import { addTodayKill, readToday, type TodayKills } from './today';
 
 /** Same seed for everyone, so every client and the server build the same Ashfall. */
 export const ASHFALL_SEED = 20261218;
 const STEP = 1 / 60;
 const ME = 'me';
+/** The HUD warns this long before night falls. */
+const NIGHT_WARN_S = 120;
 
 export interface GameHost {
   t: (key: string, vars?: Record<string, string | number>) => string;
@@ -177,6 +180,8 @@ export class WarfareGame {
         this.feed.unshift({ text: `${name(e.killer, e.killerName)}  ▸  ${name(e.victim, e.victimName)}`, age: 0, mine: e.killer === ME || e.victim === ME });
         this.feed.length = Math.min(this.feed.length, 5);
         if (e.killer === ME) this.today = addTodayKill('players');
+      } else if (e.type === 'blast') {
+        if (this.onScreen(e.x, e.y)) this.view.addBlast(e.x, e.y);
       } else if (e.type === 'death' && e.by === 'zombie') {
         const victim = this.world.soldiers.get(e.victim);
         if (victim) this.view.addBlood(victim.x, victim.y);
@@ -313,7 +318,7 @@ export class WarfareGame {
     // Top-left: health and where you are.
     const pw = small ? 150 : 190;
     panel(g, left, 8, pw, 40);
-    this.hudBar(left + 8, 14, pw - 16, 10, me.hp / SOLDIER_HP, me.hp > 35 ? '#a8231c' : '#e0473f');
+    this.hudBar(left + 8, 14, pw - 16, 10, me.hp / (me.risen ? RISEN.hp : SOLDIER_HP), me.risen ? '#5f8a3a' : me.hp > 35 ? '#a8231c' : '#e0473f');
     text(g, this.zoneLabel(), left + 8, 40, small ? 11 : 12, me.inSafe ? '#e0c38a' : '#f0c27a', 'left', pw - 16);
 
     // Under it: the gun.
@@ -387,6 +392,7 @@ export class WarfareGame {
     const t = this.host.t;
     const me = this.me;
     const now = this.world.time;
+    if (me.risen) return { text: t('warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), color: 'rgba(48,84,30,0.92)' };
     if (!me.inSafe && now < me.combatUntil) return { text: t('warfare.tagged', { s: Math.ceil(me.combatUntil - now) }), color: 'rgba(150,30,30,0.9)' };
     const { index, closesIn } = activeOutpost(now);
     const o = OUTPOSTS[index];
@@ -396,6 +402,9 @@ export class WarfareGame {
     }
     if (me.inSafe && me.input.fire) return { text: t('warfare.noFire'), color: 'rgba(74,52,18,0.92)' };
     if (now < me.shieldUntil) return { text: t('warfare.shield'), color: 'rgba(74,52,18,0.92)' };
+    const day = clockAt(now);
+    if (day.night) return { text: t('warfare.night', { time: clock(day.untilChange) }), color: 'rgba(22,30,58,0.92)' };
+    if (day.untilChange < NIGHT_WARN_S) return { text: t('warfare.nightFalls', { time: clock(day.untilChange) }), color: 'rgba(40,40,64,0.92)' };
     if (me.inSafe) return { text: t('warfare.outpost.safeNow', { name: t(`warfare.outpost.${o.id}`), time: clock(closesIn) }), color: 'rgba(60,42,16,0.88)' };
     return null;
   }
@@ -500,7 +509,17 @@ export class WarfareGame {
         kills: this.me.kills, zombieKills: this.me.zombieKills, ammo: this.me.guns[this.me.active].ammo,
         active: this.me.active, today: this.today, zombies: this.world.zombies.length,
         gun: activeGunSummary(this.world, this.me.id),
+        risen: !!this.me.risen, night: clockAt(this.world.time).night,
+        kinds: this.world.zombies.reduce<Record<string, number>>((n, z) => ((n[z.kind ?? 'walker'] = (n[z.kind ?? 'walker'] ?? 0) + 1), n), {}),
       }),
+      /** Jump the world clock to `phase` seconds into the 40-minute day (0–1800 day, 1800–2400 night). */
+      setClock: (phase: number) => { const w = this.world; w.time = Math.floor(w.time / 2400) * 2400 + phase; },
+      /** Die to the dead right now and rise as a zombie (screenshots and playtests). */
+      infect: () => rise(this.world, this.me, 'z:0', 'walker'),
+      /** Raise a zombie of a kind at a point. */
+      addZombie: (kind: 'walker' | 'runner' | 'bloater', x: number, y: number) => {
+        this.world.zombies.push({ id: 800000 + this.world.zombies.length, x, y, hp: 60, maxHp: 60, heat: 3, targetId: null, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0, kind });
+      },
       /** Put a Walker next to you and you next to it, away from the safe zones, for a kill test. */
       stageZombie: () => {
         const x = MAP_PX / 2 + 640, y = MAP_PX / 2;

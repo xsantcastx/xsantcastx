@@ -11,12 +11,16 @@
  * Pure TypeScript, no DOM: it runs in the browser now and on the game server later.
  */
 import type { WeaponId } from './rules';
+import type { UndeadKind } from './zombies';
 
 export type LedgerKind =
   | 'spawn' | 'shot' | 'hit' | 'kill' | 'zombieKill' | 'death' | 'bite'
   | 'reload' | 'swap' | 'enterSafe' | 'leaveSafe'
   // A gun's life (sim/guns.ts): made, changed hands, dropped, tiered up, named, fitted.
-  | 'gunIssued' | 'gunTaken' | 'gunDropped' | 'gunTier' | 'gunNamed' | 'gunAttach';
+  | 'gunIssued' | 'gunTaken' | 'gunDropped' | 'gunTier' | 'gunNamed' | 'gunAttach'
+  // The dead (sim/zombies.ts): rose as a zombie, the risen minute ended, caught in a Bloater's burst,
+  // the restless dead found a camper, and the day/night clock turning (actor 'world').
+  | 'infected' | 'riseEnd' | 'blast' | 'restless' | 'nightfall' | 'dawn';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */
@@ -35,7 +39,7 @@ export interface LedgerEntry {
   dmg?: number;
   /** Victim's remaining hp after a hit. */
   hpAfter?: number;
-  /** Shot length in pixels (range of the fight). */
+  /** Shot length in pixels (range of the fight). For 'restless': seconds the soldier stood still. */
   dist?: number;
   /** The gun's serial (sim/guns.ts) on shot, hit, kill and gun rows: its lineage is rebuilt from these. */
   serial?: string;
@@ -47,6 +51,12 @@ export interface LedgerEntry {
   tier?: number;
   /** Gun name given, or attachment id fitted. */
   name?: string;
+  /** Which kind of zombie bit, burst, was hit or was killed (`risen` = a soldier playing a zombie). */
+  zombieType?: UndeadKind;
+  /** A kill or bite made by a soldier playing a zombie. */
+  asZombie?: boolean;
+  /** A count: zombies pulled ('restless'), kills made while risen ('riseEnd'). */
+  n?: number;
 }
 
 export interface SoldierStats {
@@ -71,12 +81,25 @@ export interface SoldierStats {
   /** Per gun: shots, hits and kills (a gun's record travels with the gun later). */
   byWeapon: Partial<Record<WeaponId, { shots: number; hits: number; kills: number; zombieKills: number }>>;
   longestKill: number;
+  /** Times this soldier died to the dead and rose as a zombie. */
+  infections: number;
+  /** As a risen zombie: players bitten to death, bites landed, damage done. */
+  risenKills: number;
+  risenBites: number;
+  risenDamage: number;
+  blastsTaken: number;
+  /** Times the restless dead were pulled to this soldier for standing still. */
+  restless: number;
+  zombieKillsByType: Partial<Record<UndeadKind, number>>;
+  deathsByZombieType: Partial<Record<UndeadKind, number>>;
 }
 
 export const emptyStats = (): SoldierStats => ({
   shots: 0, hits: 0, hitsOnPlayers: 0, hitsOnZombies: 0, damageDealt: 0, damageTaken: 0,
   kills: 0, zombieKills: 0, deaths: 0, deathsToZombies: 0, bitesTaken: 0, reloads: 0, swaps: 0, spawns: 0,
   killsByVictim: {}, deathsByKiller: {}, byWeapon: {}, longestKill: 0,
+  infections: 0, risenKills: 0, risenBites: 0, risenDamage: 0, blastsTaken: 0, restless: 0,
+  zombieKillsByType: {}, deathsByZombieType: {},
 });
 
 export interface Ledger {
@@ -125,7 +148,7 @@ export function record(l: Ledger, e: Omit<LedgerEntry, 'seq'>): void {
       break;
     }
     case 'kill':
-      a.kills++;
+      if (e.asZombie) a.risenKills++; else a.kills++;
       if (e.target) a.killsByVictim[e.target] = (a.killsByVictim[e.target] ?? 0) + 1;
       if (e.weapon) gunOf(a, e.weapon).kills++;
       a.longestKill = Math.max(a.longestKill, e.dist ?? 0);
@@ -133,20 +156,33 @@ export function record(l: Ledger, e: Omit<LedgerEntry, 'seq'>): void {
     case 'zombieKill':
       a.zombieKills++;
       if (e.weapon) gunOf(a, e.weapon).zombieKills++;
+      if (e.zombieType) a.zombieKillsByType[e.zombieType] = (a.zombieKillsByType[e.zombieType] ?? 0) + 1;
       break;
     case 'death': {
       a.deaths++;
       const by = e.target ?? 'zombie';
-      if (by.startsWith('z:') || by === 'zombie') a.deathsToZombies++;
+      if (by.startsWith('z:') || by === 'zombie' || e.zombieType) a.deathsToZombies++;
+      if (e.zombieType) a.deathsByZombieType[e.zombieType] = (a.deathsByZombieType[e.zombieType] ?? 0) + 1;
       a.deathsByKiller[by] = (a.deathsByKiller[by] ?? 0) + 1;
       break;
     }
     case 'bite':
       a.bitesTaken++;
       a.damageTaken += e.dmg ?? 0;
+      if (e.asZombie && e.target) {
+        const r = statsOf(l, e.target);
+        r.risenBites++;
+        r.risenDamage += e.dmg ?? 0;
+      }
       break;
-    case 'enterSafe': case 'leaveSafe': break;
+    case 'blast':
+      a.blastsTaken++;
+      a.damageTaken += e.dmg ?? 0;
+      break;
+    case 'infected': a.infections++; break;
+    case 'restless': a.restless++; break;
     case 'gunIssued': case 'gunTaken': case 'gunDropped': case 'gunTier': case 'gunNamed': case 'gunAttach': break;
+    case 'enterSafe': case 'leaveSafe': case 'riseEnd': case 'nightfall': case 'dawn': break;
   }
 }
 

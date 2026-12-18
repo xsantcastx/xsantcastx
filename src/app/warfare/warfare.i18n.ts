@@ -35,6 +35,9 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.dead.by': { en: 'Killed by {{name}}', es: 'Te ha matado {{name}}' },
   'warfare.dead.zombie': { en: 'The dead got you', es: 'Te atraparon los muertos' },
   'warfare.dead.respawn': { en: 'Back in Haven in {{s}}', es: 'De vuelta en Haven en {{s}}' },
+  'warfare.risen': { en: 'You rose as a zombie: bite the living ({{s}}s) · kills {{n}}', es: 'Te has levantado como zombi: muerde a los vivos ({{s}} s) · bajas {{n}}' },
+  'warfare.night': { en: 'Night: the dead are faster · dawn in {{time}}', es: 'Noche: los muertos son más rápidos · amanece en {{time}}' },
+  'warfare.nightFalls': { en: 'Night falls in {{time}}', es: 'La noche cae en {{time}}' },
 
   'warfare.btn.menu': { en: 'Menu', es: 'Menú' },
   'warfare.btn.reload': { en: 'Reload', es: 'Recargar' },

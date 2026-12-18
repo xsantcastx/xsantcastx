@@ -22,6 +22,8 @@ import { Tile, tileAt } from '../sim/map';
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, TILE } from '../sim/rules';
 import type { Soldier, World, Zombie } from '../sim/world';
 import { brickTexture, floorTextures, stoneTopTexture, woodTexture } from './textures';
+import { clockAt, kindOf } from '../sim/zombies';
+import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
 
 const WALL_H = 1.35;
 const CRATE_H = 0.6;
@@ -69,6 +71,11 @@ export class WarScene {
   private cutaway = new Set<number>();
   private cutawayKey = -1;
   private mapSize = 0;
+  /** Builds Runners, Bloaters and risen soldiers (Walkers when it returns null use walkerFigure). Swap for real models. */
+  zombieFactory: ZombieFigureFactory = placeholderZombieFigure;
+  private readonly risen = new Map<string, Group>();
+  private readonly ambient = new AmbientLight(0x4a4660, 0.9);
+  private readonly hemi = new HemisphereLight(0x5a6688, 0x1a120c, 0.55);
 
   constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -84,8 +91,7 @@ export class WarScene {
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
-    this.scene.add(new AmbientLight(0x4a4660, 0.9));
-    this.scene.add(new HemisphereLight(0x5a6688, 0x1a120c, 0.55));
+    this.scene.add(this.ambient, this.hemi);
     this.moon.castShadow = true;
     this.moon.shadow.mapSize.set(1536, 1536);
     const sc = this.moon.shadow.camera;
@@ -361,6 +367,7 @@ export class WarScene {
     }
     this.lantern.intensity = 30 + Math.sin(t * 9) * 1.4 + Math.sin(t * 23) * 0.8;
     this.havenFire.intensity = 55 + Math.sin(t * 7) * 4;
+    this.applyDaylight(t);
 
     // Safe-zone rings: gold when safe, grey when closed, pulsing red while you are tagged.
     const tagged = !!me && !me.inSafe && t < me.combatUntil;
@@ -383,6 +390,7 @@ export class WarScene {
     if (me) this.cutAway(me.x / TILE, me.y / TILE);
     this.syncSoldiers(world, t, seen);
     this.syncWalkers(world, t, seen);
+    this.syncRisen(world, t, seen);
 
     // Effects.
     for (let i = 0; i < 64; i++) {
@@ -412,7 +420,7 @@ export class WarScene {
     for (const s of world.soldiers.values()) {
       let fig = this.soldiers.get(s.id);
       if (!fig) { fig = this.soldierFigure(s.id === this.meId); this.soldiers.set(s.id, fig); }
-      fig.visible = s.alive && (s.id === this.meId || seen(s.x, s.y));
+      fig.visible = s.alive && !s.risen && (s.id === this.meId || seen(s.x, s.y));
       if (!s.alive) continue;
       this.place(fig, s.x, s.y, s.aim, t, s.input.mx !== 0 || s.input.my !== 0, 9);
       fig.getObjectByName('rifle')!.visible = s.guns[s.active].id === 'ridgeback';
@@ -425,7 +433,7 @@ export class WarScene {
     for (const z of world.zombies) {
       alive.add(z.id);
       let fig = this.walkers.get(z.id);
-      if (!fig) { fig = this.walkerFigure(); this.walkers.set(z.id, fig); }
+      if (!fig) { fig = this.zombieFigure(kindOf(z)); this.walkers.set(z.id, fig); }
       fig.visible = seen(z.x, z.y);
       const facing = this.walkerFacing(world, z, fig);
       this.place(fig, z.x, z.y, facing, t + z.id, true, 4);
@@ -438,6 +446,59 @@ export class WarScene {
       this.scene.remove(fig);
       this.walkers.delete(id);
     }
+  }
+
+  /** A figure from the zombie factory, or the scene's own Walker when it has none for that kind. */
+  private zombieFigure(kind: Parameters<ZombieFigureFactory>[0]): Group {
+    const fig = this.zombieFactory(kind);
+    if (!fig) return this.walkerFigure();
+    this.scene.add(fig);
+    return fig;
+  }
+
+  /** Soldiers playing a zombie for their risen minute: the soldier figure hides, this one shows. */
+  private syncRisen(world: World, t: number, seen: (x: number, y: number) => boolean): void {
+    for (const s of world.soldiers.values()) {
+      let fig = this.risen.get(s.id);
+      if (!s.alive || !s.risen) { if (fig) { this.scene.remove(fig); this.risen.delete(s.id); } continue; }
+      if (!fig) { fig = this.zombieFigure('risen'); this.risen.set(s.id, fig); }
+      fig.visible = s.id === this.meId || seen(s.x, s.y);
+      this.place(fig, s.x, s.y, s.aim, t, s.input.mx !== 0 || s.input.my !== 0, 6);
+    }
+  }
+
+  /**
+   * The 40-minute day on the wall clock (sim/zombies.ts): a cold moonlit night, and by day a flat grey
+   * light through the ash, still dim and dirty. Dusk and dawn blend between them.
+   */
+  private applyDaylight(t: number): void {
+    const day = clockAt(t).daylight;
+    const mix = (night: number, dayHex: number, out: Color) => out.setHex(night).lerp(new Color(dayHex), day);
+    mix(0x9db4e6, 0xc2bcae, this.moon.color);
+    this.moon.intensity = 1.15 + 0.85 * day;
+    mix(0x4a4660, 0x6e6a62, this.ambient.color);
+    this.ambient.intensity = 0.9 + 0.7 * day;
+    mix(0x5a6688, 0x8f8c86, this.hemi.color);
+    mix(0x1a120c, 0x2c261f, this.hemi.groundColor);
+    this.hemi.intensity = 0.55 + 0.45 * day;
+    mix(0x050507, 0x1d1c1a, this.scene.background as Color);
+    this.lantern.intensity *= 1 - 0.55 * day;
+    this.bloom.strength = 0.65 - 0.2 * day;
+    setZombieEyeGlow(1 - day);
+  }
+
+  addBlast(x: number, y: number): void {
+    const mat = new MeshBasicMaterial({ color: 0xc8c040 });
+    for (let i = 0; i < 14; i++) {
+      const s = new Mesh(this.geos['spark'], mat);
+      s.scale.setScalar(2);
+      s.position.set(x / TILE, 0.6, y / TILE);
+      s.userData['v'] = new Vector3((Math.random() - 0.5) * 7, 1.5 + Math.random() * 3, (Math.random() - 0.5) * 7);
+      this.scene.add(s);
+      this.fx.push({ mesh: s, age: 0, life: 0.6 });
+    }
+    this.flash.position.set(x / TILE, 1, y / TILE);
+    this.flashAt = 0;
   }
 
   private walkerFacing(world: World, z: Zombie, fig: Group): number {
