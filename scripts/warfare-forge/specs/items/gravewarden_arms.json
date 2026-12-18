@@ -11,6 +11,11 @@
  "category": "armour",
  "texture": 512,
  "tris": 2000,
+ "game": {
+  "color": 384,
+  "normal": 256,
+  "rough": 128
+ },
  "note": "Gravewarden arm lames: segmented rerebraces, elbow cops with fans and vambraces. Part of the Gravewarden skin set; original design.",
  "materials": {
   "iron": {

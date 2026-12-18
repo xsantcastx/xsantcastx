@@ -17,6 +17,10 @@ def glb(path, objects, animations=True, jpeg=True):
         o.select_set(False)
     for o in objects:
         o.select_set(True)
+        # the glTF exporter calls validate() itself and only warns "Mesh ... is not valid" when that
+        # repaired something; repair here first and say what it was, so the export log stays clean
+        if o.type == 'MESH' and o.data.validate(verbose=True, clean_customdata=False):
+            print(f'forge: repaired invalid mesh data in {o.data.name} (see the validate lines above)')
     bpy.context.view_layer.objects.active = objects[0]
     bpy.ops.export_scene.gltf(
         filepath=path, export_format='GLB', use_selection=True,
