@@ -3,7 +3,8 @@
 Every 3D model in XsantcastX Warfare is made here, from code: soldiers, the undead, guns,
 attachments, clothes and armour. Nothing is bought or downloaded (owner's decision, 2026-12-18).
 A short JSON spec goes in; a game-ready GLB comes out (skinned, animated where it moves, one baked
-texture set, meshopt-compressed).
+texture set on one master-material instance, meshopt-compressed), plus LOD1 and LOD2 on request. The
+bake is the studio-standard high-to-low one: see "Bake pipeline" and the per-type "Tech briefs".
 
 ## Setup (once per machine)
 
@@ -11,7 +12,8 @@ texture set, meshopt-compressed).
 python3 -m venv /tmp/bpyenv && /tmp/bpyenv/bin/pip install bpy   # Blender 5.3 as a module, Python 3.13
 ```
 
-Node is needed for compression (`npx @gltf-transform/cli@4`, fetched on first use).
+Node is needed for compression and LODs (`npx @gltf-transform/cli@4` and `npx gltfpack`, both MIT,
+fetched on first use).
 
 ## Make things
 
@@ -20,6 +22,7 @@ PY=/tmp/bpyenv/bin/python
 $PY scripts/warfare-forge/forge.py scripts/warfare-forge/specs/items/helmet_combat.json   # one piece + its skins
 $PY scripts/warfare-forge/forge.py scripts/warfare-forge/specs/**/*.json --attachments    # everything (~6 min)
 $PY scripts/warfare-forge/preview.py scripts/warfare-forge/specs/loadouts/soldier.json /tmp/soldier.png --clip aim
+$PY scripts/warfare-forge/forge.py scripts/warfare-forge/specs/characters/walker.json --lods            # + walker_lod1/2.glb
 ```
 
 Output goes to `src/assets/warfare/models/`:
@@ -100,6 +103,118 @@ reads each material's own `Specular IOR Level` (`mats.SPEC`: fabric 0.1, leather
 bakes it into a small `_spec` map, and export writes `KHR_materials_specular` pointing at it
 (`specularTexture`, alpha = specularFactor). three.js then loads the item as a
 `MeshPhysicalMaterial` with `specularIntensityMap`; nothing to do in game code.
+
+## Bake pipeline: high poly to low poly (`forge/bake.py`)
+
+The same pipeline a UE5 studio runs, in Blender only and with free tools only:
+
+1. **Low poly** = the built model: the mesh the game draws (decimated to `game.tris` when asked).
+2. **High poly** (opt in with `"highpoly"`): a copy subdivided with Catmull-Clark (the low mesh's
+   sharp edges and open borders creased, so hard edges and hems keep their shape) up to about
+   250k tris, then displaced per material kind: ridged **wrinkles** stretched along the body on
+   fabric, camo, torn cloth and (less) leather and skin; sparse round **dents** on painted metal,
+   iron, gunmetal, polymer and bone; **engraving** (Voronoi cell edges and a wavy scroll groove) on
+   the slots you name. Deterministic, so rebuilds and skins match.
+3. **Cage**: the low mesh pushed out along its normals by `cage` + the deepest detail. Bake rays
+   start on it and look inward. Faces are turned outward first (gear parts often had flipped faces:
+   the GLB is double-sided so it never showed, but a cage off them bakes black, inverted normals).
+4. **Passes**: normal (tangent), AO and curvature (one emission pass off the high mesh: AO only
+   sees the model itself, curvature is Cycles pointiness), material ID, and from the low mesh as
+   tuned (or from the high one when decimated): colour, roughness, metal mask, specular, emission.
+5. **Pack**: ORM = R ambient occlusion (blurred a little), G roughness, B metal. `export.py` points
+   glTF `occlusionTexture` at the same image, so AO costs no extra file. Curvature and ID never
+   ship: they drive skins (below). `FORGE_BAKE_DEBUG=/tmp/maps` writes every map as a PNG.
+
+```json
+"highpoly": {"wrinkles": 0.004, "dents": 0.003, "engrave": ["plate", "iron"], "engrave_depth": 0.0012,
+             "tris": 250000, "cage": 0.008, "ao": 0.08}
+```
+
+All keys are optional (metres; defaults in `bake.HIGH_DEFAULTS`). `engrave` takes slot keys or
+material kinds. Detail costs bytes: the helmet's normal map went 6 to ~30 KB, so give a detailed item
+a `game` block with a smaller normal map (the field jacket: colour 1024, normal 512) to stay in budget.
+
+Free tools checked first: TexTools (GPL, free) and Bake Wrangler bake the same maps, but they are UI
+add-ons; Cycles does every pass natively headless (curvature is the same pointiness trick TexTools
+uses), so nothing is installed. LODs do use an outside tool, because it is clearly better: below.
+
+## Master material and skins (instances)
+
+Every model wears one master material, `forge_master`: base colour, ORM, normal, plus specular and
+emission when present. A **skin is an instance**: per material slot `color`, `wear`, `dirt` params.
+After the first bake the Forge keeps the colour, ID, AO and curvature pixels, so a skin that only
+changes those params is made in numpy in a second, on the *same* mesh with the *same* normal/ORM maps:
+
+- `color`: exact. Every texel is an affine function of its slot's base colour (tints, mixes, grime
+  are), so an item with skins gets one extra colour pass with probe base colours, and the skin's
+  texel is solved from the two. A tan helmet made this way matches a full rebake (paint fade, bare
+  metal under worn paint and grime all land in the same place).
+- `wear` +/-: lighten convex edges (curvature). `dirt` +/-: darken cavities (AO) toward grime.
+
+Anything else (camo `color2`/`color3`, a new `kind`, `blood`, `scale`) changes the surface itself
+and is rebuilt and baked as before; force that with `"rebake": true` on the variant. The params ship
+as glTF material extras: `{"forge_master": "forge_master", "forge_instance": {"<slot>": {"color", "dirt"}}}`.
+
+## LODs (`forge/lod.py`)
+
+`forge.py ... --lods` (or a `"lods"` block in any spec) writes `<id>_lod1.glb` and `<id>_lod2.glb`
+next to LOD0 with meshoptimizer's `gltfpack` (MIT): permissive mode collapses across UV seams (the
+plain simplifier stalled at ~80% on the Forge's many seams), an error limit stops it before the
+silhouette breaks, items lock their borders so layered pieces never open gaps, and bones, sockets
+and the master-material extras are kept. Maps are capped with `gltf-transform resize`.
+
+```json
+"lods": {"ratios": [0.5, 0.25], "error": [0.015, 0.03], "maps": [512, 256], "lock_border": false}
+```
+
+In Three.js every LOD rebinds to the player skeleton by bone name like LOD0; swap the whole set for
+distant figures (crowds, hordes) with `THREE.LOD` or by distance from the camera.
+
+## Tech briefs per character type
+
+One page per type: what the game gets for each. Tris are triangles of the game mesh; maps are pixel
+sizes of colour / normal / ORM (AO, roughness, metal); every model ships **one master-material
+instance** (one draw call) however many source materials it was built from. All skinned types share
+the one skeleton (22 bones: root, hips, spine, chest, neck, head, shoulder/upper_arm/forearm/hand,
+thigh/shin/foot/toe .L/.R, gun, weapon), so every piece and every LOD rebinds by bone name.
+"Measured" rows are real builds from this pipeline (2026-12-18, compressed GLB).
+
+| Type | LOD0 tris | LOD1 / LOD2 tris | Maps LOD0 (LOD1, LOD2) | Source materials | High poly | GLB budget LOD0 |
+|---|---|---|---|---|---|---|
+| **Player base body** (`players/base`) | 6.5k | ~3.2k / ~1.6k | 1024 / 1024 / 512 (512, 256) | skin, hair, undershirt, shorts, socks | skin creases (off today) | ≤ 450 KB |
+| **Clothing item** (jacket, trousers, shirt) | 0.2–3.5k | 50% / 25% | 512 or 1024 colour, normal ≤ 512, ORM 256 (256, 128) | 1–5 (cloth, trims, pouches) | wrinkles 3–4 mm | ≤ 200 KB per skin |
+| **Hard gear** (helmet, plate carrier, pads) | 0.6–3k | 50% / 25% | 512 / 512 / 256 (256, 128) | 2–6 (shell, straps, comms) | dents 2.5–3 mm, engraving on named slots | ≤ 200 KB |
+| **Hero set piece** (Gravewarden per slot) | ≤ 3.5k each, ≤ 14k for a full set | 50% / 25% | 768 / 512 / 256 (256, 128) | iron, mail, leather, bone, cloth | engraving on plates, dents on iron (bake only, never decimate plate) | ≤ 200 KB each |
+| **Walker** (undead) | ≈ 5k | 50% / ~28% | 1024 / 1024 / 512 (512, 256) | zombie skin, flesh, rags, bone | wrinkles on rags (off today) | ≤ 450 KB |
+| **Brute / ghoul** (undead) | ≤ 8k | 50% / 25% | 1024 / 1024 / 512 (512, 256) | as walker | as walker | ≤ 450 KB |
+| **Gun** (`specs/guns`) | ≤ 3.5k | 50% / 25% | 512 / 512 / 256 (256, 128) | gunmetal, polymer, wood, paint | dents on furniture (off today) | ≤ 120 KB |
+| **Attachment** | ≤ 600 | none (too small to need one) | 256–512 | gunmetal, polymer | none | ≤ 40 KB |
+
+Measured with this pipeline:
+
+| Model | LOD0 | LOD1 | LOD2 | Maps (colour / normal / ORM) | High poly | GLB LOD0 / LOD1 / LOD2 |
+|---|---|---|---|---|---|---|
+| `helmet_combat` (+ tan, black skins) | 2,046 tris | 1,646 | 1,250 | 512 / 512 / 256 | 132k tris, dents 2.6 mm | 100 / 59 / 37 KB |
+| `jacket_field` (+ 3 camo skins) | 3,400 | 1,700 | 850 | 1024 / 512 / 256 | 326k tris, wrinkles 3 mm | 162 / 75 / 44 KB (desert skin 196) |
+| `walker` | 5,200 | 2,600 | 1,478 | 1024 / 1024 / 512 | none yet | 386 / 197 / 120 KB |
+| `ridgeback` (gun) | 2,830 | 1,354 | 894 | 512 / 512 / 256 | none yet | 74 / 42 / 25 KB |
+
+The helmet's LODs stop early (80%, 61%) because its many small parts each have locked borders; that
+is the error limit doing its job, not a bug. AO in the ORM map added ~15 KB to the walker; high-poly
+detail moved the helmet's normal map from 6 to 32 KB (still 100 KB of a 200 KB budget).
+
+Rules that go with the briefs:
+
+- **Silhouette is geometry, detail is texture.** Wrinkles, dents, engraving, rivets and stitching
+  live in the high poly and arrive as normal + AO; never add triangles for them.
+- **Never decimate plate armour** for LOD0 (thin lames shred); LODs are safe because meshoptimizer
+  stops at its error limit, so plate keeps more triangles than the ratio asks.
+- **Skins are instances.** Recolouring a slot costs no bake and no new normal/ORM; only a new pattern
+  (camo colours, a new material kind) is a rebake.
+- **One draw call** per piece: one master instance, one texture set. Characters dressed from N
+  pieces cost N draws; the base body is always one.
+- **Women and men share the skeleton** and these briefs: a female base body is another
+  `players/*.json` with the same 22 bones, and every item fits both by bone name.
 
 ## Equipping in Three.js
 

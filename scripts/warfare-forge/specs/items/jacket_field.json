@@ -111,5 +111,13 @@
       }
     }
   },
-  "tris": 3400
+  "tris": 3400,
+  "highpoly": {
+    "wrinkles": 0.004
+  },
+  "game": {
+    "color": 1024,
+    "normal": 512,
+    "rough": 256
+  }
 }

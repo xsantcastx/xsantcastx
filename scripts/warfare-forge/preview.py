@@ -25,8 +25,9 @@ def main(argv):
     a = ap.parse_args(argv)
     import bpy
     from mathutils import Matrix
-    from forge import modular, character, guns, anim, render, util
+    from forge import modular, character, guns, anim, render, util, bake
     spec = json.load(open(a.spec))
+    bake.register(spec)
     kind = spec.get('kind') or ('gun' if 'receiver' in spec else 'character')
     W, H = (int(x) for x in a.size.split('x'))
     rig = None
@@ -34,6 +35,8 @@ def main(argv):
     if kind in ('loadout', 'item', 'base'):
         base = modular.load(spec.get('base', 'base'), 'players') if kind != 'base' else spec
         items = [modular.load(n, 'items') for n in spec.get('items', [])] if kind == 'loadout' else ([spec] if kind == 'item' else [])
+        for s in items:
+            bake.register(s)
         B, _ = modular.assemble(base, items, spec.get('variants'))
         rig, soldier = B.rig, True
         center, ortho = (0, 0, 0.92), 2.15

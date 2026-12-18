@@ -4,7 +4,11 @@ Textures leave Blender as PNG; forge.py's compress step turns them into lossy We
 (EXT_texture_webp, which three.js GLTFLoader reads natively). A material bake.py marked
 `forge_specular` (the name of its baked specular image) gets that image embedded and
 KHR_materials_specular pointing at it, so three.js uses each surface's own reflectance (matte cloth
-~0.4%) instead of the 4% default that veils dark cloth and leather in white."""
+~0.4%) instead of the 4% default that veils dark cloth and leather in white.
+
+A material bake.py marked `forge_orm` gets occlusionTexture pointing at its own metallicRoughness
+texture (ORM packing: R = baked AO), so ambient occlusion costs no extra bytes. `forge_master` and
+`forge_instance` (the skin's master-material params) stay as material extras."""
 import json
 import struct
 import zlib
@@ -27,7 +31,7 @@ def glb(path, objects, animations=True, jpeg=True):
         export_def_bones=False, export_skins=True, export_morph=False,
         export_tangents=False, export_extras=True,
     )
-    add_specular(path)
+    finish(path)
 
 
 def _png_alpha(img):
@@ -46,22 +50,39 @@ def _png_alpha(img):
             + chunk(b'IDAT', zlib.compress(rows, 9)) + chunk(b'IEND', b''))
 
 
-def add_specular(path):
-    """Rewrite the GLB: for materials flagged forge_specular, embed the baked specular image and add
-    KHR_materials_specular (specularTexture reads its alpha)."""
+def finish(path):
+    """Rewrite the GLB's materials: embed the baked specular image + KHR_materials_specular for
+    materials flagged forge_specular, add occlusionTexture (= the ORM texture) for forge_orm, and
+    turn the forge_instance JSON string into a real extras object."""
     raw = open(path, 'rb').read()
     jlen = struct.unpack_from('<I', raw, 12)[0]
     doc = json.loads(raw[20:20 + jlen])
     blen = struct.unpack_from('<I', raw, 20 + jlen)[0] if len(raw) > 20 + jlen else 0
     binc = bytearray(raw[28 + jlen:28 + jlen + blen])
-    hit = False
+    hit = spec_used = False
     for m in doc.get('materials', []):
         ex = m.get('extras') or {}
         iname = ex.pop('forge_specular', None)
+        orm = ex.pop('forge_orm', None)
+        if isinstance(ex.get('forge_instance'), str):
+            try:
+                ex['forge_instance'] = json.loads(ex['forge_instance'])
+            except ValueError:
+                pass
+            hit = True
         if not ex:
             m.pop('extras', None)
+        pbr = m.get('pbrMetallicRoughness', {})
+        if orm is not None and 'metallicRoughnessTexture' in pbr and 'occlusionTexture' not in m:
+            occ = {'index': pbr['metallicRoughnessTexture']['index']}
+            if float(orm) != 1.0:
+                occ['strength'] = float(orm)
+            m['occlusionTexture'] = occ
+            hit = True
         img = bpy.data.images.get(iname) if isinstance(iname, str) else None
-        tex = m.get('pbrMetallicRoughness', {}).get('baseColorTexture')
+        tex = pbr.get('baseColorTexture')
+        if iname is not None:
+            hit = True
         if img is None or tex is None:
             continue
         data = _png_alpha(img)
@@ -75,16 +96,21 @@ def add_specular(path):
         doc['textures'].append(t)
         m.setdefault('extensions', {})['KHR_materials_specular'] = {
             'specularFactor': 1.0, 'specularTexture': {'index': len(doc['textures']) - 1}}
-        hit = True
+        spec_used = True
     if not hit:
         return
     binc += b'\x00' * (-len(binc) % 4)
-    doc['buffers'][0]['byteLength'] = len(binc)
-    used = doc.setdefault('extensionsUsed', [])
-    if 'KHR_materials_specular' not in used:
-        used.append('KHR_materials_specular')
+    if doc.get('buffers'):
+        doc['buffers'][0]['byteLength'] = len(binc)
+    if spec_used:
+        used = doc.setdefault('extensionsUsed', [])
+        if 'KHR_materials_specular' not in used:
+            used.append('KHR_materials_specular')
     js = json.dumps(doc, separators=(',', ':')).encode()
     js += b' ' * (-len(js) % 4)
     out = (struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(binc))
            + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(binc), 0x004E4942) + bytes(binc))
     open(path, 'wb').write(out)
+
+
+add_specular = finish          # old name
