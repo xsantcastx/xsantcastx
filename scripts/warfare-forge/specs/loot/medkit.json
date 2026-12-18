@@ -14,13 +14,15 @@
       "kind": "fabric",
       "color": "#8a1a16",
       "wear": 0.2,
-      "dirt": 0.5
+      "dirt": 0.5,
+      "scale": 4
     },
     "cross": {
       "kind": "fabric",
       "color": "#e6e1d6",
       "wear": 0.1,
-      "dirt": 0.3
+      "dirt": 0.3,
+      "scale": 4
     },
     "dark": {
       "kind": "rubber",
@@ -41,5 +43,17 @@
   ],
   "tris": 900,
   "texture": 256,
-  "seed": 3
+  "seed": 3,
+  "weather": {
+    "main": {
+      "grime": 0.7,
+      "blood": 0.6,
+      "scale": 4
+    },
+    "cross": {
+      "grime": 0.6,
+      "blood": 0.5,
+      "scale": 4
+    }
+  }
 }

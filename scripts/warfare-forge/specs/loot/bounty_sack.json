@@ -12,16 +12,18 @@
   "materials": {
     "main": {
       "kind": "fabric",
-      "color": "#7a6440",
+      "color": "#8a7250",
       "wear": 0.4,
-      "dirt": 0.8,
-      "blood": 0.7
+      "dirt": 0.5,
+      "blood": 0.15,
+      "scale": 2.5
     },
     "rope": {
       "kind": "fabric",
       "color": "#5a4a30",
       "wear": 0.3,
-      "dirt": 0.6
+      "dirt": 0.6,
+      "scale": 2.5
     }
   },
   "inv": {
@@ -36,5 +38,17 @@
   ],
   "tris": 900,
   "texture": 256,
-  "seed": 3
+  "seed": 3,
+  "weather": {
+    "main": {
+      "grime": 0.5,
+      "seep": 0.45,
+      "scale": 3
+    },
+    "rope": {
+      "grime": 0.6,
+      "seep": 0.4,
+      "scale": 2.5
+    }
+  }
 }

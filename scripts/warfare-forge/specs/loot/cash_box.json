@@ -14,7 +14,8 @@
       "kind": "metal_painted",
       "color": "slate",
       "wear": 0.3,
-      "dirt": 0.5
+      "dirt": 0.5,
+      "scale": 4
     },
     "dark": {
       "kind": "rubber",
@@ -30,7 +31,8 @@
       "kind": "fabric",
       "color": "#4f7a3a",
       "wear": 0.15,
-      "dirt": 0.3
+      "dirt": 0.3,
+      "scale": 5
     },
     "band": {
       "kind": "fabric",
@@ -51,5 +53,17 @@
   ],
   "tris": 900,
   "texture": 256,
-  "seed": 3
+  "seed": 3,
+  "weather": {
+    "main": {
+      "chips": 0.6,
+      "rust": 0.3,
+      "grime": 0.6,
+      "scale": 4
+    },
+    "notes": {
+      "grime": 0.5,
+      "scale": 5
+    }
+  }
 }

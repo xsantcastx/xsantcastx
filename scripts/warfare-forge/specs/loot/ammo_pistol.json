@@ -17,20 +17,23 @@
       "kind": "metal_painted",
       "color": "olive_dark",
       "wear": 0.25,
-      "dirt": 0.7
+      "dirt": 0.7,
+      "scale": 4
     },
     "metal": {
       "kind": "metal_painted",
       "color": "gunmetal",
       "wear": 0.3,
-      "dirt": 0.6
+      "dirt": 0.6,
+      "scale": 4
     },
     "band": {
       "kind": "metal_painted",
       "color": "#c9a23a",
-      "wear": 0.15,
-      "dirt": 0.3,
-      "emit": 0.0
+      "wear": 0.5,
+      "dirt": 0.6,
+      "emit": 0.0,
+      "scale": 4
     },
     "brass": {
       "kind": "metal_painted",
@@ -61,5 +64,23 @@
   ],
   "tris": 900,
   "texture": 256,
-  "seed": 3
+  "seed": 3,
+  "weather": {
+    "main": {
+      "rust": 0.45,
+      "chips": 0.6,
+      "grime": 0.7,
+      "scale": 4
+    },
+    "band": {
+      "chips": 0.7,
+      "grime": 0.5,
+      "scale": 4
+    },
+    "metal": {
+      "rust": 0.6,
+      "grime": 0.6,
+      "scale": 4
+    }
+  }
 }

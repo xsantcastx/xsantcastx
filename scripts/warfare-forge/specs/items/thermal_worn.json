@@ -1,0 +1,38 @@
+{
+ "id": "thermal_worn",
+ "kind": "item",
+ "slot": "eyes",
+ "texture": 256,
+ "about": "Thermal goggles worn down over the eyes (the 'thermal' pickup when equipped; ground drop: specs/loot/thermal).",
+ "tags": [
+  "gadget",
+  "optics",
+  "thermal",
+  "worn"
+ ],
+ "category": "items/eyes",
+ "materials": {
+  "body": {
+   "kind": "polymer",
+   "color": "charcoal",
+   "wear": 0.4,
+   "dirt": 0.6
+  },
+  "glow": {
+   "kind": "eyes_glow",
+   "color": "#ff8a2a",
+   "emit": 3.0
+  },
+  "strap": {
+   "kind": "fabric",
+   "color": "coyote",
+   "wear": 0.3,
+   "dirt": 0.7
+  }
+ },
+ "gear": [
+  {
+   "type": "thermal_worn"
+  }
+ ]
+}

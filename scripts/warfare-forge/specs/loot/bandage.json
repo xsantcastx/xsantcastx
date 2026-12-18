@@ -14,7 +14,8 @@
       "kind": "fabric",
       "color": "#e2ddd0",
       "wear": 0.1,
-      "dirt": 0.35
+      "dirt": 0.35,
+      "scale": 6
     },
     "metal": {
       "kind": "metal_painted",
@@ -35,5 +36,12 @@
   ],
   "tris": 900,
   "texture": 256,
-  "seed": 3
+  "seed": 3,
+  "weather": {
+    "main": {
+      "grime": 0.5,
+      "blood": 0.5,
+      "scale": 6
+    }
+  }
 }
