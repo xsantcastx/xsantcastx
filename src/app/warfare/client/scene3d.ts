@@ -478,8 +478,8 @@ export class WarScene {
     this.hemi.intensity = 0.55 + 0.75 * day;
     mix(0x050507, 0x1d1c1a, this.scene.background as Color);
     this.lantern.intensity *= 1 - 0.7 * day;
-    this.torch.intensity = 38 * (1 - 0.6 * day);
-    this.bloom.strength = 0.65 - 0.2 * day;
+    this.torch.intensity = 30 * (1 - 0.6 * day);
+    this.bloom.strength = 0.6 - 0.2 * day;
     setZombieEyeGlow(1 - day);
   }
 
