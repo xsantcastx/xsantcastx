@@ -12,6 +12,7 @@
     "test:ci": "ng test --watch=false --browsers=ChromeHeadless",
     "audit:nav": "node scripts/audit-nav.js",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "studio": "npm run --prefix scripts/warfare-studio studio --",
     "analyze": "ng build --configuration production --source-map && npx source-map-explorer dist/xsantcastx/browser/main-*.js",
     "analyze:why": "ng build --configuration production --stats-json && npx webpack-bundle-analyzer dist/xsantcastx/browser/stats.json",
     "sitemap": "node scripts/generate-sitemap.js",

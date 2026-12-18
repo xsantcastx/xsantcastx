@@ -1,0 +1,12 @@
+{
+  "id": "supply-drops",
+  "title": "Evening supply drop",
+  "doc": "Design doc, Ideas for later: supply drops (owner approved 2026-12-18). A crate falls in a Heat 4-5 district at European prime time.",
+  "owner-call": "Yes",
+  "live": false,
+  "repeat": "daily",
+  "at": { "hourUtc": 19, "minute": 30 },
+  "durationMin": 20,
+  "effects": { "lootMult": 1.5 },
+  "flag": "warfare.event.supplyDrops"
+}

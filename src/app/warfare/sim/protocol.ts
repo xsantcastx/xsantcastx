@@ -95,13 +95,17 @@ export type PartyMemberView = [string, string, number, number, 0 | 1];
 export interface PartyView { id: string; k: number; z: number; m: PartyMemberView[] }
 
 const NAME_MAX = 16;
+/** Half of an emoji (a surrogate without its partner): shows as a box and some databases reject it. */
+export const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
 
-/** Trimmed, printable, at most 16 characters; null when nothing usable is left. */
+/** Trimmed, printable, at most 16 characters (never a split emoji or a trailing space); null when nothing usable is left. */
 export function cleanName(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   // eslint-disable-next-line no-control-regex
-  const s = raw.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '').trim().slice(0, NAME_MAX);
-  return s || null;
+  const s = raw.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '').replace(LONE_SURROGATE, '').trim();
+  // Cut by characters, not UTF-16 units (never half an emoji), then trim again (never a trailing space).
+  const cut = Array.from(s).slice(0, NAME_MAX).join('').trim();
+  return cut || null;
 }
 
 const clamp1 = (v: unknown): number => {
