@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "floor_wood_quarter",
+  "from": "floor_wood",
+  "ops": [
+    {
+      "params": {
+        "part": "quarter",
+        "debris": 0
+      }
+    }
+  ],
+  "tags": [
+    "quarter"
+  ],
+  "about": "Quarter wood floor: runs the floor under a corner post up to its inside face."
+}

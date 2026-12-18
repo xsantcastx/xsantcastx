@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "door_brick_open",
+  "from": "door_brick",
+  "ops": [
+    {
+      "params": {
+        "state": "open"
+      }
+    }
+  ],
+  "tags": [
+    "open"
+  ],
+  "about": "House door swung open 90 degrees inward.",
+  "solid": null
+}

@@ -1,0 +1,1147 @@
+{
+ "id": "townhouse",
+ "about": "Narrow brick townhouse: kitchen-diner, a two-bed room behind a partition, stairs up to the attic hatch.",
+ "size": [
+  7,
+  8
+ ],
+ "tile_m": 2.0,
+ "plan": [
+  "##W#W##",
+  "#o.c+bW",
+  "#...D.#",
+  "#t..+b#",
+  "#t..++#",
+  "W.....#",
+  "#S...s#",
+  "###D###"
+ ],
+ "assets": [
+  "bed_single",
+  "chair_toppled",
+  "chair_wood",
+  "clutter_tins",
+  "counter_sink",
+  "door_brick",
+  "door_interior",
+  "floor_carpet",
+  "floor_carpet_half",
+  "floor_carpet_quarter",
+  "floor_tile",
+  "floor_tile_half",
+  "floor_tile_quarter",
+  "floor_wood",
+  "floor_wood_half",
+  "floor_wood_quarter",
+  "house_wall",
+  "house_wall_arm",
+  "house_wall_arm_r",
+  "lamp_toppled",
+  "roof_townhouse",
+  "rug",
+  "sofa",
+  "stairs_wood",
+  "stove",
+  "table_kitchen",
+  "wall_brick_post",
+  "wall_interior",
+  "wall_interior_arm",
+  "wall_interior_post",
+  "window_brick"
+ ],
+ "pieces": [
+  {
+   "asset": "floor_tile",
+   "tx": 1,
+   "ty": 1,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_tile",
+   "tx": 1,
+   "ty": 2,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 1,
+   "ty": 3,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 1,
+   "ty": 4,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 1,
+   "ty": 5,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 1,
+   "ty": 6,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_tile",
+   "tx": 2,
+   "ty": 1,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_tile",
+   "tx": 2,
+   "ty": 2,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 2,
+   "ty": 3,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 2,
+   "ty": 4,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 2,
+   "ty": 5,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 2,
+   "ty": 6,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_tile",
+   "tx": 3,
+   "ty": 1,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_tile",
+   "tx": 3,
+   "ty": 2,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 3,
+   "ty": 3,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 3,
+   "ty": 4,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 3,
+   "ty": 5,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 3,
+   "ty": 6,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 4,
+   "ty": 5,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 4,
+   "ty": 6,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 5,
+   "ty": 5,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 5,
+   "ty": 6,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_carpet",
+   "tx": 5,
+   "ty": 1,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_carpet",
+   "tx": 5,
+   "ty": 2,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_carpet",
+   "tx": 5,
+   "ty": 3,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "floor_tile_quarter",
+   "tx": 0,
+   "ty": 0,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "wall_brick_post",
+   "tx": 0,
+   "ty": 0,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "house_wall_arm",
+   "tx": 0,
+   "ty": 0,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "house_wall_arm_r",
+   "tx": 0,
+   "ty": 0,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_tile_half",
+   "tx": 1,
+   "ty": 0,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 1,
+   "ty": 0,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_tile_half",
+   "tx": 2,
+   "ty": 0,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "window_brick",
+   "tx": 2,
+   "ty": 0,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_tile_half",
+   "tx": 3,
+   "ty": 0,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 3,
+   "ty": 0,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_tile_quarter",
+   "tx": 4,
+   "ty": 0,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "wall_brick_post",
+   "tx": 4,
+   "ty": 0,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "house_wall_arm",
+   "tx": 4,
+   "ty": 0,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "wall_interior_arm",
+   "tx": 4,
+   "ty": 0,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "house_wall_arm_r",
+   "tx": 4,
+   "ty": 0,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_carpet_half",
+   "tx": 5,
+   "ty": 0,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 5,
+   "ty": 0,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_carpet_quarter",
+   "tx": 6,
+   "ty": 0,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "wall_brick_post",
+   "tx": 6,
+   "ty": 0,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "house_wall_arm",
+   "tx": 6,
+   "ty": 0,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "house_wall_arm_r",
+   "tx": 6,
+   "ty": 0,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_tile_half",
+   "tx": 0,
+   "ty": 1,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 0,
+   "ty": 1,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_tile",
+   "tx": 4,
+   "ty": 1,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "wall_interior",
+   "tx": 4,
+   "ty": 1,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_carpet_half",
+   "tx": 6,
+   "ty": 1,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "window_brick",
+   "tx": 6,
+   "ty": 1,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_tile_half",
+   "tx": 0,
+   "ty": 2,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 0,
+   "ty": 2,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_tile",
+   "tx": 4,
+   "ty": 2,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "door_interior",
+   "tx": 4,
+   "ty": 2,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_carpet_half",
+   "tx": 6,
+   "ty": 2,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 6,
+   "ty": 2,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_half",
+   "tx": 0,
+   "ty": 3,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 0,
+   "ty": 3,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood",
+   "tx": 4,
+   "ty": 3,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "wall_interior",
+   "tx": 4,
+   "ty": 3,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_carpet_half",
+   "tx": 6,
+   "ty": 3,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 6,
+   "ty": 3,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_half",
+   "tx": 0,
+   "ty": 4,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 0,
+   "ty": 4,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_half",
+   "tx": 4,
+   "ty": 4,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "wall_interior_post",
+   "tx": 4,
+   "ty": 4,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "wall_interior_arm",
+   "tx": 4,
+   "ty": 4,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "wall_interior_arm",
+   "tx": 4,
+   "ty": 4,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_carpet",
+   "tx": 5,
+   "ty": 4,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "wall_interior",
+   "tx": 5,
+   "ty": 4,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_carpet_quarter",
+   "tx": 6,
+   "ty": 4,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "wall_brick_post",
+   "tx": 6,
+   "ty": 4,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "house_wall_arm",
+   "tx": 6,
+   "ty": 4,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "wall_interior_arm",
+   "tx": 6,
+   "ty": 4,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "house_wall_arm_r",
+   "tx": 6,
+   "ty": 4,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_half",
+   "tx": 0,
+   "ty": 5,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "window_brick",
+   "tx": 0,
+   "ty": 5,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_half",
+   "tx": 6,
+   "ty": 5,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 6,
+   "ty": 5,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_half",
+   "tx": 0,
+   "ty": 6,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 0,
+   "ty": 6,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_half",
+   "tx": 6,
+   "ty": 6,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 6,
+   "ty": 6,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_quarter",
+   "tx": 0,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "wall_brick_post",
+   "tx": 0,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "house_wall_arm_r",
+   "tx": 0,
+   "ty": 7,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "house_wall_arm",
+   "tx": 0,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_half",
+   "tx": 1,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 1,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_half",
+   "tx": 2,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 2,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_half",
+   "tx": 3,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "door_brick",
+   "tx": 3,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_half",
+   "tx": 4,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 4,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_half",
+   "tx": 5,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "house_wall",
+   "tx": 5,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "floor_wood_quarter",
+   "tx": 6,
+   "ty": 7,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "floor"
+  },
+  {
+   "asset": "wall_brick_post",
+   "tx": 6,
+   "ty": 7,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "house_wall_arm",
+   "tx": 6,
+   "ty": 7,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "house_wall_arm_r",
+   "tx": 6,
+   "ty": 7,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "wall"
+  },
+  {
+   "asset": "stove",
+   "tx": 1,
+   "ty": 1,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": -0.4,
+   "layer": "furniture"
+  },
+  {
+   "asset": "counter_sink",
+   "tx": 3,
+   "ty": 1,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": -0.4,
+   "layer": "furniture"
+  },
+  {
+   "asset": "bed_single",
+   "tx": 5,
+   "ty": 1,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": -0.4,
+   "layer": "furniture"
+  },
+  {
+   "asset": "table_kitchen",
+   "tx": 1,
+   "ty": 3,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "furniture"
+  },
+  {
+   "asset": "bed_single",
+   "tx": 5,
+   "ty": 3,
+   "rot": 270,
+   "dx": 0.4,
+   "dy": 0.0,
+   "layer": "furniture"
+  },
+  {
+   "asset": "table_kitchen",
+   "tx": 1,
+   "ty": 4,
+   "rot": 0,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "furniture"
+  },
+  {
+   "asset": "stairs_wood",
+   "tx": 1,
+   "ty": 6,
+   "rot": 180,
+   "dx": 0.0,
+   "dy": 0.4,
+   "layer": "furniture"
+  },
+  {
+   "asset": "sofa",
+   "tx": 5,
+   "ty": 6,
+   "rot": 270,
+   "dx": 0.4,
+   "dy": 0.0,
+   "layer": "furniture"
+  },
+  {
+   "asset": "chair_wood",
+   "tx": 2,
+   "ty": 4,
+   "rot": 260.18,
+   "dx": -0.3,
+   "dy": 0.0,
+   "layer": "furniture"
+  },
+  {
+   "asset": "chair_wood",
+   "tx": 1,
+   "ty": 5,
+   "rot": 191.69,
+   "dx": 0.0,
+   "dy": -0.3,
+   "layer": "furniture"
+  },
+  {
+   "asset": "chair_wood",
+   "tx": 2,
+   "ty": 3,
+   "rot": 280.72,
+   "dx": -0.3,
+   "dy": 0.0,
+   "layer": "furniture"
+  },
+  {
+   "asset": "chair_wood",
+   "tx": 1,
+   "ty": 2,
+   "rot": 350.7,
+   "dx": 0.0,
+   "dy": 0.3,
+   "layer": "furniture"
+  },
+  {
+   "asset": "rug",
+   "tx": 4,
+   "ty": 6,
+   "rot": 270,
+   "dx": 0.0,
+   "dy": 0.0,
+   "layer": "furniture"
+  },
+  {
+   "asset": "lamp_toppled",
+   "tx": 2,
+   "ty": 6,
+   "rot": 218.68,
+   "dx": 0.05,
+   "dy": -0.009,
+   "layer": "clutter"
+  },
+  {
+   "asset": "chair_toppled",
+   "tx": 5,
+   "ty": 2,
+   "rot": 138.45,
+   "dx": -0.141,
+   "dy": 0.068,
+   "layer": "clutter"
+  },
+  {
+   "asset": "clutter_tins",
+   "tx": 3,
+   "ty": 5,
+   "rot": 351.47,
+   "dx": 0.049,
+   "dy": -0.043,
+   "layer": "clutter"
+  },
+  {
+   "asset": "roof_townhouse",
+   "tx": 3,
+   "ty": 3,
+   "rot": 90,
+   "dx": 0.0,
+   "dy": 0.5,
+   "layer": "roof"
+  }
+ ],
+ "roof": "roof_townhouse",
+ "rooms": [
+  {
+   "cells": 22,
+   "floor": "wood",
+   "has": "Scost"
+  },
+  {
+   "cells": 3,
+   "floor": "carpet",
+   "has": "b"
+  }
+ ]
+}

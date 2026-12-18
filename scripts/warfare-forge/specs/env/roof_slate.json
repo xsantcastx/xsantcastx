@@ -1,0 +1,59 @@
+{
+  "kind": "env",
+  "id": "roof_slate",
+  "piece": "roof",
+  "tags": [
+    "interior",
+    "roof",
+    "slate"
+  ],
+  "materials": {
+    "roof": {
+      "kind": "shingle",
+      "color": "#2a2b30",
+      "color2": "#1c1d21",
+      "dirt": 0.5,
+      "soot": 0.3
+    },
+    "ridge": {
+      "kind": "concrete",
+      "color": "concrete_dark"
+    },
+    "fascia": {
+      "kind": "wood",
+      "color": "#2a221a",
+      "wear": 0.5,
+      "dirt": 0.6
+    },
+    "gable": {
+      "kind": "brick",
+      "color": "brick_red",
+      "wear": 0.5,
+      "dirt": 0.6,
+      "soot": 0.5
+    },
+    "trim": {
+      "kind": "concrete",
+      "color": "concrete"
+    },
+    "steel": {
+      "kind": "rust",
+      "color": "rust"
+    }
+  },
+  "params": {
+    "length": 8.0,
+    "depth": 6.0,
+    "chimney": 2.0
+  },
+  "seed": 71,
+  "about": "Pitched slate roof with brick gables, ridge, fascia and gutters: its own object so the game can fade it. Ridge along X.",
+  "category": "interior/roof",
+  "texture": 1024,
+  "tris": 900,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

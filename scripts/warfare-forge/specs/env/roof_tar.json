@@ -1,0 +1,19 @@
+{
+  "kind": "env",
+  "id": "roof_tar",
+  "from": "roof_slate",
+  "ops": [
+    {
+      "materials": {
+        "roof": {
+          "color": "#1e1c1a",
+          "color2": "#141210"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "tar"
+  ],
+  "about": "Pitched tar-shingle roof (darker, no slate sheen)."
+}

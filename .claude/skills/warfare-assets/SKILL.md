@@ -23,7 +23,10 @@ Read `scripts/warfare-forge/README.md` (sections "The asset library", "Environme
    parts, then a spec in `specs/env/`. New character, clothing or gun: use the warfare-forge skill.
 5. **Districts.** `district.py specs/districts/<id>.json --render out.png --zoom tx,ty,tiles` lays the
    kit on the real map and writes `library/districts/<id>.json` for the game.
-6. Ship: `python3 scripts/warfare-forge/assets.py index`, re-run `catalogue.py`, commit specs + GLBs +
+6. **Houses.** Enterable houses are ASCII prefabs in `specs/prefabs/<id>.json`; `house.py` turns
+   one into a layout of interior-kit assets (`library/prefabs/<id>.json`) plus a sized roof and
+   renders it (`--render out.png [--roof]`). README section "House interiors and prefabs".
+7. Ship: `python3 scripts/warfare-forge/assets.py index`, re-run `catalogue.py`, commit specs + GLBs +
    registry together. Original art only; nothing bought or downloaded.
 
 Setup for building (once): `python3 -m venv /tmp/bpyenv && /tmp/bpyenv/bin/pip install bpy pillow`

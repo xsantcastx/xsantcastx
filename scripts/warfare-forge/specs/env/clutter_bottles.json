@@ -1,0 +1,36 @@
+{
+  "kind": "env",
+  "id": "clutter_bottles",
+  "piece": "clutter",
+  "tags": [
+    "interior",
+    "clutter",
+    "bottles"
+  ],
+  "materials": {
+    "glass": {
+      "kind": "glass",
+      "color": "#1a2e1a",
+      "color2": "#6a8a6a"
+    },
+    "glass2": {
+      "kind": "glass",
+      "color": "#2e1a0c",
+      "color2": "#8a6a4a"
+    }
+  },
+  "params": {
+    "kind": "bottles",
+    "count": 7
+  },
+  "seed": 61,
+  "about": "Empty bottles, some rolled over.",
+  "category": "interior/clutter",
+  "texture": 512,
+  "tris": 700,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

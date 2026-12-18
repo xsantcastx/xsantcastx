@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "window_brick_broken",
+  "from": "window_brick",
+  "ops": [
+    {
+      "params": {
+        "state": "broken"
+      }
+    }
+  ],
+  "tags": [
+    "broken"
+  ],
+  "about": "Smashed house window: jagged shards in the frame, glass on both sills.",
+  "solid": "window"
+}

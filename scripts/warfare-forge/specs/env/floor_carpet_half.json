@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "floor_carpet_half",
+  "from": "floor_carpet",
+  "ops": [
+    {
+      "params": {
+        "part": "half",
+        "debris": 0
+      }
+    }
+  ],
+  "tags": [
+    "half"
+  ],
+  "about": "Half carpet floor: runs the floor under a straight wall up to its inside face."
+}

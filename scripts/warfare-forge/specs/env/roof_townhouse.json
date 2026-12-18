@@ -1,0 +1,21 @@
+{
+  "kind": "env",
+  "id": "roof_townhouse",
+  "from": "roof_tar",
+  "ops": [
+    {
+      "params": {
+        "length": 14.36,
+        "depth": 12.36,
+        "pitch": 26,
+        "chimney": 3.16
+      }
+    }
+  ],
+  "tags": [
+    "prefab",
+    "townhouse"
+  ],
+  "about": "Roof sized for the townhouse prefab (7x8 tiles).",
+  "tris": 900
+}
