@@ -33,10 +33,13 @@ const CATALOGUE = 'assets/warfare/items.json';
  * Metres (the Forge's unit) to tiles. The city kit is 0.5 (a 2.7 m storey is one 1.35-tile wall); the
  * figures are drawn a touch larger, as isometric ARPGs do, so a soldier reads at this camera distance.
  */
-export const MODEL_SCALE = 0.62;
+export const MODEL_SCALE = 0.72;
 
 /** How other players look while their worn gear is not sent to us: a scavenger's light kit (Forge skins). */
 export const OTHER_LOOK = ['tshirt_olive', 'trousers_cargo_jeans', 'boots_combat_black', 'beanie', 'backpack_assault_coyote'];
+
+/** Guns every soldier spawns with (sim/rules.ts start kit): loaded up front, the rest when first held. */
+const START_GUNS = ['ridgeback', 'warden'];
 
 /**
  * Which model plays each kind, best first: the next one stands in while a file is missing (the
@@ -91,7 +94,8 @@ export class WarModels {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // Forge models are meshopt-compressed
     const catalogue = await fetch(CATALOGUE).then(r => (r.ok ? r.json() : {})).catch(() => ({})) as Catalogue;
     const m = new WarModels(loader, catalogue);
-    const body = await m.file('characters/player');
+    // The start kit's guns and the stand-in kit come with the body, so the first figures are whole.
+    const [body] = await Promise.all([m.file('characters/player'), ...START_GUNS.map(g => m.file(`guns/${g}`)), ...OTHER_LOOK.map(id => m.file(m.pathFor(id)))]);
     if (!body) throw new Error('Warfare: the player body did not load');
     await Promise.all((Object.keys(UNDEAD_FILES) as UndeadKind[]).map(async kind => {
       for (const id of UNDEAD_FILES[kind]) {
@@ -125,7 +129,7 @@ export class WarModels {
     if (have) return Promise.resolve(have);
     let p = this.pending.get(path);
     if (!p) {
-      p = this.loader.loadAsync(`${ROOT}${path}.glb`).then(g => { this.files.set(path, g); return g; }, () => { this.failed.add(path); return null; });
+      p = this.loader.loadAsync(`${ROOT}${path}.glb`).then(g => { this.files.set(path, g); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
       this.pending.set(path, p);
     }
     return p;
