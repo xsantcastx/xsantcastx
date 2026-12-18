@@ -5,7 +5,7 @@ Add a new piece: write `def g_<name>(ctx, p)` returning [(obj, bone), ...] and i
 spec as {"type": "<name>", ...params}. ctx gives J (joints), M (materials by key), girth(z), k (scale).
 """
 import math
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from .shapes import box, cyl, sphere, torus
 
 # ── body measurement ──────────────────────────────────────────────────────────
@@ -475,6 +475,29 @@ def g_thermal_worn(ctx, p):
     out.append((cyl(c, 0.03, 0.04, body, rot=(90, 0, 0), segs=14, bevel=0.003, name='thermal_objective'), 'head'))
     out.append((cyl(c + Vector((0, -0.021, 0)), 0.025, 0.003, glow, rot=(90, 0, 0), segs=14, bevel=0, name='thermal_lens'), 'head'))
     return out
+
+
+def g_melee(ctx, p):
+    """A melee weapon in the right fist (forge/melee.py, the same build as its ground drop): grip
+    across the palm, the weapon pointing forward and a little down from the lowered hand, edge toward
+    the fingers. "weather" (forge/loot.weather blocks per material key) grits it like the loot."""
+    from .melee import MELEE, place
+    if p.get('weather') and not ctx.b.get('_melee_weathered'):
+        from .loot import weather
+        for k, w in p['weather'].items():
+            if k in ctx.M:
+                weather(ctx.M[k], **w)
+        ctx.b['_melee_weathered'] = True
+    J = ctx.J
+    h = J['hand.R'] + (J['hand_end.R'] - J['hand.R']) * 0.45
+    d = (J['hand_end.R'] - J['hand.R']).normalized()                     # wrist -> fingers
+    f = Vector((0, -1, 0))
+    g = (f - d * f.dot(d)).normalized()                                  # the fist's grip axis, pointing ahead
+    x = d.cross(g).cross(g).normalized() * -1                            # edge toward the fingers
+    y = g.cross(x).normalized()
+    M = Matrix((( x.x, y.x, g.x, h.x), (x.y, y.y, g.y, h.y), (x.z, y.z, g.z, h.z), (0, 0, 0, 1)))
+    parts = place(MELEE[p['weapon']](ctx), M)                           # real size on every body
+    return [(o, 'hand.R') for objs in parts.values() for o in objs]
 
 def g_mask(ctx, p):
     """Lower-face wrap (shemagh / balaclava front). "down": true pulls it under the chin as a loose

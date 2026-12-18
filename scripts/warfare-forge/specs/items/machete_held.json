@@ -1,0 +1,54 @@
+{
+ "id": "machete_held",
+ "kind": "item",
+ "slot": "hand",
+ "texture": 256,
+ "tris": 1400,
+ "about": "Machete: long straight blade, wrapped grip. Held in the right fist (the \"machete\" pickup when equipped).",
+ "tags": [
+  "melee",
+  "weapon",
+  "held"
+ ],
+ "category": "items/melee",
+ "materials": {
+  "steel": {
+   "kind": "metal_painted",
+   "color": "#6e7072",
+   "wear": 0.3,
+   "dirt": 0.4,
+   "metal": 1.0,
+   "rough": 0.38
+  },
+  "grip": {
+   "kind": "polymer",
+   "color": "black",
+   "wear": 0.3,
+   "dirt": 0.6
+  },
+  "dark": {
+   "kind": "rubber",
+   "color": "black",
+   "wear": 0.2,
+   "dirt": 0.5
+  }
+ },
+ "gear": [
+  {
+   "type": "melee",
+   "weapon": "machete",
+   "weather": {
+    "steel": {
+     "rust": 0.35,
+     "grime": 0.5,
+     "blood": 0.4,
+     "scale": 5
+    },
+    "grip": {
+     "grime": 0.6,
+     "scale": 5
+    }
+   }
+  }
+ ]
+}

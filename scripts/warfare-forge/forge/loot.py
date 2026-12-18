@@ -252,6 +252,19 @@ def p_loot_supply_crate(ctx, p):
     return parts
 
 
+
+def p_loot_melee(ctx, p):
+    """A melee weapon lying on its side (forge/melee.py builds it; the held item uses the same build).
+    params: weapon machete|knife|crowbar|fire_axe|spiked_bat."""
+    from .melee import ground_pose
+    return ground_pose('melee', p['weapon'], ctx)
+
+
+def p_loot_throwable(ctx, p):
+    """A grenade or throwable on the ground. params: throwable frag|smoke|flashbang|molotov|noise_lure."""
+    from .melee import ground_pose
+    return ground_pose('throwable', p['throwable'], ctx)
+
 # ---------------------------------------------------------------------------------------------
 # weathering: the grit pass laid over any finished material (spec "weather": {material key: {...}})
 # ---------------------------------------------------------------------------------------------

@@ -55,6 +55,7 @@ ANGLES = {
     'gun':    (90, 4, False),     # guns and attachments: side on, barrel to the left
     'staff':  (90, 0, False),     # staves: side on, upright
     'loot':   (30, 35, False),    # loot (kits, ammo, cash): three-quarter from above, as if on the floor
+    'loot_long': (0, 80, False),  # long loot (melee): from almost straight above, the length running up the icon
 }
 CATEGORY = {'head': 'head', 'eyes': 'head', 'face': 'head', 'torso': 'armour', 'vest': 'armour',
             'cape': 'pack', 'shoulders': 'pair', 'arms': 'pair', 'arm': 'band', 'hands': 'pair',
@@ -101,11 +102,13 @@ def catalogue():
                             cat=inv.get('angle', 'loot'), glb=os.path.join(MODELS, 'loot', s['id'] + '.glb'),
                             skins=[], folder='loot', ingame=inv.get('ingame', True))
         # a wearable pickup (nvg, thermal) also has its worn item, specs/items/<id>_worn.json
-        worn = os.path.join(MODELS, 'items', s['id'] + '_worn.glb')
-        if os.path.exists(worn):
-            fem = worn[:-4] + '@base_female.glb'
-            out[s['id']]['extra'] = {**out[s['id']].get('extra', {}), 'worn': _rel(worn),
-                                     'worn_female': _rel(fem) if os.path.exists(fem) else None}
+        # a held pickup (melee) has its in-hand item, specs/items/<id>_held.json, listed as 'held'
+        for key in ('worn', 'held'):
+            g = os.path.join(MODELS, 'items', s['id'] + '_' + key + '.glb')
+            if os.path.exists(g):
+                fem = g[:-4] + '@base_female.glb'
+                out[s['id']]['extra'] = {**out[s['id']].get('extra', {}), key: _rel(g),
+                                         key + '_female': _rel(fem) if os.path.exists(fem) else None}
     for f in sorted(os.listdir(os.path.join(spec_dir, 'guns'))):
         if not f.endswith('.json'):
             continue

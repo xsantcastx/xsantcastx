@@ -193,6 +193,11 @@
   "slats",
   "stencil"
  ],
+ "crowbar": [
+  "bar",
+  "claw",
+  "hook"
+ ],
  "debris_concrete": [
   "lumps",
   "planks",
@@ -307,6 +312,17 @@
   "lid",
   "wheels"
  ],
+ "fire_axe": [
+  "bit",
+  "handle",
+  "head",
+  "knob"
+ ],
+ "flashbang": [
+  "body",
+  "fuze",
+  "holes"
+ ],
  "floor_carpet": [
   "body",
   "debris"
@@ -341,6 +357,10 @@
  "floor_wood_quarter": [
   "body"
  ],
+ "frag": [
+  "body",
+  "fuze"
+ ],
  "fridge": [
   "body",
   "doors",
@@ -370,6 +390,12 @@
  "jersey_barrier": [
   "body",
   "stripes"
+ ],
+ "knife": [
+  "blade",
+  "grip",
+  "guard",
+  "pommel"
  ],
  "lamp_cobra": [
   "arm",
@@ -401,11 +427,30 @@
  "lamp_toppled": [
   "items"
  ],
+ "machete": [
+  "blade",
+  "grip",
+  "guard",
+  "pommel"
+ ],
  "medkit": [
   "case",
   "cross",
   "handle",
   "zip"
+ ],
+ "molotov": [
+  "bottle",
+  "ember",
+  "fuel",
+  "rag"
+ ],
+ "noise_lure": [
+  "bells",
+  "can",
+  "hammer",
+  "led",
+  "tape"
  ],
  "nvg": [
   "bridge",
@@ -497,11 +542,22 @@
   "handle",
   "hinges"
  ],
+ "smoke": [
+  "band",
+  "body",
+  "fuze"
+ ],
  "sofa": [
   "arms",
   "back",
   "base",
   "cushions"
+ ],
+ "spiked_bat": [
+  "bat",
+  "nails",
+  "tape",
+  "wire"
  ],
  "stairs_wood": [
   "hatch",
