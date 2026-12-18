@@ -1,0 +1,95 @@
+/**
+ * Gameplay: every rule is pure TypeScript in src/app/warfare/sim/, shared by the client and the server,
+ * with its numbers in one block, a ledger row for everything that happens, and a spec beside it.
+ * `studio gameplay new` scaffolds exactly that; `studio gameplay match` plays a front headless and
+ * reports how fights actually go.
+ */
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { runMatch, type MatchReport } from '../lib/match';
+import { camel, fail, fmt, listFiles, num, pascal, pass, read, rel, ROOT, scaffold, SIM, slug, table, warn, type Department } from '../lib/kit';
+
+/** Add a row kind to the LedgerKind union in sim/ledger.ts, so the new system's rows type-check. */
+export function addLedgerKind(kind: string, file: string): boolean {
+  const p = path.join(SIM, 'ledger.ts');
+  const src = read(p);
+  if (src.includes(`'${kind}'`)) return false;
+  const start = src.indexOf('export type LedgerKind =');
+  // The union ends at the first `'...';` (comments inside it may hold semicolons of their own).
+  const m = /'\s*;/.exec(src.slice(start));
+  const end = m ? start + m.index + m[0].indexOf(';') : -1;
+  if (start < 0 || end < 0) throw new Error('could not find the LedgerKind union in sim/ledger.ts');
+  const out = src.slice(0, end) + `\n  // sim/${file}.ts\n  | '${kind}'` + src.slice(end);
+  fs.writeFileSync(p, out);
+  return true;
+}
+
+export function printReport(r: MatchReport): void {
+  console.log(table([
+    ['front', `seed ${r.seed}, ${r.bots} bots, ${fmt(r.seconds / 60)} min of play in ${fmt(r.ms / 1000)} s`],
+    ['shots / hits', `${r.shots} / ${r.hits} (accuracy ${fmt(r.accuracy * 100)}%)`],
+    ['player kills', `${r.playerKills} (${fmt(r.killsPerBotHour)} per bot per hour)`],
+    ['zombie kills', String(r.zombieKills)],
+    ['deaths', `${r.deaths} (${r.deathsToZombies} to the dead, ${r.infections} rose as zombies)`],
+    ['time to kill', r.ttkMedian === null ? 'no player kills' : `${fmt(r.ttkMedian, 2)} s median, first hit to death`],
+    ['kill range', r.killRangeMedianTiles === null ? '-' : `${fmt(r.killRangeMedianTiles)} tiles median (1 tile = 2 m)`],
+    ['ledger rows', `${r.rows} (${Object.entries(r.rowsByKind).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `${k} ${n}`).join(', ')})`],
+  ]));
+}
+
+export const gameplay: Department = {
+  id: 'gameplay',
+  title: 'Gameplay',
+  playbook: 'scripts/warfare-studio/departments/gameplay.md',
+  commands: {
+    new: {
+      help: 'Scaffold a sim system + spec + ledger row kind (src/app/warfare/sim/<id>.ts).',
+      usage: '<id> "<Title>"',
+      run(a) {
+        const id = slug(a._[0], 'system id');
+        const title = a._[1] ?? id;
+        const c = camel(id);
+        const vars = { id, file: id, title, kind: c, camel: c, Pascal: pascal(id), CONST: id.replace(/-/g, '_').toUpperCase() };
+        const sys = scaffold('sim-system.ts.tmpl', path.join(SIM, `${id}.ts`), vars);
+        const spec = scaffold('sim-system.spec.ts.tmpl', path.join(SIM, `${id}.spec.ts`), vars);
+        const added = addLedgerKind(c, id);
+        console.log(`Wrote ${rel(sys)} and ${rel(spec)}${added ? `, added '${c}' to LedgerKind` : ''}.`);
+        console.log(`Next: set the numbers from docs/warfare/design/${id}.md, call ${c}Tick from world.ts step(), run the specs.`);
+      },
+    },
+    match: {
+      help: 'Play a front headless with bots and report fights: accuracy, time to kill, kill range, deaths.',
+      usage: '[--minutes 10] [--bots 7] [--seed 20261218] [--night]',
+      run(a) {
+        const minutes = num(a, 'minutes', 10);
+        // The day is 40 min with the last 10 as night (sim/zombies.ts): --night starts 31 min in.
+        const { report } = runMatch({ seconds: minutes * 60, bots: num(a, 'bots', 7), seed: a['seed'] ? num(a, 'seed', 1) : undefined, startTime: a['night'] ? 31 * 60 : 0 });
+        printReport(report);
+      },
+    },
+  },
+  gates: [
+    {
+      id: 'front-plays',
+      what: 'A 3-minute bot front runs on the shipped rules and real fights happen (shots, hits, kills)',
+      run() {
+        const { report: r } = runMatch({ seconds: 180, bots: 10, seed: 7 });
+        const line = `3 min, 10 bots: ${r.shots} shots, ${r.hits} hits, ${r.playerKills} player kills, ${r.zombieKills} zombie kills (${r.ms} ms)`;
+        if (!r.shots || !r.hits) return fail(line, 'nobody hit anything: the bots or the guns are broken');
+        if (!r.playerKills && !r.zombieKills) return fail(line, 'no kills at all in 3 minutes');
+        return pass(line);
+      },
+    },
+    {
+      id: 'specs-cover-sim',
+      what: 'Every sim module is exercised by at least one spec',
+      run() {
+        // Sim specs (Angular) and the game server's end-to-end tests both count.
+        const specs = [...listFiles(SIM, n => n.endsWith('.spec.ts')), ...listFiles(path.join(ROOT, 'game-server', 'test'), n => n.endsWith('.ts'))].map(read).join('\n');
+        const mods = listFiles(SIM, n => n.endsWith('.ts') && !n.endsWith('.spec.ts')).map(p => path.basename(p, '.ts'));
+        const missing = mods.filter(m => !new RegExp(`from '(\\./|[./]*/src/app/warfare/sim/)${m}'`).test(specs));
+        return missing.length ? warn(`no spec imports: ${missing.map(m => `sim/${m}.ts`).join(', ')}`) : pass(`${mods.length} sim modules, each imported by a spec`);
+      },
+    },
+  ],
+};

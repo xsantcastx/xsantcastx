@@ -1,0 +1,12 @@
+{
+  "id": "daily-board",
+  "title": "Daily kill board reset",
+  "doc": "Design doc: 24h board, the top 10 each day win that day's skin (owner approved 2026-12-18).",
+  "owner-call": "Yes",
+  "live": false,
+  "repeat": "daily",
+  "at": { "hourUtc": 0, "minute": 0 },
+  "durationMin": 1440,
+  "effects": {},
+  "flag": "warfare.event.dailyBoard"
+}

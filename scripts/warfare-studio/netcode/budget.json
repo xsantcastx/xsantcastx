@@ -1,0 +1,28 @@
+{
+  "note": "Inputs for `studio netcode budget`. Prices are approximate list prices: check the pricing page before spending, and the owner approves any paid resource.",
+  "monthlyBudgetUsd": 30,
+  "servers": [
+    {
+      "region": "europe",
+      "machine": "e2-small",
+      "usdPerMonth": 13
+    },
+    {
+      "region": "us",
+      "machine": "e2-small",
+      "usdPerMonth": 13
+    }
+  ],
+  "egressUsdPerGb": 0.12,
+  "pricingSource": "https://cloud.google.com/network-tiers/pricing",
+  "pricesChecked": "2026-12-18, approximate",
+  "perMessageOverheadBytes": 60,
+  "perClientKBpsCap": 32,
+  "averagePlayersOnlinePerServer": 8,
+  "perClientKBpsCapNote": "Target for a full front at p95 (256 kbit/s, fine on a phone on 4G). Above it the gate warns; above the baseline by more than 10% it fails.",
+  "baseline": {
+    "measured": "2026-12-18 after the delta + 15 Hz cut (was 68.7 / 6.4), seed 11, 6 s after a 5 s warm-up",
+    "fullFrontKBpsP95": 44,
+    "typicalKBpsAvg": 2.3
+  }
+}

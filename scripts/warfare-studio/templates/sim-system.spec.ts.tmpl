@@ -1,0 +1,26 @@
+import { drainLedger } from './ledger';
+import { createWorld } from './world';
+import { create{{Pascal}}, {{camel}}Tick, {{CONST}}_EVERY_S } from './{{file}}';
+
+/** A quiet front: no bots, no zombies, so only {{title}} writes rows. */
+function quiet() {
+  const w = createWorld(1, 0);
+  w.zombies.length = 0;
+  w.spawnCheckAt = Infinity;
+  drainLedger(w.ledger);
+  return w;
+}
+
+describe('Warfare {{title}}', () => {
+  it('happens on its timer and writes a ledger row each time', () => {
+    const w = quiet();
+    const st = create{{Pascal}}();
+    w.time = {{CONST}}_EVERY_S - 1;
+    expect({{camel}}Tick(w, st)).toBeFalse();
+    w.time = {{CONST}}_EVERY_S;
+    expect({{camel}}Tick(w, st)).toBeTrue();
+    expect(drainLedger(w.ledger).filter(r => r.kind === '{{kind}}').length).toBe(1);
+  });
+
+  // Add one test per rule in the design card's "Tests" section.
+});
