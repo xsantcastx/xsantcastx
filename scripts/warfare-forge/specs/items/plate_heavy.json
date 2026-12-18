@@ -47,18 +47,22 @@
   "gear": [
     {
       "type": "plate_carrier",
-      "pouches": 3,
+      "pouches": 4,
       "patch": "team",
       "molle": 2,
       "frags": 2,
       "side_pouch": true,
       "drag_handle": true,
-      "radio": false
+      "radio": false,
+      "plate_t": 0.07,
+      "wide": 1.12
     },
     {
       "type": "heavy_guards",
       "mat": "plate",
-      "pad": "vest"
+      "pad": "vest",
+      "lames": 3,
+      "side": 1.15
     }
   ],
   "variants": {

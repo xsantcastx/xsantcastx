@@ -8,7 +8,7 @@
     "h": 2,
     "stack": 1
   },
-  "note": "Tiered soldier armour (forge/tiers.py): tier 3 of 3 for the legs slot. Heavy leg armour: rigid steel thigh plates and shin guards over combat trousers.",
+  "note": "Tiered soldier armour (forge/tiers.py): tier 3 of 3 for the legs slot. Heavy leg armour: rigid steel thigh plates and shin guards over combat trousers. Leg steel is painted a shade lighter than the vest steel and takes the low rim share, so it matches the shoulder steel without glaring.",
   "texture": 1024,
   "materials": {
     "trousers": {
@@ -22,7 +22,7 @@
     },
     "plate": {
       "kind": "metal_painted",
-      "color": "#343630",
+      "color": "#565950",
       "wear": 0.45,
       "dirt": 0.85
     }
@@ -55,7 +55,8 @@
       "mat": "plate",
       "rigid": true,
       "shins": true,
-      "knees": false
+      "knees": true,
+      "knee_mat": "plate"
     }
   ],
   "variants": {

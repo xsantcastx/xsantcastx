@@ -147,14 +147,23 @@ def g_heavy_guards(ctx, p):
     out.append((box(Vector((0, fyh - 0.044, zh + 0.03)), (0.15 * ctx.k, 0.012, 0.035), m, bevel=0.004, rot=(4, 0, 0), name='groin_plate'), 'hips'))
     # side plates on the cummerbund
     fy2, by2, hw2, cy2 = ctx.girth(J['spine'].z, x_max=0.25)
+    # side plates: big, standing off the cummerbund and turned a little to the front, so the iso
+    # camera sees them past the front plate (the heavy silhouette widens at the ribs)
+    sw = p.get('side', 1.0)
     for s in (1, -1):
-        out.append((box(Vector((s * (hw2 + 0.038), cy2, J['spine'].z + 0.05)), (0.022, (by2 - fy2) * 0.55, 0.15), m, bevel=0.008, name='side_plate'), 'spine'))
-    # shoulder guards: two overlapping lames over the deltoid, on the outside of each upper arm
+        out.append((box(Vector((s * (hw2 + 0.045), cy2 - 0.012, J['spine'].z + 0.06)), (0.03, (by2 - fy2) * 0.75 * sw, 0.2 * sw), m,
+                        bevel=0.01, rot=(0, 0, s * 18), name='side_plate'), 'spine'))
+    # shoulder guards: `lames` overlapping steel lames from the top of the shoulder down the upper arm,
+    # each wider than the one below, with a padded liner showing at the hem
+    n = p.get('lames', 3)
     for side, sg in (('L', 1), ('R', -1)):
         ua, fa = 'upper_arm.' + side, 'forearm.' + side
-        for k, (t0, t1) in enumerate(((0.02, 0.3), (0.24, 0.5))):
-            out += [(o, ua) for o in _limb_plate(ctx, ua, fa, t0, t1, m if k == 0 else pad, (sg, -0.15, 0.25), arc=(-85, 85),
-                                                 gap=0.02 + 0.012 * (1 - k), thick=0.007, flare=0.18, ridge=0.004, name='shoulder_guard')]
+        for k in range(n):
+            t0 = -0.06 + k * 0.2
+            out += [(o, ua) for o in _limb_plate(ctx, ua, fa, t0, t0 + 0.3, m, (sg, -0.1, 0.35 - 0.1 * k), arc=(-100, 100),
+                                                 gap=0.034 - 0.006 * k, thick=0.008, flare=0.22, ridge=0.006, rim=0.0045, name='shoulder_guard')]
+        out += [(o, ua) for o in _limb_plate(ctx, ua, fa, 0.0, 0.56, pad, (sg, -0.1, 0.2), arc=(-80, 80), gap=0.012,
+                                             thick=0.01, flare=0.1, rim=0.0, name='shoulder_liner')]
     return out
 
 
@@ -216,7 +225,12 @@ def g_thigh_armour(ctx, p):
         if p.get('knees', True):
             r, c = ctx.reach(th, sh, 0.98, (0, -1, 0))
             km = ctx.mat(p.get('knee_mat', 'pad'), 'plate')
-            out.append((sphere(c + Vector((0, -r - 0.004, 0.0)), 0.056 if rigid else 0.05, km, scale=(1, 0.55, 1.2), name='knee_cop'), sh))
+            if rigid:                                  # steel knee cop, rimmed, to match the shoulder steel
+                from .armour import cop
+                out += [(o, sh) for o in cop(c + Vector((0, -r - 0.006, 0.004)), (0, -1, 0.15), 0.058 * ctx.k, km, depth=0.8,
+                                             fan=0.6, fan_dir=(sg, -0.2, 0), ridge=0.006, name='knee_cop')]
+            else:
+                out.append((sphere(c + Vector((0, -r - 0.004, 0.0)), 0.05, km, scale=(1, 0.55, 1.2), name='knee_cop'), sh))
     return out
 
 

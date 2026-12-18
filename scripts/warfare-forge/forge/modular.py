@@ -117,8 +117,10 @@ class Base:
         if not any(m.type == 'ARMATURE' for m in mesh.modifiers):
             m = mesh.modifiers.new('rig', 'ARMATURE'); m.object = self.rig
 
-    def garment(self, regions, mat, thickness=0.012, name='garment', folds=None, detail=False):
+    def garment(self, regions, mat, thickness=0.012, name='garment', folds=None, detail=False, hem=None):
         """Copy the body surface in `regions`, push it out by `thickness`. Keeps weights.
+        hem: optional metres: the region cut leaves a saw-tooth edge (whole faces kept or dropped), so
+        relax the open edges into smooth lines and turn them in as a rolled hem that thick.
         folds: optional {"depth", "seams", "placket", "seed"}: cloth folds and sewn seams (see _folds);
         detail subdivides once first (full-detail renders; game items keep the body's density)."""
         me = self.ref.data.copy()
@@ -135,6 +137,8 @@ class Base:
             if max(set(regs), key=regs.count) not in keep:
                 dead.append(f)
         bmesh.ops.delete(bm, geom=dead, context='FACES')
+        if hem:
+            _relax_edges(bm, 30)
         if folds and detail:                       # new verts interpolate the deform weights
             bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
         bm.normal_update()
@@ -147,6 +151,8 @@ class Base:
                 bone = names[max(w.keys(), key=lambda k: w[k])] if len(w) else 'chest'
                 off += _folds(self.J, bone, v.co, folds)
             v.co += v.normal * off
+        if hem:
+            _roll_hem(bm, hem)
         for f in bm.faces:
             f.material_index = 0
         bm.to_mesh(me); bm.free()
@@ -165,7 +171,7 @@ class Base:
         parts = []
         for g in spec.get('garment', []):
             parts.append(self.garment(g['regions'], M[g['mat']], g.get('thickness', 0.012), iid + '_garment',
-                                      g.get('folds'), detail=not do_bake))
+                                      g.get('folds'), detail=not do_bake, hem=g.get('hem')))
         for item in spec.get('gear', []):
             for obj, bone in gear.GEAR[item['type']](self.ctx, item):
                 util.set_group(obj, bone); parts.append(obj)
@@ -308,3 +314,45 @@ def assemble(base_spec, item_specs, variants=None, do_bake=True):
     for s in item_specs:
         meshes.append(B.item(s, (variants or {}).get(s['id']), do_bake=do_bake))
     return B, meshes
+
+
+def _relax_edges(bm, iters=6):
+    """Smooth the open (boundary) edge loops of a cut surface: each boundary vertex moves halfway to
+    the mean of its two boundary neighbours, a few times, so a stair-step cut becomes a clean line."""
+    for _ in range(3):                          # first drop the teeth: faces hanging on by one edge or a corner
+        teeth = [f for f in bm.faces if sum(e.is_boundary for e in f.edges) >= 2
+                 or any(sum(e.is_boundary for e in v.link_edges) > 2 for v in f.verts)]
+        if not teeth:
+            break
+        bmesh.ops.delete(bm, geom=teeth, context='FACES')
+    for _ in range(iters):
+        moves = {}
+        for v in bm.verts:
+            nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+            if len(nb) == 2:
+                moves[v] = v.co * 0.5 + (nb[0].co + nb[1].co) * 0.25
+        for v, co in moves.items():
+            v.co = co
+    bm.normal_update()
+
+
+def _roll_hem(bm, t):
+    """Turn every open edge in: lift the edge a little (the roll), extrude it back under the cloth by
+    `t`, so the garment ends in a thick rounded lip instead of a paper-thin cut. Extruded vertices
+    keep the deform weights of the edge they came from."""
+    edges = [e for e in bm.edges if e.is_boundary]
+    if not edges:
+        return
+    nrm = {}
+    for e in edges:
+        for v in e.verts:
+            nrm[v] = v.normal.copy()
+    for v, n in nrm.items():
+        v.co += n * t * 0.35
+    ret = bmesh.ops.extrude_edge_only(bm, edges=edges)
+    new = [g for g in ret['geom'] if isinstance(g, bmesh.types.BMVert)]
+    for v in new:
+        src = next((e.other_vert(v) for e in v.link_edges if e.other_vert(v) in nrm), None)
+        if src is not None:
+            v.co = src.co - nrm[src] * t * 1.35
+    bm.normal_update()
