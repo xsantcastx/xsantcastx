@@ -1,7 +1,109 @@
-{"id": "jacket_field", "kind": "item", "slot": "torso", "texture": 1024,
- "materials": {"jacket": {"kind": "camo", "color": "ranger_green", "color2": "khaki", "color3": "olive_dark", "wear": 0.4, "dirt": 0.6}},
- "garment": [{"regions": ["torso", "upper_arm", "forearm"], "mat": "jacket", "thickness": 0.015}],
- "gear": [{"type": "cuffs", "trouser": null, "boot": null, "sleeve": "jacket"}, {"type": "collar", "mat": "jacket"}],
- "variants": {"desert": {"materials": {"jacket": {"color": "#7a6a4e", "color2": "#a08c66", "color3": "#5a4a34"}}},
-              "urban":  {"materials": {"jacket": {"color": "#3c3e42", "color2": "#6a6c70", "color3": "#1e2024"}}},
-              "night":  {"materials": {"jacket": {"color": "#1c2230", "color2": "#2c3446", "color3": "#0e1016"}}}}}
+{
+  "id": "jacket_field",
+  "kind": "item",
+  "slot": "torso",
+  "texture": 1024,
+  "materials": {
+    "jacket": {
+      "kind": "camo",
+      "color": "ranger_green",
+      "color2": "khaki",
+      "color3": "olive_dark",
+      "wear": 0.55,
+      "dirt": 0.85,
+      "blood": 0.08,
+      "scale": 2.4
+    },
+    "flag": {
+      "kind": "fabric",
+      "color": "#2a2c24",
+      "wear": 0.4,
+      "dirt": 0.6
+    },
+    "id": {
+      "kind": "fabric",
+      "color": "#5a1a16",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "pad": {
+      "kind": "polymer",
+      "color": "#1c1c1e",
+      "wear": 0.5,
+      "dirt": 0.7
+    }
+  },
+  "garment": [
+    {
+      "regions": [
+        "torso",
+        "upper_arm",
+        "forearm"
+      ],
+      "mat": "jacket",
+      "thickness": 0.015
+    }
+  ],
+  "gear": [
+    {
+      "type": "cuffs",
+      "trouser": null,
+      "boot": null,
+      "sleeve": "jacket"
+    },
+    {
+      "type": "collar",
+      "mat": "jacket"
+    },
+    {
+      "type": "patch",
+      "side": "L",
+      "mat": "flag",
+      "w": 0.08,
+      "h": 0.055,
+      "pocket": "jacket"
+    },
+    {
+      "type": "patch",
+      "side": "R",
+      "mat": "id",
+      "w": 0.05,
+      "h": 0.035,
+      "t": 0.25
+    },
+    {
+      "type": "elbow_pads",
+      "mat": "pad"
+    }
+  ],
+  "variants": {
+    "desert": {
+      "materials": {
+        "jacket": {
+          "color": "#7a6a4e",
+          "color2": "#a08c66",
+          "color3": "#5a4a34"
+        }
+      }
+    },
+    "urban": {
+      "materials": {
+        "jacket": {
+          "color": "#3c3e42",
+          "color2": "#6a6c70",
+          "color3": "#1e2024"
+        }
+      }
+    },
+    "night": {
+      "materials": {
+        "jacket": {
+          "color": "#1c2230",
+          "color2": "#2c3446",
+          "color3": "#0e1016"
+        }
+      }
+    }
+  },
+  "tris": 3400
+}

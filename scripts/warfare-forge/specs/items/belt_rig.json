@@ -1,4 +1,39 @@
-{"id": "belt_rig", "kind": "item", "slot": "belt", "texture": 512,
- "materials": {"strap": {"kind": "fabric", "color": "black"}, "pouch": {"kind": "fabric", "color": "#5a4d38", "wear": 0.5, "dirt": 0.6},
-               "holster": {"kind": "polymer", "color": "black"}, "metal": {"kind": "gunmetal", "color": "gunmetal"}},
- "gear": [{"type": "belt", "pouches": [35, 145]}]}
+{
+  "id": "belt_rig",
+  "kind": "item",
+  "slot": "belt",
+  "texture": 512,
+  "materials": {
+    "strap": {
+      "kind": "fabric",
+      "color": "black",
+      "wear": 0.4,
+      "dirt": 0.7
+    },
+    "pouch": {
+      "kind": "fabric",
+      "color": "#5a4d38",
+      "wear": 0.5,
+      "dirt": 0.85
+    },
+    "holster": {
+      "kind": "polymer",
+      "color": "black"
+    },
+    "metal": {
+      "kind": "gunmetal",
+      "color": "gunmetal"
+    }
+  },
+  "gear": [
+    {
+      "type": "belt",
+      "pouches": [
+        35,
+        145,
+        295
+      ],
+      "dump": 245
+    }
+  ]
+}
