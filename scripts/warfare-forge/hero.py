@@ -82,6 +82,7 @@ def main(argv):
         if 'staff' in m.name:      # planted staves ride 'root': stand them in the posed hand
             m.location = (grip.x + 0.01, grip.y - 0.015, 0)
     meshes, skin = split_skin(meshes)
+    hair = []                     # strand hair: lit apart from the skin (a cold rim edge)
     if not items:                 # a bare base body: its undershirt and shorts are soft cloth, not iron, so
         skin, meshes = skin + meshes, []   # light them like the skin (the iron-tuned rims blow them out)
     if B.b.get('hair') == 'slick' and not a.cards:
@@ -94,11 +95,11 @@ def main(argv):
                 bm = bmesh.new(); bm.from_mesh(o.data)
                 bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in idx], context='FACES')
                 bm.to_mesh(o.data); bm.free()
-        skin.append(hair_strands.grow(B.ctx, base['materials'].get('hair', {}).get('color', '#d8d2c8'), rig=B.rig,
+        hair.append(hair_strands.grow(B.ctx, base['materials'].get('hair', {}).get('color', '#d8d2c8'), rig=B.rig,
                                       per_guide=80 if not a.quick else 56))
     W, H = (int(x) for x in a.size.split('x'))
     stage.campfire(focus=tuple(float(x) for x in a.focus.split(',')), cam=tuple(float(x) for x in a.cam.split(',')),
-                   lens=a.lens, fire=tuple(float(x) for x in a.fire.split(',')), subjects=meshes, skin=skin, res=(W, H), samples=a.samples if not a.quick else 16, fog=a.fog)
+                   lens=a.lens, fire=tuple(float(x) for x in a.fire.split(',')), subjects=meshes, skin=skin, hair=hair, res=(W, H), samples=a.samples if not a.quick else 16, fog=a.fog)
     bpy.context.scene.render.filepath = os.path.abspath(a.out)
     bpy.ops.render.render(write_still=True)
 
