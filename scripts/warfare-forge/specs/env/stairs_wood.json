@@ -1,0 +1,33 @@
+{
+  "kind": "env",
+  "id": "stairs_wood",
+  "piece": "stairs",
+  "tags": [
+    "interior",
+    "stairs",
+    "hatch"
+  ],
+  "materials": {
+    "wood": {
+      "kind": "wood",
+      "color": "#3e2e20",
+      "wear": 0.6,
+      "dirt": 0.6
+    },
+    "dark": {
+      "kind": "burnt",
+      "color": "#120e0b"
+    }
+  },
+  "params": {},
+  "seed": 41,
+  "about": "Steep timber stair up to a hatch in the ceiling (walkable decoration).",
+  "category": "interior/stairs",
+  "texture": 512,
+  "tris": 1400,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

@@ -251,6 +251,9 @@ export function floorTextures(): Map<number, Texture> {
   m.set(Tile.Rubble, paint(50, FS, rubble));
   m.set(Tile.Wall, m.get(Tile.Floor)!);
   m.set(Tile.Crate, m.get(Tile.Floor)!);
+  m.set(Tile.Door, m.get(Tile.Floor)!);
+  m.set(Tile.Window, m.get(Tile.Floor)!);
+  m.set(Tile.Furniture, m.get(Tile.Floor)!);
   return m;
 }
 

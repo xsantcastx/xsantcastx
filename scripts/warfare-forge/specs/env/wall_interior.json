@@ -1,0 +1,39 @@
+{
+  "kind": "env",
+  "id": "wall_interior",
+  "from": "wall_brick",
+  "ops": [
+    {
+      "params": {
+        "thick": 0.16,
+        "plinth_h": 0.12,
+        "cornice": false
+      }
+    },
+    {
+      "materials": {
+        "wall": {
+          "kind": "wallpaper",
+          "color": "#5a4e3a",
+          "color2": "#40372a",
+          "dirt": 0.5,
+          "soot": 0.3
+        },
+        "trim": {
+          "kind": "wood",
+          "color": "#2e2219",
+          "wear": 0.4,
+          "dirt": 0.6
+        }
+      }
+    }
+  ],
+  "tags": [
+    "interior",
+    "partition",
+    "wallpaper"
+  ],
+  "about": "Thin plastered partition wall papered both sides, wooden skirting.",
+  "category": "interior/walls",
+  "tris": 1200
+}

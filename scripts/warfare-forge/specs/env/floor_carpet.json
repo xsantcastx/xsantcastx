@@ -1,0 +1,37 @@
+{
+  "kind": "env",
+  "id": "floor_carpet",
+  "piece": "floor",
+  "tags": [
+    "interior",
+    "floor",
+    "carpet",
+    "bedroom"
+  ],
+  "materials": {
+    "floor": {
+      "kind": "carpet",
+      "color": "#3e2226",
+      "color2": "#6a5236",
+      "dirt": 0.5,
+      "soot": 0.0
+    },
+    "rubble": {
+      "kind": "plaster",
+      "color": "plaster_grey"
+    }
+  },
+  "params": {
+    "debris": 1
+  },
+  "seed": 13,
+  "about": "Bedroom floor: threadbare stained carpet.",
+  "category": "interior/floors",
+  "texture": 512,
+  "tris": 300,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

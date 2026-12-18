@@ -1,0 +1,30 @@
+{
+  "kind": "env",
+  "id": "lamp_toppled",
+  "from": "clutter_bottles",
+  "ops": [
+    {
+      "params": {
+        "kind": "lamp"
+      }
+    },
+    {
+      "materials": {
+        "metal": {
+          "kind": "metal_painted",
+          "color": "#3a3428",
+          "wear": 0.12
+        },
+        "shade": {
+          "kind": "fabric",
+          "color": "#7a6040",
+          "dirt": 0.7
+        }
+      }
+    }
+  ],
+  "tags": [
+    "lamp"
+  ],
+  "about": "A standard lamp knocked over, bulb rolled away."
+}

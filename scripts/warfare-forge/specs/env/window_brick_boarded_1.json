@@ -1,0 +1,18 @@
+{
+  "kind": "env",
+  "id": "window_brick_boarded_1",
+  "from": "window_brick_broken",
+  "ops": [
+    {
+      "params": {
+        "boards": 1
+      }
+    }
+  ],
+  "tags": [
+    "boarded",
+    "barricade"
+  ],
+  "about": "Smashed window boarded with 1 nailed plank.",
+  "solid": "wall"
+}

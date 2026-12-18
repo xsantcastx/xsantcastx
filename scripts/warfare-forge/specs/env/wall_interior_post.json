@@ -1,0 +1,37 @@
+{
+  "kind": "env",
+  "id": "wall_interior_post",
+  "from": "wall_brick_post",
+  "ops": [
+    {
+      "params": {
+        "size": 0.2,
+        "cap": false
+      }
+    },
+    {
+      "materials": {
+        "wall": {
+          "kind": "wallpaper",
+          "color": "#5a4e3a",
+          "color2": "#40372a",
+          "dirt": 0.5,
+          "soot": 0.3
+        },
+        "trim": {
+          "kind": "wood",
+          "color": "#2e2219",
+          "wear": 0.4,
+          "dirt": 0.6
+        }
+      }
+    }
+  ],
+  "tags": [
+    "interior",
+    "partition"
+  ],
+  "about": "Partition corner post (corners and T-junctions of interior walls).",
+  "category": "interior/walls",
+  "tris": 200
+}

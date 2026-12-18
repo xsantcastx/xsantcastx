@@ -8,6 +8,7 @@
  * Esc (or the Locker button) opens the Locker: loadout, skins and your ledger stats, with the war zone still
  * running behind it. The Locker and the phone buttons are plain DOM so they are real, focusable, ≥ 44 px buttons.
  */
+import { cornerUrl, ironUrl, paperBloodUrl, paperUrl, wearUrl } from './client/grime';
 import {
   afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, NgZone, signal, viewChild,
 } from '@angular/core';
@@ -53,10 +54,14 @@ export class WarfareComponent {
   /** Which gun the Locker's detail card shows (0 main, 1 secondary). */
   readonly pick = signal<0 | 1>(0);
   readonly view = signal<LockerView | null>(null);
+  /** The war paper's painted layers (client/grime.ts), made the first time the Locker opens. */
+  readonly paperBg = signal('');
   readonly skins = SKINS;
   readonly metres = metres;
   private game: WarfareGame | null = null;
   private refresh = 0;
+  private wornAt = -1;
+  private readonly el = inject(ElementRef);
 
   constructor() {
     this.i18n.register(WARFARE_I18N);
@@ -88,10 +93,29 @@ export class WarfareComponent {
     clearInterval(this.refresh);
     if (!open) return;
     // The fight goes on behind the Locker, so its numbers refresh once a second while it is open.
-    const read = () => this.view.set(this.game?.locker() ?? null);
+    this.paint();
+    const read = () => { this.view.set(this.game?.locker() ?? null); this.paintWear(); };
     read();
     this.pick.set(this.view()?.active ?? 0);
     this.refresh = this.zone.runOutsideAngular(() => window.setInterval(() => this.zone.run(read), 1000));
+  }
+
+  /** Iron, thorned corners and war paper: painted once in the browser, handed to CSS as images. */
+  private paint(): void {
+    if (this.paperBg()) return;
+    const host = this.el.nativeElement as HTMLElement;
+    host.style.setProperty('--wf-iron-tex', `url(${ironUrl()})`);
+    host.style.setProperty('--wf-corner', `url(${cornerUrl()})`);
+    this.paperBg.set(`url(${paperBloodUrl()}), url(${paperUrl()})`);
+  }
+
+  /** The Locker rusts and bloodies with the HUD the longer this life lasts. */
+  private paintWear(): void {
+    const n = this.view()?.wear ?? 0;
+    if (n === this.wornAt) return;
+    this.wornAt = n;
+    const host = this.el.nativeElement as HTMLElement;
+    host.style.setProperty('--wf-wear', n ? `url(${wearUrl(n)})` : 'none');
   }
 
   pct(n: number, of: number): string {
@@ -123,5 +147,21 @@ export class WarfareComponent {
 
   swap(): void {
     this.game?.press('swap');
+  }
+
+  /** Phone "Use": a tap opens or shuts the nearest door; held past a moment, it boards up instead. */
+  private useAt = 0;
+  useDown(): void {
+    this.useAt = performance.now();
+    this.useTimer = setTimeout(() => this.game?.holdUse(true), 300);
+  }
+  private useTimer: ReturnType<typeof setTimeout> | null = null;
+  useUp(): void {
+    if (!this.useAt) return;
+    if (this.useTimer) clearTimeout(this.useTimer);
+    this.useTimer = null;
+    if (performance.now() - this.useAt < 300) this.game?.press('use');
+    this.game?.holdUse(false);
+    this.useAt = 0;
   }
 }

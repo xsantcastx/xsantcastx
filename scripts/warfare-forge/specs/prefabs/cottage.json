@@ -1,0 +1,24 @@
+{
+  "kind": "prefab",
+  "id": "cottage",
+  "category": "prefabs/houses",
+  "tags": [
+    "house",
+    "prefab",
+    "interior",
+    "enterable"
+  ],
+  "about": "One-storey brick cottage: a small bedroom, kitchen along the north wall, living room, two outside doors.",
+  "rows": [
+    "#W##W##",
+    "#b+cco#",
+    "#.D...D",
+    "#++..tW",
+    "W.s...#",
+    "#....h#",
+    "##D####"
+  ],
+  "roof": "roof_slate",
+  "seed": 11,
+  "pitch": 26
+}

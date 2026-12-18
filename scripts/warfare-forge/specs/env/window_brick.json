@@ -1,0 +1,91 @@
+{
+  "kind": "env",
+  "id": "window_brick",
+  "piece": "window",
+  "tags": [
+    "interior",
+    "window",
+    "glass",
+    "brick",
+    "house"
+  ],
+  "materials": {
+    "wall": {
+      "kind": "brick",
+      "color": "brick_red",
+      "wear": 0.5,
+      "dirt": 0.6,
+      "soot": 0.5
+    },
+    "trim": {
+      "kind": "concrete",
+      "color": "concrete",
+      "wear": 0.6,
+      "dirt": 0.5
+    },
+    "lining": {
+      "kind": "wallpaper",
+      "color": "#4c5a4a",
+      "color2": "#36422f",
+      "dirt": 0.5,
+      "soot": 0.4
+    },
+    "skirting": {
+      "kind": "wood",
+      "color": "#2e2219",
+      "wear": 0.4,
+      "dirt": 0.6
+    },
+    "rubble": {
+      "kind": "brick",
+      "color": "brick_brown",
+      "dirt": 0.7,
+      "soot": 0.3
+    },
+    "wood": {
+      "kind": "burnt",
+      "color": "#2a1d14"
+    },
+    "steel": {
+      "kind": "rust",
+      "color": "rust"
+    },
+    "door": {
+      "kind": "wood",
+      "color": "#4a2a1e",
+      "wear": 0.6,
+      "dirt": 0.6
+    },
+    "boards": {
+      "kind": "wood",
+      "color": "#5a4430",
+      "wear": 0.6,
+      "dirt": 0.5
+    },
+    "frame": {
+      "kind": "wood",
+      "color": "#3a3026",
+      "wear": 0.5,
+      "dirt": 0.6
+    },
+    "glass": {
+      "kind": "glass",
+      "color": "#0f1c22",
+      "color2": "#5f7a86"
+    }
+  },
+  "params": {
+    "lining": 1,
+    "state": "intact"
+  },
+  "seed": 31,
+  "about": "House window in a brick wall: frame, cross bar, dark glass. Inside is +Y.",
+  "category": "interior/windows",
+  "texture": 1024,
+  "tris": 2400,
+  "solid": "wall",
+  "footprint": [
+    1,
+    1
+  ]
+}

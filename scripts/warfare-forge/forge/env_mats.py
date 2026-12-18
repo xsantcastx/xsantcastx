@@ -11,12 +11,14 @@ import bpy
 from . import mats
 from .mats import G, _mix, _math, _ramp, _noise, rgb
 
-ENV_KINDS = ('brick', 'concrete', 'plaster', 'asphalt', 'paving', 'rust', 'burnt', 'glass', 'glow', 'soil')
+ENV_KINDS = ('brick', 'concrete', 'plaster', 'asphalt', 'paving', 'rust', 'burnt', 'glass', 'glow', 'soil',
+             'planks', 'tiles', 'carpet', 'wallpaper', 'shingle')
 
 DEFAULTS = {
     'brick': '#5a2f22', 'concrete': '#4a4844', 'plaster': '#6b6255', 'asphalt': '#1e1e20',
     'paving': '#4b4640', 'rust': '#5a3220', 'burnt': '#1c1714', 'glass': '#0d1418', 'glow': '#ffb55a',
-    'soil': '#2b241c',
+    'soil': '#2b241c', 'planks': '#4a3524', 'tiles': '#6a675c', 'carpet': '#4a2a2a', 'wallpaper': '#4c5a4a',
+    'shingle': '#2a2b30',
 }
 mats.PALETTE.update({
     'brick_red': '#5a2f22', 'brick_brown': '#4a3328', 'brick_soot': '#2e2420', 'concrete': '#4a4844',
@@ -54,7 +56,7 @@ def _bricks(g, coord, base, mortar, scale):
 
 
 def make(kind, name, color=None, wear=0.4, dirt=0.6, blood=0.0, rough=0.9, metal=0.0, scale=1.0, seed=0,
-         emit=0.0, soot=0.4, color2=None, **_):
+         emit=0.0, soot=0.4, color2=None, cracks=0.0, **_):
     if kind not in ENV_KINDS:
         return mats.make(kind, name, color=color or 'charcoal', wear=wear, dirt=dirt, blood=blood, rough=rough,
                          metal=metal, scale=scale, seed=seed, emit=emit, color2=color2)
@@ -135,8 +137,84 @@ def make(kind, name, color=None, wear=0.4, dirt=0.6, blood=0.0, rough=0.9, metal
             g.set(w, 'Vector', obj)
             col = _mix(g, col, (0.008, 0.007, 0.006, 1), _ramp(g, w.outputs['Fac'], 0.5, 0.7))
     elif k == 'glass':
-        col = base
-        rough = 0.15
+        # dark tinted pane with a diagonal sheen band (a fake reflection that survives the bake, so
+        # the glass reads from the iso camera even unlit), optional crack web
+        sep = g.n('ShaderNodeSeparateXYZ', Vector=obj)
+        diag = _math(g, 'ADD', _math(g, 'ADD', sep.outputs['X'], sep.outputs['Y'], clamp=False), _math(g, 'MULTIPLY', sep.outputs['Z'], 1.4, clamp=False), clamp=False)
+        band = _math(g, 'SINE', _math(g, 'MULTIPLY', diag, 5.0, clamp=False), clamp=False)
+        sheen = _ramp(g, band, 0.55, 0.95)
+        col = _mix(g, base, _shade(rgb(color2 or '#5f7a86'), 1.0), _math(g, 'MULTIPLY', g.n('ShaderNodeSeparateColor', Color=sheen).outputs[0], 0.55))
+        if cracks:
+            vor = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=7.0)
+            g.set(vor, 'Vector', obj)
+            web = _ramp(g, vor.outputs['Distance'], 0.0, 0.02, (1, 1, 1, 1), (0, 0, 0, 1))
+            amt = _math(g, 'MULTIPLY', g.n('ShaderNodeSeparateColor', Color=web).outputs[0], cracks)
+            col = _mix(g, col, rgb('#b9c6c8'), amt)
+        rough = 0.12
+        metal = max(metal, 0.25)
+    elif k in ('planks', 'tiles', 'shingle'):
+        # floorboards (long staggered strips), kitchen tiles (square grid) or roof shingle (courses
+        # running along X, stepping up the slope in Z): a brick node with per-piece tone
+        sep = g.n('ShaderNodeSeparateXYZ', Vector=obj)
+        if k == 'shingle':
+            comb = g.n('ShaderNodeCombineXYZ', X=sep.outputs['X'], Y=sep.outputs['Z'], Z=0.0)
+        else:
+            comb = g.n('ShaderNodeCombineXYZ', X=sep.outputs['X'], Y=sep.outputs['Y'], Z=0.0)
+        bw, rh, off, ms, grout = {'planks': (1.4, 0.16, 0.37, 0.012, '#0e0a07'), 'tiles': (0.3, 0.3, 0.0, 0.02, '#2c2a24'),
+                                  'shingle': (0.34, 0.16, 0.5, 0.025, '#0b0b0d')}[k]
+        b = g.n('ShaderNodeTexBrick', Scale=1.0 * scale, _offset=off, _squash_frequency=2)
+        b.inputs['Mortar Size'].default_value = ms
+        b.inputs['Brick Width'].default_value = bw
+        b.inputs['Row Height'].default_value = rh
+        b.inputs['Color1'].default_value = base
+        b.inputs['Color2'].default_value = rgb(color2) if color2 else _shade(base, 0.62)
+        b.inputs['Bias'].default_value = 0.0
+        b.inputs['Mortar'].default_value = rgb(grout)
+        g.set(b, 'Vector', comb.outputs[0])
+        col = b.outputs['Color']
+        if k == 'planks':
+            grain = _noise(g, 3 * scale, 6, 0.6, _scaled(g, obj, (0.25, 6.0, 6.0)))
+            col = _mix(g, col, _shade(base, 0.55), _ramp(g, grain.outputs['Fac'], 0.4, 0.7))
+            rough = 0.8
+        if k == 'tiles':
+            stain = _noise(g, 1.4 * scale, 5, 0.6, obj)
+            col = _mix(g, col, rgb('#3a2e1e'), _ramp(g, stain.outputs['Fac'], 0.55, 0.75))
+            rough = 0.45
+        if k == 'shingle':
+            moss = _noise(g, 2.2 * scale, 5, 0.6, obj)
+            col = _mix(g, col, rgb('#262b1e'), _ramp(g, moss.outputs['Fac'], 0.58, 0.72))
+        bump_h = _math(g, 'ADD', _math(g, 'MULTIPLY', _math(g, 'SUBTRACT', 1.0, b.outputs['Fac']), 0.4),
+                       _math(g, 'MULTIPLY', _noise(g, 60 * scale, 3, 0.5, obj).outputs['Fac'], 0.15))
+    elif k == 'carpet':
+        # worn wool: a faded border-and-lozenge weave, threadbare patches and dark stains
+        sep = g.n('ShaderNodeSeparateXYZ', Vector=obj)
+        a = _math(g, 'ADD', sep.outputs['X'], sep.outputs['Y'], clamp=False)
+        b2 = _math(g, 'SUBTRACT', sep.outputs['X'], sep.outputs['Y'], clamp=False)
+        lz = _math(g, 'MULTIPLY', _math(g, 'SINE', _math(g, 'MULTIPLY', a, 7.0, clamp=False), clamp=False),
+                   _math(g, 'SINE', _math(g, 'MULTIPLY', b2, 7.0, clamp=False), clamp=False), clamp=False)
+        # thin lines where the product crosses zero: a diamond lattice, like a worn Persian runner
+        line = _ramp(g, _math(g, 'ABSOLUTE', lz), 0.0, 0.12, (1, 1, 1, 1), (0, 0, 0, 1))
+        col = _mix(g, base, rgb(color2 or '#7a6040'), _math(g, 'MULTIPLY', g.n('ShaderNodeSeparateColor', Color=line).outputs[0], 0.55))
+        bare = _noise(g, 2.4 * scale, 6, 0.62, obj)
+        col = _mix(g, col, rgb('#5a4a3c'), _ramp(g, bare.outputs['Fac'], 0.6, 0.72))
+        stains = _noise(g, 1.7 * scale, 4, 0.6, _scaled(g, obj, (1.0, 1.0, 1.0)))
+        col = _mix(g, col, rgb('#1a0c08'), _ramp(g, stains.outputs['Fac'], 0.63, 0.67))
+        bump_h = _math(g, 'MULTIPLY', _noise(g, 150 * scale, 2, 0.5, obj).outputs['Fac'], 0.3)
+        rough = 1.0
+    elif k == 'wallpaper':
+        # faded striped paper: vertical stripes, damp tide-marks low down, torn patches showing plaster
+        sep = g.n('ShaderNodeSeparateXYZ', Vector=obj)
+        h = _math(g, 'ADD', sep.outputs['X'], sep.outputs['Y'], clamp=False)
+        stripe = _math(g, 'SINE', _math(g, 'MULTIPLY', h, 22.0 * scale, clamp=False), clamp=False)
+        col = _mix(g, base, rgb(color2 or '#384534'), _ramp(g, stripe, 0.2, 0.35))
+        fine = _math(g, 'SINE', _math(g, 'MULTIPLY', h, 88.0 * scale, clamp=False), clamp=False)
+        col = _mix(g, col, _shade(base, 1.25), _math(g, 'MULTIPLY', g.n('ShaderNodeSeparateColor', Color=_ramp(g, fine, 0.85, 0.95)).outputs[0], 0.4))
+        damp = _math(g, 'ADD', _math(g, 'MULTIPLY', _noise(g, 2.0, 4, 0.6, obj).outputs['Fac'], 0.9), _math(g, 'MULTIPLY', sep.outputs['Z'], -0.35, clamp=False), clamp=False)
+        col = _mix(g, col, rgb('#2e2416'), _ramp(g, damp, 0.32, 0.5))
+        tear = _noise(g, 1.8 * scale, 5, 0.65, obj)
+        torn = _ramp(g, tear.outputs['Fac'], 0.64, 0.66)
+        col = _mix(g, col, rgb('#6a6458'), torn)
+        bump_h = _math(g, 'MULTIPLY', g.n('ShaderNodeSeparateColor', Color=torn).outputs[0], -0.4)
     elif k == 'glow':
         # embers and lamp glass: hot patches over a darker bed so fire never reads as a white disc
         hot = _noise(g, 9 * scale, 4, 0.6, obj)

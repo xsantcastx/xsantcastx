@@ -1,0 +1,16 @@
+{
+  "kind": "env",
+  "id": "house_wall_arm_r",
+  "from": "house_wall_arm",
+  "ops": [
+    {
+      "params": {
+        "lining": -1
+      }
+    }
+  ],
+  "tags": [
+    "mirrored"
+  ],
+  "about": "Half-tile lined house wall with the inside face on -Y."
+}

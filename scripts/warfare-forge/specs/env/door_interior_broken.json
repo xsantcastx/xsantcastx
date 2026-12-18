@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "door_interior_broken",
+  "from": "door_interior",
+  "ops": [
+    {
+      "params": {
+        "state": "broken"
+      }
+    }
+  ],
+  "tags": [
+    "broken"
+  ],
+  "about": "Interior door kicked in.",
+  "solid": null
+}

@@ -14,6 +14,7 @@ import {
   cleanName, FRONT_SEED, MAX_FRONT_PLAYERS, PROTOCOL_VERSION, sanitizeInput, SIM_HZ, SNAPSHOT_HZ,
   type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type RosterMsg, type SysMsg, type WelcomeMsg,
 } from '../../src/app/warfare/sim/protocol';
+import { openingState } from '../../src/app/warfare/sim/houses';
 import { addSoldier, createWorld, drainEvents, setInput, step, type WarEvent, type World } from '../../src/app/warfare/sim/world';
 import { MemorySink, type LedgerSink } from './ledger-sink';
 import { MemoryModerationSink, type ModerationSink } from './moderation-sink';
@@ -101,7 +102,8 @@ export class FrontRoom extends Room {
     addSoldier(this.world, client.sessionId, name, false);
     const idle: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
     this.players.set(client.sessionId, { queue: [], lastSeq: 0, ack: 0, last: idle, tokens: INPUT_BURST, refillAt: Date.now(), overLimit: 0, chat: createBucket(Date.now() / 1000), chatOver: 0, recent: [], lastMe: null });
-    const welcome: WelcomeMsg = { v: PROTOCOL_VERSION, id: client.sessionId, seed: FRONT_SEED, time: this.world.time, front: this.roomId, region: frontConfig.region };
+    const welcome: WelcomeMsg = { v: PROTOCOL_VERSION, id: client.sessionId, seed: FRONT_SEED, time: this.world.time, front: this.roomId, region: frontConfig.region,
+      doors: [...(this.world.map.openings?.values() ?? [])].map(o => [o.i, openingState(o)] as [number, number]) };
     client.send('welcome', welcome);
     this.broadcastRoster();
   }
@@ -267,7 +269,7 @@ export class FrontRoom extends Room {
       const next = p.queue.shift();
       if (next) { p.last = next; p.ack = next.seq; }
       const inp = next ?? { ...p.last, reload: false, swap: null, stance: null };
-      setInput(this.world, id, { mx: inp.mx, my: inp.my, aim: inp.aim, fire: inp.fire, reload: inp.reload, swap: inp.swap, stance: inp.stance ?? null });
+      setInput(this.world, id, { mx: inp.mx, my: inp.my, aim: inp.aim, fire: inp.fire, reload: inp.reload, swap: inp.swap, stance: inp.stance ?? null, use: !!inp.use, barricade: !!inp.barricade });
     }
     step(this.world, STEP);
     for (const e of drainEvents(this.world)) this.events.push(e);

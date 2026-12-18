@@ -202,6 +202,38 @@ export interface RisenState {
   biteAt: number;
 }
 
+/**
+ * Bitten but still alive (owner, 2026-12-18): the screen turns green and a three-minute clock starts.
+ * Reach Doc Ivy in Haven to be cured (an antidote item comes with the inventory). If the clock runs
+ * out you die where you stand and rise as a zombie for a minute, like any other death to the dead.
+ */
+export const INFECTION = { seconds: 180 } as const;
+
+export interface Infection {
+  since: number;
+  until: number;
+  /** Who bit you: `z:<id>` or the risen soldier's id. */
+  by: string;
+  byKind: UndeadKind;
+}
+
+/** A bite you lived through. Already infected, risen or dead: nothing changes. */
+export function infect(w: World, s: Soldier, by: string, byKind: UndeadKind): void {
+  if (!s.alive || s.risen || s.infection) return;
+  s.infection = { since: w.time, until: w.time + INFECTION.seconds, by, byKind };
+  w.events.push({ type: 'bitten', victim: s.id, until: s.infection.until });
+  record(w.ledger, { t: w.time, kind: 'bitten', actor: s.id, target: by, zombieType: byKind, x: s.x, y: s.y });
+}
+
+/** Doc Ivy stands in Haven (not at the Outposts): stepping inside cures you. */
+export function docIvyCures(w: World, s: Soldier): boolean {
+  if (!s.infection || Math.hypot(s.x - MAP_PX / 2, s.y - MAP_PX / 2) > HAVEN_RADIUS) return false;
+  record(w.ledger, { t: w.time, kind: 'cured', actor: s.id, target: s.infection.by, x: s.x, y: s.y, n: Math.round(w.time - s.infection.since) });
+  w.events.push({ type: 'cured', victim: s.id });
+  s.infection = null;
+  return true;
+}
+
 /** What world.ts lends to the risen-soldier step. */
 export interface UndeadHooks {
   inSafeZone(x: number, y: number, t: number): boolean;

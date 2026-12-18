@@ -6,6 +6,7 @@
  * rubble, supply crates). The Haven square in the centre is open paving.
  */
 import type { Cover } from './props';
+import { openingBlocksMove, openingBlocksSight, stampHouses, type HouseData } from './houses';
 import { CRATE_HEIGHT, HAVEN_RADIUS, MAP_PX, MAP_TILES, OUTPOST_RADIUS, OUTPOSTS, TILE } from './rules';
 
 export const Tile = {
@@ -16,10 +17,15 @@ export const Tile = {
   Plaza: 4,
   Crate: 5,
   Floor: 6,
+  /** A door or a window of a house (sim/houses.ts): its state is in WarMap.openings. */
+  Door: 7,
+  Window: 8,
+  /** House furniture: low pieces are cover like a crate, tall ones block sight (WarMap.furniture). */
+  Furniture: 9,
 } as const;
 export type Tile = (typeof Tile)[keyof typeof Tile];
 
-export interface WarMap {
+export interface WarMap extends Partial<HouseData> {
   size: number;
   tiles: Uint8Array;
   /** Solid props (sandbags, cars, hedgehogs…) as circles, from sim/props.ts; set by `attachCover`. */
@@ -137,6 +143,12 @@ export function buildAshfall(seed: number): WarMap {
     }
   }
 
+  // Enterable houses (sim/houses.ts): a share of blocks swap their ruins for a house, on their own random
+  // stream so every other block stays as it was.
+  const cores: { x: number; y: number }[] = [];
+  for (let by = 0; by < n; by += BLOCK) for (let bx = 0; bx < n; bx += BLOCK) cores.push({ x: bx + lo, y: by + lo });
+  const houses = stampHouses(n, tiles, cores, seed);
+
   // Haven and the three Outposts: paved circles (plus a tile of margin).
   const safe = [{ x: MAP_PX / 2, y: MAP_PX / 2, r: HAVEN_RADIUS + TILE }, ...OUTPOSTS.map(o => ({ x: o.x, y: o.y, r: OUTPOST_RADIUS + TILE }))];
   for (let y = 0; y < n; y++) {
@@ -147,7 +159,7 @@ export function buildAshfall(seed: number): WarMap {
 
   // The city edge: a solid wall all round.
   for (let i = 0; i < n; i++) { set(i, 0, Tile.Wall); set(i, n - 1, Tile.Wall); set(0, i, Tile.Wall); set(n - 1, i, Tile.Wall); }
-  return { size: n, tiles };
+  return { size: n, tiles, ...houses };
 }
 
 export function tileAt(map: WarMap, tx: number, ty: number): Tile {
@@ -156,11 +168,21 @@ export function tileAt(map: WarMap, tx: number, ty: number): Tile {
 }
 
 export function isSolid(t: Tile): boolean {
-  return t === Tile.Wall || t === Tile.Crate;
+  return t === Tile.Wall || t === Tile.Crate || t === Tile.Furniture;
+}
+
+/** Does this tile stop someone walking, counting the state of a door or window on it? */
+export function blocksMove(map: WarMap, tx: number, ty: number): boolean {
+  const t = tileAt(map, tx, ty);
+  if (t === Tile.Door || t === Tile.Window) {
+    const o = map.openings?.get(ty * map.size + tx);
+    return !o || openingBlocksMove(o);
+  }
+  return isSolid(t);
 }
 
 export function solidAtPx(map: WarMap, x: number, y: number): boolean {
-  return isSolid(tileAt(map, Math.floor(x / TILE), Math.floor(y / TILE)));
+  return blocksMove(map, Math.floor(x / TILE), Math.floor(y / TILE));
 }
 
 /** Can a circle of radius r stand at (x, y)? */
@@ -169,7 +191,7 @@ export function circleFree(map: WarMap, x: number, y: number, r: number): boolea
   const ty0 = Math.floor((y - r) / TILE), ty1 = Math.floor((y + r) / TILE);
   for (let ty = ty0; ty <= ty1; ty++) {
     for (let tx = tx0; tx <= tx1; tx++) {
-      if (!isSolid(tileAt(map, tx, ty))) continue;
+      if (!blocksMove(map, tx, ty)) continue;
       const nx = Math.max(tx * TILE, Math.min(x, tx * TILE + TILE));
       const ny = Math.max(ty * TILE, Math.min(y, ty * TILE + TILE));
       if ((x - nx) ** 2 + (y - ny) ** 2 < r * r) return false;
@@ -229,6 +251,11 @@ export function rayToWall(map: WarMap, x: number, y: number, dx: number, dy: num
     if (t >= maxDist) break;
     const tile = tileAt(map, tx, ty);
     if (tile === Tile.Wall || (tile === Tile.Crate && low(t))) return Math.min(t, best);
+    if (tile === Tile.Furniture && low(t, map.furniture?.get(ty * map.size + tx) ?? CRATE_HEIGHT)) return Math.min(t, best);
+    if (tile === Tile.Door || tile === Tile.Window) {
+      const o = map.openings?.get(ty * map.size + tx);
+      if (!o || openingBlocksSight(o)) return Math.min(t, best);
+    }
     if (map.coverCells) props(tx, ty);
   }
   return Math.min(best, maxDist);

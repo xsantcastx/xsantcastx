@@ -1,0 +1,29 @@
+{
+  "kind": "env",
+  "id": "chair_wood",
+  "piece": "chair",
+  "tags": [
+    "interior",
+    "chair",
+    "kitchen"
+  ],
+  "materials": {
+    "wood": {
+      "kind": "wood",
+      "color": "#3e2c1e",
+      "wear": 0.6,
+      "dirt": 0.6
+    }
+  },
+  "params": {},
+  "seed": 53,
+  "about": "Wooden kitchen chair, back on +Y.",
+  "category": "interior/furniture",
+  "texture": 512,
+  "tris": 600,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}
