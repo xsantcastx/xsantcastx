@@ -77,7 +77,16 @@ sphere, torus, solidify). It is then usable as `{"type": "<name>", ...}` in any 
 - **Skin sets swap per slot.** The Gravewarden is split into ten items (`specs/items/gravewarden_*.json`,
   slots torso, vest, shoulders, arms, hands, legs, knees, feet, cape, belt), each tagged `"set": "gravewarden"`;
   any piece can go on any loadout (see `specs/loadouts/soldier_gravewarden_mix.json`). Ordinary item budgets apply
-  per piece. New slots: `shoulders`, `arms`, `cape`.
+  per piece. New slots: `shoulders`, `arms`, `cape`. Heads: `gravewarden_helm` (iron half-helm, bone-spike
+  crown, bone face guard; gear `necro_helm`) and `gravewarden_helm_cowl` (deep hood over the face guard).
+  Measured 2026-12-18 (tris / KB): mail 2.2k/115, chest 5.5k/221, pauldrons 2.9k/151, arms 1.9k/142,
+  gloves 0.5k/29, legs 3.5k/148, greaves 2.0k/126, boots 1.5k/171, cape 1.8k/66, belt 1.5k/146,
+  helm 3.0k/103, cowl 3.0k/54. The larger pieces carry a `game` block (colour 384-512, normal 256-384).
+- **Chest exception:** a bone-cage chest (`gravewarden_chest`, slot vest, collar and back vertebrae
+  included) may run to 6k tris and 240 KB: it is the set's focal piece and replaces the collar and
+  back pieces a kit would otherwise wear. Every other piece keeps the item budget.
+- `forge/export.py` runs `mesh.validate()` before export: decimation and welding leave duplicate
+  faces (the exporter used to warn "Mesh ... is not valid"); they are now removed and logged.
 - **Hero armour budget** (legacy, one item that fills torso, arms, hands, legs, feet and back at once, like
   the Gravewarden set): ≤ 14k tris, ≤ 600 KB, maps colour 768 / normal 512 / roughness 256. It
   replaces six or seven ordinary slots (6 × 200 KB), so it still costs less than a full kit of

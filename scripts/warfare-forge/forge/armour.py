@@ -15,7 +15,7 @@ Everything here is built from a few primitives that read well at any size:
 
 Gear pieces built from them (registered into gear.GEAR as usual, so any item spec can use them):
 pauldron, cuirass ("style": "laminar"), arm_lames, fauld, bracer, greave ("bands", "knee": "cop"),
-sabaton ("lames", "rims"), tasset, skull_boss, spine_ridge, staff; hood/robe/tabard live in cloth.py.
+sabaton ("lames", "rims"), tasset, necro_helm, skull_boss, spine_ridge, staff; hood/robe/tabard live in cloth.py.
 Use them for the bone-and-iron sets (Gravewarden necro armour) and any other plate armour.
 """
 import math
@@ -1281,6 +1281,66 @@ def g_war_belt(ctx, p):
                 out.append((sphere(c0 + Vector((0, 0, -0.022)), 0.0068, mb, segs=8, rings=5, name='knuckle'), 'hips'))
         else:
             out += [(o, 'hips') for o in skull(bot + Vector((0, -0.004, -0.022)), 0.045 * k, mb, jaw_open=6, name='charm')]
+    return out
+
+
+def g_necro_helm(ctx, p):
+    """A necromancer's half-helm (our own design): a close iron skull cap open at the face, a rolled
+    brow band, a crown of jointed bone spikes standing round the brow (tallest over the forehead), a low
+    vertebra crest over the crown, and a bone face guard (a nasal bar and two cheek plates hung
+    from the brow) that leaves the eyes and the mouth and jaw clear.
+    p: mat (iron key), trim (bone key), rim (rim key), cap (true), crown (bone spikes, 9; 0 drops it),
+    crown_size, brow (brow band elevation, 30), crest (vertebrae over the top, 5; 0 drops it), guard (true), open (face opening, degrees)."""
+    hc, hs = ctx.head_c, ctx.hs
+    m, bm_ = ctx.mat(p.get('mat', 'iron')), ctx.mat(p.get('trim', 'bone'))
+    rim_m, rv = ctx.mat(p.get('rim', p.get('mat', 'iron'))), ctx.mat(p.get('rivet', 'rivet'))
+    out = []
+    c = hc + Vector((0, 0.01 * hs, 0.0))
+    R = (0.122 * hs, 0.133 * hs, 0.128 * hs)
+    op = p.get('open', 120)
+    brow = p.get('brow', 30)                     # elevation of the brow band (degrees)
+    if p.get('cap', True):
+        # dome over the crown, then the sides and back coming down to the nape, open at the face
+        out.append((shell(c, R, (-180, 180), (brow, 88), m, nu=28, nv=6, thick=0.004, ridge=0.006 * hs, name='helm_dome'), 'head'))
+        out.append((shell(c, R, (-90 + op / 2, 270 - op / 2), (-34, brow + 2), m, nu=26, nv=5, thick=0.004, flare=0.12, name='helm_sides'), 'head'))
+        out.append((shell_rim(c, R, (-90 + op / 2, 270 - op / 2), -34, rim_m, r=0.0036 * hs, flare=0.12, t=1.0), 'head'))
+        out.append((shell_rim(c, (R[0] * 1.03, R[1] * 1.03, R[2]), (-180, 180), brow, rim_m, r=0.006 * hs, step=10), 'head'))
+        out += [(o, 'head') for o in rivets(c, (R[0] * 1.03, R[1] * 1.03, R[2]), (-180, 180), brow - 4, rv, n=12, r=0.0035 * hs)]
+    # crown of vertebrae round the brow, tallest at the front
+    n = p.get('crown', 9)
+    for i in range(n):
+        a = -90 + (i - (n - 1) / 2) * (300 / max(1, n))
+        w = 1 - abs(a + 90) / 160
+        q = shell_point((R[0] * 1.06, R[1] * 1.06, R[2]), math.radians(a), math.radians(brow + 4))
+        L = p.get('crown_size', 0.045) * hs * (0.55 + 0.8 * w ** 1.5)
+        base = c + q
+        up = (q.normalized() * 0.35 + Vector((0, 0, 1))).normalized()
+        mid = base + up * L * 0.55
+        tip = mid + (up + Vector((0, 0, 0.6))).normalized() * L * 0.45
+        r = 0.0085 * hs * (0.8 + 0.4 * w)
+        out.append((sphere(base, r * 1.25, bm_, segs=8, rings=5, name='crown_knuckle'), 'head'))
+        out.append((_rod(base, mid, r, bm_, r2=r * 0.72, segs=7, name='crown_spike'), 'head'))
+        out.append((sphere(mid, r * 0.8, bm_, segs=7, rings=4, name='crown_knuckle'), 'head'))
+        out.append((_rod(mid, tip, r * 0.72, bm_, r2=0.0008, segs=7, name='crown_spike'), 'head'))
+    # vertebra crest over the crown, front to back
+    nc = p.get('crest', 5)
+    for i in range(nc):
+        ph = math.radians(60 + i * 100 / max(1, nc - 1))
+        q = Vector((0, -R[1] * math.cos(ph) * 1.0, R[2] * math.sin(ph))) * 1.02
+        out += [(o, 'head') for o in vertebra(c + q, 0.03 * hs * (1 - 0.3 * i / max(1, nc)), bm_, rot=(-math.degrees(ph) + 90, 0, 0))]
+    if p.get('guard', True):
+        # nasal bar: a tapered bone bar from the brow down over the nose
+        top = c + shell_point((R[0] * 1.05, R[1] * 1.08, R[2]), math.radians(-90), math.radians(brow))
+        bot = c + Vector((0, -R[1] * 1.12, -0.03 * hs))
+        out.append((_rod(top, bot, 0.012 * hs, bm_, r2=0.006 * hs, segs=8, name='nasal'), 'head'))
+        out.append((sphere(bot, 0.007 * hs, bm_, segs=8, rings=5, name='nasal_tip'), 'head'))
+        # cheek plates: bone shells over the cheekbones, hung from the brow band at the temples
+        for sg in (-1, 1):
+            a0 = -90 + sg * 38
+            th = (min(a0, a0 + sg * 34), max(a0, a0 + sg * 34))
+            out.append((shell(c, (R[0] * 1.04, R[1] * 1.04, R[2]), th, (-30, 4), bm_, nu=8, nv=5, thick=0.004,
+                              ridge=0.004 * hs, dag=10, teeth=1, name='cheek_guard'), 'head'))
+            out.append((shell_rim(c, (R[0] * 1.05, R[1] * 1.05, R[2]), th, 4, rim_m, r=0.0032 * hs, step=6), 'head'))
     return out
 
 

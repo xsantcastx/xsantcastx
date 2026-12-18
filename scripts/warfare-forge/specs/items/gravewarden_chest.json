@@ -11,6 +11,11 @@
  "category": "armour",
  "texture": 768,
  "tris": 5500,
+ "game": {
+  "color": 512,
+  "normal": 384,
+  "rough": 192
+ },
  "note": "Gravewarden bone-cage chest: a vertebral column down the sternum, iron-bound ribs over a dark plate, filigree plates with shoulder bosses, a tall flared leather collar and vertebrae down the back. Part of the Gravewarden skin set; original design.",
  "materials": {
   "iron": {
