@@ -22,7 +22,7 @@ importer (WebP textures import as they are).
 Loot specs (specs/loot) get icons too once they carry an inv block. Entries in items.json that the
 Forge doesn't make are kept when it rewrites the file. An inv block with "ingame": false (the staff, until melee lands) gets its icon but stays out of the
 manifest. Manifest: src/assets/warfare/items.json, keyed by item id (the ids the game's sim/items.ts uses):
-{id: {w, h, slot, stack, glb, glb_female, lods, icon, skins}}, plus class for guns and mount/fits for
+{id: {w, h, slot, stack, glb, glb_female, lods, icon, skins}}, plus class and hold (the held-in-hand scale) for guns and mount/fits for
 attachments (from forge/gun_inv.py); paths relative to src/."""
 import json
 import math
@@ -117,7 +117,7 @@ def catalogue():
         w, h, slot = GUN_INV.get(s.get('class'), (4, 2, 'gun'))
         out[s['id']] = dict(w=inv.get('w', w), h=inv.get('h', h), slot=inv.get('slot', slot), stack=1, cat='gun',
                             glb=os.path.join(MODELS, 'guns', s['id'] + '.glb'), skins=[], folder='guns',
-                            extra={'class': s.get('class')})
+                            extra={'class': s.get('class'), **({'hold': s['hold']} if s.get('hold') else {})})
     for name, a in ATTACHMENT_INV.items():
         p = os.path.join(MODELS, 'guns', 'attachments', name + '.glb')
         out[name] = dict(w=a['w'], h=a['h'], slot=a['slot'], stack=a['stack'], cat='gun', glb=p, skins=[],
