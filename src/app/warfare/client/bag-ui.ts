@@ -61,6 +61,12 @@ const DOLL: Readonly<Partial<Record<EquipSlot, readonly [number, number, number,
 /** Layers D2R has no slot for: their wells show only when worn, or while you carry something they take. */
 const EXTRA: ReadonlySet<EquipSlot> = new Set(['shoulders', 'arms', 'torso', 'face', 'cape', 'legs', 'knees']);
 const DOLL_H = 6.6;
+/** The faint silhouette an empty well shows: the plainest thing that goes there. */
+const SIL: Readonly<Partial<Record<EquipSlot, string>>> = {
+  gun1: 'ridgeback', gun2: 'ridgeback', sidearm: 'warden', head: 'helmet_combat', vest: 'plate_carrier', belt: 'belt_rig',
+  hands: 'gloves_tactical', feet: 'boots_combat', back: 'backpack_assault', eyes: 'goggles', torso: 'jacket_field',
+  legs: 'trousers_cargo', knees: 'knee_pads', face: 'mask_shemagh', shoulders: 'gravewarden_pauldrons', arms: 'gravewarden_arms', cape: 'gravewarden_cape',
+};
 const LONG_GUNS: readonly EquipSlot[] = ['gun1', 'gun2'];
 
 /** The mounts any attachment fits on a gun class (a pistol has no under-barrel rail). */
@@ -262,6 +268,11 @@ export class BagPanel {
     const gun = slot === 'gun1' || slot === 'gun2' || slot === 'sidearm';
     if (!it) {
       el('span', 'wf-b-slot-l', s, this.t(`warfare.slot.${slot}`));
+      const sil = SIL[slot] && icons?.[SIL[slot]!];
+      if (sil) {
+        const img = el('img', `wf-b-sil${LONG_GUNS.includes(slot) ? ' wf-b-sil-up' : ''}`, s);
+        img.src = sil; img.alt = ''; img.draggable = false;
+      }
     } else {
       const b = this.itemBox(s, it);
       b.dataset['from'] = 'slot';

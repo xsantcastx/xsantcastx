@@ -1,14 +1,12 @@
 /**
- * bag-art.ts — the painted look of the Bag screen, after the owner-approved mock-up
- * (warfare-inventory-v3.png, source lighting-test/ui4.html): cracked stone behind, a rusted iron
- * band with rivets round the edge, thorned corners, a stone title plaque with iron horns, and every
+ * bag-art.ts — the painted look of the inventory screen, after the owner's Diablo II: Resurrected
+ * reference: a heavy carved grey-stone frame with a sunk interlace channel and corner blocks, dark
+ * cracked slate behind the slots, carved stone tablets for the title and the Scrap count, and every
  * slot a dark leather well. All original, painted in code once (seeded) and handed to CSS as data URLs.
  *
- * The frame is a 9-slice image (CSS border-image), so it fits any panel size without stretching rivets.
+ * The frame is a 9-slice image (CSS border-image), so it fits any panel size without stretching.
  */
-import { cornerUrl } from './grime';
-
-type Mat = 'stone' | 'iron' | 'leather';
+type Mat = 'stone' | 'leather' | 'carved';
 let mats: Record<Mat, HTMLCanvasElement> | null = null;
 
 function noise(seed: number) {
@@ -46,13 +44,13 @@ function materials(): Record<Mat, HTMLCanvasElement> {
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
       let r: number, gg: number, b: number;
       if (kind === 'stone') {
-        const v = 22 + fbm(x / 60, y / 60) * 34 + fbm(x / 9, y / 9, 3) * 16;
-        r = v * 1.05; gg = v * 0.97; b = v * 0.88;
-      } else if (kind === 'iron') {
-        const f = fbm(x / 40, y / 40), st = fbm(x / 3, y / 90, 2), rust = fbm(x / 28 + 50, y / 28, 4);
-        const v = 30 + f * 34 + st * 14;
-        const k = Math.max(0, (rust - 0.5) * 3.5);
-        r = v * (1 - k) + (96 + f * 44) * k; gg = v * 0.96 * (1 - k) + (44 + f * 16) * k; b = v * 0.9 * (1 - k) + 18 * k;
+        // The cracked slate behind the slots (D2R's inventory floor): dark, cold grey.
+        const v = 26 + fbm(x / 60, y / 60) * 36 + fbm(x / 9, y / 9, 3) * 16;
+        r = v * 0.98; gg = v * 0.98; b = v * 0.97;
+      } else if (kind === 'carved') {
+        // D2R's frame stone: cool grey, fine grit, soft mottling.
+        const v = 58 + fbm(x / 50, y / 50) * 46 + fbm(x / 6, y / 6, 3) * 22 + fbm(x / 1.6, y / 1.6, 2) * 10;
+        r = v * 0.98; gg = v * 0.98; b = v * 0.96;
       } else {
         const v = 12 + fbm(x / 24, y / 24) * 17 + fbm(x / 2.5, y / 2.5, 2) * 8;
         r = v * 1.25; gg = v; b = v * 0.8;
@@ -75,14 +73,8 @@ function materials(): Record<Mat, HTMLCanvasElement> {
     }
     return c;
   };
-  mats = { stone: make('stone'), iron: make('iron'), leather: make('leather') };
+  mats = { stone: make('stone'), leather: make('leather'), carved: make('carved') };
   return mats;
-}
-
-function rivet(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
-  const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.35, 0, x, y, r);
-  gr.addColorStop(0, '#b09a78'); gr.addColorStop(0.5, '#4a3a2a'); gr.addColorStop(1, '#0a0806');
-  g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
 }
 
 const cache = new Map<string, string>();
@@ -91,53 +83,97 @@ const once = (k: string, f: () => string) => cache.get(k) ?? (cache.set(k, f()),
 export const stoneUrl = () => once('stone', () => materials().stone.toDataURL('image/jpeg', 0.86));
 export const leatherUrl = () => once('leather', () => materials().leather.toDataURL('image/jpeg', 0.86));
 
-/** The 9-slice iron band: 96 px square, 30 px border, rivets along the edge (border-image-slice 30). */
-export const FRAME_SLICE = 30;
+/** Bevel a path: light on the top-left, dark on the bottom-right (carved stone edge). */
+function bevel(g: CanvasRenderingContext2D, p: Path2D, w: number, light = 0.28, dark = 0.75): void {
+  g.save(); g.clip(p);
+  g.lineWidth = w * 2;
+  g.translate(-w * 0.6, -w * 0.6); g.strokeStyle = `rgba(0,0,0,${dark})`; g.stroke(p);
+  g.translate(w * 1.2, w * 1.2); g.strokeStyle = `rgba(235,230,220,${light})`; g.stroke(p);
+  g.restore();
+}
+
+/** An engraved line: dark cut with a light lip under it. */
+function engrave(g: CanvasRenderingContext2D, draw: () => void, w = 1.6): void {
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.translate(0.8, 0.8); g.strokeStyle = 'rgba(230,226,215,0.22)'; g.lineWidth = w; g.beginPath(); draw(); g.stroke();
+  g.translate(-0.8, -0.8); g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = w; g.beginPath(); draw(); g.stroke();
+  g.restore();
+}
+
+/**
+ * The 9-slice carved stone border (D2R's inventory frame): a heavy bevelled grey stone band with a sunk
+ * channel carrying a gothic interlace (two scrolls crossing every 32 px, so the repeat is seamless), and
+ * a carved quatrefoil block in each corner. 160 px square, 44 px border (border-image-slice 44).
+ */
+export const FRAME_SLICE = 44;
 export const frameUrl = () => once('frame', () => {
-  const n = 96, t = FRAME_SLICE;
+  const n = 160, t = FRAME_SLICE;
   const [c, g] = canvas(n, n);
   const band = new Path2D();
   band.rect(0, 0, n, n); band.rect(t, t, n - 2 * t, n - 2 * t);
-  g.fillStyle = g.createPattern(materials().iron, 'repeat')!;
+  g.fillStyle = g.createPattern(materials().carved, 'repeat')!;
   g.fill(band, 'evenodd');
-  // Bevel: light on the outer top-left, dark on the inner edge.
-  g.strokeStyle = 'rgba(255,225,180,0.22)'; g.lineWidth = 2; g.strokeRect(1, 1, n - 2, n - 2);
-  g.strokeStyle = 'rgba(0,0,0,0.9)'; g.lineWidth = 2; g.strokeRect(t - 1, t - 1, n - 2 * t + 2, n - 2 * t + 2);
-  g.strokeStyle = 'rgba(255,225,180,0.12)'; g.lineWidth = 1; g.strokeRect(t - 4, t - 4, n - 2 * t + 8, n - 2 * t + 8);
-  g.strokeStyle = '#000'; g.lineWidth = 1.5; g.strokeRect(0.75, 0.75, n - 1.5, n - 1.5);
-  for (const p of [8, 48, 88]) { rivet(g, p, 10, 3.8); rivet(g, p, n - 10, 3.8); rivet(g, 10, p, 3.8); rivet(g, n - 10, p, 3.8); }
+  // Outer and inner bevels.
+  const outer = new Path2D(); outer.rect(0, 0, n, n);
+  const inner = new Path2D(); inner.rect(t, t, n - 2 * t, n - 2 * t);
+  bevel(g, outer, 4, 0.35, 0.8);
+  g.save(); g.strokeStyle = 'rgba(0,0,0,0.95)'; g.lineWidth = 3; g.strokeRect(t - 1.5, t - 1.5, n - 2 * t + 3, n - 2 * t + 3);
+  g.strokeStyle = 'rgba(220,214,200,0.25)'; g.lineWidth = 1.5; g.strokeRect(t - 5, t - 5, n - 2 * t + 10, n - 2 * t + 10); g.restore();
+  // The sunk channel round the middle of the band.
+  const m = 9, cw = t - 2 * m;
+  const chan = new Path2D(); chan.rect(m, m, n - 2 * m, n - 2 * m); chan.rect(m + cw, m + cw, n - 2 * (m + cw), n - 2 * (m + cw));
+  g.save(); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fill(chan, 'evenodd'); g.restore();
+  g.save(); g.strokeStyle = 'rgba(0,0,0,0.8)'; g.lineWidth = 1.5; g.strokeRect(m, m, n - 2 * m, n - 2 * m);
+  g.strokeStyle = 'rgba(230,226,215,0.2)'; g.strokeRect(m + cw, m + cw, n - 2 * (m + cw), n - 2 * (m + cw)); g.restore();
+  // Interlace along each side: two sine scrolls crossing, period 32 (the edge middle is 160 - 88 = 72… we
+  // tile from the corner so each side's middle slice repeats cleanly with border-image 'round').
+  const mid = t / 2, amp = cw * 0.32, per = 24;
+  const run = (horiz: boolean, at: number) => {
+    for (const ph of [0, Math.PI]) engrave(g, () => {
+      for (let s2 = t; s2 <= n - t; s2 += 1) {
+        const off = Math.sin(((s2 - t) / per) * Math.PI * 2 + ph) * amp;
+        const [x, y] = horiz ? [s2, at + off] : [at + off, s2];
+        s2 === t ? g.moveTo(x, y) : g.lineTo(x, y);
+      }
+    }, 1.8);
+    // A pellet in each loop.
+    for (let s2 = t + per / 4; s2 < n - t; s2 += per / 2) {
+      const [x, y] = horiz ? [s2, at] : [at, s2];
+      g.fillStyle = 'rgba(0,0,0,0.55)'; g.beginPath(); g.arc(x + 0.6, y + 0.6, 1.6, 0, Math.PI * 2); g.fill();
+    }
+  };
+  run(true, mid); run(true, n - mid); run(false, mid); run(false, n - mid);
+  // Corner blocks: a raised square with a carved quatrefoil.
+  for (const [cx, cy] of [[mid, mid], [n - mid, mid], [mid, n - mid], [n - mid, n - mid]] as const) {
+    const sq = new Path2D(); sq.rect(cx - cw / 2 - 3, cy - cw / 2 - 3, cw + 6, cw + 6);
+    g.fillStyle = g.createPattern(materials().carved, 'repeat')!; g.fill(sq); bevel(g, sq, 2.5, 0.4, 0.85);
+    const r = cw * 0.2;
+    engrave(g, () => { for (const [dx, dy] of [[0, -r], [r, 0], [0, r], [-r, 0]]) { g.moveTo(cx + dx + r * 0.9, cy + dy); g.arc(cx + dx, cy + dy, r * 0.9, 0, Math.PI * 2); } }, 1.6);
+    g.fillStyle = 'rgba(0,0,0,0.7)'; g.beginPath(); g.arc(cx, cy, 2.2, 0, Math.PI * 2); g.fill();
+  }
   return c.toDataURL('image/png');
 });
 
-/** The title plaque: stone slab with bevelled ends and two iron horns curling up (520 x 120). */
-export const plaqueUrl = () => once('plaque', () => {
-  const W = 520, H = 120, cx = W / 2, y0 = 44;
+/** A carved stone tablet (title and Scrap plaques): bevelled grey stone with a sunk, engraved inner border. */
+function tablet(W: number, H: number, cut: number): string {
   const [c, g] = canvas(W, H);
-  const pl = new Path2D();
-  pl.moveTo(cx - 150, y0 + 14); pl.lineTo(cx - 128, y0); pl.lineTo(cx + 128, y0); pl.lineTo(cx + 150, y0 + 14);
-  pl.lineTo(cx + 128, y0 + 56); pl.lineTo(cx - 128, y0 + 56); pl.closePath();
-  const hn = new Path2D();
-  for (const s of [-1, 1]) {
-    hn.moveTo(cx + s * 146, y0 + 18);
-    hn.quadraticCurveTo(cx + s * 200, y0 + 2, cx + s * 214, y0 - 40);
-    hn.quadraticCurveTo(cx + s * 178, y0 - 6, cx + s * 128, y0 + 4);
-    hn.closePath();
-  }
-  const m = materials();
-  g.save(); g.shadowColor = '#000'; g.shadowBlur = 12;
-  g.fillStyle = g.createPattern(m.iron, 'repeat')!; g.fill(hn);
-  g.fillStyle = g.createPattern(m.stone, 'repeat')!; g.fill(pl);
-  g.restore();
-  g.save(); g.clip(pl);
-  const v = g.createRadialGradient(cx, y0 + 28, 20, cx, y0 + 28, 160);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.75)');
-  g.fillStyle = v; g.fillRect(0, 0, W, H);
-  g.restore();
-  g.strokeStyle = 'rgba(255,225,180,0.25)'; g.lineWidth = 1.5; g.stroke(pl); g.stroke(hn);
-  g.strokeStyle = 'rgba(0,0,0,0.9)'; g.lineWidth = 1; g.stroke(hn);
-  rivet(g, cx - 120, y0 + 28, 4.5); rivet(g, cx + 120, y0 + 28, 4.5);
+  const p = new Path2D();
+  p.moveTo(cut, 0); p.lineTo(W - cut, 0); p.lineTo(W, H / 2); p.lineTo(W - cut, H); p.lineTo(cut, H); p.lineTo(0, H / 2); p.closePath();
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 8;
+  g.fillStyle = g.createPattern(materials().carved, 'repeat')!; g.fill(p); g.restore();
+  bevel(g, p, 3, 0.35, 0.85);
+  const q = new Path2D();
+  const k = 7;
+  q.moveTo(cut + k * 0.6, k); q.lineTo(W - cut - k * 0.6, k); q.lineTo(W - k * 1.2, H / 2); q.lineTo(W - cut - k * 0.6, H - k); q.lineTo(cut + k * 0.6, H - k); q.lineTo(k * 1.2, H / 2); q.closePath();
+  g.save(); g.clip(q);
+  const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(0,0,0,0.62)'); v.addColorStop(1, 'rgba(0,0,0,0.42)');
+  g.fillStyle = v; g.fillRect(0, 0, W, H); g.restore();
+  g.strokeStyle = 'rgba(0,0,0,0.9)'; g.lineWidth = 1.5; g.stroke(q);
+  g.save(); g.translate(1, 1); g.strokeStyle = 'rgba(230,226,215,0.18)'; g.stroke(q); g.restore();
   return c.toDataURL('image/png');
-});
+}
+export const plaqueUrl = () => once('plaque', () => tablet(360, 58, 26));
+export const goldUrl = () => once('gold', () => tablet(240, 46, 18));
 
 /** CSS custom properties the Bag's styles read. */
 export function bagArtVars(): Record<string, string> {
@@ -146,6 +182,6 @@ export function bagArtVars(): Record<string, string> {
     '--wf-b-leather': `url(${leatherUrl()})`,
     '--wf-b-frame': `url(${frameUrl()})`,
     '--wf-b-plaque': `url(${plaqueUrl()})`,
-    '--wf-b-corner': `url(${cornerUrl()})`,
+    '--wf-b-gold': `url(${goldUrl()})`,
   };
 }
