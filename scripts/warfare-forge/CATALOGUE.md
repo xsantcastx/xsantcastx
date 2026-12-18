@@ -91,3 +91,92 @@ fabric, camo, leather, rubber, skin, zombie_skin, flesh, metal_painted, gunmetal
 ### Clip sets
 
 `soldier`, `zombie`, `brute`, `ghoul`. Soldier clips: idle, walk, run, aim, fire, reload, hit, die. Undead: idle, walk, run, attack, hit, die.
+
+## Environment kit (Ashfall city)
+
+Search, derive and build these with `python3 assets.py ...` or the `warfare-assets` MCP server. Variants are `"from"` + `"ops"` specs (forge/library.py). Districts: `district.py`.
+
+| | id | category | from | parts | about | file |
+|---|---|---|---|---|---|---|
+| <img src="catalogue/slab_asphalt.jpg" width="80"> | slab_asphalt | ground/slabs | - | body | 2 x 2 m of cracked asphalt road. | env/slab_asphalt.glb, 22 KB |
+| <img src="catalogue/slab_asphalt_lane.jpg" width="80"> | slab_asphalt_lane | ground/slabs | slab_asphalt | body, paint | Road slab with a worn dashed centre line. | env/slab_asphalt_lane.glb, 24 KB |
+| <img src="catalogue/slab_asphalt_manhole.jpg" width="80"> | slab_asphalt_manhole | ground/slabs | slab_asphalt | body, manhole | Road slab with an iron manhole cover. | env/slab_asphalt_manhole.glb, 26 KB |
+| <img src="catalogue/slab_dirt.jpg" width="80"> | slab_dirt | ground/slabs | - | body, debris | Bare dirt lot with a few brick bits. | env/slab_dirt.glb, 29 KB |
+| <img src="catalogue/slab_floor.jpg" width="80"> | slab_floor | ground/slabs | - | body, debris | Inside a ruin: dusty concrete floor with fallen plaster. | env/slab_floor.glb, 32 KB |
+| <img src="catalogue/slab_pavement.jpg" width="80"> | slab_pavement | ground/slabs | - | body, kerb | Pavement slab with a kerb stone along its north edge. | env/slab_pavement.glb, 42 KB |
+| <img src="catalogue/slab_plaza.jpg" width="80"> | slab_plaza | ground/slabs | - | body | Haven and outpost paving: big worn flagstones. | env/slab_plaza.glb, 45 KB |
+| <img src="catalogue/tree_burnt.jpg" width="80"> | tree_burnt | nature | - | branches, roots, trunk | Dead burnt tree, bare branches. | env/tree_burnt.glb, 42 KB |
+| <img src="catalogue/barrel_fire.jpg" width="80"> | barrel_fire | props/barrels | barrel_rust | body, fire, ribs | Burn barrel with glowing embers: a warm light source. | env/barrel_fire.glb, 55 KB |
+| <img src="catalogue/barrel_oil.jpg" width="80"> | barrel_oil | props/barrels | - | body, lid, ribs | Dented oil drum. | env/barrel_oil.glb, 44 KB |
+| <img src="catalogue/barrel_rust.jpg" width="80"> | barrel_rust | props/barrels | barrel_oil | body, lid, ribs | Rusted-through drum. | env/barrel_rust.glb, 51 KB |
+| <img src="catalogue/barricade_planks.jpg" width="80"> | barricade_planks | props/cover | - | planks, posts, wire | Planks nailed across posts, barbed wire on top. | env/barricade_planks.glb, 64 KB |
+| <img src="catalogue/dumpster.jpg" width="80"> | dumpster | props/cover | - | body, lid, wheels | Steel skip bin, lid propped open: alley cover. | env/dumpster.glb, 38 KB |
+| <img src="catalogue/jersey_barrier.jpg" width="80"> | jersey_barrier | props/cover | - | body, stripes | Concrete jersey barrier with hazard stripes. | env/jersey_barrier.glb, 43 KB |
+| <img src="catalogue/sandbags.jpg" width="80"> | sandbags | props/cover | - | bags | Three-high sandbag wall, one tile long. | env/sandbags.glb, 63 KB |
+| <img src="catalogue/sandbags_curved.jpg" width="80"> | sandbags_curved | props/cover | sandbags | bags | Curved sandbag emplacement. | env/sandbags_curved.glb, 63 KB |
+| <img src="catalogue/sandbags_low.jpg" width="80"> | sandbags_low | props/cover | sandbags | bags | Two-high sandbags (shin cover, does not block). | env/sandbags_low.glb, 58 KB |
+| <img src="catalogue/ammo_box.jpg" width="80"> | ammo_box | props/crates | - | body, handles, latches, lid, stencil | Olive steel ammo box with handles: military loot. | env/ammo_box.glb, 37 KB |
+| <img src="catalogue/ammo_box_open.jpg" width="80"> | ammo_box_open | props/crates | ammo_box | body, handles, stencil | Ammo box, lid gone. | env/ammo_box_open.glb, 35 KB |
+| <img src="catalogue/crate_wood.jpg" width="80"> | crate_wood | props/crates | - | bands, body, inside, lid, slats, stencil | Wooden supply crate, crouch-cover high. The sim treats it as low cover. | env/crate_wood.glb, 64 KB |
+| <img src="catalogue/crate_wood_bloody.jpg" width="80"> | crate_wood_bloody | props/crates | crate_wood | bands, body, inside, lid, slats, stencil | Supply crate splashed with blood: where a fight ended. | env/crate_wood_bloody.glb, 66 KB |
+| <img src="catalogue/crate_wood_open.jpg" width="80"> | crate_wood_open | props/crates | crate_wood | bands, body, inside, slats, stencil | The same crate with its lid off (looted). | env/crate_wood_open.glb, 61 KB |
+| <img src="catalogue/crate_wood_plain.jpg" width="80"> | crate_wood_plain | props/crates | crate_wood | bands, body, inside, lid | Plain crate: no stencil, no cross slats. | env/crate_wood_plain.glb, 44 KB |
+| <img src="catalogue/crate_wood_small.jpg" width="80"> | crate_wood_small | props/crates | crate_wood | bands, body, inside, lid, slats, stencil | Small crate, knee high (does not block). | env/crate_wood_small.glb, 64 KB |
+| <img src="catalogue/debris_concrete.jpg" width="80"> | debris_concrete | props/debris | debris_scatter | lumps, planks, rebar | Concrete debris scatter. | env/debris_concrete.glb, 55 KB |
+| <img src="catalogue/debris_scatter.jpg" width="80"> | debris_scatter | props/debris | - | lumps, planks, rebar | Broken brick, planks and rebar spread flat: walk-over dressing. | env/debris_scatter.glb, 61 KB |
+| <img src="catalogue/rubble_heap.jpg" width="80"> | rubble_heap | props/debris | - | lumps, mound | A collapsed-wall mound: Rubble tiles in the sim. | env/rubble_heap.glb, 55 KB |
+| <img src="catalogue/tyre_stack.jpg" width="80"> | tyre_stack | props/junk | - | tyres | A stack of old tyres. | env/tyre_stack.glb, 37 KB |
+| <img src="catalogue/brazier.jpg" width="80"> | brazier | props/lights | - | bowl, coals, legs | Iron fire bowl: lines the edge of Haven and the outposts. | env/brazier.glb, 52 KB |
+| <img src="catalogue/lamp_cobra.jpg" width="80"> | lamp_cobra | props/lights | lamp_street | arm, base, glow, head, pole | Tall cobra-head lamp, cold light: docks, rail yard, power plant. | env/lamp_cobra.glb, 41 KB |
+| <img src="catalogue/lamp_hospital.jpg" width="80"> | lamp_hospital | props/lights | lamp_cobra | arm, base, glow, head, pole | Hospital emergency lamp, sick green. | env/lamp_hospital.glb, 42 KB |
+| <img src="catalogue/lamp_street.jpg" width="80"> | lamp_street | props/lights | - | arm, base, glow, head, pole | Cast-iron street lamp with a warm lantern. Put a point light at its glow in game. | env/lamp_street.glb, 57 KB |
+| <img src="catalogue/lamp_street_dead.jpg" width="80"> | lamp_street_dead | props/lights | lamp_street | arm, base, head, pole | The same lamp, shot out. | env/lamp_street_dead.glb, 50 KB |
+| <img src="catalogue/bollard.jpg" width="80"> | bollard | props/street | - | body, cap | Short iron bollard. | env/bollard.glb, 40 KB |
+| <img src="catalogue/car_wreck.jpg" width="80"> | car_wreck | props/vehicles | - | body, bumpers, cabin, glass, hood, wheels | Burnt-out car, two tiles long, street cover. | env/car_wreck.glb, 115 KB |
+| <img src="catalogue/car_wreck_burnt.jpg" width="80"> | car_wreck_burnt | props/vehicles | car_wreck | body, bumpers, cabin, hood, wheels | Car burnt down to the shell, no glass. | env/car_wreck_burnt.glb, 125 KB |
+| <img src="catalogue/car_wreck_red.jpg" width="80"> | car_wreck_red | props/vehicles | car_wreck | body, bumpers, cabin, glass, hood, wheels | Burnt-out car, faded red. | env/car_wreck_red.glb, 118 KB |
+| <img src="catalogue/wall_brick.jpg" width="80"> | wall_brick | structure/walls | - | body, cornice, plinth | One tile of sooty red-brick wall, straight run west to east. | env/wall_brick.glb, 153 KB |
+| <img src="catalogue/wall_brick_arm.jpg" width="80"> | wall_brick_arm | structure/walls | wall_brick | body, cornice, plinth | Half-tile wall from the tile centre to its east edge: corners, T-junctions and ends are a post plus arms. | env/wall_brick_arm.glb, 153 KB |
+| <img src="catalogue/wall_brick_arm_broken.jpg" width="80"> | wall_brick_arm_broken | structure/walls | wall_brick_arm | body, plinth, rebar, rubble | Broken half-tile wall arm. | env/wall_brick_arm_broken.glb, 180 KB |
+| <img src="catalogue/wall_brick_broken.jpg" width="80"> | wall_brick_broken | structure/walls | wall_brick | body, plinth, rebar, rubble | Shell-hit brick wall: jagged top, rebar, rubble at its feet. | env/wall_brick_broken.glb, 179 KB |
+| <img src="catalogue/wall_brick_door.jpg" width="80"> | wall_brick_door | structure/walls | wall_brick | body, frame, plinth | Brick wall with a walk-through doorway (not solid). | env/wall_brick_door.glb, 147 KB |
+| <img src="catalogue/wall_brick_post.jpg" width="80"> | wall_brick_post | structure/walls | - | body, cap, plinth | Brick pillar on the tile centre: the joint every corner, T and wall end is built on. | env/wall_brick_post.glb, 48 KB |
+| <img src="catalogue/wall_brick_post_broken.jpg" width="80"> | wall_brick_post_broken | structure/walls | wall_brick_post | body, plinth | Broken brick pillar. | env/wall_brick_post_broken.glb, 55 KB |
+| <img src="catalogue/wall_brick_stump.jpg" width="80"> | wall_brick_stump | structure/walls | wall_brick | body, plinth, rebar, rubble | Brick wall blown down to a waist-high stump. | env/wall_brick_stump.glb, 182 KB |
+| <img src="catalogue/wall_brick_window.jpg" width="80"> | wall_brick_window | structure/walls | wall_brick | body, cornice, lintel, plinth, shutter, sill | Brick wall with a window hole, sill, lintel and a hanging shutter. | env/wall_brick_window.glb, 157 KB |
+| <img src="catalogue/wall_brick_window_broken.jpg" width="80"> | wall_brick_window_broken | structure/walls | wall_brick_window | body, plinth, rebar, rubble, shutter, sill | Window wall with the top bitten off. | env/wall_brick_window_broken.glb, 176 KB |
+| <img src="catalogue/wall_concrete.jpg" width="80"> | wall_concrete | structure/walls | wall_brick | body, plinth | Poured concrete wall, stained and cracked: docks, military base, power plant. | env/wall_concrete.glb, 105 KB |
+| <img src="catalogue/wall_concrete_arm.jpg" width="80"> | wall_concrete_arm | structure/walls | wall_brick_arm | body, plinth | Half-tile concrete wall arm. | env/wall_concrete_arm.glb, 110 KB |
+| <img src="catalogue/wall_concrete_arm_broken.jpg" width="80"> | wall_concrete_arm_broken | structure/walls | wall_concrete_arm | body, plinth, rebar, rubble | Broken half-tile concrete arm. | env/wall_concrete_arm_broken.glb, 146 KB |
+| <img src="catalogue/wall_concrete_broken.jpg" width="80"> | wall_concrete_broken | structure/walls | wall_concrete | body, plinth, rebar, rubble | Blown concrete wall with rebar sticking out. | env/wall_concrete_broken.glb, 139 KB |
+| <img src="catalogue/wall_concrete_post.jpg" width="80"> | wall_concrete_post | structure/walls | wall_brick_post | body, cap, plinth | Concrete pillar: corners and wall ends in the docks, military base and power plant. | env/wall_concrete_post.glb, 37 KB |
+| <img src="catalogue/wall_concrete_post_broken.jpg" width="80"> | wall_concrete_post_broken | structure/walls | wall_concrete_post | body, plinth | Broken concrete pillar. | env/wall_concrete_post_broken.glb, 34 KB |
+| <img src="catalogue/wall_concrete_window.jpg" width="80"> | wall_concrete_window | structure/walls | wall_concrete | body, lintel, plinth, sill | Concrete wall with a wide window slot. | env/wall_concrete_window.glb, 111 KB |
+| <img src="catalogue/wall_plaster.jpg" width="80"> | wall_plaster | structure/walls | wall_brick | body, cornice, plinth | Ochre plaster over brick, flaking off in patches. | env/wall_plaster.glb, 149 KB |
+| <img src="catalogue/wall_plaster_broken.jpg" width="80"> | wall_plaster_broken | structure/walls | wall_plaster | body, plinth, rebar, rubble | Broken plaster wall. | env/wall_plaster_broken.glb, 175 KB |
+| <img src="catalogue/wall_plaster_window.jpg" width="80"> | wall_plaster_window | structure/walls | wall_plaster | body, cornice, lintel, plinth, shutter, sill | Plaster wall with a window. | env/wall_plaster_window.glb, 151 KB |
+
+### Env piece types (`"piece"` in an env spec)
+
+- `wall`: A wall run along X. params: x0, x1 (default -1..1, one tile), height, thick, broken (0..1: how deep the top is bitten), window (true / width), door (true / width), plinth, cornice, rubble.
+- `wall_post`: The pillar a wall turns on: corners, T-junctions and wall ends stand a post on the tile centre and run wall arms (wall with x0 = 0, x1 = 1) out to the neighbours.
+- `slab`: A 2 x 2 m ground slab (road, pavement, plaza, dirt). params: kerb (side: 'n'/'s' = a kerb stone along that edge), lane (dashed paint down the middle), manhole, drain, cracks.
+- `crate`: Wooden supply crate, crouch-cover height. Parts: body, lid, bands, slats, stencil.
+- `ammo_box`: Steel ammo / supply box, olive with stencilled band and handles. Parts: body, lid, handles, latches.
+- `barrel`: Oil drum. Parts: body, ribs, lid (remove it for an open burn barrel), fire (glow, opt-in).
+- `sandbags`: A sandbag wall: rows of stuffed bags, staggered. params: length, rows, curve (arc, metres).
+- `car`: Burnt-out car, the long kind of street cover (2 tiles long). Parts: body, cabin, glass, wheels, bumpers.
+- `lamp`: Street lamp: cast-iron post, arm and lantern. Parts: base, pole, arm, head, glow (remove glow for a dead lamp). params: height, arm (reach), style 'lantern' | 'cobra'.
+- `brazier`: Iron fire bowl on legs: Haven and the outposts light their edges with these. Parts: bowl, legs, coals.
+- `debris`: A scatter of broken brick, planks and twisted rebar, flat on the ground. params: count, radius.
+- `rubble_heap`: A collapsed-wall mound with lumps on it. params: radius, height.
+- `barricade`: Planks nailed across two posts, the cheap kind of road block. Parts: posts, planks, wire.
+- `jersey`: Concrete jersey barrier (the road-block slab). params: length.
+- `dumpster`: Steel skip bin with a sprung lid. Parts: body, lid, wheels.
+- `tyres`: A stack of old tyres. params: count.
+- `tree_burnt`: A dead, burnt tree: forked trunk and bare branches. params: height.
+- `bollard`: Short iron or concrete post. Cheap street dressing that blocks cars, not people.
+
+### Env material kinds
+
+brick, concrete, plaster, asphalt, paving, rust, burnt, glass, glow, soil, plus every kind above. Extra option: `soot`.

@@ -1,0 +1,18 @@
+{
+  "kind": "env",
+  "id": "crate_wood_small",
+  "from": "crate_wood",
+  "tags": [
+    "small"
+  ],
+  "ops": [
+    {
+      "params": {
+        "width": 0.7,
+        "height": 0.7
+      }
+    }
+  ],
+  "solid": null,
+  "about": "Small crate, knee high (does not block)."
+}

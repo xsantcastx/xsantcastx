@@ -1,0 +1,308 @@
+{
+ "ammo_box": [
+  "body",
+  "handles",
+  "latches",
+  "lid",
+  "stencil"
+ ],
+ "ammo_box_open": [
+  "body",
+  "handles",
+  "stencil"
+ ],
+ "barrel_fire": [
+  "body",
+  "fire",
+  "ribs"
+ ],
+ "barrel_oil": [
+  "body",
+  "lid",
+  "ribs"
+ ],
+ "barrel_rust": [
+  "body",
+  "lid",
+  "ribs"
+ ],
+ "barricade_planks": [
+  "planks",
+  "posts",
+  "wire"
+ ],
+ "bollard": [
+  "body",
+  "cap"
+ ],
+ "brazier": [
+  "bowl",
+  "coals",
+  "legs"
+ ],
+ "car_wreck": [
+  "body",
+  "bumpers",
+  "cabin",
+  "glass",
+  "hood",
+  "wheels"
+ ],
+ "car_wreck_burnt": [
+  "body",
+  "bumpers",
+  "cabin",
+  "hood",
+  "wheels"
+ ],
+ "car_wreck_red": [
+  "body",
+  "bumpers",
+  "cabin",
+  "glass",
+  "hood",
+  "wheels"
+ ],
+ "crate_wood": [
+  "bands",
+  "body",
+  "inside",
+  "lid",
+  "slats",
+  "stencil"
+ ],
+ "crate_wood_bloody": [
+  "bands",
+  "body",
+  "inside",
+  "lid",
+  "slats",
+  "stencil"
+ ],
+ "crate_wood_open": [
+  "bands",
+  "body",
+  "inside",
+  "slats",
+  "stencil"
+ ],
+ "crate_wood_plain": [
+  "bands",
+  "body",
+  "inside",
+  "lid"
+ ],
+ "crate_wood_small": [
+  "bands",
+  "body",
+  "inside",
+  "lid",
+  "slats",
+  "stencil"
+ ],
+ "debris_concrete": [
+  "lumps",
+  "planks",
+  "rebar"
+ ],
+ "debris_scatter": [
+  "lumps",
+  "planks",
+  "rebar"
+ ],
+ "dumpster": [
+  "body",
+  "lid",
+  "wheels"
+ ],
+ "jersey_barrier": [
+  "body",
+  "stripes"
+ ],
+ "lamp_cobra": [
+  "arm",
+  "base",
+  "glow",
+  "head",
+  "pole"
+ ],
+ "lamp_hospital": [
+  "arm",
+  "base",
+  "glow",
+  "head",
+  "pole"
+ ],
+ "lamp_street": [
+  "arm",
+  "base",
+  "glow",
+  "head",
+  "pole"
+ ],
+ "lamp_street_dead": [
+  "arm",
+  "base",
+  "head",
+  "pole"
+ ],
+ "rubble_heap": [
+  "lumps",
+  "mound"
+ ],
+ "sandbags": [
+  "bags"
+ ],
+ "sandbags_curved": [
+  "bags"
+ ],
+ "sandbags_low": [
+  "bags"
+ ],
+ "slab_asphalt": [
+  "body"
+ ],
+ "slab_asphalt_lane": [
+  "body",
+  "paint"
+ ],
+ "slab_asphalt_manhole": [
+  "body",
+  "manhole"
+ ],
+ "slab_dirt": [
+  "body",
+  "debris"
+ ],
+ "slab_floor": [
+  "body",
+  "debris"
+ ],
+ "slab_pavement": [
+  "body",
+  "kerb"
+ ],
+ "slab_plaza": [
+  "body"
+ ],
+ "tree_burnt": [
+  "branches",
+  "roots",
+  "trunk"
+ ],
+ "tyre_stack": [
+  "tyres"
+ ],
+ "wall_brick": [
+  "body",
+  "cornice",
+  "plinth"
+ ],
+ "wall_brick_arm": [
+  "body",
+  "cornice",
+  "plinth"
+ ],
+ "wall_brick_arm_broken": [
+  "body",
+  "plinth",
+  "rebar",
+  "rubble"
+ ],
+ "wall_brick_broken": [
+  "body",
+  "plinth",
+  "rebar",
+  "rubble"
+ ],
+ "wall_brick_door": [
+  "body",
+  "frame",
+  "plinth"
+ ],
+ "wall_brick_post": [
+  "body",
+  "cap",
+  "plinth"
+ ],
+ "wall_brick_post_broken": [
+  "body",
+  "plinth"
+ ],
+ "wall_brick_stump": [
+  "body",
+  "plinth",
+  "rebar",
+  "rubble"
+ ],
+ "wall_brick_window": [
+  "body",
+  "cornice",
+  "lintel",
+  "plinth",
+  "shutter",
+  "sill"
+ ],
+ "wall_brick_window_broken": [
+  "body",
+  "plinth",
+  "rebar",
+  "rubble",
+  "shutter",
+  "sill"
+ ],
+ "wall_concrete": [
+  "body",
+  "plinth"
+ ],
+ "wall_concrete_arm": [
+  "body",
+  "plinth"
+ ],
+ "wall_concrete_arm_broken": [
+  "body",
+  "plinth",
+  "rebar",
+  "rubble"
+ ],
+ "wall_concrete_broken": [
+  "body",
+  "plinth",
+  "rebar",
+  "rubble"
+ ],
+ "wall_concrete_post": [
+  "body",
+  "cap",
+  "plinth"
+ ],
+ "wall_concrete_post_broken": [
+  "body",
+  "plinth"
+ ],
+ "wall_concrete_window": [
+  "body",
+  "lintel",
+  "plinth",
+  "sill"
+ ],
+ "wall_plaster": [
+  "body",
+  "cornice",
+  "plinth"
+ ],
+ "wall_plaster_broken": [
+  "body",
+  "plinth",
+  "rebar",
+  "rubble"
+ ],
+ "wall_plaster_window": [
+  "body",
+  "cornice",
+  "lintel",
+  "plinth",
+  "shutter",
+  "sill"
+ ]
+}

@@ -88,6 +88,67 @@ function equip(itemScene: Object3D): void {       // an items/<id>.glb scene
 // Shadows: set light.shadow.normalBias ≈ 0.02 or skinned meshes show stripe acne.
 ```
 
+## The asset library (one place for every asset)
+
+Every asset, environment pieces, items, skins, characters, guns and attachments, is listed in
+`library/registry.json` (generated; never edit by hand). Agents and people use the same library:
+
+```bash
+python3 scripts/warfare-forge/assets.py search crate open          # find (words match id, tags, category, about)
+python3 scripts/warfare-forge/assets.py get crate_wood             # files, parts, lineage, resolved spec
+python3 scripts/warfare-forge/assets.py tree wall_brick            # an asset and every variant made from it
+python3 scripts/warfare-forge/assets.py derive crate_wood crate_wood_bloody --ops '[{"materials": {"wood": {"blood": 0.7}}}]' --tags blood --about "..."
+python3 scripts/warfare-forge/assets.py build crate_wood_bloody    # GLB + thumbnail, registry refreshed
+python3 scripts/warfare-forge/assets.py index                      # after adding or editing specs by hand
+```
+
+The **`warfare-assets` MCP server** (`mcp_server.py`, registered in the repo's `.mcp.json`) gives any
+agent the same verbs as tools: `search_assets`, `get_asset`, `asset_tree`, `list_categories`,
+`list_pieces`, `derive_asset`, `build_asset`. Search before you make anything; derive from the
+closest asset instead of starting over.
+
+**Variants** are specs with `"from": "<parent id>"` and `"ops"`, applied in order:
+`{"remove": [parts]}`, `{"keep": [parts]}`, `{"params": {...}}`, `{"materials": {key: {...}}}`,
+`{"scale": [x, y, z]}`, `{"seed": n}`, `{"texture": n}`. Tags add up; any other top-level key
+(about, category, solid, light) replaces the parent's. The crate without its lid is
+`{"from": "crate_wood", "ops": [{"remove": ["lid"]}]}`. Part names are in `get_asset` (`parts`).
+
+## Environment kit (the Ashfall city)
+
+`specs/env/*.json` (kind `env`) build city pieces from the piece types in `forge/env.py`: `wall`,
+`wall_post`, `slab`, `crate`, `ammo_box`, `barrel`, `sandbags`, `car`, `lamp`, `brazier`, `debris`,
+`rubble_heap`, `barricade`, `jersey`, `dumpster`, `tyres`, `tree_burnt`, `bollard`. Materials come from
+`forge/env_mats.py` (brick, plaster, concrete, asphalt, paving, rust, burnt, glass, glow, soil, plus
+every kind in mats.py). Output: `src/assets/warfare/models/env/<id>.glb`.
+
+Conventions the district builder and the game rely on:
+- One map tile = 2 m. A piece's origin is the centre of its tile, on the ground. Scale 0.5 in the
+  game's tile units, like the characters.
+- Walls run west to east along X. Corners, T-junctions and wall ends are a `*_post` on the tile
+  centre plus `*_arm` pieces (half a tile, centre to the east edge) turned toward each neighbour.
+- `solid` says how the sim treats the tile: `"wall"`, `"crate"` (low cover) or null (walk-through).
+- `light` gives a point light for anything that glows: colour, position in the piece, range (m).
+
+```bash
+$PY scripts/warfare-forge/forge.py scripts/warfare-forge/specs/env/*.json      # build the kit (~3 min, 3 at a time with xargs -P 3)
+$PY scripts/warfare-forge/env_preview.py --sheet /tmp/kit.png                  # thumbnails (catalogue/) + contact sheet
+```
+
+## Districts
+
+`specs/districts/<id>.json` dress a region of the **real** Ashfall map (the sim's own `map.ts`, run
+with the game seed) with the kit: which walls, ground, crates, rubble and dressing (lamps, wrecks,
+junk, debris, braziers) and the night mood.
+
+```bash
+$PY scripts/warfare-forge/district.py scripts/warfare-forge/specs/districts/old_town.json \
+    --render /tmp/old_town.png --zoom 31,31,20       # zoom: tile x, tile y, tiles across (the game shows ~24)
+```
+
+It writes `library/districts/<id>.json`, the layout the game can load: `pieces` [{asset, tx, ty,
+rot (degrees, counter-clockwise from above), dx, dy (tiles)}] and `lights` [{tx, ty, h, color,
+range}] in tile units. Needs Node (esbuild via npx) to read the map.
+
 ## Quality bar
 
 Render a preview of anything you add (`preview.py`, and the game-light viewer if you have one) and

@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "wall_concrete_window",
+  "from": "wall_concrete",
+  "tags": [
+    "window"
+  ],
+  "ops": [
+    {
+      "params": {
+        "window": 1.2,
+        "shutter": false
+      }
+    }
+  ],
+  "about": "Concrete wall with a wide window slot."
+}

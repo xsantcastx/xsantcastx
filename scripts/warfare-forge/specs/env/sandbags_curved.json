@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "sandbags_curved",
+  "from": "sandbags",
+  "tags": [
+    "curved",
+    "emplacement"
+  ],
+  "ops": [
+    {
+      "params": {
+        "curve": 0.35
+      }
+    }
+  ],
+  "about": "Curved sandbag emplacement."
+}

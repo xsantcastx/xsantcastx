@@ -1,0 +1,46 @@
+{
+  "kind": "env",
+  "id": "slab_asphalt",
+  "piece": "slab",
+  "tags": [
+    "ground",
+    "road",
+    "street"
+  ],
+  "materials": {
+    "ground": {
+      "kind": "asphalt",
+      "dirt": 0.4,
+      "wear": 0.2
+    },
+    "paint": {
+      "kind": "concrete",
+      "color": "#8c8270",
+      "wear": 0.8,
+      "dirt": 0.6
+    },
+    "steel": {
+      "kind": "rust",
+      "color": "#2a2522"
+    },
+    "trim": {
+      "kind": "concrete",
+      "color": "concrete"
+    },
+    "rubble": {
+      "kind": "concrete",
+      "color": "concrete"
+    }
+  },
+  "params": {},
+  "seed": 2,
+  "about": "2 x 2 m of cracked asphalt road.",
+  "category": "ground/slabs",
+  "texture": 512,
+  "tris": 400,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}
