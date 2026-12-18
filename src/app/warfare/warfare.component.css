@@ -454,13 +454,14 @@
 .wf-l-slot span:last-child { align-self: start; text-transform: uppercase; letter-spacing: 0.1em; }
 .wf-l-slot.on { border-color: var(--wf-ember); box-shadow: 0 0 18px rgb(255 122 42 / 0.3); }
 .wf-l-slot.on b { color: var(--wf-ember); }
-/* Placeholder gun silhouettes until the gun art lands (original shapes, CSS only). */
-.wf-l-slot-art { grid-row: 1 / 3; height: 72px; position: relative; }
-.wf-l-slot-art::before, .wf-l-slot-art::after { content: ''; position: absolute; background: rgb(70 60 50); border: 1px solid rgb(0 0 0); }
-.wf-l-slot-art[data-gun='ridgeback']::before { left: 6px; right: 4px; top: 28px; height: 10px; border-radius: 2px; }
-.wf-l-slot-art[data-gun='ridgeback']::after { left: 46px; top: 36px; width: 10px; height: 22px; transform: skewX(12deg); }
-.wf-l-slot-art[data-gun='warden']::before { left: 30px; width: 58px; top: 26px; height: 11px; border-radius: 2px; }
-.wf-l-slot-art[data-gun='warden']::after { left: 34px; top: 35px; width: 12px; height: 24px; transform: skewX(-14deg); }
+/* The gun's Forge icon (rendered from its GLB by forge.py), lit in a dark socket like a D2R item cell. */
+.wf-l-slot-art {
+  grid-row: 1 / 3; height: 72px; display: grid; place-items: center;
+  background: radial-gradient(ellipse at 50% 55%, rgb(60 48 36 / 0.55), rgb(6 5 4 / 0.9) 75%);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0), inset 0 0 0 2px rgb(74 60 44 / 0.6), inset 0 0 14px rgb(0 0 0 / 0.8);
+}
+.wf-l-slot-art img { max-width: 100%; max-height: 64px; object-fit: contain; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.9)); }
+.wf-l-slot.on .wf-l-slot-art { box-shadow: inset 0 0 0 1px rgb(0 0 0), inset 0 0 0 2px rgb(176 138 74 / 0.8), inset 0 0 18px rgb(255 122 42 / 0.25); }
 
 .wf-l-card { flex: 1; min-width: 0; }
 .wf-l-gunname { font-size: 34px; margin: 4px 0; font-weight: 700; }
