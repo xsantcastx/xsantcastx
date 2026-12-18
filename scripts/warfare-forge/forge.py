@@ -1,7 +1,10 @@
 """Warfare Forge front door: build any spec (character or gun) into a compressed GLB.
 
     python scripts/warfare-forge/forge.py specs/characters/soldier.json specs/guns/*.json [--attachments]
-        [--preview out.png] [--no-compress]
+        [--preview out.png] [--no-compress] [--bases=base,base_female]
+
+Items are built once per base body in forge/modular.BASES (items/<id>.glb for the default male base,
+items/<id>@<base>.glb for each other); --bases= limits a run, an item's own "bases" narrows it.
 
 Spec kinds: base (players/), item (items/: one equippable piece + its skins), loadout (presets),
 character (all-in-one NPCs and the undead), gun (guns/).
@@ -41,8 +44,8 @@ def main(argv):
     attachments = '--attachments' in argv
     specs = [a for a in argv if a.endswith('.json')]
     from forge import character, guns, util, modular, bake
+    only = next((a.split('=', 1)[1].split(',') for a in argv if a.startswith('--bases=')), None)
     built = []
-    base_spec = modular.load('base', 'players')
     for p in specs:
         spec = json.load(open(p))
         if spec.get('game'):               # game budget: lighter mesh (full one baked into normals), map sizes
@@ -52,8 +55,11 @@ def main(argv):
             built.append(modular.build_base(spec, OUT)); print(f'{spec["id"]}: base body')
             continue
         if kind == 'item':
-            paths = modular.build_item(spec, base_spec, OUT)
-            built += paths; print(f'{spec["id"]}: {len(paths)} GLB (with skins)')
+            for base in spec.get('bases', modular.BASES):
+                if only and base not in only:
+                    continue
+                paths = modular.build_item(spec, modular.load(base, 'players'), OUT, base)
+                built += paths; print(f'{spec["id"]}@{base}: {len(paths)} GLB (with skins)')
             continue
         if kind == 'loadout':
             print(f'{spec["id"]}: loadout (preset, nothing to export; render it with preview.py)')

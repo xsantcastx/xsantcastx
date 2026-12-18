@@ -48,5 +48,21 @@
   "gravewarden_cape",
   "gravewarden_belt",
   "staff_gravewarden"
- ]
+ ],
+ "bodies": {
+  "base_female": {
+   "height": 1.8,
+   "leg_len": 1.08,
+   "waist": 0.8,
+   "bulk": 0.85,
+   "arm_bulk": 0.78,
+   "face_gaunt": 0.6,
+   "eyes_deep": 0.5,
+   "age": 0.3,
+   "iris": "#7d95a3",
+   "hair": "slick",
+   "hair_len": 0.38,
+   "beard": "none"
+  }
+ }
 }
