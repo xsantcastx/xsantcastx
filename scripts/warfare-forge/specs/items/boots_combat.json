@@ -1,5 +1,63 @@
-{"id": "boots_combat", "kind": "item", "slot": "feet", "texture": 512,
- "materials": {"boots": {"kind": "leather", "color": "coyote", "wear": 0.5, "dirt": 1.0}, "sole": {"kind": "rubber", "color": "black", "dirt": 0.9}},
- "garment": [{"regions": ["foot"], "mat": "boots", "thickness": 0.02}],
- "gear": [{"type": "boots", "sole": "sole"}, {"type": "cuffs", "trouser": null, "boot": "boots", "sleeve": null}],
- "variants": {"black": {"materials": {"boots": {"color": "#1e1c1a"}}}}}
+{
+  "id": "boots_combat",
+  "kind": "item",
+  "slot": "feet",
+  "texture": 512,
+  "materials": {
+    "boots": {
+      "kind": "fabric",
+      "color": "#3a3024",
+      "wear": 0.35,
+      "dirt": 0.8
+    },
+    "sole": {
+      "kind": "rubber",
+      "color": "black",
+      "dirt": 0.9
+    },
+    "laces": {
+      "kind": "fabric",
+      "color": "#141312",
+      "wear": 0.2,
+      "dirt": 0.8
+    },
+    "metal": {
+      "kind": "gunmetal",
+      "color": "gunmetal"
+    }
+  },
+  "garment": [
+    {
+      "regions": [
+        "foot"
+      ],
+      "mat": "boots",
+      "thickness": 0.02
+    }
+  ],
+  "gear": [
+    {
+      "type": "boots",
+      "sole": "sole",
+      "lugs": true,
+      "laces": "laces",
+      "toe_cap": "sole",
+      "shaft": "boots"
+    },
+    {
+      "type": "cuffs",
+      "trouser": null,
+      "boot": "boots",
+      "sleeve": null
+    }
+  ],
+  "variants": {
+    "black": {
+      "materials": {
+        "boots": {
+          "color": "#1a1917"
+        }
+      }
+    }
+  }
+}
