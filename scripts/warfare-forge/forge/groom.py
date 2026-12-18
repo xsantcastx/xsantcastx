@@ -354,7 +354,23 @@ def material(colour, grey=0.0, name='groom', wet=0.0, root_dark=0.25):
         nt.links.new(info.outputs['Random'], pw.inputs[0]); pw.inputs[1].default_value = 0.6
         nt.links.new(pw.outputs[0], sv.inputs[0])
         nt.links.new(sv.outputs[2], cr.inputs[7])
-        nt.links.new(cr.outputs[2], h.inputs['Color'])
+        # comb lanes: brightness varies across the head (x) but hardly along the strands, so each
+        # combed lock reads as its own silver band with darker gaps, not one smooth pale cap
+        tc = nt.nodes.new('ShaderNodeTexCoord')
+        mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (140.0, 9.0, 9.0)
+        nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+        nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 1.0
+        nz.inputs['Detail'].default_value = 1.5
+        nt.links.new(mp.outputs['Vector'], nz.inputs['Vector'])
+        ln = nt.nodes.new('ShaderNodeMapRange'); ln.clamp = True
+        ln.inputs['From Min'].default_value = 0.3; ln.inputs['From Max'].default_value = 0.7
+        ln.inputs['To Min'].default_value = 0.3; ln.inputs['To Max'].default_value = 1.1
+        nt.links.new(nz.outputs['Fac'], ln.inputs['Value'])
+        lm = nt.nodes.new('ShaderNodeMix'); lm.data_type = 'RGBA'; lm.blend_type = 'MULTIPLY'
+        lm.inputs[0].default_value = 1.0
+        nt.links.new(cr.outputs[2], lm.inputs[6])
+        nt.links.new(ln.outputs['Result'], lm.inputs[7])
+        nt.links.new(lm.outputs[2], h.inputs['Color'])
     out = nt.nodes.new('ShaderNodeOutputMaterial')
     nt.links.new(h.outputs[0], out.inputs['Surface'])
     return m
