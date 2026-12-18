@@ -30,6 +30,25 @@ from .body import Meta
 # ── primitives ───────────────────────────────────────────────────────────────
 
 
+def _neck_z(ctx):
+    """Height to hang neck pieces from (gorget, collar, sternum column, backplate top): the neck
+    joint, but never closer than 4.5 cm (x body scale) under the chin. MakeHuman bodies put the neck
+    joint anywhere from the collar notch to above the chin (an old, stooped veteran), so the chin is
+    measured off the bare body (lowest front head vertex) when the context has one. Cached on ctx."""
+    if '_neck_z' in ctx.__dict__:
+        return ctx.__dict__['_neck_z']
+    z = ctx.J['neck'].z
+    ref, vreg = getattr(ctx, 'ref', None), getattr(ctx, 'vreg', None)
+    if ref is not None and vreg is not None:
+        hy = ctx.J['head'].y
+        front = [v.co.z for v, r in zip(ref.data.vertices, vreg) if r == 'head' and abs(v.co.x) < 0.03 and v.co.y < hy - 0.02]
+        if front:
+            ctx.__dict__['_chin_z'] = min(front)
+            z = min(z, min(front) - 0.045 * ctx.k)
+    ctx.__dict__['_neck_z'] = z
+    return z
+
+
 def _frame(at, rot):
     return Matrix.Translation(Vector(at)) @ Euler([math.radians(a) for a in rot]).to_matrix().to_4x4()
 
@@ -668,7 +687,7 @@ def _plate_front(ctx, p, m, rv, out, xl, ctr):
     """The cuirass front as a breastplate with layered pec plates and belly lames."""
     J, k = ctx.J, ctx.k
     # breastplate
-    zt = J['neck'].z - 0.07 * k
+    zt = _neck_z(ctx) - 0.07 * k
     zb = J['chest'].z - 0.11 * k
     hi = lambda u: zt - 0.035 * k * (1 - ctr(u)) ** 2 - 0.1 * k * ctr(u) ** 3
     lo = lambda u: zb - 0.035 * k * (1 - ctr(u)) ** 1.5
@@ -712,7 +731,7 @@ def _laminar_front(ctx, p, m, rv, out, xl):
     """The cuirass front as a laminar: `bands` narrow lames from the collarbones to the belt (see
     laminar()), with a riveted keel strap down the sternum over them (a strong vertical line)."""
     J, k = ctx.J, ctx.k
-    zt = J['neck'].z - 0.055 * k
+    zt = _neck_z(ctx) - 0.055 * k
     zb = J['hips'].z + 0.07 * k
     bone_of = lambda z: 'chest' if z > J['spine'].z + 0.06 else 'spine'
     out += laminar(ctx, m, rv, zt, zb, p.get('bands', 12), arc=tuple(p.get('arc', (194, 346))),
@@ -795,7 +814,7 @@ def _bone_cage_front(ctx, p, m, rv, out, xl):
     um = ctx.mat(p.get('under', p.get('mat', 'iron')))
     fm = ctx.mat(p.get('filigree', p.get('mat', 'iron')))
     bsm = ctx.mat(p.get('boss', p.get('mat', 'iron')))
-    zt = J['neck'].z - 0.05 * k
+    zt = _neck_z(ctx) - 0.05 * k
     zb = J['hips'].z + 0.07 * k
     bone_of = lambda z: 'chest' if z > J['spine'].z + 0.06 else 'spine'
     # underlay: the laminar, flat (no chevron), dark
@@ -803,7 +822,7 @@ def _bone_cage_front(ctx, p, m, rv, out, xl):
                    chevron=0.004, keel=0.0, xlim=xl, bone_of=bone_of)
     # sternum column: vertebrae from the collar notch to the belly, the top two big (a vertebra gorget)
     nv = p.get('column', 9)
-    zc0, zc1 = J['neck'].z - 0.015 * k, J['spine'].z - 0.04 * k
+    zc0, zc1 = _neck_z(ctx) - 0.03 * k, J['spine'].z - 0.04 * k
     for i in range(nv):
         z = zc0 + (zc1 - zc0) * i / (nv - 1)
         sz = p.get('column_size', 0.06) * k * (1.25 if i < 2 else 1.0 - 0.25 * i / nv)
@@ -842,7 +861,7 @@ def _bone_cage_front(ctx, p, m, rv, out, xl):
             out.append((torus(w, r0 * 1.05, 0.0028 * k, m, rot=tuple(math.degrees(x) for x in Vector((0, 0, 1)).rotation_difference(d).to_euler()),
                               segs=12, ring=5, name='rib_band'), bone_of(z)))
     # filigree plates over the upper chest, a boss medallion near each shoulder
-    zf_hi = J['neck'].z - 0.045 * k
+    zf_hi = _neck_z(ctx) - 0.045 * k
     zf_lo = zr0 + 0.025 * k
     prim = ctx.mat(p.get('plate_rim', p.get('mat', 'iron')))
     fa = p.get('plate_arc', (214, 258))
@@ -892,7 +911,7 @@ def g_cuirass(ctx, p):
     else:
         _plate_front(ctx, p, m, rv, out, xl, ctr)
     # backplate
-    bhi = lambda u: J['neck'].z - 0.05 * k - 0.09 * k * ctr(u) ** 2
+    bhi = lambda u: _neck_z(ctx) - 0.05 * k - 0.09 * k * ctr(u) ** 2
     blo = lambda u: J['spine'].z - 0.05 * k
     bk, bg = plate(ctx, m, (22, 158), blo, bhi, 0.022, nodes=(0, 0.3, 0.5, 0.7, 1), nv=10, thick=0.006, xlim=xl, name='backplate')
     out.append((bk, 'chest'))
@@ -909,7 +928,7 @@ def g_cuirass(ctx, p):
             out.append((box(c + ob * 0.004, (0.006, 0.02, 0.03), m, bevel=0.002,
                             rot=(0, 0, math.degrees(math.atan2(ob.y, ob.x))), name='buckle'), bone))
     # gorget: two lames round the neck, rolled at the top
-    nz = J['neck'].z - 0.015
+    nz = _neck_z(ctx) - 0.015
     for i in range(2):
         R = (0.085 * k + 0.008 * i, 0.075 * k + 0.008 * i, 0.05 * k)
         out.append((shell(Vector((0, J['neck'].y + 0.005, nz - 0.03 * i)), R, (0, 360), (-45, 20), m, nu=28, nv=5,
@@ -925,18 +944,22 @@ def _collar(ctx, c, m, rv, out):
     tall, every top edge rolled in `rim` (material key) and riveted at the foot. Cupped outward so it
     frames the head and catches rim light. Also: mat (material key, default the cuirass's), width
     (radius scale), flare (bells the top edge out, a coat collar), foot (lower edge angle, -52),
-    thick, rim_r."""
+    thick, rim_r; reach (m x body scale: cap the top this far above the chin, so a stooped or short-
+    necked body still shows its face)."""
     J, k = ctx.J, ctx.k
     rim_m = ctx.mat(c.get('rim', 'iron'))
     if c.get('mat'):
         m = ctx.mat(c['mat'])
     h, op, nl = c.get('height', 0.11) * k, c.get('open', 90), c.get('lames', 2)
+    _neck_z(ctx)                                     # measures the chin as well
+    if c.get('reach') and ctx.__dict__.get('_chin_z') is not None:   # top no higher than `reach` m above the chin
+        h = min(h, (ctx.__dict__['_chin_z'] + c['reach'] * k - _neck_z(ctx)) / 0.95)
     wid = c.get('width', 1.0)
     th = (-90 + op / 2, 270 - op / 2)
     for i in range(nl):
         s = 1 + 0.07 * (nl - 1 - i)          # the outer lame sits lower and wider, the inner one rises above it
         R = (0.125 * k * s * wid, 0.118 * k * s * wid, h * 1.35)
-        cz = J['neck'].z + h * (0.95 - 0.28 * (nl - 1 - i))
+        cz = _neck_z(ctx) + h * (0.95 - 0.28 * (nl - 1 - i))
         at = Vector((0, J['neck'].y + 0.012, cz))
         top = -4 - 3 * (nl - 1 - i)
         out.append((shell(at, R, th, (top, c.get('foot', -52)), m, nu=34, nv=6, thick=c.get('thick', 0.005), ridge=0.006 * k, flare=c.get('flare', 0.0),
@@ -1147,7 +1170,7 @@ def g_spine_ridge(ctx, p):
     J = ctx.J
     m = ctx.mat(p.get('mat', 'bone'))
     out = []
-    z0, z1 = J['neck'].z - 0.02, J['hips'].z + 0.05
+    z0, z1 = _neck_z(ctx) - 0.02, J['hips'].z + 0.05
     n = p.get('count', 10)
     for i in range(n):
         z = z0 + (z1 - z0) * i / (n - 1)
