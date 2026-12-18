@@ -71,11 +71,46 @@ def skin(body, rig):
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.parent_set(type='ARMATURE_AUTO')
     bad = [v.index for v in body.data.vertices if not v.groups]
+    if len(bad) > len(body.data.vertices) * 0.5 and not getattr(skin, '_proxy', False):
+        # Heat weighting gives up on a whole mesh it can't solve (open seams, a fitted proxy's
+        # touching folds): solve it on a watertight voxel copy instead and copy the weights across
+        bad = _skin_via_voxel_copy(body, rig)
     if bad:
         # Heat weighting fails on very thin or split bodies (ghouls): fall back to distance weights
         # for every vertex it missed, so nothing is ever left behind when the skeleton moves.
         envelope(body, rig, bad if len(bad) < len(body.data.vertices) * 0.5 else None)
     return len(bad)
+
+
+def _skin_via_voxel_copy(body, rig):
+    from .util import apply_mod
+    tmp = body.copy(); tmp.data = body.data.copy(); tmp.name = body.name + '_heat'
+    for c in body.users_collection:
+        c.objects.link(tmp)
+    tmp.parent = None
+    tmp.modifiers.clear()
+    tmp.vertex_groups.clear()
+    tmp = apply_mod(tmp, 'REMESH', mode='VOXEL', voxel_size=0.008)
+    skin._proxy = True
+    try:
+        skin(tmp, rig)
+    finally:
+        skin._proxy = False
+    for g in tmp.vertex_groups:
+        if g.name not in body.vertex_groups:
+            body.vertex_groups.new(name=g.name)
+    for g in list(body.vertex_groups):
+        g.remove(list(range(len(body.data.vertices))))
+    dt = body.modifiers.new('weights', 'DATA_TRANSFER')
+    dt.object = tmp; dt.use_vert_data = True; dt.data_types_verts = {'VGROUP_WEIGHTS'}
+    dt.vert_mapping = 'POLYINTERP_NEAREST'
+    dt.layers_vgroup_select_src = 'ALL'; dt.layers_vgroup_select_dst = 'NAME'
+    bpy.context.view_layer.objects.active = body
+    with bpy.context.temp_override(object=body, active_object=body):
+        bpy.ops.object.modifier_move_to_index(modifier=dt.name, index=0)
+        bpy.ops.object.modifier_apply(modifier=dt.name)
+    bpy.data.objects.remove(tmp)
+    return [v.index for v in body.data.vertices if not v.groups]
 
 
 def envelope(body, rig, only=None):
