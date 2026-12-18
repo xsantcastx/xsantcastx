@@ -32,12 +32,12 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.btn.stance': { en: 'Stance', es: 'Postura' },
   'warfare.btn.use': { en: 'Use', es: 'Usar' },
   // Houses (sim/houses.ts): doors open and shut, planks board up doors and windows.
-  'warfare.house.door': { en: 'E {what} door', es: 'E {what} puerta' },
-  'warfare.house.tapDoor': { en: 'Tap Use: {what} door', es: 'Toca Usar: {what} puerta' },
+  'warfare.house.door': { en: 'E {{what}} door', es: 'E {{what}} puerta' },
+  'warfare.house.tapDoor': { en: 'Tap Use: {{what}} door', es: 'Toca Usar: {{what}} puerta' },
   'warfare.house.open': { en: 'open', es: 'abrir' },
   'warfare.house.close': { en: 'close', es: 'cerrar' },
-  'warfare.house.board': { en: 'Hold F board up ({n} planks)', es: 'Mantén F para tapiar ({n} tablas)' },
-  'warfare.house.holdBoard': { en: 'Hold Use: board up ({n} planks)', es: 'Mantén Usar: tapiar ({n} tablas)' },
+  'warfare.house.board': { en: 'Hold F board up ({{n}} planks)', es: 'Mantén F para tapiar ({{n}} tablas)' },
+  'warfare.house.holdBoard': { en: 'Hold Use: board up ({{n}} planks)', es: 'Mantén Usar: tapiar ({{n}} tablas)' },
   'warfare.house.boarded': { en: 'Boarded up', es: 'Tapiada' },
 
   'warfare.menu.library': { en: 'Back to the games library', es: 'Volver a la biblioteca de juegos' },

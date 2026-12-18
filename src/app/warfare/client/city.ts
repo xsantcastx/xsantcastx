@@ -13,6 +13,7 @@
  */
 import { BufferGeometry, InstancedMesh, Matrix4, Mesh, Quaternion, type Material, type Scene, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { Tile, tileAt, type WarMap } from '../sim/map';
 import type { Placed, Props } from '../sim/props';
 
@@ -103,7 +104,7 @@ const CHUNK = 12;
 export async function buildCity(scene: Scene, map: WarMap, props: Props, extra: KitPiece[] = []): Promise<CityKit> {
   const plan = [...planCity(map, props), ...extra];
   const ids = [...new Set(plan.map(p => p.asset))];
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // Forge pieces are meshopt-compressed
   const parts = new Map<string, { geo: BufferGeometry; mat: Material }>();
   await Promise.all(ids.map(async id => {
     const gltf = await loader.loadAsync(KIT + id + '.glb');

@@ -11,6 +11,7 @@
  */
 import { BufferGeometry, InstancedMesh, Matrix4, Mesh, type Material, MeshStandardMaterial, Quaternion, type Scene, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { DOOR_HP, type House, type Opening, WINDOW_HP } from '../sim/houses';
 import type { WarMap } from '../sim/map';
 import { TILE } from '../sim/rules';
@@ -21,6 +22,8 @@ const PREFABS = 'assets/warfare/prefabs/';
 const M = 0.5;
 /** Seconds for a roof to fade in or out. */
 const FADE_S = 0.35;
+/** Roof opacity while you stand just behind the house, so it never hides you. */
+const BEHIND = 0.3;
 
 /** A prefab layout as shipped: [asset, tx, ty, rot°, dx, dy, layer] in the unturned plan. */
 interface Layout { id: string; size: [number, number]; pieces: [string, number, number, number, number, number, string][] }
@@ -105,7 +108,7 @@ export interface HouseArt {
 
 /** Draw the openings and roofs. Rejects if any piece fails to load. */
 export async function buildHouseArt(scene: Scene, map: WarMap, plan: HousePlan): Promise<HouseArt> {
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // Forge pieces are meshopt-compressed
   const parts = new Map<string, { geo: BufferGeometry; mat: Material }>();
   const want = [...new Set([...OPENING_ASSETS, ...plan.roofs.map(r => r.piece.asset)])];
   await Promise.all(want.map(async id => {
@@ -172,10 +175,13 @@ export async function buildHouseArt(scene: Scene, map: WarMap, plan: HousePlan):
       const inside = px >= 0 && map.houseOf && tx >= 0 && ty >= 0 && tx < map.size && ty < map.size ? map.houseOf[ty * map.size + tx] - 1 : -1;
       const k = Math.min(1, dt / FADE_S);
       for (const r of roofs) {
-        const target = r.house === inside ? 0 : 1;
+        // Inside: the roof lifts away. Just behind the house (the roof between the camera and you): see-through.
+        const h = map.houses![r.house];
+        const near = px >= 0 && tx >= h.x0 - 2 && ty >= h.y0 - 2 && tx < h.x0 + h.w + 2 && ty < h.y0 + h.h + 2;
+        const behind = near && tx + ty < h.x0 + h.y0 + (h.w + h.h) / 2;
+        const target = r.house === inside ? 0 : behind ? BEHIND : 1;
         if (r.a === target) continue;
-        r.a += Math.sign(target - r.a) * k;
-        r.a = Math.max(0, Math.min(1, r.a));
+        r.a = Math.abs(target - r.a) <= k ? target : r.a + Math.sign(target - r.a) * k;
         r.mat.opacity = r.a;
         r.mat.depthWrite = r.a > 0.99;
         r.mesh.visible = r.a > 0.01;

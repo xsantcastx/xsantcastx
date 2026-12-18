@@ -720,7 +720,7 @@ export class WarfareGame {
         kills: this.me.kills, zombieKills: this.me.zombieKills, ammo: this.me.guns[this.me.active].ammo,
         active: this.me.active, today: this.today, zombies: this.world.zombies.length,
         gun: activeGunSummary(this.world, this.me.id),
-        risen: !!this.me.risen, night: clockAt(this.world.time).night,
+        risen: !!this.me.risen, night: clockAt(this.world.time).night, planks: this.me.planks, boarding: this.me.boarding,
         kinds: this.world.zombies.reduce<Record<string, number>>((n, z) => ((n[z.kind ?? 'walker'] = (n[z.kind ?? 'walker'] ?? 0) + 1), n), {}),
       }),
       /** Jump the world clock to `phase` seconds into the 40-minute day (0–1800 day, 1800–2400 night). */
@@ -731,6 +731,8 @@ export class WarfareGame {
       addZombie: (kind: 'walker' | 'runner' | 'bloater', x: number, y: number) => {
         this.world.zombies.push({ id: 800000 + this.world.zombies.length, x, y, hp: 60, maxHp: 60, heat: 3, targetId: null, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0, kind });
       },
+      /** A door or window's state by tile index. */
+      opening: (i: number) => { const o = this.world.map.openings?.get(i); return o ? { kind: o.kind, open: o.open, broken: o.broken, planks: o.planks, hp: o.hp } : null; },
       /** Stand by house `n`'s first way in: outside it, or a tile inside (screenshots and playtests). */
       goHouse: (n: number, inside: boolean) => {
         const m = this.world.map, h = m.houses?.[n];
