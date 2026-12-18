@@ -27,7 +27,11 @@ export type LedgerKind =
   // the words themselves go to the server's separate moderation log, never to the ledger.
   | 'partyCreate' | 'partyInvite' | 'partyJoin' | 'partyLeave' | 'chat'
   // Houses (sim/openings.ts): a door or window opened, shut, boarded, torn at or broken (name = kind:what).
-  | 'opening';
+  | 'opening'
+  // Items (sim/loot.ts, sim/bag.ts): a crate searched, loot spilled on the ground, picked up, dropped,
+  // worn or held, an attachment fitted or taken off, medicine used, valuables banked for Scrap
+  // (name = item id, n = quantity or Scrap banked).
+  | 'search' | 'loot' | 'pickup' | 'drop' | 'equip' | 'gunDetach' | 'use' | 'bank';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

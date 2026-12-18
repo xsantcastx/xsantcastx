@@ -47,7 +47,9 @@ export const SOLDIER_HP = 100;
 /** Health comes back slowly inside Haven only. */
 export const HAVEN_REGEN_PER_S = 25;
 
-export type WeaponId = 'ridgeback' | 'warden';
+export type WeaponId = 'ridgeback' | 'warden' | 'hornet' | 'mule12' | 'longreach' | 'gravedigger' | 'vigil' | 'stag';
+/** What a gun loads (sim/items.ts ammo_<calibre>): reloads draw rounds from the bag. */
+export type Calibre = 'pistol' | 'rifle' | 'shell' | 'heavy';
 
 export interface WeaponDef {
   id: WeaponId;
@@ -65,6 +67,10 @@ export interface WeaponDef {
   reloadS: number;
   /** A silenced gun: whoever it hits only learns roughly where the shot came from. */
   silenced?: boolean;
+  /** Rounds it loads from the bag on a reload. */
+  calibre: Calibre;
+  /** Pellets per shot (shotguns); each pellet is its own ray and does `damage`. */
+  pellets?: number;
 }
 
 /**
@@ -72,8 +78,21 @@ export interface WeaponDef {
  * the rifle wins at range and sustained fire, the pistol swaps fast and hits harder per shot.
  */
 export const WEAPONS: Readonly<Record<WeaponId, WeaponDef>> = {
-  ridgeback: { id: 'ridgeback', slot: 0, auto: true, interval: 0.1, damage: 18, range: 720, spread: 0.045, magazine: 30, reloadS: 1.9 },
-  warden: { id: 'warden', slot: 1, auto: false, interval: 0.2, damage: 30, range: 520, spread: 0.02, magazine: 12, reloadS: 1.1 },
+  ridgeback: { id: 'ridgeback', slot: 0, auto: true, interval: 0.1, damage: 18, range: 720, spread: 0.045, magazine: 30, reloadS: 1.9, calibre: 'rifle' },
+  warden: { id: 'warden', slot: 1, auto: false, interval: 0.2, damage: 30, range: 520, spread: 0.02, magazine: 12, reloadS: 1.1, calibre: 'pistol' },
+  // Found guns (crates, supply drops, the dead). Sidegrades of the Ridgeback, each best at one range:
+  // the Hornet wins inside a house (fastest fire, weakest round, shortest reach), the Mule 12 wins a
+  // doorway (8 pellets x 12 = 96 point blank, falls apart past 10 m), the Longreach wins a street
+  // (85 a shot: two body shots kill, slow bolt, 5 rounds), the Gravedigger holds a crossroads
+  // (100-round belt, wide spread, 4.5 s reload: a whole squad hears you reload).
+  hornet: { id: 'hornet', slot: 0, auto: true, interval: 0.07, damage: 13, range: 460, spread: 0.06, magazine: 32, reloadS: 1.6, calibre: 'pistol' },
+  mule12: { id: 'mule12', slot: 0, auto: false, interval: 0.75, damage: 12, range: 300, spread: 0.11, magazine: 6, reloadS: 2.8, calibre: 'shell', pellets: 8 },
+  longreach: { id: 'longreach', slot: 0, auto: false, interval: 1.3, damage: 85, range: 1100, spread: 0.004, magazine: 5, reloadS: 2.6, calibre: 'heavy' },
+  // The Vigil (DMR) sits between rifle and sniper: 42 a shot, semi-auto, 10 rounds. The Stag is a farm
+  // hunting rifle found in houses: hits hardest of all (95) but 4 rounds and a slow 3 s reload.
+  vigil: { id: 'vigil', slot: 0, auto: false, interval: 0.35, damage: 42, range: 950, spread: 0.012, magazine: 10, reloadS: 2.2, calibre: 'heavy' },
+  stag: { id: 'stag', slot: 0, auto: false, interval: 1.5, damage: 95, range: 1050, spread: 0.006, magazine: 4, reloadS: 3.0, calibre: 'heavy' },
+  gravedigger: { id: 'gravedigger', slot: 0, auto: true, interval: 0.09, damage: 20, range: 780, spread: 0.07, magazine: 100, reloadS: 4.5, calibre: 'heavy' },
 };
 /** Switching guns takes this long before the new one can fire. */
 export const SWAP_S = 0.25;

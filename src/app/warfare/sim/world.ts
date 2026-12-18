@@ -21,6 +21,9 @@ import { attachCover, buildAshfall, circleFree, rayToWall, rng, Tile, tileAt, ty
 import { batter, blockingOpening, shatterAlong, soldierOpenings, toggleDoor, zombieWaypoint, nearestOpening } from './openings';
 import { CLIMB_SPEED, PLANKS_CARRIED } from './houses';
 import { createParties, partyKill, sameParty, type Parties } from './party';
+import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo } from './bag';
+import type { Inventory } from './inventory';
+import { createLoot, deathDrop, lootTick, nearestCrate, nearestPile, searchCrate, takeFromPile, zombieDrop, type LootState } from './loot';
 import {
   BOT_AIM_ERROR, BOT_COUNT, BOT_RETREAT_HP, BOT_SIGHT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
   HEAT_HP_STEP, heatAt, MAP_PX, RESPAWN_S, SOLDIER_HP, SOLDIER_RADIUS, SOLDIER_SPEED, SPAWN_SHIELD_S,
@@ -102,6 +105,16 @@ export interface Soldier {
   boarding: number;
   /** Bitten and still alive: cured by Doc Ivy in Haven, or you turn when the clock runs out (sim/zombies.ts). */
   infection?: Infection | null;
+  /** The bag and what is worn and held (sim/inventory.ts, sim/bag.ts). */
+  inv: Inventory;
+  /** Rises on every bag change, so the Bag screen and the server's bag message redraw only then. */
+  invRev?: number;
+  /** Banked Scrap: yours for good, kept through death (sim/loot.ts bankValuables). */
+  scrap?: number;
+  /** Crates searched since the last rare find (sim/loot.ts RARE_PITY). */
+  pity?: number;
+  /** Medicine being used: item id and when it takes effect (sim/bag.ts). */
+  using?: { id: string; until: number } | null;
 }
 
 export interface Zombie {
@@ -155,6 +168,8 @@ export interface World {
   undead: UndeadState;
   /** Parties of up to four (sim/party.ts): no friendly fire inside one. */
   parties: Parties;
+  /** Loot on the ground, crates searched, item ids (sim/loot.ts). */
+  loot: LootState;
 }
 
 const CX = MAP_PX / 2;
@@ -181,6 +196,7 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     spawnCheckAt: 0,
     undead: createUndead(),
     parties: createParties(),
+    loot: createLoot(),
   };
   for (let i = 0; i < bots; i++) addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true);
   for (let i = 0; i < ZOMBIE_TARGET; i++) spawnZombie(w, true);
@@ -211,11 +227,13 @@ export function addSoldier(w: World, id: string, name: string, bot: boolean): So
     active: 0, nextShotAt: 0, reloadUntil: 0, combatUntil: 0, shieldUntil: 0, inSafe: true, stance: 'stand',
     kills: 0, zombieKills: 0, killedBy: null, input: idleInput(), firePressed: false,
     goalX: CX, goalY: CY, thinkAt: 0, planks: PLANKS_CARRIED, usePressed: false, boarding: 0,
+    inv: null as unknown as Inventory,
   };
   placeInHaven(w, s);
   w.soldiers.set(id, s);
   record(w.ledger, { t: w.time, kind: 'spawn', actor: id, x: s.x, y: s.y });
   rearm(w, s);
+  freshBag(w, s);
   return s;
 }
 
@@ -245,8 +263,10 @@ export function step(w: World, dt: number): void {
     if (s.risen) { risenStep(w, s, dt, undeadHooks); continue; }
     if (s.bot) think(w, s);
     moveSoldier(w, s, dt);
+    soldierLoot(w, s);
     soldierOpenings(w, s, dt);
     useGun(w, s);
+    bagTick(w, s);
     if (s.infection && !docIvyCures(w, s) && w.time >= s.infection.until) turn(w, s);
   }
   for (const z of w.zombies) moveZombie(w, z, dt);
@@ -255,6 +275,29 @@ export function step(w: World, dt: number): void {
     if (w.zombies.length < ZOMBIE_TARGET) spawnZombie(w, false);
   }
   undeadTick(w);
+  lootTick(w);
+}
+
+/**
+ * The use key on loot: a crate or a pile within reach and nearer than any door takes the press
+ * (search the crate, or take what fits from the pile); otherwise it goes to the door as before.
+ */
+function soldierLoot(w: World, s: Soldier): void {
+  const press = !!s.input.use && !s.usePressed;
+  if (!press) return;
+  const pile = nearestPile(w, s.x, s.y);
+  const crate = pile ? null : nearestCrate(w, s.x, s.y);
+  if (!pile && crate === null) return;
+  const door = nearestOpening(w, s.x, s.y, d => d.kind === 'door' && !d.broken && d.planks === 0);
+  if (door) {
+    const n = w.map.size;
+    const dd = Math.hypot((door.i % n + 0.5) * TILE - s.x, (Math.floor(door.i / n) + 0.5) * TILE - s.y);
+    const ld = pile ? Math.hypot(pile.x - s.x, pile.y - s.y) : Math.hypot((crate! % n + 0.5) * TILE - s.x, (Math.floor(crate! / n) + 0.5) * TILE - s.y);
+    if (dd < ld) return;
+  }
+  s.usePressed = true; // the door code sees no new press this step
+  if (pile) takeFromPile(w, s, pile); else searchCrate(w, s, crate!);
+  s.invRev = (s.invRev ?? 0) + 1;
 }
 
 const undeadHooks = {
@@ -286,7 +329,9 @@ function respawn(w: World, s: Soldier): void {
   s.planks = PLANKS_CARRIED;
   s.boarding = 0;
   s.infection = null;
+  s.using = null;
   placeInHaven(w, s);
+  freshBag(w, s);
   record(w.ledger, { t: w.time, kind: 'spawn', actor: s.id, x: s.x, y: s.y });
 }
 
@@ -341,6 +386,7 @@ export function moveSoldier(w: World, s: Soldier, dt: number): void {
   if (s.inSafe) {
     s.combatUntil = 0;
     s.hp = Math.min(SOLDIER_HP, s.hp + HAVEN_REGEN_PER_S * dt);
+    s.armour = Math.min(s.maxArmour, s.armour + HAVEN_REGEN_PER_S * dt);
   }
 }
 
@@ -355,36 +401,49 @@ function useGun(w: World, s: Soldier): void {
     s.active = inp.swap;
     s.reloadUntil = 0;
     record(w.ledger, { t: w.time, kind: 'swap', actor: s.id, weapon: s.guns[s.active].id, x: s.x, y: s.y });
-    s.nextShotAt = Math.max(s.nextShotAt, w.time + SWAP_S);
+    s.nextShotAt = Math.max(s.nextShotAt, w.time + SWAP_S * handStats(w, s).swapMul);
   }
   const gun = s.guns[s.active];
   const def = WEAPONS[gun.id];
+  // The gun as it is: attachments change spread, reach, magazine, reload and noise (sim/items.ts).
+  const st = handStats(w, s);
   if (s.reloadUntil && w.time >= s.reloadUntil) {
-    gun.ammo = def.magazine;
+    loadFromBag(w, s, st.magazine);
     s.reloadUntil = 0;
     record(w.ledger, { t: w.time, kind: 'reload', actor: s.id, weapon: gun.id, x: s.x, y: s.y });
   }
-  if (inp.reload && !s.reloadUntil && gun.ammo < def.magazine) s.reloadUntil = w.time + def.reloadS;
+  // Reloading needs rounds of the gun's calibre in the bag (bots carry endless rounds).
+  const canReload = gun.ammo < st.magazine && reserveAmmo(s) > 0;
+  if (inp.reload && !s.reloadUntil && canReload) s.reloadUntil = w.time + st.reloadS;
 
   const pressedNow = inp.fire && !s.firePressed;
   s.firePressed = inp.fire;
   if (!inp.fire || s.inSafe || s.reloadUntil || w.time < s.nextShotAt) return;
   if (!def.auto && !pressedNow) return;
-  if (gun.ammo <= 0) { s.reloadUntil = w.time + def.reloadS; return; }
+  if (gun.ammo <= 0) { if (canReload) s.reloadUntil = w.time + st.reloadS; return; }
 
   gun.ammo--;
   s.nextShotAt = w.time + def.interval;
   s.shieldUntil = 0;
   s.combatUntil = w.time + COMBAT_TAG_S;
-  if (gun.ammo === 0) s.reloadUntil = w.time + def.reloadS;
+  if (gun.ammo === 0 && reserveAmmo(s) > 0) s.reloadUntil = w.time + st.reloadS;
+  gunShot(w.armory, gun.serial);
+  const dmg = gunDamage(w.armory, gun.serial, gun.id);
+  // Gunfire draws the dead: the louder the gun, the wider the circle (a can cuts it).
+  makeNoise(w, s.x, s.y, GUN_NOISE[gun.id] * st.noiseMul);
+  // A shotgun fires several pellets, each its own ray.
+  for (let p = 0; p < (def.pellets ?? 1); p++) fireRay(w, s, gun, st.spread, st.range, st.silenced, dmg);
+}
 
-  const a = s.aim + (w.rand() * 2 - 1) * def.spread + (s.bot ? (w.rand() * 2 - 1) * BOT_AIM_ERROR : 0);
+/** One bullet or pellet along the aim line: walls, low cover, then the nearest body it meets. */
+function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: number, silenced: boolean, dmg: number): void {
+  const a = s.aim + (w.rand() * 2 - 1) * spread + (s.bot ? (w.rand() * 2 - 1) * BOT_AIM_ERROR : 0);
   const dx = Math.cos(a), dy = Math.sin(a);
   const ox = s.x + dx * (SOLDIER_RADIUS + 4), oy = s.y + dy * (SOLDIER_RADIUS + 4);
   // Walls stop every shot; a crate stops it only where the shot passes below its top (fired low, or aimed
   // down at someone low behind it). Standing, you shoot over crates.
   const eye = STANCES[s.stance].eye;
-  let dist = rayToWall(w.map, ox, oy, dx, dy, def.range, eye);
+  let dist = rayToWall(w.map, ox, oy, dx, dy, range, eye);
 
   // Bodies on the line, nearest first: a zombie or another soldier who can be hurt.
   let hitZ: Zombie | null = null;
@@ -412,11 +471,6 @@ function useGun(w: World, s: Soldier): void {
   shatterAlong(w, ox, oy, dx, dy, dist, s.id);
   w.events.push({ type: 'shot', by: s.id, weapon: gun.id, x1: ox, y1: oy, x2, y2 });
   record(w.ledger, { t: w.time, kind: 'shot', actor: s.id, weapon: gun.id, serial: gun.serial, x: s.x, y: s.y, dist });
-  gunShot(w.armory, gun.serial);
-  const dmg = gunDamage(w.armory, gun.serial, gun.id);
-
-  // Gunfire draws the dead: the louder the gun, the wider the circle.
-  makeNoise(w, s.x, s.y, GUN_NOISE[gun.id]);
 
   if (hitZ) {
     hitZ.hp -= dmg;
@@ -426,20 +480,21 @@ function useGun(w: World, s: Soldier): void {
     const zid = `z:${hitZ.id}`;
     const zombieType = kindOf(hitZ);
     record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: zid, weapon: gun.id, serial: gun.serial, x: x2, y: y2, dmg, hpAfter: Math.max(0, hitZ.hp), dist, zombieType });
-    if (hitZ.hp <= 0) {
+    if (hitZ.hp <= 0 && w.zombies.includes(hitZ)) {
       w.zombies.splice(w.zombies.indexOf(hitZ), 1);
       s.zombieKills++;
       partyKill(w, s.id, true);
       w.events.push({ type: 'zombieKill', killer: s.id, x: hitZ.x, y: hitZ.y });
       const kp = gunZombieKill(w.armory, w.ledger, w.time, gun.serial, zombieType, dist, hitZ);
       record(w.ledger, { t: w.time, kind: 'zombieKill', actor: s.id, target: zid, weapon: gun.id, serial: gun.serial, kp, x: hitZ.x, y: hitZ.y, dist, zombieType });
+      zombieDrop(w, zombieType, hitZ.x, hitZ.y);
       const dead = hitZ;
       if (zombieType === 'bloater') bloaterBlast(w, dead, (v, d) => damageSoldier(w, v, d, null, null, 0, dead), v => canBeHurt(w, v));
     }
   } else if (hitS) {
     if (canBeHurt(w, hitS)) {
       hitS.combatUntil = w.time + COMBAT_TAG_S;
-      w.events.push({ type: 'hit', x: x2, y: y2, zombie: false, victim: hitS.id, fromX: s.x, fromY: s.y, silenced: !!def.silenced });
+      w.events.push({ type: 'hit', x: x2, y: y2, zombie: false, victim: hitS.id, fromX: s.x, fromY: s.y, silenced });
       record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: hitS.id, weapon: gun.id, serial: gun.serial, x: x2, y: y2, dmg, hpAfter: Math.max(0, hitS.hp - dmg), dist });
       gunHit(w.armory, gun.serial, dmg);
       damageSoldier(w, hitS, dmg, s, gun.id, dist);
@@ -458,6 +513,10 @@ function canBeHurt(w: World, s: Soldier): boolean {
  */
 function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, weapon: WeaponId | null, dist = 0, zombie?: Zombie, turned?: Infection): void {
   if (by && sameParty(w, by.id, s.id)) return; // no friendly fire inside a party (sim/party.ts)
+  // Worn armour (helmet, plate carrier: sim/items.ts) soaks hits before health; it refills in safe zones.
+  const soak = turned ? 0 : Math.min(s.armour, dmg);
+  s.armour -= soak;
+  dmg -= soak;
   s.hp -= dmg;
   if (s.hp > 0) return;
   s.hp = 0;
@@ -494,9 +553,12 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
     const slot = WEAPONS[lost.id].slot;
     const kept = settleKillLoot(w.armory, w.ledger, w.time, by.guns[slot].serial, lost.serial, by);
     if (kept === lost.serial) by.guns[slot] = { id: lost.id, ammo: lost.ammo, serial: lost.serial };
+    handsToBag(w, by); // the gun the killer let go lands at their feet
   } else {
     dropGun(w.armory, w.ledger, w.time, lost.serial, s);
   }
+  // Bank it or lose it: the bag and worn gear fall in a drop bag here, with a gun that left their hands.
+  deathDrop(w, s);
   const killer = by ? by.id : turned ? turned.by : `z:${zombie?.id ?? 0}`;
   record(w.ledger, { t: w.time, kind: 'death', actor: s.id, target: killer, weapon: weapon ?? undefined, x: s.x, y: s.y, ...(undead ? { zombieType: undead } : {}) });
   w.events.push({ type: 'death', victim: s.id, by: by && !by.risen ? by.id : 'zombie' });

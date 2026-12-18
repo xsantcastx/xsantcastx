@@ -114,7 +114,12 @@ export function clockAt(t: number): Clock {
 // ── Noise ──────────────────────────────────────────────────────────────────
 
 /** How far each gun's shot carries to the dead. The rifle is the loud one. */
-export const GUN_NOISE: Readonly<Record<WeaponId, number>> = { ridgeback: WALKER.hearing, warden: 400 };
+export const GUN_NOISE: Readonly<Record<WeaponId, number>> = {
+  ridgeback: WALKER.hearing, warden: 400, hornet: 450, mule12: WALKER.hearing * 1.1, longreach: WALKER.hearing * 1.5, gravedigger: WALKER.hearing * 1.3,
+  vigil: WALKER.hearing * 1.3, stag: WALKER.hearing * 1.5,
+};
+/** A fitted suppressor cuts how far a shot carries to the dead to this share. */
+export const SUPPRESSED_NOISE = 0.35;
 /** Zombies walk to a noise for this long unless they see someone first. */
 export const NOISE_MEMORY_S = 6;
 
