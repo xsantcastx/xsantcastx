@@ -83,6 +83,8 @@ def main(argv):
         if 'staff' in m.name:      # planted staves ride 'root': stand them in the posed hand
             m.location = (grip.x + 0.01, grip.y - 0.015, 0)
     meshes, skin = split_skin(meshes)
+    if not items:                 # a bare base body: its undershirt and shorts are soft cloth, not iron, so
+        skin, meshes = skin + meshes, []   # light them like the skin (the iron-tuned rims blow them out)
     W, H = (int(x) for x in a.size.split('x'))
     stage.campfire(focus=tuple(float(x) for x in a.focus.split(',')), cam=tuple(float(x) for x in a.cam.split(',')),
                    lens=a.lens, fire=tuple(float(x) for x in a.fire.split(',')), subjects=meshes, skin=skin, res=(W, H), samples=a.samples if not a.quick else 16, fog=a.fog)
