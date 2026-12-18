@@ -468,7 +468,7 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
     rim.rotation_euler = (Vector(focus) - rim.location).to_track_quat('-Z', 'Y').to_euler()
     rim2 = light('rim2', 'AREA', 900 * RIM, (0.6, 0.72, 1.0), at(-side * 1.0, 2.6, 1.7), size=0.8)
     rim2.rotation_euler = (Vector(focus) - rim2.location).to_track_quat('-Z', 'Y').to_euler()
-    if subjects:                 # rims light only the figures (light linking), never the ground or fog
+    if subjects or skin:         # rims light only the figures (light linking), never the ground or fog
         coll = bpy.data.collections.new('subjects')
         for o in subjects:
             coll.objects.link(o)
@@ -491,6 +491,9 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
             fs = fill.copy(); fs.data = fill.data.copy(); fs.name = 'fill_skin'
             fs.data.energy *= SKIN_FILL; link(fs)
             fs.light_linking.receiver_collection = skc
+        if not subjects:         # everything is skin-lit (a bare base body): an empty receiver collection
+            for r_ in (rim, rim2, fire_legs):   # would light the whole scene, so the full rims go dark
+                r_.data.energy = 0.0
     # ground fog
     if fog:
         bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 1.5), scale=(30, 30, 3))
