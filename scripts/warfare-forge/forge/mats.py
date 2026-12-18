@@ -137,8 +137,9 @@ RICH = ('bone', 'leather', 'fabric', 'cloth_torn', 'skin', 'wood', 'hair')
 SPEC = {'hair': 0.45, 'fabric': 0.1, 'cloth_torn': 0.1, 'leather': 0.3, 'skin': 0.32, 'bone': 0.35, 'wood': 0.2,
         # the soldier kit had none of this: camo, polymer and paint sat under the default 4% veil, which
         # is why a #323a2a field jacket rendered pale grey-green next to the necro's black wool
-        'camo': 0.1, 'polymer': 0.1, 'rubber': 0.1, 'metal_painted': 0.3}
-GRIT = ('camo', 'polymer', 'rubber', 'metal_painted')   # non-rich kinds that get the rich kinds' crease grime
+        'camo': 0.1, 'polymer': 0.1, 'rubber': 0.1, 'metal_painted': 0.3, 'gun_polymer': 0.15}
+GUN = ('gun_blued', 'gun_park', 'gun_polymer')   # gun finishes (forge/guns.py): own wear + oil, then the GRIT crease grime
+GRIT = ('camo', 'polymer', 'rubber', 'metal_painted') + GUN   # non-rich kinds that get the rich kinds' crease grime
 
 
 _MH_LUM = 0.35   # mean luminance of the MakeHuman skin texture (set when it is loaded)
@@ -163,7 +164,7 @@ def _mh_skin_tex():
     return p
 
 
-def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
+def _rich(g, k, obj, tc, base, wear, dirt, rough, scale, axis=None):
     """Grounded surfaces for bone, leather, fabric, torn cloth, skin and wood: colour built as
     relative tints of the base (so near-black cloth still varies), multi-scale grime (fine recesses,
     broad creases, blotches, a dusty hem), worn edges, and a roughness that follows all of it.
@@ -351,14 +352,14 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
     else:  # wood
         # weathered wood: long grain, dark splits along it, grey where weather took the stain,
         # polished pale where hands and boots rub
-        st = _vmul(g, obj, (1.0, 1.0, 0.07))
+        st = _vmul(g, obj, tuple(axis) if axis else (1.0, 1.0, 0.07))
         w = g.n('ShaderNodeTexWave', Scale=9 * scale, Distortion=7, Detail=4, _wave_type='RINGS')
         g.set(w, 'Vector', st)
         grain = w.outputs['Fac']
         col = _mix(g, _tint(base, 1.5), _tint(base, 0.5), grain)
         col = _mix(g, col, _tint(base, (1.7, 1.75, 1.85)), _mul(g, blot, 0.45))
         split = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=14 * scale)
-        g.set(split, 'Vector', _vmul(g, obj, (1.0, 1.0, 0.05)))
+        g.set(split, 'Vector', _vmul(g, obj, tuple(v * 0.7 if v < 0.5 else v for v in axis) if axis else (1.0, 1.0, 0.05)))
         split_f = _f(g, _ramp(g, split.outputs['Distance'], 0.0, 0.025, (1, 1, 1, 1), (0, 0, 0, 1)))
         col = _mix(g, col, rgb('#0a0604'), _mul(g, split_f, 0.9))
         wear_m = _mul(g, _mul(g, edge, chip), min(1.0, wear * 1.6))
@@ -376,7 +377,9 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
 
 
 def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, metal=0.0,
-         color2=None, color3=None, scale=1.0, seed=0, emit=0.0):
+         color2=None, color3=None, scale=1.0, seed=0, emit=0.0, grain=None):
+    """grain: wood only, the (x, y, z) squash of the grain coordinates; the default runs the grain up Z
+    (planks, posts), guns pass (1, 0.07, 1) to run it down the barrel axis and get handling dents too."""
     """Build a material. The node graph ends in one Principled BSDF the baker reads."""
     m = bpy.data.materials.new(name)
     m['forge_kind'], m['forge_color'], m['forge_dirt'] = kind, color, dirt
@@ -395,7 +398,18 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
     bump_s, extra = None, {}
 
     if rich:
-        col, rough, bump_h, bump_s, extra = _rich(g, k, obj, tc, base, wear, dirt, rough, scale)
+        col, rough, bump_h, bump_s, extra = _rich(g, k, obj, tc, base, wear, dirt, rough, scale, grain)
+        if k == 'wood' and grain:
+            # a gun stock is handled, dropped and dragged: small round dents and long scratches across the grain
+            dn = g.n('ShaderNodeTexVoronoi', _feature='F1', Scale=55 * scale, Randomness=1.0)
+            g.set(dn, 'Vector', obj)
+            dent = _mul(g, _f(g, _ramp(g, dn.outputs['Distance'], 0.0, 0.12, (1, 1, 1, 1), (0, 0, 0, 1))),
+                        _ramp_f(g, _noise(g, 6 * scale, 2, 0.5, obj).outputs['Fac'], 0.5, 0.62))
+            scr_n = _noise(g, 1.0, 2, 0.5, _vmul(g, obj, (40 * scale, 4 * scale, 220 * scale)))
+            scr = _mul(g, _ramp_f(g, scr_n.outputs['Fac'], 0.62, 0.66), _ramp_f(g, _noise(g, 4 * scale, 2, 0.5, obj).outputs['Fac'], 0.45, 0.6))
+            col = _mix(g, col, _tint(base, 0.35), _mul(g, dent, 0.7))
+            col = _mix(g, col, _tint(base, 1.9), _mul(g, scr, 0.55))
+            bump_h = _add(g, bump_h, _mul(g, dent, -0.6), _mul(g, scr, -0.25))
     elif k == 'camo':
         # weave + folds + mottling
         mott = _noise(g, 6 * scale, 8, 0.55, obj)
@@ -477,6 +491,48 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
             metal, rough = 0.85, 0.42
         if k == 'polymer':
             rough = 0.74            # moulded nylon is satin, not glossy (0.6 lit knee pads white)
+    elif k in GUN:
+        # Gun finishes, after how real guns age (and loot shooters paint them): hot bluing rubs through to bright
+        # steel on every edge and wherever hands and holsters ride, and fades to a plum-brown in patches;
+        # parkerizing is a matte grey-green phosphate that greys and rusts in the pores and polishes silver on
+        # edges; polymer scuffs to grey on edges and flats and darkens in oily, satin blotches. Edges by the
+        # Bevel-normal test (real edges, not whole rounded shells); handling wear by a broad warped noise.
+        geo = g.n('ShaderNodeNewGeometry')
+        bev = g.n('ShaderNodeBevel', Radius=0.0025, _samples=8)
+        dt = g.n('ShaderNodeVectorMath', _operation='DOT_PRODUCT')
+        g.set(dt, 0, bev.outputs['Normal']); g.set(dt, 1, geo.outputs['Normal'])
+        edge = _ramp_f(g, _math(g, 'SUBTRACT', 1.0, dt.outputs['Value']), 0.004, 0.02)
+        wv = _warp(g, obj, 0.3, 4.0 * scale)
+        chip = _ramp_f(g, _noise(g, 60 * scale, 5, 0.7, obj).outputs['Fac'], 0.5 - 0.25 * wear, 0.56 - 0.25 * wear)
+        edge_w = _math(g, 'MINIMUM', _mul(g, edge, _add(g, 0.35, _mul(g, chip, 0.9))), 1.0)
+        handle = _ramp_f(g, _noise(g, 5 * scale, 4, 0.6, wv).outputs['Fac'], 0.62 - 0.12 * wear, 0.78 - 0.12 * wear)
+        oil = _ramp_f(g, _noise(g, 7 * scale, 4, 0.6, _warp(g, obj, 0.4, 3 * scale)).outputs['Fac'], 0.55, 0.7)
+        grain_n = _noise(g, 260 * scale, 2, 0.6, obj).outputs['Fac']
+        streak = _ramp_f(g, _noise(g, 1.0, 3, 0.6, _vmul(g, obj, (90 * scale, 6 * scale, 90 * scale))).outputs['Fac'], 0.6, 0.68)
+        mott = _noise(g, 14 * scale, 6, 0.6, obj).outputs['Fac']
+        if k == 'gun_blued':
+            col = _mix(g, base, _tint(base, 0.7), _ramp(g, mott, 0.3, 0.75))
+            col = _mix(g, col, rgb('#3a302c'), _mul(g, handle, 0.55))           # faded bluing goes plum-brown
+            col = _mix(g, col, rgb('#a3a8b0'), _mul(g, _add(g, _mul(g, edge_w, 0.85), _mul(g, handle, 0.25 * wear)), 1.0))
+            rough = _add(g, 0.38, _mul(g, grain_n, 0.08), _mul(g, edge_w, -0.18), _mul(g, oil, -0.12), _mul(g, streak, 0.08))
+            metal = 0.92
+            bump_h = _add(g, _mul(g, grain_n, 0.05), _mul(g, streak, -0.04))
+        elif k == 'gun_park':
+            speck = _ramp_f(g, grain_n, 0.45, 0.75)
+            col = _mix(g, base, _tint(base, 1.35), _mul(g, speck, 0.6))         # phosphate crystals catch light
+            col = _mix(g, col, _tint(base, 0.6), _ramp(g, mott, 0.35, 0.8))
+            col = _mix(g, col, rgb('#4a2c1a'), _mul(g, _ramp_f(g, _noise(g, 22 * scale, 5, 0.7, wv).outputs['Fac'], 0.66, 0.74), 0.5 * dirt + 0.15))
+            col = _mix(g, col, rgb('#9a9fa6'), _mul(g, edge_w, 0.8))
+            rough = _add(g, 0.66, _mul(g, speck, 0.1), _mul(g, edge_w, -0.32), _mul(g, oil, -0.15))
+            metal = 0.6
+            bump_h = _mul(g, grain_n, 0.12)
+        else:   # gun_polymer
+            col = _mix(g, base, _tint(base, 0.8), _ramp(g, mott, 0.3, 0.75))
+            col = _mix(g, col, _tint(base, 1.9), _mul(g, _add(g, _mul(g, edge_w, 0.7), _mul(g, streak, 0.5), _mul(g, handle, 0.3)), 1.0))
+            col = _mix(g, col, _tint(base, 0.55), _mul(g, oil, 0.5))           # oily blotches darken
+            rough = _add(g, 0.7, _mul(g, oil, -0.28), _mul(g, edge_w, -0.12), _mul(g, grain_n, 0.06), _mul(g, streak, 0.1))
+            bump_h = _add(g, _mul(g, grain_n, 0.08), _mul(g, streak, -0.08))
+        rough = _math(g, 'MINIMUM', _math(g, 'MAXIMUM', rough, 0.18), 1.0)
     elif k == 'rubber':
         col = _mix(g, base, tuple(v * 0.7 for v in base[:3]) + (1,), _noise(g, 25, 4, 0.5, obj).outputs['Fac'])
         bump_h = _math(g, 'MULTIPLY', _noise(g, 120, 2, 0.5, obj).outputs['Fac'], 0.2)
@@ -594,7 +650,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         col = base
 
     # Edge wear: convex edges (Cycles pointiness) chip to a lighter/bare colour.
-    if wear > 0 and k not in ('eyes_glow', 'iron') and not rich:
+    if wear > 0 and k not in ('eyes_glow', 'iron') + GUN and not rich:
         geo = g.n('ShaderNodeNewGeometry')
         chip = _noise(g, 40, 4, 0.7, obj)
         # real edges only (the Bevel-normal test the iron uses): pointiness counts a whole rounded shell

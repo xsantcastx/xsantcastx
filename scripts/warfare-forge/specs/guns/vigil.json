@@ -2,7 +2,7 @@
   "id": "vigil", "name": "Vigil", "class": "dmr",
   "notes": "Designated marksman rifle: a heavier, longer flat-top on the rifle pattern, long free-float rail, heavy fluted barrel with a compensator, fixed stock with a cheek riser, straight 20-round box mag. Semi-auto: between the Ridgeback and the Longreach.",
   "inv": {"w": 5, "h": 2, "slot": "gun"},
-  "finish": {"furniture": "polymer", "furniture_color": "ranger_green", "metal_color": "gunmetal", "wear": 0.38, "dirt": 0.22},
+  "finish": {"furniture": "polymer", "furniture_color": "ranger_green", "metal_color": "gunmetal", "wear": 0.38, "dirt": 0.32},
   "bore_z": 0.084,
   "receiver": {"style": "ar", "front": -0.17, "back": 0.072, "width": 0.034, "upper_h": 0.048, "lower_h": 0.038, "well_drop": 0.018, "rail": true},
   "handguard": {"style": "rail", "length": 0.36, "width": 0.052, "height": 0.052, "chamfer": 0.014, "slots": 6, "under_rail": true},
