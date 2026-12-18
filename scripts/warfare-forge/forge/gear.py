@@ -1110,6 +1110,29 @@ def g_shackles(ctx, p):
     return out
 
 
+def g_boils(ctx, p):
+    """Swollen blisters and pustules over the torso (Bloated): domes half sunk into the skin, a few
+    split open. {"count", "mat", "open_mat", "size", "seed", "z": [lo, hi] relative to chest}."""
+    import random
+    J = ctx.J
+    rnd = random.Random(p.get('seed', 1))
+    m, mo = ctx.mat(p.get('mat', 'pus')), ctx.mat(p.get('open_mat', 'gore'))
+    lo, hi = p.get('z', [-0.35, 0.12])
+    out, tries = [], 0
+    while len(out) < p.get('count', 12) and tries < 200:
+        tries += 1
+        z = J['chest'].z + rnd.uniform(lo, hi) * ctx.k
+        a = rnd.uniform(-120, 120)
+        r = p.get('size', 0.03) * ctx.k * rnd.uniform(0.5, 1.2)
+        q, n = _torso_pt(ctx, z, a)
+        if abs(q.x) > ctx.girth(z)[2] * 1.05:       # the ray found an arm, not the torso
+            continue
+        burst = rnd.random() < p.get('burst', 0.3)
+        out.append((sphere(q - n * r * (0.55 if burst else 0.35), r, mo if burst else m, segs=8, rings=6, name='boil'),
+                    _bone_of_z(ctx, z)))
+    return out
+
+
 def g_stitches(ctx, p):
     """A crude surgical scar: a raised dark seam with staples across it, following a path over the
     torso. {"path": [[ang, z_offset_from_chest], ...]}."""

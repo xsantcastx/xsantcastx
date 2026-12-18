@@ -20,7 +20,7 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument('spec'); ap.add_argument('out')
     ap.add_argument('--clip', default=None); ap.add_argument('--frame', type=int, default=1)
-    ap.add_argument('--gun', default='ridgeback'); ap.add_argument('--front', action='store_true')
+    ap.add_argument('--gun', default='ridgeback'); ap.add_argument('--front', action='store_true'); ap.add_argument('--side', action='store_true'); ap.add_argument('--center', default=None); ap.add_argument('--ortho', type=float, default=None)
     ap.add_argument('--base', default=None, help='wear it on this body (specs/players/<id>, e.g. base_female)')
     ap.add_argument('--samples', type=int, default=20); ap.add_argument('--size', default='560x760')
     a = ap.parse_args(argv)
@@ -50,6 +50,10 @@ def main(argv):
         util.reset()
         guns.build_gun(spec)
         center, ortho, W, H = (0, -0.3, 0), 1.3, 900, 560
+    if a.ortho:
+        ortho = a.ortho
+    if a.center:
+        center = tuple(float(v) for v in a.center.split(','))
     clip = a.clip or ('relaxed' if soldier else None)
     if rig is not None and clip == 'relaxed':
         anim.apply_pose(rig, anim.RELAXED)
@@ -66,7 +70,7 @@ def main(argv):
             g.matrix_parent_inverse = Matrix.Identity(4)
             g.location = (0, -0.2, 0)          # bone children sit at the tail; the grip is the head
             g.rotation_euler = (0, 0, math.pi)  # gun barrel -Y -> along the bone
-    render.stage(center=center, ortho=ortho, res=(W, H), samples=a.samples, iso=not a.front)
+    render.stage(center=center, ortho=ortho, res=(W, H), samples=a.samples, iso='side' if a.side else not a.front)
     render.render(os.path.abspath(a.out))
 
 
