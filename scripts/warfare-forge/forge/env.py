@@ -1021,6 +1021,11 @@ def make_parts(spec):
     if piece not in pieces:
         raise SystemExit(f"unknown env piece '{piece}' (have: {', '.join(sorted(pieces))})")
     parts = pieces[piece](ctx, dict(spec.get('params', {})))
+    for k, os_ in parts.items():          # swap faces carry their placeholder image (see build)
+        if k.startswith('swap_'):
+            for o in os_:
+                o.data.materials.clear()
+                o.data.materials.append(bpy.data.materials.get(k) or _swap_material(k, spec.get('swap_image')))
     drop = set(spec.get('remove', []))
     if spec.get('keep'):
         drop |= set(parts) - set(spec['keep'])
@@ -1037,16 +1042,45 @@ def build(spec, out_path=None, do_bake=True):
     from . import library
     library.record_parts(spec['id'], list(parts))
     bpy.context.view_layer.update()
-    objs = [o for os_ in parts.values() for o in os_]
+    # swap faces: parts named 'swap_<name>' stay their own mesh and material with their own 0..1 UVs,
+    # outside the bake, so the game can put any texture on them (a wanted poster's portrait). They
+    # export as mesh + material 'swap_<name>' carrying the spec's placeholder image ("swap_image").
+    swaps = {k: v for k, v in parts.items() if k.startswith('swap_')}
+    objs = [o for k, os_ in parts.items() if k not in swaps for o in os_]
     obj = join(objs, spec['id'])
     sc = spec.get('scale')
+    S = __import__('mathutils').Matrix.Diagonal((*(sc or (1, 1, 1)), 1.0))
     if sc:
-        obj.data.transform(__import__('mathutils').Matrix.Diagonal((*sc, 1.0)))
+        obj.data.transform(S)
     budget = spec.get('tris')
     if budget:
         obj = decimate_to(obj, budget)
     if do_bake:
         bake.bake(obj, size=spec.get('texture', 512), name=spec['id'])
+    extra = []
+    for k, os_ in sorted(swaps.items()):
+        for n, o in enumerate(os_):
+            o.data.transform(o.matrix_world); o.matrix_world = __import__('mathutils').Matrix.Identity(4)
+            o.data.transform(S)
+            o.name = o.data.name = k if len(os_) == 1 else f'{k}_{n}'
+            extra.append(o)
     if out_path:
-        export.glb(out_path, [obj], animations=False)
+        export.glb(out_path, [obj] + extra, animations=False)
     return obj
+
+
+def _swap_material(name, image=None):
+    """A plain textured material for a swap face (base colour = the image, matte paper)."""
+    import os
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    bs = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
+    bs.inputs['Roughness'].default_value = 0.85
+    bs.inputs['Specular IOR Level'].default_value = 0.2
+    if image:
+        p = image if os.path.isabs(image) else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), image)
+        tex = nt.nodes.new('ShaderNodeTexImage')
+        tex.image = bpy.data.images.load(p, check_existing=True)
+        nt.links.new(tex.outputs['Color'], bs.inputs['Base Color'])
+    return m

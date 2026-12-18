@@ -158,7 +158,9 @@
   "lods": [],
   "slot": "bag",
   "stack": 1,
-  "w": 2
+  "w": 2,
+  "worn": "assets/warfare/models/items/bounty_sack_worn.glb",
+  "worn_female": "assets/warfare/models/items/bounty_sack_worn@base_female.glb"
  },
  "cap_patrol": {
   "glb": "assets/warfare/models/items/cap_patrol.glb",
@@ -203,6 +205,16 @@
   "mount": "muzzle",
   "slot": "attachment",
   "stack": 1,
+  "w": 1
+ },
+ "dog_tags": {
+  "glb": "assets/warfare/models/loot/dog_tags.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/dog_tags.webp",
+  "lods": [],
+  "slot": "bag",
+  "stack": 20,
   "w": 1
  },
  "drum_rifle": {

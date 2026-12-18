@@ -1,0 +1,83 @@
+{
+  "kind": "env",
+  "id": "bounty_board",
+  "piece": "bounty_board",
+  "category": "props/bounty",
+  "about": "Haven's bounty board: plank board under a shingle roof, lantern, six poster slots (meshes swap_poster_0..5, UV 0..1) the game fills with live bounties.",
+  "tags": [
+    "bounty",
+    "board",
+    "haven",
+    "town"
+  ],
+  "light": {
+    "color": "lamp",
+    "at": [
+      1.0,
+      -0.32,
+      2.25
+    ],
+    "range": 5
+  },
+  "materials": {
+    "wood": {
+      "kind": "wood",
+      "color": "#4a3626",
+      "wear": 0.5,
+      "dirt": 0.7
+    },
+    "dark": {
+      "kind": "wood",
+      "color": "#2a1e16",
+      "wear": 0.5,
+      "dirt": 0.7
+    },
+    "metal": {
+      "kind": "metal_painted",
+      "color": "#6e7072",
+      "wear": 0.3,
+      "dirt": 0.4,
+      "metal": 1.0,
+      "rough": 0.38
+    },
+    "paper": {
+      "kind": "fabric",
+      "color": "#b8a680",
+      "wear": 0.4,
+      "dirt": 0.7
+    },
+    "glow": {
+      "kind": "glow",
+      "color": "#ffb55a",
+      "emit": 6.0
+    }
+  },
+  "weather": {
+    "wood": {
+      "grime": 0.6,
+      "scale": 1.2
+    },
+    "dark": {
+      "grime": 0.6,
+      "scale": 1.2
+    },
+    "paper": {
+      "grime": 0.6,
+      "seep": 0.2,
+      "scale": 3
+    },
+    "metal": {
+      "rust": 0.6,
+      "scale": 2
+    }
+  },
+  "swap_image": "textures/wanted_placeholder.jpg",
+  "tris": 1500,
+  "texture": 512,
+  "seed": 6,
+  "solid": "prop",
+  "footprint": [
+    2,
+    1
+  ]
+}
