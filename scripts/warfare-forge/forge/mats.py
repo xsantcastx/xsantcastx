@@ -7,6 +7,7 @@ zombie_skin, metal_painted, gunmetal, polymer, wood, cloth_torn, eyes_glow, fles
 """
 import math
 import bpy
+from . import texlib
 
 PALETTE = {
     # Ashfall war colours: desaturated, sooty. Hex sRGB.
@@ -558,6 +559,19 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         bn = _noise(g, 7, 6, 0.75, obj)
         spots = _ramp(g, bn.outputs['Fac'], 0.66 - 0.12 * blood, 0.69 - 0.12 * blood)
         col = _mix(g, col, rgb('blood'), spots)
+    # Real surface under the procedural look (forge/texlib.py, texlib.json): a CC0 scan's luminance and
+    # roughness, as ratios around 1, modulate ours and its height adds to the bump. Tint, wear, dirt
+    # and blood stay ours; the scan adds real grain, pores and pitting. None when off or offline.
+    tl = texlib.layer(g, k, obj, scale)
+    if tl:
+        w = tl['w']
+        if 'albedo' in tl and w['albedo']:
+            col = _mix(g, col, _add(g, 1.0 - w['albedo'], _mul(g, tl['albedo'], w['albedo'])), 1.0, 'MULTIPLY')
+        if 'rough' in tl and w['rough']:
+            rough = _math(g, 'MINIMUM', _mul(g, rough, _add(g, 1.0 - w['rough'], _mul(g, tl['rough'], w['rough']))), 1.0)
+        if 'height' in tl and w['height']:
+            hv = _mul(g, g.n('ShaderNodeSeparateColor', Color=tl['height']).outputs[0], w['height'])
+            bump_h = hv if bump_h is None else _add(g, bump_h, hv)
     bsdf = g.n('ShaderNodeBsdfPrincipled', Roughness=rough, Metallic=metal)
     g.set(bsdf, 'Base Color', col)
     for key, v in extra.items():
