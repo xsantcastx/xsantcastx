@@ -50,10 +50,13 @@ export const TABLES: Readonly<Record<string, LootTable>> = {
   attachEpic: { picks: 1, rolls: [it('scope_8x', 2), it('drum_rifle', 2), it('heartbeat_sensor', 1)] },
   gearCommon: {
     picks: 1, rolls: [it('cap_patrol', 1), it('beanie', 1), it('goggles', 1), it('mask_shemagh', 1), it('jacket_field', 1), it('gloves_tactical', 1),
-      it('trousers_cargo', 1), it('knee_pads', 1), it('boots_combat', 1)],
+      it('trousers_cargo', 1), it('knee_pads', 1), it('boots_combat', 1), it('helmet_bump', 1)],
   },
-  gearGood: { picks: 1, rolls: [it('helmet_combat', 3), it('belt_rig', 3), it('backpack_assault', 2), it('plate_carrier', 2)] },
-  gearEpic: { picks: 1, rolls: [it('nvg', 10), it('thermal', 1)] },
+  gearGood: {
+    picks: 1, rolls: [it('helmet_combat', 3), it('belt_rig', 3), it('backpack_assault', 2), it('vest_soft', 3), it('smock_padded', 3),
+      it('trousers_armoured', 3), it('plate_carrier', 2), it('shirt_ballistic', 1.5), it('legs_heavy', 1.5)],
+  },
+  gearEpic: { picks: 1, rolls: [it('nvg', 10), it('helmet_heavy', 6), it('plate_heavy', 5), it('thermal', 1)] },
   guns: { picks: 1, rolls: [it('hornet', 30), it('mule12', 25), it('stag', 20), it('vigil', 10), it('gravedigger', 7), it('longreach', 8)] },
   /** Rare-or-better: what the pity counter guarantees. */
   rare: { picks: 1, rolls: [tc('attachRare', 50), tc('gearGood', 30), tc('guns', 12), tc('attachEpic', 6), tc('gearEpic', 2)] },

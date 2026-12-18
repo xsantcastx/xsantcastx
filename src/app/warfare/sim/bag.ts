@@ -15,7 +15,7 @@ import { gunRecord } from './guns';
 import {
   addToBag, blockFree, createInventory, equip, equipped, inBag, type Inventory, type ItemInst, moveInBag, newItem, release, slotOf,
 } from './inventory';
-import { ammoFor, type EquipSlot, EQUIP_SLOTS, fits, GEAR_SLOTS, gunStats, type GunStats, HEARTBEAT_RANGE, itemDef, type Mount, MOUNTS } from './items';
+import { ammoFor, ARMOUR_CAP, type EquipSlot, EQUIP_SLOTS, fits, GEAR_SLOTS, gunStats, type GunStats, HEARTBEAT_RANGE, itemDef, type Mount, MOUNTS } from './items';
 import { sameParty } from './party';
 import { record } from './ledger';
 import { dropItem, LOOT_REACH, sizer, spill, takeFromPile } from './loot';
@@ -88,8 +88,8 @@ export function refreshGear(s: Soldier): void {
     const inst = equipped(s.inv, slot);
     armour += (inst && itemDef(inst.id)?.gear?.armour) || 0;
   }
-  s.maxArmour = armour;
-  s.armour = Math.min(s.armour, armour);
+  s.maxArmour = Math.min(ARMOUR_CAP, armour);
+  s.armour = Math.min(s.armour, s.maxArmour);
 }
 
 /** The live numbers of a gun in hand (its attachments on). */

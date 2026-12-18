@@ -1,6 +1,6 @@
-import { applyBagOp, reserveAmmo } from './bag';
+import { applyBagOp, refreshGear, reserveAmmo } from './bag';
 import { addToBag, bagRows, count, createInventory, defSize, equip, findSpot, moveInBag, newItem, spend } from './inventory';
-import { CLASS_SIZE, GEAR_SIZE, GUN_CLASS, gunSize, gunStats, ITEMS, itemDef } from './items';
+import { ARMOUR_CAP, CLASS_SIZE, type EquipSlot, GEAR_SIZE, GUN_CLASS, gunSize, gunStats, ITEMS, itemDef } from './items';
 import { bankValuables, deathDrop, materialise, nearestCrate, RARE_PITY, rollTable, searchCrate, sizer, TABLES, tableOdds, takeFromPile } from './loot';
 import { Tile } from './map';
 import { TILE, WEAPONS } from './rules';
@@ -194,6 +194,18 @@ describe('Warfare loot: crates, drops, death bags, Scrap', () => {
     for (let i = 0; i < 60 * 3; i++) step(w, 1 / 60);
     expect(me.hp).toBeGreaterThanOrEqual(75);
     expect(count(me.inv, 'bandage')).toBe(1);
+  });
+
+  it('adds worn armour across tiers and caps a full heavy set at the orb size', () => {
+    const w = createWorld(7);
+    const me = addSoldier(w, 'tank', 'Tank', false);
+    for (const id of ['helmet_heavy', 'plate_heavy', 'shirt_ballistic', 'legs_heavy']) {
+      addToBag(me.inv, defSize, id, 1);
+      const inst = [...me.inv.items.values()].find(i => i.id === id)!;
+      expect(applyBagOp(w, me, { op: 'equip', uid: inst.uid, slot: itemDef(id)!.slot as EquipSlot })).toBeTrue();
+    }
+    refreshGear(me);
+    expect(me.maxArmour).toBe(ARMOUR_CAP);
   });
 });
 

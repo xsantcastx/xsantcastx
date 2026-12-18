@@ -104,6 +104,9 @@ const gun = (weapon: WeaponId, rarity: Rarity, found: string): ItemDef => {
 };
 const att = (id: string, w: number, h: number, mount: Mount, fits: readonly GunClass[], fx: AttachmentFx, rarity: Rarity): ItemDef =>
   ({ id, kind: 'attachment', w, h, stack: 1, rarity, slot: undefined, attachment: { mount, fits, fx }, found: 'crates', use: 'attach' });
+/** Most armour a soldier can wear in total (the armour orb's size). Heavy sets reach it, never exceed it. */
+export const ARMOUR_CAP = 100;
+
 const gear = (id: string, slot: GearSlot, rarity: Rarity, extra: ItemDef['gear'] = {}): ItemDef => {
   const [w, h] = GEAR_SIZE[slot];
   return { id, kind: 'gear', w, h, stack: 1, rarity, slot, gear: extra, found: 'houses', use: 'wear' };
@@ -150,7 +153,10 @@ const DEFS: ItemDef[] = [
   att('ext_mag_sniper', 1, 2, 'mag', ['dmr', 'sniper'], { magPct: 0.5, reloadMul: 1.1 }, 'rare'),
 
   // ── Gear (the Forge's item specs; skins of a piece share its size, slot and stats) ──
+  // Armour tiers (light / medium / heavy): each tier covers more of the body. Worn total caps at ARMOUR_CAP.
+  gear('helmet_bump', 'head', 'common', { armour: 10 }),
   gear('helmet_combat', 'head', 'uncommon', { armour: 25 }),
+  gear('helmet_heavy', 'head', 'epic', { armour: 40 }),
   gear('cap_patrol', 'head', 'common'),
   gear('beanie', 'head', 'common'),
   gear('goggles', 'eyes', 'common'),
@@ -159,10 +165,16 @@ const DEFS: ItemDef[] = [
   gear('mask_shemagh', 'face', 'common'),
   gear('tshirt', 'torso', 'common'),
   gear('jacket_field', 'torso', 'common', { armour: 5 }),
+  gear('smock_padded', 'torso', 'uncommon', { armour: 10 }),
+  gear('shirt_ballistic', 'torso', 'rare', { armour: 15 }),
+  gear('vest_soft', 'vest', 'uncommon', { armour: 25 }),
   gear('plate_carrier', 'vest', 'rare', { armour: 50 }),
+  gear('plate_heavy', 'vest', 'epic', { armour: 75 }),
   gear('gloves_tactical', 'hands', 'common'),
   gear('belt_rig', 'belt', 'uncommon', { bagRows: 1 }),
   gear('trousers_cargo', 'legs', 'common'),
+  gear('trousers_armoured', 'legs', 'uncommon', { armour: 5 }),
+  gear('legs_heavy', 'legs', 'rare', { armour: 10 }),
   gear('knee_pads', 'knees', 'common', { armour: 5 }),
   gear('boots_combat', 'feet', 'common'),
   gear('backpack_assault', 'back', 'uncommon', { bagRows: 3 }),
