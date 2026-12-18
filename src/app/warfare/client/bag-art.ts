@@ -66,7 +66,7 @@ function materials(): Record<Mat, HTMLCanvasElement> {
       const p = src ? src[(y * n + x) * 4] : -1;
       if (p >= 0) {
         // Scanned rock, re-levelled: the slate floor dark and gritty, the frame stone lighter.
-        const v = kind === 'stone' ? 6 + p * 0.5 : 26 + p * 0.66;
+        const v = kind === 'stone' ? Math.max(0, p * 0.64 - 28) : 26 + p * 0.66;
         r = v; gg = v * 0.99; b = v * 0.97;
       } else if (kind === 'stone') {
         // The cracked slate behind the slots (D2R's inventory floor): dark, cold grey.
@@ -192,7 +192,7 @@ function tablet(W: number, H: number, cut: number): string {
   const k = 7;
   q.moveTo(cut + k * 0.6, k); q.lineTo(W - cut - k * 0.6, k); q.lineTo(W - k * 1.2, H / 2); q.lineTo(W - cut - k * 0.6, H - k); q.lineTo(cut + k * 0.6, H - k); q.lineTo(k * 1.2, H / 2); q.closePath();
   g.save(); g.clip(q);
-  const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(0,0,0,0.38)'); v.addColorStop(1, 'rgba(0,0,0,0.22)');
+  const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(0,0,0,0.52)'); v.addColorStop(1, 'rgba(0,0,0,0.36)');
   g.fillStyle = v; g.fillRect(0, 0, W, H); g.restore();
   g.strokeStyle = 'rgba(0,0,0,0.9)'; g.lineWidth = 1.5; g.stroke(q);
   g.save(); g.translate(1, 1); g.strokeStyle = 'rgba(230,226,215,0.18)'; g.stroke(q); g.restore();
@@ -211,10 +211,21 @@ export const pillarUrl = () => once('pillar', () => {
   const W = 64, H = 300, C = PILLAR_CAP, cx = W / 2;
   const [c, g] = canvas(W, H);
   const stone = g.createPattern(materials().carved, 'repeat')!;
-  const fill = (p: Path2D, w = 3) => { g.save(); g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = 6; g.fillStyle = stone; g.fill(p); g.restore(); bevel(g, p, w, 0.42, 0.9); };
+  // Near-black wrought iron: the grain darkened under a cold gradient, lit only along its edges.
+  const iron = g.createLinearGradient(0, 0, W, 0);
+  iron.addColorStop(0, 'rgba(4,4,6,0.9)'); iron.addColorStop(0.35, 'rgba(26,26,30,0.7)'); iron.addColorStop(0.6, 'rgba(14,14,17,0.78)'); iron.addColorStop(1, 'rgba(2,2,3,0.94)');
+  const fill = (p: Path2D, w = 3) => {
+    g.save(); g.shadowColor = 'rgba(0,0,0,0.95)'; g.shadowBlur = 6; g.fillStyle = stone; g.fill(p); g.restore();
+    g.save(); g.clip(p); g.fillStyle = iron; g.fillRect(0, 0, W, H); g.restore();
+    bevel(g, p, w, 0.3, 0.95);
+  };
   // Shaft (the repeating middle): full height so the cap and plinth sit over it.
   const shaft = new Path2D(); shaft.rect(10, C - 6, W - 20, H - 2 * C + 12); fill(shaft, 2.5);
-  engrave(g, () => { for (const x of [cx - 9, cx, cx + 9]) { g.moveTo(x, C); g.lineTo(x, H - C); } }, 2);
+  // Gothic tracery: twin lancet arches with a trefoil over them in each 80 px bay.
+  for (const y0 of [C, C + 80]) engrave(g, () => {
+    for (const x0 of [cx - 11, cx + 1]) { g.moveTo(x0, y0 + 74); g.lineTo(x0, y0 + 40); g.quadraticCurveTo(x0, y0 + 30, x0 + 5, y0 + 26); g.quadraticCurveTo(x0 + 10, y0 + 30, x0 + 10, y0 + 40); g.lineTo(x0 + 10, y0 + 74); }
+    for (const [dx, dy] of [[0, -5], [-4.5, 2], [4.5, 2]]) { g.moveTo(cx + dx + 4, y0 + 15 + dy); g.arc(cx + dx, y0 + 15 + dy, 4, 0, Math.PI * 2); }
+  }, 1.4);
   for (const y of [C, C + 80, H - C]) {
     const band = new Path2D(); band.rect(6, y - 7, W - 12, 14); fill(band, 2);
     engrave(g, () => { g.moveTo(10, y); g.lineTo(W - 10, y); }, 1.2);

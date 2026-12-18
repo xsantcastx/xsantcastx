@@ -621,13 +621,13 @@
 :host ::ng-deep .wf-b-panel {
   position: relative; pointer-events: auto; box-sizing: border-box; color: var(--wf-bone);
   border: 40px solid transparent; border-image: var(--wf-b-frame) 44 / 40px round;
-  background: radial-gradient(ellipse at 50% 45%, rgb(0 0 0 / 0) 30%, rgb(0 0 0 / 0.72) 100%), var(--wf-b-stone);
+  background: radial-gradient(ellipse at 50% 45%, rgb(0 0 0 / 0) 22%, rgb(0 0 0 / 0.88) 100%), var(--wf-b-stone);
   background-size: auto, 384px; background-clip: padding-box;
   box-shadow: 0 0 0 2px rgb(0 0 0), 0 0 0 5px rgb(92 90 84), 0 0 0 6px rgb(150 146 138 / 0.5), 0 0 0 9px rgb(40 39 36), 0 0 0 10px rgb(0 0 0), 0 18px 60px rgb(0 0 0 / 0.85);
 }
 /* D2R's gothic stone pillar standing against the frame's outer side (9-slice: cap, repeating shaft, plinth). */
 :host ::ng-deep .wf-b-main::after {
-  content: ''; position: absolute; left: -100px; top: -6px; bottom: -6px; width: 64px; box-sizing: border-box;
+  content: ''; position: absolute; left: -86px; top: -6px; bottom: -6px; width: 64px; box-sizing: border-box;
   border-style: solid; border-width: 70px 0; border-color: transparent; border-image: var(--wf-b-pillar) 70 0 fill / 70px 0 stretch round;
   filter: drop-shadow(4px 0 6px rgb(0 0 0 / 0.9)); pointer-events: none;
 }
@@ -638,8 +638,8 @@
   position: absolute; left: 50%; top: -30px; width: 330px; height: 54px; margin: 0; transform: translateX(-50%);
   background: var(--wf-b-plaque) center / 100% 100% no-repeat; pointer-events: none;
   display: grid; place-items: center; padding-top: 2px; box-sizing: border-box;
-  font: 400 22px var(--wf-serif); font-variant: small-caps; letter-spacing: 0.3em; text-transform: none;
-  color: rgb(206 170 104); text-shadow: 0 -1px 0 rgb(0 0 0 / 0.95), 0 1px 0 rgb(255 236 200 / 0.28), 0 0 6px rgb(0 0 0 / 0.7);
+  font: 400 20px var(--wf-serif); font-variant: small-caps; letter-spacing: 0.2em; text-indent: 0.2em; text-transform: none; white-space: nowrap;
+  color: rgb(228 190 116); text-shadow: 0 -1px 0 rgb(0 0 0 / 0.95), 0 1px 0 rgb(255 236 200 / 0.28), 0 0 6px rgb(0 0 0 / 0.7);
 }
 :host ::ng-deep .wf-b-plaque-s { width: 300px; font-size: 19px; }
 :host ::ng-deep .wf-b-close {
@@ -735,9 +735,11 @@
   color: var(--wf-bone);
 }
 :host ::ng-deep .wf-b-r-legendary { background-color: rgb(96 64 14 / 0.78); box-shadow: inset 0 0 0 1px rgb(220 170 70 / 0.6), inset 0 0 0 2px rgb(0 0 0 / 0.7); }
+:host ::ng-deep .wf-b-nofit { background-color: rgb(110 14 14 / 0.8); box-shadow: inset 0 0 0 2px rgb(0 0 0), inset 0 0 0 3px rgb(200 70 60 / 0.5), inset 0 0 calc(var(--cell) * 0.35) rgb(0 0 0 / 0.45); }
 :host ::ng-deep .wf-b-grid .wf-b-item:hover, :host ::ng-deep .wf-b-pile-items .wf-b-item:hover { background-color: rgb(40 48 150 / 0.85); }
-:host ::ng-deep .wf-b-grid .wf-b-icon, :host ::ng-deep .wf-b-pile-items .wf-b-icon { transform: scale(1.1); }
-:host ::ng-deep .wf-b-grid .wf-b-rot .wf-b-icon { transform: translate(-50%, -50%) rotate(90deg) scale(1.1); }
+/* Icons stay inside their own cells (8% margin), as D2R's do. */
+:host ::ng-deep .wf-b-grid .wf-b-item:not(.wf-b-rot) .wf-b-icon, :host ::ng-deep .wf-b-pile-items .wf-b-item:not(.wf-b-rot) .wf-b-icon { width: 90%; height: 90%; }
+:host ::ng-deep .wf-b-grid .wf-b-rot .wf-b-icon { transform: translate(-50%, -50%) rotate(90deg); }
 :host ::ng-deep .wf-b-r-legendary { animation: wf-b-glow 1.6s ease-in-out infinite alternate; }
 @keyframes wf-b-glow { from { box-shadow: inset 0 0 6px rgb(255 178 63 / 0.4); } to { box-shadow: inset 0 0 18px rgb(255 178 63 / 0.85), 0 0 8px rgb(255 178 63 / 0.5); } }
 :host ::ng-deep .wf-b-icon { max-width: none; max-height: none; width: 100%; height: 100%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.9)); }

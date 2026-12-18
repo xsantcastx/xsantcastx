@@ -225,8 +225,11 @@ export class BagPanel {
       const c = el('div', 'wf-b-cell', this.grid);
       c.dataset['x'] = String(x); c.dataset['y'] = String(y);
     }
+    const guns = (['gun1', 'gun2', 'sidearm'] as const).map(k => v.equip[k]).filter((g): g is BagCell => !!g && !!itemDef(g.id)?.gun);
     for (const it of v.items) {
       const b = this.itemBox(this.grid, it);
+      // D2R paints items you can't use red: here, attachments and ammo that fit none of your guns.
+      if (guns.length && !usable(it.id, guns)) b.classList.add('wf-b-nofit');
       const [w, h] = it.rot ? [it.h, it.w] : [it.w, it.h];
       b.style.left = `calc(var(--cell) * ${it.x})`; b.style.top = `calc(var(--cell) * ${it.y})`;
       b.style.width = `calc(var(--cell) * ${w})`; b.style.height = `calc(var(--cell) * ${h})`;
@@ -503,6 +506,14 @@ export class BagPanel {
     this.drawn = '';
     this.update();
   }
+}
+
+/** Attachments and ammo are usable when they fit one of the guns carried; everything else always is. */
+function usable(id: string, guns: BagCell[]): boolean {
+  const d = itemDef(id);
+  if (d?.attachment) return guns.some(g => fitsGun(id, g));
+  if (d?.kind === 'ammo') return guns.some(g => `ammo_${WEAPONS[itemDef(g.id)!.gun!.weapon].calibre}` === d.id);
+  return true;
 }
 
 function fitsGun(attId: string, gun: BagCell): boolean {
