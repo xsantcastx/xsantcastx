@@ -341,7 +341,10 @@ export class BagPanel {
     // D2R places the card beside the item, on whichever side has room, kept on screen.
     this.card.classList.add('wf-b-card-on');
     const cw = this.card.offsetWidth, ch = this.card.offsetHeight;
-    const x = r.left - cw - 14 >= 6 ? r.left - cw - 14 : Math.min(innerWidth - cw - 6, r.right + 14);
+    // Never over the panel or its side pillar: the card stands clear to the left of the whole frame.
+    const main = this.root.querySelector('.wf-b-main')?.getBoundingClientRect();
+    const edge = main && tgt.closest('.wf-b-main') ? Math.min(r.left, main.left - PILLAR_W) : r.left;
+    const x = edge - cw - 14 >= 6 ? edge - cw - 14 : Math.min(innerWidth - cw - 6, (main?.right ?? r.right) + 14);
     this.card.style.left = `${x}px`;
     this.card.style.top = `${Math.max(6, Math.min(innerHeight - ch - 6, r.top + r.height / 2 - ch / 2))}px`;
   }
@@ -509,6 +512,9 @@ export class BagPanel {
 }
 
 /** Attachments and ammo are usable when they fit one of the guns carried; everything else always is. */
+/** How far the gothic pillar stands out to the left of the panel (warfare.component.css .wf-b-main::after). */
+const PILLAR_W = 100;
+
 function usable(id: string, guns: BagCell[]): boolean {
   const d = itemDef(id);
   if (d?.attachment) return guns.some(g => fitsGun(id, g));

@@ -193,6 +193,8 @@ function tablet(W: number, H: number, cut: number): string {
   q.moveTo(cut + k * 0.6, k); q.lineTo(W - cut - k * 0.6, k); q.lineTo(W - k * 1.2, H / 2); q.lineTo(W - cut - k * 0.6, H - k); q.lineTo(cut + k * 0.6, H - k); q.lineTo(k * 1.2, H / 2); q.closePath();
   g.save(); g.clip(q);
   const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(0,0,0,0.52)'); v.addColorStop(1, 'rgba(0,0,0,0.36)');
+  // Calm the scan's blotches under the lettering: an even, worn face.
+  g.fillStyle = 'rgba(46,46,48,0.6)'; g.fillRect(0, 0, W, H);
   g.fillStyle = v; g.fillRect(0, 0, W, H); g.restore();
   g.strokeStyle = 'rgba(0,0,0,0.9)'; g.lineWidth = 1.5; g.stroke(q);
   g.save(); g.translate(1, 1); g.strokeStyle = 'rgba(230,226,215,0.18)'; g.stroke(q); g.restore();

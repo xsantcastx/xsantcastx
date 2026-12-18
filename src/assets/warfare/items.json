@@ -158,7 +158,9 @@
   "lods": [],
   "slot": "bag",
   "stack": 1,
-  "w": 2
+  "w": 2,
+  "worn": "assets/warfare/models/items/bounty_sack_worn.glb",
+  "worn_female": "assets/warfare/models/items/bounty_sack_worn@base_female.glb"
  },
  "cap_patrol": {
   "glb": "assets/warfare/models/items/cap_patrol.glb",
@@ -203,6 +205,16 @@
   "mount": "muzzle",
   "slot": "attachment",
   "stack": 1,
+  "w": 1
+ },
+ "dog_tags": {
+  "glb": "assets/warfare/models/loot/dog_tags.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/dog_tags.webp",
+  "lods": [],
+  "slot": "bag",
+  "stack": 20,
   "w": 1
  },
  "drum_rifle": {
@@ -313,6 +325,13 @@
   "glb": "assets/warfare/models/guns/gravedigger.glb",
   "glb_female": null,
   "h": 2,
+  "hold": {
+   "scale": [
+    1.5,
+    1.15,
+    1.5
+   ]
+  },
   "icon": "assets/warfare/icons/gravedigger.webp",
   "lods": [],
   "slot": "gun",
@@ -505,6 +524,13 @@
   "glb": "assets/warfare/models/guns/hornet.glb",
   "glb_female": null,
   "h": 2,
+  "hold": {
+   "scale": [
+    1.45,
+    1.3,
+    1.45
+   ]
+  },
   "icon": "assets/warfare/icons/hornet.webp",
   "lods": [],
   "slot": "gun",
@@ -573,6 +599,13 @@
   "glb": "assets/warfare/models/guns/longreach.glb",
   "glb_female": null,
   "h": 2,
+  "hold": {
+   "scale": [
+    1.3,
+    1.25,
+    1.3
+   ]
+  },
   "icon": "assets/warfare/icons/longreach.webp",
   "lods": [],
   "slot": "gun",
@@ -610,6 +643,13 @@
   "glb": "assets/warfare/models/guns/mule12.glb",
   "glb_female": null,
   "h": 2,
+  "hold": {
+   "scale": [
+    1.45,
+    1.2,
+    1.45
+   ]
+  },
   "icon": "assets/warfare/icons/mule12.webp",
   "lods": [],
   "slot": "gun",
@@ -705,6 +745,13 @@
   "glb": "assets/warfare/models/guns/ridgeback.glb",
   "glb_female": null,
   "h": 2,
+  "hold": {
+   "scale": [
+    1.4,
+    1.15,
+    1.4
+   ]
+  },
   "icon": "assets/warfare/icons/ridgeback.webp",
   "lods": [
    "assets/warfare/models/guns/ridgeback_lod1.glb",
@@ -761,6 +808,13 @@
   "glb": "assets/warfare/models/guns/stag.glb",
   "glb_female": null,
   "h": 2,
+  "hold": {
+   "scale": [
+    1.3,
+    1.25,
+    1.3
+   ]
+  },
   "icon": "assets/warfare/icons/stag.webp",
   "lods": [],
   "slot": "gun",
@@ -869,6 +923,13 @@
   "glb": "assets/warfare/models/guns/vigil.glb",
   "glb_female": null,
   "h": 2,
+  "hold": {
+   "scale": [
+    1.35,
+    1.2,
+    1.35
+   ]
+  },
   "icon": "assets/warfare/icons/vigil.webp",
   "lods": [],
   "slot": "gun",
@@ -880,6 +941,13 @@
   "glb": "assets/warfare/models/guns/warden.glb",
   "glb_female": null,
   "h": 1,
+  "hold": {
+   "scale": [
+    1.6,
+    1.5,
+    1.6
+   ]
+  },
   "icon": "assets/warfare/icons/warden.webp",
   "lods": [],
   "slot": "sidearm",

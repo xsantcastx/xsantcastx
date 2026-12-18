@@ -678,11 +678,13 @@
 /* Gloves and boots fill their wells, centred, as D2R's do. */
 :host ::ng-deep .wf-b-slot-hands > .wf-b-item .wf-b-icon, :host ::ng-deep .wf-b-slot-feet > .wf-b-item .wf-b-icon { transform: scale(1.4); }
 :host ::ng-deep .wf-b-slot > .wf-b-item.wf-b-r-common, :host ::ng-deep .wf-b-slot > .wf-b-item.wf-b-r-uncommon { outline: none; }
-:host ::ng-deep .wf-b-slot > .wf-b-item .wf-b-icon { filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.95)); }
+/* A cold rim light so dark gear (a black helmet) still reads against the black well, as D2R lights its items. */
+:host ::ng-deep .wf-b-slot > .wf-b-item .wf-b-icon { filter: brightness(1.35) contrast(1.15) drop-shadow(0 0 1px rgb(214 216 226 / 0.7)) drop-shadow(0 0 4px rgb(150 160 186 / 0.35)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.95)); }
+:host ::ng-deep .wf-b-slot-head > .wf-b-item .wf-b-icon { filter: brightness(2.1) contrast(1.2) drop-shadow(0 0 1px rgb(214 216 226 / 0.8)) drop-shadow(0 0 4px rgb(150 160 186 / 0.4)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.95)); }
 /* Long guns stand upright in the weapon columns, as D2R draws its weapons. */
 :host ::ng-deep .wf-b-slot > .wf-b-upright .wf-b-icon {
-  position: absolute; left: 50%; top: 50%; width: calc(var(--cell) * 5.4); height: calc(var(--cell) * 2.6);
-  transform: translate(-50%, -50%) rotate(-90deg); filter: brightness(1.7) contrast(1.15) saturate(1.1) drop-shadow(0 4px 6px rgb(0 0 0 / 0.95));
+  position: absolute; left: 50%; top: 50%; width: calc(var(--cell) * 5.7); height: calc(var(--cell) * 2.85);
+  transform: translate(-50%, -50%) rotate(-90deg); filter: brightness(1.55) contrast(1.4) saturate(1.1) drop-shadow(0 0 1px rgb(214 216 226 / 0.7)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.95));
 }
 :host ::ng-deep .wf-b-tabs { position: absolute; top: 0; display: flex; gap: 3px; width: calc(var(--cell) * 2); height: calc(var(--cell) * 0.45); }
 :host ::ng-deep .wf-b-tab {

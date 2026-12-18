@@ -25,7 +25,18 @@ test('the Bag: drag a suppressor onto the rifle, heal with a medkit, take loot, 
   await expect(page.getByTestId('wf-bag')).toBeVisible();
   const gun = page.locator('.wf-b-slot-gun1 .wf-b-item');
   await expect(gun).toBeVisible();
+  // No hover card hangs around when nothing is hovered, and a shown card never covers the panel.
+  await expect(page.locator('.wf-b-card-on')).toHaveCount(0);
+  const gb = (await gun.boundingBox())!;
+  await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2);
+  const card = page.locator('.wf-b-card-on');
+  await expect(card).toHaveCount(1);
+  const cb = (await card.boundingBox())!, pb = (await page.getByTestId('wf-bag').boundingBox())!;
+  expect(cb.x + cb.width <= pb.x || cb.x >= pb.x + pb.width).toBe(true);
+  await page.mouse.move(5, 5);
+  await expect(page.locator('.wf-b-card-on')).toHaveCount(0);
   const sup = page.locator('.wf-b-grid .wf-b-item[data-id="suppressor"]');
+  await expect(sup).toBeVisible();
   const a = (await sup.boundingBox())!, g = (await gun.boundingBox())!;
   await page.mouse.move(a.x + 8, a.y + 8);
   await page.mouse.down();
