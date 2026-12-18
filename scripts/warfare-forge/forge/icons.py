@@ -19,7 +19,8 @@ weak fill, on a black world, for the dark D2-style inventory frame.
 The GLBs on disk are meshopt-compressed; `gltf-transform dequantize` decodes them for Blender's
 importer (WebP textures import as they are).
 
-An inv block with "ingame": false (the staff, until melee lands) gets its icon but stays out of the
+Loot specs (specs/loot) get icons too once they carry an inv block. Entries in items.json that the
+Forge doesn't make are kept when it rewrites the file. An inv block with "ingame": false (the staff, until melee lands) gets its icon but stays out of the
 manifest. Manifest: src/assets/warfare/items.json, keyed by item id (the ids the game's sim/items.ts uses):
 {id: {w, h, slot, stack, glb, glb_female, lods, icon, skins}}, plus class for guns and mount/fits for
 attachments (from forge/gun_inv.py); paths relative to src/."""
@@ -53,6 +54,7 @@ ANGLES = {
     'pack':   (160, 10, False),   # backpacks and capes from behind, where the bag or cloth is
     'gun':    (90, 4, False),     # guns and attachments: side on, barrel to the left
     'staff':  (90, 0, False),     # staves: side on, upright
+    'loot':   (30, 35, False),    # loot (kits, ammo, cash): three-quarter from above, as if on the floor
 }
 CATEGORY = {'head': 'head', 'eyes': 'head', 'face': 'head', 'torso': 'armour', 'vest': 'armour',
             'cape': 'pack', 'shoulders': 'pair', 'arms': 'pair', 'arm': 'band', 'hands': 'pair',
@@ -88,6 +90,16 @@ def catalogue():
                             cat=inv.get('angle', CATEGORY.get(s.get('slot'), 'armour')),
                             glb=os.path.join(MODELS, 'items', s['id'] + '.glb'), skins=list(s.get('variants', {})),
                             folder='items', ingame=inv.get('ingame', True))
+    for f in sorted(os.listdir(os.path.join(spec_dir, 'loot'))) if os.path.isdir(os.path.join(spec_dir, 'loot')) else []:
+        if not f.endswith('.json'):
+            continue
+        s = json.load(open(os.path.join(spec_dir, 'loot', f)))
+        inv = s.get('inv')
+        if not inv:                    # loot gets an icon once its spec has an inv block
+            continue
+        out[s['id']] = dict(w=inv['w'], h=inv['h'], slot=inv.get('slot', 'loot'), stack=inv.get('stack', 1),
+                            cat=inv.get('angle', 'loot'), glb=os.path.join(MODELS, 'loot', s['id'] + '.glb'),
+                            skins=[], folder='loot', ingame=inv.get('ingame', True))
     for f in sorted(os.listdir(os.path.join(spec_dir, 'guns'))):
         if not f.endswith('.json'):
             continue
@@ -108,6 +120,9 @@ def write_manifest(cat=None):
     """items.json from the catalogue and the files on disk (only paths that exist are listed)."""
     cat = cat or catalogue()
     man = {}
+    if os.path.exists(MANIFEST):              # keep entries another tool wrote that the Forge doesn't make
+        old = json.load(open(MANIFEST))
+        man.update({k: v for k, v in old.items() if k not in cat})
     for iid, c in cat.items():
         if not c.get('ingame', True):          # sized and iconed, but not a bag item yet (e.g. melee before melee)
             continue
