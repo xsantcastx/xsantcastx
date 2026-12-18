@@ -30,6 +30,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Warfare's look is its own (owner, 2026-12-18): dark isometric 3D in Three.js in the spirit of Diablo 2
 > Resurrected, original art; the repo's Terraria pixel-art rule is Eclipse Realms', not Warfare's. Vision is a
 > Zomboid-style cone with walls blocking sight (server-authoritative later).
+> Warfare M1 (same day, PR after #75): `game-server/` (Colyseus 0.18, server-authoritative, not deployed: the
+> EU + US VMs still need the owner's go-ahead), gun lineage (`sim/guns.ts`), zombie types, day/night and
+> infection (`sim/zombies.ts`), chat and parties (`sim/party.ts`, `sim/chat.ts`), stances with crates as low
+> cover, the whole safe zone visible inside it, hit-direction arcs, and the owner's minimal HUD v4 (health and
+> armour orbs, ammo by the crosshair, no minimap: the map will be an item). Everything is logged as rows in
+> `sim/ledger.ts` (owner: "collect stats for everything"). Figures are built by swappable factories so the
+> in-house Blender/glTF models can replace them.
 
 ---
 
