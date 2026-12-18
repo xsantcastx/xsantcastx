@@ -655,7 +655,7 @@
 :host ::ng-deep .wf-b-doll { position: relative; width: calc(var(--cell) * 10); height: calc(var(--cell) * 6.6); }
 :host ::ng-deep .wf-b-slot, :host ::ng-deep .wf-b-grid {
   box-sizing: border-box;
-  background: linear-gradient(rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.5)), var(--wf-b-leather); background-size: auto, 256px;
+  background: linear-gradient(rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.38)), var(--wf-b-leather); background-size: auto, 256px;
   border: 3px solid rgb(54 52 48); border-top-color: rgb(128 124 116); border-left-color: rgb(112 108 100);
   box-shadow: 0 0 0 1px rgb(0 0 0), 0 0 0 4px rgb(40 38 35 / 0.9), 0 0 0 5px rgb(0 0 0 / 0.8),
     inset 0 0 0 1px rgb(0 0 0), inset 0 0 calc(var(--cell) * 0.45) rgb(0 0 0 / 0.95);
@@ -672,13 +672,13 @@
 :host ::ng-deep .wf-b-draggear .wf-b-extra { visibility: visible; }
 :host ::ng-deep .wf-b-target { border-color: rgb(196 158 92); box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 0 18px rgb(0 0 0 / 0.9), 0 0 14px rgb(255 160 60 / 0.55); }
 :host ::ng-deep .wf-b-slot > .wf-b-item:hover { background: rgb(255 255 255 / 0.04); }
-:host ::ng-deep .wf-b-slot > .wf-b-item { position: absolute; inset: 2px; width: auto; height: auto; background: none; }
+:host ::ng-deep .wf-b-slot > .wf-b-item { position: absolute; inset: 2px; width: auto; height: auto; background: none; box-shadow: none; overflow: hidden; }
 :host ::ng-deep .wf-b-slot > .wf-b-item .wf-b-icon { width: 100%; height: 100%; }
 :host ::ng-deep .wf-b-slot > .wf-b-item.wf-b-r-common, :host ::ng-deep .wf-b-slot > .wf-b-item.wf-b-r-uncommon { outline: none; }
 :host ::ng-deep .wf-b-slot > .wf-b-item .wf-b-icon { filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.95)); }
 /* Long guns stand upright in the weapon columns, as D2R draws its weapons. */
 :host ::ng-deep .wf-b-slot > .wf-b-upright .wf-b-icon {
-  position: absolute; left: 50%; top: 50%; width: calc(var(--cell) * 4.6); height: calc(var(--cell) * 2.3);
+  position: absolute; left: 50%; top: 50%; width: calc(var(--cell) * 5.4); height: calc(var(--cell) * 2.6);
   transform: translate(-50%, -50%) rotate(-90deg); filter: brightness(1.7) contrast(1.15) saturate(1.1) drop-shadow(0 4px 6px rgb(0 0 0 / 0.95));
 }
 :host ::ng-deep .wf-b-tabs { position: absolute; top: 0; display: flex; gap: 3px; width: calc(var(--cell) * 2); height: calc(var(--cell) * 0.45); }
