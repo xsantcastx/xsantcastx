@@ -1,0 +1,9 @@
+# Used by BuildKit for game-server/Dockerfile (context = repo root): send only what the image needs.
+*
+!game-server/package.json
+!game-server/package-lock.json
+!game-server/tsconfig.json
+!game-server/tsconfig.build.json
+!game-server/src/**
+!src/app/warfare/sim/**
+src/app/warfare/sim/**/*.spec.ts

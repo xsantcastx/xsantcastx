@@ -1,7 +1,7 @@
 import { buildAshfall, circleFree, Tile, tileAt } from './map';
 import { activeOutpost, AWARENESS, HAVEN_RADIUS, MAP_PX, OUTPOST_ROTATE_S, OUTPOSTS, TILE, WEAPONS } from './rules';
 import { drainLedger, statsOf } from './ledger';
-import { addSoldier, canSee, createWorld, drainEvents, inSafeZone, step, type SoldierInput } from './world';
+import { addSoldier, canSee, canSeeSoldier, createWorld, drainEvents, inSafeZone, step, type SoldierInput, type World } from './world';
 
 const input = (over: Partial<SoldierInput> = {}): SoldierInput => ({ mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null, ...over });
 
@@ -69,6 +69,7 @@ describe('Warfare sim', () => {
     const me = addSoldier(w, 'me', 'Tester', false);
     const c = MAP_PX / 2;
     me.x = c; me.y = c; me.aim = 0; // facing +x, in the open Haven square
+    me.inSafe = false;              // (inside a safe zone the cone is off; this checks the cone itself)
     expect(canSee(w, me, c + 5 * TILE, c)).toBeTrue();            // ahead
     expect(canSee(w, me, c - 5 * TILE, c)).toBeFalse();           // behind
     expect(canSee(w, me, c - AWARENESS / 2, c)).toBeTrue();       // right at your back
@@ -78,5 +79,68 @@ describe('Warfare sim', () => {
     let tx = Math.floor(c / TILE) + 9;
     while (map.tiles[Math.floor(c / TILE) * map.size + tx] !== Tile.Wall && tx < map.size - 1) tx++;
     if (tx < map.size - 2) expect(canSee(w, me, (tx + 1.5) * TILE, c)).toBeFalse();
+  });
+
+  // A clear street (rows 19–21, columns 18–44) with one crate at column 30, far from every safe zone.
+  const crateStreet = (w: World) => {
+    for (let y = 19; y <= 21; y++) for (let x = 18; x <= 44; x++) w.map.tiles[y * w.map.size + x] = Tile.Ground;
+    w.map.tiles[20 * w.map.size + 30] = Tile.Crate;
+    w.zombies.length = 0;
+  };
+  const at = (tx: number) => ({ x: (tx + 0.5) * TILE, y: 20.5 * TILE });
+
+  it('crates are low cover: standing you see over them, crouched or prone behind one you are hidden', () => {
+    const w = createWorld(1, 0);
+    crateStreet(w);
+    const me = addSoldier(w, 'me', 'Tester', false);
+    const foe = addSoldier(w, 'foe', 'Foe', false);
+    Object.assign(me, at(19), { aim: 0, inSafe: false });
+    Object.assign(foe, at(31), { inSafe: false });
+    expect(canSeeSoldier(w, me, foe)).toBeTrue();
+    foe.stance = 'crouch';
+    expect(canSeeSoldier(w, me, foe)).toBeFalse();
+    foe.stance = 'prone';
+    expect(canSeeSoldier(w, me, foe)).toBeFalse();
+    // Crouched right behind the crate yourself, you can't see over it either: stand up to look.
+    foe.stance = 'stand';
+    Object.assign(me, at(29), { stance: 'crouch' });
+    Object.assign(foe, at(42));
+    expect(canSeeSoldier(w, me, foe)).toBeFalse();
+    me.stance = 'stand';
+    expect(canSeeSoldier(w, me, foe)).toBeTrue();
+  });
+
+  it('shots fly over a crate at a standing target and stop in it when the target is crouched behind it', () => {
+    const w = createWorld(1, 0);
+    crateStreet(w);
+    const me = addSoldier(w, 'me', 'Tester', false);
+    const foe = addSoldier(w, 'foe', 'Foe', false);
+    Object.assign(me, at(19), { inSafe: false });
+    Object.assign(foe, at(31), { inSafe: false, stance: 'crouch', shieldUntil: 0 });
+    foe.input = input({ stance: 'crouch' });
+    me.input = input({ fire: true, aim: 0 });
+    for (let i = 0; i < 30; i++) step(w, 1 / 60);
+    expect(foe.hp).toBe(100);
+    foe.input = input({ stance: 'stand' });
+    for (let i = 0; i < 30; i++) step(w, 1 / 60);
+    expect(foe.hp).toBeLessThan(100);
+  });
+
+  it('crouching and prone are slower, and inside Haven you see the whole zone, cone or not', () => {
+    const w = createWorld(1, 0);
+    const me = addSoldier(w, 'me', 'Tester', false);
+    const c = MAP_PX / 2;
+    me.x = c; me.y = c; me.aim = 0;
+    expect(canSee(w, me, c - HAVEN_RADIUS + TILE, c)).toBeTrue();       // behind you, but inside Haven
+    expect(canSee(w, me, c - HAVEN_RADIUS - 4 * TILE, c)).toBeFalse();  // behind you, outside it
+    const run = (stance: 'stand' | 'crouch' | 'prone') => {
+      me.x = c; me.y = c; me.input = input({ mx: 1, stance });
+      for (let i = 0; i < 30; i++) step(w, 1 / 60);
+      return me.x - c;
+    };
+    const stand = run('stand'), crouch = run('crouch'), prone = run('prone');
+    expect(crouch).toBeLessThan(stand * 0.7);
+    expect(prone).toBeLessThan(crouch);
+    expect(me.stance).toBe('prone');
   });
 });

@@ -4,8 +4,23 @@
   inset: 0;
   /* The in-world consent bar docks below the game, never over it (cookie-banner.component.ts). */
   bottom: var(--gf-consent-h, 0px);
-  background: #050507;
-  color: #f2efe8;
+  /* Warfare palette (dark iron, brass, ember, bone): original, from the approved mock-ups. */
+  --wf-iron: rgb(20 17 15);
+  --wf-edge: rgb(90 70 50);
+  --wf-brass: rgb(176 138 74);
+  --wf-ember: rgb(255 122 42);
+  --wf-blood: rgb(179 38 42);
+  --wf-bone: rgb(232 220 196);
+  --wf-dim: rgb(154 140 120);
+  --wf-good: rgb(127 191 106);
+  --wf-cold: rgb(127 178 255);
+  /* Your party: teal tags, minimap dots and chat lines. */
+  --wf-team: rgb(95 212 196);
+  --wf-coin: rgb(217 166 64);
+  --wf-serif: 'DejaVu Serif', Georgia, 'Times New Roman', serif;
+  --wf-sans: 'DejaVu Sans', system-ui, sans-serif;
+  background: rgb(5 5 7);
+  color: var(--wf-bone);
   font-family: var(--font-body, system-ui, sans-serif);
   touch-action: none;
   user-select: none;
@@ -49,30 +64,35 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0 14px;
-  border: 2px solid #050404;
+  border: 1px solid var(--wf-edge);
   border-radius: 3px;
-  background: linear-gradient(#2a2220, #16110f);
-  box-shadow: 0 0 0 1px #6e5424, inset 0 1px 0 rgba(217, 164, 65, 0.25);
-  color: #e8dcc0;
-  font-family: Georgia, 'Times New Roman', serif;
+  background: linear-gradient(rgb(32 27 22 / 0.94), rgb(14 12 10 / 0.96));
+  box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 1px 0 rgb(255 220 160 / 0.08);
+  color: var(--wf-bone);
+  font-family: var(--wf-serif);
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-decoration: none;
   cursor: pointer;
 }
-.wf-btn:focus-visible { outline: 3px solid #d9a441; outline-offset: 2px; }
-.wf-primary { background: linear-gradient(#6e1c16, #3d0d0a); }
+.wf-btn:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
+.wf-btn:hover { border-color: var(--wf-ember); }
 
-/* Everything in the DOM sits over both canvases. */
-.wf-menu-btn, .wf-touch-btns, .wf-menu, .wf-loading { z-index: 2; }
+/* Everything in the DOM sits over both canvases; the Locker over the HUD. */
+.wf-menu-btn, .wf-touch-btns, .wf-loading, .wf-h { z-index: 2; }
+.wf-locker { z-index: 3; }
 
+/* The Locker button sits under the minimap and its zone label. */
 .wf-menu-btn {
   position: absolute;
-  top: max(8px, env(safe-area-inset-top));
-  left: max(8px, env(safe-area-inset-left));
+  top: calc(max(20px, env(safe-area-inset-top)) + 228px);
+  left: calc(max(20px, env(safe-area-inset-left)) + 34px);
+  width: 100px;
 }
 
 /*
@@ -87,7 +107,7 @@
   flex-direction: row;
   gap: 10px;
 }
-.wf-touch-btns .wf-btn { font-size: 0.8rem; padding: 0 10px; }
+.wf-touch-btns .wf-btn { font-size: 0.75rem; padding: 0 8px; text-transform: none; letter-spacing: 0; }
 @media (min-height: 600px) {
   .wf-touch-btns {
     right: max(12px, env(safe-area-inset-right));
@@ -96,22 +116,449 @@
   }
 }
 
-.wf-menu {
-  position: absolute;
-  top: max(60px, calc(env(safe-area-inset-top) + 60px));
-  left: max(8px, env(safe-area-inset-left));
-  width: min(360px, calc(100vw - 16px));
-  max-height: calc(100% - 80px);
-  overflow: auto;
-  padding: 16px;
-  background: rgba(12, 9, 8, 0.95);
-  border: 2px solid #050404;
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px #6e5424, 0 10px 40px rgba(0, 0, 0, 0.7);
+
+/* ── HUD plates (built by client/hud-dom.ts outside Angular, hence ::ng-deep) ───────────────── */
+
+.wf-h { position: absolute; inset: 0; pointer-events: none; font-family: var(--wf-sans); container: wf-hud / size; }
+/* The Locker covers the war zone; the HUD steps aside while it is open. */
+.wf-h.wf-h-off { visibility: hidden; }
+:host ::ng-deep .wf-h-plate {
+  background: linear-gradient(180deg, rgb(32 27 22 / 0.9), rgb(14 12 10 / 0.92));
+  border: 1px solid var(--wf-edge);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 1px 0 rgb(255 220 160 / 0.08), 0 8px 24px rgb(0 0 0 / 0.55);
 }
-.wf-menu h2 { margin: 0 0 8px; font-size: 1.2rem; }
-.wf-menu h2, .wf-menu h3 { font-family: Georgia, 'Times New Roman', serif; }
-.wf-menu h3 { margin: 12px 0 4px; font-size: 0.95rem; color: #d9a441; }
-.wf-menu p { margin: 0 0 8px; line-height: 1.4; font-size: 0.9rem; }
-.wf-note { color: #c9c3b8; }
-.wf-menu-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+:host ::ng-deep .wf-h-serif { font-family: var(--wf-serif); letter-spacing: 0.06em; text-transform: uppercase; }
+:host ::ng-deep .wf-h-small { font-size: 11px; color: var(--wf-dim); text-transform: uppercase; letter-spacing: 0.12em; }
+:host ::ng-deep .wf-h-dim { color: var(--wf-dim); }
+:host ::ng-deep .wf-h-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+:host ::ng-deep .wf-h-dead .wf-h-plate { opacity: 0.35; }
+
+/* Minimap and where you are. */
+:host ::ng-deep .wf-h-map {
+  position: absolute;
+  left: max(20px, env(safe-area-inset-left));
+  top: max(20px, env(safe-area-inset-top));
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  border: 4px solid rgb(58 44 30);
+  box-shadow: 0 0 0 2px var(--wf-brass), 0 0 0 4px rgb(0 0 0), 0 10px 30px rgb(0 0 0);
+  background: rgb(18 15 12);
+  overflow: hidden;
+}
+:host ::ng-deep .wf-h-map-cv { width: 100%; height: 100%; display: block; }
+:host ::ng-deep .wf-h-where {
+  position: absolute;
+  left: max(20px, env(safe-area-inset-left));
+  top: calc(max(20px, env(safe-area-inset-top)) + 180px);
+  width: 168px;
+  text-align: center;
+  text-shadow: 0 1px 2px rgb(0 0 0);
+}
+:host ::ng-deep .wf-h-zone { font-family: var(--wf-serif); font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; }
+:host ::ng-deep .wf-h-zonesub { color: var(--wf-cold); }
+:host ::ng-deep .wf-h-zonesub.wf-h-hot { color: var(--wf-ember); }
+
+/* The one notice that matters now. */
+:host ::ng-deep .wf-h-chip {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 2 * (min(380px, 30vw) + 44px));
+  padding: 8px 14px;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:host ::ng-deep .wf-h-chip::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 9px; transform: rotate(45deg); background: var(--wf-cold); vertical-align: 1px; }
+:host ::ng-deep .wf-h-chip[data-tone='warn'] { border-color: var(--wf-ember); }
+:host ::ng-deep .wf-h-chip[data-tone='warn']::before { background: var(--wf-ember); }
+:host ::ng-deep .wf-h-chip[data-tone='alert'] { border-color: var(--wf-blood); background: linear-gradient(180deg, rgb(80 18 16 / 0.92), rgb(30 8 7 / 0.94)); }
+:host ::ng-deep .wf-h-chip[data-tone='alert']::before { background: var(--wf-blood); }
+
+/* Kill feed. */
+:host ::ng-deep .wf-h-feed {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  top: max(20px, env(safe-area-inset-top));
+  width: min(380px, 30vw);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+:host ::ng-deep .wf-h-kf { padding: 6px 12px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 10px; white-space: nowrap; }
+:host ::ng-deep .wf-h-kf-line { overflow: hidden; text-overflow: ellipsis; }
+:host ::ng-deep .wf-h-victim { color: rgb(255 138 106); }
+:host ::ng-deep .wf-h-kf-gun { color: var(--wf-brass); font-size: 11px; }
+:host ::ng-deep .wf-h-mine { border-color: var(--wf-ember); }
+
+/* You. */
+:host ::ng-deep .wf-h-vit {
+  position: absolute;
+  left: max(20px, env(safe-area-inset-left));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  width: 340px;
+  padding: 12px 16px;
+}
+:host ::ng-deep .wf-h-name { font-size: 18px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:host ::ng-deep .wf-h-bar {
+  position: relative;
+  height: 20px;
+  margin-top: 6px;
+  background: rgb(10 8 7);
+  border: 1px solid rgb(0 0 0);
+  box-shadow: inset 0 0 0 1px rgb(58 44 30);
+  overflow: hidden;
+}
+:host ::ng-deep .wf-h-fill { position: absolute; inset: 2px; transform-origin: left center; will-change: transform; }
+:host ::ng-deep .wf-h-hp { background: linear-gradient(rgb(214 69 63), rgb(122 21 23)); }
+:host ::ng-deep .wf-h-hp.wf-h-low { background: linear-gradient(rgb(255 96 80), rgb(160 24 24)); }
+:host ::ng-deep .wf-h-bar-n { position: absolute; right: 8px; top: 1px; font-size: 13px; text-shadow: 0 1px 2px rgb(0 0 0); }
+:host ::ng-deep .wf-h-today { margin-top: 7px; }
+
+/* The gun in your hands. */
+:host ::ng-deep .wf-h-wep {
+  position: absolute;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  width: 380px;
+  padding: 9px 16px;
+}
+:host ::ng-deep .wf-h-gun { font-size: 19px; }
+:host ::ng-deep .wf-h-ammo-row { margin-top: 2px; align-items: flex-end; }
+:host ::ng-deep .wf-h-ammo { font-size: 40px; font-weight: 700; line-height: 1; text-shadow: 0 0 12px rgb(255 140 60 / 0.35); font-variant-numeric: tabular-nums; }
+:host ::ng-deep .wf-h-ammo small { font-size: 20px; color: var(--wf-dim); font-weight: 400; }
+:host ::ng-deep .wf-h-reload { color: var(--wf-ember); font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; }
+:host ::ng-deep .wf-h-bar-thin { height: 7px; margin-top: 6px; }
+:host ::ng-deep .wf-h-bar-thin .wf-h-fill { inset: 1px; }
+:host ::ng-deep .wf-h-ember { background: var(--wf-ember); }
+:host ::ng-deep .wf-h-record { margin-top: 6px; color: var(--wf-brass); }
+:host ::ng-deep .wf-h-alt { margin-top: 3px; white-space: pre; }
+
+/* Short windows (or the consent bar docked below): the key-hint line goes so the gun plate stays out of the middle. */
+@container wf-hud (max-height: 680px) {
+  :host ::ng-deep .wf-h-alt { display: none; }
+}
+
+/*
+ * Phones and small windows: everything packs into the top corners and the thumb sticks own the bottom.
+ * Left: a small minimap, the zone, the Locker button. Right: you, then your gun, then two feed rows.
+ */
+@media (max-width: 700px), (max-height: 520px) {
+  .wf-menu-btn { top: calc(max(8px, env(safe-area-inset-top)) + 132px); left: max(8px, env(safe-area-inset-left)); width: 96px; }
+  :host ::ng-deep .wf-h-map { left: max(8px, env(safe-area-inset-left)); top: max(8px, env(safe-area-inset-top)); width: 88px; height: 88px; border-width: 3px; }
+  :host ::ng-deep .wf-h-where { left: max(4px, env(safe-area-inset-left)); top: calc(max(8px, env(safe-area-inset-top)) + 96px); width: 104px; }
+  :host ::ng-deep .wf-h-zone { font-size: 12px; }
+  :host ::ng-deep .wf-h-small { font-size: 9px; letter-spacing: 0.08em; }
+  :host ::ng-deep .wf-h-vit, :host ::ng-deep .wf-h-wep { left: auto; bottom: auto; right: max(8px, env(safe-area-inset-right)); width: 190px; padding: 6px 10px; }
+  :host ::ng-deep .wf-h-vit { top: max(8px, env(safe-area-inset-top)); }
+  :host ::ng-deep .wf-h-wep { top: calc(max(8px, env(safe-area-inset-top)) + 60px); }
+  :host ::ng-deep .wf-h-name { font-size: 13px; max-width: none; }
+  :host ::ng-deep .wf-h-vit .wf-h-row > .wf-h-small { display: none; }
+  :host ::ng-deep .wf-h-vit .wf-h-row > *, :host ::ng-deep .wf-h-wep .wf-h-row > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :host ::ng-deep .wf-h-wep .wf-h-row > .wf-h-small { display: none; }
+  :host ::ng-deep .wf-h-bar { height: 14px; margin-top: 4px; }
+  :host ::ng-deep .wf-h-bar-n { font-size: 10px; top: 0; }
+  :host ::ng-deep .wf-h-gun { font-size: 12px; }
+  :host ::ng-deep .wf-h-ammo { font-size: 24px; }
+  :host ::ng-deep .wf-h-ammo small { font-size: 12px; }
+  :host ::ng-deep .wf-h-reload { font-size: 10px; }
+  :host ::ng-deep .wf-h-bar-thin { height: 5px; margin-top: 4px; }
+  :host ::ng-deep .wf-h-today, :host ::ng-deep .wf-h-record { display: none; }
+  :host ::ng-deep .wf-h-alt { display: none; }
+  :host ::ng-deep .wf-h-feed { top: calc(max(8px, env(safe-area-inset-top)) + 142px); right: max(8px, env(safe-area-inset-right)); width: 190px; gap: 4px; }
+  :host ::ng-deep .wf-h-kf { padding: 3px 8px; font-size: 11px; }
+  :host ::ng-deep .wf-h-kf-gun { display: none; }
+  :host ::ng-deep .wf-h-kf:nth-child(n + 3) { display: none !important; }
+  /* Tall phone: the notice sits above the thumb sticks, clear of the Swap/Reload column. */
+  :host ::ng-deep .wf-h-chip {
+    top: auto;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 138px);
+    left: max(8px, env(safe-area-inset-left));
+    right: 104px;
+    transform: none;
+    max-width: none;
+    font-size: 12px;
+    padding: 6px 10px;
+    text-align: center;
+  }
+}
+/* Phone on its side: the notice goes in the top strip between the two corners. */
+@media (max-height: 520px) {
+  .wf-menu-btn { top: max(8px, env(safe-area-inset-top)); left: calc(max(8px, env(safe-area-inset-left)) + 100px); }
+  :host ::ng-deep .wf-h-chip { top: max(8px, env(safe-area-inset-top)); bottom: auto; left: 212px; right: 214px; }
+  :host ::ng-deep .wf-h-alt { display: none; }
+  :host ::ng-deep .wf-h-feed { width: 190px; }
+}
+
+/* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */
+
+.wf-chat { position: absolute; inset: 0; pointer-events: none; z-index: 2; font-family: var(--wf-sans); }
+.wf-chat.wf-h-off { visibility: hidden; }
+/* Open on a phone it is a sheet over the corner buttons (the Locker hides it while open). */
+.wf-chat.wf-c-open { z-index: 3; }
+:host ::ng-deep .wf-chat > * { pointer-events: auto; }
+:host ::ng-deep .wf-chat .wf-btn {
+  min-width: 44px; min-height: 44px; padding: 0 12px;
+  border: 1px solid var(--wf-edge); border-radius: 3px;
+  background: linear-gradient(rgb(32 27 22 / 0.94), rgb(14 12 10 / 0.96));
+  box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 1px 0 rgb(255 220 160 / 0.08);
+  color: var(--wf-bone); font-family: var(--wf-serif); font-weight: 600; font-size: 0.8rem;
+  letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+:host ::ng-deep .wf-chat .wf-btn:hover { border-color: var(--wf-ember); }
+:host ::ng-deep .wf-chat button:focus-visible, :host ::ng-deep .wf-c-input:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
+
+/* Desktop: the window sits bottom-left, just above your name plate. */
+:host ::ng-deep .wf-c-box {
+  position: absolute;
+  left: max(20px, env(safe-area-inset-left));
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 112px);
+  width: 340px;
+  padding: 6px 10px 8px;
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 13px;
+}
+:host ::ng-deep .wf-c-head { display: flex; align-items: center; gap: 4px; }
+:host ::ng-deep .wf-c-tabs { display: flex; gap: 4px; flex: 1; }
+:host ::ng-deep .wf-c-tab, :host ::ng-deep .wf-c-fold, :host ::ng-deep .wf-c-hint {
+  min-height: 30px; padding: 0 10px; border: 1px solid var(--wf-edge); background: rgb(18 15 12);
+  color: var(--wf-dim); font-family: var(--wf-serif); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer;
+}
+:host ::ng-deep .wf-c-tab.on { color: var(--wf-bone); border-color: var(--wf-ember); box-shadow: inset 0 -2px 0 var(--wf-ember); }
+:host ::ng-deep .wf-c-tab.wf-c-party.on { border-color: var(--wf-team); box-shadow: inset 0 -2px 0 var(--wf-team); }
+:host ::ng-deep .wf-c-fold { min-width: 30px; padding: 0; font-size: 16px; }
+:host ::ng-deep .wf-c-partyline { color: var(--wf-team); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+:host ::ng-deep .wf-c-log {
+  max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+  overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; touch-action: pan-y;
+}
+:host ::ng-deep .wf-c-line { line-height: 1.35; text-shadow: 0 1px 2px rgb(0 0 0); }
+:host ::ng-deep .wf-c-chan { color: var(--wf-dim); font-size: 11px; }
+:host ::ng-deep .wf-c-name { color: rgb(224 195 138); font-weight: 600; }
+:host ::ng-deep .wf-c-nearby .wf-c-chan { color: var(--wf-good); }
+:host ::ng-deep .wf-c-party .wf-c-chan, :host ::ng-deep .wf-c-party .wf-c-name { color: var(--wf-team); }
+:host ::ng-deep .wf-c-sys { color: var(--wf-dim); font-style: italic; }
+:host ::ng-deep .wf-c-sys.wf-c-party { color: var(--wf-team); }
+:host ::ng-deep .wf-c-form { display: flex; gap: 6px; }
+:host ::ng-deep .wf-c-input {
+  flex: 1; min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid var(--wf-edge); border-radius: 3px;
+  background: rgb(10 8 7); color: var(--wf-bone); font: 14px var(--wf-sans);
+}
+:host ::ng-deep .wf-c-send { min-height: 36px !important; }
+:host ::ng-deep .wf-c-hint { align-self: flex-start; min-height: 24px; font-size: 10px; background: transparent; border-color: rgb(90 70 50 / 0.5); }
+/* Closed: only the last few lines, faded, and the hint. No tabs, no box. */
+:host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-box { background: transparent; border-color: transparent; box-shadow: none; }
+:host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-head,
+:host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-form,
+:host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-partyline { display: none; }
+:host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-log { opacity: 0.75; overflow: hidden; pointer-events: none; }
+:host ::ng-deep .wf-chat.wf-c-open .wf-c-hint { display: none; }
+:host ::ng-deep .wf-c-toggle { display: none !important; }
+:host ::ng-deep .wf-c-badge {
+  min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--wf-ember); color: rgb(20 10 4);
+  font: 700 11px/18px var(--wf-sans); letter-spacing: 0;
+}
+
+/* The invite chip: above the chat window on desktop. */
+:host ::ng-deep .wf-c-chip {
+  position: absolute;
+  left: max(20px, env(safe-area-inset-left));
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 112px + 236px);
+  width: 340px;
+  padding: 8px 10px;
+  display: flex; align-items: center; gap: 8px;
+  border-color: var(--wf-team);
+  font-size: 13px;
+}
+:host ::ng-deep .wf-c-chip-text { flex: 1; color: var(--wf-team); }
+:host ::ng-deep .wf-c-yes { border-color: var(--wf-team) !important; }
+
+/* Short desktop windows: the window shrinks so it stays clear of the minimap column. */
+@media (max-height: 760px) and (min-width: 701px) {
+  :host ::ng-deep .wf-c-log { max-height: 96px; }
+  :host ::ng-deep .wf-c-chip { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 112px + 180px); }
+}
+
+/*
+ * Phones: a 44 px Chat button in the left column under the Locker button; the window opens as a sheet
+ * along the top and nothing of it shows while closed. The invite chip sits above the thumb sticks.
+ */
+@media (max-width: 700px), (max-height: 520px) {
+  :host ::ng-deep .wf-c-toggle {
+    display: inline-flex !important; position: absolute;
+    top: calc(max(8px, env(safe-area-inset-top)) + 184px); left: max(8px, env(safe-area-inset-left)); width: 96px;
+  }
+  :host ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-box { display: none; }
+  :host ::ng-deep .wf-c-box {
+    left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); width: auto;
+    top: max(8px, env(safe-area-inset-top)); bottom: auto; z-index: 3;
+    background: linear-gradient(180deg, rgb(32 27 22 / 0.97), rgb(14 12 10 / 0.98));
+  }
+  :host ::ng-deep .wf-c-tab, :host ::ng-deep .wf-c-fold { min-height: 44px; }
+  :host ::ng-deep .wf-c-fold { min-width: 44px; }
+  :host ::ng-deep .wf-c-log { max-height: 30vh; }
+  :host ::ng-deep .wf-c-input, :host ::ng-deep .wf-c-send { min-height: 44px !important; font-size: 16px; }
+  :host ::ng-deep .wf-c-chip {
+    left: max(8px, env(safe-area-inset-left)); right: 104px; width: auto;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 186px);
+    flex-wrap: wrap; font-size: 12px; padding: 6px 8px;
+  }
+  :host ::ng-deep .wf-c-chip-text { flex-basis: 100%; }
+}
+/* Phone on its side: the button goes under the Locker button; the chip in the top strip. */
+@media (max-height: 520px) {
+  :host ::ng-deep .wf-c-toggle { top: calc(max(8px, env(safe-area-inset-top)) + 52px); left: calc(max(8px, env(safe-area-inset-left)) + 100px); }
+  :host ::ng-deep .wf-c-log { max-height: 34vh; }
+  :host ::ng-deep .wf-c-chip { top: calc(max(8px, env(safe-area-inset-top)) + 44px); bottom: auto; left: 212px; right: 214px; flex-wrap: nowrap; }
+  :host ::ng-deep .wf-c-chip-text { flex-basis: auto; }
+}
+
+/* ── The Locker (Esc) ──────────────────────────────────────────────────────────────────────── */
+
+.wf-locker {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: max(24px, env(safe-area-inset-top)) max(32px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(32px, env(safe-area-inset-left));
+  overflow: auto;
+  font-family: var(--wf-sans);
+  touch-action: pan-y;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.wf-l-dim { position: fixed; inset: 0; z-index: -1; background: radial-gradient(ellipse at 40% 50%, rgb(20 14 10 / 0.8), rgb(0 0 0 / 0.95)); }
+.wf-l-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.wf-l-tab {
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid var(--wf-edge);
+  background: rgb(18 15 12);
+  color: var(--wf-dim);
+  font-family: var(--wf-serif);
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.wf-l-tab.on { color: var(--wf-bone); border-color: var(--wf-ember); box-shadow: inset 0 -3px 0 var(--wf-ember); }
+.wf-l-tab:focus-visible, .wf-l-slot:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
+.wf-l-back { margin-left: 18px; color: var(--wf-brass); }
+
+.wf-l-body { display: flex; gap: 28px; align-items: stretch; flex: 1 0 auto; }
+.wf-l-plate {
+  position: relative;
+  padding: 24px 28px;
+  background: linear-gradient(180deg, rgb(32 27 22 / 0.94), rgb(14 12 10 / 0.96));
+  border: 1px solid var(--wf-edge);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 1px 0 rgb(255 220 160 / 0.08), 0 8px 24px rgb(0 0 0 / 0.6);
+}
+.wf-l-small { font-size: 12px; color: var(--wf-dim); text-transform: uppercase; letter-spacing: 0.12em; }
+.wf-l-serif { font-family: var(--wf-serif); letter-spacing: 0.06em; text-transform: uppercase; }
+.wf-l-note { color: var(--wf-dim); font-size: 13px; line-height: 1.45; margin: 16px 0 0; }
+.wf-l-plate h3 { font-size: 13px; margin: 22px 0 8px; color: var(--wf-brass); letter-spacing: 0.14em; font-weight: 600; text-transform: uppercase; }
+.wf-l-plate table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.wf-l-plate td { padding: 7px 4px; border-bottom: 1px solid rgb(42 34 25); }
+.wf-l-plate td.n { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wf-l-plate td.em { color: var(--wf-ember); }
+.wf-l-plate td.dim { color: var(--wf-dim); }
+.wf-l-plate tr.head td { color: var(--wf-dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; }
+.wf-l-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; }
+
+.wf-l-doll { width: 420px; flex: none; }
+.wf-l-who { font-size: 26px; margin-top: 4px; overflow-wrap: anywhere; }
+.wf-l-slots { display: flex; flex-direction: column; gap: 14px; margin-top: 24px; }
+.wf-l-slot {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 16px;
+  align-items: center;
+  min-height: 96px;
+  padding: 10px 14px 10px 10px;
+  text-align: left;
+  border: 1px solid var(--wf-edge);
+  background: radial-gradient(circle at 30% 50%, rgb(35 29 23), rgb(12 10 8));
+  color: var(--wf-dim);
+  font-family: var(--wf-sans);
+  font-size: 12px;
+  cursor: pointer;
+}
+.wf-l-slot b { color: var(--wf-bone); font-size: 15px; font-weight: 600; align-self: end; }
+.wf-l-slot span:last-child { align-self: start; text-transform: uppercase; letter-spacing: 0.1em; }
+.wf-l-slot.on { border-color: var(--wf-ember); box-shadow: 0 0 18px rgb(255 122 42 / 0.3); }
+.wf-l-slot.on b { color: var(--wf-ember); }
+/* Placeholder gun silhouettes until the gun art lands (original shapes, CSS only). */
+.wf-l-slot-art { grid-row: 1 / 3; height: 72px; position: relative; }
+.wf-l-slot-art::before, .wf-l-slot-art::after { content: ''; position: absolute; background: rgb(70 60 50); border: 1px solid rgb(0 0 0); }
+.wf-l-slot-art[data-gun='ridgeback']::before { left: 6px; right: 4px; top: 28px; height: 10px; border-radius: 2px; }
+.wf-l-slot-art[data-gun='ridgeback']::after { left: 46px; top: 36px; width: 10px; height: 22px; transform: skewX(12deg); }
+.wf-l-slot-art[data-gun='warden']::before { left: 30px; width: 58px; top: 26px; height: 11px; border-radius: 2px; }
+.wf-l-slot-art[data-gun='warden']::after { left: 34px; top: 35px; width: 12px; height: 24px; transform: skewX(-14deg); }
+
+.wf-l-card { flex: 1; min-width: 0; }
+.wf-l-gunname { font-size: 34px; margin: 4px 0; font-weight: 700; }
+.wf-l-tier { display: inline-block; padding: 2px 8px; border: 1px solid var(--wf-ember); color: var(--wf-ember); font-family: var(--wf-sans); font-size: 12px; letter-spacing: 0.15em; vertical-align: middle; }
+.wf-l-lineage { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.wf-l-lineage span { padding: 5px 9px; border: 1px solid var(--wf-edge); background: rgb(13 11 9); }
+.wf-l-lineage span.on { border-color: var(--wf-ember); }
+
+.wf-l-wide { flex: 1; min-width: 0; }
+.wf-l-wide > h3:first-child { margin-top: 0; }
+.wf-l-skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.wf-l-skin {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 8px 10px;
+  border: 1px solid var(--wf-edge);
+  background: radial-gradient(circle, rgb(35 29 23), rgb(12 10 8));
+  color: var(--wf-dim);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  opacity: 0.6;
+}
+.wf-l-skin b { color: var(--wf-bone); font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.wf-l-skin.on { opacity: 1; border-color: var(--wf-ember); }
+.wf-l-swatch { width: 64px; height: 40px; border: 1px solid rgb(0 0 0); border-radius: 2px; box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.12), inset 0 -6px 10px rgb(0 0 0 / 0.4); }
+
+.wf-l-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.wf-l-tiles div { padding: 10px 12px; border: 1px solid rgb(42 34 25); background: rgb(13 11 9); display: flex; flex-direction: column; gap: 4px; }
+.wf-l-tiles span { font-size: 11px; color: var(--wf-dim); text-transform: uppercase; letter-spacing: 0.1em; }
+.wf-l-tiles b { font-size: 24px; font-variant-numeric: tabular-nums; }
+
+.wf-l-foot { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
+.wf-l-foot .wf-l-note { margin: 0; max-width: 760px; }
+.wf-l-foot .wf-btn { flex: none; padding: 0 22px; }
+
+@media (max-width: 900px) {
+  .wf-locker { padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); gap: 12px; }
+  .wf-l-tab { padding: 0 14px; font-size: 13px; }
+  .wf-l-back { margin-left: 0; }
+  .wf-l-body { flex-direction: column; gap: 12px; }
+  .wf-l-doll { width: auto; }
+  .wf-l-plate { padding: 16px; }
+  .wf-l-slots { flex-direction: row; }
+  .wf-l-slot { flex: 1; grid-template-columns: 1fr; text-align: center; justify-items: center; min-width: 0; }
+  .wf-l-slot-art { grid-row: auto; width: 100px; height: 60px; }
+  .wf-l-gunname { font-size: 24px; }
+  .wf-l-cols { grid-template-columns: 1fr; gap: 0; }
+  .wf-l-foot { flex-direction: column; align-items: stretch; }
+}
+
+/* Locker → Front: your party and everyone on this front. */
+.wf-l-teal { color: var(--wf-team); }
+.wf-l-roster { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 12px; }
+.wf-l-front { width: 100%; }
+.wf-l-front td.n { white-space: nowrap; }
+.wf-l-front td.n .wf-btn { margin-left: 6px; }
+.wf-l-front .wf-btn { font-size: 0.7rem; padding: 0 10px; }
