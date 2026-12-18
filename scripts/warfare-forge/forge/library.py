@@ -27,7 +27,7 @@ REGISTRY = os.path.join(HERE, 'library', 'registry.json')
 THUMBS = os.path.join(HERE, 'catalogue')
 
 FOLDER_KIND = {'env': 'env', 'items': 'item', 'characters': 'character', 'guns': 'gun', 'players': 'base',
-               'loadouts': 'loadout', 'districts': 'district'}
+               'loadouts': 'loadout', 'districts': 'district', 'loot': 'loot'}
 OPS = ('remove', 'keep', 'params', 'materials', 'scale', 'seed', 'texture')
 
 
@@ -93,7 +93,7 @@ def kind_of(spec, path):
 
 def glb_of(spec, kind):
     i = spec['id']
-    return {'env': f'env/{i}.glb', 'item': f'items/{i}.glb', 'character': f'characters/{i}.glb',
+    return {'env': f'env/{i}.glb', 'loot': f'loot/{i}.glb', 'item': f'items/{i}.glb', 'character': f'characters/{i}.glb',
             'gun': f'guns/{i}.glb', 'base': 'characters/player.glb'}.get(kind)
 
 
@@ -150,14 +150,14 @@ def _entry(spec, kind, spec_path, parent=None, ops=None):
     if kind == 'loadout':
         e['children'] = list(spec.get('items', []))       # item ids, re-bound by bone name onto the base
         e['base'] = spec.get('base', 'base')
-    if kind == 'env':
+    if kind in ('env', 'loot'):
         r = resolve(spec)
         parts = json.load(open(PARTS)) if os.path.exists(PARTS) else {}
         e['parts'] = parts.get(spec['id'])   # names a variant can remove/keep (recorded at build time)
         e['tags'] = r.get('tags', [])
         e['category'] = r.get('category', e['category'])
         e['about'] = r.get('about', '')
-        for k in ('piece', 'solid', 'footprint', 'light'):
+        for k in ('piece', 'solid', 'footprint', 'light', 'inv', 'world'):
             if k in r:
                 e[k] = r[k]
             elif k in e:

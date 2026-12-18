@@ -1,0 +1,40 @@
+{
+  "kind": "loot",
+  "id": "bounty_sack",
+  "piece": "loot_bounty_sack",
+  "category": "loot/bounty",
+  "scale": [
+    1.6,
+    1.6,
+    1.6
+  ],
+  "about": "The bounty: a blood-soaked burlap sack, tied off.",
+  "materials": {
+    "main": {
+      "kind": "fabric",
+      "color": "#7a6440",
+      "wear": 0.4,
+      "dirt": 0.8,
+      "blood": 0.7
+    },
+    "rope": {
+      "kind": "fabric",
+      "color": "#5a4a30",
+      "wear": 0.3,
+      "dirt": 0.6
+    }
+  },
+  "inv": {
+    "w": 2,
+    "h": 2,
+    "slot": "bag",
+    "stack": 1
+  },
+  "tags": [
+    "bounty",
+    "objective"
+  ],
+  "tris": 900,
+  "texture": 256,
+  "seed": 3
+}

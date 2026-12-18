@@ -1,0 +1,63 @@
+{
+  "kind": "loot",
+  "id": "ammo_shell",
+  "piece": "loot_ammo",
+  "category": "loot/ammo",
+  "scale": [
+    1.6,
+    1.6,
+    1.6
+  ],
+  "params": {
+    "calibre": "shell"
+  },
+  "about": "Ammo can, calibre band in #b3261e: 12-gauge shells (Mule-12).",
+  "materials": {
+    "main": {
+      "kind": "metal_painted",
+      "color": "olive_dark",
+      "wear": 0.25,
+      "dirt": 0.7
+    },
+    "metal": {
+      "kind": "metal_painted",
+      "color": "gunmetal",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "band": {
+      "kind": "metal_painted",
+      "color": "#b3261e",
+      "wear": 0.15,
+      "dirt": 0.3,
+      "emit": 0.0
+    },
+    "brass": {
+      "kind": "metal_painted",
+      "color": "#b08a3c",
+      "wear": 0.1,
+      "dirt": 0.2,
+      "metal": 1.0,
+      "rough": 0.35
+    },
+    "tip": {
+      "kind": "metal_painted",
+      "color": "#a2241c",
+      "wear": 0.1,
+      "dirt": 0.3
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 1,
+    "slot": "bag",
+    "stack": 20
+  },
+  "tags": [
+    "ammo",
+    "shell"
+  ],
+  "tris": 900,
+  "texture": 256,
+  "seed": 3
+}

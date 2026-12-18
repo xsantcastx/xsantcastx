@@ -11,6 +11,45 @@
   "handles",
   "stencil"
  ],
+ "ammo_heavy": [
+  "band",
+  "can",
+  "handle",
+  "lid",
+  "rounds"
+ ],
+ "ammo_pistol": [
+  "band",
+  "can",
+  "handle",
+  "lid",
+  "rounds"
+ ],
+ "ammo_rifle": [
+  "band",
+  "can",
+  "handle",
+  "lid",
+  "rounds"
+ ],
+ "ammo_shell": [
+  "band",
+  "can",
+  "handle",
+  "lid",
+  "rounds"
+ ],
+ "antidote": [
+  "cap",
+  "glass",
+  "label",
+  "liquid"
+ ],
+ "bandage": [
+  "clip",
+  "roll",
+  "tail"
+ ],
  "barrel_fire": [
   "body",
   "fire",
@@ -34,6 +73,11 @@
  "bollard": [
   "body",
   "cap"
+ ],
+ "bounty_sack": [
+  "neck",
+  "rope",
+  "sack"
  ],
  "brazier": [
   "bowl",
@@ -62,6 +106,13 @@
   "glass",
   "hood",
   "wheels"
+ ],
+ "cash_box": [
+  "bands",
+  "box",
+  "handle",
+  "lid",
+  "notes"
  ],
  "crate_wood": [
   "bands",
@@ -110,6 +161,12 @@
   "planks",
   "rebar"
  ],
+ "drop_bag": [
+  "bag",
+  "ends",
+  "straps",
+  "tape"
+ ],
  "dumpster": [
   "body",
   "lid",
@@ -146,6 +203,18 @@
   "head",
   "pole"
  ],
+ "medkit": [
+  "case",
+  "cross",
+  "handle",
+  "zip"
+ ],
+ "nvg": [
+  "bridge",
+  "lenses",
+  "strap",
+  "tubes"
+ ],
  "rubble_heap": [
   "lumps",
   "mound"
@@ -158,6 +227,12 @@
  ],
  "sandbags_low": [
   "bags"
+ ],
+ "scrap": [
+  "bits",
+  "gear",
+  "pipe",
+  "plates"
  ],
  "slab_asphalt": [
   "body"
@@ -184,6 +259,29 @@
  ],
  "slab_plaza": [
   "body"
+ ],
+ "small_safe": [
+  "body",
+  "dial",
+  "door",
+  "feet",
+  "handle",
+  "hinges"
+ ],
+ "supply_crate": [
+  "band",
+  "beacon",
+  "bumpers",
+  "chute",
+  "cords",
+  "crate",
+  "ribs"
+ ],
+ "thermal": [
+  "eyecups",
+  "housing",
+  "lens",
+  "strap"
  ],
  "tree_burnt": [
   "branches",

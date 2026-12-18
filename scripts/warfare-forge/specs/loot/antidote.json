@@ -1,0 +1,48 @@
+{
+  "kind": "loot",
+  "id": "antidote",
+  "piece": "loot_antidote",
+  "category": "loot/medical",
+  "scale": [
+    3.0,
+    3.0,
+    3.0
+  ],
+  "about": "Vial of glowing green antidote: cures infection.",
+  "materials": {
+    "glass": {
+      "kind": "glass",
+      "color": "#2a3a34"
+    },
+    "glow": {
+      "kind": "glow",
+      "color": "#5dff8a",
+      "emit": 4.0
+    },
+    "cap": {
+      "kind": "rubber",
+      "color": "#5a1a1a",
+      "wear": 0.1,
+      "dirt": 0.2
+    },
+    "label": {
+      "kind": "fabric",
+      "color": "#d8d0b8",
+      "wear": 0.2,
+      "dirt": 0.4
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 1,
+    "slot": "bag",
+    "stack": 3
+  },
+  "tags": [
+    "medical",
+    "cure"
+  ],
+  "tris": 900,
+  "texture": 256,
+  "seed": 3
+}

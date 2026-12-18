@@ -1,0 +1,52 @@
+{
+  "kind": "loot",
+  "id": "supply_crate",
+  "piece": "loot_supply_crate",
+  "category": "loot/world",
+  "about": "Air-dropped supply crate, hazard bumpers, red strobe, spent chute. World prop.",
+  "materials": {
+    "main": {
+      "kind": "metal_painted",
+      "color": "olive",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "metal": {
+      "kind": "metal_painted",
+      "color": "gunmetal",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "band": {
+      "kind": "metal_painted",
+      "color": "#d0601a",
+      "wear": 0.25,
+      "dirt": 0.4
+    },
+    "glow": {
+      "kind": "glow",
+      "color": "#ff3020",
+      "emit": 6.0
+    },
+    "chute": {
+      "kind": "fabric",
+      "color": "#b8b2a0",
+      "wear": 0.3,
+      "dirt": 0.6
+    }
+  },
+  "world": true,
+  "solid": "prop",
+  "footprint": [
+    1,
+    1
+  ],
+  "tags": [
+    "supply",
+    "container",
+    "world"
+  ],
+  "texture": 512,
+  "tris": 1400,
+  "seed": 3
+}

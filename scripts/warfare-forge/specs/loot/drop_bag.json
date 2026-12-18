@@ -1,0 +1,36 @@
+{
+  "kind": "loot",
+  "id": "drop_bag",
+  "piece": "loot_drop_bag",
+  "category": "loot/world",
+  "about": "A dead soldier's dropped loot: dirty duffel with a reflective strip. World prop.",
+  "materials": {
+    "main": {
+      "kind": "fabric",
+      "color": "#5a5238",
+      "wear": 0.4,
+      "dirt": 0.9,
+      "blood": 0.2
+    },
+    "strap": {
+      "kind": "fabric",
+      "color": "black",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "tape": {
+      "kind": "glow",
+      "color": "#e8f0d8",
+      "emit": 1.5
+    }
+  },
+  "world": true,
+  "tags": [
+    "drop",
+    "container",
+    "world"
+  ],
+  "tris": 1400,
+  "texture": 512,
+  "seed": 3
+}

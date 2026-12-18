@@ -491,9 +491,11 @@ def make_parts(spec):
             for k, v in spec.get('materials', {}).items()}
     ctx = Ctx(mats, spec.get('seed', 0))
     piece = spec['piece']
-    if piece not in PIECES:
-        raise SystemExit(f"unknown env piece '{piece}' (have: {', '.join(sorted(PIECES))})")
-    parts = PIECES[piece](ctx, dict(spec.get('params', {})))
+    from . import loot                 # loot pickups and drops (forge/loot.py) use the same contract
+    pieces = {**PIECES, **{n[2:]: f for n, f in vars(loot).items() if n.startswith('p_') and callable(f)}}
+    if piece not in pieces:
+        raise SystemExit(f"unknown env piece '{piece}' (have: {', '.join(sorted(pieces))})")
+    parts = pieces[piece](ctx, dict(spec.get('params', {})))
     drop = set(spec.get('remove', []))
     if spec.get('keep'):
         drop |= set(parts) - set(spec['keep'])

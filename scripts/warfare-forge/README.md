@@ -325,6 +325,24 @@ function equip(itemScene: Object3D): void {       // an items/<id>.glb scene
 // Shadows: set light.shadow.normalBias ≈ 0.02 or skinned meshes show stripe acne.
 ```
 
+## Loot and drops (`specs/loot/`, `forge/loot.py`)
+
+Pickups for the inventory and the world props that hold loot, built like env props (`"kind": "loot"`,
+`"piece": "loot_<name>"`, same parts/materials/variants contract) and written to
+`src/assets/warfare/models/loot/<id>.glb` (WebP textures, plain geometry: no MeshoptDecoder needed).
+Inventory items carry `"inv": {"w", "h", "slot", "stack"}`; the inventory thread owns those numbers
+(`src/app/warfare/sim/items.ts`). World props carry `"world": true`. Loose items on the ground reuse
+their own GLB lying flat.
+
+Reading rules (how D2R, PoE and Hunt make drops read from far):
+- Real proportions, shown bigger: `"scale"` 1.6 (2.0 to 3.0 for tiny things) so a pickup is a readable
+  blob at game zoom. Modelled at real size.
+- The identity faces up (the camera sees tops): medkit cross, calibre band on the ammo lid, banknotes.
+- One loud colour per family: medical red/white, ammo olive + calibre band (pistol yellow, rifle blue,
+  shell red, heavy orange), money green, tech black + emissive lens, bounty blood-soaked burlap.
+- A distinct outline each, at rest on z = 0, origin at the footprint centre. Budget <= 1.5k tris and
+  <= 80 KB (the set is 130 to 830 tris, 22 to 67 KB).
+
 ## The asset library (one place for every asset)
 
 Every asset, environment pieces, items, skins, characters, guns and attachments, is listed in
