@@ -330,12 +330,12 @@ def material(colour, grey=0.0, name='groom', wet=0.0, root_dark=0.25):
         # white and silver: even a little melanin reads straw-blond, so pale hair is coloured
         # directly (a cool grey with dark roots) instead of by the melanin model
         h.parametrization = 'COLOR'
-        grey_c = (0.62, 0.64, 0.66, 1.0)
+        grey_c = (0.78, 0.8, 0.82, 1.0)
         dark = (0.06, 0.055, 0.05, 1.0)
         cr = nt.nodes.new('ShaderNodeMix'); cr.data_type = 'RGBA'
         rt = nt.nodes.new('ShaderNodeMapRange')
         nt.links.new(info.outputs['Intercept'], rt.inputs['Value'])
-        rt.inputs['From Max'].default_value = 0.3
+        rt.inputs['From Max'].default_value = 0.09                         # dark only right at the root
         rt.inputs['To Min'].default_value = 0.0; rt.inputs['To Max'].default_value = 1.0
         nt.links.new(rt.outputs['Result'], cr.inputs[0])
         cr.inputs[6].default_value = dark; cr.inputs[7].default_value = grey_c   # A (root) .. B (length)
@@ -386,7 +386,7 @@ STYLES = {
     'crop': [dict(zone='scalp', guides=300, length=0.022, flow=_forward, lift=0.003, gravity=0.0,
                   density=2.4e6, clump=0.45, frizz=0.003, radius=0.00006, wave=0.3, lift_tip=0.007)],
     'slick': [dict(zone='scalp', guides=280, length=0.2, flow=_back, lift=0.0025, gravity='nape',
-                   density=2.2e6, clump=0.7, frizz=0.002, radius=0.00006, wet=0.8, wave=0.08)],
+                   density=2.2e6, clump=0.8, frizz=0.0008, radius=0.00006, wet=0.8, wave=0.08, noise=0.008)],
     'long_greasy': [dict(zone='scalp', guides=320, length=0.34, flow=_part, lift=0.003, gravity='ears',
                          density=2.4e6, recede=0.0, clump=0.82, frizz=0.004, radius=0.000065, wet=0.6, wave=0.12)],
 }
@@ -438,7 +438,8 @@ def _layer(B, L, colour, grey, name, seed, quality, rig, src, collide=()):
              existing_guide_map=False, guide_distance=L.get('clump_size', 0.005))
     if L['frizz']:
         _mod(obj, 'Frizz Hair Curves', factor=1.0, distance=L['frizz'], shape=0.7, seed=seed)
-    _mod(obj, 'Hair Curves Noise', factor=1.0, distance=L['length'] * 0.03, scale=60.0, shape=0.6, seed=seed)
+    _mod(obj, 'Hair Curves Noise', factor=1.0, distance=L['length'] * L.get('noise', 0.03),   # combed styles: little
+         scale=60.0, shape=0.6, seed=seed)
     # collide: nothing that frizz or noise pushed under the skin stays there
     _mod(obj, 'Shrinkwrap Hair Curves', surface=src, offset_distance=L.get('lift', 0.0005) * 0.6, above_surface=0.0, lock_roots=True)
     _mod(obj, 'Set Hair Curve Profile', radius=L['radius'], shape=0.6)
