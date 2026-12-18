@@ -79,6 +79,7 @@ export function planCity(map: WarMap, props: Props): KitPiece[] {
   const crates = ['crate_wood', 'crate_wood', 'crate_wood_open', 'crate_wood_plain'];
   for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) {
     const t = tileAt(map, tx, ty);
+    if (map.houseOf?.[ty * n + tx]) continue; // houses bring their own walls (client/houses3d.ts)
     if (t === Tile.Wall) out.push(...wallPieces(map, tx, ty));
     if (t === Tile.Crate) out.push({ asset: crates[Math.floor(hash(tx, ty, 6) * crates.length)], x: tx + 0.5, z: ty + 0.5, rot: ((tx * 13 + ty * 7) % 7) * 0.08, s: M });
   }
@@ -99,8 +100,8 @@ export interface CityKit {
 /** Tiles per side of one culling chunk. */
 const CHUNK = 12;
 
-export async function buildCity(scene: Scene, map: WarMap, props: Props): Promise<CityKit> {
-  const plan = planCity(map, props);
+export async function buildCity(scene: Scene, map: WarMap, props: Props, extra: KitPiece[] = []): Promise<CityKit> {
+  const plan = [...planCity(map, props), ...extra];
   const ids = [...new Set(plan.map(p => p.asset))];
   const loader = new GLTFLoader();
   const parts = new Map<string, { geo: BufferGeometry; mat: Material }>();

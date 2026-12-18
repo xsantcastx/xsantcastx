@@ -17,7 +17,9 @@ import {
 } from './guns';
 import { createLedger, record, type Ledger } from './ledger';
 import { coverOf, placeProps } from './props';
-import { attachCover, buildAshfall, circleFree, rayToWall, rng, type WarMap } from './map';
+import { attachCover, buildAshfall, circleFree, rayToWall, rng, Tile, tileAt, type WarMap } from './map';
+import { batter, blockingOpening, shatterAlong, soldierOpenings, toggleDoor, zombieWaypoint, nearestOpening } from './openings';
+import { CLIMB_SPEED, PLANKS_CARRIED } from './houses';
 import { createParties, partyKill, sameParty, type Parties } from './party';
 import {
   BOT_AIM_ERROR, BOT_COUNT, BOT_RETREAT_HP, BOT_SIGHT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
@@ -42,6 +44,10 @@ export interface SoldierInput {
   swap: 0 | 1 | null;
   /** Ask for a stance (stand, crouch, prone); null or missing keeps the current one. */
   stance?: Stance | null;
+  /** Open or shut the nearest door (acts on the press, sim/openings.ts). */
+  use?: boolean;
+  /** Hold to nail a plank over the nearest door or window. */
+  barricade?: boolean;
 }
 
 export interface GunState {
@@ -90,6 +96,10 @@ export interface Soldier {
   thinkAt: number;
   /** Died to the dead: playing a zombie for a minute (sim/zombies.ts). */
   risen?: RisenState | null;
+  /** Planks carried for barricading, the `use` key last step, and seconds into the plank being nailed. */
+  planks: number;
+  usePressed: boolean;
+  boarding: number;
 }
 
 export interface Zombie {
@@ -120,7 +130,9 @@ export type WarEvent =
   | { type: 'death'; victim: string; by: string }
   | { type: 'bite'; target: string }
   | { type: 'infected'; victim: string; by: UndeadKind }
-  | { type: 'blast'; x: number; y: number };
+  | { type: 'blast'; x: number; y: number }
+  // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
+  | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
 
 export interface World {
   time: number;
@@ -194,7 +206,7 @@ export function addSoldier(w: World, id: string, name: string, bot: boolean): So
     guns: [{ id: START_KIT[0], ammo: 0, serial: '' }, { id: START_KIT[1], ammo: 0, serial: '' }],
     active: 0, nextShotAt: 0, reloadUntil: 0, combatUntil: 0, shieldUntil: 0, inSafe: true, stance: 'stand',
     kills: 0, zombieKills: 0, killedBy: null, input: idleInput(), firePressed: false,
-    goalX: CX, goalY: CY, thinkAt: 0,
+    goalX: CX, goalY: CY, thinkAt: 0, planks: PLANKS_CARRIED, usePressed: false, boarding: 0,
   };
   placeInHaven(w, s);
   w.soldiers.set(id, s);
@@ -229,6 +241,7 @@ export function step(w: World, dt: number): void {
     if (s.risen) { risenStep(w, s, dt, undeadHooks); continue; }
     if (s.bot) think(w, s);
     moveSoldier(w, s, dt);
+    soldierOpenings(w, s, dt);
     useGun(w, s);
   }
   for (const z of w.zombies) moveZombie(w, z, dt);
@@ -264,6 +277,8 @@ function respawn(w: World, s: Soldier): void {
   s.killedBy = null;
   s.inSafe = true;
   s.risen = null;
+  s.planks = PLANKS_CARRIED;
+  s.boarding = 0;
   placeInHaven(w, s);
   record(w.ledger, { t: w.time, kind: 'spawn', actor: s.id, x: s.x, y: s.y });
 }
@@ -300,7 +315,7 @@ export function moveSoldier(w: World, s: Soldier, dt: number): void {
     s.stance = want;
     record(w.ledger, { t: w.time, kind: 'stance', actor: s.id, x: s.x, y: s.y, name: want });
   }
-  const speed = SOLDIER_SPEED * dt * (s.risen ? 1 : STANCES[s.stance].speed);
+  const speed = SOLDIER_SPEED * dt * (s.risen ? 1 : STANCES[s.stance].speed) * climbing(w, s.x, s.y);
   const tagged = w.time < s.combatUntil;
   const tryMove = (nx: number, ny: number) => {
     if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS)) return false;
@@ -320,6 +335,11 @@ export function moveSoldier(w: World, s: Soldier, dt: number): void {
     s.combatUntil = 0;
     s.hp = Math.min(SOLDIER_HP, s.hp + HAVEN_REGEN_PER_S * dt);
   }
+}
+
+/** Climbing through an empty window frame is slow (sim/houses.ts CLIMB_SPEED). */
+function climbing(w: World, x: number, y: number): number {
+  return tileAt(w.map, Math.floor(x / TILE), Math.floor(y / TILE)) === Tile.Window ? CLIMB_SPEED : 1;
 }
 
 function useGun(w: World, s: Soldier): void {
@@ -382,6 +402,7 @@ function useGun(w: World, s: Soldier): void {
     break;
   }
   const x2 = ox + dx * dist, y2 = oy + dy * dist;
+  shatterAlong(w, ox, oy, dx, dy, dist, s.id);
   w.events.push({ type: 'shot', by: s.id, weapon: gun.id, x1: ox, y1: oy, x2, y2 });
   record(w.ledger, { t: w.time, kind: 'shot', actor: s.id, weapon: gun.id, serial: gun.serial, x: s.x, y: s.y, dist });
   gunShot(w.armory, gun.serial);
@@ -580,8 +601,11 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
     if (w.rand() < dt * 0.4) z.wander += (w.rand() - 0.5) * 2;
     gx = z.x + Math.cos(z.wander) * 50; gy = z.y + Math.sin(z.wander) * 50;
   }
-  const speed = zombieSpeed(z, w.time) * (target ? 1 : 0.45) * dt;
+  const speed = zombieSpeed(z, w.time) * (target ? 1 : 0.45) * dt * climbing(w, z.x, z.y);
   const d = Math.hypot(gx - z.x, gy - z.y);
+  // A goal inside a house: walk to its nearest way in first (sim/openings.ts).
+  const hunting = !!target || w.time < z.noiseUntil;
+  if (hunting && !(target && d < SOLDIER_RADIUS + ZOMBIE_RADIUS + 4)) ({ x: gx, y: gy } = zombieWaypoint(w, z, gx, gy));
   if (target && d < SOLDIER_RADIUS + ZOMBIE_RADIUS + 4) {
     if (w.time >= z.biteAt) {
       z.biteAt = w.time + type.biteEvery;
@@ -594,8 +618,16 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
     }
     return;
   }
-  if (d < 2) return;
+  if (Math.hypot(gx - z.x, gy - z.y) < 2) return;
   const base = Math.atan2(gy - z.y, gx - z.x);
+  // Something shut in the way of a hunting zombie: batter it.
+  if (hunting) {
+    const o = blockingOpening(w, z, base);
+    if (o) {
+      if (w.time >= z.biteAt) { z.biteAt = w.time + type.biteEvery; batter(w, z, o, type.bite); }
+      return;
+    }
+  }
   // Slide round walls: try straight, then ever wider turns either side.
   for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
     const a = base + off;
@@ -656,9 +688,11 @@ function think(w: World, s: Soldier): void {
     inp.my = Math.sin(toGoal);
     if (s.guns[s.active].ammo < WEAPONS[s.guns[s.active].id].magazine / 2) inp.reload = true;
   }
-  // Stuck on a wall: turn and pick a new goal soon.
+  // Stuck on a wall: open a shut door in the way, else turn and pick a new goal soon.
   const ahead = circleFree(w.map, s.x + inp.mx * 6, s.y + inp.my * 6, SOLDIER_RADIUS);
-  if (!ahead) {
+  const door = ahead ? null : nearestOpening(w, s.x + inp.mx * 12, s.y + inp.my * 12, o => o.kind === 'door' && !o.open && !o.broken && o.planks === 0);
+  if (door) toggleDoor(w, door, s.id);
+  else if (!ahead) {
     const side = Math.cos(w.time * 0.5 + s.id.length) > 0 ? 1 : -1;
     const a = Math.atan2(inp.my, inp.mx) + side * Math.PI / 2;
     inp.mx = Math.cos(a); inp.my = Math.sin(a);

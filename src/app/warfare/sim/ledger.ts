@@ -23,7 +23,9 @@ export type LedgerKind =
   | 'infected' | 'riseEnd' | 'blast' | 'restless' | 'nightfall' | 'dawn'
   // Parties and chat (sim/party.ts, sim/chat.ts). A chat row keeps the channel and the length only;
   // the words themselves go to the server's separate moderation log, never to the ledger.
-  | 'partyCreate' | 'partyInvite' | 'partyJoin' | 'partyLeave' | 'chat';
+  | 'partyCreate' | 'partyInvite' | 'partyJoin' | 'partyLeave' | 'chat'
+  // Houses (sim/openings.ts): a door or window opened, shut, boarded, torn at or broken (name = kind:what).
+  | 'opening';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

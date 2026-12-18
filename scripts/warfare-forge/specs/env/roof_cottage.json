@@ -5,10 +5,10 @@
   "ops": [
     {
       "params": {
-        "length": 14.36,
+        "length": 12.36,
         "depth": 12.36,
         "pitch": 26,
-        "chimney": 3.16
+        "chimney": 2.72
       }
     }
   ],
@@ -16,6 +16,6 @@
     "prefab",
     "cottage"
   ],
-  "about": "Roof sized for the cottage prefab (8x7 tiles).",
+  "about": "Roof sized for the cottage prefab (7x7 tiles).",
   "tris": 900
 }
