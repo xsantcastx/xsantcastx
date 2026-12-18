@@ -56,6 +56,14 @@ def macros(b):
     return d
 
 
+def _data_target(rel):
+    """A target by its path under MPFB's data/targets (expression units: 'expression/units/caucasian/...')."""
+    import os
+    mod = importlib.import_module(EXT)
+    p = os.path.join(os.path.dirname(mod.__file__), 'data', 'targets', rel + '.target.gz')
+    return p if os.path.exists(p) else None
+
+
 def _centroids(obj):
     """Joint helper cubes -> their centres (MakeHuman marks every joint with a little cube)."""
     gi = {g.index: g.name for g in obj.vertex_groups}
@@ -80,7 +88,7 @@ def build(b, name='body'):
     obj.name = name
     from . import face                 # the face knobs as MakeHuman's CC0 face targets (face.mh_targets)
     for tname, w in face.mh_targets(b).items():
-        path = TS.target_full_path(tname)
+        path = TS.target_full_path(tname) if '/' not in tname else _data_target(tname)
         if path and w > 0.005:
             TS.load_target(obj, path, weight=min(1.0, w), name=tname)
     for m in list(obj.modifiers):
@@ -93,6 +101,8 @@ def build(b, name='body'):
         obj.shape_key_remove(obj.data.shape_keys.key_blocks['mix'])
     C = _centroids(obj)
     P = _forge_rest_pose(HS, obj)      # straight arms 40 degrees down, legs under the hips, like joints()
+    from . import mhproxy              # CC0 eyebrows and eyelashes, fitted on the full base mesh (they use its helpers)
+    b['mh_proxies'] = mhproxy.dress_face(obj, b)
     body_g = obj.vertex_groups['body'].index
     bm = bmesh.new(); bm.from_mesh(obj.data)
     dl = bm.verts.layers.deform.verify()
@@ -104,6 +114,9 @@ def build(b, name='body'):
     k = b['height'] / top
     for v in obj.data.vertices:
         v.co *= k
+    for n in b['mh_proxies']:
+        for v in bpy.data.objects[n].data.vertices:
+            v.co *= k
     C = {n: c * k for n, c in C.items()}
     P = {n: c * k for n, c in P.items()}
     h = b['height'] / 1.8

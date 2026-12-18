@@ -137,6 +137,28 @@ RICH = ('bone', 'leather', 'fabric', 'cloth_torn', 'skin', 'wood', 'hair')
 SPEC = {'hair': 0.45, 'fabric': 0.1, 'cloth_torn': 0.1, 'leather': 0.3, 'skin': 0.32, 'bone': 0.35, 'wood': 0.2}
 
 
+_MH_LUM = 0.35   # mean luminance of the MakeHuman skin texture (set when it is loaded)
+
+
+def _mh_skin_tex():
+    """MakeHuman's CC0 old-skin texture from the system assets (forge/mhproxy.py ROOT), or None."""
+    import os
+    global _MH_LUM
+    from .mhproxy import ROOT
+    p = os.path.join(ROOT, 'skins', 'old_caucasian_male', 'old_lightskinned_male_diffuse.png')
+    if not os.path.exists(p):
+        return None
+    im = bpy.data.images.load(p, check_existing=True)
+    if not im.get('forge_lum'):
+        import numpy as np
+        px = np.empty(im.size[0] * im.size[1] * im.channels, dtype=np.float32)
+        im.pixels.foreach_get(px)
+        px = px.reshape(-1, im.channels)[::17, :3]
+        im['forge_lum'] = float((px @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)).mean())
+    _MH_LUM = im['forge_lum']
+    return p
+
+
 def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
     """Grounded surfaces for bone, leather, fabric, torn cloth, skin and wood: colour built as
     relative tints of the base (so near-black cloth still varies), multi-scale grime (fine recesses,
@@ -248,6 +270,23 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
         col = _mix(g, _tint(base, 0.8), _tint(base, 1.04), m1)
         col = _mix(g, col, _tint(base, (1.08, 0.8, 0.78)), _mul(g, _ramp_f(g, m1, 0.55, 0.8), 0.6))
         col = _mix(g, col, _tint(base, (0.8, 0.86, 1.0)), _mul(g, _ramp_f(g, m2, 0.45, 0.7), 0.5))
+        # MakeHuman bodies: the CC0 old-skin photo texture (system assets) under everything, as luminance
+        # detail only (wrinkles, pores, blotches, veins) so the colour stays ours; 0 on other bodies
+        tex = _mh_skin_tex()
+        if tex:
+            on = g.n('ShaderNodeAttribute', _attribute_name='mh_skin').outputs['Fac']
+            uvn = g.n('ShaderNodeUVMap', _uv_map='mh_uv')
+            it = g.n('ShaderNodeTexImage')
+            it.image = bpy.data.images.load(tex, check_existing=True)
+            g.set(it, 'Vector', uvn.outputs['UV'])
+            lum = g.n('ShaderNodeRGBToBW', Color=it.outputs['Color']).outputs[0]
+            det = _math(g, 'DIVIDE', lum, _MH_LUM, clamp=False)
+            det = _math(g, 'POWER', det, 1.6, clamp=False)                                    # a touch more contrast
+            kd = _add(g, 1.0, _mul(g, on, _math(g, 'SUBTRACT', det, 1.0, clamp=False)))
+            col = _mix(g, col, g.n('ShaderNodeCombineColor', Red=kd, Green=kd, Blue=kd).outputs[0], 1.0, 'MULTIPLY')
+            mh_bump = _mul(g, on, lum)
+        else:
+            mh_bump = None
         fa = g.n('ShaderNodeAttribute', _attribute_name='face')
         fz = g.n('ShaderNodeSeparateColor', Color=fa.outputs['Color'])
         red, lip, brow, shade = fz.outputs[0], fz.outputs[1], fz.outputs[2], fa.outputs['Alpha']
@@ -273,6 +312,8 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
         g.set(wr, 'Vector', _warp(g, obj, 0.05, 10))
         bump_h = _add(g, _mul(g, pores, 0.1), _mul(g, pit, 0.16), _mul(g, wr.outputs['Distance'], 0.5), _mul(g, m1, 0.1),
                       _mul(g, _mul(g, brow, hairs), 0.25))
+        if mh_bump is not None:
+            bump_h = _add(g, bump_h, _mul(g, mh_bump, 0.8))
         # oily on the nose and forehead, satin lips, dry and matte elsewhere; pores break up the sheen
         r = _add(g, 0.56, _mul(g, m1, 0.12), _mul(g, grime, 0.25), _mul(g, red, -0.14), _mul(g, lip, -0.16),
                  _mul(g, pit, 0.06), _mul(g, brow, 0.2))
