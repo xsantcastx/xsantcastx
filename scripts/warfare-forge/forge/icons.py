@@ -47,6 +47,7 @@ PAD = 1.1          # frame margin around the model's projected bounds
 ANGLES = {
     'armour': (18, 8, False),     # chest, shirts, capes: front, a little to the side
     'pair':   (18, 8, 'pair'),    # boots, greaves, arm lames, pauldrons: the two sides pulled together
+    'boots':  (90, 18, 'boots'),  # boots: side on, toes to the left, the left boot a little behind the right
     'gloves': (90, 12, 'gloves'), # gloves: laid flat side by side, backs up, fingers together, one over the other
     'head':   (35, 16, False),    # helms, caps, masks, goggles: three-quarter front, from a little above
     'band':   (90, 35, False),    # an armband: from the side and above, so the band shows its face
@@ -60,7 +61,7 @@ ANGLES = {
 }
 CATEGORY = {'head': 'head', 'eyes': 'head', 'face': 'head', 'torso': 'armour', 'vest': 'armour',
             'cape': 'pack', 'shoulders': 'pair', 'arms': 'pair', 'arm': 'band', 'hands': 'gloves',
-            'belt': 'belt', 'legs': 'legs', 'knees': 'pair', 'feet': 'pair', 'back': 'pack',
+            'belt': 'belt', 'legs': 'legs', 'knees': 'pair', 'feet': 'boots', 'back': 'pack',
             'hand': 'staff'}
 LIFT = 0.16        # dark items: lift the icon's exposure until its mean brightness reaches this (sRGB 0..1)
 DARK = 0.22        # below this mean brightness an item also gets a second rim, so black gear keeps its outline
@@ -283,6 +284,29 @@ def _lay_gloves(objs, fan=50.0, overlap=0.18):
                 v.co = Mi @ (M @ v.co + shift)
 
 
+def _lay_boots(objs, depth=0.07, back=0.28, lift=0.025):
+    """Boots stand a stride apart. For a side-on icon put them one behind the other: the right boot
+    (-X) in front, nearer the camera (+X), the left boot `depth` behind it, set `back` of a boot's length
+    toward the heel and `lift` up, so both soles and toes show."""
+    from mathutils import Vector
+    pts = {-1: [], 1: []}
+    for o in objs:
+        for v in o.data.vertices:
+            w = o.matrix_world @ v.co
+            pts[1 if w.x > 0 else -1].append(w)
+    if not pts[1] or not pts[-1]:
+        return
+    length = max(max(p.y for p in q) - min(p.y for p in q) for q in pts.values())
+    cx = {s: sum(p.x for p in q) / len(q) for s, q in pts.items()}
+    move = {-1: Vector((depth / 2 - cx[-1], 0, 0)),
+            1: Vector((-depth / 2 - cx[1], back * length, lift))}
+    for o in objs:
+        M, Mi = o.matrix_world, o.matrix_world.inverted()
+        for v in o.data.vertices:
+            w = M @ v.co
+            v.co = Mi @ (w + move[1 if w.x > 0 else -1])
+
+
 def _light(sc, name, d, color, energy, size=2.0):
     import bpy
     from mathutils import Vector
@@ -335,8 +359,13 @@ def render(glb, out, w, h, cat='armour', tier=None):
         meshes = [o for o in sc.objects if o.type == 'MESH' and o.visible_get()]   # not the importer's bone shapes
         if not meshes:
             raise RuntimeError('no mesh in ' + glb)
+        for o in meshes:                  # a still icon: the skin is at rest, and the moves below are in world space
+            for md in [md for md in o.modifiers if md.type == 'ARMATURE']:
+                o.modifiers.remove(md)
         if half == 'pair':
             _pull_together(meshes)
+        elif half == 'boots':
+            _lay_boots(meshes)
         elif half == 'gloves':
             _lay_gloves(meshes)
         elif half:

@@ -803,7 +803,7 @@ def g_boots(ctx, p):
             out.append((box(Vector((mid.x, mid.y, 0.036)), (0.104 * ctx.k, ln * 1.01, 0.008), sole, bevel=0.003, segs=1, name='welt'), 'foot.' + s))
         if p.get('toe_cap'):
             tc = an.lerp(te, 0.92)
-            out.append((sphere(Vector((tc.x, tc.y + 0.005, 0.045)), 0.05 * ctx.k, ctx.mat(p['toe_cap']), scale=(1.0, 0.8, 0.55),
+            out.append((sphere(Vector((tc.x, tc.y + 0.005, 0.036)), 0.05 * ctx.k, ctx.mat(p['toe_cap']), scale=(1.06, 0.82, 0.42),
                                cut=-0.1, segs=14, rings=8, name='toe_cap'), 'foot.' + s))
         if p.get('laces'):
             lm = ctx.mat(p['laces'])

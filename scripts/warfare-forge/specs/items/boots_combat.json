@@ -44,12 +44,6 @@
       "laces": "laces",
       "toe_cap": "sole",
       "shaft": "boots"
-    },
-    {
-      "type": "cuffs",
-      "trouser": null,
-      "boot": "boots",
-      "sleeve": null
     }
   ],
   "variants": {
