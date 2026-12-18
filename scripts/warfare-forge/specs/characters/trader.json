@@ -1,0 +1,202 @@
+{
+ "id": "trader",
+ "kind": "character",
+ "clips": "npc",
+ "note": "Haven NPC: the trader. Big, heavy, old scavenger-merchant: full grey beard, beanie, long patched field coat, scarf, fingerless gloves, a belt hung with pouches and an overstuffed pack.",
+ "body": {
+  "height": 1.8,
+  "bulk": 1.15,
+  "shoulders": 1.04,
+  "face_gaunt": 0.2,
+  "eyes_deep": 0.65,
+  "brow": 0.6,
+  "frown": 0.5,
+  "scars": 2,
+  "age": 0.8,
+  "beard": "full",
+  "belly": 1.2,
+  "hair": "buzz",
+  "grey": 0.75,
+  "iris": "#5c4a38",
+  "mh": {
+   "muscle": 0.5,
+   "weight": 0.85,
+   "race": {
+    "caucasian": 0.5,
+    "asian": 0.0,
+    "african": 0.5
+   }
+  },
+  "mh_targets": {
+   "head/head-round": 0.5,
+   "nose/nose-scale-horiz-incr": 0.6,
+   "nose/nose-hump-incr": 0.5,
+   "cheek/l-cheek-inner-incr": 0.4,
+   "cheek/r-cheek-inner-incr": 0.4
+  }
+ },
+ "tris": 6500,
+ "total_tris": 11000,
+ "texture": 1024,
+ "materials": {
+  "skin": {
+   "kind": "skin",
+   "color": "skin_mid",
+   "wear": 0,
+   "dirt": 0.6
+  },
+  "hair": {
+   "kind": "fabric",
+   "color": "#8a8680",
+   "wear": 0,
+   "dirt": 0.3,
+   "scale": 3.0
+  },
+  "coat": {
+   "kind": "fabric",
+   "color": "#4a3f2a",
+   "wear": 0.8,
+   "dirt": 1.0,
+   "blood": 0.05
+  },
+  "sweater": {
+   "kind": "fabric",
+   "color": "#4a2f26",
+   "wear": 0.7,
+   "dirt": 0.9
+  },
+  "trousers": {
+   "kind": "fabric",
+   "color": "#2a2a26",
+   "wear": 0.6,
+   "dirt": 1.0
+  },
+  "glove": {
+   "kind": "fabric",
+   "color": "#1f1d1a",
+   "wear": 0.7,
+   "dirt": 0.9
+  },
+  "cloak": {
+   "kind": "fabric",
+   "color": "#3b3424",
+   "wear": 0.8,
+   "dirt": 1.0
+  },
+  "scarf": {
+   "kind": "fabric",
+   "color": "#5a4a2e",
+   "wear": 0.6,
+   "dirt": 0.8
+  },
+  "beanie": {
+   "kind": "fabric",
+   "color": "#2c2a26",
+   "wear": 0.5,
+   "dirt": 0.7
+  },
+  "strap": {
+   "kind": "leather",
+   "color": "#2a1d14",
+   "wear": 0.7,
+   "dirt": 0.8
+  },
+  "pouch": {
+   "kind": "fabric",
+   "color": "#4a3f2c",
+   "wear": 0.7,
+   "dirt": 0.9
+  },
+  "pack": {
+   "kind": "fabric",
+   "color": "#3a3a2a",
+   "wear": 0.8,
+   "dirt": 1.0
+  },
+  "boots": {
+   "kind": "leather",
+   "color": "#2a1f17",
+   "wear": 0.6,
+   "dirt": 1.0
+  },
+  "sole": {
+   "kind": "rubber",
+   "color": "black",
+   "dirt": 1.0
+  },
+  "laces": {
+   "kind": "fabric",
+   "color": "#141312",
+   "wear": 0.2,
+   "dirt": 0.8
+  }
+ },
+ "outfit": {
+  "torso": "coat",
+  "upper_arm": "coat",
+  "forearm": "coat",
+  "hand": "glove",
+  "hips": "trousers",
+  "thigh": "trousers",
+  "shin": "trousers",
+  "foot": "boots"
+ },
+ "thickness": {
+  "coat": 0.02,
+  "trousers": 0.012,
+  "glove": 0.004,
+  "boots": 0.02
+ },
+ "gear": [
+  {
+   "type": "hair",
+   "style": "crop"
+  },
+  {
+   "type": "eyes_human"
+  },
+  {
+   "type": "boots",
+   "sole": "sole",
+   "lugs": true,
+   "laces": "laces",
+   "toe_cap": "sole",
+   "shaft": "boots"
+  },
+  {
+   "type": "cuffs",
+   "trouser": "trousers",
+   "boot": "boots",
+   "sleeve": "coat"
+  },
+  {
+   "type": "robe",
+   "mat": "cloak",
+   "rag": 0.4,
+   "seed": 12
+  },
+  {
+   "type": "helmet",
+   "style": "beanie",
+   "mat": "beanie"
+  },
+  {
+   "type": "belt",
+   "pouches": [
+    40,
+    90,
+    140,
+    220,
+    320
+   ],
+   "holster": false,
+   "mat": "strap",
+   "pouch_mat": "pouch"
+  },
+  {
+   "type": "backpack",
+   "mat": "pack",
+   "size": 1.0
+  }
+ ]
+}

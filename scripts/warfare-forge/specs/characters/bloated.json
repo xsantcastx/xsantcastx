@@ -1,0 +1,248 @@
+{
+  "id": "bloated",
+  "kind": "character",
+  "clips": "bloated",
+  "body": {
+    "height": 1.84,
+    "bulk": 1.55,
+    "shoulders": 1.15,
+    "chest": 1.25,
+    "belly": 2.3,
+    "hips": 1.3,
+    "arm_bulk": 1.45,
+    "leg_bulk": 1.4,
+    "neck": 1.4,
+    "gaunt": 0.0,
+    "hunch": 0.35,
+    "head_forward": 0.08,
+    "asym": 1.1,
+    "jaw": 1.2,
+    "rot": 1.0,
+    "jaw_open": 0.4,
+    "nose_gone": 0.7,
+    "lipless": 0.3,
+    "seed": 41
+  },
+  "tris": 3600,
+  "total_tris": 5400,
+  "texture": 1024,
+  "materials": {
+    "skin": {
+      "kind": "zombie_skin",
+      "color": "#2e3024",
+      "wear": 0,
+      "dirt": 0.6,
+      "blood": 0.7
+    },
+    "pants": {
+      "kind": "cloth_torn",
+      "color": "#2b2820",
+      "wear": 0.6,
+      "dirt": 1.0,
+      "blood": 0.5
+    },
+    "shoes": {
+      "kind": "leather",
+      "color": "#1a1613",
+      "wear": 0.5,
+      "dirt": 1.0
+    },
+    "rags": {
+      "kind": "cloth_torn",
+      "color": "#23201d",
+      "wear": 0.2,
+      "dirt": 1.0,
+      "blood": 0.5
+    },
+    "bone": {
+      "kind": "bone",
+      "color": "bone",
+      "wear": 0.2,
+      "dirt": 0.7,
+      "blood": 0.4
+    },
+    "teeth": {
+      "kind": "bone",
+      "color": "#8a7a58",
+      "wear": 0.2,
+      "dirt": 0.8,
+      "blood": 0.6
+    },
+    "gore": {
+      "kind": "flesh",
+      "color": "#3e1a0c",
+      "wear": 0,
+      "dirt": 0.5,
+      "blood": 0.5
+    },
+    "pus": {
+      "kind": "flesh",
+      "color": "#5d5a26",
+      "wear": 0,
+      "dirt": 0.4,
+      "blood": 0.2
+    },
+    "belt": {
+      "kind": "leather",
+      "color": "#16100c",
+      "wear": 0.6,
+      "dirt": 0.9
+    },
+    "hair": {
+      "kind": "fabric",
+      "color": "#0e0b08",
+      "wear": 0,
+      "dirt": 0.6,
+      "scale": 3.0
+    },
+    "undershirt": {
+      "kind": "cloth_torn",
+      "color": "#4a4636",
+      "wear": 0.3,
+      "dirt": 1.0,
+      "blood": 0.6
+    },
+    "scar": {
+      "kind": "flesh",
+      "color": "#3a1814",
+      "dirt": 0.4,
+      "blood": 0.4
+    },
+    "iron": {
+      "kind": "iron",
+      "color": "#2b2826",
+      "wear": 0.4,
+      "dirt": 0.9
+    }
+  },
+  "outfit": {
+    "head": "skin",
+    "neck": "skin",
+    "torso": "skin",
+    "upper_arm": "skin",
+    "forearm": "skin",
+    "hand": "skin",
+    "hips": "pants",
+    "thigh": "pants",
+    "shin": "pants",
+    "foot": "shoes"
+  },
+  "thickness": {
+    "pants": 0.012,
+    "shoes": 0.012
+  },
+  "gear": [
+    {
+      "type": "eyes"
+    },
+    {
+      "type": "teeth",
+      "count": 5,
+      "seed": 9,
+      "size": 1.2
+    },
+    {
+      "type": "cuffs",
+      "trouser": "pants",
+      "boot": "shoes",
+      "sleeve": null
+    },
+    {
+      "type": "tatters",
+      "at": "cuff",
+      "count": 5,
+      "len": 0.08,
+      "mat": "pants",
+      "seed": 15
+    },
+    {
+      "type": "wound",
+      "at": "belly",
+      "ang": 8,
+      "dz": 0.0,
+      "size": 0.12,
+      "chunks": 4,
+      "drip": 0.2,
+      "seed": 16
+    },
+    {
+      "type": "gut",
+      "ang": 8,
+      "dz": -0.01,
+      "len": 0.3
+    },
+    {
+      "type": "wound",
+      "at": "chest",
+      "ang": -35,
+      "size": 0.06,
+      "chunks": 2,
+      "drip": 0.1,
+      "seed": 17
+    },
+    {
+      "type": "wound",
+      "at": "chest",
+      "ang": 50,
+      "dz": 0.06,
+      "size": 0.045,
+      "chunks": 1,
+      "drip": 0.08,
+      "seed": 18
+    },
+    {
+      "type": "wound",
+      "at": "neck",
+      "ang": 20,
+      "size": 0.05,
+      "chunks": 2,
+      "drip": 0.12,
+      "seed": 19
+    },
+    {
+      "type": "stitches",
+      "path": [
+        [
+          -55,
+          -0.02
+        ],
+        [
+          -40,
+          -0.14
+        ],
+        [
+          -30,
+          -0.26
+        ]
+      ]
+    },
+    {
+      "type": "wound",
+      "at": "thigh.L",
+      "t": 0.5,
+      "ang": 10,
+      "size": 0.06,
+      "lip": "pants",
+      "seed": 20
+    },
+    {
+      "type": "boils",
+      "count": 14,
+      "size": 0.038,
+      "seed": 3,
+      "burst": 0.35,
+      "z": [
+        -0.4,
+        -0.02
+      ]
+    },
+    {
+      "type": "tatters",
+      "at": "hem",
+      "count": 6,
+      "len": 0.1,
+      "mat": "undershirt",
+      "seed": 21
+    }
+  ]
+}
