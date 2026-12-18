@@ -19,8 +19,13 @@ Design doc (owner-approved): https://claude.ai/artifact/E6qujvKrk3skJiDavHjgsi
   closest soldier they can see, come toward gunfire, never cross a safe-zone line.
 - **Stand-in soldiers**: 7 bots so the front feels alive before the server exists. They hunt zombies first,
   shoot players too, retreat to Haven when hurt.
-- **Kill counter**: kills this life on the HUD; kills today (players and zombies) kept on the device and reset at
-  midnight UTC (`warfare/client/today.ts`). Kill feed on the right.
+- **Kill counter**: kills today (players and zombies) kept on the device and reset at midnight UTC
+  (`warfare/client/today.ts`); totals in the Locker's Stats tab.
+- **HUD (v4, 2026-12-18)**: as little as possible. A caged health orb bottom-left (green while risen), an armour
+  orb bottom-right (empty: `Soldier.armour` is 0 until armour exists), ammo as a small number by the crosshair
+  with a reload ring, one notice chip at the top centre and a 2 s line under it when you or your party kill
+  someone. No minimap: the map is an item (TODO: a compass sets `hasCompass` in game.ts, then M opens it).
+  Phones put the two orbs small in the top corners, since thumbs cover the bottom ones.
 - **Rotating Outposts and Haven** marked with fire and stone, visible at night.
 - **Phones**: twin thumb sticks (right stick aims and auto-fires), Swap and Reload as ≥ 44 px DOM buttons,
   HUD only in the corners and the top strip. The in-world consent bar docks below the canvas.

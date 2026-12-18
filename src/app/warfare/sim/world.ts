@@ -61,6 +61,9 @@ export interface Soldier {
   y: number;
   aim: number;
   hp: number;
+  /** Armour soaks hits before health (none in the sim yet: the HUD shows the empty orb). */
+  armour: number;
+  maxArmour: number;
   alive: boolean;
   respawnAt: number;
   guns: [GunState, GunState];
@@ -180,7 +183,7 @@ export function inSafeZone(x: number, y: number, t: number): boolean {
 
 export function addSoldier(w: World, id: string, name: string, bot: boolean): Soldier {
   const s: Soldier = {
-    id, name, bot, x: CX, y: CY, aim: 0, hp: SOLDIER_HP, alive: true, respawnAt: 0,
+    id, name, bot, x: CX, y: CY, aim: 0, hp: SOLDIER_HP, armour: 0, maxArmour: 100, alive: true, respawnAt: 0,
     guns: [{ id: START_KIT[0], ammo: 0, serial: '' }, { id: START_KIT[1], ammo: 0, serial: '' }],
     active: 0, nextShotAt: 0, reloadUntil: 0, combatUntil: 0, shieldUntil: 0, inSafe: true, stance: 'stand',
     kills: 0, zombieKills: 0, killedBy: null, input: idleInput(), firePressed: false,

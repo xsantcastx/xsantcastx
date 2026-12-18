@@ -1,45 +1,35 @@
 /**
- * hud-dom.ts — the Warfare HUD as plain DOM plates over the world (owner-approved dark mock-up, 2026-12-18).
+ * hud-dom.ts — the Warfare HUD: as little as possible (owner, 2026-12-18).
  *
- * Built once, then updated every frame by writing only what changed: text through `textContent`, bars
- * through `transform: scaleX()` (compositor only, no layout). Nothing here reads layout, so the frame
- * never forces a reflow. The minimap is a small canvas of its own, redrawn ten times a second.
+ * Two caged orbs, health bottom-left and armour bottom-right, painted on their own small canvases in
+ * the look of the approved mock-up (warfare-hud-v4: a rusted, spiked iron cage round a glass orb of
+ * liquid with a wavy surface). The cage is painted once into an offscreen bitmap; only the liquid is
+ * redrawn, about twenty times a second while it moves. One notice chip at the top centre, with a 2 s
+ * line under it when you or your party kill someone. Ammo is drawn by game.ts next to the crosshair.
  *
- * Layout (CSS in warfare.component.css, `.wf-h-*`): minimap and zone top-left, notices top-centre,
- * kill feed top-right, soldier plate bottom-left, gun plate bottom-right. On phones the plates pack
- * into the top corners so the thumb sticks own the bottom, and the middle half of the world stays clear.
+ * The map is an item: no minimap in play. It shows only when the soldier carries a compass and has
+ * pressed M (game.ts `hasCompass`, false until compasses exist). Nothing here reads layout per frame.
  */
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS } from '../sim/rules';
 import type { Soldier, World } from '../sim/world';
 
 export type ChipTone = 'info' | 'warn' | 'alert';
 
-export interface FeedRow { who: string; verb: string; whom: string; tail: string; mine: boolean; alpha: number }
-
 export interface HudFrame {
-  zone: string;
-  zoneSub: string;
-  hot: boolean;
   chip: { text: string; tone: ChipTone } | null;
-  name: string;
-  lifeLine: string;
+  /** You or a party member killed someone: shown under the chip for 2 s. */
+  killLine: { text: string; alpha: number } | null;
   hp: number;
   hpMax: number;
-  todayLine: string;
-  gunName: string;
-  gunKind: string;
-  ammo: number;
-  mag: number;
-  reloadFrac: number | null;
-  reloadLabel: string;
-  gunRecord: string;
-  altLine: string;
-  feed: readonly FeedRow[];
-  /** Your party (not you): teal on the minimap wherever they are (client/social.ts). */
+  /** Playing a zombie: the health orb turns green. */
+  risen: boolean;
+  armour: number;
+  armourMax: number;
+  /** The minimap, only with a compass and M pressed. */
+  map: boolean;
+  /** Your party (not you): teal on the map wherever they are (client/social.ts). */
   mates?: readonly { id: string; x: number; y: number }[];
 }
-
-const FEED_ROWS = 4;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -48,76 +38,241 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?:
   return e;
 }
 
+// ── Painted materials (seeded value noise, made once) ───────────────────────────────────────────
+
+type Mat = 'iron' | 'stone' | 'blood';
+let mats: Record<Mat, HTMLCanvasElement> | null = null;
+
+function materials(): Record<Mat, HTMLCanvasElement> {
+  if (mats) return mats;
+  let sd = 3;
+  const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  const P = new Uint8Array(512);
+  for (let i = 0; i < 256; i++) P[i] = i;
+  for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [P[i], P[j]] = [P[j], P[i]]; }
+  for (let i = 0; i < 256; i++) P[i + 256] = P[i];
+  const G = new Float32Array(256);
+  for (let i = 0; i < 256; i++) G[i] = rnd();
+  const vn = (x: number, y: number) => {
+    const xi = Math.floor(x) & 255, yi = Math.floor(y) & 255, xf = x - Math.floor(x), yf = y - Math.floor(y);
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = G[P[P[xi] + yi]], b = G[P[P[xi + 1] + yi]], c = G[P[P[xi] + yi + 1]], d = G[P[P[xi + 1] + yi + 1]];
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+  const fbm = (x: number, y: number, o = 5) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { s += a * vn(x * f, y * f); a *= 0.5; f *= 2.03; } return s; };
+  const make = (kind: Mat, n = 224): HTMLCanvasElement => {
+    const c = document.createElement('canvas');
+    c.width = c.height = n;
+    const g = c.getContext('2d')!;
+    const im = g.createImageData(n, n);
+    const d = im.data;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      let r: number, gg: number, b: number;
+      if (kind === 'stone') {
+        const v = 22 + fbm(x / 60, y / 60) * 34 + fbm(x / 9, y / 9, 3) * 16;
+        r = v * 1.05; gg = v * 0.97; b = v * 0.88;
+      } else if (kind === 'iron') {
+        const f = fbm(x / 40, y / 40), st = fbm(x / 3, y / 90, 2), rust = fbm(x / 28 + 50, y / 28, 4);
+        const v = 26 + f * 30 + st * 14;
+        const k = Math.max(0, (rust - 0.52) * 4);
+        r = v * (1 - k) + (88 + f * 40) * k; gg = v * 0.96 * (1 - k) + (40 + f * 16) * k; b = v * 0.92 * (1 - k) + 18 * k;
+      } else {
+        const f = fbm(x / 20, y / 20);
+        r = 60 + f * 120; gg = 4 + f * 10; b = 6 + f * 8;
+      }
+      const i = (y * n + x) * 4;
+      d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    if (kind === 'stone') {
+      g.strokeStyle = 'rgba(0,0,0,.6)';
+      for (let k = 0; k < 14; k++) {
+        g.lineWidth = 0.6 + rnd() * 1.2;
+        g.beginPath();
+        let x = rnd() * n, y = rnd() * n;
+        g.moveTo(x, y);
+        for (let s = 0; s < 8; s++) { x += (rnd() - 0.5) * 40; y += (rnd() - 0.5) * 40; g.lineTo(x, y); }
+        g.stroke();
+      }
+    }
+    return c;
+  };
+  mats = { iron: make('iron'), stone: make('stone'), blood: make('blood') };
+  return mats;
+}
+
+// ── The orb gauge ───────────────────────────────────────────────────────────────────────────────
+
+/** Design space: a 220-unit box, the glass radius 62, spikes out to 98. Scaled to the canvas. */
+const BOX = 220, C = BOX / 2, R = 62;
+
+class Orb {
+  private readonly cv: HTMLCanvasElement;
+  private readonly g: CanvasRenderingContext2D;
+  private cage: HTMLCanvasElement | null = null;
+  private css = 0;
+  private px = 0;
+  private drawnFill = -1;
+  private drawnKey = '';
+  private drawnAt = 0;
+
+  constructor(parent: HTMLElement, cls: string, private readonly textured: boolean) {
+    this.cv = el('canvas', `wf-h-orb ${cls}`, parent);
+    this.g = this.cv.getContext('2d')!;
+    const ro = new ResizeObserver(([e]) => { this.css = e.contentRect.width; this.drawnFill = -1; });
+    ro.observe(this.cv);
+  }
+
+  draw(fill: number, liquid: readonly string[], now: number): void {
+    if (!this.css) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const px = Math.round(this.css * dpr);
+    if (px !== this.px) { this.px = px; this.cv.width = this.cv.height = px; this.cage = null; this.drawnFill = -1; }
+    const key = liquid.join();
+    const moving = fill > 0.01;
+    // Redraw when the level or colour changed, or ~20 fps while the surface sways.
+    if (Math.abs(fill - this.drawnFill) < 0.002 && key === this.drawnKey && (!moving || now - this.drawnAt < 50)) return;
+    this.drawnFill = fill; this.drawnKey = key; this.drawnAt = now;
+    this.cage ??= paintCage(px);
+    const g = this.g;
+    const k = px / BOX;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, px, px);
+    g.drawImage(this.cage, 0, 0);
+    g.setTransform(k, 0, 0, k, 0, 0);
+    paintLiquid(g, fill, liquid, this.textured, now / 1000);
+  }
+}
+
+function bevel(g: CanvasRenderingContext2D, path: Path2D, light: number, dark: number, w: number): void {
+  g.save();
+  g.clip(path);
+  g.lineWidth = w * 2;
+  g.strokeStyle = `rgba(0,0,0,${dark})`;
+  g.translate(-w * 0.6, -w * 0.6);
+  g.stroke(path);
+  g.translate(w * 1.2, w * 1.2);
+  g.strokeStyle = `rgba(255,230,190,${light})`;
+  g.stroke(path);
+  g.restore();
+}
+
+function rivet(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.35, 0, x, y, r);
+  gr.addColorStop(0, '#a08a6a'); gr.addColorStop(0.5, '#4a3a2a'); gr.addColorStop(1, '#0a0806');
+  g.fillStyle = gr;
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+}
+
+/** The spiked iron cage, stone ring and rivets: static, painted once per size. */
+function paintCage(px: number): HTMLCanvasElement {
+  const m = materials();
+  const c = document.createElement('canvas');
+  c.width = c.height = px;
+  const g = c.getContext('2d')!;
+  g.setTransform(px / BOX, 0, 0, px / BOX, 0, 0);
+  const iron = g.createPattern(m.iron, 'repeat')!, stone = g.createPattern(m.stone, 'repeat')!;
+  const teeth = new Path2D();
+  const n = 16, base = R + 20;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, step = Math.PI / n;
+    const ro = base + (i % 2 ? 6 : 16);
+    if (i === 0) teeth.moveTo(C + Math.cos(a) * base, C + Math.sin(a) * base);
+    teeth.lineTo(C + Math.cos(a + step * 0.5) * base, C + Math.sin(a + step * 0.5) * base);
+    teeth.lineTo(C + Math.cos(a + step) * ro, C + Math.sin(a + step) * ro);
+    teeth.lineTo(C + Math.cos(a + step * 1.5) * base, C + Math.sin(a + step * 1.5) * base);
+    teeth.lineTo(C + Math.cos(a + step * 2) * base, C + Math.sin(a + step * 2) * base);
+  }
+  teeth.closePath();
+  g.save(); g.shadowColor = '#000'; g.shadowBlur = 14; g.fillStyle = iron; g.fill(teeth); g.restore();
+  bevel(g, teeth, 0.25, 0.8, 2);
+  const ring = new Path2D();
+  ring.arc(C, C, R + 14, 0, Math.PI * 2);
+  g.fillStyle = stone; g.fill(ring);
+  bevel(g, ring, 0.2, 0.85, 3);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    rivet(g, C + Math.cos(a) * (R + 7), C + Math.sin(a) * (R + 7), 3.5);
+  }
+  return c;
+}
+
+/** The glass: dark, filled to `fill` with liquid whose surface sways, shaded at the rim, one highlight. */
+function paintLiquid(g: CanvasRenderingContext2D, fill: number, liquid: readonly string[], textured: boolean, t: number): void {
+  g.save();
+  g.beginPath(); g.arc(C, C, R, 0, Math.PI * 2); g.clip();
+  g.fillStyle = '#030202';
+  g.fillRect(C - R, C - R, 2 * R, 2 * R);
+  if (fill > 0.005) {
+    const lv = C + R - 2 * R * fill;
+    const wave = (x: number) => lv + Math.sin(x / 9 + t * 1.6) * 2.5 + Math.sin(x / 23 - t * 0.9) * 1.2;
+    const gr = g.createRadialGradient(C - R * 0.3, C - R * 0.1, R * 0.1, C, C, R * 1.1);
+    liquid.forEach((c, i) => gr.addColorStop(i / (liquid.length - 1), c));
+    g.fillStyle = gr;
+    g.beginPath();
+    g.moveTo(C - R, wave(-R));
+    for (let x = -R; x <= R; x += 4) g.lineTo(C + x, wave(x));
+    g.lineTo(C + R, C + R); g.lineTo(C - R, C + R); g.closePath();
+    g.fill();
+    if (textured) {
+      g.save();
+      g.clip();
+      g.globalCompositeOperation = 'overlay';
+      g.globalAlpha = 0.6;
+      g.fillStyle = g.createPattern(materials().blood, 'repeat')!;
+      g.fillRect(C - R, lv - 4, 2 * R, 2 * R + 4);
+      g.restore();
+    }
+    g.strokeStyle = 'rgba(255,255,255,.25)';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    for (let x = -R; x <= R; x += 4) g.lineTo(C + x, wave(x));
+    g.stroke();
+  }
+  const sh = g.createRadialGradient(C, C, R * 0.6, C, C, R);
+  sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.85)');
+  g.fillStyle = sh;
+  g.fillRect(C - R, C - R, 2 * R, 2 * R);
+  const hl = g.createRadialGradient(C - R * 0.35, C - R * 0.45, 0, C - R * 0.35, C - R * 0.45, R * 0.55);
+  hl.addColorStop(0, 'rgba(255,255,255,.35)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hl;
+  g.fillRect(C - R, C - R, 2 * R, 2 * R);
+  g.restore();
+  g.strokeStyle = '#000';
+  g.lineWidth = 2;
+  g.beginPath(); g.arc(C, C, R, 0, Math.PI * 2); g.stroke();
+}
+
+const BLOOD = ['#ff6a50', '#a01010', '#3a0204'];
+const ROT = ['#d0ff60', '#4a8a10', '#0a2002'];
+const STEEL = ['#a8d0ff', '#2a4a8a', '#040818'];
+
+// ── The HUD ─────────────────────────────────────────────────────────────────────────────────────
+
 export class WarHud {
   private readonly cache = new Map<HTMLElement, string>();
   private readonly props = new Map<HTMLElement, Record<string, string>>();
   private readonly map: HTMLCanvasElement;
   private readonly mapCtx: CanvasRenderingContext2D;
   private mapAt = -1;
-  private readonly zone: HTMLElement;
-  private readonly zoneSub: HTMLElement;
   private readonly chip: HTMLElement;
-  private readonly name: HTMLElement;
-  private readonly life: HTMLElement;
-  private readonly hpFill: HTMLElement;
-  private readonly hpText: HTMLElement;
-  private readonly today: HTMLElement;
-  private readonly gunName: HTMLElement;
-  private readonly gunKind: HTMLElement;
-  private readonly ammo: HTMLElement;
-  private readonly mag: HTMLElement;
-  private readonly reload: HTMLElement;
-  private readonly reloadFill: HTMLElement;
-  private readonly gunRecord: HTMLElement;
-  private readonly alt: HTMLElement;
-  private readonly feed: { row: HTMLElement; who: HTMLElement; verb: HTMLElement; whom: HTMLElement; tail: HTMLElement }[] = [];
+  private readonly kill: HTMLElement;
+  private readonly health: Orb;
+  private readonly armour: Orb;
 
   constructor(private readonly root: HTMLElement) {
     root.replaceChildren();
-    // Top-left: the round minimap and where you are.
-    const mapBox = el('div', 'wf-h-map', root);
-    this.map = el('canvas', 'wf-h-map-cv', mapBox);
+    // Top centre: the one notice that matters now, and a brief kill line under it.
+    const notes = el('div', 'wf-h-notes', root);
+    this.chip = el('div', 'wf-h-plate wf-h-chip', notes);
+    this.kill = el('div', 'wf-h-kill', notes);
+    this.kill.style.display = 'none';
+    // TODO(compass): the map is an item. A found or bought compass sets game.ts `hasCompass`; M opens this.
+    this.map = el('canvas', 'wf-h-map', root);
+    this.map.style.display = 'none';
     this.mapCtx = this.map.getContext('2d')!;
-    const where = el('div', 'wf-h-where', root);
-    this.zone = el('div', 'wf-h-zone', where);
-    this.zoneSub = el('div', 'wf-h-small wf-h-zonesub', where);
-    // Top-centre: the one notice that matters now.
-    this.chip = el('div', 'wf-h-plate wf-h-chip', root);
-    // Top-right: kill feed.
-    const feed = el('div', 'wf-h-feed', root);
-    for (let i = 0; i < FEED_ROWS; i++) {
-      const row = el('div', 'wf-h-plate wf-h-kf', feed);
-      const line = el('span', 'wf-h-kf-line', row);
-      const who = el('b', '', line);
-      const verb = el('span', 'wf-h-dim', line);
-      const whom = el('b', 'wf-h-victim', line);
-      const tail = el('span', 'wf-h-kf-gun', row);
-      row.style.display = 'none';
-      this.feed.push({ row, who, verb, whom, tail });
-    }
-    // Bottom-left: you.
-    const vit = el('div', 'wf-h-plate wf-h-vit', root);
-    const vitTop = el('div', 'wf-h-row', vit);
-    this.name = el('span', 'wf-h-serif wf-h-name', vitTop);
-    this.life = el('span', 'wf-h-small', vitTop);
-    const bar = el('div', 'wf-h-bar', vit);
-    this.hpFill = el('div', 'wf-h-fill wf-h-hp', bar);
-    this.hpText = el('span', 'wf-h-bar-n', bar);
-    this.today = el('div', 'wf-h-small wf-h-today', vit);
-    // Bottom-right: the gun in your hands.
-    const wep = el('div', 'wf-h-plate wf-h-wep', root);
-    const wepTop = el('div', 'wf-h-row', wep);
-    this.gunName = el('span', 'wf-h-serif wf-h-gun', wepTop);
-    this.gunKind = el('span', 'wf-h-small', wepTop);
-    const ammoRow = el('div', 'wf-h-row wf-h-ammo-row', wep);
-    const ammo = el('div', 'wf-h-ammo', ammoRow);
-    this.ammo = el('span', '', ammo);
-    this.mag = el('small', '', ammo);
-    this.reload = el('span', 'wf-h-reload', ammoRow);
-    const rbar = el('div', 'wf-h-bar wf-h-bar-thin', wep);
-    this.reloadFill = el('div', 'wf-h-fill wf-h-ember', rbar);
-    this.gunRecord = el('div', 'wf-h-small wf-h-record', wep);
-    this.alt = el('div', 'wf-h-small wf-h-alt', wep);
+    this.health = new Orb(root, 'wf-h-orb-hp', true);
+    this.armour = new Orb(root, 'wf-h-orb-ar', false);
   }
 
   /** Write a string only when it changed (no DOM work on a quiet frame). */
@@ -138,55 +293,33 @@ export class WarHud {
 
   update(f: HudFrame, world: World, me: Soldier, alive: boolean): void {
     this.prop(this.root, 'dead', String(!alive), () => this.root.classList.toggle('wf-h-dead', !alive));
-    this.set(this.zone, f.zone);
-    this.set(this.zoneSub, f.zoneSub);
-    this.prop(this.zoneSub, 'hot', String(f.hot), () => this.zoneSub.classList.toggle('wf-h-hot', f.hot));
     if (f.chip) {
       this.set(this.chip, f.chip.text);
       const tone = f.chip.tone;
       this.prop(this.chip, 'tone', tone, () => { this.chip.dataset['tone'] = tone; });
     }
     this.prop(this.chip, 'show', String(!!f.chip), () => { this.chip.style.display = f.chip ? '' : 'none'; });
-
-    this.set(this.name, f.name);
-    this.set(this.life, f.lifeLine);
-    const hp = Math.max(0, Math.min(1, f.hp / f.hpMax));
-    this.prop(this.hpFill, 'w', hp.toFixed(3), () => { this.hpFill.style.transform = `scaleX(${hp.toFixed(3)})`; });
-    this.prop(this.hpFill, 'low', String(hp <= 0.35), () => this.hpFill.classList.toggle('wf-h-low', hp <= 0.35));
-    this.set(this.hpText, `${Math.ceil(f.hp)} / ${f.hpMax}`);
-    this.set(this.today, f.todayLine);
-
-    this.set(this.gunName, f.gunName);
-    this.set(this.gunKind, f.gunKind);
-    this.set(this.ammo, String(f.ammo));
-    this.set(this.mag, ` / ${f.mag}`);
-    this.set(this.reload, f.reloadFrac === null ? '' : f.reloadLabel);
-    const r = f.reloadFrac === null ? f.ammo / f.mag : f.reloadFrac;
-    this.prop(this.reloadFill, 'w', r.toFixed(3), () => { this.reloadFill.style.transform = `scaleX(${r.toFixed(3)})`; });
-    this.set(this.gunRecord, f.gunRecord);
-    this.set(this.alt, f.altLine);
-
-    for (let i = 0; i < FEED_ROWS; i++) {
-      const slot = this.feed[i];
-      const row = f.feed[i];
-      this.prop(slot.row, 'show', String(!!row), () => { slot.row.style.display = row ? '' : 'none'; });
-      if (!row) continue;
-      this.set(slot.who, row.who);
-      this.set(slot.verb, ` ${row.verb} `);
-      this.set(slot.whom, row.whom);
-      this.set(slot.tail, row.tail);
-      this.prop(slot.row, 'mine', String(row.mine), () => slot.row.classList.toggle('wf-h-mine', row.mine));
-      const a = row.alpha.toFixed(2);
-      this.prop(slot.row, 'a', a, () => { slot.row.style.opacity = a; });
+    const k = f.killLine;
+    this.prop(this.kill, 'show', String(!!k), () => { this.kill.style.display = k ? '' : 'none'; });
+    if (k) {
+      this.set(this.kill, k.text);
+      const a = k.alpha.toFixed(2);
+      this.prop(this.kill, 'a', a, () => { this.kill.style.opacity = a; });
     }
 
-    if (world.time - this.mapAt >= 0.1 || world.time < this.mapAt) {
+    const now = performance.now();
+    const hp = Math.max(0, Math.min(1, f.hp / f.hpMax));
+    this.health.draw(alive ? hp : 0, f.risen ? ROT : BLOOD, now);
+    this.armour.draw(Math.max(0, Math.min(1, f.armour / (f.armourMax || 1))), STEEL, now);
+
+    this.prop(this.map, 'show', String(f.map), () => { this.map.style.display = f.map ? '' : 'none'; });
+    if (f.map && (world.time - this.mapAt >= 0.1 || world.time < this.mapAt)) {
       this.mapAt = world.time;
       this.drawMap(world, me, f.mates ?? []);
     }
   }
 
-  /** The round minimap: heat rings, Haven, the outposts (the safe one lit), soldiers, you. */
+  /** The round map: heat rings, Haven, the outposts (the safe one lit), soldiers, you. */
   private drawMap(world: World, me: Soldier, mates: readonly { id: string; x: number; y: number }[]): void {
     const cv = this.map;
     const size = cv.clientWidth;
@@ -206,7 +339,6 @@ export class WarHud {
       g.fillStyle = heat[h - 1];
       g.beginPath(); g.arc(c * k, c * k, (h / 5) * c * Math.SQRT2 * k, 0, Math.PI * 2); g.fill();
     }
-    // A faint survey grid.
     g.strokeStyle = 'rgba(176,138,74,0.08)'; g.lineWidth = 1;
     for (let i = 1; i < 8; i++) {
       const p = Math.round((i / 8) * size) + 0.5;
@@ -232,7 +364,6 @@ export class WarHud {
       g.beginPath(); g.arc(m.x * k, m.y * k, 3.5, 0, Math.PI * 2); g.fill(); g.stroke();
     }
     if (me.alive) {
-      // You: a bone-white arrowhead pointing where you aim.
       g.save();
       g.translate(me.x * k, me.y * k);
       g.rotate(me.aim);
@@ -241,7 +372,6 @@ export class WarHud {
       g.restore();
     }
     g.restore();
-    // Inner shade at the rim.
     const v = g.createRadialGradient(size / 2, size / 2, size * 0.36, size / 2, size / 2, size / 2);
     v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)');
     g.fillStyle = v;
