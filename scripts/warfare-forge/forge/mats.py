@@ -92,6 +92,184 @@ def _noise(g, scale, detail=6, rough=0.6, coord=None, dim='3D', w=0.0):
     return n
 
 
+def _f(g, color):
+    return g.n('ShaderNodeSeparateColor', Color=color).outputs[0]
+
+
+def _vmul(g, v, s):
+    n = g.n('ShaderNodeVectorMath', _operation='MULTIPLY', Vector=v)
+    n.inputs[1].default_value = s
+    return n.outputs[0]
+
+
+def _warp(g, v, amt, scale):
+    """Domain-warp a coordinate by a low-frequency noise so patterns stop looking procedural."""
+    n = _noise(g, scale, 3, 0.5, v)
+    w = g.n('ShaderNodeVectorMath', _operation='MULTIPLY_ADD')
+    g.set(w, 0, n.outputs['Color']); w.inputs[1].default_value = (amt, amt, amt); g.set(w, 2, v)
+    return w.outputs[0]
+
+
+def _tint(c, k):
+    """Scale a linear RGBA by k (a number or an (r, g, b) triple)."""
+    k = k if isinstance(k, (tuple, list)) else (k, k, k)
+    return tuple(min(1.0, c[i] * k[i]) for i in range(3)) + (1.0,)
+
+
+def _add(g, *xs):
+    out = xs[0]
+    for x in xs[1:]:
+        out = _math(g, 'ADD', out, x, clamp=False)
+    return out
+
+
+def _mul(g, a, b):
+    return _math(g, 'MULTIPLY', a, b, clamp=False)
+
+
+RICH = ('bone', 'leather', 'fabric', 'cloth_torn', 'skin', 'wood')
+
+
+def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
+    """Grounded surfaces for bone, leather, fabric, torn cloth, skin and wood: colour built as
+    relative tints of the base (so near-black cloth still varies), multi-scale grime (fine recesses,
+    broad creases, blotches, a dusty hem), worn edges, and a roughness that follows all of it.
+    Returns (colour, roughness, bump height, bump strength, extra BSDF inputs)."""
+    geo = g.n('ShaderNodeNewGeometry')
+    pt = geo.outputs['Pointiness']
+    edge = _ramp_f(g, pt, 0.505, 0.56)                                       # convex: rubbed, worn
+    cav = _f(g, _ramp(g, pt, 0.42, 0.495, (1, 1, 1, 1), (0, 0, 0, 1)))      # concave: grime traps
+    ao_b = g.n('ShaderNodeAmbientOcclusion', Distance=0.07)
+    ao_s = g.n('ShaderNodeAmbientOcclusion', Distance=0.014, _only_local=True)
+    crease = _add(g, _mul(g, _math(g, 'SUBTRACT', 1.0, ao_b.outputs['AO']), 1.3),
+                  _mul(g, _math(g, 'SUBTRACT', 1.0, ao_s.outputs['AO']), 2.2), _mul(g, cav, 0.6))
+    z = g.n('ShaderNodeSeparateXYZ', Vector=tc.outputs['Object']).outputs['Z']
+    low = _math(g, 'SUBTRACT', 1.0, _mul(g, z, 1.5))                         # 1 at the feet, 0 by the hips
+    wv = _warp(g, obj, 0.25, 2.5 * scale)
+    blot = _ramp_f(g, _noise(g, 3.0 * scale, 5, 0.6, wv).outputs['Fac'], 0.42, 0.72)
+    speck = _ramp_f(g, _noise(g, 70 * scale, 2, 0.5, obj).outputs['Fac'], 0.58, 0.72)
+    chip = _math(g, 'GREATER_THAN', _noise(g, 40, 4, 0.7, obj).outputs['Fac'], 0.55 - 0.2 * wear)
+    rough_k = rough if isinstance(rough, (int, float)) else 0.85
+    extra = {}
+    strength = 0.3
+
+    if k == 'bone':
+        # aged ivory: yellowed and tobacco-stained in patches, fine crazing only where it has dried,
+        # a few long hairline cracks, brown grime packed into every recess, polished on the high points
+        stain = _noise(g, 4.0 * scale, 6, 0.6, wv).outputs['Fac']
+        col = _mix(g, _tint(base, 0.98), _tint(base, (0.72, 0.6, 0.4)), _ramp(g, stain, 0.3, 0.7))
+        tob = _ramp_f(g, _noise(g, 7 * scale, 5, 0.65, wv).outputs['Fac'], 0.5, 0.72)
+        col = _mix(g, col, rgb('#4a3520'), _mul(g, tob, 0.75))
+        craze = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=110 * scale)
+        g.set(craze, 'Vector', _warp(g, obj, 0.06, 9 * scale))
+        craze_f = _mul(g, _f(g, _ramp(g, craze.outputs['Distance'], 0.0, 0.05, (1, 1, 1, 1), (0, 0, 0, 1))),
+                       _ramp_f(g, _noise(g, 5 * scale, 4, 0.6, obj).outputs['Fac'], 0.42, 0.62))
+        hair = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=20 * scale)
+        g.set(hair, 'Vector', _warp(g, obj, 0.35, 6 * scale))
+        hair_f = _mul(g, _f(g, _ramp(g, hair.outputs['Distance'], 0.0, 0.012, (1, 1, 1, 1), (0, 0, 0, 1))),
+                      _ramp_f(g, _noise(g, 3 * scale, 3, 0.5, obj).outputs['Fac'], 0.5, 0.62))
+        crack = _math(g, 'MAXIMUM', _mul(g, craze_f, 0.75), hair_f)
+        col = _mix(g, col, rgb('#21160c'), _mul(g, crack, 0.85))
+        grime = _math(g, 'MULTIPLY', _add(g, crease, _mul(g, speck, 0.3), _mul(g, blot, 0.35)), 0.45 + dirt)
+        col = _mix(g, col, rgb('#2a1c0f'), grime)
+        col = _mix(g, col, _tint(base, 1.3), _mul(g, edge, 0.45 + 0.3 * wear))
+        pores = _noise(g, 260 * scale, 3, 0.6, obj).outputs['Fac']
+        bump_h = _add(g, _mul(g, pores, 0.15), _mul(g, stain, 0.3), _mul(g, crack, -0.5))
+        r = _add(g, 0.48, _mul(g, grime, 0.3), _mul(g, edge, -0.15), _mul(g, pores, 0.1))
+        strength = 0.35
+    elif k == 'leather':
+        # old leather: dark, oily where it is handled, dry and pale in scuffs, pebbled grain, creased
+        mott = _noise(g, 11 * scale, 6, 0.65, wv).outputs['Fac']
+        col = _mix(g, _tint(base, 0.5), _tint(base, 1.6), _ramp(g, mott, 0.3, 0.75))
+        scuff_n = _noise(g, 30 * scale, 4, 0.6, _vmul(g, obj, (1.0, 1.0, 0.18))).outputs['Fac']
+        scuff = _mul(g, _ramp_f(g, scuff_n, 0.57, 0.66), 0.8)
+        col = _mix(g, col, _tint(base, (2.1, 2.0, 1.9)), scuff)
+        grain = g.n('ShaderNodeTexVoronoi', _feature='F1', Scale=320 * scale)
+        g.set(grain, 'Vector', obj)
+        st = _vmul(g, obj, (1.0, 1.0, 0.35))
+        folds = _noise(g, 12 * scale, 4, 0.5, st).outputs['Fac']
+        wear_m = _mul(g, _mul(g, edge, chip), min(1.0, wear * 1.6))
+        col = _mix(g, col, _tint(base, 2.3), wear_m)
+        grime = _math(g, 'MULTIPLY', _add(g, crease, _mul(g, low, _mul(g, blot, 0.7)), _mul(g, speck, 0.3), _mul(g, blot, 0.3)), dirt)
+        col = _mix(g, col, rgb('#0c0806'), grime)
+        bump_h = _add(g, _mul(g, grain.outputs['Distance'], 0.14), _mul(g, folds, 0.5), _mul(g, scuff, -0.06))
+        r = _add(g, 0.58, _mul(g, mott, -0.25), _mul(g, wear_m, -0.18), _mul(g, scuff, 0.3), _mul(g, grime, 0.2))
+        strength = 0.45
+    elif k in ('fabric', 'cloth_torn'):
+        # heavy wool: weave, sun-faded on the folds' crests, ash dust up from the hem, dark creases
+        mott = _mix(g, _noise(g, 4 * scale, 6, 0.6, wv).outputs['Fac'], _noise(g, 13 * scale, 5, 0.6, wv).outputs['Fac'], 0.45)
+        mott = _f(g, mott)
+        col = _mix(g, _tint(base, 0.55), _tint(base, 1.6), _ramp(g, mott, 0.3, 0.7))
+        streak = _noise(g, 45 * scale, 3, 0.5, _vmul(g, obj, (1.0, 1.0, 0.08))).outputs['Fac']
+        col = _mix(g, col, _tint(base, 0.6), _mul(g, _ramp_f(g, streak, 0.55, 0.7), 0.5))
+        st = _vmul(g, obj, (1.0, 1.0, 0.35))
+        folds = _noise(g, 14 * scale, 3, 0.45, st).outputs['Fac']
+        wx = g.n('ShaderNodeTexWave', Scale=420 * scale, _wave_type='BANDS', _bands_direction='X', Distortion=0.5)
+        g.set(wx, 'Vector', obj)
+        wz = g.n('ShaderNodeTexWave', Scale=420 * scale, _wave_type='BANDS', _bands_direction='Z', Distortion=0.5)
+        g.set(wz, 'Vector', obj)
+        weave = _mul(g, wx.outputs['Fac'], wz.outputs['Fac'])
+        fade = _add(g, _mul(g, edge, 0.6), _mul(g, _ramp_f(g, folds, 0.55, 0.8), 0.35))
+        col = _mix(g, col, _tint(base, (1.9, 1.85, 1.95)), _mul(g, fade, 0.6))
+        dust_amt = _mul(g, _mul(g, _math(g, 'POWER', low, 1.6), _add(g, 0.35, blot)), dirt * 0.9)
+        col = _mix(g, col, rgb('#3a332c'), dust_amt)
+        if k == 'cloth_torn':
+            # mud tide line at the hem, water stains, rips with a frayed lighter rim over the dark hole
+            tide = _ramp_f(g, _add(g, low, _mul(g, _noise(g, 9 * scale, 4, 0.6, obj).outputs['Fac'], 0.5)), 1.05, 1.15)
+            col = _mix(g, col, rgb('#1d1712'), _mul(g, tide, 0.8 * dirt))
+            stain = _noise(g, 6 * scale, 4, 0.6, wv).outputs['Fac']
+            ring = _mul(g, _ramp_f(g, stain, 0.6, 0.63), _f(g, _ramp(g, stain, 0.63, 0.66, (1, 1, 1, 1), (0, 0, 0, 1))))
+            col = _mix(g, col, _tint(base, 0.45), _math(g, 'MAXIMUM', ring, _mul(g, _ramp_f(g, stain, 0.62, 0.75), 0.35)))
+            rip = _noise(g, 4 * scale, 4, 0.7, obj).outputs['Fac']
+            col = _mix(g, col, _tint(base, 2.2), _mul(g, _ramp_f(g, rip, 0.62, 0.66), 0.6))
+            col = _mix(g, col, (0.012, 0.01, 0.009, 1), _ramp(g, rip, 0.665, 0.68))
+        grime = _math(g, 'MULTIPLY', crease, 0.4 + dirt * 0.6)
+        col = _mix(g, col, _tint(base, 0.25), grime)
+        bump_h = _add(g, _mul(g, folds, 0.5), _mul(g, weave, 0.12), _mul(g, mott, 0.08))
+        r = _add(g, 0.86, _mul(g, mott, 0.08), _mul(g, dust_amt, 0.1))
+        extra = {'Sheen Weight': 0.35, 'Sheen Roughness': 0.4}
+    elif k == 'skin':
+        # living (or barely) skin: blotchy red and cold blue undertones, pores, grime in every crease
+        m1 = _noise(g, 9 * scale, 6, 0.6, wv).outputs['Fac']
+        m2 = _noise(g, 2.5 * scale, 4, 0.5, obj).outputs['Fac']
+        col = _mix(g, _tint(base, 0.86), _tint(base, 1.08), m1)
+        col = _mix(g, col, _tint(base, (1.08, 0.82, 0.8)), _mul(g, _ramp_f(g, m1, 0.55, 0.8), 0.6))
+        col = _mix(g, col, _tint(base, (0.82, 0.88, 1.02)), _mul(g, _ramp_f(g, m2, 0.45, 0.7), 0.5))
+        grime = _math(g, 'MULTIPLY', _add(g, crease, _mul(g, speck, 0.3), _mul(g, low, _mul(g, blot, 0.4))), dirt * 0.8)
+        col = _mix(g, col, rgb('#2b1f18'), grime)
+        pores = _noise(g, 420 * scale, 2, 0.5, obj).outputs['Fac']
+        wr = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=55 * scale)
+        g.set(wr, 'Vector', _warp(g, obj, 0.05, 10))
+        bump_h = _add(g, _mul(g, pores, 0.12), _mul(g, wr.outputs['Distance'], 0.6), _mul(g, m1, 0.1))
+        r = _add(g, 0.5, _mul(g, m1, 0.12), _mul(g, grime, 0.25), _mul(g, edge, -0.08))
+        extra = {'Subsurface Weight': 0.15, 'Subsurface Radius': (1.0, 0.45, 0.3), 'Subsurface Scale': 0.012}
+        strength = 0.18
+    else:  # wood
+        # weathered wood: long grain, dark splits along it, grey where weather took the stain,
+        # polished pale where hands and boots rub
+        st = _vmul(g, obj, (1.0, 1.0, 0.07))
+        w = g.n('ShaderNodeTexWave', Scale=9 * scale, Distortion=7, Detail=4, _wave_type='RINGS')
+        g.set(w, 'Vector', st)
+        grain = w.outputs['Fac']
+        col = _mix(g, _tint(base, 1.5), _tint(base, 0.5), grain)
+        col = _mix(g, col, _tint(base, (1.7, 1.75, 1.85)), _mul(g, blot, 0.45))
+        split = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=14 * scale)
+        g.set(split, 'Vector', _vmul(g, obj, (1.0, 1.0, 0.05)))
+        split_f = _f(g, _ramp(g, split.outputs['Distance'], 0.0, 0.025, (1, 1, 1, 1), (0, 0, 0, 1)))
+        col = _mix(g, col, rgb('#0a0604'), _mul(g, split_f, 0.9))
+        wear_m = _mul(g, _mul(g, edge, chip), min(1.0, wear * 1.6))
+        col = _mix(g, col, _tint(base, 2.4), wear_m)
+        grime = _math(g, 'MULTIPLY', _add(g, crease, _mul(g, speck, 0.25)), dirt)
+        col = _mix(g, col, rgb('#100a06'), grime)
+        bump_h = _add(g, _mul(g, grain, 0.3), _mul(g, split_f, -0.5), _mul(g, _noise(g, 200 * scale, 2, 0.5, obj).outputs['Fac'], 0.06))
+        r = _add(g, 0.72, _mul(g, grain, 0.1), _mul(g, wear_m, -0.25), _mul(g, grime, 0.1))
+        strength = 0.4
+    r = _math(g, 'MINIMUM', _math(g, 'MAXIMUM', r, 0.25), 1.0)
+    if rough_k < 0.6 and k not in ('bone', 'skin'):
+        r = _mul(g, r, rough_k / 0.85)
+    return col, r, bump_h, strength, extra
+
+
 def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, metal=0.0,
          color2=None, color3=None, scale=1.0, seed=0, emit=0.0):
     """Build a material. The node graph ends in one Principled BSDF the baker reads."""
@@ -107,8 +285,12 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
     col = None
     bump_h = None
     k = kind
+    rich = k in RICH
+    bump_s, extra = None, {}
 
-    if k in ('fabric', 'camo', 'cloth_torn', 'leather'):
+    if rich:
+        col, rough, bump_h, bump_s, extra = _rich(g, k, obj, tc, base, wear, dirt, rough, scale)
+    elif k == 'camo':
         # weave + folds + mottling
         mott = _noise(g, 6 * scale, 8, 0.55, obj)
         col = _mix(g, base, tuple(v * 0.62 for v in base[:3]) + (1,), _ramp(g, mott.outputs['Fac'], 0.35, 0.7))
@@ -124,13 +306,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         folds = _noise(g, 14 * scale, 3, 0.45, stretch.outputs[0])
         fine = _noise(g, 160 * scale, 2, 0.5, obj)
         bump_h = _math(g, 'ADD', _math(g, 'MULTIPLY', folds.outputs['Fac'], 0.5), _math(g, 'MULTIPLY', fine.outputs['Fac'], 0.12))
-        if k == 'leather':
-            rough = min(rough, 0.6)
-        if k == 'cloth_torn':
-            # rips: holes show dark under-layer (skin is a separate material under it in the spec)
-            rip = _noise(g, 4 * scale, 4, 0.7, obj)
-            col = _mix(g, col, (0.02, 0.015, 0.012, 1), _ramp(g, rip.outputs['Fac'], 0.66, 0.68))
-    elif k in ('skin', 'zombie_skin', 'flesh'):
+    elif k in ('zombie_skin', 'flesh'):
         mott = _noise(g, 14 * scale, 6, 0.6, obj)
         col = _mix(g, tuple(v * 0.8 for v in base[:3]) + (1,), tuple(min(1, v * 1.1) for v in base[:3]) + (1,), mott.outputs['Fac'])
         if k == 'zombie_skin':
@@ -155,23 +331,6 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         col = _mix(g, base, tuple(v * 0.7 for v in base[:3]) + (1,), _noise(g, 25, 4, 0.5, obj).outputs['Fac'])
         bump_h = _math(g, 'MULTIPLY', _noise(g, 120, 2, 0.5, obj).outputs['Fac'], 0.2)
         rough = 0.9
-    elif k == 'wood':
-        w = g.n('ShaderNodeTexWave', Scale=6 * scale, Distortion=4, Detail=4, _wave_type='RINGS')
-        g.set(w, 'Vector', obj)
-        col = _mix(g, base, tuple(v * 0.55 for v in base[:3]) + (1,), w.outputs['Fac'])
-        bump_h = _math(g, 'MULTIPLY', w.outputs['Fac'], 0.2)
-    elif k == 'bone':
-        # aged bone: ivory to tobacco stain, porous grain, hairline cracks (voronoi edges)
-        stain = _noise(g, 9 * scale, 5, 0.6, obj)
-        col = _mix(g, base, rgb('#5e4a30'), _ramp(g, stain.outputs['Fac'], 0.42, 0.72))
-        cr = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=22 * scale)
-        g.set(cr, 'Vector', obj)
-        crack = _ramp(g, cr.outputs['Distance'], 0.0, 0.03, (1, 1, 1, 1), (0, 0, 0, 1))
-        crack_f = g.n('ShaderNodeSeparateColor', Color=crack).outputs[0]
-        col = _mix(g, col, rgb('#2a1e12'), _math(g, 'MULTIPLY', crack_f, 0.8))
-        pores = _noise(g, 140 * scale, 3, 0.6, obj).outputs['Fac']
-        bump_h = _math(g, 'SUBTRACT', _math(g, 'MULTIPLY', pores, 0.18), _math(g, 'MULTIPLY', crack_f, 0.25), clamp=False)
-        rough = min(rough, 0.62)
     elif k == 'mail':
         # scale mail: overlapping rounded scales (voronoi cells, stretched downward) on dark steel
         st = g.n('ShaderNodeVectorMath', _operation='MULTIPLY', Vector=obj)
@@ -215,7 +374,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         col = base
 
     # Edge wear: convex edges (Cycles pointiness) chip to a lighter/bare colour.
-    if wear > 0 and k not in ('eyes_glow',):
+    if wear > 0 and k not in ('eyes_glow',) and not rich:
         geo = g.n('ShaderNodeNewGeometry')
         chip = _noise(g, 40, 4, 0.7, obj)
         edge = _ramp(g, geo.outputs['Pointiness'], 0.52 - 0.02 * wear, 0.6 - 0.03 * wear)
@@ -223,7 +382,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         bare = rgb('#8d9298') if k == 'iron' else rgb('steel') if k in ('metal_painted', 'gunmetal') else tuple(min(1, v * 1.8 + 0.03) for v in base[:3]) + (1,)
         col = _mix(g, col, bare, _math(g, 'MULTIPLY', mask, min(1, wear * 1.4)))
     # Dirt: creases (ambient occlusion) and soot/mud, heavier low down.
-    if dirt > 0:
+    if dirt > 0 and not rich:
         ao = g.n('ShaderNodeAmbientOcclusion', Distance=0.06)
         crease = _math(g, 'SUBTRACT', 1.0, ao.outputs['AO'])
         sep = g.n('ShaderNodeSeparateXYZ', Vector=tc.outputs['Object'])
@@ -238,11 +397,13 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         col = _mix(g, col, rgb('blood'), spots)
     bsdf = g.n('ShaderNodeBsdfPrincipled', Roughness=rough, Metallic=metal)
     g.set(bsdf, 'Base Color', col)
+    for key, v in extra.items():
+        g.set(bsdf, key, v)
     if emit:
         g.set(bsdf, 'Emission Color', col)
         g.set(bsdf, 'Emission Strength', emit)
     if bump_h is not None:
-        bump = g.n('ShaderNodeBump', Strength=0.6 if k in ('mail', 'iron') else 0.22, Distance=0.003)
+        bump = g.n('ShaderNodeBump', Strength=bump_s or (0.6 if k in ('mail', 'iron') else 0.22), Distance=0.003)
         g.set(bump, 'Height', bump_h)
         g.set(bsdf, 'Normal', bump.outputs['Normal'])
     out = g.n('ShaderNodeOutputMaterial')
