@@ -110,7 +110,14 @@ sphere, torus, solidify). It is then usable as `{"type": "<name>", ...}` in any 
 - Metres, Blender Z up, figures face -Y (glTF +Z). Bone names: root, hips, spine, chest, neck, head,
   shoulder/upper_arm/forearm/hand .L/.R, thigh/shin/foot/toe .L/.R, gun, weapon. Never rename them.
 - `weapon` is the gun socket. Guns: origin at the grip, barrel -Y, sockets `socket_optic`,
-  `socket_muzzle`, `socket_under`, `socket_mag`, `socket_offhand`.
+  `socket_muzzle`, `socket_under`, `socket_side`, `socket_mag`, `socket_offhand`. `socket_side` is turned 90° about Y
+  on long guns (side pieces are built hanging -Z like under-rail ones and land on the right-hand rail), so parent an
+  attachment to its socket (`socket.add(att)`), never just copy the socket's position. Pistols put it under the dust cover.
+- **Inventory sizes.** Every gun spec has `"inv": {"w", "h", "slot"}` (cells, columns x rows; slot `gun` or `sidearm`);
+  every attachment has its row in `guns.ATTACHMENT_INV` (w, h, mount, fits, slot `attachment`). Rule: pistol 2x1, SMG
+  3x2, rifle and shotgun 4x2, DMR, sniper and LMG 5x2; short attachments 1 cell, every scope and can 2x1, every mag 1x2,
+  the drum 2x2. The game side (sim/items.ts) owns the final numbers; keep both in step. Model of the scheme:
+  Tarkov's per-gun mod slots and fixed item footprints, PUBG's per-class fit lists.
 - Budgets: player body 6.5k tris, items 0.2–3.5k, walker ≈5k, brute/ghoul ≤ 8k, guns ≤ 3.5k,
   attachments ≤ 600. GLBs: characters ≤ 450 KB, items ≤ 200 KB, guns ≤ 120 KB after compression.
 - **Skin sets swap per slot.** The Gravewarden is split into ten items (`specs/items/gravewarden_*.json`,

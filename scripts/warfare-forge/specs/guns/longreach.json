@@ -1,5 +1,6 @@
 {
   "id": "longreach", "name": "Longreach", "class": "sniper",
+  "inv": {"w": 5, "h": 2, "slot": "gun"},
   "notes": "Bolt-action sniper: round action on a painted chassis, long free-float handguard, heavy barrel with a box brake, bolt knob on the right, adjustable cheek riser and monopod.",
   "finish": {"furniture": "metal_painted", "furniture_color": "coyote", "metal_color": "gunmetal", "wear": 0.4, "dirt": 0.22},
   "bore_z": 0.085,

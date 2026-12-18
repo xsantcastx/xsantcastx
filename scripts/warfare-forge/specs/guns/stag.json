@@ -1,0 +1,15 @@
+{
+  "id": "stag", "name": "Stag", "class": "sniper",
+  "notes": "Scavenged hunting rifle: bolt action bedded in a worn walnut sporter stock (the wrist is the grip, raised comb, dark grip cap), long slim barrel with a bead, wooden forend with a schnabel tip, scope base on the action, flush 5-round box mag. The poor man's Longreach.",
+  "inv": {"w": 5, "h": 2, "slot": "gun"},
+  "finish": {"furniture": "wood", "furniture_color": "#5a3a22", "metal_color": "gunmetal", "wear": 0.5, "dirt": 0.28},
+  "bore_z": 0.07,
+  "receiver": {"style": "bolt", "front": -0.21, "back": -0.02, "width": 0.042, "action_r": 0.017, "bottom": 0.048},
+  "handguard": {"style": "forend", "length": 0.25, "width": 0.046, "depth": 0.052, "tip_depth": 0.034, "tip_width": 0.036},
+  "barrel": {"length": 0.24, "r": 0.0095, "front_post": 0.02},
+  "muzzle": {"style": "bead"},
+  "stock": {"style": "sporter", "length": 0.31, "height": 0.128, "comb": 0.016, "wrist_drop": 0.095, "width": 0.04},
+  "grip": {"style": "wrist", "angle": 16, "length": 0.08, "depth": 0.04, "width": 0.032, "guard_drop": 0.03},
+  "magazine": {"style": "box", "y": -0.115, "length": 0.03, "depth": 0.07, "thick": 0.03, "curve": 0, "mat": "dark"},
+  "extras": [{"type": "bolt_handle", "back": 0.028}]
+}
