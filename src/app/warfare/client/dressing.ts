@@ -150,7 +150,8 @@ export { HAVEN_FIRE } from '../sim/props';
 /** Sector size in tiles: props are split into sectors so the frustum (and shadow) culling skips far ones. */
 const SECTOR = 20;
 
-function instanced(scene: Scene, geo: BufferGeometry, mat: MeshStandardMaterial | MeshBasicMaterial, list: Placed[], shadows = true, y = 0): void {
+function instanced(scene: Scene, geo: BufferGeometry, mat: MeshStandardMaterial | MeshBasicMaterial, list: Placed[], shadows = true, y = 0): InstancedMesh[] {
+  const made: InstancedMesh[] = [];
   const sectors = new Map<number, Placed[]>();
   for (const p of list) {
     const k = Math.floor(p.x / SECTOR) * 1000 + Math.floor(p.z / SECTOR);
@@ -164,7 +165,9 @@ function instanced(scene: Scene, geo: BufferGeometry, mat: MeshStandardMaterial 
     mesh.computeBoundingSphere();
     mesh.castShadow = shadows; mesh.receiveShadow = true;
     scene.add(mesh);
+    made.push(mesh);
   }
+  return made;
 }
 
 function decalMesh(scene: Scene, tex: Texture, list: Placed[], opts: { roughness?: number; metalness?: number; y: number; opacity?: number }): void {
@@ -175,6 +178,8 @@ function decalMesh(scene: Scene, tex: Texture, list: Placed[], opts: { roughness
 export interface Dressing {
   /** Lamp flicker, drifting ash, embers and fog, centred on the camera focus (tile units). */
   update(t: number, dt: number, fx: number, fz: number): void;
+  /** The built-in car, sandbag and lamp meshes, hidden once the city kit (city.ts) draws those props. */
+  readonly kitted: InstancedMesh[];
 }
 
 export function buildDressing(scene: Scene, map: WarMap, seed = 7): Dressing {
@@ -187,10 +192,12 @@ export function buildDressing(scene: Scene, map: WarMap, seed = 7): Dressing {
   instanced(scene, campGeo(), paint, camps);
   instanced(scene, debrisGeo(), paint, debris);
   instanced(scene, bonesGeo(), paint, bones, false);
-  instanced(scene, carGeo(), metal, cars);
-  instanced(scene, sandbagGeo(), paint, bags);
+  const kitted = [
+    ...instanced(scene, carGeo(), metal, cars),
+    ...instanced(scene, sandbagGeo(), paint, bags),
+    ...instanced(scene, lampGeo(), metal, lamps),
+  ];
   instanced(scene, hedgehogGeo(), metal, hogs);
-  instanced(scene, lampGeo(), metal, lamps);
   decalMesh(scene, ashTexture(), ash, { y: 0.004 });
   decalMesh(scene, scorchTexture(), scorch, { y: 0.006 });
   decalMesh(scene, puddleTexture(), puddles, { y: 0.008, roughness: 0.08, metalness: 0.6 });
@@ -241,6 +248,7 @@ export function buildDressing(scene: Scene, map: WarMap, seed = 7): Dressing {
   const wrapIn = (v: number, base: number, span: number) => base + ((((v - base) % span) + span) % span);
 
   return {
+    kitted,
     update(t: number, dt: number, fx: number, fz: number): void {
       lit.forEach((l, i) => {
         let k = 0.9 + Math.sin(t * 13 + l.phase) * 0.06 + Math.sin(t * 31 + l.phase * 2) * 0.04;

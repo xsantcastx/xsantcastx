@@ -37,6 +37,7 @@ def main(argv):
     specs = [a for a in argv if a.endswith('.json')]
     from forge import character, guns, util, modular
     built = []
+    raw = set()
     base_spec = modular.load('base', 'players')
     for p in specs:
         spec = json.load(open(p))
@@ -54,6 +55,7 @@ def main(argv):
             path = os.path.join(OUT, 'env', spec['id'] + '.glb')
             os.makedirs(os.path.dirname(path), exist_ok=True)
             obj = env.build(full, path)
+            raw.add(path)   # env GLBs ship uncompressed: the site's CSP has no 'wasm-unsafe-eval' for MeshoptDecoder
             built.append(path); print(f'{spec["id"]}: {util.tri_count(obj)} tris (env)')
             continue
         if kind == 'loadout':
@@ -77,7 +79,7 @@ def main(argv):
             guns.export(obj, emp, path)
             built.append(path)
     for path in built:
-        if do_compress:
+        if do_compress and path not in raw:
             compress(path)
         print(f'  {os.path.relpath(path, ROOT)}  {os.path.getsize(path) // 1024} KB')
 
