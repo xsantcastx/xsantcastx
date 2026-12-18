@@ -273,7 +273,7 @@ LEGS = float(os.environ.get('FORGE_LEGS', 0.25))            # warm fire spill on
 SKIN_LIGHT = float(os.environ.get('FORGE_SKIN_RIM', 0.06))  # share of the rims that bare skin takes
 FEET_RIM = float(os.environ.get('FORGE_FEET_RIM', 0.15))  # share of the rims that feet gear takes (plates over lit ground glared white)
 HEAD_KEY = float(os.environ.get('FORGE_HEAD_KEY', 0.5))   # hard raking key on the head only (carves scars and sockets)
-HAIR_RIM = float(os.environ.get('FORGE_HAIR_RIM', 0.45))  # share of the rims that hair takes (D2's cold hair edge)
+HAIR_RIM = float(os.environ.get('FORGE_HAIR_RIM', 0.22))  # share of the rims that hair takes (D2's cold hair edge)
 SKIN_FILL = float(os.environ.get('FORGE_SKIN_FILL', 0.1))   # share of the fill that bare skin takes
 
 

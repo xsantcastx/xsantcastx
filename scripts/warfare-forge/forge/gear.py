@@ -178,6 +178,33 @@ def _bone_of_z(ctx, z):
 # ── head ─────────────────────────────────────────────────────────────────────
 
 
+def _brow_fit(ctx, out):
+    """MakeHuman heads: the measured head centre sits about at eye level, so a shell hung from it hides
+    the eyes. Tip the whole helmet up about a pivot at the back of the skull, and lift it a little, until
+    the front of the brim clears the brows (eyes + 3.5 cm), the way a real ballistic helmet sits."""
+    if not ctx.b.get('eye_at') or not ctx.b.get('head_c'):
+        return
+    import math
+    from mathutils import Matrix
+    hc, hs = ctx.head_c, ctx.hs
+    eye = hc + Vector(ctx.b['eye_at'])
+    brow = eye.z + 0.035 * hs + 0.006                      # brim edge just over the brow ridge
+    front = hc + Vector((0, -0.137 * hs, 0))               # the brim's front point as built
+    need = brow - front.z
+    if need <= 0:
+        return
+    lift = need * 0.35                                     # some straight lift, the rest is tilt: the back stays down
+    pivot = hc + Vector((0, 0.137 * hs, 0))
+    ang = math.atan2(need - lift, (front - pivot).length)
+    M = (Matrix.Translation((0, 0, lift)) @ Matrix.Translation(pivot) @ Matrix.Rotation(-ang, 4, 'X')
+         @ Matrix.Translation(-pivot))
+    import bpy
+    bpy.context.view_layer.update()
+    for obj, _ in out:
+        obj.data.transform(M @ obj.matrix_world)
+        obj.matrix_world = Matrix.Identity(4)
+
+
 def g_helmet(ctx, p):
     hc, hs = ctx.head_c, ctx.hs
     m = ctx.mat(p.get('mat', 'helmet'))
@@ -209,6 +236,7 @@ def g_helmet(ctx, p):
             vm = ctx.mat(p['velcro'])
             for s in (1, -1):
                 out.append((box(hc + Vector((s * 0.1 * hs, 0.03 * hs, 0.09 * hs)), (0.008, 0.05, 0.035), vm, bevel=0.002, segs=1, rot=(0, s * 40, 0), name='velcro'), 'head'))
+        _brow_fit(ctx, out)
     elif style == 'cap':
         out.append((sphere(hc + Vector((0, 0.005, 0.03 * hs)), 0.118 * hs, m, scale=(1.0, 1.08, 0.8), cut=0.0, name='cap'), 'head'))
         out.append((box(hc + Vector((0, -0.14 * hs, 0.035 * hs)), (0.15, 0.09, 0.012), m, rot=(-8, 0, 0)), 'head'))
