@@ -257,7 +257,7 @@ export function animateSoldier(fig: Group, phase: number, moving: boolean, speed
 /** How each kind of Walker is built. Unknown types fall back to the plain Walker. */
 interface ZombieKind { scale: number; width: number; hunch: number; skin: number; rag: number; belly: number; speed: number }
 const ZOMBIE_KINDS: Record<string, ZombieKind> = {
-  walker: { scale: 1, width: 1, hunch: 0.8, skin: 0x75825e, rag: 0x5a4c5e, belly: 0, speed: 4 },
+  walker: { scale: 1, width: 1, hunch: 0.8, skin: 0x75825e, rag: 0x524840, belly: 0, speed: 4 },
   runner: { scale: 0.95, width: 0.85, hunch: 1.05, skin: 0x84745e, rag: 0x4c4440, belly: 0, speed: 8 },
   brute: { scale: 1.35, width: 1.4, hunch: 0.6, skin: 0x7a8866, rag: 0x463f30, belly: 0, speed: 3 },
   bloater: { scale: 1.1, width: 1.2, hunch: 0.45, skin: 0x8a8c58, rag: 0x5a4e3c, belly: 0.26, speed: 2.5 },

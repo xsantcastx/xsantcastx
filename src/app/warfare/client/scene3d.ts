@@ -21,7 +21,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { Tile, tileAt } from '../sim/map';
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, TILE } from '../sim/rules';
 import type { Soldier, World, Zombie } from '../sim/world';
-import { buildDressing, type Dressing } from './dressing';
+import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
 import { bloodTexture, brickTexture, FLOOR_SPAN, floorTextures, glowTexture, stoneTopTexture, woodTexture } from './textures';
 import { clockAt, kindOf } from '../sim/zombies';
@@ -46,7 +46,7 @@ export class WarScene {
   private readonly lantern = new PointLight(0xffb066, 30, 9, 1.4);
   private readonly flash = new PointLight(0xffd27a, 0, 7, 2);
   /** The torch on your rifle: lights the cone you can see, and casts its own shadows. */
-  private readonly torch = new SpotLight(0xffd9a8, 30, 18, 0.78, 0.65, 1.1);
+  private readonly torch = new SpotLight(0xffd9a8, 36, 18, 0.78, 0.6, 0.9);
   private readonly havenFire = new PointLight(0xff9a3c, 60, 16, 1.4);
   private readonly outpostFire = new PointLight(0xff9a3c, 40, 10, 1.4);
   private readonly soldiers = new Map<string, Group>();
@@ -243,7 +243,7 @@ export class WarScene {
     const c = MAP_PX / 2;
     braziers(c, c, HAVEN_RADIUS, 8);
     for (const o of OUTPOSTS) braziers(o.x, o.y, OUTPOST_RADIUS, 4);
-    this.havenFire.position.set(c / TILE, 2.4, c / TILE);
+    this.havenFire.position.set(c / TILE + HAVEN_FIRE[0], 1.6, c / TILE + HAVEN_FIRE[1]);
     return { haven: ring(c, c, HAVEN_RADIUS), outposts: OUTPOSTS.map(o => ring(o.x, o.y, OUTPOST_RADIUS)) };
   }
 
@@ -354,7 +354,8 @@ export class WarScene {
 
     const me = world.soldiers.get(this.meId);
     if (me) {
-      this.lantern.position.set(me.x / TILE - Math.cos(me.aim) * 0.6, 3, me.y / TILE - Math.sin(me.aim) * 0.6);
+      // The lantern hangs on the camera side of you, so your own figure is lit where we see it.
+      this.lantern.position.set(me.x / TILE + 0.9, 2.6, me.y / TILE + 0.9);
       this.torch.visible = me.alive;
       this.torch.position.set(me.x / TILE + Math.cos(me.aim) * 0.3, 1.1, me.y / TILE + Math.sin(me.aim) * 0.3);
       this.torch.target.position.set(me.x / TILE + Math.cos(me.aim) * 6, 0, me.y / TILE + Math.sin(me.aim) * 6);

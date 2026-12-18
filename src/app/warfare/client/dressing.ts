@@ -45,7 +45,7 @@ function carGeo(): BufferGeometry {
 
 function sandbagGeo(): BufferGeometry {
   const parts: Part[] = [];
-  const tones = [0x5d5240, 0x51473a, 0x655a46, 0x4a4136];
+  const tones = [0x4c473a, 0x423e33, 0x534d3f, 0x3c382f];
   for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 4 - layer; i++) {
     const x = -0.6 + i * 0.4 + layer * 0.2;
     parts.push({ geo: new SphereGeometry(0.25, 7, 4), color: tones[(i + layer) % 4], at: [x, 0.11 + layer * 0.17, 0], scale: [0.85, 0.42, 0.62], rot: [0, (i % 2) * 0.1, 0], jitter: 0.2 });
@@ -116,6 +116,33 @@ function kerbGeo(): BufferGeometry {
     { geo: box(0.49, 0.1, 0.13), color: 0x4f4b44, at: [0.25, 0.04, 0], rot: [0, 0.03, 0.02], jitter: 0.2 },
   ], 48, 0);
 }
+
+function firePitGeo(): BufferGeometry {
+  const parts: Part[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    parts.push({ geo: new SphereGeometry(0.16, 6, 4), color: i % 2 ? 0x4a4640 : 0x3c3833, at: [Math.cos(a) * 0.55, 0.06, Math.sin(a) * 0.55], scale: [1.1, 0.6, 0.9], rot: [0, a, 0], jitter: 0.2 });
+  }
+  parts.push({ geo: new CylinderGeometry(0.5, 0.5, 0.03, 10), color: 0x120c08, at: [0, 0.02, 0] }); // ash bed
+  for (let i = 0; i < 4; i++) parts.push({ geo: cyl(0.06, 0.07, 0.8, 6), color: 0x2a1a10, at: [0, 0.14, 0], rot: [0, (i / 4) * Math.PI, Math.PI / 2 - 0.3] }); // logs
+  return bakeParts(parts, 49, 0);
+}
+
+function tentGeo(): BufferGeometry {
+  const CANVAS = 0x5a5440, PATCH = 0x4a4a36;
+  return bakeParts([
+    { geo: box(1.5, 0.025, 0.78), color: CANVAS, at: [0, 0.32, 0.27], rot: [0.85, 0, 0], jitter: 0.12 }, // roof panels
+    { geo: box(1.5, 0.025, 0.78), color: CANVAS, at: [0, 0.32, -0.27], rot: [-0.85, 0, 0], jitter: 0.12 },
+    { geo: box(0.4, 0.03, 0.3), color: PATCH, at: [0.25, 0.36, 0.24], rot: [0.85, 0, 0] },
+    { geo: cyl(0.02, 0.02, 1.6, 4), color: 0x2a1e14, at: [0, 0.62, 0], rot: [0, 0, Math.PI / 2] }, // ridge pole
+    { geo: box(0.03, 0.64, 0.03), color: 0x2a1e14, at: [0.76, 0.31, 0] }, // poles
+    { geo: box(0.03, 0.64, 0.03), color: 0x2a1e14, at: [-0.76, 0.31, 0] },
+    { geo: new CylinderGeometry(0.001, 0.36, 0.56, 3), color: 0x0c0a08, at: [0.755, 0.28, 0], rot: [0, Math.PI / 2, 0], scale: [0.05, 1, 1] }, // dark doorway
+  ], 50, 0.25);
+}
+
+/** Haven's fire pit sits this far (in tiles) from the centre, up the screen from where you spawn. */
+export const HAVEN_FIRE: readonly [number, number] = [-2.3, -2.3];
 
 // ── Placement ────────────────────────────────────────────────────────────────
 
@@ -231,6 +258,13 @@ export function buildDressing(scene: Scene, map: WarMap, seed = 7): Dressing {
     camps.push({ x: hc + Math.cos(a) * rad, z: hc + Math.sin(a) * rad, rot: -a + Math.PI / 2, s: 1 });
   }
 
+  const tents: Placed[] = [0.95, 2.55, 4.3].map(a => {
+    const rad = HAVEN_RADIUS / TILE - 2.6;
+    return { x: hc + Math.cos(a) * rad, z: hc + Math.sin(a) * rad, rot: -a, s: 1 };
+  });
+  const pit: Placed = { x: hc + HAVEN_FIRE[0], z: hc + HAVEN_FIRE[1], rot: 0.4, s: 1 };
+  instanced(scene, tentGeo(), paint, tents);
+  instanced(scene, firePitGeo(), paint, [pit]);
   instanced(scene, kerbGeo(), paint, kerbs, false);
   instanced(scene, campGeo(), paint, camps);
   instanced(scene, debrisGeo(), paint, debris);
@@ -247,8 +281,10 @@ export function buildDressing(scene: Scene, map: WarMap, seed = 7): Dressing {
   // Lamps: two of three still burn. A glow on the lantern and a warm pool on the ground, flickering.
   const lit = lamps.filter(() => r() < 0.66).map(l => {
     const hx = l.x + Math.cos(-l.rot) * 0.5, hz = l.z + Math.sin(-l.rot) * 0.5;
-    return { x: hx, z: hz, phase: r() * 100, dying: r() < 0.3 };
+    return { x: hx, z: hz, y: 2.2, size: 1.1, pool: 3.6, phase: r() * 100, dying: r() < 0.3 };
   });
+  // The fire pit's flames: three tongues and an ember pool, on the same flicker.
+  for (let i = 0; i < 3; i++) lit.push({ x: pit.x + (i - 1) * 0.18, z: pit.z - (i - 1) * 0.12, y: 0.45 + (i % 2) * 0.15, size: 1.3 - (i % 2) * 0.4, pool: i === 1 ? 5 : 0, phase: i * 9.1, dying: false });
   const glowMat = new MeshBasicMaterial({ map: glowTexture(), color: 0xffe0a8, blending: AdditiveBlending, depthWrite: false, transparent: true });
   const poolMat = new MeshBasicMaterial({ map: glowTexture(), color: 0x6a4a22, blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.45 });
   const glows = new InstancedMesh(new PlaneGeometry(1, 1), glowMat, Math.max(1, lit.length));
@@ -290,9 +326,9 @@ export function buildDressing(scene: Scene, map: WarMap, seed = 7): Dressing {
       lit.forEach((l, i) => {
         let k = 0.9 + Math.sin(t * 13 + l.phase) * 0.06 + Math.sin(t * 31 + l.phase * 2) * 0.04;
         if (l.dying && Math.sin(t * 2.3 + l.phase) > 0.75) k *= Math.sin(t * 40 + l.phase) > 0 ? 0.15 : 0.7; // a failing bulb stutters
-        m.compose(new Vector3(l.x, 2.2, l.z), face, new Vector3(1.1 * k, 1.1 * k, 1));
+        m.compose(new Vector3(l.x, l.y, l.z), face, new Vector3(l.size * k, l.size * k * (l.y < 1 ? 1.5 : 1), 1));
         glows.setMatrixAt(i, m);
-        m.compose(new Vector3(l.x, 0.02, l.z), flat, new Vector3(3.6 * k, 1, 3.6 * k));
+        m.compose(new Vector3(l.x, 0.02, l.z), flat, new Vector3(l.pool * k, 1, l.pool * k));
         pools.setMatrixAt(i, m);
       });
       glows.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true;
