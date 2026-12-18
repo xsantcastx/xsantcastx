@@ -1,0 +1,40 @@
+{
+  "kind": "env",
+  "id": "bed_single",
+  "piece": "bed",
+  "tags": [
+    "interior",
+    "bed",
+    "bedroom"
+  ],
+  "materials": {
+    "frame": {
+      "kind": "metal_painted",
+      "color": "#3a3a38",
+      "wear": 0.12,
+      "dirt": 0.6
+    },
+    "mattress": {
+      "kind": "fabric",
+      "color": "#8a7e62",
+      "dirt": 0.8,
+      "blood": 0.55
+    },
+    "blanket": {
+      "kind": "cloth_torn",
+      "color": "#3b4a5a",
+      "dirt": 0.6
+    }
+  },
+  "params": {},
+  "seed": 51,
+  "about": "Single iron bed: stained mattress, pillow, blanket dragged half off.",
+  "category": "interior/furniture",
+  "texture": 512,
+  "tris": 1600,
+  "solid": "crate",
+  "footprint": [
+    1,
+    1
+  ]
+}

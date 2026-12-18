@@ -153,6 +153,33 @@ It writes `library/districts/<id>.json`, the layout the game can load: `pieces` 
 rot (degrees, counter-clockwise from above), dx, dy (tiles)}] and `lights` [{tx, ty, h, color,
 range}] in tile units. Needs Node (esbuild via npx) to read the map.
 
+## House interiors and prefabs
+
+Enterable houses (Project-Zomboid style: hide inside, the undead smash doors and windows) are built
+from the `interior/*` kit: `floor_wood|tile|carpet` (+ `_half` / `_quarter` for under walls),
+`house_wall` (+ `_arm`, `_arm_r`: brick outside, wallpaper on the +Y inside face), `wall_interior`
+(+ `_arm`, `_post`), `door_brick` (+ `_open`, `_damaged`, `_broken`, `_boarded_1..3`),
+`door_interior` (+ `_open`, `_broken`), `window_brick` (+ `_cracked`, `_broken`, `_boarded_1..3`),
+`stairs_wood`, furniture (bed, table, chair, counter/sink, stove, fridge, sofa, bookcase, wardrobe,
+rug), clutter and `roof_slate` / `roof_tar`. Damage and barricade states are variants (`state`,
+`boards` params; cracked glass is `{"materials": {"glass": {"cracks": 0.9}}}`). Furniture stands
+with its back on its tile's +Y edge and faces -Y. `solid`: `"door"` for a closed door (the sim
+decides how a zombie breaks it), `"window"` for an empty frame, `"wall"`, `"crate"` or null.
+
+To make a new house prefab:
+
+1. Write `specs/prefabs/<id>.json`: `{"kind": "prefab", "id", "about", "rows": [...], "roof":
+   "roof_slate", "seed", "pitch"}`. Rows use the sim's legend (row 0 north, 1 char = 1 tile):
+   `#` wall, `+` partition, `D` door, `W` window, `.` floor, `S` stairs, `b t c o s h w f` = bed,
+   table, counter, stove, sofa, shelf, wardrobe, fridge. If `src/app/warfare/sim/houses.ts` defines
+   the same id, its plan wins.
+2. `python3 scripts/warfare-forge/house.py specs/prefabs/<id>.json` writes
+   `library/prefabs/<id>.json` (pieces with `layer` floor | wall | furniture | clutter | roof, in the
+   district format) and `specs/env/roof_<id>.json` (the roof sized to the footprint); build that roof
+   with `assets.py build roof_<id>`.
+3. Look at it: `$PY scripts/warfare-forge/house.py specs/prefabs/<id>.json --render out.png` (night,
+   roof off, near walls cut low) and again with `--roof`.
+
 ## Quality bar
 
 Render a preview of anything you add (`preview.py`, and the game-light viewer if you have one) and

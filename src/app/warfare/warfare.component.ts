@@ -148,4 +148,20 @@ export class WarfareComponent {
   swap(): void {
     this.game?.press('swap');
   }
+
+  /** Phone "Use": a tap opens or shuts the nearest door; held past a moment, it boards up instead. */
+  private useAt = 0;
+  useDown(): void {
+    this.useAt = performance.now();
+    this.useTimer = setTimeout(() => this.game?.holdUse(true), 300);
+  }
+  private useTimer: ReturnType<typeof setTimeout> | null = null;
+  useUp(): void {
+    if (!this.useAt) return;
+    if (this.useTimer) clearTimeout(this.useTimer);
+    this.useTimer = null;
+    if (performance.now() - this.useAt < 300) this.game?.press('use');
+    this.game?.holdUse(false);
+    this.useAt = 0;
+  }
 }

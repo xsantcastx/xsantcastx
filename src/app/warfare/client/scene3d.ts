@@ -22,6 +22,7 @@ import { Tile, tileAt } from '../sim/map';
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
 import type { Soldier, World, Zombie } from '../sim/world';
 import { buildCity, type CityKit } from './city';
+import { buildHouseArt, planHouses, type HouseArt } from './houses3d';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
 import { placeProps } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
@@ -83,6 +84,8 @@ export class WarScene {
   private dressing: Dressing | null = null;
   /** The Forge city kit once loaded: it replaces the box walls, crates and built-in props. */
   private city: CityKit | null = null;
+  /** Doors, windows and roofs of the enterable houses (client/houses3d.ts) once loaded. */
+  private houses: HouseArt | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -218,7 +221,9 @@ export class WarScene {
     this.scene.add(crateMesh);
     this.dressing = buildDressing(this.scene, map);
     // The city kit streams in after the first frame; the boxes stand in until it has (or if it fails).
-    buildCity(this.scene, map, placeProps(map, 7)).then(city => {
+    planHouses(map).then(async houses => {
+      const city = await buildCity(this.scene, map, placeProps(map, 7), houses.statics);
+      this.houses = await buildHouseArt(this.scene, map, houses).catch(err => { console.warn('Warfare house art did not load.', err); return null; });
       this.city = city;
       wallMesh.visible = false;
       crateMesh.visible = false;
@@ -356,6 +361,11 @@ export class WarScene {
   }
 
   /** `seen(x, y)`: is that point in your sight? Soldiers and Walkers outside it are not drawn. */
+  /** A door or window changed (WarEvent 'opening'): redraw it. */
+  refreshOpening(tile: number): void {
+    this.houses?.refresh(tile);
+  }
+
   render(world: World, camX: number, camY: number, dt: number, seen: (x: number, y: number, head?: number) => boolean): void {
     const t = world.time;
     this.renderer.info.reset();
@@ -396,6 +406,7 @@ export class WarScene {
 
     this.glows.forEach((g, i) => { const k = 1.5 + Math.sin(t * 11 + i * 1.7) * 0.12 + Math.sin(t * 27 + i) * 0.06; g.scale.set(k, k, 1); });
     if (me) this.cutAway(me.x / TILE, me.y / TILE);
+    this.houses?.update(me && me.alive ? me.x : -1, me && me.alive ? me.y : -1, dt);
     this.dressing?.update(t, dt, this.focus.x, this.focus.z);
     this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen);

@@ -1,0 +1,18 @@
+{
+  "kind": "env",
+  "id": "wall_interior_arm",
+  "from": "wall_interior",
+  "ops": [
+    {
+      "params": {
+        "x0": 0,
+        "x1": 1
+      }
+    }
+  ],
+  "tags": [
+    "arm"
+  ],
+  "about": "Half-tile partition (centre to east edge).",
+  "tris": 600
+}

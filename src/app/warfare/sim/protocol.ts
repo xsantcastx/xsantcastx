@@ -9,8 +9,8 @@ import type { ChatChannel } from './chat';
 import type { WarEvent } from './world';
 import type { Stance, WeaponId } from './rules';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). */
-export const PROTOCOL_VERSION = 2;
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). */
+export const PROTOCOL_VERSION = 3;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
 export const MAX_FRONT_PLAYERS = 100;
@@ -35,6 +35,9 @@ export interface InputMsg {
   reload: boolean;
   swap: 0 | 1 | null;
   stance?: Stance | null;
+  /** Open or shut the nearest door; hold `barricade` to nail planks (sim/openings.ts). */
+  use?: boolean;
+  barricade?: boolean;
 }
 
 /** Server → client once, right after joining. */
@@ -47,6 +50,8 @@ export interface WelcomeMsg {
   time: number;
   front: string;
   region: string;
+  /** Every door and window on the front: [tile index, packed state] (sim/houses.ts openingState). */
+  doors?: [number, number][];
 }
 
 /** Server → everyone when someone joins or leaves: id → name. */
@@ -168,5 +173,5 @@ export function sanitizeInput(raw: unknown): InputMsg | null {
   const a = r['aim'];
   const aim = typeof a === 'number' && Number.isFinite(a) ? Math.atan2(Math.sin(a), Math.cos(a)) : 0;
   const sw = r['swap'];
-  return { seq, mx, my, aim, fire: r['fire'] === true, reload: r['reload'] === true, swap: sw === 0 || sw === 1 ? sw : null, stance: r['stance'] === 'stand' || r['stance'] === 'crouch' || r['stance'] === 'prone' ? r['stance'] : null };
+  return { seq, mx, my, aim, fire: r['fire'] === true, reload: r['reload'] === true, swap: sw === 0 || sw === 1 ? sw : null, stance: r['stance'] === 'stand' || r['stance'] === 'crouch' || r['stance'] === 'prone' ? r['stance'] : null, use: r['use'] === true, barricade: r['barricade'] === true };
 }

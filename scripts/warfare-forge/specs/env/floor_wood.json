@@ -1,0 +1,36 @@
+{
+  "kind": "env",
+  "id": "floor_wood",
+  "piece": "floor",
+  "tags": [
+    "interior",
+    "floor",
+    "wood",
+    "planks"
+  ],
+  "materials": {
+    "floor": {
+      "kind": "planks",
+      "color": "#4a3524",
+      "dirt": 0.6,
+      "soot": 0.1
+    },
+    "rubble": {
+      "kind": "plaster",
+      "color": "plaster_grey"
+    }
+  },
+  "params": {
+    "debris": 3
+  },
+  "seed": 11,
+  "about": "Inside a house: worn floorboards with fallen plaster.",
+  "category": "interior/floors",
+  "texture": 512,
+  "tris": 300,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

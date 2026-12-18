@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "door_brick_boarded_1",
+  "from": "door_brick",
+  "ops": [
+    {
+      "params": {
+        "boards": 1
+      }
+    }
+  ],
+  "tags": [
+    "boarded",
+    "barricade"
+  ],
+  "about": "Closed house door barricaded with 1 nailed plank."
+}

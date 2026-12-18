@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "floor_wood_half",
+  "from": "floor_wood",
+  "ops": [
+    {
+      "params": {
+        "part": "half",
+        "debris": 0
+      }
+    }
+  ],
+  "tags": [
+    "half"
+  ],
+  "about": "Half wood floor: runs the floor under a straight wall up to its inside face."
+}

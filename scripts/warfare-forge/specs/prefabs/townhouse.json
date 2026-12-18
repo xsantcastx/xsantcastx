@@ -1,0 +1,24 @@
+{
+  "kind": "prefab",
+  "id": "townhouse",
+  "category": "prefabs/houses",
+  "tags": [
+    "house",
+    "prefab",
+    "interior",
+    "enterable"
+  ],
+  "about": "Narrow brick townhouse: kitchen-diner, a two-bed room behind a partition, stairs up to the attic hatch.",
+  "rows": [
+    "##W#W##",
+    "#ofc+bW",
+    "D...D.#",
+    "#t..+w#",
+    "W...++#",
+    "#S....#",
+    "###D###"
+  ],
+  "roof": "roof_tar",
+  "seed": 12,
+  "pitch": 26
+}
