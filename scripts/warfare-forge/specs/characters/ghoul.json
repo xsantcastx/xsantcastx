@@ -19,8 +19,8 @@
     "leg_bulk": 0.95,
     "seed": 31
   },
-  "tris": 4200,
-  "total_tris": 5600,
+  "tris": 4600,
+  "total_tris": 7200,
   "texture": 1024,
   "materials": {
     "skin": {
@@ -55,6 +55,27 @@
       "kind": "eyes_glow",
       "color": "#9ad8ff",
       "emit": 9.0
+    },
+    "gore": {
+      "kind": "flesh",
+      "color": "#4e0b08",
+      "wear": 0,
+      "dirt": 0.3,
+      "blood": 0.7
+    },
+    "bone": {
+      "kind": "bone",
+      "color": "#8f8268",
+      "wear": 0.2,
+      "dirt": 0.7,
+      "blood": 0.6
+    },
+    "hair": {
+      "kind": "fabric",
+      "color": "#121010",
+      "wear": 0,
+      "dirt": 0.4,
+      "scale": 3.0
     }
   },
   "outfit": {
@@ -75,20 +96,82 @@
       "open": 1.2
     },
     {
-      "type": "rags",
-      "count": 6,
-      "seed": 13,
-      "mat": "rags"
+      "type": "hair_clumps",
+      "count": 3,
+      "strands": 7,
+      "seed": 12
     },
     {
-      "type": "armband",
-      "side": "R",
-      "mat": "bandage"
+      "type": "tatters",
+      "at": "waist",
+      "count": 8,
+      "len": 0.2,
+      "mat": "rags",
+      "seed": 13
     },
     {
-      "type": "armband",
-      "side": "L",
-      "mat": "bandage"
+      "type": "wraps",
+      "limbs": [
+        [
+          "forearm.L",
+          0.35,
+          0.9
+        ],
+        [
+          "forearm.R",
+          0.5,
+          0.95
+        ],
+        [
+          "shin.L",
+          0.45,
+          0.85
+        ]
+      ],
+      "w": 0.03,
+      "mat": "bandage",
+      "seed": 5
+    },
+    {
+      "type": "spine_ridge",
+      "count": 11,
+      "mat": "bone"
+    },
+    {
+      "type": "ribs",
+      "count": 4,
+      "side": 1
+    },
+    {
+      "type": "ribs",
+      "count": 4,
+      "side": -1
+    },
+    {
+      "type": "wound",
+      "at": "chest",
+      "ang": 0,
+      "dz": -0.06,
+      "size": 0.07,
+      "chunks": 2,
+      "drip": 0.14,
+      "seed": 3
+    },
+    {
+      "type": "wound",
+      "at": "thigh.R",
+      "t": 0.4,
+      "ang": -60,
+      "size": 0.05,
+      "seed": 4
+    },
+    {
+      "type": "wound",
+      "at": "upper_arm.L",
+      "t": 0.4,
+      "ang": 80,
+      "size": 0.045,
+      "seed": 5
     }
   ]
 }

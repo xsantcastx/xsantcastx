@@ -21,13 +21,13 @@
     "jaw": 1.4,
     "seed": 23
   },
-  "tris": 5500,
-  "total_tris": 7500,
+  "tris": 5600,
+  "total_tris": 7900,
   "texture": 1024,
   "materials": {
     "skin": {
       "kind": "zombie_skin",
-      "color": "#4a4640",
+      "color": "#4a4a3e",
       "wear": 0,
       "dirt": 0.7,
       "blood": 0.8,
@@ -71,6 +71,32 @@
       "wear": 0.2,
       "dirt": 0.8,
       "blood": 0.8
+    },
+    "gore": {
+      "kind": "flesh",
+      "color": "#4e0b08",
+      "wear": 0,
+      "dirt": 0.3,
+      "blood": 0.7
+    },
+    "iron": {
+      "kind": "iron",
+      "color": "#2b2826",
+      "wear": 0.4,
+      "dirt": 0.9
+    },
+    "scar": {
+      "kind": "flesh",
+      "color": "#3a1814",
+      "dirt": 0.4,
+      "blood": 0.4
+    },
+    "bandage": {
+      "kind": "cloth_torn",
+      "color": "#6a6150",
+      "wear": 0.1,
+      "dirt": 1.0,
+      "blood": 0.7
     }
   },
   "outfit": {
@@ -106,14 +132,115 @@
     },
     {
       "type": "rags",
-      "count": 7,
+      "count": 5,
       "seed": 9
+    },
+    {
+      "type": "tatters",
+      "at": "waist",
+      "count": 10,
+      "len": 0.2,
+      "mat": "rags",
+      "seed": 7
     },
     {
       "type": "belt",
       "pouches": [],
       "holster": false,
       "mat": "strap"
+    },
+    {
+      "type": "harness",
+      "mat": "strap",
+      "ring": "iron",
+      "w": 0.06
+    },
+    {
+      "type": "shackles",
+      "on": [
+        "forearm",
+        "shin"
+      ],
+      "links": 4,
+      "mat": "iron"
+    },
+    {
+      "type": "wraps",
+      "limbs": [
+        [
+          "hand.L",
+          0.05,
+          0.55
+        ],
+        [
+          "hand.R",
+          0.05,
+          0.55
+        ]
+      ],
+      "w": 0.035,
+      "mat": "bandage",
+      "tail": true,
+      "seed": 2
+    },
+    {
+      "type": "stitches",
+      "path": [
+        [
+          -40,
+          0.12
+        ],
+        [
+          -10,
+          0.02
+        ],
+        [
+          0,
+          -0.12
+        ],
+        [
+          5,
+          -0.3
+        ]
+      ],
+      "mat": "scar",
+      "staple": "iron"
+    },
+    {
+      "type": "wound",
+      "at": "chest",
+      "ang": -110,
+      "dz": -0.1,
+      "size": 0.1,
+      "chunks": 4,
+      "drip": 0.15,
+      "seed": 6
+    },
+    {
+      "type": "ribs",
+      "count": 3,
+      "side": -1
+    },
+    {
+      "type": "wound",
+      "at": "belly",
+      "ang": 30,
+      "dz": 0.0,
+      "size": 0.09,
+      "chunks": 3,
+      "seed": 7
+    },
+    {
+      "type": "gut",
+      "ang": 30,
+      "dz": -0.01,
+      "len": 0.32
+    },
+    {
+      "type": "bone_out",
+      "at": "upper_arm.L",
+      "t0": 0.3,
+      "t1": 0.7
     }
   ]
 }

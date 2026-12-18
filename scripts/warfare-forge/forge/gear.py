@@ -17,6 +17,15 @@ class Ctx:
         self.k = b['height'] / 1.8
         self.hs = b['head'] * self.k
         self._v = [v.co.copy() for v in body_obj.data.vertices]
+        from mathutils.bvhtree import BVHTree
+        self._bvh = BVHTree.FromPolygons(self._v, [tuple(p.vertices) for p in body_obj.data.polygons])
+
+    def surface(self, origin, d, dist=1.0):
+        """First body surface hit going from origin (inside the body) along d: (point, outward normal) or None."""
+        loc, nrm, _i, _d = self._bvh.ray_cast(Vector(origin), Vector(d).normalized(), dist)
+        if loc is None:
+            return None
+        return loc, (nrm if nrm.dot(d) > 0 else -nrm)
 
     def girth(self, z, band=0.03, x_max=0.35, x_min=None):
         """Body cross-section at height z (torso only: |x| < x_max): (front y, back y, half width, centre y)."""
@@ -61,6 +70,100 @@ def _ring_on(ctx, a, b, t, mat, pad=0.012, thick=0.012, name='ring'):
     r, c, d = ctx.limb(a, b, t)
     return torus(c, r + pad, thick, mat, rot=_rot_to(d), name=name)
 
+
+def _sweep(pts, prof, mat, name='sweep', normals=None):
+    """Sweep a 2D profile [(u, v), ...] (u across, v outward) along points. normals: per-point outward
+    direction (defaults to a stable frame). A closed profile gives tubes, a 4-point one flat bands."""
+    import bmesh
+    import bpy
+    from .util import link
+    pts = [Vector(p) for p in pts]
+    bm = bmesh.new()
+    rows = []
+    prev_n = None
+    for i, p in enumerate(pts):
+        t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        if normals is not None:
+            n = Vector(normals[i])
+        else:
+            n = prev_n if prev_n is not None else (Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0)))
+        n = (n - t * n.dot(t)).normalized()
+        prev_n = n
+        b = t.cross(n).normalized()
+        w = prof[i] if isinstance(prof[0], list) else prof
+        rows.append([bm.verts.new(p + b * u + n * v) for u, v in w])
+    k = len(rows[0])
+    for a, c in zip(rows, rows[1:]):
+        for j in range(k):
+            bm.faces.new((a[j], a[(j + 1) % k], c[(j + 1) % k], c[j]))
+    if k > 2:
+        bm.faces.new(rows[0][::-1]); bm.faces.new(rows[-1])
+    me = bpy.data.meshes.new(name); bm.normal_update(); bm.to_mesh(me); bm.free()
+    o = link(bpy.data.objects.new(name, me)); me.materials.append(mat)
+    for f in o.data.polygons:
+        f.use_smooth = True
+    return o
+
+
+def _tube(pts, r, mat, segs=6, name='tube', r2=None):
+    """A round tube through points (cables, hoses, guts, chain). r2 tapers to the end."""
+    n = len(pts)
+    prof = []
+    for i in range(n):
+        rr = r if r2 is None else r + (r2 - r) * i / max(1, n - 1)
+        prof.append([(math.cos(2 * math.pi * j / segs) * rr, math.sin(2 * math.pi * j / segs) * rr) for j in range(segs)])
+    return _sweep(pts, prof, mat, name)
+
+
+def _band(pts, normals, w, t, mat, name='band', w2=None):
+    """A flat strap through points lying on a surface (normals = outward at each point)."""
+    n = len(pts)
+    prof = []
+    for i in range(n):
+        ww = (w if w2 is None else w + (w2 - w) * i / max(1, n - 1)) / 2
+        prof.append([(-ww, 0), (ww, 0), (ww, t), (-ww, t)])
+    return _sweep(pts, prof, mat, name, normals=normals)
+
+
+def _torso_pt(ctx, z, ang, x_max=None, out=0.0):
+    """Point on the torso surface at height z, angle ang degrees round the body (0 = front, 90 = left
+    side +X, 180 = back) and its outward (horizontal) normal."""
+    a = math.radians(ang)
+    want = Vector((math.sin(a), -math.cos(a), 0))
+    if x_max is None:                               # the torso only, scaled to the build (Brutes are wide)
+        x_max = 0.22 * ctx.k * ctx.b.get('shoulders', 1.0) * max(1.0, ctx.b.get('bulk', 1.0))
+    fy, by, hw, cy = ctx.girth(z, x_max=x_max)
+    hit = ctx.surface(Vector((0, cy, z)), want, 0.8)
+    if hit is not None:
+        n = hit[1].lerp(want, 0.5).normalized()
+        return hit[0] + n * out, n
+    best, br = None, -1
+    for v in ctx._v:
+        if abs(v.z - z) < 0.02 and abs(v.x) < x_max:
+            w = Vector((v.x, v.y - cy, 0))
+            L = w.length
+            if L > 1e-4 and w.dot(want) / L > 0.985 and L > br:
+                best, br = v, L
+    if best is None:
+        best, br = Vector((0, cy, z)) + want * 0.12, 0.12
+    return Vector((best.x, best.y, z)) + want * out, want
+
+
+def _limb_pt(ctx, a, b, t, ang=0.0, out=0.0):
+    """Point on a limb's surface: ang degrees round the limb from its front (-Y side)."""
+    r, c, d = ctx.limb(a, b, t)
+    f = Vector((0, -1, 0)); f = (f - d * f.dot(d)).normalized()
+    n = f.copy(); n.rotate(__import__('mathutils').Quaternion(d, math.radians(ang)))
+    hit = ctx.surface(c, n, 0.3)
+    if hit is not None:
+        return hit[0] + n * out, n, d, (hit[0] - c).length
+    return c + n * (r + out), n, d, r
+
+
+def _bone_of_z(ctx, z):
+    J = ctx.J
+    return 'chest' if z > J['spine'].z + 0.06 else ('spine' if z > J['hips'].z + 0.06 else 'hips')
+
 # ── head ─────────────────────────────────────────────────────────────────────
 
 
@@ -80,6 +183,21 @@ def g_helmet(ctx, p):
             out.append((box(hc + Vector((s * 0.125 * hs, 0.0, 0.03 * hs)), (0.012, 0.09, 0.025), ctx.mat('metal'), rot=(0, s * 12, 0)), 'head'))
         if p.get('band'):
             out.append((torus(hc + Vector((0, 0.008, 0.07 * hs)), 0.122 * hs, 0.012, ctx.mat(p['band']), scale=(1.0, 1.1, 1.0), name='band'), 'head'))
+        if p.get('headset'):                         # comms ear cups under the shell, boom mic on the left
+            cm = ctx.mat(p['headset'])
+            for s in (1, -1):
+                out.append((cyl(hc + Vector((s * 0.112 * hs, 0.01 * hs, -0.03 * hs)), 0.038, 0.032, cm, rot=(0, 90, 0), segs=12, bevel=0.006, name='ear_cup'), 'head'))
+                out.append((box(hc + Vector((s * 0.118 * hs, 0.01 * hs, 0.02 * hs)), (0.012, 0.03, 0.06), cm, bevel=0.004, name='cup_arm'), 'head'))
+            out.append((_tube([hc + Vector((0.12 * hs, -0.01 * hs, -0.04 * hs)), hc + Vector((0.1 * hs, -0.07 * hs, -0.06 * hs)),
+                               hc + Vector((0.05 * hs, -0.105 * hs, -0.065 * hs))], 0.0045, cm, segs=5, name='boom'), 'head'))
+        if p.get('counterweight'):                   # NVG counterweight pouch and an IR strobe at the back
+            pm = ctx.mat(p['counterweight'])
+            out.append((box(hc + Vector((0, 0.128 * hs, 0.0)), (0.09, 0.035, 0.055), pm, bevel=0.01, rot=(-15, 0, 0), name='counterweight'), 'head'))
+            out.append((box(hc + Vector((0, 0.08 * hs, 0.115 * hs)), (0.03, 0.03, 0.018), ctx.mat('metal'), bevel=0.004, rot=(-40, 0, 0), name='strobe'), 'head'))
+        if p.get('velcro'):                          # loop patches on the sides of the shell
+            vm = ctx.mat(p['velcro'])
+            for s in (1, -1):
+                out.append((box(hc + Vector((s * 0.1 * hs, 0.03 * hs, 0.09 * hs)), (0.008, 0.05, 0.035), vm, bevel=0.002, segs=1, rot=(0, s * 40, 0), name='velcro'), 'head'))
     elif style == 'cap':
         out.append((sphere(hc + Vector((0, 0.005, 0.03 * hs)), 0.118 * hs, m, scale=(1.0, 1.08, 0.8), cut=0.0, name='cap'), 'head'))
         out.append((box(hc + Vector((0, -0.14 * hs, 0.035 * hs)), (0.15, 0.09, 0.012), m, rot=(-8, 0, 0)), 'head'))
@@ -174,6 +292,51 @@ def g_plate_carrier(ctx, p):
         out.append((cyl(Vector((hw * 0.85, by + 0.005, zm + 0.22)), 0.004, 0.22, ctx.mat('metal'), segs=5, name='antenna'), 'chest'))
     if p.get('patch'):
         out.append((box(Vector((0, fy - 0.048, zm + h * 0.43)), (0.07, 0.01, 0.035), ctx.mat(p['patch']), bevel=0.003, name='patch'), 'chest'))
+    # ── layered kit (all optional): webbing, shoulder pads, frags, tourniquet, comms, hydration ──
+    st = ctx.mat(p.get('strap', 'strap'))
+    for i in range(p.get('molle', 0)):              # MOLLE rows between the mag pouches and the admin pouch
+        z = J['spine'].z + 0.165 + i * 0.042
+        out.append((box(Vector((0, fy - 0.047, z)), (w * 0.86, 0.006, 0.016), m, bevel=0.002, segs=1, rot=(-6, 0, 0), name='molle'), 'chest'))
+        out.append((box(Vector((0, by + 0.043, z + 0.04)), (w * 0.86, 0.006, 0.016), m, bevel=0.002, segs=1, rot=(6, 0, 0), name='molle'), 'chest'))
+    if p.get('shoulder_pads'):
+        for s in (1, -1):
+            out.append((box(Vector((s * 0.095 * ctx.k, cy, J['neck'].z + 0.012)), (0.075, 0.12, 0.022), pm, bevel=0.009, name='shoulder_pad'), 'chest'))
+    for i in range(p.get('frags', 0)):            # frag pouches on the left cummerbund
+        y = cy - 0.04 + i * 0.06
+        out.append((cyl(Vector((hw2 + 0.05, y, J['spine'].z + 0.05)), 0.026, 0.075, pm, segs=10, name='frag'), 'spine'))
+        out.append((cyl(Vector((hw2 + 0.05, y, J['spine'].z + 0.092)), 0.028, 0.014, pm, segs=10, name='frag_lid'), 'spine'))
+    if p.get('side_pouch'):                        # utility pouch on the right cummerbund
+        out.append((box(Vector((-hw2 - 0.045, cy, J['spine'].z + 0.05)), (0.05, 0.1, 0.11), pm, bevel=0.012, name='util'), 'spine'))
+        out.append((box(Vector((-hw2 - 0.047, cy, J['spine'].z + 0.105)), (0.054, 0.104, 0.02), pm, bevel=0.006, name='flap'), 'spine'))
+    if p.get('tq'):                                # tourniquet strapped upright on the left of the chest
+        tqm = ctx.mat(p['tq'])
+        out.append((cyl(Vector((0.1 * ctx.k, fy - 0.06, zm + h * 0.36)), 0.017, 0.1, tqm, segs=8, rot=(0, 0, 0), name='tq'), 'chest'))
+        out.append((box(Vector((0.1 * ctx.k, fy - 0.075, zm + h * 0.36)), (0.04, 0.006, 0.014), st, bevel=0.002, segs=1, name='tq_band'), 'chest'))
+    if p.get('radio', True) and p.get('ptt'):      # PTT cable from the radio, over the left shoulder, to a PTT on the chest
+        xr = hw * 0.85
+        pts = [(xr, by + 0.01, zm + 0.12), (xr - 0.02, by + 0.0, J['neck'].z - 0.02), (0.13, by - 0.02, J['neck'].z + 0.03),
+               (0.125, cy, J['neck'].z + 0.05), (0.12, fy - 0.03, J['neck'].z + 0.01), (0.115, fy - 0.06, zm + h * 0.24)]
+        out.append((_tube(pts, 0.005, ctx.mat('strap'), segs=5, name='ptt_cable'), 'chest'))
+        out.append((box(Vector((0.115, fy - 0.07, zm + h * 0.2)), (0.04, 0.022, 0.05), ctx.mat('metal'), bevel=0.006, name='ptt'), 'chest'))
+    if p.get('hydration'):                         # bladder on the back plate, hose over the right shoulder, bite valve
+        hm = ctx.mat(p['hydration'])
+        out.append((box(Vector((0, by + 0.075, zm - 0.02)), (w * 0.8, 0.05, h * 0.78), hm, bevel=0.018, segs=2, name='hydration'), 'chest'))
+        pts = [(-0.06, by + 0.09, zm + h * 0.36), (-0.09, by + 0.05, J['neck'].z + 0.04), (-0.105, cy, J['neck'].z + 0.06),
+               (-0.105, fy - 0.03, J['neck'].z + 0.01), (-0.1, fy - 0.062, zm + h * 0.2), (-0.085, fy - 0.07, zm + h * 0.05)]
+        out.append((_tube(pts, 0.008, ctx.mat('strap'), segs=6, name='hose'), 'chest'))
+        out.append((cyl(Vector((-0.085, fy - 0.072, zm + h * 0.0)), 0.011, 0.03, ctx.mat('strap'), segs=8, name='bite_valve'), 'chest'))
+    if p.get('sling'):                             # rifle sling: left shoulder, across the kit, down to the right hip
+        pts, nrm = [], []
+        for i in range(9):
+            f = i / 8
+            z = J['neck'].z + 0.0 - (J['neck'].z - J['hips'].z + 0.02) * f
+            q, n = _torso_pt(ctx, z, 40 - 85 * f)
+            over = 0.1 if z > J['spine'].z + 0.02 else 0.04 + 0.06 * max(0, (z - J['hips'].z) / (J['spine'].z + 0.02 - J['hips'].z))
+            pts.append(q + n * over); nrm.append(n)
+        out.append((_band(pts, nrm, 0.035, 0.005, ctx.mat(p['sling']), name='sling'), 'chest'))
+        out.append((box(pts[2] + nrm[2] * 0.006, (0.045, 0.012, 0.03), ctx.mat('metal'), bevel=0.004, rot=(0, 0, 0), name='sling_buckle'), 'chest'))
+    if p.get('drag_handle'):
+        out.append((torus(Vector((0, by + 0.05, J['neck'].z + 0.0)), 0.035, 0.008, st, rot=(90, 0, 0), scale=(1.2, 1, 0.7), segs=12, ring=5, name='drag'), 'chest'))
     return out
 
 
@@ -202,6 +365,11 @@ def g_belt(ctx, p):
         r = math.radians(a)
         pos = Vector((math.cos(r) * (hw + 0.03), cy - math.sin(r) * ((by - fy) / 2 + 0.03), z - 0.03))
         out.append((box(pos, (0.07, 0.05, 0.09), pm, bevel=0.008, rot=(0, 0, 90 - a), name='belt_pouch'), 'hips'))
+    if p.get('dump') is not None:                  # rolled dump pouch hanging off the back
+        r = math.radians(p['dump'])
+        pos = Vector((math.cos(r) * (hw + 0.035), cy - math.sin(r) * ((by - fy) / 2 + 0.035), z - 0.05))
+        out.append((cyl(pos, 0.035, 0.12, pm, rot=(0, 90, 90 - p['dump']), segs=10, name='dump'), 'hips'))
+        out.append((box(pos + Vector((0, 0, 0.035)), (0.13, 0.02, 0.02), m, bevel=0.003, rot=(0, 0, 90 - p['dump']), name='dump_strap'), 'hips'))
     if p.get('holster', True):
         r, c, d = ctx.limb('thigh.R', 'shin.R', 0.25)
         out.append((box(c + Vector((-r - 0.02, -0.01, 0)), (0.04, 0.1, 0.16), ctx.mat('holster'), bevel=0.01, rot=(0, 0, 0), name='holster'), 'thigh.R'))
@@ -307,7 +475,7 @@ def g_ribs(ctx, p):
         z = J['chest'].z + 0.02 - i * 0.04
         fy, by, hw, cy = ctx.girth(z, x_max=0.2)
         side = p.get('side', 1)
-        out.append((torus(Vector((side * 0.06, fy + 0.04, z)), 0.06, 0.009, m, rot=(0, 0, 0), scale=(1, 0.6, 0.6), segs=10, ring=4, name='rib'), 'chest'))
+        out.append((torus(Vector((side * 0.06, fy + p.get('sink', 0.028), z)), 0.06, 0.01, m, rot=(0, 0, 0), scale=(1, 0.6, 0.6), segs=10, ring=4, name='rib'), 'chest'))
     return out
 
 
@@ -349,6 +517,270 @@ def g_rags(ctx, p):
         a = r.uniform(0, 2 * math.pi)
         pos = Vector((math.cos(a) * (hw + 0.005), cy + math.sin(a) * ((by - fy) / 2 + 0.005), z - 0.08))
         out.append((box(pos, (0.05, 0.008, r.uniform(0.12, 0.22)), m, bevel=0.002, rot=(r.uniform(-10, 10), 0, math.degrees(a) + 90), name='rag', taper=(0.5, 1)), 'hips'))
+    return out
+
+
+
+def _where(ctx, p, out=0.0):
+    """Resolve a placement: {"at": "chest"|"belly"|"neck"|"waist"|<limb bone like "forearm.R">,
+    "ang": degrees round (0 front), "dz" (torso height offset) or "t" (0..1 along the limb)}.
+    Returns (point, outward normal, bone)."""
+    J = ctx.J
+    at = p.get('at', 'chest')
+    ang = p.get('ang', 0.0)
+    if '.' in at:                                   # a limb segment: bone -> its child joint
+        child = {'upper_arm': 'forearm', 'forearm': 'hand', 'hand': 'hand_end', 'thigh': 'shin', 'shin': 'foot'}[at.split('.')[0]]
+        side = at.split('.')[1]
+        q, n, d, r = _limb_pt(ctx, at, child + '.' + side, p.get('t', 0.5), ang, out)
+        return q, n, at
+    z = {'chest': J['chest'].z + 0.03, 'belly': J['spine'].z - 0.02, 'waist': J['hips'].z + 0.06,
+         'neck': J['neck'].z - 0.02}.get(at, J['chest'].z) + p.get('dz', 0.0)
+    if at == 'neck':
+        q, n, d, r = _limb_pt(ctx, 'neck', 'head', 0.1, ang, out)
+        return q, n, 'neck'
+    q, n = _torso_pt(ctx, z, ang, out=out)
+    return q, n, _bone_of_z(ctx, z)
+
+
+def g_wound(ctx, p):
+    """An open wound that reads at a distance: a wet dark cavity sunk into the body, torn lips of skin
+    round it and a few loose chunks. {"at", "ang", "dz"|"t", "size", "mat": gore, "lip": skin}."""
+    import random
+    rr = random.Random(p.get('seed', 1))
+    q, n, bone = _where(ctx, p)
+    sz = p.get('size', 0.07) * ctx.k
+    g, lip = ctx.mat(p.get('mat', 'gore')), ctx.mat(p.get('lip', 'skin'))
+    stretch = p.get('stretch', 1.0)                 # >1: a long gash
+    rot = _rot_to(n)
+    out = [(sphere(q - n * 0.006, sz, g, scale=(1.0, stretch, 0.28), rot=rot, segs=12, rings=6, name='wound'), bone),
+           (torus(q - n * 0.002, sz * 0.95, 0.007 * ctx.k, lip, rot=rot, scale=(1.0, stretch, 0.5), segs=12, ring=4, name='wound_lip'), bone)]
+    for i in range(p.get('chunks', 3)):
+        a = rr.uniform(0, 2 * math.pi)
+        off = Vector((math.cos(a), math.sin(a) * stretch, 0)) * sz * rr.uniform(0.2, 0.6)
+        off.rotate(Vector((0, 0, 1)).rotation_difference(n))
+        out.append((sphere(q + off + n * 0.004, sz * rr.uniform(0.18, 0.32), g, scale=(1, 0.8, 0.6), rot=rot, segs=6, rings=4, name='chunk'), bone))
+    if p.get('drip'):                               # dark run-off streaking down from it
+        L = p['drip'] * ctx.k
+        pts = [q + n * 0.002 + Vector((0, 0, -L * i / 3)) for i in range(4)]
+        out.append((_band(pts, [n] * 4, sz * 0.5, 0.003, g, w2=sz * 0.12, name='drip'), bone))
+    return out
+
+
+def g_gut(ctx, p):
+    """A loop of entrails sagging out of a belly wound. {"ang", "dz", "len", "mat": gore}."""
+    q, n, bone = _where(ctx, dict(p, at=p.get('at', 'belly')), out=-0.01)
+    L = p.get('len', 0.25) * ctx.k
+    side = Vector((n.y, -n.x, 0)) * (1 if p.get('ang', 0) >= 0 else -1)
+    pts = [q, q + n * 0.04 + Vector((0, 0, -0.03)) + side * 0.02, q + n * 0.06 + Vector((0, 0, -L * 0.55)) + side * 0.05,
+           q + n * 0.05 + Vector((0, 0, -L)) + side * 0.01, q + n * 0.06 + Vector((0, 0, -L * 0.8)) - side * 0.05,
+           q + n * 0.04 + Vector((0, 0, -L * 0.3)) - side * 0.06, q + n * 0.005 + Vector((0, 0, -0.02)) - side * 0.04]
+    m = ctx.mat(p.get('mat', 'gore'))
+    return [(_tube(pts, 0.019 * ctx.k, m, segs=6, name='gut'), 'hips' if bone == 'hips' else 'spine')]
+
+
+def g_bone_out(ctx, p):
+    """A broken bone pushed out through a limb: a pale shaft with a split end, gore round its root.
+    {"at": "forearm.R", "t0", "t1", "ang"}."""
+    at = p.get('at', 'forearm.R')
+    side = at.split('.')[1]
+    child = {'upper_arm': 'forearm', 'forearm': 'hand', 'thigh': 'shin', 'shin': 'foot'}[at.split('.')[0]] + '.' + side
+    ang = p.get('ang', 90 if side == 'L' else -90)
+    q0, n0, d, r0 = _limb_pt(ctx, at, child, p.get('t0', 0.3), ang, -0.012)
+    q1, n1, _, r1 = _limb_pt(ctx, at, child, p.get('t1', 0.7), ang, 0.03 * ctx.k)
+    bm, g = ctx.mat(p.get('mat', 'bone')), ctx.mat(p.get('gore', 'gore'))
+    tip = q1 + d * 0.02
+    out = [(_tube([q0, q0.lerp(q1, 0.5), q1], 0.012 * ctx.k, bm, segs=7, r2=0.009 * ctx.k, name='bone_shaft'), at),
+           (cyl(tip, 0.011 * ctx.k, 0.03, bm, r2=0.002, rot=_rot_to(d), segs=6, bevel=0, name='bone_split'), at)]
+    mid = q0.lerp(q1, 0.35)
+    out.append((sphere(mid - n0 * 0.004, 0.05 * ctx.k, g, scale=(1.0, 1.0, 0.3), rot=_rot_to(n0), segs=10, rings=5, name='wound'), at))
+    return out
+
+
+def g_wraps(ctx, p):
+    """Bandage or cloth wrapped round limbs in overlapping turns, a loose tail hanging off the end.
+    {"limbs": [["forearm.L", 0.2, 0.95], ...], "w", "mat": bandage}."""
+    import random
+    rr = random.Random(p.get('seed', 4))
+    m = ctx.mat(p.get('mat', 'bandage'))
+    w = p.get('w', 0.03) * ctx.k
+    out = []
+    for at, t0, t1 in p.get('limbs', [['forearm.L', 0.3, 0.95]]):
+        side = at.split('.')[1]
+        child = {'upper_arm': 'forearm', 'forearm': 'hand', 'hand': 'hand_end', 'thigh': 'shin', 'shin': 'foot'}[at.split('.')[0]] + '.' + side
+        A, B = ctx.J[at], ctx.J[child]
+        L = (B - A).length * (t1 - t0)
+        turns = max(1.5, L / (w * 0.8))
+        steps = int(turns * 8)
+        pts, nrm = [], []
+        a0 = rr.uniform(0, 360)
+        for i in range(steps + 1):
+            t = t0 + (t1 - t0) * i / steps
+            q, n, d, r = _limb_pt(ctx, at, child, t, a0 + 360 * turns * i / steps, 0.006 + 0.003 * math.sin(i * 1.7))
+            pts.append(q); nrm.append(n)
+        out.append((_band(pts, nrm, w, 0.004, m, name='wrap'), at))
+        if p.get('tail', True):                     # a loose end hanging down from the last turn
+            q = pts[-1]
+            tl = [q, q + Vector((0.005, -0.005, -0.06)), q + Vector((0.0, -0.01, -0.13 * rr.uniform(0.7, 1.2)))]
+            out.append((_band(tl, [nrm[-1]] * 3, w * 0.8, 0.003, m, w2=w * 0.3, name='wrap_tail'), at))
+    return out
+
+
+def g_tatters(ctx, p):
+    """Torn, ragged cloth: jagged strips hanging from a hem (round the torso at "at": hem | waist) or
+    off the end of sleeves/trouser legs ("at": "sleeve" | "cuff"). {"count", "len", "mat"}."""
+    import random
+    rr = random.Random(p.get('seed', 6))
+    m = ctx.mat(p.get('mat', 'rags'))
+    L0 = p.get('len', 0.12) * ctx.k
+    J = ctx.J
+    out = []
+    at = p.get('at', 'hem')
+    if at in ('hem', 'waist'):
+        z = J['hips'].z + (0.1 if at == 'hem' else 0.0) * ctx.k + p.get('dz', 0.0)
+        for i in range(p.get('count', 10)):
+            ang = (i + rr.uniform(-0.3, 0.3)) * 360 / p.get('count', 10)
+            q, n = _torso_pt(ctx, z, ang, out=0.012)
+            L = L0 * rr.uniform(0.5, 1.3)
+            pts = [q, q + n * 0.012 + Vector((0, 0, -L * 0.5)), q + n * (0.02 + rr.uniform(0, 0.02)) + Vector((rr.uniform(-0.02, 0.02), 0, -L))]
+            out.append((_band(pts, [n] * 3, rr.uniform(0.035, 0.06) * ctx.k, 0.004, m, w2=0.006, name='tatter'), 'hips'))
+        return out
+    pairs = {'sleeve': ('upper_arm', 'forearm', 0.95), 'cuff': ('shin', 'foot', 0.82), 'elbow': ('forearm', 'hand', 0.2)}[at]
+    for side in p.get('sides', 'LR'):
+        a, b = pairs[0] + '.' + side, pairs[1] + '.' + side
+        for i in range(p.get('count', 5)):
+            q, n, d, r = _limb_pt(ctx, a, b, pairs[2], i * 360 / p.get('count', 5) + rr.uniform(-20, 20), 0.012)
+            L = L0 * rr.uniform(0.5, 1.2)
+            pts = [q, q + d * L * 0.5 + n * 0.008, q + d * L + n * 0.016]
+            out.append((_band(pts, [n] * 3, rr.uniform(0.03, 0.05) * ctx.k, 0.004, m, w2=0.005, name='tatter'), b))
+    return out
+
+
+def g_hair_clumps(ctx, p):
+    """Patchy, matted hair on a rotting scalp: clumps with bald gaps, a few lank strands hanging."""
+    import random
+    rr = random.Random(p.get('seed', 8))
+    hc, hs = ctx.head_c, ctx.hs
+    m = ctx.mat(p.get('mat', 'hair'))
+    out = []
+    for i in range(p.get('count', 7)):
+        th = rr.uniform(-1.9, 1.9)                  # round the skull, front = 0 is skipped (forehead)
+        th = th if abs(th) > 0.5 else th * 3
+        el = rr.uniform(0.25, 1.1)
+        d = Vector((math.sin(th) * math.cos(el), math.cos(th) * math.cos(el) * 0.9 + 0.1, math.sin(el)))
+        c = hc + Vector((0, 0.012 * hs, 0.012 * hs)) + d.normalized() * 0.1 * hs
+        out.append((sphere(c, rr.uniform(0.025, 0.04) * hs, m, scale=(1, 1, 0.4), rot=_rot_to(d), segs=8, rings=5, name='hair'), 'head'))
+    for i in range(p.get('strands', 4)):
+        th = rr.uniform(1.0, 2.6) * rr.choice((-1, 1))
+        c = hc + Vector((math.sin(th) * 0.095 * hs, math.cos(th) * 0.095 * hs + 0.01, 0.04 * hs))
+        L = rr.uniform(0.08, 0.16) * hs
+        pts = [c, c + Vector((math.sin(th) * 0.012, math.cos(th) * 0.012, -L * 0.5)), c + Vector((math.sin(th) * 0.018, math.cos(th) * 0.02, -L))]
+        out.append((_tube(pts, 0.007, m, segs=4, r2=0.002, name='strand'), 'head'))
+    return out
+
+
+def g_shackles(ctx, p):
+    """Iron cuffs on the wrists (and/or ankles) with broken chain hanging off them."""
+    m = ctx.mat(p.get('mat', 'iron'))
+    out = []
+    for at, child, t in (('forearm', 'hand', 0.86), ('shin', 'foot', 0.8)):
+        if at not in p.get('on', ['forearm']):
+            continue
+        for side in 'LR':
+            r, c, d = ctx.limb(at + '.' + side, child + '.' + side, t)
+            out.append((cyl(c, r + 0.016, 0.055 * ctx.k, m, rot=_rot_to(d), segs=12, bevel=0.005, name='shackle'), at + '.' + side))
+            out.append((torus(c - d * 0.03, r + 0.019, 0.006, m, rot=_rot_to(d), segs=12, ring=4, name='shackle_rim'), at + '.' + side))
+            # chain: links hang straight down (world -Z) from the bottom of the cuff
+            n = p.get('links', 4) + (1 if side == 'L' else -1)
+            top = c + Vector((0, 0, -(r + 0.02)))
+            for i in range(max(1, n)):
+                q = top + Vector((0, 0, -0.03 * i - 0.015))
+                out.append((torus(q, 0.016, 0.0055, m, rot=(90, 0, 90 * (i % 2)), scale=(0.7, 1, 1), segs=8, ring=4, name='link'), at + '.' + side))
+    return out
+
+
+def g_stitches(ctx, p):
+    """A crude surgical scar: a raised dark seam with staples across it, following a path over the
+    torso. {"path": [[ang, z_offset_from_chest], ...]}."""
+    J = ctx.J
+    m, st = ctx.mat(p.get('mat', 'scar')), ctx.mat(p.get('staple', 'iron'))
+    pts, nrm = [], []
+    path = p.get('path', [[-30, 0.12], [0, 0.0], [0, -0.15], [10, -0.3]])
+    for a, dz in path:
+        q, n = _torso_pt(ctx, J['chest'].z + dz * ctx.k, a, out=0.002)
+        pts.append(q); nrm.append(n)
+    dense, dn = [], []
+    for i in range(len(pts) - 1):
+        for k in range(4):
+            dense.append(pts[i].lerp(pts[i + 1], k / 4)); dn.append(nrm[i].lerp(nrm[i + 1], k / 4).normalized())
+    dense.append(pts[-1]); dn.append(nrm[-1])
+    bone = _bone_of_z(ctx, sum(q.z for q in pts) / len(pts))
+    out = [(_band(dense, dn, 0.014 * ctx.k, 0.004, m, name='scar'), bone)]
+    for i in range(1, len(dense) - 1):
+        t = (dense[i + 1] - dense[i - 1]).normalized()
+        side = t.cross(dn[i]).normalized()
+        out.append((_band([dense[i] - side * 0.016, dense[i] + side * 0.016], [dn[i]] * 2, 0.005, 0.005, st, name='staple'), _bone_of_z(ctx, dense[i].z)))
+    return out
+
+
+def g_harness(ctx, p):
+    """Leather straps crossed over the chest and back (an X), a ring where they cross."""
+    J = ctx.J
+    m = ctx.mat(p.get('mat', 'strap'))
+    out = []
+    zt, zb = J['neck'].z - 0.04 * ctx.k, J['hips'].z + 0.08 * ctx.k
+    for s in (1, -1):
+        for back in (False, True):
+            pts, nrm = [], []
+            for i in range(7):
+                f = i / 6
+                z = zt + (zb - zt) * f
+                ang = (s * (55 - 110 * f)) if not back else (180 - s * (55 - 110 * f))
+                q, n = _torso_pt(ctx, z, ang, out=0.006)
+                pts.append(q); nrm.append(n)
+            out.append((_band(pts, nrm, p.get('w', 0.05) * ctx.k, 0.008, m, name='harness'), 'chest'))
+    zc = zt + (zb - zt) * 0.5
+    for ang in (0, 180):
+        q, n = _torso_pt(ctx, zc, ang, out=0.012)
+        out.append((torus(q, 0.03, 0.008, ctx.mat(p.get('ring', 'iron')), rot=_rot_to(n), segs=12, ring=5, name='ring'), _bone_of_z(ctx, zc)))
+    return out
+
+
+def g_knuckles(ctx, p):
+    """Glove armour: a hard knuckle guard over the back of each hand and a wrist strap."""
+    out = []
+    m, st = ctx.mat(p.get('mat', 'knuckle')), ctx.mat(p.get('strap', 'gloves'))
+    for side, s in (('L', 1), ('R', -1)):
+        wr, he = ctx.J['hand.' + side], ctx.J['hand_end.' + side]
+        d = (he - wr).normalized()
+        back = -d.cross(Vector((0, -1, 0))).normalized()       # the back of the hand (away from the palm)
+        c = wr + d * 0.07 * ctx.hs + back * 0.02 * ctx.hs
+        from mathutils import Matrix
+        f = Vector((0, -1, 0)); f = (f - d * f.dot(d)).normalized()
+        o = box(Vector((0, 0, 0)), (0.075 * ctx.hs, 0.03 * ctx.hs, 0.016), m, bevel=0.006, name='knuckle')
+        M = Matrix((f, d, back)).transposed().to_4x4(); M.translation = c
+        o.data.transform(M)
+        out.append((o, 'hand.' + side))
+        out.append((_ring_on(ctx, 'forearm.' + side, 'hand.' + side, 0.93, st, pad=0.01, thick=0.011, name='wrist_strap'), 'forearm.' + side))
+    return out
+
+
+def g_patch(ctx, p):
+    """A square patch on the outside of the upper arm (flag, unit, blood type)."""
+    side = p.get('side', 'L')
+    q, n, d, r = _limb_pt(ctx, 'upper_arm.' + side, 'forearm.' + side, p.get('t', 0.3), 90 if side == 'L' else -90, 0.006)
+    o = box(Vector((0, 0, 0)), (p.get('w', 0.07), p.get('h', 0.05), 0.006), ctx.mat(p.get('mat', 'patch')), bevel=0.002, segs=1, name='patch')
+    from mathutils import Matrix
+    y = -d                                          # patch's local Y along the arm, Z out of the arm
+    x = y.cross(n).normalized()
+    M = Matrix((x, y, n)).transposed().to_4x4(); M.translation = q
+    o.data.transform(M)
+    out = [(o, 'upper_arm.' + side)]
+    if p.get('pocket'):                             # sleeve pocket under the patch, flap and pen
+        q2, n2, _, _ = _limb_pt(ctx, 'upper_arm.' + side, 'forearm.' + side, p.get('t', 0.3) + 0.25, 90 if side == 'L' else -90, 0.008)
+        o2 = box(Vector((0, 0, 0)), (0.075, 0.08, 0.016), ctx.mat(p['pocket']), bevel=0.005, name='sleeve_pocket')
+        M2 = Matrix((x, y, n2)).transposed().to_4x4(); M2.translation = q2
+        o2.data.transform(M2)
+        out.append((o2, 'upper_arm.' + side))
     return out
 
 

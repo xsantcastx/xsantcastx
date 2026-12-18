@@ -1,6 +1,85 @@
-{"id": "plate_carrier", "kind": "item", "slot": "vest", "texture": 1024,
- "materials": {"vest": {"kind": "fabric", "color": "#4e4434", "wear": 0.5, "dirt": 0.6}, "pouch": {"kind": "fabric", "color": "#5a4d38", "wear": 0.5, "dirt": 0.6},
-               "metal": {"kind": "gunmetal", "color": "gunmetal"}, "team": {"kind": "fabric", "color": "teal"}},
- "gear": [{"type": "plate_carrier", "pouches": 3, "patch": "team"}],
- "variants": {"ranger": {"materials": {"vest": {"color": "ranger_green"}, "pouch": {"color": "olive"}}},
-              "black":  {"materials": {"vest": {"color": "#1c1c1e"}, "pouch": {"color": "#262628"}}}}}
+{
+  "id": "plate_carrier",
+  "kind": "item",
+  "slot": "vest",
+  "texture": 1024,
+  "materials": {
+    "vest": {
+      "kind": "fabric",
+      "color": "#3e3628",
+      "wear": 0.6,
+      "dirt": 0.85
+    },
+    "pouch": {
+      "kind": "fabric",
+      "color": "#544733",
+      "wear": 0.6,
+      "dirt": 0.85
+    },
+    "metal": {
+      "kind": "gunmetal",
+      "color": "gunmetal"
+    },
+    "team": {
+      "kind": "fabric",
+      "color": "teal"
+    },
+    "strap": {
+      "kind": "fabric",
+      "color": "#1a1a18",
+      "wear": 0.3,
+      "dirt": 0.7
+    },
+    "tq": {
+      "kind": "polymer",
+      "color": "#181818",
+      "wear": 0.4,
+      "dirt": 0.6
+    },
+    "hydration": {
+      "kind": "fabric",
+      "color": "#3a3428",
+      "wear": 0.5,
+      "dirt": 0.8
+    }
+  },
+  "gear": [
+    {
+      "type": "plate_carrier",
+      "pouches": 3,
+      "patch": "team",
+      "molle": 2,
+      "shoulder_pads": true,
+      "frags": 2,
+      "side_pouch": true,
+      "tq": "tq",
+      "ptt": true,
+      "hydration": "hydration",
+      "drag_handle": true,
+      "sling": "strap"
+    }
+  ],
+  "variants": {
+    "ranger": {
+      "materials": {
+        "vest": {
+          "color": "ranger_green"
+        },
+        "pouch": {
+          "color": "olive"
+        }
+      }
+    },
+    "black": {
+      "materials": {
+        "vest": {
+          "color": "#1c1c1e"
+        },
+        "pouch": {
+          "color": "#262628"
+        }
+      }
+    }
+  },
+  "tris": 3400
+}
