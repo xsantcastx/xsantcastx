@@ -71,6 +71,8 @@ export class WarfareComponent {
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.touch.set(matchMedia('(pointer: coarse)').matches);
+      // Site chrome that docks around the game (the consent bar) dresses in Warfare iron while this is mounted.
+      document.documentElement.classList.add('wf-on');
       this.zone.runOutsideAngular(() => {
         this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
           t: (key, vars) => this.t(key, vars),
@@ -84,7 +86,11 @@ export class WarfareComponent {
       });
       this.started.set(true);
     });
-    destroyRef.onDestroy(() => { this.game?.stop(); clearInterval(this.refresh); });
+    destroyRef.onDestroy(() => {
+      this.game?.stop();
+      clearInterval(this.refresh);
+      if (typeof document !== 'undefined') document.documentElement.classList.remove('wf-on');
+    });
   }
 
   t(key: string, vars?: Record<string, string | number>): string {
