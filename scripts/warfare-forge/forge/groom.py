@@ -431,17 +431,14 @@ def _layer(B, L, colour, grey, name, seed, quality, rig, src, collide=()):
     _mod(obj, 'Attach Hair Curves to Surface', surface_object=surf, surface_uv_map='UVMap', snap_to_surface=True)
     _mod(obj, 'Interpolate Hair Curves', resting_surface=False, follow_surface_normal=False,
          part_by_mesh_islands=False, interpolation_guides=5, density=L['density'] * quality, density_mask='density', seed=seed)
-    import os
-    skip = os.environ.get('GROOM_SKIP', '')
-    if L['clump'] and 'clump' not in skip:
+    if L['clump']:
         # the children carry no guides of their own, so Clump picks clump centres among them
         # (Existing Guide Map off) every clump_size metres: stringy, greasy locks
         _mod(obj, 'Clump Hair Curves', factor=L['clump'], shape=0.6, tip_spread=0.0006, seed=seed,
              existing_guide_map=False, guide_distance=L.get('clump_size', 0.005))
-    if L['frizz'] and 'frizz' not in skip:
+    if L['frizz']:
         _mod(obj, 'Frizz Hair Curves', factor=1.0, distance=L['frizz'], shape=0.7, seed=seed)
-    if 'noise' not in skip:
-        _mod(obj, 'Hair Curves Noise', factor=1.0, distance=L['length'] * 0.03, scale=60.0, shape=0.6, seed=seed)
+    _mod(obj, 'Hair Curves Noise', factor=1.0, distance=L['length'] * 0.03, scale=60.0, shape=0.6, seed=seed)
     # collide: nothing that frizz or noise pushed under the skin stays there
     _mod(obj, 'Shrinkwrap Hair Curves', surface=src, offset_distance=L.get('lift', 0.0005) * 0.6, above_surface=0.0, lock_roots=True)
     _mod(obj, 'Set Hair Curve Profile', radius=L['radius'], shape=0.6)
