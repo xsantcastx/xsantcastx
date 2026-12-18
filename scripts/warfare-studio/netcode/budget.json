@@ -6,11 +6,6 @@
       "region": "europe",
       "machine": "e2-small",
       "usdPerMonth": 13
-    },
-    {
-      "region": "us",
-      "machine": "e2-small",
-      "usdPerMonth": 13
     }
   ],
   "egressUsdPerGb": 0.12,
@@ -24,5 +19,6 @@
     "measured": "2026-12-18 after the delta + 15 Hz cut (was 68.7 / 6.4), seed 11, 6 s after a 5 s warm-up",
     "fullFrontKBpsP95": 44,
     "typicalKBpsAvg": 2.3
-  }
+  },
+  "serversNote": "Owner (2026-12-18): start with one server in Europe; add the US one when players there need it and the budget allows."
 }

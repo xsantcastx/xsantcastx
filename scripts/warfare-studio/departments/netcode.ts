@@ -87,7 +87,7 @@ export const netcode: Department = {
           ['servers', `${b.servers.map(s => `${s.region} ${s.machine} $${s.usdPerMonth}`).join(', ')} = $${servers}/month`],
           ['egress', `${online} online per server, all month: ${fmt(egressGb)} GB = $${fmt(egressUsd, 2)}/month at $${b.egressUsdPerGb}/GB`],
           ['total', `$${fmt(servers + egressUsd, 2)} of $${b.monthlyBudgetUsd}`],
-          ['headroom', `the budget pays egress for about ${fmt(affordable, 0)} players online around the clock, across both servers`],
+          ['headroom', `the budget pays egress for about ${fmt(affordable, 0)} players online around the clock, across all servers`],
           ['prices', `${b.pricesChecked}: ${b.pricingSource}`],
         ]));
       },
