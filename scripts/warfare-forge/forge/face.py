@@ -57,25 +57,25 @@ def sculpt_head(b, J, name='head'):
         return m.capsule(V(*a), V(*b_), r * hs, stiff)
 
     # cranium, back of the skull, forehead
-    E(0, 0.012, 0.016, 0.077, 0.095, 0.101)
-    E(0, 0.036, -0.012, 0.064, 0.06, 0.064)
+    E(0, 0.012, 0.016, 0.072, 0.095, 0.103)
+    E(0, 0.036, -0.012, 0.06, 0.06, 0.064)
     E(0, -0.052, 0.045, 0.06, 0.04, 0.05, stiff=1.6)
     # neck stub: ends inside the body's neck (body.py), thinner so the union seam hides under the jaw
     C((0, 0.012, -0.06), (0, 0.016, -0.17), 0.047)
     # face block (maxilla), cheek mass, muzzle over the teeth
-    E(0, -0.05, -0.028, 0.053 - 0.004 * gaunt, 0.045, 0.052)
+    E(0, -0.05, -0.03, 0.049 - 0.005 * gaunt, 0.045, 0.055)
     for s in (1, -1):
-        E(s * 0.036, -0.05, -0.045, 0.022 * (1 - 0.55 * gaunt), 0.024 * (1 - 0.2 * gaunt), 0.028 * (1 + 0.15 * age), stiff=1.2)  # cheeks
+        E(s * 0.034, -0.05, -0.047, 0.022 * (1 - 0.55 * gaunt), 0.024 * (1 - 0.2 * gaunt), 0.028 * (1 + 0.15 * age), stiff=1.2)  # cheeks
         # zygomatic: cheekbone point under the outer eye, arch running back to the ear
         E(s * 0.05, -0.067, -0.014, 0.019, 0.013, 0.0115, stiff=1.6 + 0.6 * gaunt)
         C((s * 0.055, -0.06, -0.016), (s * 0.072, -0.02, -0.01), 0.006 + 0.003 * gaunt, stiff=1.1 + 0.6 * gaunt)
         # mandible: ramus from under the ear down to the jaw angle, body forward to the chin
-        ga = (s * 0.06 * jaw * (1 - 0.1 * gaunt), 0.0, -0.09)
-        C((s * 0.062, 0.004, -0.04), ga, 0.013, stiff=1.1)
-        C(ga, (s * 0.024, -0.078, -0.108), 0.0125, stiff=1.1)
+        ga = (s * 0.055 * jaw * (1 - 0.1 * gaunt), 0.002, -0.096)
+        C((s * 0.058, 0.004, -0.04), ga, 0.012, stiff=1.1)
+        C(ga, (s * 0.022, -0.08, -0.115), 0.0115, stiff=1.1)
     E(0, -0.068, -0.062, 0.034, 0.03, 0.03, stiff=1.4)                                    # muzzle
-    E(0, -0.082, -0.108, 0.021 * chin, 0.016 * chin, 0.016 * chin, stiff=1.5)              # chin
-    E(0, -0.04, -0.084, 0.048 * jaw, 0.042, 0.03, stiff=1.2)                               # under the jaw fill
+    E(0, -0.083, -0.115, 0.019 * chin, 0.016 * chin, 0.018 * chin, stiff=1.5)              # chin
+    E(0, -0.04, -0.088, 0.043 * jaw, 0.042, 0.03, stiff=1.2)                               # under the jaw fill
     for s in (1, -1):   # undercut below the jaw so its edge reads against the neck
         E(s * 0.036, -0.04, -0.122, 0.026, 0.032, 0.011, stiff=1.2, neg=True)
     # brow ridge: two arcs meeting at the glabella, heavier with `brow`
@@ -99,6 +99,10 @@ def sculpt_head(b, J, name='head'):
         E(s * 0.0205, -0.091, lz + 0.0005, 0.005, 0.005, 0.004, stiff=1.3)                 # mouth corners (modiolus)
     E(0, -0.0955, lz - 0.0075, 0.0175, 0.0125 * lips, 0.0098 * lips, stiff=1.5)            # fuller lower lip
     E(0, -0.1015, lz + 0.0095, 0.0045, 0.0032, 0.0028, stiff=1.6)                           # tubercle of the upper lip
+    for s in (1, -1):   # vermilion border: a fine ridge along the upper lip's edge, peaked into the cupid's bow
+        C((0, -0.1035, lz + 0.0118), (s * 0.0042, -0.1035, lz + 0.0132), 0.0009, stiff=2.0)
+        C((s * 0.0042, -0.1035, lz + 0.0132), (s * 0.016, -0.1, lz + 0.0075), 0.0009, stiff=2.0)
+        C((s * 0.016, -0.1, lz + 0.0075), (s * 0.022, -0.093, lz + 0.001), 0.0011, stiff=2.0)
     C((-0.02, -0.1, lz), (0.02, -0.1, lz), 0.0022, stiff=2.0).use_negative = True
     E(0, -0.102, lz + 0.016, 0.0035, 0.004, 0.006, stiff=1.6, neg=True)                    # philtrum
     E(0, -0.095, lz - 0.021, 0.014, 0.006, 0.004, stiff=1.2, neg=True)                     # groove under the lower lip
@@ -163,6 +167,7 @@ def _zones(obj, hc, hs, b, lz):
                 brow = max(brow, seg(pf, (s * 0.011, 0, ec.z + 0.021), (s * 0.034, 0, ec.z + 0.027), 0.0068),
                            0.8 * seg(pf, (s * 0.034, 0, ec.z + 0.027), (s * 0.056, 0, ec.z + 0.017), 0.005))
                 shade = max(shade, 0.85 * blob(p, (s * ec.x, -0.084, ec.z + 0.002), 0.024),
+                            0.9 * seg(pf, (s * (ec.x - 0.012), 0, ec.z + 0.013), (s * (ec.x + 0.014), 0, ec.z + 0.012), 0.006),  # under the brow
                             seg(pf, (s * (ec.x - 0.013), 0, ec.z + 0.006), (s * (ec.x + 0.013), 0, ec.z + 0.006), 0.0045))  # upper lid shadow
                 lip = max(lip, 0.55 * seg(pf, (s * (ec.x - 0.011), 0, ec.z - 0.0058), (s * (ec.x + 0.011), 0, ec.z - 0.0052), 0.0016)
                           * (1.0 if p.y < -0.076 else 0.0))   # wet pink line on the lower lid margin
@@ -184,7 +189,7 @@ def _cut(obj, b, hc, hs, lz):
     for s in (1, -1):
         c = hc + Vector((s * ec.x, ec.y - EYE_R * 0.55 * hs, ec.z + 0.0008 * hs))
         cutters.append(sphere(c + Vector((0, 0, -0.0008 * hs)), 0.0136 * hs, scale=(1, 0.75, 0.33), rot=(0, -s * 7, 0), segs=20, rings=10, name='cut'))
-    cutters.append(sphere(hc + Vector((0, -0.094 * hs, (lz - 0.0005) * hs)), 0.021 * hs, scale=(1, 0.42, 0.07),
+    cutters.append(sphere(hc + Vector((0, -0.094 * hs, (lz - 0.0005) * hs)), 0.019 * hs, scale=(1, 0.42, 0.045),
                           segs=20, rings=8, name='cut'))
     for c in cutters:
         mod = obj.modifiers.new('cut', 'BOOLEAN')
@@ -214,16 +219,16 @@ def _brushes(obj, hc, hs, b, gaunt, age):
         x = s * ec.x
         k_s = 1.0 if s > 0 else 0.78          # the face is not a mirror: one side's folds and hollows run deeper
         # upper lid fold: a crease just under the brow, following the lid
-        stroke([(x - s * 0.012, -0.084, ec.z + 0.016), (x, -0.086, ec.z + 0.019), (x + s * 0.013, -0.08, ec.z + 0.014)], 0.0035, -0.0016 - 0.001 * age)
+        stroke([(x - s * 0.012, -0.084, ec.z + 0.016), (x, -0.086, ec.z + 0.019), (x + s * 0.013, -0.08, ec.z + 0.014)], 0.004, -0.0028 - 0.001 * age)
         # under-eye: tear trough and a soft bag (age)
         stroke([(s * 0.018, -0.088, ec.z - 0.012), (x + s * 0.004, -0.085, ec.z - 0.016), (x + s * 0.016, -0.078, ec.z - 0.01)], 0.004, -0.0012 - 0.0018 * age)
         # nasolabial fold: from the nose wing down past the mouth corner
-        stroke([(s * 0.02, -0.094, -0.038), (s * 0.028, -0.09, -0.055), (s * 0.031, -0.083, -0.075)], 0.005, (-0.0026 - 0.003 * age - 0.0015 * gaunt) * k_s)
+        stroke([(s * 0.02, -0.094, -0.038), (s * 0.028, -0.09, -0.055), (s * 0.031, -0.083, -0.075)], 0.0055, (-0.0018 - 0.002 * age - 0.001 * gaunt) * k_s)
         # eyebrows: a low ridge of hair over the brow bone (coloured by the skin shader's brow zone)
         stroke([(s * 0.012, -0.095, ec.z + 0.022), (s * 0.034, -0.092, ec.z + 0.027), (s * 0.056, -0.078, ec.z + 0.018)], 0.005, 0.0007)
         # hollow under the cheekbone, temple hollow
         dabs.append((V(s * 0.054, -0.05, -0.052), 0.022 * hs, -0.009 * gaunt * k_s * hs))
-        dabs.append((V(s * 0.072, -0.045, 0.03), 0.019 * hs, -0.0075 * gaunt * hs))
+        dabs.append((V(s * 0.068, -0.045, 0.03), 0.022 * hs, -0.011 * gaunt * hs))
         # a hard shadow line under the cheekbone, from the zygoma toward the mouth corner
         stroke([(s * 0.062, -0.058, -0.03), (s * 0.048, -0.072, -0.046), (s * 0.036, -0.082, -0.058)], 0.0045, -0.0022 * gaunt * k_s)
         # philtrum: two ridges from the nose to the cupid's bow with the groove between
