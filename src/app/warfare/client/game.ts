@@ -226,7 +226,9 @@ export class WarfareGame {
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, this.w, this.h);
-    g.fillStyle = 'rgba(2,2,4,0.97)';
+    // Outside your sight stays black; by day it is the grey-brown of ash, not the blue-black of night.
+    const day = clockAt(this.world.time).daylight;
+    g.fillStyle = `rgba(${Math.round(2 + 14 * day)},${Math.round(2 + 12 * day)},${Math.round(4 + 7 * day)},${0.97 - 0.05 * day})`;
     g.fillRect(0, 0, this.w, this.h);
     g.globalCompositeOperation = 'destination-out';
     g.fillStyle = '#000';
@@ -308,6 +310,7 @@ export class WarfareGame {
     g.fillStyle = v;
     g.fillRect(0, 0, this.w, this.h);
     this.drawDarkness();
+    if (this.me.risen) this.drawRot();
     this.drawTags();
     const t = this.host.t;
     const me = this.me;
@@ -386,6 +389,17 @@ export class WarfareGame {
     if (Math.hypot(me.x - MAP_PX / 2, me.y - MAP_PX / 2) < HAVEN_RADIUS) return t('warfare.zone.haven');
     const o = OUTPOSTS[activeOutpost(this.world.time).index];
     return t('warfare.zone.outpost', { name: t(`warfare.outpost.${o.id}`) });
+  }
+
+  /** Playing a zombie: the screen rots green from the edges in. */
+  private drawRot(): void {
+    const g = this.ctx;
+    const r = g.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.22, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.7);
+    r.addColorStop(0, 'rgba(40,90,20,0)');
+    r.addColorStop(0.6, 'rgba(40,90,20,0.22)');
+    r.addColorStop(1, 'rgba(18,48,8,0.75)');
+    g.fillStyle = r;
+    g.fillRect(0, 0, this.w, this.h);
   }
 
   private notice(): { text: string; color: string } | null {

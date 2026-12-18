@@ -474,15 +474,16 @@ export class WarScene {
   private applyDaylight(t: number): void {
     const day = clockAt(t).daylight;
     const mix = (night: number, dayHex: number, out: Color) => out.setHex(night).lerp(new Color(dayHex), day);
-    mix(0x9db4e6, 0xc2bcae, this.moon.color);
-    this.moon.intensity = 1.15 + 0.85 * day;
-    mix(0x4a4660, 0x6e6a62, this.ambient.color);
-    this.ambient.intensity = 0.9 + 0.7 * day;
-    mix(0x5a6688, 0x8f8c86, this.hemi.color);
+    mix(0x9db4e6, 0xb9b4a8, this.moon.color);
+    this.moon.intensity = 1.15 + 1.9 * day;
+    mix(0x4a4660, 0x77736b, this.ambient.color);
+    this.ambient.intensity = 0.9 + 1.1 * day;
+    mix(0x5a6688, 0x9a978f, this.hemi.color);
     mix(0x1a120c, 0x2c261f, this.hemi.groundColor);
-    this.hemi.intensity = 0.55 + 0.45 * day;
+    this.hemi.intensity = 0.55 + 0.75 * day;
     mix(0x050507, 0x1d1c1a, this.scene.background as Color);
-    this.lantern.intensity *= 1 - 0.55 * day;
+    this.lantern.intensity *= 1 - 0.7 * day;
+    this.torch.intensity = 38 * (1 - 0.6 * day);
     this.bloom.strength = 0.65 - 0.2 * day;
     setZombieEyeGlow(1 - day);
   }
