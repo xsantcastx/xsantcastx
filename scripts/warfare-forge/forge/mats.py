@@ -201,13 +201,13 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         rough = _ramp(g, mott.outputs['Fac'], 0.3, 0.8, (0.2, 0.2, 0.2, 1), (0.5, 0.5, 0.5, 1))
         rough = g.n('ShaderNodeSeparateColor', Color=rough).outputs[0]
         # etched filigree: thin flowing grooves (distorted bands), dark in the cut, carved into the bump
-        wv = g.n('ShaderNodeTexWave', Scale=9 * scale, Distortion=9.0, Detail=3.0, _wave_type='BANDS', _bands_direction='Z')
+        wv = g.n('ShaderNodeTexWave', Scale=14 * scale, Distortion=6.0, Detail=2.0, _wave_type='BANDS', _bands_direction='Z')
         g.set(wv, 'Vector', obj)
-        line = _ramp(g, wv.outputs['Fac'], 0.47, 0.5, (0, 0, 0, 1), (1, 1, 1, 1))
-        line2 = _ramp(g, wv.outputs['Fac'], 0.5, 0.53, (1, 1, 1, 1), (0, 0, 0, 1))
+        line = _ramp(g, wv.outputs['Fac'], 0.44, 0.5, (0, 0, 0, 1), (1, 1, 1, 1))
+        line2 = _ramp(g, wv.outputs['Fac'], 0.5, 0.56, (1, 1, 1, 1), (0, 0, 0, 1))
         groove = _math(g, 'MULTIPLY', g.n('ShaderNodeSeparateColor', Color=line).outputs[0], g.n('ShaderNodeSeparateColor', Color=line2).outputs[0])
         col = _mix(g, col, rgb('#0c0b0a'), _math(g, 'MULTIPLY', groove, 0.9))
-        bump_h = _math(g, 'SUBTRACT', bump_h, _math(g, 'MULTIPLY', groove, 0.6), clamp=False)
+        bump_h = _math(g, 'SUBTRACT', bump_h, _math(g, 'MULTIPLY', groove, 1.6), clamp=False)
     elif k == 'eyes_glow':
         col = base
         emit = emit or 6.0
@@ -242,7 +242,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         g.set(bsdf, 'Emission Color', col)
         g.set(bsdf, 'Emission Strength', emit)
     if bump_h is not None:
-        bump = g.n('ShaderNodeBump', Strength=0.6 if k == 'mail' else 0.22, Distance=0.003)
+        bump = g.n('ShaderNodeBump', Strength=0.6 if k in ('mail', 'iron') else 0.22, Distance=0.003)
         g.set(bump, 'Height', bump_h)
         g.set(bsdf, 'Normal', bump.outputs['Normal'])
     out = g.n('ShaderNodeOutputMaterial')

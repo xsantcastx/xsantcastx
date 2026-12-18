@@ -356,3 +356,5 @@ GEAR = {k[2:]: v for k, v in dict(globals()).items() if k.startswith('g_') and c
 
 from .armour import PIECES as _ARMOUR  # noqa: E402  (plate, bone-craft: forge/armour.py)
 GEAR.update(_ARMOUR)
+from .cloth import PIECES as _CLOTH  # noqa: E402  (hoods, robes, capes: forge/cloth.py)
+GEAR.update(_CLOTH)
