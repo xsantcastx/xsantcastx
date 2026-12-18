@@ -271,12 +271,14 @@ FIRE = float(os.environ.get('FORGE_FIRE', 0.55))
 FILL = float(os.environ.get('FORGE_FILL', 0.5))
 LEGS = float(os.environ.get('FORGE_LEGS', 0.25))            # warm fire spill on the legs (figures only)
 SKIN_LIGHT = float(os.environ.get('FORGE_SKIN_RIM', 0.06))  # share of the rims that bare skin takes
+FEET_RIM = float(os.environ.get('FORGE_FEET_RIM', 0.15))  # share of the rims that feet gear takes (plates over lit ground glared white)
+HEAD_KEY = float(os.environ.get('FORGE_HEAD_KEY', 0.5))   # hard raking key on the head only (carves scars and sockets)
 HAIR_RIM = float(os.environ.get('FORGE_HAIR_RIM', 0.45))  # share of the rims that hair takes (D2's cold hair edge)
 SKIN_FILL = float(os.environ.get('FORGE_SKIN_FILL', 0.1))   # share of the fill that bare skin takes
 
 
 def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250), samples=64, fog=0.02,
-             fire=(0.35, -2.4, 0.0), seed=3, subjects=None, skin=None, hair=None):
+             fire=(0.35, -2.4, 0.0), seed=3, subjects=None, skin=None, hair=None, feet=None, head_at=None):
     """subjects: the figure's gear meshes; skin: its bare-skin meshes (face, hair, eyes). The cold rims
     and the fill are tuned for dark iron and cloth; pale skin takes a fraction of them (SKIN_LIGHT), so
     the face is modelled by the fire key instead of washed flat white."""
@@ -502,6 +504,24 @@ def campfire(focus=(0, 0, 1.0), cam=(0.9, -6.2, 1.35), lens=50, res=(1000, 1250)
                 t = r_.copy(); t.data = r_.data.copy(); t.name = r_.name + '_hair'
                 t.data.energy *= HAIR_RIM; link(t)
                 t.light_linking.receiver_collection = hc
+        if feet:                 # feet gear: the warm fire spill in full, the cold rims at a small share
+            ftc = bpy.data.collections.new('feet')
+            for o in feet:
+                ftc.objects.link(o)
+            for r_ in (rim, rim2):
+                t = r_.copy(); t.data = r_.data.copy(); t.name = r_.name + '_feet'
+                t.data.energy *= FEET_RIM; link(t)
+                t.light_linking.receiver_collection = ftc
+            fl = fire_legs.copy(); fl.data = fire_legs.data.copy(); fl.name = 'fire_legs_feet'; link(fl)
+            fl.light_linking.receiver_collection = ftc
+        if skin and head_at and HEAD_KEY > 0:
+            # a hard, small key raking from high on the side away from the fire and a little in front:
+            # it carves the brow, sunk sockets, cheekbones and scars like the D2 necro portrait, while the
+            # fire keeps the other cheek warm. Head (skin) only, so the armour balance is untouched.
+            hk_at = Vector(head_at) + across * (-side * 0.6) - away * 0.2 + Vector((0, 0, 0.55))
+            hk = light('head_key', 'AREA', 22 * HEAD_KEY, (0.78, 0.85, 1.0), hk_at, size=0.12,
+                       rot=(Vector(head_at) - hk_at).to_track_quat('-Z', 'Y').to_euler())
+            hk.light_linking.receiver_collection = skc
         if not subjects:         # everything is skin-lit (a bare base body): an empty receiver collection
             for r_ in (rim, rim2, fire_legs):   # would light the whole scene, so the full rims go dark
                 r_.data.energy = 0.0
