@@ -2,6 +2,7 @@
  "id": "gravewarden_legs",
  "kind": "item",
  "slot": "legs",
+ "inv": {"w": 2, "h": 2, "stack": 1},
  "set": "gravewarden",
  "tags": [
   "skin",

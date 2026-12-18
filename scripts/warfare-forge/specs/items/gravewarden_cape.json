@@ -2,6 +2,7 @@
  "id": "gravewarden_cape",
  "kind": "item",
  "slot": "cape",
+ "inv": {"w": 2, "h": 3, "stack": 1},
  "set": "gravewarden",
  "tags": [
   "skin",

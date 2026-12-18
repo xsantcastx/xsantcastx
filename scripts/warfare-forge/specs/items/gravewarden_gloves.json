@@ -2,6 +2,7 @@
  "id": "gravewarden_gloves",
  "kind": "item",
  "slot": "hands",
+ "inv": {"w": 2, "h": 1, "stack": 1},
  "set": "gravewarden",
  "tags": [
   "skin",

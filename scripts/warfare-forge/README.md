@@ -133,6 +133,28 @@ sphere, torus, solidify). It is then usable as `{"type": "<name>", ...}` in any 
   normal 70, roughness 24, specular 6. The next saving is the mesh (half the file): fewer split
   vertices in `forge/armour.py`, not more texture cuts.
 
+## Inventory icons and items.json
+
+Every item spec that can sit in a bag has an `inv` block: `{"w": 2, "h": 3, "stack": 1}` (cells,
+columns x rows; optional `slot` to override the spec's, `angle` to override the camera category).
+Sizes agreed with the inventory thread (2026-12-18): head 2x2, eyes 2x1, face 2x1, torso 2x3, vest 3x3,
+shoulders 2x2, arms 2x2, hands 2x1, belt 2x1, legs 2x2, knees 2x1, feet 2x2, cape 2x3, back 3x3; guns by
+class (pistol 2x1, smg 3x2, shotgun and assault rifle 4x2, lmg and sniper 5x2); attachments in
+`forge/icons.py` ATTACH_INV.
+
+```bash
+$PY scripts/warfare-forge/forge/icons.py                        # all icons + items.json (~15 s an icon)
+$PY scripts/warfare-forge/forge/icons.py gravewarden_chest --sheet /tmp/icons.png
+$PY scripts/warfare-forge/forge/icons.py --manifest              # items.json only
+```
+
+Icons are `src/assets/warfare/icons/<id>[_<skin>].webp`, 64 px a cell, transparent, rendered from the
+item's own game GLB: a fixed ortho angle per category (armour front, head three-quarter, paired arms and
+hands as one side, guns side on), framed on the projected bounds, three times larger then filtered down,
+warm key, cold rim, weak fill on black. forge.py renders the icons of what it builds (`--no-icons` skips).
+`src/assets/warfare/items.json` maps each id to `w, h, slot, stack, glb, glb_female, lods, icon, skins`
+(paths relative to `src/`); the game's sim/items.ts catalogue uses the same ids.
+
 ## Game budget (`"game"` in an item spec)
 
 ```json

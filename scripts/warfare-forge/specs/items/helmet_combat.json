@@ -2,6 +2,7 @@
   "id": "helmet_combat",
   "kind": "item",
   "slot": "head",
+  "inv": {"w": 2, "h": 2, "stack": 1},
   "texture": 512,
   "materials": {
     "helmet": {

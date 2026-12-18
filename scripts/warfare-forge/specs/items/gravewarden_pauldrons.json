@@ -2,6 +2,7 @@
  "id": "gravewarden_pauldrons",
  "kind": "item",
  "slot": "shoulders",
+ "inv": {"w": 2, "h": 2, "stack": 1},
  "set": "gravewarden",
  "tags": [
   "skin",

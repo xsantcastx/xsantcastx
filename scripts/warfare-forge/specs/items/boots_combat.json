@@ -2,6 +2,7 @@
   "id": "boots_combat",
   "kind": "item",
   "slot": "feet",
+  "inv": {"w": 2, "h": 2, "stack": 1},
   "texture": 512,
   "materials": {
     "boots": {

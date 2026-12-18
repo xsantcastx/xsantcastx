@@ -2,6 +2,7 @@
   "id": "belt_rig",
   "kind": "item",
   "slot": "belt",
+  "inv": {"w": 2, "h": 1, "stack": 1},
   "texture": 512,
   "materials": {
     "strap": {

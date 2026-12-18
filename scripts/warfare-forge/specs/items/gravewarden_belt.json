@@ -2,6 +2,7 @@
  "id": "gravewarden_belt",
  "kind": "item",
  "slot": "belt",
+ "inv": {"w": 2, "h": 1, "stack": 1},
  "set": "gravewarden",
  "tags": [
   "skin",

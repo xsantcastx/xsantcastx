@@ -2,6 +2,7 @@
   "id": "trousers_cargo",
   "kind": "item",
   "slot": "legs",
+  "inv": {"w": 2, "h": 2, "stack": 1},
   "texture": 1024,
   "materials": {
     "trousers": {

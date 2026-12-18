@@ -2,6 +2,7 @@
   "id": "gloves_tactical",
   "kind": "item",
   "slot": "hands",
+  "inv": {"w": 2, "h": 1, "stack": 1},
   "texture": 256,
   "materials": {
     "gloves": {
