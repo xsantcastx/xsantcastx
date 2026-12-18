@@ -56,6 +56,9 @@
     {
       "type": "hair",
       "style": "crop"
+    },
+    {
+      "type": "eyes_human"
     }
   ]
 }
