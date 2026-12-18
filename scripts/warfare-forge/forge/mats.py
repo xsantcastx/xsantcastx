@@ -128,12 +128,12 @@ def _mul(g, a, b):
     return _math(g, 'MULTIPLY', a, b, clamp=False)
 
 
-RICH = ('bone', 'leather', 'fabric', 'cloth_torn', 'skin', 'wood')
+RICH = ('bone', 'leather', 'fabric', 'cloth_torn', 'skin', 'wood', 'hair')
 # Dielectric specular per kind (Principled 'Specular IOR Level'; 0.5 = the default 4% F0). The default
 # lays a 4-5% white veil over every surface under the stage's big soft lights, which is more than a
 # near-black or deep-red albedo reflects diffusely: black wool came out mid grey and the oxblood lining
 # pink. Matte organics reflect far less than polished dielectrics (fibres scatter it), so they get less.
-SPEC = {'fabric': 0.1, 'cloth_torn': 0.1, 'leather': 0.3, 'skin': 0.32, 'bone': 0.35, 'wood': 0.2}
+SPEC = {'hair': 0.45, 'fabric': 0.1, 'cloth_torn': 0.1, 'leather': 0.3, 'skin': 0.32, 'bone': 0.35, 'wood': 0.2}
 
 
 def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
@@ -237,21 +237,65 @@ def _rich(g, k, obj, tc, base, wear, dirt, rough, scale):
         # lighter than the cloth, so black wool keeps an edge without the hood going white
         extra = {'Sheen Weight': 0.15, 'Sheen Roughness': 0.4, 'Sheen Tint': tuple(min(1.0, 0.1 + 2.5 * v) for v in base[:3]) + (1.0,)}
     elif k == 'skin':
-        # living (or barely) skin: blotchy red and cold blue undertones, pores, grime in every crease
+        # living (or barely) skin, zoned like a painted face: a warm blood layer under thin skin (nose,
+        # cheeks, ears, lids), cool shadow in the sockets and a shaved jaw, darker mauve lips, hair-flecked
+        # brows (the `face` attribute face.py paints; 0 on the body), freckles and age spots, blotchy red
+        # and cold blue undertones, pores, grime in every crease. Less bright than its base in the
+        # recesses so pale skin doesn't read as a lit plaster mask.
         m1 = _noise(g, 9 * scale, 6, 0.6, wv).outputs['Fac']
         m2 = _noise(g, 2.5 * scale, 4, 0.5, obj).outputs['Fac']
-        col = _mix(g, _tint(base, 0.86), _tint(base, 1.08), m1)
-        col = _mix(g, col, _tint(base, (1.08, 0.82, 0.8)), _mul(g, _ramp_f(g, m1, 0.55, 0.8), 0.6))
-        col = _mix(g, col, _tint(base, (0.82, 0.88, 1.02)), _mul(g, _ramp_f(g, m2, 0.45, 0.7), 0.5))
+        col = _mix(g, _tint(base, 0.8), _tint(base, 1.04), m1)
+        col = _mix(g, col, _tint(base, (1.08, 0.8, 0.78)), _mul(g, _ramp_f(g, m1, 0.55, 0.8), 0.6))
+        col = _mix(g, col, _tint(base, (0.8, 0.86, 1.0)), _mul(g, _ramp_f(g, m2, 0.45, 0.7), 0.5))
+        fa = g.n('ShaderNodeAttribute', _attribute_name='face')
+        fz = g.n('ShaderNodeSeparateColor', Color=fa.outputs['Color'])
+        red, lip, brow, shade = fz.outputs[0], fz.outputs[1], fz.outputs[2], fa.outputs['Alpha']
+        col = _mix(g, col, _tint(base, (1.0, 0.58, 0.56)), _mul(g, red, 0.7))
+        col = _mix(g, col, _tint(base, (0.5, 0.55, 0.68)), _mul(g, shade, 0.65))
+        stub = _ramp_f(g, _noise(g, 900 * scale, 1, 0.5, obj).outputs['Fac'], 0.5, 0.62)       # stubble dots in the shadow
+        col = _mix(g, col, _tint(base, 0.45), _mul(g, _mul(g, shade, stub), 0.35))
+        col = _mix(g, col, _tint(base, (0.56, 0.34, 0.38)), lip)
+        lipl = _ramp_f(g, _noise(g, 300 * scale, 2, 0.5, _vmul(g, obj, (1.0, 1.0, 0.12))).outputs['Fac'], 0.45, 0.7)
+        col = _mix(g, col, _tint(base, (0.55, 0.36, 0.4)), _mul(g, _mul(g, lip, lipl), 0.4))  # vertical lip lines
+        hairs = _ramp_f(g, _noise(g, 700 * scale, 2, 0.5, _vmul(g, obj, (0.25, 1.0, 1.0))).outputs['Fac'], 0.42, 0.56)
+        col = _mix(g, col, _tint(base, (0.26, 0.25, 0.25)), _math(g, 'MINIMUM', _mul(g, brow, _add(g, 0.7, _mul(g, hairs, 0.6))), 1.0))
+        freck = _ramp_f(g, _noise(g, 60 * scale, 3, 0.6, obj).outputs['Fac'], 0.62, 0.7)
+        col = _mix(g, col, _tint(base, (0.72, 0.6, 0.52)), _mul(g, freck, 0.35))
         grime = _math(g, 'MULTIPLY', _add(g, crease, _mul(g, speck, 0.3), _mul(g, low, _mul(g, blot, 0.4))), dirt * 0.8)
+        col = _mix(g, col, _tint(base, (0.42, 0.3, 0.27)), _math(g, 'MINIMUM', _mul(g, crease, 0.8), 1.0))   # warm occlusion
         col = _mix(g, col, rgb('#2b1f18'), grime)
         pores = _noise(g, 420 * scale, 2, 0.5, obj).outputs['Fac']
+        pv = g.n('ShaderNodeTexVoronoi', _feature='F1', Scale=650 * scale)
+        g.set(pv, 'Vector', obj)
+        pit = _ramp_f(g, pv.outputs['Distance'], 0.0, 0.35)                                       # pore pits
         wr = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=55 * scale)
         g.set(wr, 'Vector', _warp(g, obj, 0.05, 10))
-        bump_h = _add(g, _mul(g, pores, 0.12), _mul(g, wr.outputs['Distance'], 0.6), _mul(g, m1, 0.1))
-        r = _add(g, 0.5, _mul(g, m1, 0.12), _mul(g, grime, 0.25), _mul(g, edge, -0.08))
-        extra = {'Subsurface Weight': 0.15, 'Subsurface Radius': (1.0, 0.45, 0.3), 'Subsurface Scale': 0.012}
-        strength = 0.18
+        bump_h = _add(g, _mul(g, pores, 0.1), _mul(g, pit, 0.16), _mul(g, wr.outputs['Distance'], 0.5), _mul(g, m1, 0.1),
+                      _mul(g, _mul(g, brow, hairs), 0.25))
+        # oily on the nose and forehead, satin lips, dry and matte elsewhere; pores break up the sheen
+        r = _add(g, 0.56, _mul(g, m1, 0.12), _mul(g, grime, 0.25), _mul(g, red, -0.14), _mul(g, lip, -0.16),
+                 _mul(g, pit, 0.06), _mul(g, brow, 0.2))
+        extra = {'Subsurface Weight': 0.3, 'Subsurface Radius': (1.0, 0.38, 0.22), 'Subsurface Scale': 0.008}
+        strength = 0.22
+    elif k == 'hair':
+        # combed hair from the `strand` attribute (gear._hair_slick): fine fibre lines across each
+        # strand, a tone per strand, darker roots at the hairline and in the under layers (occlusion),
+        # paler dry ends, and a sheen that runs along the fibres (bump lines across them)
+        sa = g.n('ShaderNodeAttribute', _attribute_name='strand')
+        sv = g.n('ShaderNodeSeparateXYZ', Vector=sa.outputs['Vector'])
+        u, v, tone = sv.outputs['X'], sv.outputs['Y'], sv.outputs['Z']
+        fc = g.n('ShaderNodeCombineXYZ', X=_math(g, 'MULTIPLY', u, 38.0, clamp=False),
+                 Y=_math(g, 'MULTIPLY', v, 1.5, clamp=False), Z=_math(g, 'MULTIPLY', tone, 7.0, clamp=False))
+        fn = _noise(g, 1.0, 2, 0.5, fc.outputs[0])
+        fibre = _ramp_f(g, fn.outputs['Fac'], 0.35, 0.65)
+        col = _mix(g, _tint(base, 0.72), _tint(base, 1.12), _add(g, _mul(g, tone, 0.6), _mul(g, fibre, 0.4)))
+        col = _mix(g, col, _tint(base, 0.4), _math(g, 'MINIMUM', _mul(g, crease, 0.9), 1.0))
+        col = _mix(g, col, _tint(base, 0.6), _ramp(g, v, 0.0, 0.12, (1, 1, 1, 1), (0, 0, 0, 1)))  # roots
+        col = _mix(g, col, _tint(base, (1.08, 1.06, 1.0)), _mul(g, _ramp_f(g, v, 0.8, 1.0), 0.5))  # dry ends
+        bump_h = _mul(g, fibre, 0.6)
+        r = _add(g, 0.42, _mul(g, fibre, 0.12), _mul(g, crease, 0.2))
+        extra = {'Sheen Weight': 0.25, 'Sheen Roughness': 0.3, 'Sheen Tint': (1.0, 1.0, 1.0, 1.0)}
+        strength = 0.25
     else:  # wood
         # weathered wood: long grain, dark splits along it, grey where weather took the stain,
         # polished pale where hands and boots rub
@@ -283,6 +327,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
          color2=None, color3=None, scale=1.0, seed=0, emit=0.0):
     """Build a material. The node graph ends in one Principled BSDF the baker reads."""
     m = bpy.data.materials.new(name)
+    m['forge_kind'], m['forge_color'], m['forge_dirt'] = kind, color, dirt
     m.use_nodes = True
     g = G(m)
     tc = g.n('ShaderNodeTexCoord')

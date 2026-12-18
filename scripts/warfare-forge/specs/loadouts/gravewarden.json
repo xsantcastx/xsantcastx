@@ -3,5 +3,5 @@
  "body": {"height": 1.92, "leg_bulk": 0.8, "arm_bulk": 0.84, "bulk": 0.88, "shoulders": 0.9, "hips": 0.92, "belly": 0.82, "chest": 0.95, "leg_len": 1.1, "waist": 0.82,
           "face_gaunt": 0.75, "eyes_deep": 0.6, "brow": 0.5, "age": 0.45, "nose": 1.08, "lips": 0.8, "chin": 1.1, "jaw": 0.95,
           "iris": "#6d7a80", "hair": "slick"},
- "base_materials": {"skin": {"color": "#b4aa9f", "dirt": 0.7}, "hair": {"color": "#d8d2c8"}},
+ "base_materials": {"skin": {"color": "#8a8279", "dirt": 0.7}, "hair": {"color": "#d8d2c8"}},
  "items": ["armour_gravewarden", "staff_gravewarden"]}

@@ -465,8 +465,23 @@ def build_body(b, tris=6000, resolution=0.008, name='body'):
     obj = apply_mod(obj, 'REMESH', mode='VOXEL', voxel_size=0.0055)
     obj = apply_mod(obj, 'SMOOTH', factor=0.5, iterations=3)
     if not b['rot']:
+        # the living head gets its own share of the triangles (22%) before it joins the body: a plain
+        # collapse over the union took the face down to ~10% and its planes read as a faceted mask
+        # (a low budget can leave the decimated head non-manifold, which the union refuses: then it
+        # falls back to the old way, union first and one collapse over both)
+        import bmesh
         from . import face
-        obj = face.union_head(obj, face.sculpt_head(b, J, name + '_head'))
+        head = face.sculpt_head(b, J, name + '_head')
+        low = head.copy(); low.data = head.data.copy(); bpy.context.collection.objects.link(low)
+        low = decimate_to(low, int(tris * 0.22))
+        bm = bmesh.new(); bm.from_mesh(low.data)
+        ok = all(e.is_manifold for e in bm.edges); bm.free()
+        if ok:
+            bpy.data.objects.remove(head)
+            obj = face.union_head(decimate_to(obj, int(tris * 0.8)), low)
+        else:
+            bpy.data.objects.remove(low)
+            obj = face.union_head(obj, head)
     if b['rot']:
         # undead faces carry most of the detail: the collapse spares the face (weighted group, inverted
         # so weight 1 = keep) and takes the triangles from the body instead. Living heads are sculpted
