@@ -4,7 +4,7 @@
   inset: 0;
   /* The in-world consent bar docks below the game, never over it (cookie-banner.component.ts). */
   bottom: var(--gf-consent-h, 0px);
-  background: #1b1a18;
+  background: #050507;
   color: #f2efe8;
   font-family: var(--font-body, system-ui, sans-serif);
   touch-action: none;
@@ -22,8 +22,9 @@
   height: 100%;
   display: block;
   cursor: crosshair;
-  image-rendering: pixelated;
 }
+/* The HUD canvas sits over the 3D one and takes the pointer (aim, fire, thumb sticks). */
+.wf-hud { z-index: 1; }
 
 .wf-sr {
   position: absolute;
@@ -48,13 +49,13 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0 14px;
-  border: 2px solid #0d0d0c;
-  border-radius: 4px;
-  background: #3a3833;
-  box-shadow: inset 0 -3px 0 #24221f, inset 0 2px 0 #57534b;
-  color: #f2efe8;
-  font: inherit;
-  font-weight: 700;
+  border: 2px solid #050404;
+  border-radius: 3px;
+  background: linear-gradient(#2a2220, #16110f);
+  box-shadow: 0 0 0 1px #6e5424, inset 0 1px 0 rgba(217, 164, 65, 0.25);
+  color: #e8dcc0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 600;
   font-size: 0.9rem;
   display: inline-flex;
   align-items: center;
@@ -62,8 +63,11 @@
   text-decoration: none;
   cursor: pointer;
 }
-.wf-btn:focus-visible { outline: 3px solid #3fb5ad; outline-offset: 2px; }
-.wf-primary { background: #2f8f8a; box-shadow: inset 0 -3px 0 #1d5c59, inset 0 2px 0 #5fc9c1; }
+.wf-btn:focus-visible { outline: 3px solid #d9a441; outline-offset: 2px; }
+.wf-primary { background: linear-gradient(#6e1c16, #3d0d0a); }
+
+/* Everything in the DOM sits over both canvases. */
+.wf-menu-btn, .wf-touch-btns, .wf-menu, .wf-loading { z-index: 2; }
 
 .wf-menu-btn {
   position: absolute;
@@ -100,13 +104,14 @@
   max-height: calc(100% - 80px);
   overflow: auto;
   padding: 16px;
-  background: rgba(27, 26, 24, 0.94);
-  border: 2px solid #0d0d0c;
-  border-radius: 6px;
-  box-shadow: 0 0 0 2px #57534b;
+  background: rgba(12, 9, 8, 0.95);
+  border: 2px solid #050404;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #6e5424, 0 10px 40px rgba(0, 0, 0, 0.7);
 }
 .wf-menu h2 { margin: 0 0 8px; font-size: 1.2rem; }
-.wf-menu h3 { margin: 12px 0 4px; font-size: 0.95rem; color: #7fe0d6; }
+.wf-menu h2, .wf-menu h3 { font-family: Georgia, 'Times New Roman', serif; }
+.wf-menu h3 { margin: 12px 0 4px; font-size: 0.95rem; color: #d9a441; }
 .wf-menu p { margin: 0 0 8px; line-height: 1.4; font-size: 0.9rem; }
 .wf-note { color: #c9c3b8; }
 .wf-menu-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }

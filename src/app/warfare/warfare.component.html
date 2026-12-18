@@ -1,12 +1,13 @@
 <noscript>
   <section class="wf-noscript">
     <h1>XsantcastX Warfare</h1>
-    <p>A free 24/7 top-down war zone in your browser: drop into the ruined city of Ashfall, walk out of the Haven safe zone, and fight other soldiers and the walking dead for kills. It needs JavaScript to run.</p>
+    <p>A free 24/7 isometric war zone in your browser: drop into the ruined city of Ashfall, walk out of the Haven safe zone, and fight other soldiers and the walking dead for kills. It needs JavaScript to run.</p>
   </section>
 </noscript>
 <div class="wf-root">
   <h1 class="wf-sr">{{ t('warfare.title') }}</h1>
-  <canvas #cv class="wf-canvas" [attr.aria-label]="t('warfare.canvasLabel')"></canvas>
+  <canvas #gl class="wf-canvas" [attr.aria-label]="t('warfare.canvasLabel')"></canvas>
+  <canvas #cv class="wf-canvas wf-hud" aria-hidden="true"></canvas>
 
   @if (!started()) {
     <p class="wf-loading">{{ t('warfare.loading') }}</p>

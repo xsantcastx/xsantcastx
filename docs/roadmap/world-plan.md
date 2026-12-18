@@ -27,6 +27,9 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > (`src/app/warfare/`, its own lazy chunk; design doc https://claude.ai/artifact/E6qujvKrk3skJiDavHjgsi; handoff
 > `docs/handoff/warfare-m0.md`). It runs the shared sim on the device with stand-in bots until the game server
 > exists; creating the servers (two small VMs, EU + US, ≤ $30/month approved) still needs the owner's go-ahead.
+> Warfare's look is its own (owner, 2026-12-18): dark isometric 3D in Three.js in the spirit of Diablo 2
+> Resurrected, original art; the repo's Terraria pixel-art rule is Eclipse Realms', not Warfare's. Vision is a
+> Zomboid-style cone with walls blocking sight (server-authoritative later).
 
 ---
 

@@ -4,7 +4,7 @@
  * No menus before the fight: the route spawns you in Haven with the Ridgeback rifle and the Warden
  * pistol. The world is the shared simulation in sim/ (the multiplayer server will run the same
  * code); this component only turns keys, mouse and thumbs into a SoldierInput and draws what the
- * sim says, on one canvas, outside Angular's change detection. The menu and the phone buttons are
+ * sim says (a Three.js scene plus a 2D HUD canvas over it), outside Angular's change detection. The menu and the phone buttons are
  * plain DOM so they are real, focusable, ≥ 44 px buttons.
  */
 import {
@@ -26,6 +26,7 @@ import { WarfareGame } from './client/game';
 export class WarfareComponent {
   private readonly i18n = inject(TranslationService);
   private readonly zone = inject(NgZone);
+  private readonly glCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('gl');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
   readonly started = signal(false);
@@ -39,7 +40,7 @@ export class WarfareComponent {
     afterNextRender(() => {
       this.touch.set(matchMedia('(pointer: coarse)').matches);
       this.zone.runOutsideAngular(() => {
-        this.game = new WarfareGame(this.canvas().nativeElement, {
+        this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
           t: (key, vars) => this.t(key, vars),
           touch: this.touch(),
           onMenu: () => this.zone.run(() => this.menuOpen.update(v => !v)),

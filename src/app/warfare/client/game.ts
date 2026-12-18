@@ -1,16 +1,16 @@
 /**
  * game.ts — the Warfare client: input → sim → canvas, sixty times a second.
  *
- * Runs outside Angular. Everything on screen is drawn here except the DOM buttons and the menu.
+ * Runs outside Angular. The world is a Three.js scene (scene3d.ts) on one canvas; the HUD is 2D on a
+ * second canvas laid over it; the DOM holds only the buttons and the menu.
  * Layout follows the studio's phone rule: the HUD lives in the corners and the top strip, never
  * over the middle half of the world; on phones the two thumb sticks sit in the bottom corners.
  */
-import { Tile, tileAt } from '../sim/map';
 import {
-  activeOutpost, heatAt, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS,
+  activeOutpost, AWARENESS, heatAt, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, WEAPONS,
 } from '../sim/rules';
-import { addSoldier, createWorld, drainEvents, setInput, step, type Soldier, type SoldierInput, type World } from '../sim/world';
-import { ART_PX, buildSprites, buildTileArt, frameFor, type SpriteSet } from './art';
+import { addSoldier, canSee, createWorld, drainEvents, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
+import { WarScene } from './scene3d';
 import { addTodayKill, readToday, type TodayKills } from './today';
 
 /** Same seed for everyone, so every client and the server build the same Ashfall. */
@@ -24,9 +24,6 @@ export interface GameHost {
   onMenu: () => void;
 }
 
-interface Tracer { x1: number; y1: number; x2: number; y2: number; age: number; mine: boolean }
-interface Spark { x: number; y: number; vx: number; vy: number; age: number; color: string }
-interface Decal { x: number; y: number; r: number; color: string }
 interface FeedLine { text: string; age: number; mine: boolean }
 interface Stick { id: number; ox: number; oy: number; x: number; y: number }
 
@@ -34,8 +31,7 @@ export class WarfareGame {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly world: World;
   private readonly me: Soldier;
-  private readonly tiles = buildTileArt();
-  private readonly sprites: SpriteSet = buildSprites();
+  private readonly view: WarScene;
   private raf = 0;
   private last = 0;
   private acc = 0;
@@ -45,7 +41,6 @@ export class WarfareGame {
   private w = 0;
   private h = 0;
   private dpr = 1;
-  private zoom = 1;
   private camX = 0;
   private camY = 0;
 
@@ -61,18 +56,17 @@ export class WarfareGame {
   private lastAim = 0;
 
   // effects and HUD state
-  private tracers: Tracer[] = [];
-  private sparks: Spark[] = [];
-  private decals: Decal[] = [];
   private feed: FeedLine[] = [];
   private facing = new Map<number, number>();
   private today: TodayKills = readToday();
   private readonly cleanups: (() => void)[] = [];
+  private readonly mask = document.createElement('canvas');
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly host: GameHost) {
-    this.ctx = canvas.getContext('2d', { alpha: false })!;
+  constructor(glCanvas: HTMLCanvasElement, private readonly canvas: HTMLCanvasElement, private readonly host: GameHost) {
+    this.ctx = canvas.getContext('2d')!;
     this.world = createWorld(ASHFALL_SEED, undefined, Date.now() / 1000);
     this.me = addSoldier(this.world, ME, guestName(), false);
+    this.view = new WarScene(glCanvas, this.world, ME);
   }
 
   start(): void {
@@ -96,6 +90,7 @@ export class WarfareGame {
     this.running = false;
     cancelAnimationFrame(this.raf);
     for (const c of this.cleanups) c();
+    this.view.dispose();
     delete (window as unknown as Record<string, unknown>)['__warfare'];
   }
 
@@ -119,13 +114,15 @@ export class WarfareGame {
     }
     this.ageEffects(dt);
     // Camera follows you, leaning a little toward where you aim.
-    const lean = this.host.touch ? 0 : 70;
+    const lean = this.host.touch ? 0 : 48;
     const tx = this.me.x + Math.cos(this.me.aim) * lean;
     const ty = this.me.y + Math.sin(this.me.aim) * lean;
     const k = 1 - Math.exp(-dt * 10);
     this.camX += (tx - this.camX) * k;
     this.camY += (ty - this.camY) * k;
-    this.draw();
+    const seen = (x: number, y: number) => !this.me.alive || canSee(this.world, this.me, x, y);
+    this.view.render(this.world, this.camX, this.camY, dt, seen);
+    this.drawHud();
   }
 
   private readInput(): SoldierInput {
@@ -140,13 +137,17 @@ export class WarfareGame {
       const v = stickVector(this.moveStick);
       mx = v.x; my = v.y;
     }
+    // Keys and sticks are screen-relative (W walks up the screen); the sim wants world directions.
+    const move = this.view.screenToWorldDir(mx, my);
+    mx = move.x; my = move.y;
     if (this.aimStick) {
       const v = stickVector(this.aimStick);
-      if (v.len > 0.2) aim = Math.atan2(v.y, v.x);
+      const d = this.view.screenToWorldDir(v.x, v.y);
+      if (v.len > 0.2) aim = Math.atan2(d.y, d.x);
       fire = v.len > 0.35; // auto-fire while the aim stick is pushed
     } else if (!this.host.touch) {
-      const p = this.toScreen(this.me.x, this.me.y);
-      aim = Math.atan2(this.mouseY - p.y, this.mouseX - p.x);
+      const p = this.view.groundPoint(this.mouseX, this.mouseY);
+      if (p) aim = Math.atan2(p.y - this.me.y, p.x - this.me.x);
     } else if (mx || my) {
       aim = Math.atan2(my, mx); // no aim stick: face where you walk
     }
@@ -157,37 +158,27 @@ export class WarfareGame {
   private consumeEvents(): void {
     for (const e of drainEvents(this.world)) {
       if (e.type === 'shot') {
-        if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.tracers.push({ x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, age: 0, mine: e.by === ME });
+        if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.view.addTracer(e.x1, e.y1, e.x2, e.y2);
       } else if (e.type === 'hit') {
-        const color = e.zombie ? '#7c9a5a' : '#c23b3b';
-        for (let i = 0; i < 5; i++) this.sparks.push({ x: e.x, y: e.y, vx: (Math.random() - 0.5) * 180, vy: (Math.random() - 0.5) * 180, age: 0, color });
+        if (this.onScreen(e.x, e.y)) this.view.addHit(e.x, e.y, e.zombie);
       } else if (e.type === 'zombieKill') {
-        this.addDecal(e.x, e.y, '#3f5230');
+        this.view.addBlood(e.x, e.y);
         if (e.killer === ME) this.today = addTodayKill('zombies');
       } else if (e.type === 'kill') {
         const victim = this.world.soldiers.get(e.victim);
-        if (victim) this.addDecal(victim.x, victim.y, '#5c1d1d');
+        if (victim) this.view.addBlood(victim.x, victim.y);
         const name = (id: string, n: string) => id === ME ? this.host.t('warfare.you') : n;
         this.feed.unshift({ text: `${name(e.killer, e.killerName)}  ▸  ${name(e.victim, e.victimName)}`, age: 0, mine: e.killer === ME || e.victim === ME });
         this.feed.length = Math.min(this.feed.length, 5);
         if (e.killer === ME) this.today = addTodayKill('players');
       } else if (e.type === 'death' && e.by === 'zombie') {
         const victim = this.world.soldiers.get(e.victim);
-        if (victim) this.addDecal(victim.x, victim.y, '#5c1d1d');
+        if (victim) this.view.addBlood(victim.x, victim.y);
       }
     }
   }
 
-  private addDecal(x: number, y: number, color: string): void {
-    this.decals.push({ x, y, r: 6 + Math.random() * 5, color });
-    if (this.decals.length > 160) this.decals.shift();
-  }
-
   private ageEffects(dt: number): void {
-    for (const t of this.tracers) t.age += dt;
-    this.tracers = this.tracers.filter(t => t.age < 0.09);
-    for (const s of this.sparks) { s.age += dt; s.x += s.vx * dt; s.y += s.vy * dt; }
-    this.sparks = this.sparks.filter(s => s.age < 0.3);
     for (const f of this.feed) f.age += dt;
     this.feed = this.feed.filter(f => f.age < 6);
   }
@@ -200,142 +191,94 @@ export class WarfareGame {
     this.h = this.canvas.clientHeight || window.innerHeight;
     this.canvas.width = Math.round(this.w * this.dpr);
     this.canvas.height = Math.round(this.h * this.dpr);
-    // About 15 tiles across the short side; snapped so one art pixel is a whole number of device pixels.
-    const raw = Math.max(0.6, Math.min(1.6, Math.min(this.w, this.h) / (15 * TILE)));
-    const unit = ART_PX * this.dpr;
-    this.zoom = Math.max(1, Math.round(raw * unit)) / unit;
-  }
-
-  private toScreen(x: number, y: number): { x: number; y: number } {
-    return { x: (x - this.camX) * this.zoom + this.w / 2, y: (y - this.camY) * this.zoom + this.h / 2 };
+    this.view.resize(this.w, this.h, this.dpr);
   }
 
   private onScreen(x: number, y: number): boolean {
-    const p = this.toScreen(x, y);
-    return p.x > -50 && p.y > -50 && p.x < this.w + 50 && p.y < this.h + 50;
+    const p = this.view.toScreen(x, y);
+    return p.x > -80 && p.y > -80 && p.x < this.w + 80 && p.y < this.h + 80;
   }
 
-  private draw(): void {
-    const g = this.ctx;
-    const z = this.zoom * this.dpr;
-    g.imageSmoothingEnabled = false;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#1b1a18';
-    g.fillRect(0, 0, this.canvas.width, this.canvas.height);
+  private sees(x: number, y: number): boolean {
+    return !this.me.alive || canSee(this.world, this.me, x, y);
+  }
 
-    // World space: snap the camera to whole device pixels so tiles never shimmer.
-    const ox = Math.round(this.w / 2 * this.dpr - this.camX * z);
-    const oy = Math.round(this.h / 2 * this.dpr - this.camY * z);
-    g.setTransform(z, 0, 0, z, ox, oy);
-    this.drawTiles();
-    this.drawSafeZones();
-    for (const d of this.decals) { g.fillStyle = d.color; g.fillRect(Math.round(d.x - d.r), Math.round(d.y - d.r / 2), d.r * 2, d.r); }
-    this.drawZombies();
-    this.drawSoldiers();
-    for (const t of this.tracers) {
-      g.strokeStyle = t.mine ? '#fff3a0' : '#ffb35c';
-      g.globalAlpha = 1 - t.age / 0.09;
-      g.lineWidth = 2;
-      g.beginPath(); g.moveTo(t.x1, t.y1); g.lineTo(t.x2, t.y2); g.stroke();
-      g.fillStyle = '#fff6c8';
-      g.fillRect(t.x1 - 3, t.y1 - 3, 6, 6);
-    }
-    g.globalAlpha = 1;
-    for (const s of this.sparks) { g.fillStyle = s.color; g.fillRect(Math.round(s.x) - 2, Math.round(s.y) - 2, 4, 4); }
-
-    // Screen space, CSS pixels.
+  /**
+   * Sight (owner, 2026-12-18): black everywhere except the cone you face and a small circle round you,
+   * with walls casting the cone's shadows. Drawn as a mask over the 3D view.
+   */
+  private drawDarkness(): void {
+    if (!this.me.alive) return;
+    const m = this.mask;
+    if (m.width !== this.canvas.width || m.height !== this.canvas.height) { m.width = this.canvas.width; m.height = this.canvas.height; }
+    const g = m.getContext('2d')!;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.drawHud();
-  }
-
-  private drawTiles(): void {
-    const g = this.ctx;
-    const halfW = this.w / 2 / this.zoom, halfH = this.h / 2 / this.zoom;
-    const tx0 = Math.max(0, Math.floor((this.camX - halfW) / TILE) - 1);
-    const ty0 = Math.max(0, Math.floor((this.camY - halfH) / TILE) - 1);
-    const tx1 = Math.min(this.world.map.size - 1, Math.ceil((this.camX + halfW) / TILE) + 1);
-    const ty1 = Math.min(this.world.map.size - 1, Math.ceil((this.camY + halfH) / TILE) + 1);
-    for (let ty = ty0; ty <= ty1; ty++) {
-      for (let tx = tx0; tx <= tx1; tx++) {
-        const t = tileAt(this.world.map, tx, ty);
-        const v = this.tiles.get(t)!;
-        g.drawImage(v[(tx * 7 + ty * 13) % 3], tx * TILE, ty * TILE);
-        // Wall shadow on the ground below, for depth.
-        if (t !== Tile.Wall && t !== Tile.Crate && tileAt(this.world.map, tx, ty - 1) === Tile.Wall) {
-          g.fillStyle = 'rgba(0,0,0,0.28)';
-          g.fillRect(tx * TILE, ty * TILE, TILE, 6);
-        }
-      }
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, this.w, this.h);
+    g.fillStyle = 'rgba(2,2,4,0.97)';
+    g.fillRect(0, 0, this.w, this.h);
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = '#000';
+    // The cone: each ray pushed a little into what stopped it, so the wall face you look at is lit.
+    const fan = visionFan(this.world, this.me);
+    g.beginPath();
+    const o = this.view.toScreen(this.me.x, this.me.y);
+    g.moveTo(o.x, o.y);
+    for (const p of fan) {
+      const dx = p.x - this.me.x, dy = p.y - this.me.y, d = Math.hypot(dx, dy) || 1;
+      const q = this.view.toScreen(p.x + (dx / d) * 22, p.y + (dy / d) * 22);
+      g.lineTo(q.x, q.y);
     }
+    g.closePath();
+    g.fill();
+    // The awareness circle (an ellipse on screen), and a soft lift above your head so you are never cut.
+    g.beginPath();
+    for (let i = 0; i <= 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      const q = this.view.toScreen(this.me.x + Math.cos(a) * AWARENESS, this.me.y + Math.sin(a) * AWARENESS);
+      if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y);
+    }
+    g.fill();
+    const head = this.view.toScreen(this.me.x, this.me.y, 1.4);
+    g.beginPath(); g.ellipse(head.x, head.y + 10, 26, 44, 0, 0, Math.PI * 2); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    const hud = this.ctx;
+    hud.save();
+    hud.setTransform(1, 0, 0, 1, 0, 0);
+    if (!this.host.touch) hud.filter = 'blur(5px)';
+    hud.drawImage(m, 0, 0);
+    hud.restore();
   }
 
-  private drawSafeZones(): void {
+  /** Names and health over the other soldiers, health over hurt Walkers. */
+  private drawTags(): void {
     const g = this.ctx;
-    const now = this.world.time;
-    const tagged = now < this.me.combatUntil && !this.me.inSafe;
-    const pulse = 0.55 + 0.45 * Math.sin(now * 6);
-    const ring = (x: number, y: number, r: number, color: string, dashed: boolean) => {
-      g.strokeStyle = color;
-      g.lineWidth = 4;
-      g.setLineDash(dashed ? [12, 10] : []);
-      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
-      g.setLineDash([]);
-    };
-    const c = MAP_PX / 2;
-    ring(c, c, HAVEN_RADIUS, tagged ? `rgba(226,61,61,${pulse})` : 'rgba(63,181,173,0.9)', false);
-    const { index, closesIn } = activeOutpost(now);
-    OUTPOSTS.forEach((o, i) => {
-      if (i === index) {
-        const warn = closesIn < OUTPOST_WARN_S;
-        ring(o.x, o.y, OUTPOST_RADIUS, tagged ? `rgba(226,61,61,${pulse})` : warn ? `rgba(240,170,60,${pulse})` : 'rgba(63,181,173,0.9)', false);
-      } else {
-        ring(o.x, o.y, OUTPOST_RADIUS, 'rgba(150,140,125,0.55)', true);
-      }
-    });
-  }
-
-  private drawZombies(): void {
-    const g = this.ctx;
-    const shamble = Math.floor(this.world.time * 4) % 2 as 0 | 1;
     for (const z of this.world.zombies) {
-      if (!this.onScreen(z.x, z.y)) continue;
-      const prev = this.facing.get(z.id);
-      const target = z.targetId ? this.world.soldiers.get(z.targetId) : null;
-      const a = target ? Math.atan2(target.y - z.y, target.x - z.x) : (prev ?? z.wander);
-      this.facing.set(z.id, a);
-      const img = this.sprites.walker[shamble][frameFor(a)];
-      g.drawImage(img, Math.round(z.x - img.width / 2), Math.round(z.y - img.height / 2));
-      if (z.hp < z.maxHp) this.bar(z.x, z.y - 20, 22, z.hp / z.maxHp, '#7c9a5a');
+      if (z.hp >= z.maxHp || !this.onScreen(z.x, z.y) || !this.sees(z.x, z.y)) continue;
+      const p = this.view.toScreen(z.x, z.y, 1.45);
+      this.bar(p.x, p.y, 26, z.hp / z.maxHp, '#7c9a5a');
     }
-    if (this.facing.size > 400) this.facing.clear();
-  }
-
-  private drawSoldiers(): void {
-    const g = this.ctx;
     for (const s of this.world.soldiers.values()) {
-      if (!s.alive || !this.onScreen(s.x, s.y)) continue;
-      const look = s.id === ME ? 'you' : 'bot';
-      const img = this.sprites.soldier[look][s.guns[s.active].id][frameFor(s.aim)];
-      g.drawImage(img, Math.round(s.x - img.width / 2), Math.round(s.y - img.height / 2));
-      if (this.world.time < s.shieldUntil) {
-        g.strokeStyle = 'rgba(127,224,214,0.8)'; g.lineWidth = 2;
-        g.beginPath(); g.arc(s.x, s.y, 18, 0, Math.PI * 2); g.stroke();
-      }
-      if (s.id !== ME) {
-        this.bar(s.x, s.y - 22, 26, s.hp / SOLDIER_HP, '#d9534f');
-        g.font = 'bold 10px system-ui, sans-serif';
-        g.textAlign = 'center';
-        g.fillStyle = '#000';
-        g.fillText(s.name, s.x + 1, s.y - 27);
-        g.fillStyle = '#ffd9a8';
-        g.fillText(s.name, s.x, s.y - 28);
-      }
+      if (s.id === ME || !s.alive || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y)) continue;
+      const p = this.view.toScreen(s.x, s.y, 1.6);
+      this.bar(p.x, p.y, 30, s.hp / SOLDIER_HP, '#b8322a');
+      g.font = '600 11px Georgia, "Times New Roman", serif';
+      g.textAlign = 'center';
+      g.fillStyle = '#000';
+      g.fillText(s.name, p.x + 1, p.y - 4);
+      g.fillStyle = '#e0c38a';
+      g.fillText(s.name, p.x, p.y - 5);
+    }
+    if (this.me.alive && this.world.time < this.me.shieldUntil) {
+      const p = this.view.toScreen(this.me.x, this.me.y, 0.7);
+      g.strokeStyle = 'rgba(217,164,65,0.8)'; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(p.x, p.y, 26, 34, 0, 0, Math.PI * 2); g.stroke();
     }
   }
 
   private bar(x: number, y: number, w: number, frac: number, color: string): void {
     const g = this.ctx;
-    g.fillStyle = '#111';
+    g.fillStyle = '#0a0808';
     g.fillRect(Math.round(x - w / 2) - 1, Math.round(y) - 1, w + 2, 5);
     g.fillStyle = color;
     g.fillRect(Math.round(x - w / 2), Math.round(y), Math.round(w * Math.max(0, frac)), 3);
@@ -345,6 +288,16 @@ export class WarfareGame {
 
   private drawHud(): void {
     const g = this.ctx;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.clearRect(0, 0, this.w, this.h);
+    // The dark closes in at the edges.
+    const v = g.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.3, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(1, 'rgba(0,0,0,0.75)');
+    g.fillStyle = v;
+    g.fillRect(0, 0, this.w, this.h);
+    this.drawDarkness();
+    this.drawTags();
     const t = this.host.t;
     const me = this.me;
     const now = this.world.time;
@@ -354,8 +307,8 @@ export class WarfareGame {
     // Top-left: health and where you are.
     const pw = small ? 150 : 190;
     panel(g, left, 8, pw, 40);
-    this.hudBar(left + 8, 14, pw - 16, 10, me.hp / SOLDIER_HP, me.hp > 35 ? '#4caf50' : '#e0473f');
-    text(g, this.zoneLabel(), left + 8, 40, small ? 11 : 12, me.inSafe ? '#7fe0d6' : '#f0c27a', 'left', pw - 16);
+    this.hudBar(left + 8, 14, pw - 16, 10, me.hp / SOLDIER_HP, me.hp > 35 ? '#a8231c' : '#e0473f');
+    text(g, this.zoneLabel(), left + 8, 40, small ? 11 : 12, me.inSafe ? '#e0c38a' : '#f0c27a', 'left', pw - 16);
 
     // Under it: the gun.
     const gun = me.guns[me.active];
@@ -379,7 +332,7 @@ export class WarfareGame {
     const noticeY = small ? mm + 66 : 10;
     if (notice && me.alive) {
       const wdt = this.w - 16;
-      g.font = 'bold 13px system-ui, sans-serif';
+      g.font = '600 13px Georgia, "Times New Roman", serif';
       const need = Math.min(wdt, g.measureText(notice.text).width + 24);
       panel(g, (this.w - need) / 2, noticeY, need, 28, notice.color);
       text(g, notice.text, this.w / 2, noticeY + 19, 13, '#ffffff', 'center', need - 16);
@@ -427,9 +380,9 @@ export class WarfareGame {
       const next = OUTPOSTS[(index + 1) % OUTPOSTS.length];
       return { text: t('warfare.outpost.closing', { name: t(`warfare.outpost.${o.id}`), time: clock(closesIn), next: t(`warfare.outpost.${next.id}`) }), color: 'rgba(150,95,20,0.92)' };
     }
-    if (me.inSafe && me.input.fire) return { text: t('warfare.noFire'), color: 'rgba(29,92,89,0.92)' };
-    if (now < me.shieldUntil) return { text: t('warfare.shield'), color: 'rgba(29,92,89,0.92)' };
-    if (me.inSafe) return { text: t('warfare.outpost.safeNow', { name: t(`warfare.outpost.${o.id}`), time: clock(closesIn) }), color: 'rgba(29,92,89,0.85)' };
+    if (me.inSafe && me.input.fire) return { text: t('warfare.noFire'), color: 'rgba(74,52,18,0.92)' };
+    if (now < me.shieldUntil) return { text: t('warfare.shield'), color: 'rgba(74,52,18,0.92)' };
+    if (me.inSafe) return { text: t('warfare.outpost.safeNow', { name: t(`warfare.outpost.${o.id}`), time: clock(closesIn) }), color: 'rgba(60,42,16,0.88)' };
     return null;
   }
 
@@ -456,9 +409,9 @@ export class WarfareGame {
     }
     g.restore();
     const dot = (px: number, py: number, r: number, color: string) => { g.fillStyle = color; g.beginPath(); g.arc(x + px * k, y + py * k, r, 0, Math.PI * 2); g.fill(); };
-    dot(c, c, HAVEN_RADIUS * k, '#3fb5ad');
+    dot(c, c, HAVEN_RADIUS * k, '#d9a441');
     const { index } = activeOutpost(this.world.time);
-    OUTPOSTS.forEach((o, i) => dot(o.x, o.y, Math.max(3, OUTPOST_RADIUS * k), i === index ? '#3fb5ad' : '#7a746a'));
+    OUTPOSTS.forEach((o, i) => dot(o.x, o.y, Math.max(3, OUTPOST_RADIUS * k), i === index ? '#d9a441' : '#7a746a'));
     for (const s of this.world.soldiers.values()) if (s.alive && s.id !== ME) dot(s.x, s.y, 2, '#ff9a5c');
     if (this.me.alive) dot(this.me.x, this.me.y, 3, '#ffffff');
   }
@@ -542,7 +495,13 @@ export class WarfareGame {
         this.world.zombies.push({ id: 999999, x: x + 90, y, hp: 40, maxHp: 40, heat: 2, targetId: null, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0 });
         this.camX = x; this.camY = y;
       },
-      screenOf: (x: number, y: number) => this.toScreen(x, y),
+      screenOf: (x: number, y: number) => this.view.toScreen(x, y),
+      /** Move you (screenshots and playtests). */
+      teleport: (x: number, y: number) => { this.me.x = x; this.me.y = y; this.camX = x; this.camY = y; },
+      /** Raise a Walker at a point (screenshots and playtests). */
+      addWalker: (x: number, y: number) => {
+        this.world.zombies.push({ id: 900000 + this.world.zombies.length, x, y, hp: 60, maxHp: 60, heat: 2, targetId: null, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0 });
+      },
       zombie: () => { const z = this.world.zombies[0]; return z ? { x: z.x, y: z.y } : null; },
     };
   }
@@ -557,18 +516,21 @@ function stickVector(s: Stick): { x: number; y: number; len: number } {
   return d < 1 ? { x: 0, y: 0, len: 0 } : { x: (dx / d) * len, y: (dy / d) * len, len };
 }
 
-function panel(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill = 'rgba(27,26,24,0.82)'): void {
-  g.fillStyle = '#0d0d0c'; g.fillRect(Math.round(x) - 2, Math.round(y) - 2, Math.round(w) + 4, h + 4);
-  g.fillStyle = fill; g.fillRect(Math.round(x), Math.round(y), Math.round(w), h);
-  g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(Math.round(x), Math.round(y), Math.round(w), 2);
+/** A HUD plate: black iron edge, a thin tarnished-gold line, dark fill. */
+function panel(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill = 'rgba(14,11,10,0.86)'): void {
+  const X = Math.round(x), Y = Math.round(y), W = Math.round(w);
+  g.fillStyle = '#050404'; g.fillRect(X - 3, Y - 3, W + 6, h + 6);
+  g.fillStyle = '#6e5424'; g.fillRect(X - 1, Y - 1, W + 2, h + 2);
+  g.fillStyle = fill; g.fillRect(X, Y, W, h);
+  g.fillStyle = 'rgba(217,164,65,0.12)'; g.fillRect(X, Y, W, 1);
 }
 
 /** Outlined HUD text. With maxWidth, the font shrinks (down to 8 px) until the line fits. */
 function text(g: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left', maxWidth = 0): void {
-  g.font = `bold ${size}px system-ui, sans-serif`;
+  g.font = `600 ${size}px Georgia, "Times New Roman", serif`;
   while (maxWidth && size > 8 && g.measureText(s).width > maxWidth) {
     size--;
-    g.font = `bold ${size}px system-ui, sans-serif`;
+    g.font = `600 ${size}px Georgia, "Times New Roman", serif`;
   }
   g.textAlign = align;
   g.fillStyle = '#000';

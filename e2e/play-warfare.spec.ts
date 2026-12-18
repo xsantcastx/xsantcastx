@@ -28,7 +28,7 @@ test('the library drops you into Warfare, and a Walker kill counts', async ({ pa
   let s = await state(page);
   expect(s.inSafe).toBe(true);
   expect(s.alive).toBe(true);
-  const box = (await page.locator('canvas').boundingBox())!;
+  const box = (await page.locator('canvas.wf-hud').boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(400);
