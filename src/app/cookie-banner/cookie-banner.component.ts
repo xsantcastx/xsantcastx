@@ -94,6 +94,8 @@ export class CookieBannerComponent implements OnDestroy {
   }
 
   private syncDock(): void {
+    // Server render: there is no layout to measure (the DOM shim has no getBoundingClientRect).
+    if (!this.browser) return;
     const docked = this.isWorld && this.showBanner && !!this.bar?.isConnected;
     this.setDock(docked ? Math.ceil(this.bar!.getBoundingClientRect().height) : 0);
   }

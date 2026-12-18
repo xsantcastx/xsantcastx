@@ -54,7 +54,35 @@
 }
 .gl-art svg { width: 100%; height: 100%; image-rendering: pixelated; }
 .gl-art img { image-rendering: pixelated; }
-.gl-warfare .gl-art { background: #2b2925; }
+.gl-warfare .gl-art { background: #050506; overflow: hidden; }
+.gl-warfare .gl-art img { width: 100%; height: 100%; object-fit: cover; image-rendering: auto; }
+
+/* Warfare's card in its own look (the D2R-style iron of the game's UI): a dark stone face in a bevelled
+   bronze rim, carved-caps title, an ember-lit iron button. Eclipse Realms keeps its card. */
+.gl-card.gl-warfare {
+  background: linear-gradient(180deg, #221c17, #110e0c 70%);
+  border: 1px solid #000;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgb(128 104 72 / 0.8), inset 0 0 0 3px #0e0b09, inset 0 0 0 4px rgb(74 60 44 / 0.85), 0 10px 30px rgb(0 0 0 / 0.6);
+  padding: 4px;
+}
+.gl-warfare .gl-art { border-bottom: 1px solid rgb(74 60 44 / 0.85); }
+.gl-warfare .gl-body h2 { font-family: 'Cinzel', Georgia, serif; font-weight: 700; letter-spacing: 0.04em; color: #e8dcc4; }
+.gl-warfare .gl-body p { color: #c9bca4; }
+.gl-warfare .gl-badge { color: #ff9a52 !important; font-family: 'Cinzel', Georgia, serif; letter-spacing: 0.1em; }
+.gl-warfare .gl-play {
+  border-radius: 1px;
+  border: 1px solid #000;
+  background: linear-gradient(180deg, #3a2e24, #17120e 70%);
+  box-shadow: inset 0 0 0 1px rgb(176 138 74 / 0.85), inset 0 0 0 3px #0e0b09, inset 0 0 0 4px rgb(74 60 44 / 0.85), 0 0 18px rgb(255 122 42 / 0.18);
+  color: #f0d6a0;
+  text-shadow: 0 1px 0 #000;
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.gl-warfare .gl-play:hover { color: #fff3d6; box-shadow: inset 0 0 0 1px rgb(255 160 80 / 0.9), inset 0 0 0 3px #0e0b09, inset 0 0 0 4px rgb(74 60 44 / 0.85), 0 0 24px rgb(255 122 42 / 0.35); }
 
 .gl-body { padding: 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
 .gl-body h2 { margin: 0; font-size: 1.35rem; }
