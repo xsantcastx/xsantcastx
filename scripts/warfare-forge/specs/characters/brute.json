@@ -64,6 +64,13 @@
       "kind": "eyes_glow",
       "color": "#ff6a1e",
       "emit": 9.0
+    },
+    "teeth": {
+      "kind": "bone",
+      "color": "#8a7a58",
+      "wear": 0.2,
+      "dirt": 0.8,
+      "blood": 0.8
     }
   },
   "outfit": {
@@ -84,6 +91,13 @@
   "gear": [
     {
       "type": "eyes"
+    },
+    {
+      "type": "teeth",
+      "count": 8,
+      "seed": 5,
+      "size": 1.6,
+      "open": 1.0
     },
     {
       "type": "spikes",

@@ -1,0 +1,4 @@
+{"id": "gloves_tactical", "kind": "item", "slot": "hands", "texture": 256,
+ "materials": {"gloves": {"kind": "leather", "color": "#1e1d1c", "wear": 0.4, "dirt": 0.5}},
+ "garment": [{"regions": ["hand"], "mat": "gloves", "thickness": 0.004}],
+ "variants": {"tan": {"materials": {"gloves": {"color": "fde"}}}}}

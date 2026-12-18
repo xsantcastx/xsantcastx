@@ -71,7 +71,37 @@ def skin(body, rig):
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.parent_set(type='ARMATURE_AUTO')
     bad = [v.index for v in body.data.vertices if not v.groups]
+    if bad:
+        # Heat weighting fails on very thin or split bodies (ghouls): fall back to distance weights
+        # for every vertex it missed, so nothing is ever left behind when the skeleton moves.
+        envelope(body, rig, bad if len(bad) < len(body.data.vertices) * 0.5 else None)
     return len(bad)
+
+
+def envelope(body, rig, only=None):
+    """Distance-to-bone weights: the nearest bone segments share each vertex (falloff 1/d^4)."""
+    segs = []
+    for b in rig.data.bones:
+        if b.use_deform:
+            segs.append((b.name, b.head_local.copy(), b.tail_local.copy()))
+    groups = {n: (body.vertex_groups.get(n) or body.vertex_groups.new(name=n)) for n, _, _ in segs}
+    idx = only if only is not None else range(len(body.data.vertices))
+    if only is None:
+        for g in groups.values():
+            g.remove(list(range(len(body.data.vertices))))
+    for i in idx:
+        co = body.data.vertices[i].co
+        ds = []
+        for n, a, b in segs:
+            ab = b - a
+            t = max(0.0, min(1.0, (co - a).dot(ab) / max(ab.length_squared, 1e-9)))
+            ds.append(((co - (a + ab * t)).length, n))
+        ds.sort()
+        near = [d for d in ds[:3] if d[0] < ds[0][0] + 0.03]
+        ws = [(1.0 / max(d, 1e-3) ** 4, n) for d, n in near]
+        tot = sum(w for w, _ in ws)
+        for w, n in ws:
+            groups[n].add([i], w / tot, 'REPLACE')
 
 
 def attach(obj, rig, bone):

@@ -97,6 +97,20 @@ def g_helmet(ctx, p):
     return out
 
 
+def g_hair(ctx, p):
+    """Short cropped hair: a thin cap over the skull (style: crop | buzz | none)."""
+    hc, hs = ctx.head_c, ctx.hs
+    m = ctx.mat(p.get('mat', 'hair'))
+    style = p.get('style', 'crop')
+    lift = 0.006 if style == 'buzz' else 0.012
+    cap = sphere(hc + Vector((0, 0.012 * hs, 0.012 * hs)), 0.098 * hs + lift, m, scale=(0.9, 1.06, 1.06), cut=-0.05, segs=18, rings=10, name='hair')
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(cap.data)        # clear the forehead
+    cut = [v for v in bm.verts if v.co.y < hc.y - 0.06 * hs and v.co.z < hc.z + 0.075 * hs]
+    bmesh.ops.delete(bm, geom=cut, context='VERTS'); bm.to_mesh(cap.data); bm.free()
+    return [(cap, 'head')]
+
+
 def g_goggles(ctx, p):
     hc, hs = ctx.head_c, ctx.hs
     up = p.get('up', True)
@@ -213,13 +227,34 @@ def g_elbow_pads(ctx, p):
 
 
 def g_cuffs(ctx, p):
-    """Bloused trousers into boots, rolled sleeves, boot tops: rings on limbs."""
+    """Rings on limbs: bloused trousers ("trouser"), boot tops ("boot"), sleeve cuffs ("sleeve").
+    Give a material key to draw that ring, null/absent to skip it."""
     out = []
     for s in 'LR':
-        out.append((_ring_on(ctx, 'shin.' + s, 'foot.' + s, 0.78, ctx.mat(p.get('trouser', 'trousers')), pad=0.008, thick=0.016), 'shin.' + s))
-        out.append((_ring_on(ctx, 'shin.' + s, 'foot.' + s, 0.88, ctx.mat(p.get('boot', 'boots')), pad=0.006, thick=0.012), 'shin.' + s))
-        if p.get('sleeves', True):
-            out.append((_ring_on(ctx, 'forearm.' + s, 'hand.' + s, 0.82, ctx.mat(p.get('sleeve', 'jacket')), pad=0.006, thick=0.012), 'forearm.' + s))
+        if p.get('trouser', 'trousers'):
+            out.append((_ring_on(ctx, 'shin.' + s, 'foot.' + s, 0.78, ctx.mat(p.get('trouser', 'trousers')), pad=0.02, thick=0.016), 'shin.' + s))
+        if p.get('boot', 'boots'):
+            out.append((_ring_on(ctx, 'shin.' + s, 'foot.' + s, 0.88, ctx.mat(p.get('boot', 'boots')), pad=0.016, thick=0.012), 'shin.' + s))
+        if p.get('sleeve', 'jacket'):
+            out.append((_ring_on(ctx, 'forearm.' + s, 'hand.' + s, 0.9, ctx.mat(p.get('sleeve', 'jacket')), pad=0.016, thick=0.011), 'forearm.' + s))
+    return out
+
+
+def g_collar(ctx, p):
+    """Stand-up jacket collar around the neck base."""
+    J = ctx.J
+    c = J['neck'] + Vector((0, 0.005, -0.015))
+    r, _, _ = ctx.limb('neck', 'head', 0.15)
+    return [(torus(c, r + 0.018, 0.016, ctx.mat(p.get('mat', 'jacket')), scale=(1.1, 1.05, 1.6), rot=(-10, 0, 0), name='collar'), 'neck')]
+
+
+def g_thigh_pockets(ctx, p):
+    """Cargo pockets on the outside of both thighs."""
+    out = []
+    for s, sg in (('L', 1), ('R', -1)):
+        r, c, d = ctx.limb('thigh.' + s, 'shin.' + s, 0.5)
+        out.append((box(c + Vector((sg * (r + 0.018), -0.005, 0)), (0.025, 0.1, 0.13), ctx.mat(p.get('mat', 'trousers')), bevel=0.008, name='cargo'), 'thigh.' + s))
+        out.append((box(c + Vector((sg * (r + 0.022), -0.005, 0.07)), (0.028, 0.104, 0.02), ctx.mat(p.get('mat', 'trousers')), bevel=0.005, name='flap'), 'thigh.' + s))
     return out
 
 
@@ -244,6 +279,23 @@ def g_eyes(ctx, p):
     hc, hs = ctx.head_c, ctx.hs
     m = ctx.mat(p.get('mat', 'eyes'))
     return [(sphere(hc + Vector((s * 0.035 * hs, -0.083 * hs, 0.012 * hs)), 0.014 * hs, m, segs=8, rings=6, name='eye'), 'head') for s in (1, -1)]
+
+
+def g_teeth(ctx, p):
+    """A grin of broken teeth (the dead): small uneven blocks along the mouth line."""
+    import random
+    r = random.Random(p.get('seed', 2))
+    hc, hs = ctx.head_c, ctx.hs
+    m = ctx.mat(p.get('mat', 'teeth'))
+    out = []
+    n = p.get('count', 8)
+    for row, dz in (('up', -0.048), ('down', -0.066 - 0.01 * p.get('open', 0.5))):
+        for i in range(n):
+            a = (i / (n - 1) - 0.5) * 1.6
+            pos = hc + Vector((math.sin(a) * 0.033 * hs, -0.088 * hs + (1 - math.cos(a)) * 0.03 * hs, dz * hs))
+            h = r.uniform(0.008, 0.016) * hs * p.get('size', 1.0)
+            out.append((box(pos, (0.007 * hs, 0.006 * hs, h), m, bevel=0.0015, segs=1, rot=(r.uniform(-15, 15), 0, math.degrees(-a)), name='tooth'), 'head'))
+    return out
 
 
 def g_ribs(ctx, p):

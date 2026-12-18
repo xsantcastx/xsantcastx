@@ -37,7 +37,7 @@ DEFAULT_MATS = {
 }
 
 CLIPS = {'soldier': (anim.soldier_clips, True), 'zombie': (lambda: anim.zombie_clips(1.0), False),
-         'brute': (lambda: anim.zombie_clips(1.35), False)}
+         'brute': (lambda: anim.zombie_clips(1.35), False), 'ghoul': (anim.ghoul_clips, False)}
 
 
 def region_materials(obj, outfit, M):

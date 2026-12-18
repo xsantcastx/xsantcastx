@@ -3,6 +3,9 @@
     python scripts/warfare-forge/forge.py specs/characters/soldier.json specs/guns/*.json [--attachments]
         [--preview out.png] [--no-compress]
 
+Spec kinds: base (players/), item (items/: one equippable piece + its skins), loadout (presets),
+character (all-in-one NPCs and the undead), gun (guns/).
+
 Runs on Blender-as-a-module (`pip install bpy`, Python 3.13). Writes to src/assets/warfare/models/
 (characters/, guns/, guns/attachments/), then compresses each GLB with meshopt via
 `npx @gltf-transform/cli` (the game loads them with MeshoptDecoder)."""
@@ -31,11 +34,22 @@ def main(argv):
     do_compress = '--no-compress' not in argv
     attachments = '--attachments' in argv
     specs = [a for a in argv if a.endswith('.json')]
-    from forge import character, guns, util
+    from forge import character, guns, util, modular
     built = []
+    base_spec = modular.load('base', 'players')
     for p in specs:
         spec = json.load(open(p))
         kind = spec.get('kind') or ('gun' if 'receiver' in spec else 'character')
+        if kind == 'base':
+            built.append(modular.build_base(spec, OUT)); print(f'{spec["id"]}: base body')
+            continue
+        if kind == 'item':
+            paths = modular.build_item(spec, base_spec, OUT)
+            built += paths; print(f'{spec["id"]}: {len(paths)} GLB (with skins)')
+            continue
+        if kind == 'loadout':
+            print(f'{spec["id"]}: loadout (preset, nothing to export; render it with preview.py)')
+            continue
         if kind == 'character':
             mesh, rig, path = character.build(spec, os.path.join(OUT, 'characters'))
             print(f'{spec["id"]}: {util.tri_count(mesh)} tris')

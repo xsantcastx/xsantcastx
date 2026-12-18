@@ -1,0 +1,3 @@
+{"id": "soldier", "kind": "loadout", "base": "base",
+ "items": ["jacket_field", "trousers_cargo", "boots_combat", "gloves_tactical", "helmet_combat", "goggles",
+           "mask_shemagh", "plate_carrier", "belt_rig", "backpack_assault", "knee_pads", "armband_team"]}

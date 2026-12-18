@@ -1,0 +1,6 @@
+{"id": "plate_carrier", "kind": "item", "slot": "vest", "texture": 1024,
+ "materials": {"vest": {"kind": "fabric", "color": "#4e4434", "wear": 0.5, "dirt": 0.6}, "pouch": {"kind": "fabric", "color": "#5a4d38", "wear": 0.5, "dirt": 0.6},
+               "metal": {"kind": "gunmetal", "color": "gunmetal"}, "team": {"kind": "fabric", "color": "teal"}},
+ "gear": [{"type": "plate_carrier", "pouches": 3, "patch": "team"}],
+ "variants": {"ranger": {"materials": {"vest": {"color": "ranger_green"}, "pouch": {"color": "olive"}}},
+              "black":  {"materials": {"vest": {"color": "#1c1c1e"}, "pouch": {"color": "#262628"}}}}}

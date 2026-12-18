@@ -1,0 +1,4 @@
+{"id": "mask_shemagh", "kind": "item", "slot": "face", "texture": 256,
+ "materials": {"scarf": {"kind": "fabric", "color": "khaki", "wear": 0.2, "dirt": 0.6}},
+ "gear": [{"type": "mask"}, {"type": "scarf"}],
+ "variants": {"black": {"materials": {"scarf": {"color": "#202022"}}}}}

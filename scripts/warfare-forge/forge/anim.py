@@ -73,6 +73,12 @@ def breathe(t, amt=1.0):
     return {'chest': {'rot': (-1.5 * amt * S(a), 0, 0)}, 'neck': {'rot': (1.0 * amt * S(a), 0, 0)}}
 
 
+# Unarmed, arms down: previews of the bare base and of single items.
+RELAXED = {'upper_arm.L': {'rot': (6, 42, 0)}, 'upper_arm.R': {'rot': (4, -42, 0)},
+           'forearm.L': {'rot': (-14, 0, 0)}, 'forearm.R': {'rot': (-18, 0, 0)},
+           'head': {'rot': (-4, 0, 8)}, 'hips': {'rot': (0, 2, -6)}, 'thigh.L': {'rot': (-4, 0, 0)}, 'shin.L': {'rot': (8, 0, 0)}}
+
+
 # ── armed soldier ──────────────────────────────────────────────────────────────
 
 AIM = {'gun': {'rot': (0, 0, 0)}, 'chest': {'rot': (4, 0, 0)}, 'head': {'rot': (4, 0, 0)}}
@@ -172,6 +178,56 @@ def zombie_clips(heavy=1.0):
     sl = lambda n: int(n * heavy)
     return [('idle', sl(80), True, idle), ('walk', sl(48), True, walk), ('run', sl(22), True, run),
             ('attack', sl(28), False, attack), ('hit', 12, False, hit), ('die', sl(40), False, die)]
+
+
+def ghoul_clips():
+    """Ghouls: low crouch, twitchy, sprint bent double, leaping claw attack. Same clip names as Walkers."""
+    crouch = {'hips': {'loc': (0, 0.05, -0.22)}, 'spine': {'rot': (28, 0, 0)}, 'chest': {'rot': (14, 0, 0)},
+              'neck': {'rot': (-28, 0, 0)}, 'head': {'rot': (-22, 0, 0)},
+              'thigh.L': {'rot': (-48, 0, 6)}, 'thigh.R': {'rot': (-44, 0, -6)},
+              'shin.L': {'rot': (78, 0, 0)}, 'shin.R': {'rot': (74, 0, 0)},
+              'foot.L': {'rot': (-28, 0, 0)}, 'foot.R': {'rot': (-28, 0, 0)}}
+
+    def arms(t, fwd=1.0, spread=1.0):
+        a = TAU * t
+        return {'upper_arm.L': {'rot': (-70 * fwd + 5 * S(a), 34 * spread, -10)}, 'upper_arm.R': {'rot': (-70 * fwd + 5 * S(a + 1), -34 * spread, 10)},
+                'forearm.L': {'rot': (-35, 0, 0)}, 'forearm.R': {'rot': (-40, 0, 0)},
+                'hand.L': {'rot': (35, 0, 0)}, 'hand.R': {'rot': (35, 0, 0)}}
+
+    def idle(t):
+        a = TAU * t
+        tw = max(0.0, S(a * 3)) ** 12        # sudden head twitches
+        return mix(crouch, arms(t, 0.8), {'head': {'rot': (6 * tw, 0, 25 * tw * S(a * 7))}, 'chest': {'rot': (2 * S(a), 0, 0)}})
+
+    def walk(t):
+        a = TAU * t
+        return mix(crouch, arms(t, 0.9), legs_cycle(t, 22, 30, 0.03, 0.6), {'chest': {'rot': (0, 0, 8 * S(a))}, 'head': {'rot': (0, 0, -6 * S(a))}})
+
+    def run(t):
+        a = TAU * t
+        sw = S(a)
+        return mix(crouch, legs_cycle(t, 46, 70, 0.07, 1.0), {'spine': {'rot': (16, 0, 0)},
+                    'upper_arm.L': {'rot': (40 * sw, 40, 0)}, 'upper_arm.R': {'rot': (-40 * sw, -40, 0)},
+                    'forearm.L': {'rot': (-50, 0, 0)}, 'forearm.R': {'rot': (-50, 0, 0)}})
+
+    def attack(t):
+        k = S(math.pi * min(1, t * 1.25))
+        return mix(crouch, arms(0, 1.0 + 0.5 * k, 1.0 - 0.4 * k), {'hips': {'loc': (0, -0.35 * k, 0.18 * k)},
+                    'thigh.L': {'rot': (35 * k, 0, 0)}, 'thigh.R': {'rot': (40 * k, 0, 0)},
+                    'shin.L': {'rot': (-50 * k, 0, 0)}, 'shin.R': {'rot': (-45 * k, 0, 0)},
+                    'spine': {'rot': (-10 * k, 0, 0)}, 'head': {'rot': (-15 * k, 0, 0)}})
+
+    def hit(t):
+        k = S(math.pi * t)
+        return mix(crouch, arms(0, 0.6), {'chest': {'rot': (-20 * k, 0, 10 * k)}, 'head': {'rot': (-25 * k, 0, 0)}})
+
+    def die(t):
+        f = min(1, t * 1.5) ** 2
+        return mix(crouch, arms(0, 0.4), {'hips': {'rot': (60 * f, 0, 20 * f), 'loc': (0, -0.3 * f, -0.55 * f)},
+                                          'head': {'rot': (30 * f, 0, 30 * f)}})
+
+    return [('idle', 70, True, idle), ('walk', 36, True, walk), ('run', 16, True, run),
+            ('attack', 22, False, attack), ('hit', 10, False, hit), ('die', 30, False, die)]
 
 
 def bake_clips(rig, clips, armed):

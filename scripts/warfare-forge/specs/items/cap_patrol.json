@@ -1,0 +1,4 @@
+{"id": "cap_patrol", "kind": "item", "slot": "head", "texture": 256,
+ "materials": {"cap": {"kind": "fabric", "color": "olive_dark", "wear": 0.3, "dirt": 0.6}},
+ "gear": [{"type": "helmet", "style": "cap", "mat": "cap"}],
+ "variants": {"black": {"materials": {"cap": {"color": "black"}}}}}

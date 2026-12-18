@@ -96,6 +96,7 @@ class Meta:
         self.mb.render_resolution = resolution
         self.mb.threshold = 0.6
         self.obj = link(bpy.data.objects.new(name, self.mb))
+        self.solids = []
 
     def ball(self, at, r, stiff=2.0, neg=False):
         e = self.mb.elements.new(type='BALL')
@@ -121,6 +122,23 @@ class Meta:
         e.rotation = look_quat(b - a)
         e.stiffness = stiff
         return e
+
+    def solid_capsule(self, a, b, r):
+        """A hard capsule (mesh, not metaball): unioned by the voxel remesh without blobbing into
+        its neighbours. Used for fingers, claws, teeth."""
+        import bmesh
+        a, b = Vector(a), Vector(b)
+        bm = bmesh.new()
+        L = (b - a).length
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=r, radius2=r, depth=L)
+        for c in (Vector((0, 0, -L / 2)), Vector((0, 0, L / 2))):
+            res = bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=r)
+            bmesh.ops.translate(bm, vec=c, verts=res['verts'])
+        q = Vector((0, 0, 1)).rotation_difference(b - a)
+        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=q.to_matrix(), verts=bm.verts)
+        bmesh.ops.translate(bm, vec=(a + b) / 2, verts=bm.verts)
+        me = bpy.data.meshes.new('solid'); bm.to_mesh(me); bm.free()
+        self.solids.append(link(bpy.data.objects.new('solid', me)))
 
     def limb(self, a, b, r0, r1, steps=3, stiff=2.0):
         """Tapered limb: a chain of short capsules from radius r0 at a to r1 at b."""
@@ -173,16 +191,37 @@ def sculpt_human(b, J, meta):
         m.ellipsoid(sp.lerp(el, 0.5) + Vector((0, -0.015, 0)), 0.042 * ab, 0.045 * ab, 0.07 * ab, rot=look_quat(el - sp) @ _xz())  # biceps
         m.limb(el, wr, 0.045 * ab, 0.03 * ab, 4)
         m.ellipsoid(el.lerp(wr, 0.3), 0.048 * ab, 0.045 * ab, 0.06 * ab, rot=look_quat(wr - el) @ _xz())  # forearm meat
-        hs2 = b['hand'] * k
-        m.ellipsoid(wr.lerp(he, 0.45), 0.032 * hs2, 0.05 * hs2, 0.072 * hs2, rot=look_quat(he - wr) @ _xz())   # palm+fingers mitten
-        m.ellipsoid(wr.lerp(he, 0.3) + Vector((0, -0.035, 0)), 0.015 * hs2, 0.025 * hs2, 0.04 * hs2)      # thumb
+        hand(m, wr, he, s, b['hand'] * k, b.get('claws', 0.0), b.get('finger_len', 1.0))
         hp, kn, an, to, te = J['thigh.' + side], J['shin.' + side], J['foot.' + side], J['toe.' + side], J['toe_end.' + side]
         m.limb(hp, kn, 0.085 * lb, 0.055 * lb, 5)
         m.ellipsoid(hp.lerp(kn, 0.4) + Vector((0, -0.02, 0)), 0.075 * lb, 0.07 * lb, 0.14 * lb, rot=look_quat(kn - hp) @ _xz())  # quads
         m.ball(kn, 0.052 * lb)
         m.limb(kn, an, 0.05 * lb, 0.036 * lb, 5)
         m.ellipsoid(kn.lerp(an, 0.3) + Vector((0, 0.03, 0)), 0.05 * lb, 0.05 * lb, 0.1 * lb, rot=look_quat(an - kn) @ _xz())  # calf
+        m.ball(an, 0.034 * k)                                                                    # ankle (never starves away)
         m.ellipsoid(an.lerp(te, 0.45) + Vector((0, 0, -0.02)), 0.045 * k, 0.12 * k, 0.04 * k)   # foot
+
+
+def hand(m, wr, he, s, hs, claws=0.0, flen=1.0):
+    """Palm, four fingers (slightly curled, spread front to back) and a thumb pointing forward.
+    claws > 0 lengthens and sharpens the fingers (ghouls)."""
+    d = (he - wr).normalized()
+    fwd = Vector((0, -1, 0))
+    side = d.cross(fwd).normalized()               # palm normal-ish (points away from / into the body)
+    palm_c = wr + d * 0.045 * hs
+    m.ellipsoid(palm_c, 0.017 * hs, 0.04 * hs, 0.05 * hs, rot=look_quat(d) @ _xz())
+    curl = side * (0.012 * hs)
+    for i, off in enumerate((-0.025, -0.0085, 0.0085, 0.024)):
+        base = wr + d * 0.075 * hs + fwd * off * hs
+        L = (0.062 if i in (1, 2) else 0.052) * hs * flen * (1 + 0.6 * claws)
+        fan = fwd * off * 0.35 * hs                     # fingers spread a little toward the tips
+        mid = base + d * L * 0.5 + curl * 0.3 + fan * 0.5
+        tip = base + d * L + curl * (0.9 + claws) + fan
+        r = 0.0085 * hs * (1 - 0.2 * claws)
+        m.solid_capsule(base, mid, r)
+        m.solid_capsule(mid, tip, r * (0.88 - 0.4 * claws))
+    tb = wr + d * 0.035 * hs + fwd * 0.03 * hs
+    m.solid_capsule(tb, tb + d * 0.04 * hs + fwd * 0.025 * hs - curl * 0.4, 0.0105 * hs)
 
 
 def _xz():
@@ -206,7 +245,7 @@ def sculpt_brute(b, J, meta):
         m.ellipsoid(wr.lerp(he, 0.5), 0.05 * k, 0.06 * k, 0.065 * k)                          # fists
 
 
-def build_body(b, tris=6000, resolution=0.011, name='body'):
+def build_body(b, tris=6000, resolution=0.008, name='body'):
     b = {**DEFAULT_BODY, **b}
     J = joints(b)
     meta = Meta(name, resolution)
@@ -221,8 +260,11 @@ def build_body(b, tris=6000, resolution=0.011, name='body'):
             e.co = Vector(e.co) + Vector((r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(-1, 1))) * 0.012 * b['asym']
             e.radius *= 1 + r.uniform(-0.12, 0.12) * b['asym']
     obj = bake_mesh(meta.obj, name)
-    obj = apply_mod(obj, 'REMESH', mode='VOXEL', voxel_size=0.01)
-    obj = apply_mod(obj, 'SMOOTH', factor=0.5, iterations=4)
+    if meta.solids:
+        from .util import join
+        obj = join([obj] + meta.solids, name)
+    obj = apply_mod(obj, 'REMESH', mode='VOXEL', voxel_size=0.0055)
+    obj = apply_mod(obj, 'SMOOTH', factor=0.5, iterations=3)
     obj = decimate_to(obj, tris)
     shade_smooth(obj)
     return obj, J, b

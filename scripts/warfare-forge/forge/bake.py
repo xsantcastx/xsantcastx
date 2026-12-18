@@ -85,17 +85,22 @@ def bake(obj, size=1024, out_dir=None, name=None, samples=4):
     nm = nt.nodes.new('ShaderNodeNormalMap')
     nt.links.new(tn.outputs['Color'], nm.inputs['Color'])
     nt.links.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
+    # glTF metallicRoughness: G = roughness, B = metal. The roughness bake is grey in all channels,
+    # so rewrite it: R = 1, G = roughness, B = metal mask (guns: the smooth parts are bare metal).
+    import numpy as np
+    px = np.empty(rgh.size[0] * rgh.size[1] * 4, dtype=np.float32)
+    rgh.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    r = px[:, 1].copy()
+    px[:, 0] = 1.0
+    px[:, 2] = (r < 0.5).astype(np.float32) if metal_any else 0.0
+    rgh.pixels.foreach_set(px.ravel())
+    rgh.update()
     tr = nt.nodes.new('ShaderNodeTexImage'); tr.image = rgh
-    # glTF reads roughness from G and metal from B of one image: route through Separate/Combine
     sep = nt.nodes.new('ShaderNodeSeparateColor')
     nt.links.new(tr.outputs['Color'], sep.inputs['Color'])
     nt.links.new(sep.outputs['Green'], bsdf.inputs['Roughness'])
-    bsdf.inputs['Metallic'].default_value = 0.0
-    if metal_any:
-        # metal comes from a baked mask: approximate with roughness < 0.5 being metal (guns)
-        mt = nt.nodes.new('ShaderNodeMath'); mt.operation = 'LESS_THAN'; mt.inputs[1].default_value = 0.5
-        nt.links.new(sep.outputs['Green'], mt.inputs[0])
-        nt.links.new(mt.outputs[0], bsdf.inputs['Metallic'])
+    nt.links.new(sep.outputs['Blue'], bsdf.inputs['Metallic'])
     if em is not None:
         te = nt.nodes.new('ShaderNodeTexImage'); te.image = em
         nt.links.new(te.outputs['Color'], bsdf.inputs['Emission Color'])

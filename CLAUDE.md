@@ -97,6 +97,7 @@ src/app/play/                 the world: side-scroller host, HUD, engine/ (terra
 src/app/shared/               game systems: rpg/ (inventory, layout, item groups), vault/, skills/,
                               crafting/, economy/, rune-forge/, minigames/, npc/, save/, pwa/, games/
 scripts/                      gates, importer, economy sim, meaning check
+scripts/warfare-forge/        Warfare's own 3D model maker (headless Blender): specs -> GLBs; read its README
 docs/roadmap/world-plan.md    the tracker — start here
 docs/handoff/*.md             one handoff per shipped feature
 docs/world/                   meaning audit, lore addendum (new lore pending owner review)
