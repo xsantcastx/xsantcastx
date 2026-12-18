@@ -8,8 +8,14 @@ Everything here is built from a few primitives that read well at any size:
                     carved-out eye sockets and nose; any size, facing -Y
     vertebra(...)   one vertebra (body, two wings, a spine); chain them along any curve
 
+    band(...)       a ring lame round any axis (limb, ankle): flared hem, rolled rim, ridge, dags
+    limb_lames(...) n overlapping ring lames down a limb segment (rerebrace, vambrace, ridged greave)
+    cop(...)        an articulation cop (knee, elbow): stepped dome, rim, rivet and a fluted fan plate
+    laminar(...)    a torso of narrow stacked bands that hug the body (laminar cuirass)
+
 Gear pieces built from them (registered into gear.GEAR as usual, so any item spec can use them):
-pauldron, cuirass, fauld, bracer, greave, tasset, hood, skull_boss, spine_ridge, tabard, staff.
+pauldron, cuirass ("style": "laminar"), arm_lames, fauld, bracer, greave ("bands", "knee": "cop"),
+sabaton ("lames", "rims"), tasset, skull_boss, spine_ridge, staff; hood/robe/tabard live in cloth.py.
 Use them for the bone-and-iron sets (Gravewarden necro armour) and any other plate armour.
 """
 import math
@@ -373,6 +379,152 @@ def shell_rim(at, R, th, ph, mat, rot=(0, 0, 0), r=0.004, flare=0.0, t=0.0, step
     return tube(pts, r, mat, closed=abs(th[1] - th[0]) >= 359, name='rim')
 
 
+# ── segmented kit: ring lames, cops and fans (any limb, any set) ─────────────
+
+
+def _axis_frame(d, front=(0, -1, 0)):
+    """(d, f, s): the axis d, the 'front' direction made square to it, and the side s = d x f."""
+    d = Vector(d).normalized()
+    f = Vector(front)
+    f = f - d * f.dot(d)
+    if f.length < 1e-4:
+        f = Vector((1, 0, 0)) - d * d.x
+    f.normalize()
+    return d, f, d.cross(f)
+
+
+def band(c, d, r, h, mat, arc=(-180, 180), front=(0, -1, 0), flare=0.0, taper=0.0, ridge=0.0, thick=0.004,
+         nu=None, nv=3, rim=0.0034, rim_mat=None, dag=0.0, teeth=4, ovals=(1.0, 1.0), name='lame'):
+    """A ring lame round an axis: centre c, axis d pointing to the hem (the lower, overlapping edge
+    is at c + d*h/2), radius r, height h. arc = degrees round the axis from `front` (0 = front, 90 =
+    the side d x front); a full turn closes the ring. flare bells the hem out, taper pulls the top
+    in, ridge raises a crease down the middle of the arc, dag cuts the hem into `teeth` points
+    (metres), ovals = (front, side) radius factors. Returns (objects, hem points): the plate, a
+    rolled rim along the hem (when rim > 0)."""
+    d, f, s = _axis_frame(d, front)
+    a0, a1 = (math.radians(a) for a in arc)
+    closed = abs(a1 - a0) >= math.radians(359)
+    nu = nu or max(8, int(abs(arc[1] - arc[0]) / 12))
+    cols = nu if closed else nu + 1
+    grid = []
+    for i in range(nv + 1):
+        v = i / nv                       # 0 at the hem, 1 at the top
+        row = []
+        for j in range(cols):
+            u = j / nu
+            a = a0 + (a1 - a0) * u
+            k = 1 + flare * (1 - v) ** 2 - taper * v
+            rr = r * k + (ridge * max(0.0, 1 - abs(u - 0.5) * 6) if not closed else 0.0)
+            out = f * math.cos(a) * ovals[0] + s * math.sin(a) * ovals[1]
+            z = h * (0.5 - v)
+            if dag and i == 0:
+                z += dag * (1 - abs(math.sin(u * math.pi * teeth))) ** 2
+            row.append(c + out * rr + d * z)
+        grid.append(row)
+    bm = bmesh.new()
+    vs = [[bm.verts.new(p) for p in row] for row in grid]
+    for i in range(nv):
+        for j in range(nu):
+            j2 = (j + 1) % cols
+            bm.faces.new((vs[i][j], vs[i][j2], vs[i + 1][j2], vs[i + 1][j]))
+    bm.normal_update()
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    _plate_attr(me, grid, closed_u=closed)
+    o = link(bpy.data.objects.new(name, me)); me.materials.append(mat)
+    # faces point away from the axis
+    if sum((p.center - c - d * d.dot(p.center - c)).dot(p.normal) for p in me.polygons) < 0:
+        me.flip_normals()
+    o = apply_mod(o, 'SOLIDIFY', thickness=thick, offset=-1)
+    o = apply_mod(o, 'BEVEL', width=0.0015, segments=2, limit_method='ANGLE', angle_limit=math.radians(40))
+    for p in o.data.polygons:
+        p.use_smooth = True
+    objs = [o]
+    if rim:
+        objs.append(tube(grid[0], rim, rim_mat or mat, closed=closed, name='rim'))
+    return objs, grid[0]
+
+
+def limb_lames(ctx, a, b, t0, t1, n, mat, gap=0.012, arc=(-180, 180), front=(0, -1, 0), overlap=1.3,
+               flare=0.12, ridge=0.0, rim=0.0032, rivet=None, rivet_n=0, thick=0.0035, grow=0.0, name='lame'):
+    """`n` ring lames down a limb segment from joint a to joint b, between t0 and t1 along it, each
+    measured off the limb (ctx.limb) and overlapping the next one down (top over bottom: a
+    rerebrace, vambrace or greave in articulated bands). grow widens each lame further down."""
+    A, B = ctx.J[a], ctx.J[b]
+    d = (B - A).normalized()
+    pitch = (t1 - t0) / n
+    L = (B - A).length
+    out = []
+    for i in range(n):
+        t = t0 + pitch * (i + 0.5)
+        r, c, _ = ctx.limb(a, b, t)
+        rr = r + gap + 0.0016 * (n - i) + grow * i
+        objs, hem = band(c, d, rr, pitch * L * overlap, mat, arc=arc, front=front, flare=flare, ridge=ridge,
+                         thick=thick, rim=rim, name=name)
+        out += objs
+        if rivet is not None and rivet_n:
+            for j in range(rivet_n):
+                q = hem[int((j + 0.5) / rivet_n * (len(hem) - 1))]
+                out.append(sphere(q + (q - c - d * d.dot(q - c)).normalized() * 0.002 - d * pitch * L * 0.3, 0.0034, rivet, segs=8, rings=5, name='rivet'))
+    return out
+
+
+def cop(c, n, r, mat, rim_mat=None, depth=0.7, fan=0.0, fan_dir=None, rivet=None, ridge=0.006, name='cop'):
+    """An articulation cop: a ridged dome of radius r at c bulging along n (knee, elbow), a rolled
+    rim, a centre rivet, and (fan > 0) a fan plate of that radius standing off its side along
+    fan_dir: the wing that guards the joint's outside."""
+    n = Vector(n).normalized()
+    rot = tuple(math.degrees(x) for x in Vector((0, 0, 1)).rotation_difference(n).to_euler())
+    R = (r, r, r * depth)
+    out = [shell(c, R, (0, 360), (12, 88), mat, rot=rot, nu=20, nv=6, thick=0.005, ridge=ridge, name=name)]
+    out.append(shell_rim(c, R, (0, 360), 12, rim_mat or mat, rot=rot, r=0.0042, step=15))
+    # a second, smaller dome stepped on the crown: two layers of plate read as forged
+    R2 = (r * 0.62, r * 0.62, r * depth * 1.05)
+    out.append(shell(c, R2, (0, 360), (52, 88), mat, rot=rot, nu=16, nv=3, thick=0.004, name=name))
+    out.append(shell_rim(c, R2, (0, 360), 52, rim_mat or mat, rot=rot, r=0.0032, step=20))
+    if rivet is not None:
+        out.append(sphere(c + n * r * depth * 1.07, 0.0055, rivet, segs=8, rings=5, name='rivet'))
+    if fan and fan_dir is not None:
+        fd = Vector(fan_dir).normalized()
+        fc = c + fd * r * 0.55 - n * r * 0.1
+        frot = tuple(math.degrees(x) for x in Vector((0, 0, 1)).rotation_difference(fd).to_euler())
+        Rf = (r * fan, r * fan * 1.15, r * 0.35)
+        out.append(shell(fc, Rf, (0, 360), (25, 88), mat, rot=frot, nu=22, nv=5, thick=0.004, ridge=0.004,
+                         scallop=6, name='fan'))
+        out.append(shell_rim(fc, Rf, (0, 360), 25, rim_mat or mat, rot=frot, r=0.0034, step=12))
+        for k in range(5):                               # radial flutes: light runs down each one
+            a = math.radians(k * 72 + 36)
+            p0 = shell_point(Rf, a, math.radians(78)); p1 = shell_point(Rf, a, math.radians(32))
+            M = _frame(fc, frot)
+            out.append(_rod(M @ (p0 * 1.04), M @ (p1 * 1.05), 0.0026, rim_mat or mat, r2=0.0018, segs=5, name='flute'))
+    return out
+
+
+def laminar(ctx, m, rv, zt, zb, n, arc=(194, 346), gap=0.022, step=0.0008, chevron=0.018, neck_dip=0.03,
+            keel=0.006, overlap=1.35, rim=0.0036, xlim=0.19, bone_of=None, name='lame'):
+    """A laminar torso: `n` narrow bands stacked from zt down to zb, each hugging the body at its
+    height (so they follow the chest, nip in at the waist), the upper band lapping over the one
+    below, hems rolled and dipping in a chevron at the centre, rivets at both ends and either side
+    of the centre. Returns [(obj, bone)]."""
+    k = ctx.k
+    ctr = lambda u: abs(2 * u - 1)
+    pitch = (zt - zb) / n
+    out = []
+    for i in range(n):
+        top = zt - i * pitch
+        dip = neck_dip * (1 - i / n) ** 3
+        hi = lambda u, top=top, dip=dip: top + 0.005 * k - dip * (1 - ctr(u)) ** 2
+        lo = lambda u, top=top, dip=dip: top - pitch * overlap - chevron * k * (1 - ctr(u)) ** 1.5 - dip * 0.5 * (1 - ctr(u)) ** 2
+        bone = bone_of(lo(0.5)) if bone_of else 'chest'
+        g_ = gap + step * (n - i)
+        pl, g = plate(ctx, m, arc, lo, hi, g_, nodes=(0, 0.2, 0.38, 0.5, 0.62, 0.8, 1), keel=keel, flare=0.005,
+                      nv=3, sub=3, thick=0.0035, xlim=xlim, name=name)
+        out.append((pl, bone))
+        out.append((tube(g[0], rim, m, name='rim'), bone))
+        for j in (1, len(g[0]) // 2 - 2, len(g[0]) // 2 + 2, len(g[0]) - 2):
+            out.append((_rivet_at(ctx, g[1][j], rv, r=0.0032, xlim=xlim), bone))
+    return out
+
+
 # ── gear pieces ──────────────────────────────────────────────────────────────
 
 
@@ -380,7 +532,8 @@ def g_pauldron(ctx, p):
     """Layered shoulder plates: a ridged cap with a raised outer crest, `lames` plates belling down
     over the arm (each flared, rolled at its hem, riveted), a bone fringe under the last one.
     p: sides, size (+ size_L/size_R), lames (3), fringe (bones), skull (side with a riveted skull),
-    horns (side with a row of swept-back bone horns along the crest), crest (vertebrae), mat, trim
+    horns (side with a row of swept-back bone horns along the crest), fins/fin_side/fin_len/fin_splay
+    (blade fins rising off the crest; fin_len scales their length, fin_splay leans them outward), crest (vertebrae), mat, trim
     (bone material key), rim (rolled-edge material key, default the plate's own iron)."""
     J = ctx.J
     out = []
@@ -468,12 +621,13 @@ def g_pauldron(ctx, p):
                 out.append((torus(w, 0.014 * sz * (L / 0.12) ** 0.5, 0.0035 * sz, m, rot=tuple(math.degrees(x) for x in Vector((0, 0, 1)).rotation_difference((M.to_3x3() @ q).normalized()).to_euler()), segs=12, ring=5, name='horn_collar'), bone))
         # blade fins: flat iron blades rising off the crest, swept up and back, sharp at the tip
         for ph_a, ph_b, L, sweep in ((14, 40, 0.22, 0.12), (40, 62, 0.17, 0.25), (62, 82, 0.11, 0.4))[:p.get('fins', 0) if p.get('fin_side', side) == side else 0]:
+            L *= p.get('fin_len', 1.0)
             qa, qb = shell_point(Rc, math.radians(o_), math.radians(ph_a)), shell_point(Rc, math.radians(o_), math.radians(ph_b))
             wa, wb = M @ qa, M @ qb
             nrm = (M.to_3x3() @ ((qa + qb) / 2)).normalized()
-            d = (nrm * 0.4 + Vector((0, sweep, 1.0))).normalized()
+            d = (nrm * 0.4 + Vector((sgn * p.get('fin_splay', 0.0), sweep, 1.0))).normalized()
             tip = (wa + wb) / 2 + d * L * sz
-            belly = wa.lerp(tip, 0.55) + Vector((0, -0.012 * sz, 0.0)) + nrm * 0.01 * sz
+            belly = wa.lerp(tip, 0.55) + Vector((0, -0.012 * sz, 0.0)) + nrm * (0.01 + 0.03 * p.get('fin_splay', 0.0)) * sz
             bmf = bmesh.new()
             vs = [bmf.verts.new(x) for x in (wa, belly, tip, wb.lerp(tip, 0.5) + Vector((0, 0.008, 0)), wb)]
             bmf.faces.new(vs)
@@ -499,20 +653,9 @@ def g_pauldron(ctx, p):
     return out
 
 
-def g_cuirass(ctx, p):
-    """Breastplate, belly lames, backplate and gorget, all measured off the torso so they hug it.
-
-    The breastplate breaks into flat pec and side planes round a raised keel, with a dipped
-    neckline, cut-away armholes and a point at the waist; two smaller pec plates lie over its top
-    (layered plate). Below it `plates` articulated lames step down to the belt, each tucked under
-    the one above, rolled on its lower edge and riveted. Leather side straps with iron buckles tie
-    front to back. Every plate edge is a rolled rim; rivets run along them."""
+def _plate_front(ctx, p, m, rv, out, xl, ctr):
+    """The cuirass front as a breastplate with layered pec plates and belly lames."""
     J, k = ctx.J, ctx.k
-    m, rv = ctx.mat(p.get('mat', 'iron')), ctx.mat(p.get('rivet', 'rivet'))
-    lm = ctx.mat(p.get('strap', 'leather'))
-    out = []
-    xl = 0.19 * k
-    ctr = lambda u: abs(2 * u - 1)
     # breastplate
     zt = J['neck'].z - 0.07 * k
     zb = J['chest'].z - 0.11 * k
@@ -552,6 +695,45 @@ def g_cuirass(ctx, p):
         out.append((tube(lg[0], 0.0042, m, name='rim'), bone))
         for u in (1, len(lg[0]) // 4, len(lg[0]) * 3 // 4, len(lg[0]) - 2):
             out.append((_rivet_at(ctx, lg[2][u], rv, r=0.0038, xlim=xl), bone))
+
+
+def _laminar_front(ctx, p, m, rv, out, xl):
+    """The cuirass front as a laminar: `bands` narrow lames from the collarbones to the belt (see
+    laminar()), with a riveted keel strap down the sternum over them (a strong vertical line)."""
+    J, k = ctx.J, ctx.k
+    zt = J['neck'].z - 0.055 * k
+    zb = J['hips'].z + 0.07 * k
+    bone_of = lambda z: 'chest' if z > J['spine'].z + 0.06 else 'spine'
+    out += laminar(ctx, m, rv, zt, zb, p.get('bands', 12), arc=tuple(p.get('arc', (194, 346))),
+                   chevron=p.get('chevron', 0.018), xlim=xl, bone_of=bone_of)
+    if p.get('keel_strap', True):
+        sm = ctx.mat(p.get('keel_mat', p.get('mat', 'iron')))
+        ks, kg = plate(ctx, sm, (262, 278), lambda u: zb + 0.02 * k, lambda u: zt - 0.01 * k, 0.034,
+                       nodes=(0, 0.5, 1), keel=0.006, nv=16, sub=2, thick=0.005, xlim=xl, name='keel_strap')
+        out.append((ks, 'chest'))
+        out.append((tube(_edge_loop(kg), 0.0034, sm, closed=True, name='rim'), 'chest'))
+        for i in range(1, len(kg) - 1, 2):
+            out.append((_rivet_at(ctx, kg[i][2], rv, r=0.0042, xlim=xl), bone_of(kg[i][2].z)))
+
+
+def g_cuirass(ctx, p):
+    """Breastplate, belly lames, backplate and gorget, all measured off the torso so they hug it.
+
+    The breastplate breaks into flat pec and side planes round a raised keel, with a dipped
+    neckline, cut-away armholes and a point at the waist; two smaller pec plates lie over its top
+    (layered plate). Below it `plates` articulated lames step down to the belt, each tucked under
+    the one above, rolled on its lower edge and riveted. Leather side straps with iron buckles tie
+    front to back. Every plate edge is a rolled rim; rivets run along them."""
+    J, k = ctx.J, ctx.k
+    m, rv = ctx.mat(p.get('mat', 'iron')), ctx.mat(p.get('rivet', 'rivet'))
+    lm = ctx.mat(p.get('strap', 'leather'))
+    out = []
+    xl = 0.19 * k
+    ctr = lambda u: abs(2 * u - 1)
+    if p.get('style') == 'laminar':
+        _laminar_front(ctx, p, m, rv, out, xl)
+    else:
+        _plate_front(ctx, p, m, rv, out, xl, ctr)
     # backplate
     bhi = lambda u: J['neck'].z - 0.05 * k - 0.09 * k * ctr(u) ** 2
     blo = lambda u: J['spine'].z - 0.05 * k
@@ -640,12 +822,52 @@ def g_bracer(ctx, p):
     return out
 
 
-def g_greave(ctx, p):
-    """Shin plates with a knee cop."""
+def g_arm_lames(ctx, p):
+    """Segmented arms: a rerebrace of `rere` ring lames down the upper arm (under the pauldron), a
+    couter (elbow cop with a fan plate guarding the outside), and a vambrace of `vamb` lames down
+    the forearm, every lame rolled at its hem and riveted. p: rere (5), vamb (5), fan (1.0, 0 = no
+    fan), gap (m off the arm), mat, rivet."""
     J = ctx.J
-    m = ctx.mat(p.get('mat', 'iron'))
+    m, rv = ctx.mat(p.get('mat', 'iron')), ctx.mat(p.get('rivet', 'rivet'))
+    gap = p.get('gap', 0.01)
     out = []
     for side in 'LR':
+        sgn = 1 if side == 'L' else -1
+        ua, fa, hd = 'upper_arm.' + side, 'forearm.' + side, 'hand.' + side
+        if p.get('rere', 5):
+            out += [(o, ua) for o in limb_lames(ctx, ua, fa, p.get('rere_t0', 0.3), 0.86, p.get('rere', 5), m, gap=gap,
+                                                flare=0.1, rivet=rv, rivet_n=3, name='rerebrace')]
+        if p.get('vamb', 5):
+            out += [(o, fa) for o in limb_lames(ctx, fa, hd, 0.14, 0.92, p.get('vamb', 5), m, gap=gap,
+                                                flare=0.14, grow=0.0012, rivet=rv, rivet_n=3, name='vambrace')]
+        # couter: the cop bulges out the back of the elbow, the fan stands off its outside
+        el = J[fa]
+        r, _, _ = ctx.limb(ua, fa, 0.97)
+        back = Vector((0, 1, 0))
+        outside = Vector((sgn, 0, 0.35))
+        out += [(o, fa) for o in cop(el + back * r * 0.55, back + outside * 0.4, (r + gap) * 0.95, m,
+                                     fan=p.get('fan', 1.0), fan_dir=outside, rivet=rv, depth=0.75, name='couter')]
+    return out
+
+
+def g_greave(ctx, p):
+    """Shin plates with a knee cop. p: bands (0: n ring lames riveted over the shin plate, so the
+    greave reads ridged and articulated instead of a plain tube), knee ("cop": a domed knee cop
+    with a fan plate on the outside; default the older ridged shell), fan (fan size, 1.0)."""
+    J = ctx.J
+    m = ctx.mat(p.get('mat', 'iron'))
+    rv = ctx.mat(p.get('rivet', 'rivet'))
+    out = []
+    for side in 'LR':
+        sgn = 1 if side == 'L' else -1
+        if p.get('bands'):
+            out += [(o, 'shin.' + side) for o in limb_lames(ctx, 'shin.' + side, 'foot.' + side, 0.2, 0.8, p['bands'], m,
+                                                            gap=0.022, arc=(-95, 95), flare=0.1, ridge=0.006, overlap=1.15,
+                                                            rivet=rv, rivet_n=2, name='greave_band')]
+        if p.get('knee') == 'cop':
+            kc = J['shin.' + side] + Vector((0, -0.035 * ctx.k, 0.005))
+            out += [(o, 'shin.' + side) for o in cop(kc, (0, -1, 0.15), p.get('knee_r', 0.052) * ctx.k, m, fan=p.get('fan', 1.0),
+                                                     fan_dir=(sgn, -0.25, 0), rivet=rv, depth=0.85, name='knee')]
         a, b = J['shin.' + side], J['foot.' + side]
         r, c, d = ctx.limb('shin.' + side, 'foot.' + side, 0.5)
         L = (b - a).length
@@ -658,9 +880,10 @@ def g_greave(ctx, p):
         # articulated knee: a ridged cop, two lames stepping down onto the greave, one up the thigh
         kc = a + Vector((0, -0.01, 0.0))
         Rk = (0.055 * ctx.k, 0.05 * ctx.k, 0.05 * ctx.k)
-        out.append((shell(kc, Rk, (190, 350), (-35, 70), m, nu=18, nv=6, thick=0.006, ridge=0.008, name='knee'), 'shin.' + side))
-        out.append((shell_rim(kc, Rk, (190, 350), -35, m, r=0.0042), 'shin.' + side))
-        out += [(o, 'shin.' + side) for o in rivets(kc, Rk, (215, 325), -22, ctx.mat(p.get('rivet', 'rivet')), n=2, r=0.0045)]
+        if p.get('knee') != 'cop':
+            out.append((shell(kc, Rk, (190, 350), (-35, 70), m, nu=18, nv=6, thick=0.006, ridge=0.008, name='knee'), 'shin.' + side))
+            out.append((shell_rim(kc, Rk, (190, 350), -35, m, r=0.0042), 'shin.' + side))
+            out += [(o, 'shin.' + side) for o in rivets(kc, Rk, (215, 325), -22, rv, n=2, r=0.0045)]
         for i, (dz, bone_) in enumerate(((-0.045, 'shin.'), (-0.08, 'shin.'), (0.05, 'thigh.'))):
             Rl = (Rk[0] * (1.02 - 0.04 * i), Rk[1] * (1.06 - 0.04 * i), 0.03 * ctx.k)
             lc = kc + Vector((0, 0.004, dz * ctx.k))
@@ -676,13 +899,16 @@ def g_sabaton(ctx, p):
     out = []
     for side in 'LR':
         an, to, te = J['foot.' + side], J['toe.' + side], J['toe_end.' + side]
-        n = 4
+        n = p.get('lames', 4)
         for i in range(n):
             t = i / (n - 1)
             c = an.lerp(te, t * 0.85) + Vector((0, 0, 0.02 - 0.03 * t))
             w = 0.055 - 0.008 * t
             bone = 'foot.' + side if t < 0.6 else 'toe.' + side
-            out.append((shell(c, (w, 0.05, 0.05 - 0.015 * t), (180, 360), (0, 70), m, nu=16, nv=5, flare=0.1, thick=0.005, ridge=0.003, name='sabaton'), bone))
+            R = (w, 0.05, 0.05 - 0.015 * t)
+            out.append((shell(c, R, (180, 360), (0, 70), m, nu=16, nv=5, flare=0.1, thick=0.005, ridge=0.003, name='sabaton'), bone))
+            if p.get('rims', False):        # rolled hems: each lame's edge catches its own line of light
+                out.append((shell_rim(c, R, (180, 360), 0, m, r=0.0034, flare=0.1, t=1.0, step=12), bone))
         out.append((shell(an + Vector((0, 0.01, 0.02)), (0.058, 0.06, 0.06), (0, 360), (-10, 60), m, nu=20, nv=5, thick=0.005, name='ankle'), 'foot.' + side))
     return out
 
