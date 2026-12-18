@@ -1,0 +1,45 @@
+{
+  "kind": "loot",
+  "id": "nvg",
+  "piece": "loot_nvg",
+  "category": "loot/gadget",
+  "scale": [
+    1.6,
+    1.6,
+    1.6
+  ],
+  "about": "Night-vision goggles: twin tubes, green-glowing lenses, harness.",
+  "materials": {
+    "main": {
+      "kind": "polymer",
+      "color": "black",
+      "wear": 0.2,
+      "dirt": 0.3
+    },
+    "glow": {
+      "kind": "glow",
+      "color": "#4dff7a",
+      "emit": 3.0
+    },
+    "strap": {
+      "kind": "fabric",
+      "color": "ranger_green",
+      "wear": 0.2,
+      "dirt": 0.5
+    }
+  },
+  "inv": {
+    "w": 2,
+    "h": 1,
+    "slot": "eyes",
+    "stack": 1
+  },
+  "tags": [
+    "gadget",
+    "optics",
+    "night"
+  ],
+  "tris": 900,
+  "texture": 256,
+  "seed": 3
+}

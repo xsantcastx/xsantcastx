@@ -1,0 +1,39 @@
+{
+  "kind": "loot",
+  "id": "small_safe",
+  "piece": "loot_safe",
+  "category": "loot/world",
+  "about": "Small floor safe with a brass dial: crack it for valuables. World prop.",
+  "materials": {
+    "main": {
+      "kind": "metal_painted",
+      "color": "#1f2b24",
+      "wear": 0.35,
+      "dirt": 0.6
+    },
+    "metal": {
+      "kind": "metal_painted",
+      "color": "gunmetal",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "brass": {
+      "kind": "metal_painted",
+      "color": "#b08a3c",
+      "wear": 0.1,
+      "dirt": 0.2,
+      "metal": 1.0,
+      "rough": 0.35
+    }
+  },
+  "world": true,
+  "solid": "prop",
+  "tags": [
+    "valuable",
+    "container",
+    "world"
+  ],
+  "tris": 1400,
+  "texture": 512,
+  "seed": 3
+}

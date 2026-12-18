@@ -1,0 +1,39 @@
+{
+  "kind": "loot",
+  "id": "bandage",
+  "piece": "loot_bandage",
+  "category": "loot/medical",
+  "scale": [
+    2.0,
+    2.0,
+    2.0
+  ],
+  "about": "White gauze roll, loose end trailing.",
+  "materials": {
+    "main": {
+      "kind": "fabric",
+      "color": "#e2ddd0",
+      "wear": 0.1,
+      "dirt": 0.35
+    },
+    "metal": {
+      "kind": "metal_painted",
+      "color": "gunmetal",
+      "wear": 0.3,
+      "dirt": 0.6
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 1,
+    "slot": "bag",
+    "stack": 5
+  },
+  "tags": [
+    "medical",
+    "heal"
+  ],
+  "tris": 900,
+  "texture": 256,
+  "seed": 3
+}

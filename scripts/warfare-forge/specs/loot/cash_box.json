@@ -1,0 +1,55 @@
+{
+  "kind": "loot",
+  "id": "cash_box",
+  "piece": "loot_cash_box",
+  "category": "loot/valuable",
+  "scale": [
+    1.6,
+    1.6,
+    1.6
+  ],
+  "about": "Steel cash box flung open, banknote bundles inside.",
+  "materials": {
+    "main": {
+      "kind": "metal_painted",
+      "color": "slate",
+      "wear": 0.3,
+      "dirt": 0.5
+    },
+    "dark": {
+      "kind": "rubber",
+      "color": "black"
+    },
+    "metal": {
+      "kind": "metal_painted",
+      "color": "gunmetal",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "notes": {
+      "kind": "fabric",
+      "color": "#4f7a3a",
+      "wear": 0.15,
+      "dirt": 0.3
+    },
+    "band": {
+      "kind": "fabric",
+      "color": "#d8c690",
+      "wear": 0.1,
+      "dirt": 0.2
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 2,
+    "slot": "bag",
+    "stack": 1
+  },
+  "tags": [
+    "valuable",
+    "cash"
+  ],
+  "tris": 900,
+  "texture": 256,
+  "seed": 3
+}
