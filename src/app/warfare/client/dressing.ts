@@ -177,7 +177,8 @@ function decalMesh(scene: Scene, tex: Texture, list: Placed[], opts: { roughness
 
 export interface Dressing {
   /** Lamp flicker, drifting ash, embers and fog, centred on the camera focus (tile units). */
-  update(t: number, dt: number, fx: number, fz: number): void;
+  /** `day` 0 (night) … 1 (full day): street lamps fade out by day; the fire pit keeps burning. */
+  update(t: number, dt: number, fx: number, fz: number, day?: number): void;
   /** The built-in car, sandbag and lamp meshes, hidden once the city kit (city.ts) draws those props. */
   readonly kitted: InstancedMesh[];
 }
@@ -249,9 +250,10 @@ export function buildDressing(scene: Scene, map: WarMap, seed = 7): Dressing {
 
   return {
     kitted,
-    update(t: number, dt: number, fx: number, fz: number): void {
+    update(t: number, dt: number, fx: number, fz: number, day = 0): void {
       lit.forEach((l, i) => {
         let k = 0.9 + Math.sin(t * 13 + l.phase) * 0.06 + Math.sin(t * 31 + l.phase * 2) * 0.04;
+        if (l.y > 1) k *= 1 - 0.9 * day; // a lamp's glow is lost in daylight (they read as lit lamps at noon)
         if (l.dying && Math.sin(t * 2.3 + l.phase) > 0.75) k *= Math.sin(t * 40 + l.phase) > 0 ? 0.15 : 0.7; // a failing bulb stutters
         m.compose(new Vector3(l.x, l.y, l.z), face, new Vector3(l.size * k, l.size * k * (l.y < 1 ? 1.5 : 1), 1));
         glows.setMatrixAt(i, m);

@@ -63,7 +63,7 @@
               <div class="wf-l-slots">
                 @for (g of v.guns; track g.id; let i = $index) {
                   <button type="button" class="wf-l-slot" [class.on]="pick() === i" [attr.aria-pressed]="pick() === i" (click)="pick.set($any(i))">
-                    <span class="wf-l-slot-art" [attr.data-gun]="g.id"></span>
+                    <span class="wf-l-slot-art"><img [src]="'/assets/warfare/icons/' + g.id + '.webp'" alt="" decoding="async"></span>
                     <b>{{ t('warfare.gun.' + g.id) }}</b>
                     <span>{{ t(i === 0 ? 'warfare.locker.main' : 'warfare.locker.secondary') }}@if (v.active === i) { · {{ t('warfare.locker.inHand') }} }</span>
                   </button>
