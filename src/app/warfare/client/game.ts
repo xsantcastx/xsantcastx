@@ -9,7 +9,7 @@
 import {
   activeOutpost, AWARENESS, heatAt, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, WEAPONS,
 } from '../sim/rules';
-import { addSoldier, canSee, createWorld, drainEvents, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
+import { activeGunSummary, addSoldier, canSee, createWorld, drainEvents, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
 import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
 import { addTodayKill, readToday, type TodayKills } from './today';
@@ -323,6 +323,14 @@ export class WarfareGame {
     const reloading = me.reloadUntil > 0;
     text(g, t(`warfare.gun.${gun.id}`), left + 8, 74, small ? 11 : 12, '#f2efe8', 'left', pw - 70);
     text(g, reloading ? t('warfare.reloading') : `${gun.ammo} / ${def.magazine}`, left + pw - 8, 74, 13, reloading ? '#f0c27a' : '#ffffff', 'right');
+    // Under it: the gun's own record (sim/guns.ts): tier, Kill Points, kills, owners.
+    const rec = activeGunSummary(this.world, me.id);
+    if (rec) {
+      panel(g, left, 88, pw, 22);
+      const head = rec.name ? `“${rec.name}” · ` : '';
+      text(g, head + t('warfare.gunRecord', { tier: t(`warfare.gunTier.${rec.tierId}`), kp: rec.kp, k: rec.playerKills + rec.zombieKills, o: rec.owners }),
+        left + 8, 103, 10, rec.tier ? '#e0c38a' : '#c9c3b8', 'left', pw - 16);
+    }
 
     // Top-right: minimap, then kills.
     const mm = small ? 96 : 132;
@@ -491,6 +499,7 @@ export class WarfareGame {
         x: this.me.x, y: this.me.y, alive: this.me.alive, inSafe: this.me.inSafe, hp: this.me.hp,
         kills: this.me.kills, zombieKills: this.me.zombieKills, ammo: this.me.guns[this.me.active].ammo,
         active: this.me.active, today: this.today, zombies: this.world.zombies.length,
+        gun: activeGunSummary(this.world, this.me.id),
       }),
       /** Put a Walker next to you and you next to it, away from the safe zones, for a kill test. */
       stageZombie: () => {

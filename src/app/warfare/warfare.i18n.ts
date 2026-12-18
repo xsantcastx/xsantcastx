@@ -24,6 +24,13 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.reloading': { en: 'Reloading…', es: 'Recargando…' },
   'warfare.gun.ridgeback': { en: 'Ridgeback rifle', es: 'Rifle Ridgeback' },
   'warfare.gun.warden': { en: 'Warden pistol', es: 'Pistola Warden' },
+  'warfare.gunRecord': { en: '{{tier}} · {{kp}} KP · {{k}} kills · {{o}} owners', es: '{{tier}} · {{kp}} PB · {{k}} bajas · {{o}} dueños' },
+  'warfare.gunTier.fresh': { en: 'Fresh', es: 'Nueva' },
+  'warfare.gunTier.blooded': { en: 'Blooded', es: 'Ensangrentada' },
+  'warfare.gunTier.veteran': { en: 'Veteran', es: 'Veterana' },
+  'warfare.gunTier.elite': { en: 'Elite', es: 'Élite' },
+  'warfare.gunTier.champion': { en: 'Champion', es: 'Campeona' },
+  'warfare.gunTier.legend': { en: 'Legend', es: 'Leyenda' },
 
   'warfare.dead.by': { en: 'Killed by {{name}}', es: 'Te ha matado {{name}}' },
   'warfare.dead.zombie': { en: 'The dead got you', es: 'Te atraparon los muertos' },

@@ -11,6 +11,10 @@
  *   step(w, 1 / 60);             // fixed steps
  *   w.events                     // shots, hits and kills since the last drain
  */
+import {
+  createArmory, dropGun, gunDamage, gunHit, gunPlayerKill, gunRecord, gunShot, gunSummary, gunZombieKill, issueGun,
+  nameGun, settleKillLoot, type Armory, type GunSummary,
+} from './guns';
 import { createLedger, record, type Ledger } from './ledger';
 import { buildAshfall, circleFree, rayToWall, rng, type WarMap } from './map';
 import {
@@ -34,7 +38,12 @@ export interface SoldierInput {
 export interface GunState {
   id: WeaponId;
   ammo: number;
+  /** The physical gun (sim/guns.ts): its serial, kill record and lineage. */
+  serial: string;
 }
+
+/** The start kit, by slot: what a fresh soldier is handed. */
+const START_KIT: readonly [WeaponId, WeaponId] = ['ridgeback', 'warden'];
 
 export interface Soldier {
   id: string;
@@ -99,6 +108,8 @@ export interface World {
   events: WarEvent[];
   /** Every shot, hit, kill, death, reload, swap and zone crossing, plus running totals (sim/ledger.ts). */
   ledger: Ledger;
+  /** Every gun ever made on this front, with its record and lineage (sim/guns.ts). */
+  armory: Armory;
   rand: () => number;
   nextZombieId: number;
   spawnCheckAt: number;
@@ -122,6 +133,7 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     zombies: [],
     events: [],
     ledger: createLedger(),
+    armory: createArmory(),
     rand: rng(seed ^ 0x9e3779b9),
     nextZombieId: 1,
     spawnCheckAt: 0,
@@ -145,7 +157,7 @@ export function inSafeZone(x: number, y: number, t: number): boolean {
 export function addSoldier(w: World, id: string, name: string, bot: boolean): Soldier {
   const s: Soldier = {
     id, name, bot, x: CX, y: CY, aim: 0, hp: SOLDIER_HP, alive: true, respawnAt: 0,
-    guns: [{ id: 'ridgeback', ammo: WEAPONS.ridgeback.magazine }, { id: 'warden', ammo: WEAPONS.warden.magazine }],
+    guns: [{ id: START_KIT[0], ammo: 0, serial: '' }, { id: START_KIT[1], ammo: 0, serial: '' }],
     active: 0, nextShotAt: 0, reloadUntil: 0, combatUntil: 0, shieldUntil: 0, inSafe: true,
     kills: 0, zombieKills: 0, killedBy: null, input: idleInput(), firePressed: false,
     goalX: CX, goalY: CY, thinkAt: 0,
@@ -153,6 +165,7 @@ export function addSoldier(w: World, id: string, name: string, bot: boolean): So
   placeInHaven(w, s);
   w.soldiers.set(id, s);
   record(w.ledger, { t: w.time, kind: 'spawn', actor: id, x: s.x, y: s.y });
+  rearm(w, s);
   return s;
 }
 
@@ -195,6 +208,7 @@ function respawn(w: World, s: Soldier): void {
   s.hp = SOLDIER_HP;
   s.guns[0].ammo = WEAPONS[s.guns[0].id].magazine;
   s.guns[1].ammo = WEAPONS[s.guns[1].id].magazine;
+  rearm(w, s);
   s.active = 0;
   s.reloadUntil = 0;
   s.combatUntil = 0;
@@ -204,6 +218,27 @@ function respawn(w: World, s: Soldier): void {
   s.inSafe = true;
   placeInHaven(w, s);
   record(w.ledger, { t: w.time, kind: 'spawn', actor: s.id, x: s.x, y: s.y });
+}
+
+/** A fresh start-kit gun in every slot whose gun this soldier no longer holds (lost on death, or new). */
+function rearm(w: World, s: Soldier): void {
+  for (const slot of [0, 1] as const) {
+    if (gunRecord(w.armory, s.guns[slot].serial)?.holder === s.id) continue;
+    const id = START_KIT[slot];
+    s.guns[slot] = { id, ammo: WEAPONS[id].magazine, serial: issueGun(w.armory, w.ledger, w.time, id, s).serial };
+  }
+}
+
+/** The HUD's and gun card's view of the gun in this soldier's hands. */
+export function activeGunSummary(w: World, id: string): GunSummary | null {
+  const s = w.soldiers.get(id);
+  return s ? gunSummary(w.armory, s.guns[s.active].serial, s.id) : null;
+}
+
+/** Name the gun in your hands: only its first Veteran owner, once. */
+export function nameActiveGun(w: World, id: string, name: string): boolean {
+  const s = w.soldiers.get(id);
+  return !!s && nameGun(w.armory, w.ledger, w.time, s.guns[s.active].serial, s, name);
 }
 
 export function moveSoldier(w: World, s: Soldier, dt: number): void {
@@ -282,7 +317,9 @@ function useGun(w: World, s: Soldier): void {
   }
   const x2 = ox + dx * dist, y2 = oy + dy * dist;
   w.events.push({ type: 'shot', by: s.id, weapon: gun.id, x1: ox, y1: oy, x2, y2 });
-  record(w.ledger, { t: w.time, kind: 'shot', actor: s.id, weapon: gun.id, x: s.x, y: s.y, dist });
+  record(w.ledger, { t: w.time, kind: 'shot', actor: s.id, weapon: gun.id, serial: gun.serial, x: s.x, y: s.y, dist });
+  gunShot(w.armory, gun.serial);
+  const dmg = gunDamage(w.armory, gun.serial, gun.id);
 
   // Gunfire draws the dead.
   for (const z of w.zombies) {
@@ -292,23 +329,26 @@ function useGun(w: World, s: Soldier): void {
   }
 
   if (hitZ) {
-    hitZ.hp -= def.damage;
+    hitZ.hp -= dmg;
+    gunHit(w.armory, gun.serial, dmg);
     hitZ.targetId = s.id;
     w.events.push({ type: 'hit', x: x2, y: y2, zombie: true });
     const zid = `z:${hitZ.id}`;
-    record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: zid, weapon: gun.id, x: x2, y: y2, dmg: def.damage, hpAfter: Math.max(0, hitZ.hp), dist });
+    record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: zid, weapon: gun.id, serial: gun.serial, x: x2, y: y2, dmg, hpAfter: Math.max(0, hitZ.hp), dist });
     if (hitZ.hp <= 0) {
       w.zombies.splice(w.zombies.indexOf(hitZ), 1);
       s.zombieKills++;
       w.events.push({ type: 'zombieKill', killer: s.id, x: hitZ.x, y: hitZ.y });
-      record(w.ledger, { t: w.time, kind: 'zombieKill', actor: s.id, target: zid, weapon: gun.id, x: hitZ.x, y: hitZ.y, dist });
+      const kp = gunZombieKill(w.armory, w.ledger, w.time, gun.serial, 'walker', dist, hitZ);
+      record(w.ledger, { t: w.time, kind: 'zombieKill', actor: s.id, target: zid, weapon: gun.id, serial: gun.serial, kp, x: hitZ.x, y: hitZ.y, dist });
     }
   } else if (hitS) {
     if (canBeHurt(w, hitS)) {
       hitS.combatUntil = w.time + COMBAT_TAG_S;
       w.events.push({ type: 'hit', x: x2, y: y2, zombie: false });
-      record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: hitS.id, weapon: gun.id, x: x2, y: y2, dmg: def.damage, hpAfter: Math.max(0, hitS.hp - def.damage), dist });
-      damageSoldier(w, hitS, def.damage, s, gun.id, dist);
+      record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: hitS.id, weapon: gun.id, serial: gun.serial, x: x2, y: y2, dmg, hpAfter: Math.max(0, hitS.hp - dmg), dist });
+      gunHit(w.armory, gun.serial, dmg);
+      damageSoldier(w, hitS, dmg, s, gun.id, dist);
     }
   }
 }
@@ -325,10 +365,19 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   s.respawnAt = w.time + RESPAWN_S;
   s.killedBy = by ? by.name : null;
   s.firePressed = false;
+  const lost = s.guns[s.active];
   if (by) {
     by.kills++;
     w.events.push({ type: 'kill', killer: by.id, killerName: by.name, victim: s.id, victimName: s.name, weapon: weapon ?? 'ridgeback' });
-    record(w.ledger, { t: w.time, kind: 'kill', actor: by.id, target: s.id, weapon: weapon ?? undefined, x: s.x, y: s.y, dist });
+    const used = by.guns[by.active].serial;
+    const kp = gunPlayerKill(w.armory, w.ledger, w.time, used, s, gunRecord(w.armory, lost.serial)?.tier ?? 0, dist);
+    record(w.ledger, { t: w.time, kind: 'kill', actor: by.id, target: s.id, weapon: weapon ?? undefined, serial: used, kp, x: s.x, y: s.y, dist });
+    // The killer takes the gun from the victim's hands, record and attachments and all (sim/guns.ts).
+    const slot = WEAPONS[lost.id].slot;
+    const kept = settleKillLoot(w.armory, w.ledger, w.time, by.guns[slot].serial, lost.serial, by);
+    if (kept === lost.serial) by.guns[slot] = { id: lost.id, ammo: lost.ammo, serial: lost.serial };
+  } else {
+    dropGun(w.armory, w.ledger, w.time, lost.serial, s);
   }
   record(w.ledger, { t: w.time, kind: 'death', actor: s.id, target: by ? by.id : `z:${zombieId ?? 0}`, weapon: weapon ?? undefined, x: s.x, y: s.y });
   w.events.push({ type: 'death', victim: s.id, by: by ? by.id : 'zombie' });

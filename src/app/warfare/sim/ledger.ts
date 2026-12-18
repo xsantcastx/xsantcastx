@@ -14,7 +14,9 @@ import type { WeaponId } from './rules';
 
 export type LedgerKind =
   | 'spawn' | 'shot' | 'hit' | 'kill' | 'zombieKill' | 'death' | 'bite'
-  | 'reload' | 'swap' | 'enterSafe' | 'leaveSafe';
+  | 'reload' | 'swap' | 'enterSafe' | 'leaveSafe'
+  // A gun's life (sim/guns.ts): made, changed hands, dropped, tiered up, named, fitted.
+  | 'gunIssued' | 'gunTaken' | 'gunDropped' | 'gunTier' | 'gunNamed' | 'gunAttach';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */
@@ -35,6 +37,16 @@ export interface LedgerEntry {
   hpAfter?: number;
   /** Shot length in pixels (range of the fight). */
   dist?: number;
+  /** The gun's serial (sim/guns.ts) on shot, hit, kill and gun rows: its lineage is rebuilt from these. */
+  serial?: string;
+  /** How a gun reached its holder: 'start' kit, 'found', 'taken' off a body. */
+  how?: string;
+  /** Kill Points paid by a kill, or the gun's total on a tier-up. */
+  kp?: number;
+  /** Gun tier reached (0 Fresh … 5 Legend). */
+  tier?: number;
+  /** Gun name given, or attachment id fitted. */
+  name?: string;
 }
 
 export interface SoldierStats {
@@ -134,6 +146,7 @@ export function record(l: Ledger, e: Omit<LedgerEntry, 'seq'>): void {
       a.damageTaken += e.dmg ?? 0;
       break;
     case 'enterSafe': case 'leaveSafe': break;
+    case 'gunIssued': case 'gunTaken': case 'gunDropped': case 'gunTier': case 'gunNamed': case 'gunAttach': break;
   }
 }
 
