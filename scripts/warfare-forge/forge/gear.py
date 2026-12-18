@@ -216,17 +216,107 @@ def g_helmet(ctx, p):
 
 
 def g_hair(ctx, p):
-    """Short cropped hair: a thin cap over the skull (style: crop | buzz | none)."""
-    hc, hs = ctx.head_c, ctx.hs
+    """Hair (style: crop | buzz | slick | none; the body knob `hair` overrides the spec's style).
+    crop/buzz: a cap shrink-wrapped onto the skull (ray cast) behind a natural hairline;
+    slick: grey-white combed-back clumps following the skull to the nape (see _hair_slick)."""
+    style = ctx.b.get('hair') or p.get('style', 'crop')
+    if style == 'none':
+        return []
     m = ctx.mat(p.get('mat', 'hair'))
-    style = p.get('style', 'crop')
-    lift = 0.006 if style == 'buzz' else 0.012
-    cap = sphere(hc + Vector((0, 0.012 * hs, 0.012 * hs)), 0.098 * hs + lift, m, scale=(0.9, 1.06, 1.06), cut=-0.05, segs=18, rings=10, name='hair')
+    if style == 'slick':
+        return [(_scalp(ctx, m, 0.003, recede=p.get('recede', 0.12)), 'head')] + _hair_slick(ctx, p, m)
+    return [(_scalp(ctx, m, 0.0045 if style == 'buzz' else 0.009), 'head')]
+
+
+def _hairline(az):
+    """Lowest elevation (degrees) the hair reaches at azimuth az (degrees, 0 = front, 180 = back)."""
+    pts = ((0, 40), (35, 34), (62, 22), (80, 14), (98, 12), (125, -10), (150, -32), (180, -40))
+    az = abs(az)
+    for (a0, e0), (a1, e1) in zip(pts, pts[1:]):
+        if a0 <= az <= a1:
+            return e0 + (e1 - e0) * (az - a0) / (a1 - a0)
+    return -40
+
+
+def _head_dir(az, el):
+    a, e = math.radians(az), math.radians(el)
+    return Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
+
+
+def _on_skull(ctx, d, lift):
+    hit = ctx.surface(ctx.head_c + Vector((0, 0.01 * ctx.hs, 0)), d, 0.3)
+    if hit is None:
+        return ctx.head_c + d * 0.1 * ctx.hs, d
+    return hit[0] + hit[1] * lift, hit[1]
+
+
+def _scalp(ctx, m, lift, recede=0.0):
+    """A cap shrink-wrapped onto the skull, cut at the hairline (recede raises it at the temples)."""
     import bmesh
-    bm = bmesh.new(); bm.from_mesh(cap.data)        # clear the forehead
-    cut = [v for v in bm.verts if v.co.y < hc.y - 0.06 * hs and v.co.z < hc.z + 0.075 * hs]
-    bmesh.ops.delete(bm, geom=cut, context='VERTS'); bm.to_mesh(cap.data); bm.free()
-    return [(cap, 'head')]
+    import bpy
+    from .util import link
+    bm = bmesh.new()
+    nu, nv = 36, 16
+    rows = []
+    for i in range(nv + 1):
+        t = i / nv
+        row = []
+        for j in range(nu):
+            az = -180 + 360 * j / nu
+            lo = _hairline(az) + recede * 30 * max(0.0, 1 - abs(abs(az) - 45) / 30)
+            el = lo - 3 + (90 - lo + 3) * t ** 0.9
+            q, _n = _on_skull(ctx, _head_dir(az, min(el, 89.5)), lift * (1 - 0.6 * (1 - t) ** 6))
+            row.append(bm.verts.new(q))
+        rows.append(row)
+    for a, c in zip(rows, rows[1:]):
+        for j in range(nu):
+            bm.faces.new((a[j], a[(j + 1) % nu], c[(j + 1) % nu], c[j]))
+    top = bm.verts.new(_on_skull(ctx, Vector((0, 0, 1)), lift)[0])
+    for j in range(nu):
+        bm.faces.new((rows[-1][j], rows[-1][(j + 1) % nu], top))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new('hair'); bm.to_mesh(me); bm.free()
+    o = link(bpy.data.objects.new('hair', me)); me.materials.append(m)
+    for f in me.polygons:
+        f.use_smooth = True
+    return o
+
+
+def _hair_slick(ctx, p, m):
+    """Combed-back hair: flat lens-section clumps laid on the skull from the hairline over the crown
+    to the nape, a full under layer and a thinner, jittered top layer whose gaps read as comb lines;
+    a little lift at the front, tips flicking out at the nape."""
+    import random
+    rr = random.Random(p.get('seed', 5))
+    hs = ctx.hs
+    out = []
+    rows = p.get('rows', 12)
+    for layer, n, w0, lift0, jit in ((0, p.get('under', 22), 0.03, 0.004, 0.08), (1, p.get('clumps', 34), 0.014, 0.0065, 0.22)):
+        for i in range(n):
+            a = -1 + 2 * (i + 0.5) / n + rr.uniform(-1, 1) * jit / n * 4
+            a = max(-1.05, min(1.05, a))
+            az0 = a * 92
+            el0 = _hairline(az0) + rr.uniform(0, 4) + layer * rr.uniform(0, 3) + 12 * p.get('recede', 0.12) * max(0.0, 1 - abs(abs(az0) - 45) / 30)
+            az1 = 180 - a * 38
+            el1 = -44 + 8 * abs(a) + rr.uniform(-4, 4)
+            mid_az = a * 95
+            mid_el = 82 - 62 * abs(a) ** 1.3
+            d0, dm, d1 = _head_dir(az0, el0), _head_dir(mid_az, mid_el), _head_dir(az1, el1)
+            pts, nrm, prof = [], [], []
+            w = w0 * hs * rr.uniform(0.8, 1.2)
+            for k in range(rows + 1):
+                t = k / rows
+                d = d0.slerp(dm, t / 0.45) if t < 0.45 else dm.slerp(d1, (t - 0.45) / 0.55)
+                lift = (lift0 * min(1.0, t / 0.15) + 0.005 * math.exp(-((t - 0.25) / 0.15) ** 2) * (1 - 0.6 * abs(a))) * hs
+                q, nn = _on_skull(ctx, d, lift)
+                if t > 0.85:                     # tips leave the skull a little at the nape
+                    q = q + nn * 0.012 * hs * ((t - 0.85) / 0.15) ** 2
+                pts.append(q); nrm.append(nn)
+                ww = w * (0.2 + 0.8 * math.sin(math.pi * min(1.0, 0.08 + t * 0.92)))
+                th = (0.003 + 0.0005 * layer) * hs * min(1.0, 0.1 + t / 0.2) * (0.4 + 0.6 * math.sin(math.pi * min(1.0, 0.3 + t * 0.75)))
+                prof.append([(-ww / 2, 0), (-ww / 4, th), (ww / 4, th * 1.1), (ww / 2, 0), (0, -th * 0.4)])
+            out.append((_sweep(pts, prof, m, 'hair', normals=nrm), 'head'))
+    return out
 
 
 def g_goggles(ctx, p):
@@ -883,3 +973,5 @@ from .armour import PIECES as _ARMOUR  # noqa: E402  (plate, bone-craft: forge/a
 GEAR.update(_ARMOUR)
 from .cloth import PIECES as _CLOTH  # noqa: E402  (hoods, robes, capes: forge/cloth.py)
 GEAR.update(_CLOTH)
+from .face import PIECES as _FACE  # noqa: E402  (living eyes: forge/face.py)
+GEAR.update(_FACE)

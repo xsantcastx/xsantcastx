@@ -28,8 +28,6 @@
    {"type": "greave", "bands": 5, "knee": "cop", "knee_r": 0.066, "fan": 1.25},
    {"type": "sabaton", "lames": 5, "rims": true},
    {"type": "tasset", "lames": 3},
-   {"type": "hood", "mantle": false, "skirt": 0.15, "scale": 0.9},
-   {"type": "skull_mask"},
    {"type": "spine_ridge", "count": 11},
    {"type": "robe", "length": 0.78, "gap": 6, "hem": 1.4, "mat": "scale", "lining": "lining", "trim": "iron", "rag": 0, "sim": true, "bending": 60, "thick": 0.008},
    {"type": "robe", "top": "shoulders", "length": 1.32, "gap": 205, "hem": 1.6, "folds": 11, "seed": 3, "mat": "cape", "lining": "lining", "rag": 0.45, "weight": 1.6, "thick": 0.008, "sim": true, "bending": 45},

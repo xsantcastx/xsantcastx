@@ -1,0 +1,256 @@
+"""The living human head: a sculpted skull and face built on its own, finer than the body, then unioned
+onto the body's neck (body.build_body). The undead keep their metaball heads in body.py (knob `rot`).
+
+Built in three passes, all in head units (hs = 1 is a real 24 cm adult male head):
+  1. forms: metaball masses for cranium, brow, cheekbones, nose, muzzle, lips, jaw, chin and ears,
+     with negative elements carving the eye sockets, the almond eye openings, the lip line, nostrils;
+  2. a fine voxel remesh (2.4 mm) so those cuts survive;
+  3. code-sculpt brushes that push the remeshed skin along its normals: lid folds, nasolabial folds,
+     cheek hollows, temple hollows, age lines.
+Eyeballs (wet white with a dark iris) are a separate gear piece, `eyes_human`, sitting in the openings.
+
+Body knobs (body.DEFAULT_BODY, all neutral by default, a plain adult male):
+  face_gaunt 0..1  hollow cheeks and temples, sharp cheekbones (also driven by `gaunt` x 0.6)
+  brow       0..   heavier brow ridge                 (shared with the undead heads)
+  jaw        1.0   jaw width                          (shared)
+  nose       1.0   nose length and projection
+  eyes_deep  0..1  eyes sunk under the brow
+  lips       1.0   lip fullness
+  chin       1.0   chin size
+  age        0..1  sagging, thinner lips, deeper folds, lines
+"""
+import math
+from mathutils import Vector
+import bpy
+
+EYE_R = 0.0118          # eyeball radius (head units)
+EYE_X = 0.0315          # eye centre: half the distance between the pupils
+
+
+def eye_centre(b, hs):
+    """Eyeball centre offset from the head centre (metres), shared by the sculpt and the eyes gear."""
+    deep = b.get('eyes_deep', 0.0) + 0.5 * b.get('age', 0.0) * 0.4
+    return Vector((EYE_X * hs, (-0.0712 + 0.006 * deep) * hs, 0.012 * hs))
+
+
+def head_centre(J, b):
+    hs = b['head'] * b['height'] / 1.8
+    return J['head'] + Vector((0, 0, 0.1 * hs)), hs
+
+
+def sculpt_head(b, J, name='head'):
+    """The living head mesh (with a neck stub that sinks into the body's neck)."""
+    from .body import Meta
+    from .util import bake_mesh, apply_mod
+    hc, hs = head_centre(J, b)
+    gaunt = min(1.0, b.get('face_gaunt', 0.0) + 0.6 * b.get('gaunt', 0.0))
+    age, brow, nose = b.get('age', 0.0), b.get('brow', 0.0), b.get('nose', 1.0)
+    jaw, chin, lips = b.get('jaw', 1.0), b.get('chin', 1.0), b.get('lips', 1.0) * (1 - 0.35 * age)
+    deep = b.get('eyes_deep', 0.0)
+    m = Meta(name, 0.004)
+    V = lambda x, y, z: hc + Vector((x * hs, y * hs, z * hs))
+
+    def E(x, y, z, rx, ry, rz, **kw):
+        return m.ellipsoid(V(x, y, z), rx * hs, ry * hs, rz * hs, **kw)
+
+    def C(a, b_, r, stiff=2.0):
+        return m.capsule(V(*a), V(*b_), r * hs, stiff)
+
+    # cranium, back of the skull, forehead
+    E(0, 0.012, 0.016, 0.077, 0.095, 0.101)
+    E(0, 0.036, -0.012, 0.064, 0.06, 0.064)
+    E(0, -0.052, 0.045, 0.06, 0.04, 0.05, stiff=1.6)
+    # neck stub: ends inside the body's neck (body.py), thinner so the union seam hides under the jaw
+    C((0, 0.012, -0.06), (0, 0.016, -0.17), 0.047)
+    # face block (maxilla), cheek mass, muzzle over the teeth
+    E(0, -0.05, -0.028, 0.053 - 0.004 * gaunt, 0.045, 0.052)
+    for s in (1, -1):
+        E(s * 0.038, -0.05, -0.045, 0.022 * (1 - 0.35 * gaunt), 0.024, 0.028 * (1 + 0.15 * age), stiff=1.2)  # cheeks
+        # zygomatic: cheekbone point under the outer eye, arch running back to the ear
+        E(s * 0.05, -0.067, -0.014, 0.019, 0.013, 0.0115, stiff=1.6 + 0.6 * gaunt)
+        C((s * 0.055, -0.06, -0.016), (s * 0.072, -0.02, -0.01), 0.006 + 0.003 * gaunt, stiff=1.1 + 0.6 * gaunt)
+        # mandible: ramus from under the ear down to the jaw angle, body forward to the chin
+        ga = (s * 0.06 * jaw, 0.0, -0.088)
+        C((s * 0.062, 0.004, -0.04), ga, 0.013, stiff=1.1)
+        C(ga, (s * 0.024, -0.078, -0.108), 0.0125, stiff=1.1)
+    E(0, -0.068, -0.062, 0.034, 0.03, 0.03, stiff=1.4)                                    # muzzle
+    E(0, -0.082, -0.108, 0.021 * chin, 0.016 * chin, 0.016 * chin, stiff=1.5)              # chin
+    E(0, -0.04, -0.084, 0.048 * jaw, 0.042, 0.03, stiff=1.2)                               # under the jaw fill
+    for s in (1, -1):   # undercut below the jaw so its edge reads against the neck
+        E(s * 0.036, -0.04, -0.122, 0.026, 0.032, 0.011, stiff=1.2, neg=True)
+    # brow ridge: two arcs meeting at the glabella, heavier with `brow`
+    bb = 1 + 0.6 * brow
+    for s in (1, -1):
+        E(s * 0.03, -0.087, 0.032, 0.025, 0.011 * bb, 0.0085 * bb, stiff=1.5, rot=_rz(-s * 10))
+    E(0, -0.092, 0.027, 0.01, 0.009, 0.009, stiff=1.4)
+    # nose: bridge, tip, wings, columella; nostrils carved under the wings
+    nl = nose
+    tip = (0, -0.114 * (0.93 + 0.07 * nl), -0.032 * nl)
+    C((0, -0.091, 0.019), (0, -0.104 - 0.006 * nl, -0.012 * nl), 0.0072, stiff=1.8)        # bridge (nasal bone)
+    C((0, -0.104 - 0.006 * nl, -0.012 * nl), tip, 0.0082, stiff=1.8)
+    E(*tip, 0.0105, 0.0095, 0.0095, stiff=2.0)                                             # tip
+    for s in (1, -1):
+        E(s * 0.0125, -0.1 - 0.004 * nl, -0.035 * nl, 0.0085, 0.0085, 0.0075, stiff=1.8)  # alae
+        E(s * 0.0072, -0.108 - 0.004 * nl, -0.0425 * nl, 0.0042, 0.0052, 0.0032, stiff=2.0, neg=True)  # nostrils
+    # lips: upper with a cupid's bow, fuller lower, a cut along the line between them
+    lz = -0.063
+    for s in (1, -1):
+        E(s * 0.009, -0.0955, lz + 0.006, 0.013, 0.0075 * lips, 0.0055 * lips, stiff=1.5, rot=_ry(s * 8))
+    E(0, -0.094, lz - 0.0065, 0.017, 0.0085 * lips, 0.006 * lips, stiff=1.5)
+    C((-0.02, -0.099, lz), (0.02, -0.099, lz), 0.0022, stiff=2.0).use_negative = True
+    E(0, -0.102, lz + 0.016, 0.0035, 0.004, 0.006, stiff=1.6, neg=True)                    # philtrum
+    E(0, -0.095, lz - 0.021, 0.014, 0.006, 0.004, stiff=1.2, neg=True)                     # groove under the lower lip
+    # eyes: a broad socket under the brow, an almond opening for the eyeball
+    ec = eye_centre(b, hs) / hs
+    for s in (1, -1):
+        x = s * ec.x
+        E(x, -0.088 + 0.004 * deep, ec.z + 0.002, 0.021, 0.014 + 0.004 * deep, 0.0135, stiff=1.1 + 0.4 * deep, neg=True)
+        E(x, ec.y - EYE_R * 0.72, ec.z + 0.0098, 0.013, 0.0055, 0.0036, stiff=1.6, rot=_ry(-s * 6))           # upper lid
+        E(x, ec.y - EYE_R * 0.7, ec.z - 0.0098, 0.0115, 0.0048, 0.0028, stiff=1.4)                              # lower lid
+    # ears: a tilted shell with the bowl carved out
+    for s in (1, -1):
+        E(s * 0.08, 0.006, -0.008, 0.009, 0.019, 0.029, stiff=1.8, rot=_rx(-12))
+        E(s * 0.087, 0.004, -0.012, 0.0055, 0.0105, 0.016, stiff=1.8, neg=True, rot=_rx(-12))
+        E(s * 0.078, -0.006, -0.02, 0.006, 0.006, 0.007, stiff=1.5)                                # tragus
+    obj = bake_mesh(m.obj, name)
+    obj = apply_mod(obj, 'REMESH', mode='VOXEL', voxel_size=0.0024 * hs)
+    obj = apply_mod(obj, 'SMOOTH', factor=0.5, iterations=2)
+    _cut(obj, b, hc, hs, lz)
+    _brushes(obj, hc, hs, b, gaunt, age)
+    obj = apply_mod(obj, 'SMOOTH', factor=0.35, iterations=1)
+    return obj
+
+
+def _cut(obj, b, hc, hs, lz):
+    """Boolean the openings metaballs can't carve against the skull's strong field: the almond eye
+    openings (the eyeballs fill them) and the slit between the lips."""
+    from .shapes import sphere
+    ec = eye_centre(b, hs)
+    cutters = []
+    for s in (1, -1):
+        c = hc + Vector((s * ec.x, ec.y - EYE_R * 0.55 * hs, ec.z + 0.0008 * hs))
+        cutters.append(sphere(c, 0.0142 * hs, scale=(1, 0.75, 0.4), rot=(0, -s * 7, 0), segs=20, rings=10, name='cut'))
+    cutters.append(sphere(hc + Vector((0, -0.094 * hs, (lz - 0.0005) * hs)), 0.021 * hs, scale=(1, 0.42, 0.07),
+                          segs=20, rings=8, name='cut'))
+    for c in cutters:
+        mod = obj.modifiers.new('cut', 'BOOLEAN')
+        mod.operation = 'DIFFERENCE'; mod.solver = 'MANIFOLD'; mod.object = c
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        bpy.data.objects.remove(c)
+
+
+def _brushes(obj, hc, hs, b, gaunt, age):
+    """Code-sculpt: push the skin along its normal by smooth falloff brushes (dabs and strokes)."""
+    me = obj.data
+    me.update()
+    vs = [(v.co.copy(), v.normal.copy()) for v in me.vertices]
+    V = lambda x, y, z: hc + Vector((x * hs, y * hs, z * hs))
+    dabs = []   # (centre, radius, depth  (+ out / - in), only-front)
+
+    def stroke(pts, r, d):
+        pts = [V(*p) for p in pts]
+        for a, c in zip(pts, pts[1:]):
+            n = max(2, int((c - a).length / (r * hs * 0.5)))
+            for i in range(n):
+                dabs.append((a.lerp(c, i / n), r * hs, d * hs / 1.0))
+    ec = eye_centre(b, hs) / hs
+    for s in (1, -1):
+        x = s * ec.x
+        # upper lid fold: a crease just under the brow, following the lid
+        stroke([(x - s * 0.012, -0.084, ec.z + 0.016), (x, -0.086, ec.z + 0.019), (x + s * 0.013, -0.08, ec.z + 0.014)], 0.0035, -0.0016 - 0.001 * age)
+        # under-eye: tear trough and a soft bag (age)
+        stroke([(s * 0.018, -0.088, ec.z - 0.012), (x + s * 0.004, -0.085, ec.z - 0.016), (x + s * 0.016, -0.078, ec.z - 0.01)], 0.004, -0.0012 - 0.0018 * age)
+        # nasolabial fold: from the nose wing down past the mouth corner
+        stroke([(s * 0.02, -0.094, -0.038), (s * 0.028, -0.09, -0.055), (s * 0.031, -0.083, -0.075)], 0.0045, -0.0016 - 0.0025 * age - 0.001 * gaunt)
+        # hollow under the cheekbone, temple hollow
+        dabs.append((V(s * 0.054, -0.05, -0.052), 0.02 * hs, -0.006 * gaunt * hs))
+        dabs.append((V(s * 0.072, -0.045, 0.03), 0.016 * hs, -0.004 * gaunt * hs))
+        # jowl sag and crow's feet with age
+        if age:
+            dabs.append((V(s * 0.045, -0.06, -0.09), 0.015 * hs, 0.002 * age * hs))
+            for k in range(3):
+                stroke([(x + s * 0.016, -0.072, ec.z + 0.006 - k * 0.006), (x + s * 0.026, -0.064, ec.z + 0.009 - k * 0.008)], 0.0018, -0.0007 * age)
+    if age:   # forehead lines
+        for k in range(3):
+            z = 0.05 + k * 0.011
+            stroke([(-0.035, -0.086 + k * 0.002, z), (0, -0.089 + k * 0.002, z + 0.002), (0.035, -0.086 + k * 0.002, z)], 0.0022, -0.0008 * age)
+    for i, (co, n) in enumerate(vs):
+        if co.y > hc.y + 0.02 * hs:
+            continue
+        off = 0.0
+        for c, r, d in dabs:
+            dd = (co - c).length
+            if dd < r:
+                t = 1 - dd / r
+                w = t * t * (3 - 2 * t)
+                off = min(off, d * w) if d < 0 else max(off, d * w)
+        if off:
+            me.vertices[i].co = co + n * off
+    me.update()
+
+
+def _rx(a):
+    from mathutils import Euler
+    return Euler((math.radians(a), 0, 0)).to_quaternion()
+
+
+def _ry(a):
+    from mathutils import Euler
+    return Euler((0, math.radians(a), 0)).to_quaternion()
+
+
+def _rz(a):
+    from mathutils import Euler
+    return Euler((0, 0, math.radians(a))).to_quaternion()
+
+
+def union_head(body_obj, head_obj):
+    """Boolean-union the head onto the body (both closed). Returns the body object."""
+    from .util import apply_mod
+    mod = body_obj.modifiers.new('head', 'BOOLEAN')
+    mod.operation = 'UNION'; mod.solver = 'MANIFOLD'; mod.object = head_obj
+    bpy.context.view_layer.objects.active = body_obj
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    bpy.data.objects.remove(head_obj)
+    return body_obj
+
+
+# ── eyes ────────────────────────────────────────────────────────────────────
+
+def _eye_mats(ctx):
+    from . import mats
+    if 'eyeball' not in ctx.M:
+        ctx.M['eyeball'] = mats.make('eye', 'eyeball', color='#a39c90', wear=0, dirt=0, rough=0.12)
+    if 'iris' not in ctx.M:
+        ctx.M['iris'] = mats.make('eye', 'iris', color=ctx.b.get('iris', '#3d4a52'), wear=0, dirt=0, rough=0.1)
+    return ctx.M['eyeball'], ctx.M['iris']
+
+
+def g_eyes_human(ctx, p):
+    """Living eyes: a wet off-white eyeball with a dark iris and pupil, set in the head's eye openings
+    (face.py). On an undead head (`rot`) it gives nothing: those use `eyes` (glowing embers)."""
+    from .shapes import sphere
+    if ctx.b.get('rot', 0):
+        return []
+    white, iris = _eye_mats(ctx)
+    hs = ctx.hs
+    out = []
+    for s in (1, -1):
+        e = eye_centre(ctx.b, hs)
+        c = ctx.head_c + Vector((s * e.x, e.y, e.z))
+        out.append((sphere(c, EYE_R * hs, white, segs=12, rings=8, name='eyeball'), 'head'))
+        # iris: a slightly domed disc on the front of the ball, looking a touch inward and down
+        d = Vector((-s * 0.06, -1, -0.05)).normalized()
+        ic = c + d * (EYE_R * hs * 0.86)
+        out.append((sphere(ic, EYE_R * hs * 0.5, iris, scale=(1, 0.35, 1), rot=_dir_rot(d), segs=10, rings=5, name='iris'), 'head'))
+    return out
+
+
+def _dir_rot(d):
+    """Euler degrees turning -Y onto d (for discs facing forward)."""
+    q = Vector((0, -1, 0)).rotation_difference(d)
+    return tuple(math.degrees(a) for a in q.to_euler())
+
+
+PIECES = {'eyes_human': g_eyes_human}
