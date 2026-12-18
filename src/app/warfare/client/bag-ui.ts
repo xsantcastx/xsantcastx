@@ -1,0 +1,489 @@
+/**
+ * bag-ui.ts — the Bag screen: plain DOM over the world (like chat-ui.ts), opened with B, Tab or I, or the
+ * phone's Bag button. The fight goes on behind it.
+ *
+ * Layout after Diablo II's inventory and Escape from Tarkov's stash (owner's D2R reference): the body
+ * slots on the left as a paper doll, the three gun slots under it with their five attachment sockets,
+ * the bag grid on the right, and what lies on the ground at your feet under the grid.
+ *
+ * One plain action each ("for dummies"): drag to move, R turns, drop on a body slot to wear or hold,
+ * drop an attachment on a gun to fit it, drag a fitted one off its socket to take it off, drag out of
+ * the window to drop it, right-click (long-press on a phone) to use, fit or take. A hover card shows
+ * what it is, its numbers, where it is found and what it is for.
+ * The sim decides everything (sim/bag.ts applyBagOp); this only draws and sends BagOps.
+ */
+import type { BagOp } from '../sim/bag';
+import type { Inventory } from '../sim/inventory';
+import { type EquipSlot, gunStats, type ItemDef, itemDef, type Mount, MOUNTS, type Rarity } from '../sim/items';
+import { WEAPONS } from '../sim/rules';
+import type { Translate } from './social';
+
+export interface BagCell {
+  uid: number; id: string; qty: number; x: number; y: number; w: number; h: number; rot: boolean;
+  /** Guns: serial, rounds loaded, fitted attachments by mount. */
+  serial?: string; ammo?: number; atts?: Partial<Record<Mount, string>>;
+}
+export interface BagPile { pile: number; of?: string; items: BagCell[] }
+export interface BagView {
+  cols: number; rows: number; items: BagCell[]; equip: Partial<Record<EquipSlot, BagCell>>;
+  ground: BagPile[]; scrap: number; armour: number; armourMax: number; using: string | null; alive: boolean;
+}
+
+export interface BagHost {
+  view(): BagView;
+  /** Bumps whenever the view would change (bag, body, ground nearby). */
+  rev(): string;
+  op(op: BagOp): boolean;
+}
+
+export const RARITY_COLOR: Readonly<Record<Rarity, string>> = {
+  common: '#b8ae9a', uncommon: '#7fbf6a', rare: '#7fb2ff', epic: '#b884ff', legendary: '#ffb23f',
+};
+
+/** Paper doll: three columns of body slots, then the guns. */
+const DOLL: readonly (readonly EquipSlot[])[] = [
+  ['head', 'eyes', 'face', 'shoulders', 'cape'],
+  ['torso', 'vest', 'arms', 'hands', 'belt'],
+  ['legs', 'knees', 'feet', 'back'],
+];
+const GUN_SLOTS: readonly EquipSlot[] = ['gun1', 'gun2', 'sidearm'];
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  parent?.appendChild(e);
+  return e;
+}
+
+/** Item icons rendered by the Forge (src/assets/warfare/items.json), when they exist. */
+let icons: Record<string, string> | null = null;
+function loadIcons(): void {
+  if (icons) return;
+  icons = {};
+  fetch('/assets/warfare/items.json').then(r => (r.ok ? r.json() : null)).then((m: Record<string, { icon?: string }> | null) => {
+    if (!m) return;
+    for (const [id, v] of Object.entries(m)) if (v?.icon) icons![id] = v.icon.startsWith('/') ? v.icon : `/${v.icon}`;
+  }).catch(() => undefined);
+}
+
+interface Drag {
+  cell: BagCell; from: 'bag' | 'slot' | 'ground' | 'mount'; pile?: number; slot?: EquipSlot; mount?: Mount; gunUid?: number;
+  rot: boolean; gx: number; gy: number; ghost: HTMLElement; moved: boolean; sx: number; sy: number; pointer: number;
+}
+
+export class BagPanel {
+  private readonly panel: HTMLElement;
+  private readonly doll: HTMLElement;
+  private readonly guns: HTMLElement;
+  private readonly grid: HTMLElement;
+  private readonly ground: HTMLElement;
+  private readonly foot: HTMLElement;
+  private readonly card: HTMLElement;
+  private readonly toggle: HTMLButtonElement;
+  private opened = false;
+  private drawn = '';
+  private cell = 44;
+  private view: BagView | null = null;
+  private drag: Drag | null = null;
+  private press = 0;
+
+  constructor(private readonly root: HTMLElement, private readonly host: BagHost, private readonly t: Translate, private readonly touch: boolean) {
+    loadIcons();
+    root.replaceChildren();
+    this.toggle = el('button', 'wf-btn wf-b-toggle', root, t('warfare.bag.button'));
+    this.toggle.type = 'button';
+    this.toggle.dataset['testid'] = 'wf-bag-toggle';
+    this.toggle.addEventListener('click', () => this.setOpen(!this.opened));
+    this.panel = el('div', 'wf-b-panel', root);
+    this.panel.setAttribute('role', 'dialog');
+    this.panel.setAttribute('aria-label', t('warfare.bag.title'));
+    this.panel.dataset['testid'] = 'wf-bag';
+    const head = el('div', 'wf-b-head', this.panel);
+    el('h2', 'wf-b-title', head, t('warfare.bag.title'));
+    const close = el('button', 'wf-btn wf-b-close', head, t('warfare.bag.close'));
+    close.type = 'button';
+    close.addEventListener('click', () => this.setOpen(false));
+    const body = el('div', 'wf-b-body', this.panel);
+    const left = el('div', 'wf-b-left', body);
+    this.doll = el('div', 'wf-b-doll', left);
+    this.guns = el('div', 'wf-b-guns', left);
+    const right = el('div', 'wf-b-right', body);
+    this.grid = el('div', 'wf-b-grid', right);
+    this.grid.dataset['zone'] = 'grid';
+    el('div', 'wf-b-sub', right, t('warfare.bag.ground'));
+    this.ground = el('div', 'wf-b-ground', right);
+    this.foot = el('div', 'wf-b-foot', this.panel);
+    this.card = el('div', 'wf-b-card', root);
+    this.card.setAttribute('role', 'tooltip');
+    this.panel.addEventListener('contextmenu', e => e.preventDefault());
+    this.panel.addEventListener('pointerdown', e => this.down(e));
+    this.panel.addEventListener('pointerover', e => this.hover(e));
+    this.panel.addEventListener('pointerout', () => { if (!this.drag) this.card.classList.remove('wf-b-card-on'); });
+    window.addEventListener('pointermove', this.moveFn);
+    window.addEventListener('pointerup', this.upFn);
+    window.addEventListener('pointercancel', this.upFn);
+    this.setOpen(false);
+  }
+
+  get isOpen(): boolean { return this.opened; }
+
+  setOpen(on: boolean): void {
+    this.opened = on;
+    this.root.classList.toggle('wf-b-open', on);
+    this.toggle.setAttribute('aria-expanded', String(on));
+    this.card.classList.remove('wf-b-card-on');
+    this.drawn = '';
+    if (on) this.update();
+  }
+
+  /** R while dragging turns the item. Returns true when the key was used. */
+  key(code: string): boolean {
+    if (code === 'KeyR' && this.drag) { this.drag.rot = !this.drag.rot; this.sizeGhost(); return true; }
+    return false;
+  }
+
+  /** Each frame: redraw only when the bag or the ground nearby changed. */
+  update(): void {
+    if (!this.opened || this.drag) return;
+    const rev = this.host.rev();
+    if (rev === this.drawn) return;
+    this.drawn = rev;
+    this.view = this.host.view();
+    this.render(this.view);
+  }
+
+  dispose(): void {
+    window.removeEventListener('pointermove', this.moveFn);
+    window.removeEventListener('pointerup', this.upFn);
+    window.removeEventListener('pointercancel', this.upFn);
+  }
+
+  // ── Drawing ────────────────────────────────────────────────────────────
+
+  private render(v: BagView): void {
+    const t = this.t;
+    // Phones: cells shrink to fit the screen height, never under 30 px (≥44 px buttons stay elsewhere).
+    this.cell = this.touch ? Math.max(30, Math.min(44, Math.floor((innerHeight - 170) / Math.max(v.rows + 2, 8)))) : 44;
+    this.panel.style.setProperty('--cell', `${this.cell}px`);
+
+    this.doll.replaceChildren();
+    for (const col of DOLL) {
+      const c = el('div', 'wf-b-col', this.doll);
+      for (const slot of col) this.slotBox(c, slot, v.equip[slot], 1.7, 1.7);
+    }
+    this.guns.replaceChildren();
+    for (const slot of GUN_SLOTS) {
+      const row = el('div', 'wf-b-gunrow', this.guns);
+      const it = v.equip[slot];
+      this.slotBox(row, slot, it, 4.6, 1.6);
+      const sockets = el('div', 'wf-b-sockets', row);
+      for (const m of MOUNTS) {
+        const s = el('div', 'wf-b-sock', sockets);
+        s.title = t(`warfare.mount.${m}`);
+        s.dataset['mount'] = m;
+        if (it) s.dataset['gun'] = String(it.uid);
+        const att = it?.atts?.[m];
+        if (att) {
+          s.dataset['att'] = att;
+          s.style.setProperty('--rar', RARITY_COLOR[itemDef(att)?.rarity ?? 'common']);
+          this.face(s, att, 1);
+        } else el('span', 'wf-b-sock-l', s, t(`warfare.mount.${m}`).slice(0, 3));
+      }
+    }
+
+    this.grid.replaceChildren();
+    this.grid.style.setProperty('--cols', String(v.cols));
+    this.grid.style.setProperty('--rows', String(v.rows));
+    for (let y = 0; y < v.rows; y++) for (let x = 0; x < v.cols; x++) {
+      const c = el('div', 'wf-b-cell', this.grid);
+      c.dataset['x'] = String(x); c.dataset['y'] = String(y);
+    }
+    for (const it of v.items) {
+      const b = this.itemBox(this.grid, it);
+      const [w, h] = it.rot ? [it.h, it.w] : [it.w, it.h];
+      b.style.left = `calc(var(--cell) * ${it.x})`; b.style.top = `calc(var(--cell) * ${it.y})`;
+      b.style.width = `calc(var(--cell) * ${w})`; b.style.height = `calc(var(--cell) * ${h})`;
+      b.dataset['from'] = 'bag';
+      if (itemDef(it.id)?.gun) b.dataset['gun'] = String(it.uid);
+    }
+
+    this.ground.replaceChildren();
+    if (!v.ground.length) el('p', 'wf-b-none', this.ground, t('warfare.bag.groundNone'));
+    for (const p of v.ground) {
+      const row = el('div', 'wf-b-pile', this.ground);
+      if (p.of) el('span', 'wf-b-pile-of', row, t('warfare.loot.bagOf', { name: p.of }));
+      for (const it of p.items) {
+        const b = this.itemBox(row, it, true);
+        b.dataset['from'] = 'ground';
+        b.dataset['pile'] = String(p.pile);
+      }
+      const all = el('button', 'wf-btn wf-b-takeall', row, t('warfare.bag.takeAll'));
+      all.type = 'button';
+      all.dataset['testid'] = 'wf-take-all';
+      all.addEventListener('click', () => { this.host.op({ op: 'take', pile: p.pile }); this.drawn = ''; this.update(); });
+    }
+
+    this.foot.replaceChildren();
+    el('span', 'wf-b-scrap', this.foot, t('warfare.bag.scrap', { n: v.scrap }));
+    el('span', 'wf-b-armour', this.foot, t('warfare.bag.armour', { n: `${Math.round(v.armour)}/${v.armourMax}` }));
+    if (v.using) el('span', 'wf-b-using', this.foot, t('warfare.bag.using', { name: t(`warfare.item.${v.using}`) }));
+    el('span', 'wf-b-help', this.foot, t(this.touch ? 'warfare.bag.helpTouch' : 'warfare.bag.help'));
+  }
+
+  private slotBox(parent: HTMLElement, slot: EquipSlot, it: BagCell | undefined, w: number, h: number): void {
+    const s = el('div', `wf-b-slot wf-b-slot-${slot}`, parent);
+    s.dataset['slot'] = slot;
+    s.style.width = `calc(var(--cell) * ${w})`;
+    s.style.height = `calc(var(--cell) * ${h})`;
+    if (!it) { el('span', 'wf-b-slot-l', s, this.t(`warfare.slot.${slot}`)); return; }
+    const b = this.itemBox(s, it);
+    b.dataset['from'] = 'slot';
+    b.dataset['slot'] = slot;
+    if (it.serial) b.dataset['gun'] = String(it.uid);
+  }
+
+  /** One item: rarity frame, icon (or its name), stack count; legendary items glow. */
+  private itemBox(parent: HTMLElement, it: BagCell, small = false): HTMLElement {
+    const d = itemDef(it.id);
+    const b = el('div', `wf-b-item wf-b-r-${d?.rarity ?? 'common'}${small ? ' wf-b-item-s' : ''}`, parent);
+    b.dataset['uid'] = String(it.uid);
+    b.dataset['id'] = it.id;
+    b.style.setProperty('--rar', RARITY_COLOR[d?.rarity ?? 'common']);
+    if (small) { b.style.width = `calc(var(--cell) * ${Math.min(it.w, 3)})`; b.style.height = `calc(var(--cell) * ${Math.min(it.h, 2)})`; }
+    this.face(b, it.id, it.w);
+    if (it.qty > 1) el('span', 'wf-b-qty', b, String(it.qty));
+    if (it.atts && Object.keys(it.atts).length) el('span', 'wf-b-atts', b, '+' + Object.keys(it.atts).length);
+    return b;
+  }
+
+  private face(b: HTMLElement, id: string, w: number): void {
+    const src = icons?.[id] ?? icons?.[itemDef(id)?.id ?? ''];
+    if (src) {
+      const img = el('img', 'wf-b-icon', b);
+      img.src = src; img.alt = ''; img.draggable = false;
+    } else el('span', `wf-b-name${w <= 1 ? ' wf-b-name-s' : ''}`, b, this.t(`warfare.item.${itemDef(id)?.id ?? id}`));
+  }
+
+  // ── Hover card ─────────────────────────────────────────────────────────
+
+  private hover(e: PointerEvent): void {
+    if (this.drag) return;
+    const tgt = (e.target as HTMLElement).closest<HTMLElement>('[data-uid], [data-att]');
+    if (!tgt) { this.card.classList.remove('wf-b-card-on'); return; }
+    const id = tgt.dataset['id'] ?? tgt.dataset['att']!;
+    const cell = this.find(Number(tgt.dataset['uid']));
+    this.fillCard(id, cell);
+    const r = tgt.getBoundingClientRect();
+    const cw = 290;
+    const x = r.right + 10 + cw > innerWidth ? Math.max(6, r.left - cw - 10) : r.right + 10;
+    this.card.style.left = `${x}px`;
+    this.card.style.top = `${Math.max(6, Math.min(innerHeight - 260, r.top))}px`;
+    this.card.classList.add('wf-b-card-on');
+  }
+
+  private fillCard(id: string, cell: BagCell | undefined): void {
+    const t = this.t, d = itemDef(id);
+    this.card.replaceChildren();
+    if (!d) return;
+    this.card.style.setProperty('--rar', RARITY_COLOR[d.rarity]);
+    el('div', 'wf-b-c-name', this.card, t(`warfare.item.${d.id}`) + (cell && cell.qty > 1 ? ` x${cell.qty}` : ''));
+    el('div', 'wf-b-c-rar', this.card, `${t(`warfare.rarity.${d.rarity}`)} · ${t('warfare.bag.size', { w: d.w, h: d.h })}`);
+    const lines = el('ul', 'wf-b-c-lines', this.card);
+    const line = (s: string, cls = '') => el('li', cls, lines, s);
+    for (const s of statLines(d, t, cell)) line(s);
+    el('div', 'wf-b-c-found', this.card, t('warfare.bag.found', { v: t(`warfare.found.${d.found}`) }));
+    el('div', 'wf-b-c-use', this.card, t(`warfare.use.${d.use}`));
+  }
+
+  private find(uid: number): BagCell | undefined {
+    const v = this.view;
+    if (!v || !Number.isFinite(uid)) return undefined;
+    return v.items.find(i => i.uid === uid) ?? Object.values(v.equip).find(i => i?.uid === uid) ?? v.ground.flatMap(p => p.items).find(i => i.uid === uid);
+  }
+
+  // ── Dragging ───────────────────────────────────────────────────────────
+
+  private down(e: PointerEvent): void {
+    const tgt = (e.target as HTMLElement).closest<HTMLElement>('[data-uid], [data-att]');
+    if (!tgt) return;
+    e.preventDefault();
+    const gunUid = tgt.dataset['gun'] ? Number(tgt.dataset['gun']) : undefined;
+    let cell: BagCell | undefined;
+    let from: Drag['from'];
+    if (tgt.dataset['att'] && !tgt.dataset['uid']) {
+      const att = tgt.dataset['att']!;
+      const d = itemDef(att)!;
+      cell = { uid: -1, id: att, qty: 1, x: 0, y: 0, w: d.w, h: d.h, rot: false };
+      from = 'mount';
+    } else {
+      cell = this.find(Number(tgt.dataset['uid']));
+      from = (tgt.dataset['from'] as Drag['from']) ?? 'bag';
+    }
+    if (!cell) return;
+    if (e.button === 2) { this.quick(cell, from, tgt); return; }
+    const r = tgt.getBoundingClientRect();
+    // The ghost lives on <body> (outside the component's styles), so it carries its own.
+    const ghost = el('div', 'wf-b-ghost', document.body);
+    Object.assign(ghost.style, {
+      position: 'fixed', zIndex: '60', pointerEvents: 'none', display: 'grid', placeItems: 'center', opacity: '0.85',
+      background: 'rgba(20,17,15,0.85)', border: `2px solid ${RARITY_COLOR[itemDef(cell.id)?.rarity ?? 'common']}`,
+      color: '#e8dcc4', font: '600 11px Georgia, serif', textAlign: 'center', boxSizing: 'border-box',
+    });
+    this.face(ghost, cell.id, cell.w);
+    this.drag = {
+      cell, from, pile: tgt.dataset['pile'] ? Number(tgt.dataset['pile']) : undefined, slot: tgt.dataset['slot'] as EquipSlot | undefined,
+      mount: tgt.dataset['mount'] as Mount | undefined, gunUid, rot: cell.rot,
+      gx: from === 'bag' ? Math.floor((e.clientX - r.left) / this.cell) : 0, gy: from === 'bag' ? Math.floor((e.clientY - r.top) / this.cell) : 0,
+      ghost, moved: false, sx: e.clientX, sy: e.clientY, pointer: e.pointerId,
+    };
+    this.sizeGhost();
+    this.placeGhost(e.clientX, e.clientY);
+    this.card.classList.remove('wf-b-card-on');
+    // Phones: holding still is the right-click.
+    if (this.touch) {
+      clearTimeout(this.press);
+      this.press = window.setTimeout(() => {
+        const d = this.drag;
+        if (d && !d.moved) { this.cancelDrag(); this.quick(d.cell, d.from, tgt); }
+      }, 480);
+    }
+  }
+
+  private readonly moveFn = (e: PointerEvent) => {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.pointer) return;
+    if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6) d.moved = true;
+    this.placeGhost(e.clientX, e.clientY);
+  };
+
+  private readonly upFn = (e: PointerEvent) => {
+    const d = this.drag;
+    if (!d || e.pointerId !== d.pointer) return;
+    clearTimeout(this.press);
+    this.cancelDrag();
+    if (!d.moved) return;
+    const under = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+    this.dropAt(d, under, e.clientX, e.clientY);
+    this.drawn = '';
+    this.update();
+  };
+
+  private cancelDrag(): void {
+    this.drag?.ghost.remove();
+    this.drag = null;
+  }
+
+  private sizeGhost(): void {
+    const d = this.drag!;
+    const [w, h] = d.rot ? [d.cell.h, d.cell.w] : [d.cell.w, d.cell.h];
+    d.ghost.style.width = `${w * this.cell}px`;
+    d.ghost.style.height = `${h * this.cell}px`;
+  }
+
+  private placeGhost(x: number, y: number): void {
+    const d = this.drag!;
+    d.ghost.style.left = `${x - (d.gx + 0.5) * this.cell}px`;
+    d.ghost.style.top = `${y - (d.gy + 0.5) * this.cell}px`;
+  }
+
+  private dropAt(d: Drag, under: HTMLElement | null, cx: number, cy: number): void {
+    const op = (o: BagOp) => this.host.op(o);
+    const slotEl = under?.closest<HTMLElement>('[data-slot]');
+    const gunEl = under?.closest<HTMLElement>('[data-gun]');
+    const inPanel = !!under?.closest('.wf-b-panel');
+    const def = itemDef(d.cell.id);
+
+    if (d.from === 'mount') {
+      // Off a socket: into the bag (anywhere on the panel).
+      if (d.gunUid !== undefined && d.mount && inPanel) op({ op: 'detach', gun: d.gunUid, mount: d.mount });
+      return;
+    }
+    if (d.from === 'ground') {
+      if (!inPanel || d.pile === undefined) return;
+      if (!op({ op: 'take', pile: d.pile, uid: d.cell.uid })) return;
+      if (slotEl) op({ op: 'equip', uid: d.cell.uid, slot: slotEl.dataset['slot'] as EquipSlot });
+      return;
+    }
+    // An attachment onto a gun (in a body slot or in the bag).
+    if (def?.attachment && gunEl) { op({ op: 'attach', uid: d.cell.uid, gun: Number(gunEl.dataset['gun']) }); return; }
+    if (slotEl && slotEl.dataset['slot'] !== d.slot) { op({ op: 'equip', uid: d.cell.uid, slot: slotEl.dataset['slot'] as EquipSlot }); return; }
+    if (under?.closest('[data-zone="grid"]')) {
+      const r = this.grid.getBoundingClientRect();
+      const x = Math.floor((cx - r.left) / this.cell) - d.gx, y = Math.floor((cy - r.top) / this.cell) - d.gy;
+      op({ op: 'move', uid: d.cell.uid, x, y, rot: d.rot });
+      return;
+    }
+    if (!inPanel) op({ op: 'drop', uid: d.cell.uid });
+  }
+
+  /** Right-click / long-press: the obvious action for that item. */
+  private quick(cell: BagCell, from: Drag['from'], tgt: HTMLElement): void {
+    const d = itemDef(cell.id);
+    const op = (o: BagOp) => this.host.op(o);
+    if (from === 'ground') op({ op: 'take', pile: Number(tgt.dataset['pile']), uid: cell.uid });
+    else if (from === 'mount') { const g = tgt.dataset['gun']; if (g) op({ op: 'detach', gun: Number(g), mount: tgt.dataset['mount'] as Mount }); }
+    else if (d?.med) op({ op: 'use', uid: cell.uid });
+    else if (d?.attachment) {
+      const v = this.view!;
+      const target = [v.equip.gun1, v.equip.sidearm, v.equip.gun2].find(g => g && fitsGun(cell.id, g));
+      if (target) op({ op: 'attach', uid: cell.uid, gun: target.uid });
+    } else if (d?.gun && from === 'bag') op({ op: 'equip', uid: cell.uid, slot: d.slot === 'sidearm' ? 'sidearm' : this.view?.equip.gun2 ? 'gun1' : 'gun2' });
+    else if (d?.gear && d.slot && from === 'bag') op({ op: 'equip', uid: cell.uid, slot: d.slot as EquipSlot });
+    this.drawn = '';
+    this.update();
+  }
+}
+
+function fitsGun(attId: string, gun: BagCell): boolean {
+  const g = itemDef(gun.id)?.gun;
+  return !!g && !!itemDef(attId)?.attachment?.fits.includes(gunClassOf(g.weapon));
+}
+const gunClassOf = (w: keyof typeof WEAPONS) => itemDef(w)!.gun!.cls;
+
+/** The numbers a hover card shows for an item (guns with their fitted attachments). */
+export function statLines(d: ItemDef, t: Translate, cell?: BagCell): string[] {
+  const out: string[] = [];
+  if (d.gun) {
+    const w = WEAPONS[d.gun.weapon];
+    const st = gunStats(d.gun.weapon, Object.values(cell?.atts ?? {}) as string[]);
+    out.push(t('warfare.istat.damage', { v: w.pellets ? `${w.pellets} x ${w.damage}` : w.damage }));
+    out.push(t('warfare.istat.rate', { v: (1 / w.interval).toFixed(1) }));
+    out.push(t('warfare.istat.mag', { v: cell?.ammo !== undefined ? `${cell.ammo} / ${st.magazine}` : st.magazine }));
+    out.push(t('warfare.istat.range', { v: Math.round(st.range / 16) }));
+    out.push(t('warfare.istat.reload', { v: st.reloadS.toFixed(1) }));
+    for (const m of MOUNTS) { const a = cell?.atts?.[m]; if (a) out.push(`${t(`warfare.mount.${m}`)}: ${t(`warfare.item.${a}`)}`); }
+  }
+  if (d.attachment) {
+    const fx = d.attachment.fx;
+    for (const k of ['spreadMul', 'rangeMul', 'reloadMul', 'noiseMul', 'handlingMul', 'viewMul'] as const) {
+      const v = fx[k];
+      if (v !== undefined) out.push(`${t(`warfare.fx.${k}`)} ${v < 1 ? '−' : '+'}${Math.round(Math.abs(1 - v) * 100)}%`);
+    }
+    if (fx.magPct) out.push(`${t('warfare.fx.magPct')} +${Math.round(fx.magPct * 100)}%`);
+    if (fx.silenced) out.push(t('warfare.fx.silenced'));
+    if (fx.light) out.push(t('warfare.fx.light'));
+    if (fx.laser) out.push(t('warfare.fx.laser'));
+    if (fx.heartbeat) out.push(t('warfare.fx.heartbeat'));
+    out.push(t('warfare.bag.fits', { v: d.attachment.fits.map(c => t(`warfare.class.${c}`)).join(', ') }));
+  }
+  if (d.gear?.armour) out.push(t('warfare.istat.armour', { v: d.gear.armour }));
+  if (d.gear?.bagRows) out.push(t('warfare.istat.rows', { v: d.gear.bagRows }));
+  if (d.gear?.nightVision || d.gear?.thermal) out.push(t('warfare.fx.light'));
+  if (d.med && d.med.heal) out.push(t('warfare.istat.heal', { v: d.med.heal, s: d.med.useS }));
+  if (d.scrap) out.push(t('warfare.istat.scrap', { v: d.scrap * (cell?.qty ?? 1) }));
+  return out;
+}
+
+/** The view of a soldier's bag for this screen (sizes as the sim counts them). */
+export function cellsOf(inv: Inventory, size: (uid: number) => [number, number], extra: (uid: number) => Partial<BagCell>): { items: BagCell[]; equip: Partial<Record<EquipSlot, BagCell>> } {
+  const mk = (uid: number, x: number, y: number, rot: boolean): BagCell => {
+    const it = inv.items.get(uid)!;
+    const [w, h] = size(uid);
+    return { uid, id: it.id, qty: it.qty, x, y, w, h, rot, ...extra(uid) };
+  };
+  const equip: Partial<Record<EquipSlot, BagCell>> = {};
+  for (const [slot, uid] of Object.entries(inv.equip) as [EquipSlot, number][]) equip[slot] = mk(uid, 0, 0, false);
+  return { items: inv.bag.map(p => mk(p.uid, p.x, p.y, p.rot)), equip };
+}
+

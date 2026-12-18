@@ -6,7 +6,7 @@
  *  - no secrets in the code.
  */
 import * as path from 'node:path';
-import { cleanName, sanitizeInput } from '../../../src/app/warfare/sim/protocol';
+import { cleanName, sanitizeBagOp, sanitizeInput } from '../../../src/app/warfare/sim/protocol';
 import { CHAT_MAX, cleanChat } from '../../../src/app/warfare/sim/chat';
 import { fail, listFiles, num, pass, read, rel, ROOT, seeded, SIM, worst, type Department, type GateResult } from '../lib/kit';
 
@@ -70,6 +70,16 @@ export function fuzz(cases: number, seed = 1): GateResult {
         if ('extra' in m || 'polluted' in ({} as Record<string, unknown>)) bad('sanitizeInput copied unknown keys or polluted Object', raw);
       }
     } catch (e) { bad(`sanitizeInput threw ${(e as Error).message}`, raw); }
+    // Bag actions: the same junk with an op name glued on, so every branch gets hostile values.
+    const ops = ['move', 'equip', 'attach', 'detach', 'drop', 'use', 'take', 'boom'];
+    const bagRaw = raw && typeof raw === 'object' ? { ...(raw as object), op: ops[Math.floor(r() * ops.length)], uid: junk(r), x: junk(r), y: junk(r), slot: junk(r), mount: junk(r), gun: junk(r), pile: junk(r) } : raw;
+    try {
+      const b = sanitizeBagOp(bagRaw) as Record<string, unknown> | null;
+      if (b) {
+        for (const k of ['uid', 'x', 'y', 'gun', 'pile']) if (k in b && !(Number.isInteger(b[k]) && (b[k] as number) >= 0)) bad(`sanitizeBagOp let a bad ${k} through`, bagRaw);
+        if (Object.keys(b).some(k => !['op', 'uid', 'x', 'y', 'rot', 'slot', 'gun', 'mount', 'pile'].includes(k))) bad('sanitizeBagOp copied unknown keys', bagRaw);
+      }
+    } catch (e) { bad(`sanitizeBagOp threw ${(e as Error).message}`, bagRaw); }
     const s = junk(r);
     try {
       const n = cleanName(s);

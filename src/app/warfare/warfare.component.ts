@@ -15,6 +15,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { TranslationService } from '../translation.service';
 import { WARFARE_I18N } from './warfare.i18n';
+import { WARFARE_ITEMS_I18N } from './warfare-items.i18n';
 import { metres, WarfareGame, type LockerView } from './client/game';
 
 export type LockerTab = 'loadout' | 'skins' | 'stats' | 'front';
@@ -46,6 +47,7 @@ export class WarfareComponent {
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
   private readonly hud = viewChild.required<ElementRef<HTMLElement>>('hud');
   private readonly chat = viewChild.required<ElementRef<HTMLElement>>('chat');
+  private readonly bagHost = viewChild.required<ElementRef<HTMLElement>>('bag');
 
   readonly started = signal(false);
   readonly menuOpen = signal(false);
@@ -65,6 +67,7 @@ export class WarfareComponent {
 
   constructor() {
     this.i18n.register(WARFARE_I18N);
+    this.i18n.register(WARFARE_ITEMS_I18N);
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.touch.set(matchMedia('(pointer: coarse)').matches);
@@ -75,6 +78,7 @@ export class WarfareComponent {
           onMenu: () => this.zone.run(() => this.toggleMenu()),
           hud: this.hud().nativeElement,
           chat: this.chat().nativeElement,
+          bag: this.bagHost().nativeElement,
         });
         this.game.start();
       });

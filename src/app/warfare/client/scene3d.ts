@@ -11,7 +11,7 @@ import {
   ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry,
   Color, CylinderGeometry, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight,
   InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
-  OrthographicCamera, PCFSoftShadowMap, Plane, PlaneGeometry, PointLight, Raycaster, RingGeometry, Scene, SphereGeometry,
+  OrthographicCamera, PCFShadowMap, Plane, PlaneGeometry, PointLight, Raycaster, RingGeometry, Scene, SphereGeometry,
   Sprite, SpotLight, SpriteMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -93,7 +93,8 @@ export class WarScene {
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    // PCFSoftShadowMap is gone from Three.js (it fell back to this with a warning on every load).
+    this.renderer.shadowMap.type = PCFShadowMap;
     this.scene.background = new Color(0x050507);
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -387,19 +388,21 @@ export class WarScene {
     this.havenFire.intensity = 55 + Math.sin(t * 7) * 4;
     this.applyDaylight(t);
 
-    // Safe-zone rings: gold when safe, grey when closed, pulsing red while you are tagged.
+    // Safe-zone rings: old brass when safe, grey when closed, pulsing red while you are tagged. The resting
+    // ring is a worn inlay in the stone (D2R refs: no glowing UI lines in the world), not a neon stroke.
+    const BRASS = 0xa8783a, BRASS_A = 0.5;
     const tagged = !!me && !me.inSafe && t < me.combatUntil;
     const pulse = 0.5 + 0.5 * Math.sin(t * 6);
     const setRing = (mesh: Mesh, color: number, opacity: number) => {
       const mat = mesh.material as MeshBasicMaterial;
       mat.color.setHex(color); mat.opacity = opacity;
     };
-    setRing(this.rings.haven, tagged ? 0xc0392b : 0xd9a441, tagged ? 0.4 + pulse * 0.5 : 0.85);
+    setRing(this.rings.haven, tagged ? 0xc0392b : BRASS, tagged ? 0.4 + pulse * 0.5 : BRASS_A);
     const { index, closesIn } = activeOutpost(t);
     this.rings.outposts.forEach((mesh, i) => {
       if (i !== index) setRing(mesh, 0x5a5650, 0.35);
       else if (tagged) setRing(mesh, 0xc0392b, 0.4 + pulse * 0.5);
-      else setRing(mesh, closesIn < OUTPOST_WARN_S ? 0xff7a1a : 0xd9a441, closesIn < OUTPOST_WARN_S ? 0.4 + pulse * 0.5 : 0.85);
+      else setRing(mesh, closesIn < OUTPOST_WARN_S ? 0xff7a1a : BRASS, closesIn < OUTPOST_WARN_S ? 0.4 + pulse * 0.5 : BRASS_A);
     });
     const o = OUTPOSTS[index];
     this.outpostFire.position.set(o.x / TILE, 2.2, o.y / TILE);
