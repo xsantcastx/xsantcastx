@@ -67,6 +67,7 @@ class Base:
         self.ref.hide_render = True
         self.ctx_M = {}
         self.ctx = gear.Ctx(self.J, self.ctx_M, self.body, self.b)
+        self.ctx.ref, self.ctx.vreg = self.ref, self.vreg      # cloth sims collide with the bare body
 
     def dress(self):
         """Underclothes on the bare body (material regions only), bake, parent."""

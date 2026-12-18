@@ -29,8 +29,8 @@
    {"type": "skull_mask"},
    {"type": "skull_boss", "at": "belt"},
    {"type": "spine_ridge", "count": 11},
-   {"type": "robe", "length": 0.92, "gap": 55},
-   {"type": "robe", "top": "shoulders", "length": 1.32, "gap": 230, "hem": 1.6, "folds": 11, "seed": 3, "mat": "cape"},
+   {"type": "robe", "length": 0.92, "gap": 55, "sim": true, "bending": 50},
+   {"type": "robe", "top": "shoulders", "length": 1.32, "gap": 205, "hem": 2.4, "folds": 11, "seed": 3, "mat": "cape", "sim": true, "bending": 35},
    {"type": "belt", "mat": "leather", "pouch_mat": "leather", "holster": false}
  ],
  "variants": {}}
