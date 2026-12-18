@@ -1,0 +1,3 @@
+{"id": "knee_pads", "kind": "item", "slot": "knees", "texture": 256,
+ "materials": {"pad": {"kind": "polymer", "color": "#1c1c1e", "wear": 0.5, "dirt": 0.7}},
+ "gear": [{"type": "knee_pads"}]}

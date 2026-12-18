@@ -1,0 +1,5 @@
+{"id": "boots_combat", "kind": "item", "slot": "feet", "texture": 512,
+ "materials": {"boots": {"kind": "leather", "color": "coyote", "wear": 0.5, "dirt": 1.0}, "sole": {"kind": "rubber", "color": "black", "dirt": 0.9}},
+ "garment": [{"regions": ["foot"], "mat": "boots", "thickness": 0.02}],
+ "gear": [{"type": "boots", "sole": "sole"}, {"type": "cuffs", "trouser": null, "boot": "boots", "sleeve": null}],
+ "variants": {"black": {"materials": {"boots": {"color": "#1e1c1a"}}}}}

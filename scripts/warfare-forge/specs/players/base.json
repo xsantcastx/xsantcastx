@@ -1,0 +1,61 @@
+{
+  "id": "player",
+  "kind": "base",
+  "note": "Every player spawns like this: plain undershirt, shorts, socks. Gear is equipped on top (specs/items).",
+  "body": {
+    "height": 1.8,
+    "bulk": 1.02,
+    "shoulders": 1.04
+  },
+  "tris": 6500,
+  "texture": 1024,
+  "materials": {
+    "skin": {
+      "kind": "skin",
+      "color": "skin_mid",
+      "wear": 0,
+      "dirt": 0.6
+    },
+    "undershirt": {
+      "kind": "fabric",
+      "color": "#4a4740",
+      "wear": 0.2,
+      "dirt": 0.7
+    },
+    "shorts": {
+      "kind": "fabric",
+      "color": "#2e2c28",
+      "wear": 0.2,
+      "dirt": 0.7
+    },
+    "socks": {
+      "kind": "fabric",
+      "color": "#3a3631",
+      "wear": 0.1,
+      "dirt": 1.0
+    },
+    "hair": {
+      "kind": "fabric",
+      "color": "#1e1712",
+      "wear": 0,
+      "dirt": 0.3,
+      "scale": 3.0
+    }
+  },
+  "outfit": {
+    "torso": "undershirt",
+    "hips": "shorts",
+    "thigh": "shorts",
+    "foot": "socks"
+  },
+  "thickness": {
+    "undershirt": 0.004,
+    "shorts": 0.005
+  },
+  "gear": [
+    {
+      "type": "hair",
+      "style": "crop"
+    }
+  ]
+}

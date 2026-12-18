@@ -1,0 +1,6 @@
+{"id": "tshirt", "kind": "item", "slot": "torso", "texture": 512,
+ "materials": {"shirt": {"kind": "fabric", "color": "#5a5850", "wear": 0.3, "dirt": 0.7}},
+ "garment": [{"regions": ["torso", "upper_arm"], "mat": "shirt", "thickness": 0.009}],
+ "variants": {"black": {"materials": {"shirt": {"color": "#1e1e20"}}},
+              "olive": {"materials": {"shirt": {"color": "olive"}}},
+              "bloodied": {"materials": {"shirt": {"color": "#6a675e", "blood": 0.8}}}}}

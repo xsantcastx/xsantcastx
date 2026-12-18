@@ -1,0 +1,3 @@
+{"id": "scavenger", "kind": "loadout", "base": "base",
+ "items": ["tshirt", "trousers_cargo", "boots_combat", "beanie", "backpack_assault"],
+ "variants": {"tshirt": "olive", "trousers_cargo": "jeans", "boots_combat": "black", "backpack_assault": "coyote"}}

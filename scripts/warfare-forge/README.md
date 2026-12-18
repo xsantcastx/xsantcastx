@@ -1,0 +1,95 @@
+# Warfare Forge: our own 3D model maker
+
+Every 3D model in XsantcastX Warfare is made here, from code: soldiers, the undead, guns,
+attachments, clothes and armour. Nothing is bought or downloaded (owner's decision, 2026-12-18).
+A short JSON spec goes in; a game-ready GLB comes out (skinned, animated where it moves, one baked
+texture set, meshopt-compressed).
+
+## Setup (once per machine)
+
+```bash
+python3 -m venv /tmp/bpyenv && /tmp/bpyenv/bin/pip install bpy   # Blender 5.3 as a module, Python 3.13
+```
+
+Node is needed for compression (`npx @gltf-transform/cli@4`, fetched on first use).
+
+## Make things
+
+```bash
+PY=/tmp/bpyenv/bin/python
+$PY scripts/warfare-forge/forge.py scripts/warfare-forge/specs/items/helmet_combat.json   # one piece + its skins
+$PY scripts/warfare-forge/forge.py scripts/warfare-forge/specs/**/*.json --attachments    # everything (~6 min)
+$PY scripts/warfare-forge/preview.py scripts/warfare-forge/specs/loadouts/soldier.json /tmp/soldier.png --clip aim
+```
+
+Output goes to `src/assets/warfare/models/`:
+
+| Folder | What | From |
+|---|---|---|
+| `characters/player.glb` | the base body every player spawns in (undershirt, shorts, socks, hair) with all soldier clips | `specs/players/base.json` |
+| `items/<id>[_<skin>].glb` | one equippable piece per file, each skin its own file | `specs/items/*.json` |
+| `characters/<id>.glb` | all-in-one NPCs and the undead (walker, brute, ghoul) with their clips | `specs/characters/*.json` |
+| `guns/<id>.glb`, `guns/attachments/<id>.glb` | guns with socket empties, attachments | `specs/guns/*.json`, `forge/guns.py` |
+
+`specs/loadouts/*.json` are presets (base + items + chosen skins) for bots, previews and starter kits.
+
+## Spec kinds
+
+- **base**: `body` numbers (see `body.DEFAULT_BODY`: height, bulk, shoulders, hunch, gaunt, arm_len,
+  hand, head, jaw, claws, finger_len, asym, seed, plan "brute"), `materials`, `outfit` (body region ->
+  material: head, neck, torso, hips, upper_arm, forearm, hand, thigh, shin, foot), `gear`.
+- **item**: `slot`, `materials`, `garment` (regions of the body surface pushed out as clothing),
+  `gear` (hard pieces from `forge/gear.py`), `variants` (skins: material overrides), `texture`, `tris`.
+- **character**: everything of base + item in one mesh, plus `clips`: soldier, zombie, brute, ghoul.
+- **gun**: parametric parts; styles listed at the top of `forge/guns.py`.
+
+Materials: `kind` (fabric, camo, leather, rubber, skin, zombie_skin, flesh, metal_painted, gunmetal,
+polymer, wood, cloth_torn, bone, eyes_glow), `color` (hex or a `mats.PALETTE` name), `color2`/`color3`
+(camo), `wear`, `dirt`, `blood` (0..1), `scale`, `emit`.
+
+## Add a new kind of piece
+
+Write `def g_<name>(ctx, p)` in `forge/gear.py` returning `[(mesh_object, bone_name), ...]`. Place
+it from `ctx.J` (joints), `ctx.girth(z)` (torso cross-section), `ctx.limb(a, b, t)` (limb radius),
+`ctx.head_c`, and take materials with `ctx.mat(key)`. Build shapes with `forge/shapes.py` (box, cyl,
+sphere, torus, solidify). It is then usable as `{"type": "<name>", ...}` in any spec.
+
+## Conventions (the game depends on these)
+
+- Metres, Blender Z up, figures face -Y (glTF +Z). Bone names: root, hips, spine, chest, neck, head,
+  shoulder/upper_arm/forearm/hand .L/.R, thigh/shin/foot/toe .L/.R, gun, weapon. Never rename them.
+- `weapon` is the gun socket. Guns: origin at the grip, barrel -Y, sockets `socket_optic`,
+  `socket_muzzle`, `socket_under`, `socket_mag`, `socket_offhand`.
+- Budgets: player body 6.5k tris, items 0.2–3.5k, walker ≈5k, brute/ghoul ≤ 8k, guns ≤ 3.5k,
+  attachments ≤ 600. GLBs: characters ≤ 450 KB, items ≤ 200 KB, guns ≤ 120 KB after compression.
+
+## Equipping in Three.js
+
+```ts
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const player = SkeletonUtils.clone((await loader.loadAsync('assets/warfare/models/characters/player.glb')).scene);
+const skeleton = (player.getObjectByProperty('type', 'SkinnedMesh') as SkinnedMesh).skeleton;
+const bones = new Map(skeleton.bones.map(b => [b.name, b]));
+
+function equip(itemScene: Object3D): void {       // an items/<id>.glb scene
+  itemScene.traverse(o => {
+    if (!(o as SkinnedMesh).isSkinnedMesh) return;
+    const m = o as SkinnedMesh;
+    const mapped = m.skeleton.bones.map(b => bones.get(b.name)!);
+    m.bind(new Skeleton(mapped, m.skeleton.boneInverses), m.bindMatrix);
+    player.add(m);                                  // the item's own armature is not needed
+  });
+}
+// Guns: player.getObjectByName('weapon')!.add(gunScene); gunScene.rotation.x = -Math.PI / 2;
+// Shadows: set light.shadow.normalBias ≈ 0.02 or skinned meshes show stripe acne.
+```
+
+## Quality bar
+
+Render a preview of anything you add (`preview.py`, and the game-light viewer if you have one) and
+look at it before committing. Dark, gritty, worn, readable from the isometric camera: chunky
+silhouettes, strong value contrast between pieces, never pale plastic.
