@@ -1,0 +1,155 @@
+/**
+ * map.ts — Ashfall, the first Warfare map: a ruined city laid out like a crater, Haven in the middle.
+ *
+ * Generated from a seed so the server and every client build the same tiles without sending them.
+ * Streets run on a 12-tile grid; each block holds a broken building (walls with doors and holes,
+ * rubble, supply crates). The Haven square in the centre is open paving.
+ */
+import { HAVEN_RADIUS, MAP_PX, MAP_TILES, OUTPOST_RADIUS, OUTPOSTS, TILE } from './rules';
+
+export const Tile = {
+  Ground: 0,
+  Road: 1,
+  Wall: 2,
+  Rubble: 3,
+  Plaza: 4,
+  Crate: 5,
+  Floor: 6,
+} as const;
+export type Tile = (typeof Tile)[keyof typeof Tile];
+
+export interface WarMap {
+  size: number;
+  tiles: Uint8Array;
+}
+
+/** Small, fast, seedable PRNG (mulberry32). Shared by the map and the sim so a seed replays exactly. */
+export function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const BLOCK = 12;
+const ROAD = 3;
+
+export function buildAshfall(seed: number): WarMap {
+  const n = MAP_TILES;
+  const tiles = new Uint8Array(n * n);
+  const rand = rng(seed);
+  const set = (x: number, y: number, t: Tile) => { if (x >= 0 && y >= 0 && x < n && y < n) tiles[y * n + x] = t; };
+
+  // Streets on the grid, ground everywhere else.
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      tiles[y * n + x] = (x % BLOCK < ROAD || y % BLOCK < ROAD) ? Tile.Road : Tile.Ground;
+    }
+  }
+
+  // One ruined building per block.
+  for (let by = 0; by < n; by += BLOCK) {
+    for (let bx = 0; bx < n; bx += BLOCK) {
+      const x0 = bx + ROAD + 1 + Math.floor(rand() * 2);
+      const y0 = by + ROAD + 1 + Math.floor(rand() * 2);
+      const x1 = bx + BLOCK - 2 - Math.floor(rand() * 2);
+      const y1 = by + BLOCK - 2 - Math.floor(rand() * 2);
+      if (x1 - x0 < 3 || y1 - y0 < 3) continue;
+      if (rand() < 0.12) { // an empty lot: rubble and a crate or two
+        for (let i = 0; i < 6; i++) set(x0 + Math.floor(rand() * (x1 - x0)), y0 + Math.floor(rand() * (y1 - y0)), Tile.Rubble);
+        set(x0 + 1 + Math.floor(rand() * (x1 - x0 - 1)), y0 + 1 + Math.floor(rand() * (y1 - y0 - 1)), Tile.Crate);
+        continue;
+      }
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, Tile.Floor);
+      for (let x = x0; x <= x1; x++) { set(x, y0, Tile.Wall); set(x, y1, Tile.Wall); }
+      for (let y = y0; y <= y1; y++) { set(x0, y, Tile.Wall); set(x1, y, Tile.Wall); }
+      // Two doors on different sides, two tiles wide so a fight can move through.
+      const first = Math.floor(rand() * 4);
+      const sides = [first, (first + 1 + Math.floor(rand() * 3)) % 4];
+      for (const s of sides) {
+        const along = s < 2 ? x0 + 1 + Math.floor(rand() * (x1 - x0 - 2)) : y0 + 1 + Math.floor(rand() * (y1 - y0 - 2));
+        for (let k = 0; k < 2; k++) {
+          if (s === 0) set(along + k, y0, Tile.Floor);
+          if (s === 1) set(along + k, y1, Tile.Floor);
+          if (s === 2) set(x0, along + k, Tile.Floor);
+          if (s === 3) set(x1, along + k, Tile.Floor);
+        }
+      }
+      // Shell damage: a few wall tiles blown out into rubble.
+      for (let i = 0; i < 3; i++) {
+        const onX = rand() < 0.5;
+        const x = onX ? x0 + 1 + Math.floor(rand() * (x1 - x0 - 1)) : (rand() < 0.5 ? x0 : x1);
+        const y = onX ? (rand() < 0.5 ? y0 : y1) : y0 + 1 + Math.floor(rand() * (y1 - y0 - 1));
+        set(x, y, Tile.Rubble);
+      }
+      // Cover inside.
+      const crates = 1 + Math.floor(rand() * 2);
+      for (let i = 0; i < crates; i++) set(x0 + 2 + Math.floor(rand() * Math.max(1, x1 - x0 - 3)), y0 + 2 + Math.floor(rand() * Math.max(1, y1 - y0 - 3)), Tile.Crate);
+    }
+  }
+
+  // Haven and the three Outposts: paved circles (plus a tile of margin).
+  const safe = [{ x: MAP_PX / 2, y: MAP_PX / 2, r: HAVEN_RADIUS + TILE }, ...OUTPOSTS.map(o => ({ x: o.x, y: o.y, r: OUTPOST_RADIUS + TILE }))];
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      for (const z of safe) if (Math.hypot((x + 0.5) * TILE - z.x, (y + 0.5) * TILE - z.y) < z.r) tiles[y * n + x] = Tile.Plaza;
+    }
+  }
+
+  // The city edge: a solid wall all round.
+  for (let i = 0; i < n; i++) { set(i, 0, Tile.Wall); set(i, n - 1, Tile.Wall); set(0, i, Tile.Wall); set(n - 1, i, Tile.Wall); }
+  return { size: n, tiles };
+}
+
+export function tileAt(map: WarMap, tx: number, ty: number): Tile {
+  if (tx < 0 || ty < 0 || tx >= map.size || ty >= map.size) return Tile.Wall;
+  return map.tiles[ty * map.size + tx] as Tile;
+}
+
+export function isSolid(t: Tile): boolean {
+  return t === Tile.Wall || t === Tile.Crate;
+}
+
+export function solidAtPx(map: WarMap, x: number, y: number): boolean {
+  return isSolid(tileAt(map, Math.floor(x / TILE), Math.floor(y / TILE)));
+}
+
+/** Can a circle of radius r stand at (x, y)? */
+export function circleFree(map: WarMap, x: number, y: number, r: number): boolean {
+  const tx0 = Math.floor((x - r) / TILE), tx1 = Math.floor((x + r) / TILE);
+  const ty0 = Math.floor((y - r) / TILE), ty1 = Math.floor((y + r) / TILE);
+  for (let ty = ty0; ty <= ty1; ty++) {
+    for (let tx = tx0; tx <= tx1; tx++) {
+      if (!isSolid(tileAt(map, tx, ty))) continue;
+      const nx = Math.max(tx * TILE, Math.min(x, tx * TILE + TILE));
+      const ny = Math.max(ty * TILE, Math.min(y, ty * TILE + TILE));
+      if ((x - nx) ** 2 + (y - ny) ** 2 < r * r) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Distance along a ray until it meets a solid tile (DDA grid walk), capped at maxDist.
+ * Bullets and line-of-sight both use it.
+ */
+export function rayToWall(map: WarMap, x: number, y: number, dx: number, dy: number, maxDist: number): number {
+  let tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
+  const stepX = dx > 0 ? 1 : -1, stepY = dy > 0 ? 1 : -1;
+  const tDeltaX = dx === 0 ? Infinity : Math.abs(TILE / dx);
+  const tDeltaY = dy === 0 ? Infinity : Math.abs(TILE / dy);
+  let tMaxX = dx === 0 ? Infinity : ((dx > 0 ? (tx + 1) * TILE - x : x - tx * TILE) / Math.abs(dx));
+  let tMaxY = dy === 0 ? Infinity : ((dy > 0 ? (ty + 1) * TILE - y : y - ty * TILE) / Math.abs(dy));
+  let t = 0;
+  while (t < maxDist) {
+    if (tMaxX < tMaxY) { t = tMaxX; tMaxX += tDeltaX; tx += stepX; }
+    else { t = tMaxY; tMaxY += tDeltaY; ty += stepY; }
+    if (t >= maxDist) break;
+    if (isSolid(tileAt(map, tx, ty))) return t;
+  }
+  return maxDist;
+}
