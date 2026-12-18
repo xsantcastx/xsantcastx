@@ -1,9 +1,13 @@
 # Warfare Forge: our own 3D model maker
 
 Every 3D model in XsantcastX Warfare is made here, from code: soldiers, the undead, guns,
-attachments, clothes and armour. Nothing is bought or downloaded (owner's decision, 2026-12-18).
+attachments, clothes and armour. Nothing is bought; free CC0 assets and open-source tools are used where they save time (owner, 2026-12-18; licence rules in PIPELINE.md).
 A short JSON spec goes in; a game-ready GLB comes out (skinned, animated where it moves, one baked
 texture set, meshopt-compressed).
+
+**Read [PIPELINE.md](PIPELINE.md) first:** how pro studios build characters, items and props, what the
+Forge already does, what it is missing, and the free CC0 tools and libraries we use instead of
+rebuilding them (MPFB2 bodies, clothes fitting, Poly Haven / ambientCG materials, trim sheets).
 
 ## Setup (once per machine)
 
