@@ -725,6 +725,100 @@ def _laminar_front(ctx, p, m, rv, out, xl):
             out.append((_rivet_at(ctx, kg[i][2], rv, r=0.0042, xlim=xl), bone_of(kg[i][2].z)))
 
 
+def _rib(pts, r0, r1, mat, name='rib'):
+    """A thick rib along pts, tapering r0 -> r1: tapered rods with knuckle spheres at the joints."""
+    out = []
+    n = len(pts) - 1
+    for i in range(n):
+        ra, rb = r0 + (r1 - r0) * i / n, r0 + (r1 - r0) * (i + 1) / n
+        out.append(_rod(pts[i], pts[i + 1], ra, mat, r2=rb, segs=8, name=name))
+        if i:
+            out.append(sphere(pts[i], ra * 0.99, mat, segs=8, rings=5, name=name))
+    out.append(sphere(pts[-1], r1 * 1.1, mat, segs=8, rings=5, name=name))
+    return out
+
+
+def _bone_cage_front(ctx, p, m, rv, out, xl):
+    """The cuirass front as a bone cage (our own design): a dark plate underlay, a heavy column of
+    vertebrae down the sternum with their processes pointing out, `ribs` pairs of thick ribs curving
+    round the torso and down at the flanks, each rib clasped to the column by an iron saddle and
+    bound halfway out by an iron band, and two iron filigree plates over the upper chest with a round
+    boss medallion near each shoulder. p: ribs (5), reach (degrees round the flank, 92), rib_r, column (vertebrae), column_size, bone (material key, default 'bone'),
+    under (underlay material key), plate (filigree plate material key), filigree (scroll material key), boss (boss material key)."""
+    J, k = ctx.J, ctx.k
+    bm_ = ctx.mat(p.get('bone', 'bone'))
+    um = ctx.mat(p.get('under', p.get('mat', 'iron')))
+    fm = ctx.mat(p.get('filigree', p.get('mat', 'iron')))
+    bsm = ctx.mat(p.get('boss', p.get('mat', 'iron')))
+    zt = J['neck'].z - 0.05 * k
+    zb = J['hips'].z + 0.07 * k
+    bone_of = lambda z: 'chest' if z > J['spine'].z + 0.06 else 'spine'
+    # underlay: the laminar, flat (no chevron), dark
+    out += laminar(ctx, um, rv, zt, zb, p.get('bands', 7), arc=tuple(p.get('arc', (194, 346))),
+                   chevron=0.004, keel=0.0, xlim=xl, bone_of=bone_of)
+    # sternum column: vertebrae from the collar notch to the belly, the top two big (a vertebra gorget)
+    nv = p.get('column', 9)
+    zc0, zc1 = J['neck'].z - 0.015 * k, J['spine'].z - 0.04 * k
+    for i in range(nv):
+        z = zc0 + (zc1 - zc0) * i / (nv - 1)
+        sz = p.get('column_size', 0.06) * k * (1.25 if i < 2 else 1.0 - 0.25 * i / nv)
+        c = _body_pt(ctx, z, math.radians(270), 0.044 + (0.01 if i < 2 else 0.0), xl)
+        out += [(o, bone_of(z)) for o in vertebra(c, sz, bm_, rot=(-90, 0, 180))]
+    # ribs
+    nr = p.get('ribs', 5)
+    zr0, zr1 = J['chest'].z - 0.02 * k, J['spine'].z - 0.01 * k
+    for i in range(nr):
+        z = zr0 + (zr1 - zr0) * i / max(1, nr - 1)
+        reach = p.get('reach', 92) - 6 * i                      # how far round the flank (degrees from the centre)
+        r0 = p.get('rib_r', 0.016) * k * (1 - 0.15 * i / nr)
+        for sg in (-1, 1):
+            pts = []
+            for j in range(13):
+                t = j / 12
+                a = math.radians(270 + sg * (9 + reach * t))
+                zz = z + 0.012 * k * math.sin(t * math.pi * 0.6) - 0.07 * k * t ** 1.6   # up off the spine, then down the flank
+                pts.append(_body_pt(ctx, zz, a, 0.042 - 0.008 * t, xl))
+            out += [(o, bone_of(z)) for o in _rib(pts, r0, r0 * 0.55, bm_)]
+            # iron saddle clasping the rib to the column, two rivets
+            q = pts[0]
+            ob = _out(ctx, q, xl)
+            out.append((box(q + ob * 0.006, (0.014 * k, 0.012 * k, 0.03 * k), m, bevel=0.002,
+                            rot=(0, 0, math.degrees(math.atan2(ob.y, ob.x)) + 90), name='clasp'), bone_of(z)))
+            for dz in (-0.009, 0.009):
+                out.append((_rivet_at(ctx, q + ob * 0.012 + Vector((0, 0, dz * k)), rv, r=0.0032, xlim=xl), bone_of(z)))
+            # iron band binding the rib halfway out
+            w = pts[6]
+            d = (pts[7] - pts[5]).normalized()
+            out.append((torus(w, r0 * 1.05, 0.0028 * k, m, rot=tuple(math.degrees(x) for x in Vector((0, 0, 1)).rotation_difference(d).to_euler()),
+                              segs=12, ring=5, name='rib_band'), bone_of(z)))
+    # filigree plates over the upper chest, a boss medallion near each shoulder
+    zf_hi = J['neck'].z - 0.045 * k
+    zf_lo = zr0 + 0.025 * k
+    for arc, sg in (((204, 250), -1), ((290, 336), 1)):
+        pl, g = plate(ctx, ctx.mat(p.get('plate', p.get('mat', 'iron'))), arc, lambda u: zf_lo + 0.02 * k * (u if sg < 0 else 1 - u), lambda u: zf_hi - 0.02 * k * (1 - u if sg < 0 else u),
+                      0.034, nodes=(0, 0.5, 1), nv=4, sub=4, thick=0.004, xlim=xl, name='filigree_plate')
+        out.append((pl, 'chest'))
+        out.append((tube(_edge_loop(g), 0.0036, m, closed=True, name='rim'), 'chest'))
+        # scrolls: two spirals curling inward from the plate's centre, laid on its surface
+        mid = g[2][len(g[0]) // 2]
+        ob = _out(ctx, mid, xl)
+        side = Vector((-ob.y, ob.x, 0))
+        for turn in (1, -1):
+            pts = []
+            for j in range(22):
+                t = j / 21
+                ang = turn * t * math.tau * 1.15
+                rr = 0.028 * k * (1 - 0.75 * t)
+                pts.append(mid + side * (turn * 0.012 * k + math.cos(ang) * rr * 0.9) + Vector((0, 0, math.sin(ang) * rr * 0.75)) + ob * 0.006)
+            out.append((tube(pts, 0.0024 * k, fm, ring=5, name='filigree'), 'chest'))
+        # boss near the shoulder end of the plate
+        bp = g[3][1 if sg < 0 else -2]
+        ob = _out(ctx, bp, xl)
+        rot = tuple(math.degrees(x) for x in Vector((0, 0, 1)).rotation_difference(ob).to_euler())
+        out.append((torus(bp + ob * 0.008, 0.02 * k, 0.0045 * k, m, rot=rot, segs=16, ring=6, name='boss_ring'), 'chest'))
+        out.append((sphere(bp + ob * 0.006, 0.016 * k, bsm, scale=(1, 1, 0.55), rot=rot, segs=14, rings=8, name='boss'), 'chest'))
+
+
 def g_cuirass(ctx, p):
     """Breastplate, belly lames, backplate and gorget, all measured off the torso so they hug it.
 
@@ -741,6 +835,8 @@ def g_cuirass(ctx, p):
     ctr = lambda u: abs(2 * u - 1)
     if p.get('style') == 'laminar':
         _laminar_front(ctx, p, m, rv, out, xl)
+    elif p.get('style') == 'bone_cage':
+        _bone_cage_front(ctx, p, m, rv, out, xl)
     else:
         _plate_front(ctx, p, m, rv, out, xl, ctr)
     # backplate
@@ -775,18 +871,23 @@ def _collar(ctx, c, m, rv, out):
     """A high standing collar: `lames` (2) flared plates rising round the back and sides of the neck
     to `height`, open at the front by `open` degrees, the top cut into `points` spikes `dag` degrees
     tall, every top edge rolled in `rim` (material key) and riveted at the foot. Cupped outward so it
-    frames the head and catches rim light."""
+    frames the head and catches rim light. Also: mat (material key, default the cuirass's), width
+    (radius scale), flare (bells the top edge out, a coat collar), foot (lower edge angle, -52),
+    thick, rim_r."""
     J, k = ctx.J, ctx.k
     rim_m = ctx.mat(c.get('rim', 'iron'))
+    if c.get('mat'):
+        m = ctx.mat(c['mat'])
     h, op, nl = c.get('height', 0.11) * k, c.get('open', 90), c.get('lames', 2)
+    wid = c.get('width', 1.0)
     th = (-90 + op / 2, 270 - op / 2)
     for i in range(nl):
         s = 1 + 0.07 * (nl - 1 - i)          # the outer lame sits lower and wider, the inner one rises above it
-        R = (0.125 * k * s, 0.118 * k * s, h * 1.35)
+        R = (0.125 * k * s * wid, 0.118 * k * s * wid, h * 1.35)
         cz = J['neck'].z + h * (0.95 - 0.28 * (nl - 1 - i))
         at = Vector((0, J['neck'].y + 0.012, cz))
         top = -4 - 3 * (nl - 1 - i)
-        out.append((shell(at, R, th, (top, -52), m, nu=34, nv=6, thick=0.005, ridge=0.006 * k,
+        out.append((shell(at, R, th, (top, c.get('foot', -52)), m, nu=34, nv=6, thick=c.get('thick', 0.005), ridge=0.006 * k, flare=c.get('flare', 0.0),
                           dag=-c.get('dag', 9) * (1 - 0.35 * (nl - 1 - i)), teeth=c.get('points', 5), name='collar'), 'chest'))
         M = _frame(at, (0, 0, 0))
         dg, tt = c.get('dag', 9) * (1 - 0.35 * (nl - 1 - i)), c.get('points', 5)
@@ -795,8 +896,8 @@ def _collar(ctx, c, m, rv, out):
             u = j / 60
             a = math.radians(th[0] + (th[1] - th[0]) * u)
             ph_ = math.radians(top) + math.radians(dg) * (1 - abs(math.sin(u * math.pi * tt))) ** 2
-            pts.append(M @ shell_point(R, a, ph_))
-        out.append((tube(pts, 0.0034 * k, rim_m, name='rim'), 'chest'))
+            pts.append(M @ shell_point(R, a, ph_, c.get('flare', 0.0), 1.0))
+        out.append((tube(pts, c.get('rim_r', 0.0034) * k, rim_m, name='rim'), 'chest'))
         out += [(o, 'chest') for o in rivets(at, R, (th[0] + 12, th[1] - 12), -46, rv, n=7, r=0.0036 * k)]
 
 
