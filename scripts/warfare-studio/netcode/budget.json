@@ -21,8 +21,8 @@
   "averagePlayersOnlinePerServer": 8,
   "perClientKBpsCapNote": "Target for a full front at p95 (256 kbit/s, fine on a phone on 4G). Above it the gate warns; above the baseline by more than 10% it fails.",
   "baseline": {
-    "measured": "2026-12-18, seed 11, 6 s after a 5 s warm-up",
-    "fullFrontKBpsP95": 68.7,
-    "typicalKBpsAvg": 6.4
+    "measured": "2026-12-18 after the delta + 15 Hz cut (was 68.7 / 6.4), seed 11, 6 s after a 5 s warm-up",
+    "fullFrontKBpsP95": 44,
+    "typicalKBpsAvg": 2.3
   }
 }

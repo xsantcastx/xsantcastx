@@ -12,7 +12,7 @@ import { drainLedger, type LedgerEntry } from '../../src/app/warfare/sim/ledger'
 import { accept, decline, invite, INVITE_TTL_S, leave, partyOf } from '../../src/app/warfare/sim/party';
 import {
   cleanName, FRONT_SEED, MAX_FRONT_PLAYERS, PROTOCOL_VERSION, sanitizeInput, SIM_HZ, SNAPSHOT_HZ,
-  type ChatLineMsg, type InputMsg, type InviteMsg, type RosterMsg, type SysMsg, type WelcomeMsg,
+  type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type RosterMsg, type SysMsg, type WelcomeMsg,
 } from '../../src/app/warfare/sim/protocol';
 import { addSoldier, createWorld, drainEvents, setInput, step, type WarEvent, type World } from '../../src/app/warfare/sim/world';
 import { MemorySink, type LedgerSink } from './ledger-sink';
@@ -64,6 +64,8 @@ interface Player {
   chat: ChatBucket;
   chatOver: number;
   recent: string[];
+  /** Your soldier as last sent: the next snapshot carries only what changed (sim/protocol.ts meDelta). */
+  lastMe: MeView | null;
 }
 
 export class FrontRoom extends Room {
@@ -98,7 +100,7 @@ export class FrontRoom extends Room {
     const name = cleanName(options?.name) ?? `Guest ${1000 + Math.floor(Math.random() * 9000)}`;
     addSoldier(this.world, client.sessionId, name, false);
     const idle: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
-    this.players.set(client.sessionId, { queue: [], lastSeq: 0, ack: 0, last: idle, tokens: INPUT_BURST, refillAt: Date.now(), overLimit: 0, chat: createBucket(Date.now() / 1000), chatOver: 0, recent: [] });
+    this.players.set(client.sessionId, { queue: [], lastSeq: 0, ack: 0, last: idle, tokens: INPUT_BURST, refillAt: Date.now(), overLimit: 0, chat: createBucket(Date.now() / 1000), chatOver: 0, recent: [], lastMe: null });
     const welcome: WelcomeMsg = { v: PROTOCOL_VERSION, id: client.sessionId, seed: FRONT_SEED, time: this.world.time, front: this.roomId, region: frontConfig.region };
     client.send('welcome', welcome);
     this.broadcastRoster();
@@ -279,7 +281,9 @@ export class FrontRoom extends Room {
       const me = this.world.soldiers.get(client.sessionId);
       const p = this.players.get(client.sessionId);
       if (!me || !p) continue;
-      client.send('snap', snapshotFor(this.world, me, p.ack, events));
+      const { msg, full } = snapshotFor(this.world, me, p.ack, events, p.lastMe);
+      p.lastMe = full;
+      client.send('snap', msg);
     }
   }
 

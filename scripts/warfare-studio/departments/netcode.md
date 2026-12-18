@@ -15,11 +15,14 @@ servers, the egress price, the per-player target, and the accepted baseline.
 baseline. Warns when a full front is over the per-player target or the bill is over budget. When you
 make it smaller, lower the baseline in `budget.json` in the same PR.
 
-**Where it stands (2026-12-18):** about 1.1 kB a snapshot at 20 a second. Eight players online on
-each server around the clock would cost about $33/month in egress on top of $26 of servers, so the
-current budget pays for about two players online at all times. The first Netcode job is cutting
-bytes: delta snapshots (send only what changed), fewer updates for far-away zombies, and smaller
-numbers on the wire. Any paid resource still needs the owner's go-ahead.
+**Where it stands (2026-12-18):** the first cut is in. Your own soldier now travels as a delta (only
+the fields that changed; usually x, y and aim), idle numbers are rounded so they stop changing,
+standing soldiers leave out their stance, and snapshots go out 15 times a second instead of 20 (each
+message also pays about 60 bytes of network headers). A player on a typical front went from 6.4 to
+about 2.3 kB/s. With 8 players online on each server around the clock that is about $11/month of
+egress on top of $26 of servers. Next levers, in order: a shorter shot event (the biggest part of a
+busy front's snapshot), fewer updates for far-away zombies, and the hosting choice itself (cheaper
+network tier, or one server first). Any paid resource still needs the owner's go-ahead.
 
 **Done when:** `game-server` tests pass (`npm test` in `game-server/`), `netcode budget` was run and its
 numbers are in the PR, and the protocol version is bumped for any breaking wire change.

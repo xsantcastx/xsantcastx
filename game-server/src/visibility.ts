@@ -5,17 +5,23 @@
  */
 import { canSee, canSeeSoldier, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
 import { partyOf } from '../../src/app/warfare/sim/party';
-import type { MeView, PartyView, SnapshotMsg, SoldierView, ZombieView } from '../../src/app/warfare/sim/protocol';
+import { meDelta, type MeView, type PartyView, type SnapshotMsg, type SoldierView, type ZombieView } from '../../src/app/warfare/sim/protocol';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * Your own soldier, rounded to what matters on screen (a tenth of a pixel, a hundredth of a second), so
+ * an idle field stays equal from one snapshot to the next and drops out of the delta (sim/protocol.ts).
+ */
 export function meView(s: Soldier): MeView {
   return {
-    x: s.x, y: s.y, aim: s.aim, hp: s.hp, alive: s.alive, respawnAt: s.respawnAt,
+    x: r1(s.x), y: r1(s.y), aim: r3(s.aim), hp: r1(s.hp), alive: s.alive, respawnAt: r2(s.respawnAt),
     guns: [[s.guns[0].id, s.guns[0].ammo], [s.guns[1].id, s.guns[1].ammo]],
-    active: s.active, nextShotAt: s.nextShotAt, reloadUntil: s.reloadUntil, combatUntil: s.combatUntil,
-    shieldUntil: s.shieldUntil, inSafe: s.inSafe, kills: s.kills, zombieKills: s.zombieKills, killedBy: s.killedBy,
+    active: s.active, nextShotAt: r2(s.nextShotAt), reloadUntil: r2(s.reloadUntil), combatUntil: r2(s.combatUntil),
+    shieldUntil: r2(s.shieldUntil), inSafe: s.inSafe, kills: s.kills, zombieKills: s.zombieKills, killedBy: s.killedBy,
   };
 }
 
@@ -24,7 +30,8 @@ export function visibleTo(w: World, me: Soldier): { s: SoldierView[]; z: ZombieV
   const s: SoldierView[] = [];
   for (const o of w.soldiers.values()) {
     if (o === me || !o.alive || !canSeeSoldier(w, me, o)) continue;
-    s.push([o.id, r1(o.x), r1(o.y), r3(o.aim), Math.ceil(o.hp), o.active, o.stance]);
+    // Standing is the default (the client reads a missing stance as 'stand'): 6 bytes saved per soldier.
+    s.push(o.stance === 'stand' ? [o.id, r1(o.x), r1(o.y), r3(o.aim), Math.ceil(o.hp), o.active] : [o.id, r1(o.x), r1(o.y), r3(o.aim), Math.ceil(o.hp), o.active, o.stance]);
   }
   const z: ZombieView[] = [];
   for (const q of w.zombies) {
@@ -98,10 +105,15 @@ export function partyView(w: World, me: Soldier): PartyView | null {
   return { id: p.id, k: p.kills, z: p.zombieKills, m };
 }
 
-export function snapshotFor(w: World, me: Soldier, ack: number, events: readonly WarEvent[]): SnapshotMsg {
+/**
+ * One client's snapshot. `lastMe` is the view of their soldier sent last time (null for their first
+ * snapshot): only the fields that changed are sent. Keep the returned `full` for the next call.
+ */
+export function snapshotFor(w: World, me: Soldier, ack: number, events: readonly WarEvent[], lastMe: MeView | null = null): { msg: SnapshotMsg; full: MeView } {
   const { s, z } = visibleTo(w, me);
   const party = partyView(w, me);
-  return { t: w.time, ack, me: meView(me), s, z, e: eventsFor(w, me, events), ...(party ? { party } : {}) };
+  const full = meView(me);
+  return { msg: { t: r3(w.time), ack, me: meDelta(lastMe, full), s, z, e: eventsFor(w, me, events), ...(party ? { party } : {}) }, full };
 }
 
 /** A silenced hit: a point 300 px out on a bearing up to ±60° off the true one, so the arc is vague. */

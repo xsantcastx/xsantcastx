@@ -7,7 +7,7 @@
 import * as path from 'node:path';
 import { pack } from 'msgpackr';
 import { snapshotFor } from '../../../game-server/src/visibility';
-import { MAX_FRONT_PLAYERS, SIM_HZ, SNAPSHOT_HZ } from '../../../src/app/warfare/sim/protocol';
+import { MAX_FRONT_PLAYERS, SIM_HZ, SNAPSHOT_HZ, type MeView } from '../../../src/app/warfare/sim/protocol';
 import { createWorld, step } from '../../../src/app/warfare/sim/world';
 import { fail, fmt, num, pass, read, STUDIO, table, warn, worst, type Department } from '../lib/kit';
 
@@ -35,14 +35,21 @@ export function measure(players: number, seconds: number, overhead: number, seed
   const every = Math.round(SIM_HZ / SNAPSHOT_HZ);
   const sizes: number[] = [];
   const steps = Math.round(seconds * SIM_HZ);
-  // Warm up 5 s so bots leave Haven and spread out before counting.
-  for (let i = 0; i < 5 * SIM_HZ; i++) { step(w, 1 / SIM_HZ); w.events.length = 0; }
-  for (let i = 1; i <= steps; i++) {
+  const last = new Map<string, MeView>();
+  // Warm up 5 s so bots leave Haven and spread out (and everyone's first, complete snapshot is sent).
+  const warm = 5 * SIM_HZ;
+  for (let i = 1; i <= warm + steps; i++) {
     step(w, 1 / SIM_HZ);
     if (i % every) continue;
+    const counting = i > warm;
     const events = w.events.splice(0);
     // Colyseus sends messages as msgpack (msgpackr), so this is the size on the wire before framing.
-    for (const s of w.soldiers.values()) sizes.push(pack(snapshotFor(w, s, i, events)).length + overhead);
+    // Each client gets only what changed about its own soldier since its last snapshot, as on the server.
+    for (const s of w.soldiers.values()) {
+      const { msg, full } = snapshotFor(w, s, i, events, last.get(s.id) ?? null);
+      last.set(s.id, full);
+      if (counting) sizes.push(pack(msg).length + overhead);
+    }
   }
   sizes.sort((a, b) => a - b);
   const avg = sizes.reduce((a, b) => a + b, 0) / sizes.length;

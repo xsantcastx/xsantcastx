@@ -16,18 +16,30 @@ const forgeHere = () => fs.existsSync(path.join(FORGE, 'forge.py'));
 export function checkAssets(): GateResult {
   if (!forgeHere()) return warn('the Forge is not on this branch yet (scripts/warfare-forge/): asset checks start when it lands');
   const out: GateResult[] = [];
+  // The Forge's own conventions (its README): a spec's "id" names its GLB (specs/players/base.json builds
+  // characters/player.glb), and an item builds one file per skin, <id>_<skin>.glb. Ids are unique per kind.
   const ids = new Map<string, string>();
+  const itemIds: string[] = [];
   for (const f of listFiles(SPECS, n => n.endsWith('.json'))) {
-    let spec: { id?: string };
+    const kind = path.basename(path.dirname(f));
+    let spec: { id?: unknown };
     try { spec = JSON.parse(read(f)); } catch (e) { out.push(fail(`${rel(f)}: not valid JSON (${(e as Error).message})`)); continue; }
-    if (spec.id !== path.basename(f, '.json')) out.push(fail(`${rel(f)}: id "${spec.id}" must match the file name`));
-    if (spec.id && ids.has(spec.id)) out.push(fail(`${rel(f)}: id "${spec.id}" already used by ${ids.get(spec.id)}`));
-    if (spec.id) ids.set(spec.id, rel(f));
+    if (typeof spec.id !== 'string' || !/^[a-z0-9_]+$/.test(spec.id)) { out.push(fail(`${rel(f)}: needs an "id" of lowercase letters, digits and _`)); continue; }
+    const key = `${kind}/${spec.id}`;
+    if (ids.has(key)) out.push(fail(`${rel(f)}: id "${spec.id}" already used by ${ids.get(key)}`));
+    ids.set(key, rel(f));
+    if (kind === 'items') itemIds.push(spec.id);
   }
-  // Attachments are built from code (guns.ATTACHMENTS), not from spec files.
-  const orphans = listFiles(MODELS, n => n.endsWith('.glb')).filter(f => !f.includes(`${path.sep}attachments${path.sep}`) && !ids.has(path.basename(f, '.glb')));
+  const built = new Set([...ids.keys()].map(k => k.split('/')[1]));
+  // Attachments are built from code (forge/guns.py ATTACHMENTS), not from spec files.
+  const orphans = listFiles(MODELS, n => n.endsWith('.glb'))
+    .filter(f => !f.includes(`${path.sep}attachments${path.sep}`))
+    .filter(f => {
+      const name = path.basename(f, '.glb');
+      return !built.has(name) && !itemIds.some(id => name.startsWith(id + '_'));
+    });
   if (orphans.length) out.push(fail(`models with no Forge spec (every model must be rebuildable): ${orphans.map(rel).join(', ')}`));
-  out.push(pass(`${ids.size} Forge specs, every shipped model has one`));
+  out.push(pass(`${ids.size} Forge specs; every shipped model (${listFiles(MODELS, n => n.endsWith('.glb')).length}) traces to a spec or the attachment list`));
   return worst(out);
 }
 
@@ -40,11 +52,14 @@ export const assets: Department = {
       help: 'Every Forge spec and whether its model is built.',
       run() {
         if (!forgeHere()) { console.log('The Forge is not on this branch yet (scripts/warfare-forge/).'); return; }
+        const glbs = listFiles(MODELS, n => n.endsWith('.glb'));
         for (const f of listFiles(SPECS, n => n.endsWith('.json'))) {
           const kind = path.basename(path.dirname(f));
-          const id = path.basename(f, '.json');
-          const glb = path.join(MODELS, kind, `${id}.glb`);
-          console.log(`${kind.padEnd(11)} ${id.padEnd(14)} ${fs.existsSync(glb) ? `built, ${Math.round(fs.statSync(glb).size / 1024)} KB` : 'not built'}`);
+          const id = String(JSON.parse(read(f)).id ?? path.basename(f, '.json'));
+          const mine = glbs.filter(g => { const n = path.basename(g, '.glb'); return n === id || (kind === 'items' && n.startsWith(id + '_')); });
+          const kb = mine.reduce((t, g) => t + fs.statSync(g).size, 0) / 1024;
+          const note = kind === 'loadouts' ? 'preset (no model of its own)' : mine.length ? `built: ${mine.length} file${mine.length > 1 ? 's' : ''}, ${Math.round(kb)} KB` : 'not built';
+          console.log(`${kind.padEnd(11)} ${id.padEnd(18)} ${note}`);
         }
       },
     },
