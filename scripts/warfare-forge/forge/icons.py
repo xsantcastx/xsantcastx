@@ -46,7 +46,8 @@ PAD = 1.1          # frame margin around the model's projected bounds
 # the figure's right half is kept (paired pieces shown as one, like a single glove)
 ANGLES = {
     'armour': (18, 8, False),     # chest, shirts, capes: front, a little to the side
-    'pair':   (18, 8, 'pair'),    # gloves, boots, greaves, arm lames, pauldrons: the two sides pulled together
+    'pair':   (18, 8, 'pair'),    # boots, greaves, arm lames, pauldrons: the two sides pulled together
+    'gloves': (90, 12, 'gloves'), # gloves: laid flat side by side, backs up, fingers together, one over the other
     'head':   (35, 16, False),    # helms, caps, masks, goggles: three-quarter front, from a little above
     'band':   (90, 35, False),    # an armband: from the side and above, so the band shows its face
     'legs':   (18, 6, False),     # trousers: front
@@ -58,10 +59,11 @@ ANGLES = {
     'loot_long': (0, 80, False),  # long loot (melee): from almost straight above, the length running up the icon
 }
 CATEGORY = {'head': 'head', 'eyes': 'head', 'face': 'head', 'torso': 'armour', 'vest': 'armour',
-            'cape': 'pack', 'shoulders': 'pair', 'arms': 'pair', 'arm': 'band', 'hands': 'pair',
+            'cape': 'pack', 'shoulders': 'pair', 'arms': 'pair', 'arm': 'band', 'hands': 'gloves',
             'belt': 'belt', 'legs': 'legs', 'knees': 'pair', 'feet': 'pair', 'back': 'pack',
             'hand': 'staff'}
 LIFT = 0.16        # dark items: lift the icon's exposure until its mean brightness reaches this (sRGB 0..1)
+DARK = 0.22        # below this mean brightness an item also gets a second rim, so black gear keeps its outline
 
 # guns: size from the spec's "inv" block, else by class; attachments: forge/gun_inv.py (the guns thread's
 # pure-data table, agreed with the inventory thread), which also gives each its mount socket and fits
@@ -231,6 +233,56 @@ def _pull_together(objs, gap=0.02):
             v.co = Mi @ w
 
 
+def _lay_gloves(objs, fan=50.0, overlap=0.18):
+    """Gloves hang off the rig's hands, fingers down and apart. For the icon, turn each glove about its
+    wrist (the hand bone) so its back faces the camera (+X) and its fingers point up, fan the two a little
+    apart, and slide them together until one overlaps the other by `overlap` of a glove's width."""
+    import bpy
+    from mathutils import Matrix, Vector
+    arm = next((o for o in bpy.context.scene.objects if o.type == 'ARMATURE'), None)
+    if arm is None:
+        return _pull_together(objs)
+    placed = {}
+    for side, bone in ((-1, 'hand.R'), (1, 'hand.L')):
+        b = arm.data.bones.get(bone)
+        if b is None:
+            continue
+        h0 = arm.matrix_world @ b.head_local
+        d = (arm.matrix_world @ b.tail_local - h0).normalized()
+        n = Vector((1, 0, 0)); n = (n - d * d.dot(n)).normalized()      # the back of the hand: both rig hands face +X
+        a = -math.radians(fan) * side                 # fingers fan out, the cuffs meet low in the middle
+        td = Vector((0, math.sin(a), math.cos(a))); tn = Vector((1, 0, 0))
+        src = Matrix((n, d, d.cross(n))).transposed()
+        dst = Matrix((tn, td, td.cross(tn))).transposed()
+        R = dst @ src.inverted()
+        placed[side] = (h0, R)
+    ys, sides = {-1: [], 1: []}, []
+    for o in objs:
+        M, Mi = o.matrix_world, o.matrix_world.inverted()
+        per = []
+        for v in o.data.vertices:
+            w = M @ v.co
+            side = 1 if w.x > 0 else -1
+            per.append(side)
+            if side not in placed:
+                continue
+            h0, R = placed[side]
+            w = R @ (w - h0)
+            v.co = Mi @ w
+            ys[side].append(w.y)
+        sides.append(per)
+    if not ys[1] or not ys[-1]:
+        return
+    width = max(max(v) - min(v) for v in ys.values())
+    # the right glove (-1) lies on the viewer's right (+Y), a little in front, overlapping the left one
+    shift = Vector((0.004, (max(ys[1]) - overlap * width) - min(ys[-1]), 0))
+    for o, per in zip(objs, sides):
+        M, Mi = o.matrix_world, o.matrix_world.inverted()
+        for v, side in zip(o.data.vertices, per):
+            if side == -1:
+                v.co = Mi @ (M @ v.co + shift)
+
+
 def _light(sc, name, d, color, energy, size=2.0):
     import bpy
     from mathutils import Vector
@@ -285,6 +337,8 @@ def render(glb, out, w, h, cat='armour', tier=None):
             raise RuntimeError('no mesh in ' + glb)
         if half == 'pair':
             _pull_together(meshes)
+        elif half == 'gloves':
+            _lay_gloves(meshes)
         elif half:
             _keep_half(meshes)
         # view direction: from the front (-Y) turned by yaw round Z, tipped down by pitch
@@ -321,8 +375,11 @@ def render(glb, out, w, h, cat='armour', tier=None):
         bpy.ops.render.render(write_still=True)
         img = bpy.data.images.load(raw)
         lum = _mean_lum(img)
-        if lum is not None and lum < LIFT:            # black cloth, dark iron: lift the icon, not the model
+        if lum is not None and lum < DARK:            # black cloth, dark iron: a second cold rim from the
+            _light(sc, 'rim2', -back * 0.8 - right * 0.6 + up * 0.7, (0.7, 0.78, 1.0), 7.0)   # other side
+        if lum is not None and lum < LIFT:            # and lift the icon, not the model
             sc.view_settings.exposure = min(2.0, math.log2(LIFT / max(lum, 0.01)) * 1.4)
+        if lum is not None and lum < DARK:
             bpy.data.images.remove(img)
             bpy.ops.render.render(write_still=True)
             img = bpy.data.images.load(raw)
