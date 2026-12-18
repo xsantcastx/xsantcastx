@@ -1,0 +1,18 @@
+{
+  "kind": "env",
+  "id": "crate_wood_bloody",
+  "from": "crate_wood",
+  "ops": [
+    {
+      "materials": {
+        "wood": {
+          "blood": 0.7
+        }
+      }
+    }
+  ],
+  "tags": [
+    "blood"
+  ],
+  "about": "Supply crate splashed with blood: where a fight ended."
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "env",
+  "id": "wall_brick_arm_broken",
+  "from": "wall_brick_arm",
+  "tags": [
+    "broken"
+  ],
+  "ops": [
+    {
+      "params": {
+        "broken": 0.5
+      }
+    },
+    {
+      "seed": 9
+    }
+  ],
+  "about": "Broken half-tile wall arm."
+}

@@ -1,0 +1,50 @@
+{
+  "kind": "env",
+  "id": "wall_brick_post",
+  "piece": "wall_post",
+  "tags": [
+    "post",
+    "pillar",
+    "corner",
+    "brick"
+  ],
+  "materials": {
+    "wall": {
+      "kind": "brick",
+      "color": "brick_red",
+      "wear": 0.5,
+      "dirt": 0.6,
+      "soot": 0.5
+    },
+    "trim": {
+      "kind": "concrete",
+      "color": "concrete",
+      "wear": 0.6,
+      "dirt": 0.5
+    },
+    "rubble": {
+      "kind": "brick",
+      "color": "brick_brown",
+      "dirt": 0.7,
+      "soot": 0.3
+    },
+    "wood": {
+      "kind": "burnt",
+      "color": "#2a1d14"
+    },
+    "steel": {
+      "kind": "rust",
+      "color": "rust"
+    }
+  },
+  "seed": 1,
+  "category": "structure/walls",
+  "texture": 512,
+  "tris": 600,
+  "solid": "wall",
+  "footprint": [
+    1,
+    1
+  ],
+  "about": "Brick pillar on the tile centre: the joint every corner, T and wall end is built on."
+}

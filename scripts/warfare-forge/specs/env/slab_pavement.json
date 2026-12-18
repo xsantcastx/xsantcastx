@@ -1,0 +1,36 @@
+{
+  "kind": "env",
+  "id": "slab_pavement",
+  "piece": "slab",
+  "tags": [
+    "ground",
+    "pavement",
+    "sidewalk",
+    "kerb"
+  ],
+  "materials": {
+    "ground": {
+      "kind": "paving",
+      "color": "paving",
+      "dirt": 0.5
+    },
+    "trim": {
+      "kind": "concrete",
+      "color": "concrete",
+      "wear": 0.6
+    }
+  },
+  "params": {
+    "kerb": true
+  },
+  "seed": 4,
+  "about": "Pavement slab with a kerb stone along its north edge.",
+  "category": "ground/slabs",
+  "texture": 512,
+  "tris": 400,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "kind": "env",
+  "id": "car_wreck",
+  "piece": "car",
+  "tags": [
+    "car",
+    "vehicle",
+    "wreck",
+    "cover",
+    "street"
+  ],
+  "materials": {
+    "paint_car": {
+      "kind": "metal_painted",
+      "color": "#2f3a44",
+      "wear": 0.12,
+      "dirt": 0.8
+    },
+    "burnt": {
+      "kind": "burnt"
+    },
+    "glass": {
+      "kind": "glass"
+    },
+    "rubber": {
+      "kind": "rubber",
+      "color": "black"
+    },
+    "metal": {
+      "kind": "rust"
+    }
+  },
+  "params": {},
+  "seed": 5,
+  "tris": 3000,
+  "about": "Burnt-out car, two tiles long, street cover.",
+  "category": "props/vehicles",
+  "texture": 1024,
+  "solid": "crate",
+  "footprint": [
+    2,
+    1
+  ]
+}

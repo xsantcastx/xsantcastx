@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "warfare-assets": {
+      "command": "python3",
+      "args": ["scripts/warfare-forge/mcp_server.py"]
+    }
+  }
+}

@@ -14,13 +14,14 @@ import { MemorySink } from '../src/ledger-sink';
 import { circleFree } from '../../src/app/warfare/sim/map';
 import { AWARENESS, MAP_PX, SOLDIER_RADIUS, TILE, VISION_RANGE } from '../../src/app/warfare/sim/rules';
 import { canSee, inSafeZone, lineOfSight, type World } from '../../src/app/warfare/sim/world';
-import { FRONT_ROOM, sanitizeInput, type SnapshotMsg } from '../../src/app/warfare/sim/protocol';
+import { applyMeDelta, FRONT_ROOM, meDelta, sanitizeInput, type MeView, type SnapshotMsg } from '../../src/app/warfare/sim/protocol';
 
 const sink = new MemorySink();
 const port = 21000 + Math.floor(Math.random() * 20000);
 let server: Server;
 let a: ClientRoom, b: ClientRoom, room: FrontRoom;
 const lastSnap = new Map<string, SnapshotMsg>();
+const meViews = new Map<string, MeView>();
 const aims = new Map<string, number>();
 const fire = new Map<string, boolean>();
 let seq = 0;
@@ -79,7 +80,11 @@ before(async () => {
   b = await cb.joinOrCreate(FRONT_ROOM, { name: 'Bravo' });
   assert.equal(a.roomId, b.roomId, 'both clients share one front');
   for (const r of [a, b]) {
-    r.onMessage('snap', (m: SnapshotMsg) => lastSnap.set(r.sessionId, m));
+    r.onMessage('snap', (m: SnapshotMsg) => {
+      // Like the real client: fold your soldier's delta into the full view (sim/protocol.ts).
+      meViews.set(r.sessionId, applyMeDelta(meViews.get(r.sessionId) ?? null, m.me)!);
+      lastSnap.set(r.sessionId, m);
+    });
     r.onMessage('welcome', () => {});
     r.onMessage('roster', () => {});
   }
@@ -112,7 +117,7 @@ test('a soldier behind a wall is not in the other client\'s snapshot', async () 
   const me = room.world.soldiers.get(a.sessionId)!;
   assert.equal(canSee(room.world, me, p.bx, p.by), false, 'the sim agrees B is hidden');
   assert.ok(!snap.s.some(v => v[0] === b.sessionId), 'B must not be sent to A');
-  assert.ok(Math.abs(snap.me.x - p.ax) < 1, 'A sees itself where it was put');
+  assert.ok(Math.abs(meViews.get(a.sessionId)!.x - p.ax) < 1, 'A sees itself where it was put');
 });
 
 test('the same soldier in clear sight is in the snapshot', async () => {
@@ -162,4 +167,17 @@ test('inputs are clamped and junk is rejected', () => {
   assert.equal(i.fire, false);
   assert.equal(i.reload, false);
   assert.equal(i.swap, null);
+});
+
+test('your own soldier is sent whole once, then only what changed', () => {
+  const full: MeView = {
+    x: 10, y: 20, aim: 0.5, hp: 100, alive: true, respawnAt: 0, guns: [['ridgeback', 30], ['warden', 12]], active: 0,
+    nextShotAt: 0, reloadUntil: 0, combatUntil: 0, shieldUntil: 0, inSafe: true, kills: 0, zombieKills: 0, killedBy: null,
+  };
+  assert.deepEqual(meDelta(null, full), full, 'the first snapshot is complete');
+  const moved: MeView = { ...full, x: 11, guns: [['ridgeback', 29], ['warden', 12]] };
+  const d = meDelta(full, moved);
+  assert.deepEqual(Object.keys(d).sort(), ['guns', 'x'], 'only the changed fields travel');
+  assert.deepEqual(applyMeDelta(full, d), moved, 'the client rebuilds the full view');
+  assert.equal(applyMeDelta(null, d), null, 'a delta without a full view first is not trusted');
 });

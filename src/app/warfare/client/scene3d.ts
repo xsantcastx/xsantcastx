@@ -21,7 +21,9 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { Tile, tileAt } from '../sim/map';
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
 import type { Soldier, World, Zombie } from '../sim/world';
+import { buildCity, type CityKit } from './city';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
+import { placeProps } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
 import { bloodTexture, brickTexture, FLOOR_SPAN, floorTextures, glowTexture, stoneTopTexture, woodTexture } from './textures';
 import { clockAt, kindOf } from '../sim/zombies';
@@ -79,6 +81,8 @@ export class WarScene {
   private readonly ambient = new AmbientLight(0x4a4660, 0.9);
   private readonly hemi = new HemisphereLight(0x5a6688, 0x1a120c, 0.55);
   private dressing: Dressing | null = null;
+  /** The Forge city kit once loaded: it replaces the box walls, crates and built-in props. */
+  private city: CityKit | null = null;
 
   constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -213,6 +217,14 @@ export class WarScene {
     crateMesh.castShadow = true; crateMesh.receiveShadow = true;
     this.scene.add(crateMesh);
     this.dressing = buildDressing(this.scene, map);
+    // The city kit streams in after the first frame; the boxes stand in until it has (or if it fails).
+    buildCity(this.scene, map, placeProps(map, 7)).then(city => {
+      this.city = city;
+      wallMesh.visible = false;
+      crateMesh.visible = false;
+      for (const mesh of this.dressing?.kitted ?? []) mesh.visible = false;
+      city.cut(this.cutaway);
+    }).catch(err => console.warn('Warfare city kit did not load; keeping the plain walls.', err));
   }
 
   private buildSafeZones(): { haven: Mesh; outposts: Mesh[] } {
@@ -278,6 +290,7 @@ export class WarScene {
     for (const k of want) if (!this.cutaway.has(k)) set(k, true);
     this.cutaway = want;
     mesh.instanceMatrix.needsUpdate = true;
+    this.city?.cut(want);
   }
 
   // ── Figures ───────────────────────────────────────────────────────────────
@@ -384,7 +397,7 @@ export class WarScene {
     this.glows.forEach((g, i) => { const k = 1.5 + Math.sin(t * 11 + i * 1.7) * 0.12 + Math.sin(t * 27 + i) * 0.06; g.scale.set(k, k, 1); });
     if (me) this.cutAway(me.x / TILE, me.y / TILE);
     this.dressing?.update(t, dt, this.focus.x, this.focus.z);
-    this.syncSoldiers(world, t, seen);
+    this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen);
     this.syncRisen(world, t, seen);
 
@@ -412,18 +425,14 @@ export class WarScene {
     this.composer.render(dt);
   }
 
-  private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean): void {
+  private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
     for (const s of world.soldiers.values()) {
       let fig = this.soldiers.get(s.id);
       if (!fig) { fig = this.soldierFigure(s.id === this.meId); this.soldiers.set(s.id, fig); }
       fig.visible = s.alive && !s.risen && (s.id === this.meId || seen(s.x, s.y, STANCES[s.stance].head));
       if (!s.alive) continue;
       this.place(fig, s.x, s.y, s.aim);
-      animateSoldier(fig, t, s.input.mx !== 0 || s.input.my !== 0);
-      // Stance: crouched is folded down to crate height; prone lies flat along the aim, head first.
-      fig.scale.y = s.stance === 'crouch' ? 0.58 : 1;
-      fig.rotation.z = s.stance === 'prone' ? -Math.PI / 2 : 0;
-      fig.position.y = s.stance === 'prone' ? 0.14 : 0;
+      animateSoldier(fig, t, s.input.mx !== 0 || s.input.my !== 0, s.stance, dt);
       fig.getObjectByName('rifle')!.visible = s.guns[s.active].id === 'ridgeback';
       fig.getObjectByName('pistol')!.visible = s.guns[s.active].id === 'warden';
     }

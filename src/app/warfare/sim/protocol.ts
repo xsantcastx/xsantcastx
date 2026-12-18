@@ -9,15 +9,20 @@ import type { ChatChannel } from './chat';
 import type { WarEvent } from './world';
 import type { Stance, WeaponId } from './rules';
 
-export const PROTOCOL_VERSION = 1;
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). */
+export const PROTOCOL_VERSION = 2;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
 export const MAX_FRONT_PLAYERS = 100;
 /** Same seed as client/game.ts ASHFALL_SEED: every client and the server build the same Ashfall. */
 export const FRONT_SEED = 20261218;
-/** The server steps the sim at SIM_HZ and sends snapshots at SNAPSHOT_HZ. */
+/**
+ * The server steps the sim at SIM_HZ and sends snapshots at SNAPSHOT_HZ. 15 a second (not 20): each
+ * message also pays about 60 bytes of network headers, and download is what the server bill grows with
+ * (studio `netcode budget`). Your own soldier is predicted locally, so only others move 1/60 s later.
+ */
 export const SIM_HZ = 60;
-export const SNAPSHOT_HZ = 20;
+export const SNAPSHOT_HZ = 15;
 
 /** Client → server, once per client sim step. */
 export interface InputMsg {
@@ -56,7 +61,35 @@ export interface MeView {
   inSafe: boolean; kills: number; zombieKills: number; killedBy: string | null;
 }
 
-/** Another soldier you can see: [id, x, y, aim, hp, active gun]. Dead or unseen soldiers are left out. */
+/** Your soldier's fields that changed since the last snapshot (see SnapshotMsg.me). */
+export type MeDelta = Partial<MeView>;
+
+const ME_KEYS = [
+  'x', 'y', 'aim', 'hp', 'alive', 'respawnAt', 'guns', 'active', 'nextShotAt', 'reloadUntil', 'combatUntil',
+  'shieldUntil', 'inSafe', 'kills', 'zombieKills', 'killedBy',
+] as const satisfies readonly (keyof MeView)[];
+
+/** Server side: the fields of `next` that differ from `prev` (all of them when there is no `prev`). */
+export function meDelta(prev: MeView | null, next: MeView): MeDelta {
+  if (!prev) return { ...next };
+  const d: Record<string, unknown> = {};
+  for (const k of ME_KEYS) {
+    const a = prev[k], b = next[k];
+    const same = k === 'guns'
+      ? prev.guns[0][0] === next.guns[0][0] && prev.guns[0][1] === next.guns[0][1] && prev.guns[1][0] === next.guns[1][0] && prev.guns[1][1] === next.guns[1][1]
+      : a === b;
+    if (!same) d[k] = b;
+  }
+  return d as MeDelta;
+}
+
+/** Client side: fold a delta into the last full view. Null until the first complete one has arrived. */
+export function applyMeDelta(prev: MeView | null, d: MeDelta): MeView | null {
+  if (prev) return { ...prev, ...d };
+  return ME_KEYS.every(k => k in d) ? (d as MeView) : null;
+}
+
+/** Another soldier you can see: [id, x, y, aim, hp, active gun, stance (left out when standing)]. Dead or unseen soldiers are left out. */
 export type SoldierView = [string, number, number, number, number, 0 | 1, Stance?];
 /** A Walker you can see: [id, x, y, hp, maxHp, heat]. */
 export type ZombieView = [number, number, number, number, number, number];
@@ -67,7 +100,12 @@ export interface SnapshotMsg {
   t: number;
   /** Seq of the last input of yours the server applied. */
   ack: number;
-  me: MeView;
+  /**
+   * Your soldier: only the fields that changed since the last snapshot the server sent you (the first one
+   * after joining is complete). Snapshots arrive in order over one connection, so `applyMeDelta` rebuilds
+   * the full view. Most snapshots carry just x, y and aim, which keeps a player's download small.
+   */
+  me: MeDelta;
   s: SoldierView[];
   z: ZombieView[];
   /** Events since the last snapshot that you are allowed to know about. */
@@ -95,13 +133,17 @@ export type PartyMemberView = [string, string, number, number, 0 | 1];
 export interface PartyView { id: string; k: number; z: number; m: PartyMemberView[] }
 
 const NAME_MAX = 16;
+/** Half of an emoji (a surrogate without its partner): shows as a box and some databases reject it. */
+export const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
 
-/** Trimmed, printable, at most 16 characters; null when nothing usable is left. */
+/** Trimmed, printable, at most 16 characters (never a split emoji or a trailing space); null when nothing usable is left. */
 export function cleanName(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   // eslint-disable-next-line no-control-regex
-  const s = raw.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '').trim().slice(0, NAME_MAX);
-  return s || null;
+  const s = raw.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '').replace(LONE_SURROGATE, '').trim();
+  // Cut by characters, not UTF-16 units (never half an emoji), then trim again (never a trailing space).
+  const cut = Array.from(s).slice(0, NAME_MAX).join('').trim();
+  return cut || null;
 }
 
 const clamp1 = (v: unknown): number => {

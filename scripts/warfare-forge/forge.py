@@ -7,6 +7,7 @@ Items are built once per base body in forge/modular.BASES (items/<id>.glb for th
 items/<id>@<base>.glb for each other); --bases= limits a run, an item's own "bases" narrows it.
 
 Spec kinds: base (players/), item (items/: one equippable piece + its skins), loadout (presets),
+env (env/: city pieces, props, ground slabs; variants via "from" + "ops", see forge/library.py),
 character (all-in-one NPCs and the undead), gun (guns/).
 
 Runs on Blender-as-a-module (`pip install bpy`, Python 3.13). Writes to src/assets/warfare/models/
@@ -46,6 +47,8 @@ def main(argv):
     from forge import character, guns, util, modular, bake
     only = next((a.split('=', 1)[1].split(',') for a in argv if a.startswith('--bases=')), None)
     built = []
+    raw = set()
+    base_spec = modular.load('base', 'players')
     for p in specs:
         spec = json.load(open(p))
         if spec.get('game'):               # game budget: lighter mesh (full one baked into normals), map sizes
@@ -60,6 +63,15 @@ def main(argv):
                     continue
                 paths = modular.build_item(spec, modular.load(base, 'players'), OUT, base)
                 built += paths; print(f'{spec["id"]}@{base}: {len(paths)} GLB (with skins)')
+            continue
+        if kind == 'env':
+            from forge import env, library
+            full = library.resolve(spec)
+            path = os.path.join(OUT, 'env', spec['id'] + '.glb')
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            obj = env.build(full, path)
+            raw.add(path)   # env GLBs ship uncompressed: the site's CSP has no 'wasm-unsafe-eval' for MeshoptDecoder
+            built.append(path); print(f'{spec["id"]}: {util.tri_count(obj)} tris (env)')
             continue
         if kind == 'loadout':
             print(f'{spec["id"]}: loadout (preset, nothing to export; render it with preview.py)')
@@ -82,7 +94,7 @@ def main(argv):
             guns.export(obj, emp, path)
             built.append(path)
     for path in built:
-        if do_compress:
+        if do_compress and path not in raw:
             compress(path)
         print(f'  {os.path.relpath(path, ROOT)}  {os.path.getsize(path) // 1024} KB')
 

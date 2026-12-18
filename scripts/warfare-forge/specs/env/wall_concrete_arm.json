@@ -1,0 +1,34 @@
+{
+  "kind": "env",
+  "id": "wall_concrete_arm",
+  "from": "wall_brick_arm",
+  "ops": [
+    {
+      "materials": {
+        "wall": {
+          "kind": "concrete",
+          "color": "concrete",
+          "soot": 0.55,
+          "wear": 0.5
+        },
+        "trim": {
+          "kind": "concrete",
+          "color": "concrete_dark"
+        },
+        "rubble": {
+          "kind": "concrete",
+          "color": "concrete"
+        }
+      }
+    },
+    {
+      "params": {
+        "cornice": false
+      }
+    }
+  ],
+  "tags": [
+    "concrete"
+  ],
+  "about": "Half-tile concrete wall arm."
+}

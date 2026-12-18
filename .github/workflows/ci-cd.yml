@@ -48,6 +48,12 @@ jobs:
         # Seam Eater; fails when a band in docs/design/loot-and-combat.md §13 breaks. ~10 s.
         run: node scripts/combat-sim.mjs --check
 
+      - name: Warfare studio gates (design, gameplay, netcode, economy, security, QA, live ops, assets)
+        # One front door for every Warfare department (scripts/warfare-studio/README.md): headless bot
+        # fronts, a soak with invariants, input fuzzing, bandwidth vs the server budget, the Scrap model
+        # and the event calendar. Warnings print but only failures block. ~10 s.
+        run: npm ci --prefix scripts/warfare-studio && npm run --prefix scripts/warfare-studio check
+
       - name: Check design-system adherence
         # Ratchet, not a wall: fails only when a rule's count rises above the
         # committed baseline in scripts/ds-adherence.baseline.json. Runs before

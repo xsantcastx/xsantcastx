@@ -1,0 +1,42 @@
+{
+  "kind": "env",
+  "id": "brazier",
+  "piece": "brazier",
+  "tags": [
+    "fire",
+    "light",
+    "haven",
+    "safe zone"
+  ],
+  "materials": {
+    "metal": {
+      "kind": "rust",
+      "color": "#2a2420"
+    },
+    "glow": {
+      "kind": "glow",
+      "color": "#ff4a0a",
+      "emit": 4
+    }
+  },
+  "params": {},
+  "seed": 2,
+  "tris": 900,
+  "about": "Iron fire bowl: lines the edge of Haven and the outposts.",
+  "light": {
+    "color": "ember",
+    "at": [
+      0,
+      0,
+      1.1
+    ],
+    "range": 7
+  },
+  "category": "props/lights",
+  "texture": 512,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

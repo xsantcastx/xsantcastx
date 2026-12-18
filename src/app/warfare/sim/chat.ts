@@ -9,6 +9,7 @@
 import { record } from './ledger';
 import { partyOf } from './party';
 import { TILE } from './rules';
+import { LONE_SURROGATE } from './protocol';
 import type { World } from './world';
 
 export type ChatChannel = 'front' | 'nearby' | 'party';
@@ -26,6 +27,7 @@ export function cleanChat(raw: unknown): string | null {
   const s = raw
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, ' ')
+    .replace(LONE_SURROGATE, '')
     .replace(/\s+/g, ' ')
     .trim();
   return s ? Array.from(s).slice(0, CHAT_MAX).join('') : null;

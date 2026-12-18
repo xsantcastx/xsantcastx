@@ -1,0 +1,44 @@
+{
+  "kind": "env",
+  "id": "lamp_street",
+  "piece": "lamp",
+  "tags": [
+    "lamp",
+    "light",
+    "street",
+    "old town"
+  ],
+  "materials": {
+    "metal": {
+      "kind": "metal_painted",
+      "color": "black",
+      "wear": 0.12,
+      "dirt": 0.8
+    },
+    "glow": {
+      "kind": "glow",
+      "color": "lamp",
+      "emit": 10
+    }
+  },
+  "params": {},
+  "seed": 1,
+  "tris": 900,
+  "about": "Cast-iron street lamp with a warm lantern. Put a point light at its glow in game.",
+  "light": {
+    "color": "lamp",
+    "at": [
+      0.7,
+      0,
+      3.6
+    ],
+    "range": 9
+  },
+  "category": "props/lights",
+  "texture": 512,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

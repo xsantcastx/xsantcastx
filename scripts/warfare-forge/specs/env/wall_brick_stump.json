@@ -1,0 +1,21 @@
+{
+  "kind": "env",
+  "id": "wall_brick_stump",
+  "from": "wall_brick",
+  "tags": [
+    "broken",
+    "ruin",
+    "low"
+  ],
+  "ops": [
+    {
+      "params": {
+        "broken": 0.82
+      }
+    },
+    {
+      "seed": 5
+    }
+  ],
+  "about": "Brick wall blown down to a waist-high stump."
+}

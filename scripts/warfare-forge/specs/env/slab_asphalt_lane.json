@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "slab_asphalt_lane",
+  "from": "slab_asphalt",
+  "tags": [
+    "lane",
+    "paint"
+  ],
+  "ops": [
+    {
+      "params": {
+        "lane": true
+      }
+    }
+  ],
+  "about": "Road slab with a worn dashed centre line."
+}

@@ -1,0 +1,30 @@
+{
+  "kind": "env",
+  "id": "lamp_hospital",
+  "from": "lamp_cobra",
+  "tags": [
+    "hospital",
+    "green"
+  ],
+  "ops": [
+    {
+      "materials": {
+        "glow": {
+          "kind": "glow",
+          "color": "hospital_green",
+          "emit": 8
+        }
+      }
+    }
+  ],
+  "light": {
+    "color": "hospital_green",
+    "at": [
+      1.1,
+      0,
+      5.1
+    ],
+    "range": 12
+  },
+  "about": "Hospital emergency lamp, sick green."
+}
