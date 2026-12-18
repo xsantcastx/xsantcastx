@@ -2,7 +2,7 @@
   "id": "stag", "name": "Stag", "class": "sniper",
   "notes": "Scavenged hunting rifle: bolt action bedded in a worn walnut sporter stock (the wrist is the grip, raised comb, dark grip cap), long slim barrel with a bead, wooden forend with a schnabel tip, scope base on the action, flush 5-round box mag. The poor man's Longreach.",
   "inv": {"w": 5, "h": 2, "slot": "gun"},
-  "finish": {"furniture": "wood", "furniture_color": "#5a3a22", "metal_color": "gunmetal", "wear": 0.5, "dirt": 0.28},
+  "finish": {"metal": "blued", "furniture": "wood", "furniture_color": "#5a3a22", "metal_color": "gunmetal", "wear": 0.5, "dirt": 0.32},
   "bore_z": 0.07,
   "receiver": {"style": "bolt", "front": -0.21, "back": -0.02, "width": 0.042, "action_r": 0.017, "bottom": 0.048},
   "handguard": {"style": "forend", "length": 0.25, "width": 0.046, "depth": 0.052, "tip_depth": 0.034, "tip_width": 0.036},

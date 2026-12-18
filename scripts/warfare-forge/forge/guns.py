@@ -182,14 +182,20 @@ def materials(spec):
     wear, dirt = f.get('wear', 0.35), f.get('dirt', 0.2)
     sc = f.get('grain', 3.0)
     blood = f.get('blood', 0.0)
+    # finish.metal: 'park' (parkerized, the military default) or 'blued' (pistols, sporting guns); polymer
+    # furniture gets the scuffed, oily gun polymer; wooden furniture runs its grain down the gun and takes dents
+    mk = {'blued': 'gun_blued', 'park': 'gun_park'}[f.get('metal', 'park')]
+    fk = f.get('furniture', 'polymer')
+    fk = 'gun_polymer' if fk == 'polymer' else fk
     return {
-        'metal': M.make('gunmetal', 'metal', f.get('metal_color', 'gunmetal'), wear=wear * 0.35, dirt=dirt, blood=blood, scale=sc),
-        'furn': M.make(f.get('furniture', 'polymer'), 'furn', f.get('furniture_color', 'polymer'), wear=wear * 0.5, dirt=dirt, blood=blood, seed=3, scale=sc),
-        'dark': M.make('polymer', 'dark', '#0b0b0c', wear=0.05, dirt=dirt * 0.4, rough=0.75),
+        'metal': M.make(mk, 'metal', f.get('metal_color', 'gunmetal'), wear=wear, dirt=dirt, blood=blood, scale=sc),
+        'furn': M.make(fk, 'furn', f.get('furniture_color', 'polymer'), wear=wear * 0.8, dirt=dirt, blood=blood, seed=3, scale=sc,
+                       grain=(1.0, 0.07, 1.0) if fk == 'wood' else None),
+        'dark': M.make('gun_polymer', 'dark', '#0b0b0c', wear=0.15, dirt=dirt * 0.6),
         'rubber': M.make('rubber', 'rubber', '#151516', wear=0.1, dirt=dirt),
         'brass': M.make('gunmetal', 'brass', 'brass', wear=0.2, dirt=0.3),
         'shell': M.make('polymer', 'shell', '#5c1a15', wear=0.3, dirt=0.3, seed=5),
-        'steel': M.make('gunmetal', 'steel', 'steel', wear=0.2, dirt=0.4),
+        'steel': M.make('gun_blued', 'steel', 'steel', wear=0.4, dirt=0.4),
         'lens': M.make('eyes_glow', 'lens', '#d01e10', wear=0, dirt=0, emit=4.0),
         'glass': M.make('gunmetal', 'glass', '#0e2228', wear=0, dirt=0),
     }
@@ -776,7 +782,7 @@ def build_gun(spec, do_bake=True):
 
 # ----------------------------------------------------------------------------------------- attachments
 def _attach_mats():
-    return materials({'finish': {'wear': 0.25, 'dirt': 0.35, 'furniture': 'polymer', 'furniture_color': 'polymer'}})
+    return materials({'finish': {'wear': 0.4, 'dirt': 0.35, 'furniture': 'polymer', 'furniture_color': 'polymer'}})
 
 
 def build_attachment(name, do_bake=True):
@@ -958,7 +964,8 @@ def build_attachment(name, do_bake=True):
                       for a in [math.radians(40 + 35 * i) for i in range(8)]], m['dark'], name='ribs'))
     elif name == 'ext_mag_pistol':
         # extended pistol mag: a sleeve that carries on down the grip line, with its own baseplate
-        ga = 17; c, sn = math.cos(math.radians(ga)), math.sin(math.radians(ga))
+        ga = json.load(open(os.path.join(SPEC_DIR, 'warden.json'))).get('grip', {}).get('angle', 17)   # follows the sidearm's grip rake
+        c, sn = math.cos(math.radians(ga)), math.sin(math.radians(ga))
         P.add(side([(-0.022, 0.004), (0.022, 0.004), (0.02, -0.048), (-0.02, -0.048)], 0.027, m['furn'], bevel=0.003, rot=ga, name='sleeve'))
         P.add(blocks([((sx * 0.0137, 0.0, -0.02), (0.0014, 0.02, 0.03)) for sx in (-1, 1)], m['dark'], name='grip'))
         P.add(box((0.054 * sn, 0, -0.054 * c), (0.03, 0.05, 0.009), m['metal'], bevel=0.002, rot=(ga, 0, 0), name='baseplate'))
@@ -971,7 +978,7 @@ def build_attachment(name, do_bake=True):
         P.add(blocks([((-(t / 2 + 0.0008), 0.01, -0.02 - 0.018 * i), (0.002, 0.006, 0.006)) for i in range(4)], m['steel'], name='holes'))
     else:
         raise ValueError('attachment ' + name)
-    obj, _ = finish(P.objs, name, {}, size=512 if name in ('scope_4x', 'scope_8x') else 256, do_bake=do_bake)
+    obj, _ = finish(P.objs, name, {}, size=256, do_bake=do_bake)
     return obj, []
 
 
