@@ -469,7 +469,7 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         # edges by the Bevel node: where the normal rounded over a few mm turns away from the surface
         # normal there is an edge; gentle curvature of a whole plate (which pointiness counts as
         # convex everywhere, and on a low-poly face interpolates across the whole face) does not. Bakes into the colour map like the rest.
-        bev = g.n('ShaderNodeBevel', Radius=0.005, _samples=8)
+        bev = g.n('ShaderNodeBevel', Radius=0.003, _samples=8)
         dt = g.n('ShaderNodeVectorMath', _operation='DOT_PRODUCT')
         g.set(dt, 0, bev.outputs['Normal']); g.set(dt, 1, geo_i.outputs['Normal'])
         edge_i = _ramp_f(g, _math(g, 'SUBTRACT', 1.0, dt.outputs['Value']), 0.006, 0.03)
