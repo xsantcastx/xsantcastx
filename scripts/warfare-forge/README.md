@@ -29,7 +29,10 @@ $PY -I -c "import bpy; bpy.ops.extensions.package_install_files(filepath='/tmp/m
 Never run Python from inside the `mpfb` folder: its `types.py` shadows the standard library.
 Body knobs that drive it: `height`, `sex` (0 male, 1 female; same skeleton, so every item fits
 both), `bulk`, `gaunt`, `age`, and `mh` for raw MPFB macros (`{"mh": {"muscle": 0.8}}`). `source`
-forces `"makehuman"` or `"sculpt"`. Its rest pose is turned into the Forge's (arms straight, 40
+forces `"makehuman"` or `"sculpt"`. Game budgets (9k tris or less) use MakeHuman's CC0 low-poly proxy
+(`makehuman/proxymeshes/male1591`, one topology for the whole cast), subdivided once and snapped
+onto the full body; hero renders use the full mesh. `leg_len`, `waist`, `shoulders` and `hips` map
+onto MakeHuman's measure targets; `mh_targets` takes raw ones (`{"head/head-fat-decr": 0.5}`). Its rest pose is turned into the Forge's (arms straight, 40
 degrees down; knees under the hips) before the joints are measured, so the clips mean the same.
 
 ## Make things

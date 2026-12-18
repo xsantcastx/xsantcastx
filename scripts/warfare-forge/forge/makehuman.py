@@ -56,6 +56,35 @@ def macros(b):
     return d
 
 
+def _pm(name, v, scale=1.0):
+    """A signed knob -> the incr/decr target pair MakeHuman splits it into."""
+    v *= scale
+    if abs(v) < 1e-4:
+        return []
+    return [(name.replace('%', 'incr' if v > 0 else 'decr'), min(1.0, abs(v)))]
+
+
+def targets(b):
+    """Forge body knobs -> MakeHuman detail targets [(path under data/targets, weight)]. Height is set
+    afterwards by scaling, so longer legs mean a shorter torso (as in body.joints)."""
+    t = []
+    ll = b.get('leg_len', 1.0) - 1.0      # leg_len 1.1 -> weight 1 on both leg targets (the most MakeHuman allows)
+    t += _pm('legs/measure-upperleg-height-%', ll, 10.0) + _pm('legs/measure-lowerleg-height-%', ll, 10.0)
+    t += _pm('torso/measure-waist-circ-%', b.get('waist', 1.0) - 1.0, 5.5)
+    t += _pm('torso/measure-shoulder-dist-%', b.get('shoulders', 1.0) - 1.0, 4.0)
+    t += _pm('torso/measure-hips-circ-%', b.get('hips', 1.0) - 1.0, 4.0)
+    for path, w in (b.get('mh_targets') or {}).items():   # raw targets, e.g. {"head/head-fat-decr": 0.5}
+        t.append((path, w))
+    return t
+
+
+def _load_targets(TS, obj, tl):
+    import os
+    root = os.path.join(os.path.dirname(importlib.import_module(EXT).__file__), 'data', 'targets')
+    for path, w in tl:
+        TS.load_target(obj, os.path.join(root, path + '.target.gz'), weight=w)
+
+
 def _centroids(obj):
     """Joint helper cubes -> their centres (MakeHuman marks every joint with a little cube)."""
     gi = {g.index: g.name for g in obj.vertex_groups}
@@ -70,7 +99,10 @@ def _centroids(obj):
     return {n: a[0] / a[1] for n, a in acc.items()}
 
 
-def build(b, name='body'):
+PROXY_DIR = __import__('os').path.join(__import__('os').path.dirname(__file__), '..', 'makehuman', 'proxymeshes')
+
+
+def build(b, name='body', proxy=None, subdiv=1):
     """A MakeHuman body for body spec `b` (already merged with DEFAULT_BODY). Returns (mesh object with
     the helpers removed, no shape keys, no vertex groups; Forge joints J; eye centre offset from the
     head centre, for the eyes gear)."""
@@ -80,6 +112,7 @@ def build(b, name='body'):
     obj.name = name
     for m in list(obj.modifiers):
         obj.modifiers.remove(m)
+    _load_targets(TS, obj, targets(b))
     if obj.data.shape_keys:          # bake the target mix into the mesh
         obj.shape_key_add(name='mix', from_mix=True)
         for kb in list(obj.data.shape_keys.key_blocks):
@@ -88,19 +121,38 @@ def build(b, name='body'):
         obj.shape_key_remove(obj.data.shape_keys.key_blocks['mix'])
     C = _centroids(obj)
     P = _forge_rest_pose(HS, obj)      # straight arms 40 degrees down, legs under the hips, like joints()
-    body_g = obj.vertex_groups['body'].index
-    bm = bmesh.new(); bm.from_mesh(obj.data)
-    dl = bm.verts.layers.deform.verify()
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if body_g not in v[dl]], context='VERTS')
-    bm.to_mesh(obj.data); bm.free()
+    if proxy:
+        # a CC0 low-poly proxy (makehuman/proxymeshes, from MakeHuman's system assets) fitted over the
+        # posed base mesh: clean game topology instead of a decimated 19k-vertex mesh
+        import os
+        path = os.path.abspath(os.path.join(PROXY_DIR, proxy, proxy + '.proxy'))
+        px = HS.add_mhclo_asset(path, obj, asset_type='Proxymeshes', subdiv_levels=0, material_type='NONE',
+                                set_up_rigging=False, interpolate_weights=False, import_subrig=False,
+                                import_weights=False)
+        bpy.context.view_layer.update()
+        me = bpy.data.meshes.new_from_object(px.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        bpy.data.objects.remove(px)
+        _body_only(obj)                  # the full mesh stays as the surface the proxy snaps to
+        po = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(po)
+        from .util import apply_mod
+        if subdiv:                       # one Catmull-Clark level, then snapped back onto the full mesh:
+            po = apply_mod(po, 'SUBSURF', levels=subdiv, render_levels=subdiv)   # the proxy's clean loops
+        po = apply_mod(po, 'SHRINKWRAP', target=obj, wrap_method='NEAREST_SURFACEPOINT')  # with its detail
+        bpy.data.objects.remove(obj)
+        obj = po
+    else:
+        _body_only(obj)
     obj.vertex_groups.clear()
     # scale to the spec's height (crown); MakeHuman's own height macro stays at average
+    bot = min(v.co.z for v in obj.data.vertices)     # detail targets can move the soles off the ground
     top = max(v.co.z for v in obj.data.vertices)
-    k = b['height'] / top
+    k = b['height'] / (top - bot)
+    up = Vector((0, 0, bot))
     for v in obj.data.vertices:
-        v.co *= k
-    C = {n: c * k for n, c in C.items()}
-    P = {n: c * k for n, c in P.items()}
+        v.co = (v.co - up) * k
+    C = {n: (c - up) * k for n, c in C.items()}
+    P = {n: (c - up) * k for n, c in P.items()}
     h = b['height'] / 1.8
     J = {'root': Vector((0, 0, 0))}
     th = C['joint-l-upper-leg']
@@ -129,6 +181,16 @@ def build(b, name='body'):
     hc = J['head'] + Vector((0, 0, 0.1 * hs))
     eye = C['helper-l-eye'] - hc
     return obj, J, (eye.x, eye.y, eye.z)
+
+
+def _body_only(obj):
+    """Delete MakeHuman's helper geometry (joint cubes, eye/teeth/hair helpers), keep the skin."""
+    import bmesh
+    body_g = obj.vertex_groups['body'].index
+    bm = bmesh.new(); bm.from_mesh(obj.data)
+    dl = bm.verts.layers.deform.verify()
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if body_g not in v[dl]], context='VERTS')
+    bm.to_mesh(obj.data); bm.free()
 
 
 def _forge_rest_pose(HS, obj):

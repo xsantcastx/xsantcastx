@@ -56,6 +56,7 @@ DEFAULT_BODY = {
     # where the body comes from: 'makehuman' (MPFB2's CC0 base mesh; the default for the living when
     # MPFB2 is installed) or 'sculpt' (the metaball/loft sculpt below; always used for the undead and Brutes)
     'source': None,
+    'mh_proxy': None,     # game-budget topology (makehuman/proxymeshes, default male1591); '' = full mesh
     'mh': None,           # raw MPFB macro overrides for makehuman bodies (forge/makehuman.py)
 }
 
@@ -493,7 +494,10 @@ def build_body(b, tris=6000, resolution=0.008, name='body'):
     if src == 'makehuman':
         from . import makehuman
         if makehuman.available():
-            obj, J, b['eye_at'] = makehuman.build(b, name)
+            # game budgets get MakeHuman's CC0 low-poly proxy (one topology for the whole cast); hero
+            # renders (large budgets) keep the full base mesh
+            px = b['mh_proxy'] if b['mh_proxy'] is not None else ('male1591' if tris <= 9000 else None)
+            obj, J, b['eye_at'] = makehuman.build(b, name, proxy=px)
             obj = decimate_to(obj, tris)
             shade_smooth(obj)
             return obj, J, b
