@@ -1,0 +1,72 @@
+{
+  "id": "trousers_armoured",
+  "kind": "item",
+  "slot": "legs",
+  "tier": 2,
+  "inv": {
+    "w": 2,
+    "h": 2,
+    "stack": 1
+  },
+  "note": "Tiered soldier armour (forge/tiers.py): tier 2 of 3 for the legs slot. Combat trousers with soft armour panels strapped over the front of the thighs.",
+  "texture": 1024,
+  "materials": {
+    "trousers": {
+      "kind": "camo",
+      "color": "#1e2318",
+      "color2": "#2f2d22",
+      "color3": "#10120c",
+      "wear": 0.5,
+      "dirt": 1.0,
+      "scale": 2.4
+    },
+    "panel": {
+      "kind": "fabric",
+      "color": "#2a2b21",
+      "wear": 0.5,
+      "dirt": 0.85
+    }
+  },
+  "garment": [
+    {
+      "regions": [
+        "hips",
+        "thigh",
+        "shin"
+      ],
+      "mat": "trousers",
+      "thickness": 0.013,
+      "folds": {
+        "depth": 0.007,
+        "seams": true,
+        "seed": 3
+      }
+    }
+  ],
+  "gear": [
+    {
+      "type": "cuffs",
+      "trouser": "trousers",
+      "boot": null,
+      "sleeve": null
+    },
+    {
+      "type": "thigh_armour",
+      "mat": "panel",
+      "knees": false
+    }
+  ],
+  "variants": {
+    "urban": {
+      "materials": {
+        "trousers": {
+          "color": "#3c3e42",
+          "color2": "#6a6c70",
+          "color3": "#24262a"
+        }
+      }
+    }
+  },
+  "tris": 3000,
+  "rim": "low"
+}

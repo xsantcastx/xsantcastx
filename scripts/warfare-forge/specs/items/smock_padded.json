@@ -1,0 +1,79 @@
+{
+  "id": "smock_padded",
+  "kind": "item",
+  "slot": "torso",
+  "tier": 2,
+  "inv": {
+    "w": 2,
+    "h": 3,
+    "stack": 1
+  },
+  "note": "Tiered soldier armour (forge/tiers.py): tier 2 of 3 for the torso slot. Padded combat smock: quilted soft inserts on the chest and shoulders, elbow pads.",
+  "texture": 1024,
+  "materials": {
+    "smock": {
+      "kind": "camo",
+      "color": "#2c2a20",
+      "color2": "#3e3a2a",
+      "color3": "#18170f",
+      "wear": 0.5,
+      "dirt": 1.0,
+      "scale": 2.4
+    },
+    "pad": {
+      "kind": "fabric",
+      "color": "#2a281f",
+      "wear": 0.5,
+      "dirt": 0.85
+    }
+  },
+  "garment": [
+    {
+      "regions": [
+        "torso",
+        "upper_arm",
+        "forearm"
+      ],
+      "mat": "smock",
+      "thickness": 0.017,
+      "folds": {
+        "depth": 0.008,
+        "seams": true,
+        "placket": true,
+        "seed": 6
+      }
+    }
+  ],
+  "gear": [
+    {
+      "type": "collar",
+      "mat": "smock"
+    },
+    {
+      "type": "cuffs",
+      "trouser": null,
+      "boot": null,
+      "sleeve": "smock"
+    },
+    {
+      "type": "soft_pads",
+      "mat": "pad"
+    },
+    {
+      "type": "elbow_pads",
+      "mat": "pad"
+    }
+  ],
+  "variants": {
+    "urban": {
+      "materials": {
+        "smock": {
+          "color": "#3c3e42",
+          "color2": "#6a6c70",
+          "color3": "#24262a"
+        }
+      }
+    }
+  },
+  "tris": 3400
+}

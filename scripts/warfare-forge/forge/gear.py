@@ -1200,7 +1200,11 @@ GEAR = {k[2:]: v for k, v in dict(globals()).items() if k.startswith('g_') and c
 
 from .armour import PIECES as _ARMOUR  # noqa: E402  (plate, bone-craft: forge/armour.py)
 GEAR.update(_ARMOUR)
+from .tiers import PIECES as _TIERS  # noqa: E402  (tiered soldier armour: forge/tiers.py)
+GEAR.update(_TIERS)
 from .cloth import PIECES as _CLOTH  # noqa: E402  (hoods, robes, capes: forge/cloth.py)
 GEAR.update(_CLOTH)
 from .face import PIECES as _FACE  # noqa: E402  (living eyes: forge/face.py)
 GEAR.update(_FACE)
+from .tiers import PIECES as _TIERS  # noqa: E402  (tiered soldier armour: forge/tiers.py)
+GEAR.update(_TIERS)

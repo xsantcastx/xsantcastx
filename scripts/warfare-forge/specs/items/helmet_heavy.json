@@ -1,0 +1,48 @@
+{
+  "id": "helmet_heavy",
+  "kind": "item",
+  "slot": "head",
+  "tier": 3,
+  "inv": {
+    "w": 2,
+    "h": 2,
+    "stack": 1
+  },
+  "note": "Tiered soldier armour (forge/tiers.py): tier 3 of 3 for the head slot. Thick steel helmet cut low over ears and nape, nape guard, ear plates, flip-up face visor, NVG shroud.",
+  "texture": 512,
+  "materials": {
+    "helmet": {
+      "kind": "metal_painted",
+      "color": "#3a3d36",
+      "wear": 0.45,
+      "dirt": 0.85
+    },
+    "visor": {
+      "kind": "polymer",
+      "color": "#0f1417",
+      "wear": 0.3,
+      "dirt": 0.5,
+      "rough": 0.18
+    },
+    "metal": {
+      "kind": "gunmetal",
+      "color": "gunmetal"
+    }
+  },
+  "gear": [
+    {
+      "type": "helmet_heavy",
+      "visor": "up"
+    }
+  ],
+  "variants": {
+    "black": {
+      "materials": {
+        "helmet": {
+          "color": "#1d1e1f"
+        }
+      }
+    }
+  },
+  "tris": 3000
+}

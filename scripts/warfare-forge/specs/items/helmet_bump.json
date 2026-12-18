@@ -1,0 +1,46 @@
+{
+  "id": "helmet_bump",
+  "kind": "item",
+  "slot": "head",
+  "tier": 1,
+  "inv": {
+    "w": 2,
+    "h": 2,
+    "stack": 1
+  },
+  "note": "Tiered soldier armour (forge/tiers.py): tier 1 of 3 for the head slot. Polymer bump helmet: shallow shell cut high above the ears, vents and rails, no ballistic rim.",
+  "texture": 512,
+  "materials": {
+    "helmet": {
+      "kind": "polymer",
+      "color": "#3b382c",
+      "wear": 0.6,
+      "dirt": 0.75
+    },
+    "trim": {
+      "kind": "polymer",
+      "color": "#191a18",
+      "wear": 0.5,
+      "dirt": 0.7
+    },
+    "metal": {
+      "kind": "gunmetal",
+      "color": "gunmetal"
+    }
+  },
+  "gear": [
+    {
+      "type": "helmet_bump"
+    }
+  ],
+  "variants": {
+    "black": {
+      "materials": {
+        "helmet": {
+          "color": "#1c1c1e"
+        }
+      }
+    }
+  },
+  "tris": 1800
+}

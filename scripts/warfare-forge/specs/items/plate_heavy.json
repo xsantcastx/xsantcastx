@@ -1,0 +1,77 @@
+{
+  "id": "plate_heavy",
+  "kind": "item",
+  "slot": "vest",
+  "tier": 3,
+  "inv": {
+    "w": 3,
+    "h": 3,
+    "stack": 1
+  },
+  "note": "Tiered soldier armour (forge/tiers.py): tier 3 of 3 for the vest slot. Heavy plate armour: plate carrier plus armoured collar, groin flap, side plates and layered shoulder guards.",
+  "texture": 1024,
+  "materials": {
+    "vest": {
+      "kind": "fabric",
+      "color": "#26231c",
+      "wear": 0.6,
+      "dirt": 0.9
+    },
+    "pouch": {
+      "kind": "fabric",
+      "color": "#332c21",
+      "wear": 0.6,
+      "dirt": 0.9
+    },
+    "plate": {
+      "kind": "metal_painted",
+      "color": "#34372f",
+      "wear": 0.45,
+      "dirt": 0.85
+    },
+    "metal": {
+      "kind": "gunmetal",
+      "color": "gunmetal"
+    },
+    "team": {
+      "kind": "fabric",
+      "color": "teal"
+    },
+    "strap": {
+      "kind": "fabric",
+      "color": "#1a1a18",
+      "wear": 0.3,
+      "dirt": 0.7
+    }
+  },
+  "gear": [
+    {
+      "type": "plate_carrier",
+      "pouches": 3,
+      "patch": "team",
+      "molle": 2,
+      "frags": 2,
+      "side_pouch": true,
+      "drag_handle": true,
+      "radio": false
+    },
+    {
+      "type": "heavy_guards",
+      "mat": "plate",
+      "pad": "vest"
+    }
+  ],
+  "variants": {
+    "black": {
+      "materials": {
+        "vest": {
+          "color": "#1c1c1e"
+        },
+        "pouch": {
+          "color": "#262628"
+        }
+      }
+    }
+  },
+  "tris": 3500
+}
