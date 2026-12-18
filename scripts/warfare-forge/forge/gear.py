@@ -241,18 +241,32 @@ def g_goggles(ctx, p):
 
 
 def g_mask(ctx, p):
-    """Lower-face wrap (shemagh / balaclava front)."""
+    """Lower-face wrap (shemagh / balaclava front). "down": true pulls it under the chin as a loose
+    neck wrap so the face reads; "folds" sculpts cloth wrinkles into it (metres)."""
     hc, hs = ctx.head_c, ctx.hs
     m = ctx.mat(p.get('mat', 'scarf'))
-    return [(sphere(hc + Vector((0, -0.03 * hs, -0.05 * hs)), 0.1 * hs, m, scale=(0.95, 1.0, 0.65), name='mask'), 'head')]
+    if p.get('down'):
+        J = ctx.J
+        c = J['neck'].lerp(J['head'], 0.2) + Vector((0, -0.006, 0))
+        o = torus(c, 0.058 * ctx.k, 0.024, m, scale=(1.1, 1.15, 1.0), rot=(-18, 0, 0), segs=24, ring=10, name='mask')
+    else:
+        o = sphere(hc + Vector((0, -0.03 * hs, -0.05 * hs)), 0.1 * hs, m, scale=(0.95, 1.0, 0.65), name='mask')
+    if p.get('folds'):
+        from .armour import sculpt
+        o = sculpt(o, scale=0.018, strength=p['folds'], levels=1)
+    return [(o, 'head' if not p.get('down') else 'neck')]
 
 
 def g_scarf(ctx, p):
     J = ctx.J
     m = ctx.mat(p.get('mat', 'scarf'))
     c = J['neck'] + Vector((0, 0, 0.0))
-    return [(torus(c, 0.07 * ctx.k, 0.03, m, scale=(1.15, 1.1, 1), rot=(-12, 0, 0), name='scarf'), 'neck'),
-            (box(c + Vector((0.04, -0.08, -0.08)), (0.07, 0.025, 0.14), m, rot=(10, 0, 8), name='scarf_tail'), 'chest')]
+    parts = [(torus(c, 0.07 * ctx.k, 0.03, m, scale=(1.15, 1.1, 1), rot=(-12, 0, 0), segs=24, ring=10, name='scarf'), 'neck'),
+             (box(c + Vector((0.04, -0.08, -0.08)), (0.07, 0.025, 0.14), m, rot=(10, 0, 8), name='scarf_tail'), 'chest')]
+    if p.get('folds'):                              # cloth wrinkles (metres)
+        from .armour import sculpt
+        parts = [(sculpt(o, scale=0.018, strength=p['folds'], levels=1), b) for o, b in parts]
+    return parts
 
 # ── torso ────────────────────────────────────────────────────────────────────
 
@@ -350,6 +364,19 @@ def g_backpack(ctx, p):
            (box(Vector((0, by + 0.075 * size + 0.04, zc + 0.2 * size)), (0.31 * size, 0.16 * size, 0.06), m, bevel=0.02, segs=2, name='pack_lid'), 'chest')]
     if p.get('roll', True):
         out.append((cyl(Vector((0, by + 0.09 * size, zc - 0.22 * size)), 0.05, 0.32 * size, ctx.mat('bedroll'), rot=(0, 90, 0), segs=10), 'chest'))
+    if p.get('straps'):                             # shoulder straps lying on the body: over the shoulder, down the chest
+        st = ctx.mat(p['straps'])
+        for sg in (1, -1):
+            J = ctx.J
+            path = [(zc + 0.1 * size, 160, 0.05), (zc + 0.2 * size, 150, 0.05), (J['neck'].z - 0.03, 138, 0.04),
+                    (J['neck'].z + 0.0, 100, 0.03), (J['neck'].z - 0.04, 50, 0.07), (J['chest'].z, 34, 0.075),
+                    (J['spine'].z + 0.06, 30, 0.075)]
+            pts, nrm = [], []
+            for z, a, lift in path:
+                q, n = _torso_pt(ctx, z, sg * a)
+                pts.append(q + n * lift); nrm.append(n)
+            out.append((_band(pts, nrm, 0.05, 0.012, st, name='pack_strap'), 'chest'))
+            out.append((box(pts[-2] + nrm[-2] * 0.012, (0.04, 0.014, 0.03), ctx.mat('metal', 'pack'), bevel=0.003, segs=1, name='strap_buckle'), 'chest'))
     return out
 
 
@@ -432,12 +459,61 @@ def g_armband(ctx, p):
 
 
 def g_boots(ctx, p):
-    """Chunky boot shells over the feet (soles stick out a little: reads well from above)."""
+    """Chunky boot shells over the feet (soles stick out a little: reads well from above).
+    Optional: "lugs" (tread blocks and a heel block under the sole), "laces" (material key: tongue,
+    criss-cross laces and eyelets up the instep), "toe_cap" and "shaft" (material keys: a scuffed
+    rubber toe guard and a padded collar round the ankle)."""
     out = []
     for s in 'LR':
         an, te = ctx.J['foot.' + s], ctx.J['toe_end.' + s]
         mid = an.lerp(te, 0.45)
-        out.append((box(Vector((mid.x, mid.y, 0.02)), (0.1 * ctx.k, (te.y - an.y) * -1.25, 0.03), ctx.mat(p.get('sole', 'sole')), bevel=0.012, segs=2, name='sole'), 'foot.' + s))
+        ln = (te.y - an.y) * -1.25
+        sole = ctx.mat(p.get('sole', 'sole'))
+        out.append((box(Vector((mid.x, mid.y, 0.02)), (0.1 * ctx.k, ln, 0.03), sole, bevel=0.012, segs=2, name='sole'), 'foot.' + s))
+        if p.get('lugs'):
+            heel_y = mid.y + ln * 0.36
+            out.append((box(Vector((mid.x, heel_y, 0.012)), (0.094 * ctx.k, ln * 0.26, 0.026), sole, bevel=0.005, segs=1, name='heel'), 'foot.' + s))
+            for i in range(5):                     # tread bars across the forefoot, chevroned
+                y = mid.y + ln * (-0.42 + 0.085 * i)
+                for sx in (1, -1):
+                    out.append((box(Vector((mid.x + sx * 0.022 * ctx.k, y, 0.006)), (0.04 * ctx.k, 0.014, 0.012), sole,
+                                    bevel=0.003, segs=1, rot=(0, 0, sx * 18), name='lug'), 'foot.' + s))
+            out.append((box(Vector((mid.x, mid.y, 0.036)), (0.104 * ctx.k, ln * 1.01, 0.008), sole, bevel=0.003, segs=1, name='welt'), 'foot.' + s))
+        if p.get('toe_cap'):
+            tc = an.lerp(te, 0.92)
+            out.append((sphere(Vector((tc.x, tc.y + 0.005, 0.045)), 0.05 * ctx.k, ctx.mat(p['toe_cap']), scale=(1.0, 0.8, 0.55),
+                               cut=-0.1, segs=14, rings=8, name='toe_cap'), 'foot.' + s))
+        if p.get('laces'):
+            lm = ctx.mat(p['laces'])
+            pts, nrm = [], []
+            for i in range(6):                     # up the instep from the toe box to the ankle
+                f = i / 5
+                c = an.lerp(te, 0.62 - 0.62 * f)
+                c = Vector((c.x, c.y, max(c.z, 0.05) + 0.02 * f))
+                dirn = Vector((0, -0.75 + 0.6 * f, 1)).normalized()
+                hit = ctx.surface(c, dirn, 0.3)
+                q, n = (hit if hit else (c + dirn * 0.04, dirn))
+                pts.append(q + n * 0.021); nrm.append(n)
+            out.append((_band(pts, nrm, 0.036, 0.006, ctx.mat(p.get('tongue', 'boots')), name='tongue'), 'foot.' + s))
+            for i in range(5):
+                q = pts[i].lerp(pts[i + 1], 0.5) + nrm[i] * 0.006
+                t = (pts[i + 1] - pts[i]).normalized()
+                for sg in (1, -1):
+                    o = box(Vector((0, 0, 0)), (0.05 * ctx.k, 0.0045, 0.004), lm, bevel=0.0015, segs=1, name='lace')
+                    from mathutils import Matrix
+                    x = t.cross(nrm[i]).normalized()
+                    R = Matrix((x, t, nrm[i])).transposed() @ Matrix.Rotation(math.radians(sg * 32), 3, 'Z')
+                    M = R.to_4x4(); M.translation = q
+                    o.data.transform(M)
+                    out.append((o, 'foot.' + s))
+                for sg in (1, -1):
+                    x = t.cross(nrm[i]).normalized()
+                    out.append((sphere(pts[i] + x * sg * 0.022 + nrm[i] * 0.003, 0.0045, ctx.mat('metal', 'sole'), segs=6, rings=4, name='eyelet'), 'foot.' + s))
+        if p.get('shaft'):
+            r, c, d = ctx.limb('shin.' + s, 'foot.' + s, 0.86)
+            out.append((cyl(c, r + 0.022, 0.13, ctx.mat(p['shaft']), rot=_rot_to(d), segs=14, r2=r + 0.026, bevel=0.006, name='boot_shaft'), 'shin.' + s))
+            r2, c2, d2 = ctx.limb('shin.' + s, 'foot.' + s, 0.78)
+            out.append((torus(c2, r2 + 0.026, 0.011, ctx.mat(p['shaft']), rot=_rot_to(d2), segs=14, ring=6, name='boot_collar'), 'shin.' + s))
     return out
 
 # ── the dead ─────────────────────────────────────────────────────────────────

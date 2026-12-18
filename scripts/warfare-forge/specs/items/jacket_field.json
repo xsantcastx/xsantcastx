@@ -6,11 +6,11 @@
   "materials": {
     "jacket": {
       "kind": "camo",
-      "color": "ranger_green",
-      "color2": "khaki",
-      "color3": "olive_dark",
-      "wear": 0.55,
-      "dirt": 0.85,
+      "color": "#323a2a",
+      "color2": "#4c4834",
+      "color3": "#1c2016",
+      "wear": 0.45,
+      "dirt": 1.0,
       "blood": 0.08,
       "scale": 2.4
     },
@@ -41,7 +41,13 @@
         "forearm"
       ],
       "mat": "jacket",
-      "thickness": 0.015
+      "thickness": 0.015,
+      "folds": {
+        "depth": 0.007,
+        "seams": true,
+        "placket": true,
+        "seed": 1
+      }
     }
   ],
   "gear": [

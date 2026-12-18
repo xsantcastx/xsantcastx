@@ -26,6 +26,8 @@ import json
 import os
 import bmesh
 import bpy
+import math
+from mathutils import Vector
 from . import util, body as bodymod, rig as rigmod, anim, mats, gear, bake, export
 from .character import REGION_OF, DEFAULT_MATS, region_materials, inflate
 
@@ -90,8 +92,10 @@ class Base:
         if not any(m.type == 'ARMATURE' for m in mesh.modifiers):
             m = mesh.modifiers.new('rig', 'ARMATURE'); m.object = self.rig
 
-    def garment(self, regions, mat, thickness=0.012, name='garment'):
-        """Copy the body surface in `regions`, push it out by `thickness`. Keeps weights."""
+    def garment(self, regions, mat, thickness=0.012, name='garment', folds=None, detail=False):
+        """Copy the body surface in `regions`, push it out by `thickness`. Keeps weights.
+        folds: optional {"depth", "seams", "placket", "seed"}: cloth folds and sewn seams (see _folds);
+        detail subdivides once first (full-detail renders; game items keep the body's density)."""
         me = self.ref.data.copy()
         o = util.link(bpy.data.objects.new(name, me))
         for g in self.ref.vertex_groups:
@@ -106,9 +110,18 @@ class Base:
             if max(set(regs), key=regs.count) not in keep:
                 dead.append(f)
         bmesh.ops.delete(bm, geom=dead, context='FACES')
+        if folds and detail:                       # new verts interpolate the deform weights
+            bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
         bm.normal_update()
+        dl = bm.verts.layers.deform.verify()
+        names = [g.name for g in o.vertex_groups]
         for v in bm.verts:
-            v.co += v.normal * thickness
+            off = thickness
+            if folds:
+                w = v[dl]
+                bone = names[max(w.keys(), key=lambda k: w[k])] if len(w) else 'chest'
+                off += _folds(self.J, bone, v.co, folds)
+            v.co += v.normal * off
         for f in bm.faces:
             f.material_index = 0
         bm.to_mesh(me); bm.free()
@@ -126,7 +139,8 @@ class Base:
         self.ctx.M.clear(); self.ctx.M.update(M)
         parts = []
         for g in spec.get('garment', []):
-            parts.append(self.garment(g['regions'], M[g['mat']], g.get('thickness', 0.012), iid + '_garment'))
+            parts.append(self.garment(g['regions'], M[g['mat']], g.get('thickness', 0.012), iid + '_garment',
+                                      g.get('folds'), detail=not do_bake))
         for item in spec.get('gear', []):
             for obj, bone in gear.GEAR[item['type']](self.ctx, item):
                 util.set_group(obj, bone); parts.append(obj)
@@ -139,6 +153,68 @@ class Base:
         self._parent(mesh)
         mesh['slot'] = spec.get('slot', 'misc')
         return mesh
+
+
+_LIMB = {'upper_arm': 'forearm', 'forearm': 'hand', 'thigh': 'shin', 'shin': 'foot'}
+
+
+def _folds(J, bone, co, f):
+    """Offset (metres, along the normal) that sculpts cloth into a garment at point co riding `bone`:
+    compression folds that ring the limbs and bunch at elbows, knees and behind the joints, slack
+    vertical drape on the torso bunching at the waist, and sewn seams (a crease with a raised welt
+    each side) down the outside and inside of each limb, the torso sides, round the shoulder, and a
+    front placket when f["placket"]. Deterministic, so every skin of an item matches."""
+    depth = f.get('depth', 0.006)
+    seed = f.get('seed', 1) * 1.37
+    base, _, side = bone.partition('.')
+    out = 0.0
+    seam_at = []                                 # (signed distance to the seam line, metres)
+    if base in _LIMB and side:
+        A, B = J[bone], J[_LIMB[base] + '.' + side]
+        d = (B - A); L = d.length; d = d / L
+        w = co - A
+        t = w.dot(d) / L
+        rad = w - d * w.dot(d)
+        fwd = Vector((0, -1, 0)); fwd = (fwd - d * fwd.dot(d)).normalized()
+        sideways = d.cross(fwd).normalized()
+        ang = math.atan2(rad.dot(sideways), rad.dot(fwd))
+        r = rad.length
+        # bunching at the bend: near the far end of the upper segment, near the start of the lower one
+        bend = math.exp(-((1 - t) / 0.28) ** 2) if base in ('upper_arm', 'thigh') else math.exp(-(t / 0.3) ** 2)
+        if base == 'shin':                         # trousers bloused over the boot tops
+            bend = max(bend, math.exp(-((1 - t) / 0.22) ** 2))
+        inner = 0.5 + 0.5 * math.cos(ang - (math.pi if base in ('upper_arm', 'forearm') else 0.0))
+        ph = (t * L) / 0.045 * 2 * math.pi + 1.6 * math.sin(2 * ang + seed) + 0.9 * math.sin(3 * ang - seed * 2)
+        out += depth * (0.25 + 0.95 * bend * (0.6 + 0.4 * inner)) * math.sin(ph) ** 3
+        out += depth * 0.35 * math.sin(t * L / 0.11 * 2 * math.pi + 2.3 * math.cos(ang + seed))
+        if f.get('seams', True):
+            for a0 in (math.pi / 2, -math.pi / 2):        # outseam and inseam
+                da = (ang - a0 + math.pi) % (2 * math.pi) - math.pi
+                seam_at.append(da * r)
+            if base in ('upper_arm',):                      # set-in sleeve seam round the shoulder
+                seam_at.append((t - 0.06) * L)
+            if base == 'forearm':                           # cuff band
+                seam_at.append((t - 0.86) * L)
+    elif base in ('chest', 'spine', 'hips', 'neck'):
+        ang = math.atan2(co.x, -(co.y - J['spine'].y))
+        waist = J['hips'].z + 0.1
+        z = co.z
+        drape = 0.45 + 0.9 * math.exp(-((z - waist) / 0.12) ** 2)
+        ph = ang * 7 + 2.2 * math.sin(z / 0.09 + seed) + 0.5 * math.sin(ang * 3 + seed)
+        out += depth * drape * 0.8 * math.sin(ph) ** 3
+        out += depth * 0.9 * math.exp(-((z - waist) / 0.05) ** 2) * math.sin(z / 0.018 + 1.5 * math.sin(ang * 4 + seed))
+        if f.get('seams', True):
+            for a0 in (math.pi / 2, -math.pi / 2):        # side seams
+                seam_at.append(((ang - a0 + math.pi) % (2 * math.pi) - math.pi) * 0.14)
+            if f.get('placket') and co.y < J['spine'].y:
+                seam_at.append(co.x - 0.012); seam_at.append(co.x + 0.012)
+            if base == 'hips':                              # waistband
+                seam_at.append(z - (J['hips'].z + 0.075))
+    sw = f.get('seam_w', 0.004)
+    for s in seam_at:
+        q = s / sw
+        out += f.get('seam_depth', 0.0028) * (0.45 * math.exp(-((abs(q) - 1.4) ** 2) * 2) - math.exp(-q * q))
+    return out
 
 
 def _export_one(path, rig, mesh, animations=False):

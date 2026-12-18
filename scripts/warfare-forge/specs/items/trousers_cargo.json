@@ -6,9 +6,9 @@
   "materials": {
     "trousers": {
       "kind": "camo",
-      "color": "#2a2e24",
-      "color2": "#4e4a38",
-      "color3": "#1a1c16",
+      "color": "#22261c",
+      "color2": "#38352a",
+      "color3": "#151610",
       "wear": 0.5,
       "dirt": 1.0,
       "scale": 2.4
@@ -22,7 +22,12 @@
         "shin"
       ],
       "mat": "trousers",
-      "thickness": 0.013
+      "thickness": 0.013,
+      "folds": {
+        "depth": 0.007,
+        "seams": true,
+        "seed": 2
+      }
     }
   ],
   "gear": [
