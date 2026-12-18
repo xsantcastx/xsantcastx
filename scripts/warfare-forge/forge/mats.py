@@ -5,6 +5,7 @@ into one texture set per model. Every material takes a colour plus `wear` (edge 
 Make one with   make(kind, name, color, **opts)   — kinds: fabric, camo, leather, rubber, skin,
 zombie_skin, metal_painted, gunmetal, polymer, wood, cloth_torn, eyes_glow, flesh, bone.
 """
+import math
 import bpy
 
 PALETTE = {
@@ -173,41 +174,74 @@ def make(kind, name, color='olive', wear=0.3, dirt=0.5, blood=0.0, rough=0.85, m
         bump_h = _math(g, 'SUBTRACT', _math(g, 'MULTIPLY', pores, 0.18), _math(g, 'MULTIPLY', crack_f, 0.25), clamp=False)
         rough = min(rough, 0.62)
     elif k == 'mail':
-        # scale mail: overlapping rounded scales (voronoi cells, stretched downward) on dark steel
-        st = g.n('ShaderNodeVectorMath', _operation='MULTIPLY', Vector=obj)
-        st.inputs[1].default_value = (1.0, 1.0, 0.7)
-        sc = g.n('ShaderNodeTexVoronoi', _feature='F1', Scale=95 * scale)
+        # scale mail: a regular lattice of overlapping domed scales (voronoi with no jitter, turned
+        # 45 degrees so it reads as diamonds on front, back and sides), dark seams, a glint per scale
+        rot = g.n('ShaderNodeVectorRotate', _rotation_type='EULER_XYZ', Vector=obj)
+        rot.inputs['Rotation'].default_value = (0.62, 0.0, 0.785)
+        st = g.n('ShaderNodeVectorMath', _operation='MULTIPLY', Vector=rot.outputs[0])
+        st.inputs[1].default_value = (1.0, 1.0, 0.75)
+        sc = g.n('ShaderNodeTexVoronoi', _feature='F1', Scale=42 * scale, Randomness=0.12)
         g.set(sc, 'Vector', st.outputs[0])
-        edge = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=95 * scale)
+        edge = g.n('ShaderNodeTexVoronoi', _feature='DISTANCE_TO_EDGE', Scale=42 * scale, Randomness=0.12)
         g.set(edge, 'Vector', st.outputs[0])
-        rim = _ramp(g, edge.outputs['Distance'], 0.0, 0.08, (0, 0, 0, 1), (1, 1, 1, 1))
-        rim_f = g.n('ShaderNodeSeparateColor', Color=rim).outputs[0]
-        col = _mix(g, tuple(v * 0.35 for v in base[:3]) + (1,), base, rim_f)
-        bump_h = _math(g, 'MULTIPLY', _math(g, 'SUBTRACT', 1.0, sc.outputs['Distance']), rim_f)
-        metal = 0.85
-        rough = 0.38
+        rim_f = _ramp_f(g, edge.outputs['Distance'], 0.0, 0.12)
+        dome = _math(g, 'POWER', _math(g, 'SUBTRACT', 1.0, sc.outputs['Distance']), 1.6)
+        glint = g.n('ShaderNodeSeparateColor', Color=sc.outputs['Color']).outputs[0]
+        lit = tuple(min(1, v * 1.35) for v in base[:3]) + (1,)
+        col = _mix(g, base, lit, _math(g, 'MULTIPLY', glint, 0.6))
+        col = _mix(g, tuple(v * 0.18 for v in base[:3]) + (1,), col, rim_f)
+        ao_m = g.n('ShaderNodeAmbientOcclusion', Distance=0.03)
+        col = _mix(g, col, rgb('#0e0c0a'), _math(g, 'MULTIPLY', _math(g, 'SUBTRACT', 1.0, ao_m.outputs['AO']), 1.2))
+        bump_h = _math(g, 'MULTIPLY', dome, _math(g, 'ADD', _math(g, 'MULTIPLY', rim_f, 0.8), 0.2))
+        metal = 0.9
+        rough = _math(g, 'ADD', 0.28, _math(g, 'MULTIPLY', glint, 0.22))
     elif k == 'iron':
-        # blackened forged iron: hammer dents, rust blooms in the creases, polished where it rubs
-        ham = g.n('ShaderNodeTexVoronoi', _feature='F1', Scale=55 * scale)
-        g.set(ham, 'Vector', obj)
+        # blackened forged iron. Hammered: soft shallow dents (smooth voronoi bowls, never cell edges,
+        # which read as cracks). Engraved: a guilloche border (two scored lines and two interlaced
+        # vines) inset along every plate edge, from the 'plate' attribute the armour kit writes
+        # (s along the edge, d in from it); grime packs the cuts. Polished on the edges and ridges,
+        # dark rust-grime in the cavities, satin in between.
+        dent = g.n('ShaderNodeTexVoronoi', _feature='SMOOTH_F1', Scale=24 * scale, Smoothness=1.0)
+        g.set(dent, 'Vector', obj)
         mott = _noise(g, 12 * scale, 6, 0.65, obj)
-        col = _mix(g, base, tuple(v * 0.55 for v in base[:3]) + (1,), _ramp(g, mott.outputs['Fac'], 0.3, 0.75))
-        ao_r = g.n('ShaderNodeAmbientOcclusion', Distance=0.04)
+        col = _mix(g, base, tuple(v * 0.5 for v in base[:3]) + (1,), _ramp(g, mott.outputs['Fac'], 0.3, 0.75))
+        ao_r = g.n('ShaderNodeAmbientOcclusion', Distance=0.025)
+        cav = _math(g, 'SUBTRACT', 1.0, ao_r.outputs['AO'])
         rust_n = _noise(g, 18 * scale, 8, 0.7, obj).outputs['Fac']
-        rust = _math(g, 'MULTIPLY', _math(g, 'SUBTRACT', 1.0, ao_r.outputs['AO']), _math(g, 'MULTIPLY', rust_n, 3.0))
-        col = _mix(g, col, rgb('#4a2614'), _math(g, 'MULTIPLY', _ramp_f(g, rust, 0.6, 1.4), 0.5 + dirt))
-        bump_h = _math(g, 'ADD', _math(g, 'MULTIPLY', ham.outputs['Distance'], 0.25), _math(g, 'MULTIPLY', _noise(g, 200 * scale, 2, 0.5, obj).outputs['Fac'], 0.05))
+        rust = _math(g, 'MULTIPLY', cav, _math(g, 'MULTIPLY', rust_n, 3.0))
+        col = _mix(g, col, rgb('#3e2414'), _math(g, 'MULTIPLY', _ramp_f(g, rust, 0.5, 1.3), 0.4 + dirt))
+        col = _mix(g, col, rgb('#0b0a09'), _math(g, 'MULTIPLY', _ramp_f(g, cav, 0.1, 0.6), 0.85))
+        # engraving
+        pa = g.n('ShaderNodeAttribute', _attribute_name='plate')
+        pv = g.n('ShaderNodeSeparateXYZ', Vector=pa.outputs['Vector'])
+        es, ed, on = pv.outputs['X'], pv.outputs['Y'], pv.outputs['Z']
+        es = _math(g, 'MULTIPLY', es, 1.0 / scale, clamp=False)
+
+        def score(centre, w):
+            dist = g.n('ShaderNodeMath', _operation='ABSOLUTE')
+            g.set(dist, 0, _math(g, 'SUBTRACT', ed, centre, clamp=False))
+            return _math(g, 'SUBTRACT', 1.0, _ramp_f(g, dist.outputs[0], w, w * 2.2))
+        wave = _math(g, 'SINE', _math(g, 'MULTIPLY', es, math.tau / 0.045, clamp=False), clamp=False)
+        vine_a = score(_math(g, 'ADD', 0.0175, _math(g, 'MULTIPLY', wave, 0.0055, clamp=False), clamp=False), 0.0007)
+        vine_b = score(_math(g, 'SUBTRACT', 0.0175, _math(g, 'MULTIPLY', wave, 0.0055, clamp=False), clamp=False), 0.0007)
+        groove = _math(g, 'MAXIMUM', _math(g, 'MAXIMUM', score(0.0085, 0.0007), score(0.0265, 0.0007)),
+                       _math(g, 'MAXIMUM', vine_a, vine_b))
+        groove = _math(g, 'MULTIPLY', groove, on)
+        # a narrow polished band right at the edge, inside the scored border
+        band = _math(g, 'MULTIPLY', _math(g, 'SUBTRACT', 1.0, _ramp_f(g, ed, 0.004, 0.0075)), on)
+        col = _mix(g, col, rgb('#9a9ea4'), _math(g, 'MULTIPLY', band, 0.35))
+        col = _mix(g, col, rgb('#080706'), _math(g, 'MULTIPLY', groove, 0.92))
+        # polish on convex edges and ridges (pointiness), with the engraving's raised lands
+        geo_i = g.n('ShaderNodeNewGeometry')
+        pol = _math(g, 'MULTIPLY', _ramp_f(g, geo_i.outputs['Pointiness'], 0.51, 0.57), _math(g, 'SUBTRACT', 1.0, groove))
+        col = _mix(g, col, rgb('#a4a9b0'), _math(g, 'MULTIPLY', pol, 0.55))
+        bump_h = _math(g, 'ADD', _math(g, 'MULTIPLY', dent.outputs['Distance'], 0.12),
+                       _math(g, 'MULTIPLY', _noise(g, 200 * scale, 2, 0.5, obj).outputs['Fac'], 0.03))
+        bump_h = _math(g, 'SUBTRACT', bump_h, _math(g, 'MULTIPLY', groove, 0.45), clamp=False)
         metal = 0.9 if not metal else metal
-        rough = _ramp(g, mott.outputs['Fac'], 0.3, 0.8, (0.2, 0.2, 0.2, 1), (0.5, 0.5, 0.5, 1))
-        rough = g.n('ShaderNodeSeparateColor', Color=rough).outputs[0]
-        # etched filigree: thin flowing grooves (distorted bands), dark in the cut, carved into the bump
-        wv = g.n('ShaderNodeTexWave', Scale=14 * scale, Distortion=6.0, Detail=2.0, _wave_type='BANDS', _bands_direction='Z')
-        g.set(wv, 'Vector', obj)
-        line = _ramp(g, wv.outputs['Fac'], 0.44, 0.5, (0, 0, 0, 1), (1, 1, 1, 1))
-        line2 = _ramp(g, wv.outputs['Fac'], 0.5, 0.56, (1, 1, 1, 1), (0, 0, 0, 1))
-        groove = _math(g, 'MULTIPLY', g.n('ShaderNodeSeparateColor', Color=line).outputs[0], g.n('ShaderNodeSeparateColor', Color=line2).outputs[0])
-        col = _mix(g, col, rgb('#0c0b0a'), _math(g, 'MULTIPLY', groove, 0.9))
-        bump_h = _math(g, 'SUBTRACT', bump_h, _math(g, 'MULTIPLY', groove, 1.6), clamp=False)
+        r_base = g.n('ShaderNodeSeparateColor', Color=_ramp(g, mott.outputs['Fac'], 0.3, 0.8, (0.26, 0.26, 0.26, 1), (0.48, 0.48, 0.48, 1))).outputs[0]
+        rough = _math(g, 'SUBTRACT', r_base, _math(g, 'MULTIPLY', pol, 0.16))
+        rough = _math(g, 'ADD', rough, _math(g, 'MULTIPLY', groove, 0.4))
     elif k == 'eyes_glow':
         col = base
         emit = emit or 6.0
