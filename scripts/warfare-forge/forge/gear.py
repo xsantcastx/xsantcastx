@@ -222,10 +222,32 @@ def g_hair(ctx, p):
     style = ctx.b.get('hair') or p.get('style', 'crop')
     if style == 'none':
         return []
-    m = ctx.mat(p.get('mat', 'hair'))
+    m = _hair_mat(ctx, p.get('mat', 'hair'))
     if style == 'slick':
         return [(_scalp(ctx, m, 0.003, recede=p.get('recede', 0.12)), 'head')] + _hair_slick(ctx, p, m)
     return [(_scalp(ctx, m, 0.0045 if style == 'buzz' else 0.009), 'head')]
+
+
+def _hair_mat(ctx, key):
+    """The spec's hair colour as real hair (mats kind 'hair': fibre lines along each strand, per-strand
+    tone, dark roots, a soft sheen) rather than the fabric weave it is declared with."""
+    from . import mats
+    src = ctx.mat(key)
+    if src.get('forge_kind') in (None, 'hair') or ('hair_strands:' + key) in ctx.M:
+        return ctx.M.get('hair_strands:' + key, src)
+    ctx.M['hair_strands:' + key] = mats.make('hair', 'hair_strands:' + key, color=src['forge_color'], wear=0,
+                                             dirt=src.get('forge_dirt', 0.3), rough=0.5)
+    return ctx.M['hair_strands:' + key]
+
+
+def _strand_attr(o, n_rows, k, strand_id):
+    """Point attribute `strand` = (across 0..1, along 0..1, a random per-strand tone) for the hair shader."""
+    import random
+    a = o.data.attributes.new('strand', 'FLOAT_VECTOR', 'POINT')
+    tone = random.Random(strand_id).random()
+    for i in range(n_rows):
+        for j in range(k):
+            a.data[i * k + j].vector = (j / max(1, k - 1), i / max(1, n_rows - 1), tone)
 
 
 def _hairline(az):
@@ -283,39 +305,47 @@ def _scalp(ctx, m, lift, recede=0.0):
 
 
 def _hair_slick(ctx, p, m):
-    """Combed-back hair: flat lens-section clumps laid on the skull from the hairline over the crown
-    to the nape, a full under layer and a thinner, jittered top layer whose gaps read as comb lines;
-    a little lift at the front, tips flicking out at the nape."""
+    """Combed-back hair, groomed in three layers like hair cards: a full under layer of broad locks, a
+    mid layer of narrower locks and a top layer of thin strands whose gaps read as comb lines, each
+    laid on the skull from the hairline over the crown to the nape (strands part a little around the
+    crown, lift at the front, tips flick out at the nape). Each strand carries a `strand` attribute
+    the hair shader turns into fibre lines."""
     import random
     rr = random.Random(p.get('seed', 5))
     hs = ctx.hs
     out = []
     rows = p.get('rows', 12)
-    for layer, n, w0, lift0, jit in ((0, p.get('under', 22), 0.03, 0.004, 0.08), (1, p.get('clumps', 34), 0.014, 0.0065, 0.22)):
+    layers = ((0, p.get('under', 26), 0.026, 0.0035, 0.06), (1, p.get('clumps', 40), 0.013, 0.0055, 0.18),
+              (2, p.get('strands', 46), 0.0065, 0.007, 0.35))
+    sid = 0
+    for layer, n, w0, lift0, jit in layers:
         for i in range(n):
             a = -1 + 2 * (i + 0.5) / n + rr.uniform(-1, 1) * jit / n * 4
             a = max(-1.05, min(1.05, a))
             az0 = a * 92
-            el0 = _hairline(az0) + rr.uniform(0, 4) + layer * rr.uniform(0, 3) + 12 * p.get('recede', 0.12) * max(0.0, 1 - abs(abs(az0) - 45) / 30)
-            az1 = 180 - a * 38
-            el1 = -44 + 8 * abs(a) + rr.uniform(-4, 4)
-            mid_az = a * 95
+            el0 = _hairline(az0) + rr.uniform(0, 3) + layer * rr.uniform(0, 2.5) + 12 * p.get('recede', 0.12) * max(0.0, 1 - abs(abs(az0) - 45) / 30)
+            az1 = 180 - a * (38 + 6 * rr.uniform(-1, 1))
+            el1 = -44 + 8 * abs(a) + rr.uniform(-4, 4) + 3 * layer
+            mid_az = a * 95 + rr.uniform(-3, 3) * layer
             mid_el = 82 - 62 * abs(a) ** 1.3
             d0, dm, d1 = _head_dir(az0, el0), _head_dir(mid_az, mid_el), _head_dir(az1, el1)
             pts, nrm, prof = [], [], []
-            w = w0 * hs * rr.uniform(0.8, 1.2)
+            w = w0 * hs * rr.uniform(0.75, 1.25)
+            th0 = (0.0026 - 0.0005 * layer) * hs
             for k in range(rows + 1):
                 t = k / rows
                 d = d0.slerp(dm, t / 0.45) if t < 0.45 else dm.slerp(d1, (t - 0.45) / 0.55)
-                lift = (lift0 * min(1.0, t / 0.15) + 0.005 * math.exp(-((t - 0.25) / 0.15) ** 2) * (1 - 0.6 * abs(a))) * hs
+                lift = (lift0 * min(1.0, t / 0.15) + 0.0045 * math.exp(-((t - 0.25) / 0.15) ** 2) * (1 - 0.6 * abs(a))) * hs
                 q, nn = _on_skull(ctx, d, lift)
                 if t > 0.85:                     # tips leave the skull a little at the nape
-                    q = q + nn * 0.012 * hs * ((t - 0.85) / 0.15) ** 2
+                    q = q + nn * (0.01 + 0.004 * layer) * hs * ((t - 0.85) / 0.15) ** 2
                 pts.append(q); nrm.append(nn)
-                ww = w * (0.2 + 0.8 * math.sin(math.pi * min(1.0, 0.08 + t * 0.92)))
-                th = (0.003 + 0.0005 * layer) * hs * min(1.0, 0.1 + t / 0.2) * (0.4 + 0.6 * math.sin(math.pi * min(1.0, 0.3 + t * 0.75)))
-                prof.append([(-ww / 2, 0), (-ww / 4, th), (ww / 4, th * 1.1), (ww / 2, 0), (0, -th * 0.4)])
-            out.append((_sweep(pts, prof, m, 'hair', normals=nrm), 'head'))
+                ww = w * (0.15 + 0.85 * math.sin(math.pi * min(1.0, 0.06 + t * 0.94)))
+                th = th0 * min(1.0, 0.1 + t / 0.2) * (0.4 + 0.6 * math.sin(math.pi * min(1.0, 0.3 + t * 0.75)))
+                prof.append([(-ww / 2, 0), (-ww / 6, th), (ww / 6, th), (ww / 2, 0), (0, -th * 0.3)])
+            o = _sweep(pts, prof, m, 'hair', normals=nrm)
+            _strand_attr(o, rows + 1, 5, sid); sid += 1
+            out.append((o, 'head'))
     return out
 
 

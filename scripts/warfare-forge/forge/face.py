@@ -95,9 +95,11 @@ def sculpt_head(b, J, name='head'):
     # lips: upper with a cupid's bow, fuller lower, a cut along the line between them
     lz = -0.063
     for s in (1, -1):
-        E(s * 0.009, -0.0955, lz + 0.006, 0.013, 0.0075 * lips, 0.0055 * lips, stiff=1.5, rot=_ry(s * 8))
-    E(0, -0.094, lz - 0.0065, 0.017, 0.0085 * lips, 0.006 * lips, stiff=1.5)
-    C((-0.02, -0.099, lz), (0.02, -0.099, lz), 0.0022, stiff=2.0).use_negative = True
+        E(s * 0.0095, -0.0965, lz + 0.0068, 0.0135, 0.0105 * lips, 0.0082 * lips, stiff=1.5, rot=_ry(s * 8))
+        E(s * 0.0205, -0.091, lz + 0.0005, 0.005, 0.005, 0.004, stiff=1.3)                 # mouth corners (modiolus)
+    E(0, -0.0955, lz - 0.0075, 0.0175, 0.0125 * lips, 0.0098 * lips, stiff=1.5)            # fuller lower lip
+    E(0, -0.1015, lz + 0.0095, 0.0045, 0.0032, 0.0028, stiff=1.6)                           # tubercle of the upper lip
+    C((-0.02, -0.1, lz), (0.02, -0.1, lz), 0.0022, stiff=2.0).use_negative = True
     E(0, -0.102, lz + 0.016, 0.0035, 0.004, 0.006, stiff=1.6, neg=True)                    # philtrum
     E(0, -0.095, lz - 0.021, 0.014, 0.006, 0.004, stiff=1.2, neg=True)                     # groove under the lower lip
     # eyes: a broad socket under the brow, an almond opening for the eyeball
@@ -118,7 +120,55 @@ def sculpt_head(b, J, name='head'):
     _cut(obj, b, hc, hs, lz)
     _brushes(obj, hc, hs, b, gaunt, age)
     obj = apply_mod(obj, 'SMOOTH', factor=0.35, iterations=1)
+    _zones(obj, hc, hs, b, lz)
     return obj
+
+
+def _zones(obj, hc, hs, b, lz):
+    """Paint the face's colour zones into a point attribute `face` (RGBA) that the skin shader reads
+    (mats.py, kind skin), the way a texture artist zones a face: R blood under thin skin (nose, cheeks,
+    ears, lids, knuckle-pink), G the lips, B the eyebrows, A cool shadow (eye sockets, a shaved jaw's
+    stubble). The body around it has none, so it stays 0 there."""
+    me = obj.data
+    a = me.color_attributes.get('face') or me.color_attributes.new('face', 'FLOAT_COLOR', 'POINT')
+    ec = eye_centre(b, hs) / hs
+
+    def blob(p, c, r):
+        d = (p - Vector(c)).length / r
+        return max(0.0, 1 - d * d) ** 1.5
+
+    def seg(p, a_, b_, r):
+        a_, b_ = Vector(a_), Vector(b_)
+        ab = b_ - a_
+        t = max(0.0, min(1.0, (p - a_).dot(ab) / ab.length_squared))
+        d = (p - a_.lerp(b_, t)).length / r
+        return max(0.0, 1 - d * d) ** 1.5
+
+    age = b.get('age', 0.0)
+    for v in me.vertices:
+        p = (v.co - hc) / hs
+        front = p.y < -0.03
+        red = shade = lip = brow = 0.0
+        if front:
+            red = max(blob(p, (0, -0.112, -0.03), 0.026),                                  # nose tip and wings
+                      0.55 * blob(p, (0.042, -0.08, -0.03), 0.032), 0.55 * blob(p, (-0.042, -0.08, -0.03), 0.032),
+                      0.5 * blob(p, (ec.x, -0.083, ec.z + 0.004), 0.017), 0.5 * blob(p, (-ec.x, -0.083, ec.z + 0.004), 0.017),
+                      0.35 * blob(p, (0, -0.088, -0.112), 0.02))                            # chin
+            # lips: an ellipse on the mouth, sharper at the vermilion border
+            q = Vector((p.x / 0.0225, (p.y + 0.096) / 0.03, (p.z - lz) / (0.0125 if p.z > lz else 0.0135)))
+            lip = max(0.0, min(1.0, (1 - q.length) * 3.2)) if p.y < -0.08 else 0.0
+            # brows: an arc above each eye, thick at the head, thinning to the tail
+            pf = Vector((p.x, 0, p.z))        # brows by their outline seen from the front (depth doesn't matter)
+            for s in (1, -1):
+                brow = max(brow, seg(pf, (s * 0.011, 0, ec.z + 0.021), (s * 0.034, 0, ec.z + 0.027), 0.0068),
+                           0.8 * seg(pf, (s * 0.034, 0, ec.z + 0.027), (s * 0.056, 0, ec.z + 0.017), 0.005))
+                shade = max(shade, 0.85 * blob(p, (s * ec.x, -0.084, ec.z + 0.002), 0.024))
+            # stubble shadow on the jaw, upper lip and chin (none on the lips themselves)
+            jaw = max(0.0, min(1.0, (-0.045 - p.z) / 0.03)) * max(0.0, min(1.0, (-0.035 - p.y) / 0.02))
+            shade = max(shade, 0.45 * (1 - 0.6 * age) * jaw * (1 - lip))
+        if abs(p.x) > 0.07 and abs(p.y) < 0.035 and -0.05 < p.z < 0.03:                    # ears
+            red = max(red, 0.7)
+        a.data[v.index].color = (min(1.0, red), min(1.0, lip), min(1.0, brow), min(1.0, shade))
 
 
 def _cut(obj, b, hc, hs, lz):
@@ -163,6 +213,8 @@ def _brushes(obj, hc, hs, b, gaunt, age):
         stroke([(s * 0.018, -0.088, ec.z - 0.012), (x + s * 0.004, -0.085, ec.z - 0.016), (x + s * 0.016, -0.078, ec.z - 0.01)], 0.004, -0.0012 - 0.0018 * age)
         # nasolabial fold: from the nose wing down past the mouth corner
         stroke([(s * 0.02, -0.094, -0.038), (s * 0.028, -0.09, -0.055), (s * 0.031, -0.083, -0.075)], 0.0045, -0.0016 - 0.0025 * age - 0.001 * gaunt)
+        # eyebrows: a low ridge of hair over the brow bone (coloured by the skin shader's brow zone)
+        stroke([(s * 0.012, -0.095, ec.z + 0.022), (s * 0.034, -0.092, ec.z + 0.027), (s * 0.056, -0.078, ec.z + 0.018)], 0.005, 0.0007)
         # hollow under the cheekbone, temple hollow
         dabs.append((V(s * 0.054, -0.05, -0.052), 0.02 * hs, -0.006 * gaunt * hs))
         dabs.append((V(s * 0.072, -0.045, 0.03), 0.016 * hs, -0.004 * gaunt * hs))
@@ -221,7 +273,7 @@ def union_head(body_obj, head_obj):
 def _eye_mats(ctx):
     from . import mats
     if 'eyeball' not in ctx.M:
-        ctx.M['eyeball'] = mats.make('eye', 'eyeball', color='#a39c90', wear=0, dirt=0, rough=0.12)
+        ctx.M['eyeball'] = mats.make('eye', 'eyeball', color='#7d756b', wear=0, dirt=0, rough=0.12)   # a real sclera sits well below white
     if 'iris' not in ctx.M:
         ctx.M['iris'] = mats.make('eye', 'iris', color=ctx.b.get('iris', '#3d4a52'), wear=0, dirt=0, rough=0.1)
     return ctx.M['eyeball'], ctx.M['iris']

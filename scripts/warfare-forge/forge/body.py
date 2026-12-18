@@ -459,8 +459,11 @@ def build_body(b, tris=6000, resolution=0.008, name='body'):
     obj = apply_mod(obj, 'REMESH', mode='VOXEL', voxel_size=0.0055)
     obj = apply_mod(obj, 'SMOOTH', factor=0.5, iterations=3)
     if not b['rot']:
+        # the living head gets its own share of the triangles (22%) before it joins the body: a plain
+        # collapse over the union took the face down to ~10% and its planes read as a faceted mask
         from . import face
-        obj = face.union_head(obj, face.sculpt_head(b, J, name + '_head'))
+        head = decimate_to(face.sculpt_head(b, J, name + '_head'), int(tris * 0.22))
+        obj = face.union_head(decimate_to(obj, int(tris * 0.8)), head)
     if b['rot']:
         # undead faces carry most of the detail: the collapse spares the face (weighted group, inverted
         # so weight 1 = keep) and takes the triangles from the body instead. Living heads are sculpted
