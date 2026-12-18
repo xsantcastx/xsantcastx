@@ -83,6 +83,50 @@ limits a build; an item spec's `"bases": ["base"]` narrows it (body-independent 
 `--base base_female` on hero.py/preview.py wears a loadout on the other body; the loadout's `body`
 only applies to its own base, `"bodies": {"base_female": {...}}` holds the overrides for the other.
 
+## Hair and beards (`forge/groom.py`, `forge/hair_cards.py`, `hair.py`)
+
+Real hair is groomed, not modelled, with Blender's own **Procedural Hair Nodes** (Essentials
+library, CC0, shipped inside `bpy` at `datafiles/assets/nodes/procedural_hair_node_assets.blend`):
+
+1. **Scalp** - the body's rest mesh cut to a zone (`scalp`, `top`, `sides`, `beard`) with a soft
+   `density` edge (blurred over 3 edge rings) so hairlines are broken, never a cut line, and polar UVs
+   round the crown (no seam where hair grows).
+2. **Guides** - a few hundred, spread evenly, combed by the style's flow field over the skull at the
+   hair's own height, then falling under gravity; long hair falls over anything worn (`collide`: cape,
+   collar, pauldrons) instead of through it.
+3. **Children** - the node stack on the Curves object: Attach to Surface -> Interpolate (density
+   masked by `density`) -> Clump (centres picked among the children: Existing Guide Map off) -> Frizz
+   -> Noise -> Shrinkwrap (nothing left under the skin) -> Set Profile. 50k-180k strands, < 1 s.
+4. **Look** - Principled Hair: melanin from the spec colour, darker roots, `grey` share of white
+   strands (salt and pepper; default from `age`); pale colours (silver, white) are coloured directly
+   with a cool grey and dark roots, since low melanin reads straw-blond under fire light.
+
+| Style (body knob `hair`) | What |
+|---|---|
+| `buzz` | clipper cut, ~6 mm, scalp showing through |
+| `shaved_sides` | high-and-tight: 3 mm sides and back, a few cm of messy top swept back |
+| `crop` | short soldier's crop, ~2 cm, pushed forward |
+| `slick` | greasy, combed straight back; `hair_len` (m) lets it hang past the nape (Gravewarden) |
+| `long_greasy` | lank, unwashed, middle parting, falling behind the ears to the shoulders |
+
+Beards (body knob `beard`): `stubble` (2 mm), `full` (scraggly, `beard_len`, default 6 cm), `none`.
+Body knob `grey` 0..1 overrides the white share. `hero.py` grows the groom for any of these (strands
+in key art); `--cards` renders the game version instead.
+
+**Game version** (`hair.py`): the same groom becomes the usual real-time set-up - a scalp **shell**
+with a tiling short-hair texture (buzz, fades, stubble, and under every long style so gaps show hair,
+not skin) plus **alpha cards** laid along the groom's guides (flat on the head, smooth outward
+normals), both textured from images *rendered from strands* (an 8-lock atlas and a wrap-around tile,
+per colour). Alpha clip 0.5 (glTF MASK), double sided, ~1-2.2k tris per piece, one GLB per piece on
+the `head` bone so hair and beard swap like any item:
+
+```bash
+$PY scripts/warfare-forge/hair.py                                   # every style + beard, both bodies
+$PY scripts/warfare-forge/hair.py --style long_greasy --beard none --base base_female --preview /tmp/h.png
+```
+
+Writes `items/hair_<style>[@base_female].glb` and `items/beard_<kind>[@base_female].glb`.
+
 ## Spec kinds
 
 - **base**: `body` numbers (see `body.DEFAULT_BODY`: height, bulk, shoulders, hunch, gaunt, arm_len,

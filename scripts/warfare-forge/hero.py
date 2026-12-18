@@ -85,18 +85,20 @@ def main(argv):
     hair = []                     # strand hair: lit apart from the skin (a cold rim edge)
     if not items:                 # a bare base body: its undershirt and shorts are soft cloth, not iron, so
         skin, meshes = skin + meshes, []   # light them like the skin (the iron-tuned rims blow them out)
-    if B.b.get('hair') == 'slick' and not a.cards:
-        # key art grows real strand hair (forge/hair_strands.py) in place of the game's lock cards
+    from forge import groom
+    style = B.b.get('hair') or next((g.get('style') for g in base.get('gear', []) if g['type'] == 'hair'), None)
+    if not a.cards and (style in groom.STYLES or B.b.get('beard') in groom.BEARDS):
+        # key art grows real strand hair (forge/groom.py, Blender's CC0 hair nodes) on the scalp in
+        # place of the game's cards; long hair falls over whatever the figure wears (cape, collar)
         import bmesh
-        from forge import hair_strands
         for o in skin:
             idx = {i for i, sl in enumerate(o.material_slots) if sl.material and sl.material.name.startswith('hair_strands:')}
             if idx:
                 bm = bmesh.new(); bm.from_mesh(o.data)
                 bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in idx], context='FACES')
                 bm.to_mesh(o.data); bm.free()
-        hair.append(hair_strands.grow(B.ctx, base['materials'].get('hair', {}).get('color', '#d8d2c8'), rig=B.rig,
-                                      per_guide=80 if not a.quick else 56))
+        hair += groom.grow(B, style=style if style in groom.STYLES else 'none', colour=base['materials'].get('hair', {}).get('color', '#2a2119'),
+                           rig=B.rig, quality=1.0 if not a.quick else 0.5, collide=[m for m in meshes if 'staff' not in m.name])
     # feet and knee gear: small curved plates and pads right over the fire-lit ground mirror the cold rims as white
     # glare, so the stage gives them a weak share of the rims (like the skin)
     slot_of = {it['id']: it.get('slot') for it in items}

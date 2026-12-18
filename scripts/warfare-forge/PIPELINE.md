@@ -41,7 +41,7 @@ city kit, baking, budgets and export.
 | Master materials | material `kind`s + `variants` (skins) act as master + instances | **done** |
 | Modular outfits on one skeleton | items re-bound by bone name in Three.js | **done** |
 | Body shapes + gear fitting | one hand-built body (`forge/body.py`), garments pushed out of its surface | **missing**: no female, no fitting to other shapes |
-| Hair | `forge/face.py` hair styles (solid shapes) | **missing** hair cards |
+| Hair | `forge/groom.py` strand grooms on Blender's CC0 hair nodes; `forge/hair_cards.py` shells + cards rendered from them (README "Hair and beards") | **done** (first pass) |
 | Face | `forge/face.py` code-built face | **weak** (owner: "face still needs a lot of work") |
 | Rig + skin | `forge/rig.py` heat weights with envelope fallback | **done**, fragile on thin bodies |
 | Animation | procedural clips in `forge/anim.py` | ok; **missing** real motion |
@@ -143,10 +143,10 @@ city kit, baking, budgets and export.
 
 ### P10. Hair cards
 
-- Blender 5's hair curves (geometry nodes) → cards: write a small geometry-nodes card generator
-  in the Forge (strips along curves, UVs onto one hair-atlas texture baked from strands). Free add-ons
-  exist (Daniel Bystedt's "hair cards from curves") but have no clear licence, so read them for the
-  method, do not ship them. Soldiers mostly wear helmets: short military cuts first.
+- DONE (claude/necro-hair): strands from Blender's own CC0 hair node group assets (they ship inside
+  bpy), cards + shells generated along the groom's guides with textures rendered from strands. Free
+  add-ons (Daniel Bystedt's "hair cards from curves") were read for the method only, not shipped.
+  Next: a second card layer and baked AO/depth for long styles, LODs (shell only far away).
 
 ### P11. Lighting for dark isometric scenes (game side)
 
