@@ -192,7 +192,8 @@ def g_robe(ctx, p):
     Folds gather fine at the top and open into a few heavy ones at the hem; the hem is ragged, cut
     into strips. With "sim": true it is dropped as real cloth onto the body (pinned at the top).
     "lining": a material key for the inside face (a cape dark outside, oxblood within); "rag" (0..1)
-    scales the torn hem (0 = a clean, heavy hem); "trim": a material key for a rolled edge down the
+    scales the torn hem (0 = a clean, heavy hem); "girth_x": how far out (m) the body is measured
+    for the top's width (a cape's default 0.45 can catch the arms of an A-posed body and float wide); "trim": a material key for a rolled edge down the
     front opening and round the hem (an iron- or bone-bound coat skirt); "weight": hem mass factor."""
     J = ctx.J
     m = ctx.mat(p.get('mat', 'cloak'))
@@ -200,7 +201,7 @@ def g_robe(ctx, p):
     cape = p.get('top') == 'shoulders'
     sim = p.get('sim', False) and getattr(ctx, 'ref', None) is not None
     z0 = (J['neck'].z - 0.06 * ctx.k) if cape else (J['hips'].z + 0.05 * ctx.k)
-    fy, by, hw, cy = ctx.girth(z0, x_max=0.3 if not cape else 0.45)
+    fy, by, hw, cy = ctx.girth(z0, x_max=p.get('girth_x', 0.3 if not cape else 0.45))
     rx0, ry0 = hw + (0.05 if cape else 0.03), (by - fy) / 2 + (0.06 if cape else 0.035)
     L = p.get('length', 0.9) * ctx.k
     hem = p.get('hem', 1.9)                # hem width over waist width

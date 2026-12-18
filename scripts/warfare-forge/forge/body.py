@@ -53,9 +53,14 @@ DEFAULT_BODY = {
     'iris': '#3d4a52',    # eye colour
     'hair': None,         # overrides the base hair gear's style: crop | buzz | slick | none
     'seed': 1,
-    # where the body comes from: 'makehuman' (MPFB2's CC0 base mesh; the default for the living when
-    # MPFB2 is installed) or 'sculpt' (the metaball/loft sculpt below; always used for the undead and Brutes)
+    # where the body comes from: 'makehuman' (MPFB2's CC0 base mesh with targets for every knob; the
+    # default for the living when MPFB2 is installed) or 'sculpt' (the metaball/loft sculpt below; still
+    # the default for the dead (rot > 0), whose carved faces MakeHuman's targets can't match yet:
+    # "source": "makehuman" builds them on the shared topology)
     'source': None,
+    'mh_proxy': None,     # game-budget topology (makehuman/proxymeshes, default male1591); '' = full mesh
+    'veteran': 1.0,       # makehuman bodies: 1 = the owner's grim, muscled war veteran (older, harder face,
+                          # thick neck, broken nose); 0 = a plain young adult
     'mh': None,           # raw MPFB macro overrides for makehuman bodies (forge/makehuman.py)
 }
 
@@ -489,11 +494,14 @@ def sculpt_brute(b, J, meta):
 
 def build_body(b, tris=6000, resolution=0.008, name='body'):
     b = {**DEFAULT_BODY, **b}
-    src = b.get('source') or ('makehuman' if not b['rot'] and b.get('plan') != 'brute' else 'sculpt')
+    src = b.get('source') or ('sculpt' if b['rot'] else 'makehuman')
     if src == 'makehuman':
         from . import makehuman
         if makehuman.available():
-            obj, J, b['eye_at'] = makehuman.build(b, name)
+            # game budgets get MakeHuman's CC0 low-poly proxy (one topology for the whole cast); hero
+            # renders (large budgets) keep the full base mesh
+            px = b['mh_proxy'] if b['mh_proxy'] is not None else ('male1591' if tris <= 9000 else None)
+            obj, J, b['eye_at'] = makehuman.build(b, name, proxy=px)
             from . import face
             # the head centre every head piece (hair, eyes, hoods, the face zones) is placed from, put
             # where the sculpt has it relative to the eyes: MakeHuman's head joint sits lower in the skull
