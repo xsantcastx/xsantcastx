@@ -384,7 +384,7 @@ export class WarScene {
     this.glows.forEach((g, i) => { const k = 1.5 + Math.sin(t * 11 + i * 1.7) * 0.12 + Math.sin(t * 27 + i) * 0.06; g.scale.set(k, k, 1); });
     if (me) this.cutAway(me.x / TILE, me.y / TILE);
     this.dressing?.update(t, dt, this.focus.x, this.focus.z);
-    this.syncSoldiers(world, t, seen);
+    this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen);
     this.syncRisen(world, t, seen);
 
@@ -412,18 +412,14 @@ export class WarScene {
     this.composer.render(dt);
   }
 
-  private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean): void {
+  private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
     for (const s of world.soldiers.values()) {
       let fig = this.soldiers.get(s.id);
       if (!fig) { fig = this.soldierFigure(s.id === this.meId); this.soldiers.set(s.id, fig); }
       fig.visible = s.alive && !s.risen && (s.id === this.meId || seen(s.x, s.y, STANCES[s.stance].head));
       if (!s.alive) continue;
       this.place(fig, s.x, s.y, s.aim);
-      animateSoldier(fig, t, s.input.mx !== 0 || s.input.my !== 0);
-      // Stance: crouched is folded down to crate height; prone lies flat along the aim, head first.
-      fig.scale.y = s.stance === 'crouch' ? 0.58 : 1;
-      fig.rotation.z = s.stance === 'prone' ? -Math.PI / 2 : 0;
-      fig.position.y = s.stance === 'prone' ? 0.14 : 0;
+      animateSoldier(fig, t, s.input.mx !== 0 || s.input.my !== 0, s.stance, dt);
       fig.getObjectByName('rifle')!.visible = s.guns[s.active].id === 'ridgeback';
       fig.getObjectByName('pistol')!.visible = s.guns[s.active].id === 'warden';
     }

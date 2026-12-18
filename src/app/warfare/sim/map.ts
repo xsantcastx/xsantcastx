@@ -5,6 +5,7 @@
  * Streets run on a 12-tile grid; each block holds a broken building (walls with doors and holes,
  * rubble, supply crates). The Haven square in the centre is open paving.
  */
+import type { Cover } from './props';
 import { CRATE_HEIGHT, HAVEN_RADIUS, MAP_PX, MAP_TILES, OUTPOST_RADIUS, OUTPOSTS, TILE } from './rules';
 
 export const Tile = {
@@ -21,6 +22,26 @@ export type Tile = (typeof Tile)[keyof typeof Tile];
 export interface WarMap {
   size: number;
   tiles: Uint8Array;
+  /** Solid props (sandbags, cars, hedgehogs…) as circles, from sim/props.ts; set by `attachCover`. */
+  cover?: Cover[];
+  /** Tile index → indexes into `cover` of every circle that reaches into that tile. */
+  coverCells?: Map<number, number[]>;
+}
+
+/** Index solid props by the tiles they touch, so collision and rays only look at nearby ones. */
+export function attachCover(map: WarMap, cover: Cover[]): void {
+  const cells = new Map<number, number[]>();
+  cover.forEach((c, i) => {
+    for (let ty = Math.floor((c.y - c.r) / TILE); ty <= Math.floor((c.y + c.r) / TILE); ty++) {
+      for (let tx = Math.floor((c.x - c.r) / TILE); tx <= Math.floor((c.x + c.r) / TILE); tx++) {
+        const k = ty * map.size + tx;
+        const list = cells.get(k);
+        if (list) list.push(i); else cells.set(k, [i]);
+      }
+    }
+  });
+  map.cover = cover;
+  map.coverCells = cells;
 }
 
 /** Small, fast, seedable PRNG (mulberry32). Shared by the map and the sim so a seed replays exactly. */
@@ -130,6 +151,16 @@ export function circleFree(map: WarMap, x: number, y: number, r: number): boolea
       if ((x - nx) ** 2 + (y - ny) ** 2 < r * r) return false;
     }
   }
+  if (map.coverCells) {
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        for (const i of map.coverCells.get(ty * map.size + tx) ?? []) {
+          const c = map.cover![i];
+          if ((x - c.x) ** 2 + (y - c.y) ** 2 < (r + c.r) ** 2) return false;
+        }
+      }
+    }
+  }
   return true;
 }
 
@@ -140,11 +171,24 @@ export function circleFree(map: WarMap, x: number, y: number, r: number): boolea
 export function rayToWall(map: WarMap, x: number, y: number, dx: number, dy: number, maxDist: number, h0?: number, h1?: number): number {
   // With heights (h0 at the start, h1 at maxDist, in soldier heights), a crate only stops the line where the
   // line passes below the crate's top; without them every crate is solid.
-  const low = (t: number) => {
+  const low = (t: number, top = CRATE_HEIGHT, span = TILE) => {
     if (h0 === undefined) return true;
     const end = h1 ?? h0;
     const at = (d: number) => h0 + (end - h0) * Math.min(1, d / Math.max(1, maxDist));
-    return Math.min(at(t), at(t + TILE)) < CRATE_HEIGHT;
+    return Math.min(at(t), at(t + span)) < top;
+  };
+  // Solid props in a tile: the nearest one the line meets below its top.
+  let best = maxDist;
+  const props = (cx: number, cy: number) => {
+    for (const i of map.coverCells?.get(cy * map.size + cx) ?? []) {
+      const c = map.cover![i];
+      const fx = c.x - x, fy = c.y - y;
+      const along = fx * dx + fy * dy;
+      const d2 = fx * fx + fy * fy - along * along;
+      if (d2 > c.r * c.r) continue;
+      const t = Math.max(0, along - Math.sqrt(c.r * c.r - d2));
+      if (t < best && t < maxDist && along + c.r > 0 && low(t, c.h, c.r * 2)) best = t;
+    }
   };
   let tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
   const stepX = dx > 0 ? 1 : -1, stepY = dy > 0 ? 1 : -1;
@@ -153,12 +197,15 @@ export function rayToWall(map: WarMap, x: number, y: number, dx: number, dy: num
   let tMaxX = dx === 0 ? Infinity : ((dx > 0 ? (tx + 1) * TILE - x : x - tx * TILE) / Math.abs(dx));
   let tMaxY = dy === 0 ? Infinity : ((dy > 0 ? (ty + 1) * TILE - y : y - ty * TILE) / Math.abs(dy));
   let t = 0;
+  if (map.coverCells) props(tx, ty);
   while (t < maxDist) {
     if (tMaxX < tMaxY) { t = tMaxX; tMaxX += tDeltaX; tx += stepX; }
     else { t = tMaxY; tMaxY += tDeltaY; ty += stepY; }
+    if (best <= t) return best;
     if (t >= maxDist) break;
     const tile = tileAt(map, tx, ty);
-    if (tile === Tile.Wall || (tile === Tile.Crate && low(t))) return t;
+    if (tile === Tile.Wall || (tile === Tile.Crate && low(t))) return Math.min(t, best);
+    if (map.coverCells) props(tx, ty);
   }
-  return maxDist;
+  return Math.min(best, maxDist);
 }
