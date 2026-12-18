@@ -1,0 +1,16 @@
+{
+  "kind": "env",
+  "id": "counter_sink",
+  "from": "counter_kitchen",
+  "ops": [
+    {
+      "params": {
+        "sink": true
+      }
+    }
+  ],
+  "tags": [
+    "sink"
+  ],
+  "about": "Kitchen counter with a steel sink and tap."
+}

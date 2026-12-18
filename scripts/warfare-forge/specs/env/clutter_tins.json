@@ -1,0 +1,28 @@
+{
+  "kind": "env",
+  "id": "clutter_tins",
+  "from": "clutter_bottles",
+  "ops": [
+    {
+      "params": {
+        "kind": "tins",
+        "count": 8
+      }
+    },
+    {
+      "materials": {
+        "tin": {
+          "kind": "metal_painted",
+          "color": "#4e4a40",
+          "wear": 0.12,
+          "dirt": 0.6
+        }
+      }
+    }
+  ],
+  "tags": [
+    "tins",
+    "food"
+  ],
+  "about": "Empty food tins scattered on the floor."
+}

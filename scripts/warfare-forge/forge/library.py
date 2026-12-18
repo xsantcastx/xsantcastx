@@ -27,7 +27,7 @@ REGISTRY = os.path.join(HERE, 'library', 'registry.json')
 THUMBS = os.path.join(HERE, 'catalogue')
 
 FOLDER_KIND = {'env': 'env', 'items': 'item', 'characters': 'character', 'guns': 'gun', 'players': 'base',
-               'loadouts': 'loadout', 'districts': 'district'}
+               'loadouts': 'loadout', 'districts': 'district', 'prefabs': 'prefab'}
 OPS = ('remove', 'keep', 'params', 'materials', 'scale', 'seed', 'texture')
 
 
@@ -150,6 +150,12 @@ def _entry(spec, kind, spec_path, parent=None, ops=None):
     if kind == 'loadout':
         e['children'] = list(spec.get('items', []))       # item ids, re-bound by bone name onto the base
         e['base'] = spec.get('base', 'base')
+    if kind == 'prefab':   # an ASCII house plan; house.py writes its layout of library assets
+        lay = os.path.join(HERE, 'library', 'prefabs', spec['id'] + '.json')
+        e['layout'] = os.path.relpath(lay, ROOT)
+        e['built'] = os.path.exists(lay)
+        if e['built']:
+            e['children'] = json.load(open(lay)).get('assets', [])
     if kind == 'env':
         r = resolve(spec)
         parts = json.load(open(PARTS)) if os.path.exists(PARTS) else {}

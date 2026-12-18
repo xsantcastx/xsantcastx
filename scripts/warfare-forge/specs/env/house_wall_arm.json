@@ -1,0 +1,18 @@
+{
+  "kind": "env",
+  "id": "house_wall_arm",
+  "from": "house_wall",
+  "ops": [
+    {
+      "params": {
+        "x0": 0,
+        "x1": 1
+      }
+    }
+  ],
+  "tags": [
+    "arm"
+  ],
+  "about": "Half-tile lined house wall (centre to east edge), inside face +Y.",
+  "tris": 1200
+}

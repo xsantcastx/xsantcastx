@@ -1,0 +1,21 @@
+{
+  "kind": "env",
+  "id": "roof_cottage",
+  "from": "roof_slate",
+  "ops": [
+    {
+      "params": {
+        "length": 14.36,
+        "depth": 12.36,
+        "pitch": 26,
+        "chimney": 3.16
+      }
+    }
+  ],
+  "tags": [
+    "prefab",
+    "cottage"
+  ],
+  "about": "Roof sized for the cottage prefab (8x7 tiles).",
+  "tris": 900
+}

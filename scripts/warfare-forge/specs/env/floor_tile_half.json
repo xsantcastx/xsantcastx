@@ -1,0 +1,17 @@
+{
+  "kind": "env",
+  "id": "floor_tile_half",
+  "from": "floor_tile",
+  "ops": [
+    {
+      "params": {
+        "part": "half",
+        "debris": 0
+      }
+    }
+  ],
+  "tags": [
+    "half"
+  ],
+  "about": "Half tile floor: runs the floor under a straight wall up to its inside face."
+}

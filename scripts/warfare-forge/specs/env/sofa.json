@@ -1,0 +1,38 @@
+{
+  "kind": "env",
+  "id": "sofa",
+  "piece": "sofa",
+  "tags": [
+    "interior",
+    "sofa",
+    "living room"
+  ],
+  "materials": {
+    "fabric": {
+      "kind": "fabric",
+      "color": "#4a3a2c",
+      "dirt": 0.7
+    },
+    "cushion": {
+      "kind": "cloth_torn",
+      "color": "#5a4632",
+      "dirt": 0.7,
+      "blood": 0.2
+    },
+    "wood": {
+      "kind": "wood",
+      "color": "#2a1d14"
+    }
+  },
+  "params": {},
+  "seed": 57,
+  "about": "Two-seat sofa, sagging torn cushions.",
+  "category": "interior/furniture",
+  "texture": 512,
+  "tris": 1600,
+  "solid": "crate",
+  "footprint": [
+    1,
+    1
+  ]
+}
