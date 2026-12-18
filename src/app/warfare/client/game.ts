@@ -2,16 +2,16 @@
  * game.ts — the Warfare client: input → sim → canvas, sixty times a second.
  *
  * Runs outside Angular. The world is a Three.js scene (scene3d.ts) on one canvas; the sight mask, name
- * tags and thumb sticks are 2D on a second canvas laid over it; the HUD plates are DOM (hud-dom.ts).
+ * tags and thumb sticks are 2D on a second canvas laid over it; the HUD orbs and notice are DOM (hud-dom.ts).
  * Layout follows the studio's phone rule: the HUD lives in the corners and the top strip, never
  * over the middle half of the world; on phones the two thumb sticks sit in the bottom corners.
  */
 import {
-  activeOutpost, AWARENESS, heatAt, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
+  activeOutpost, AWARENESS, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
 } from '../sim/rules';
 import type { Stance } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
-import { WarHud, type ChipTone, type FeedRow } from './hud-dom';
+import { WarHud, type ChipTone } from './hud-dom';
 import { activeGunSummary, addSoldier, canSee, headOf, createWorld, drainEvents, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
 import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
@@ -26,6 +26,8 @@ const STEP = 1 / 60;
 const ME = 'me';
 /** The HUD warns this long before night falls. */
 const NIGHT_WARN_S = 120;
+/** How long a kill line stays under the notice chip. */
+const KILL_LINE_S = 2;
 
 export interface GameHost {
   t: (key: string, vars?: Record<string, string | number>) => string;
@@ -53,7 +55,6 @@ export interface LockerView {
 /** Map pixels to metres (one 32 px tile is about 2 m). */
 export const metres = (px: number) => Math.round(px / 16);
 
-interface FeedLine extends FeedRow { age: number }
 interface Stick { id: number; ox: number; oy: number; x: number; y: number }
 
 export class WarfareGame {
@@ -92,7 +93,14 @@ export class WarfareGame {
   private lastAim = 0;
 
   // effects and HUD state
-  private feed: FeedLine[] = [];
+  /** A kill by you or your party: one line under the notice chip for KILL_LINE_S. */
+  private killLine: { text: string; age: number } | null = null;
+  /**
+   * The map is an item (design, 2026-12-18): no minimap in play. TODO(compass): a found or bought
+   * compass sets this; then M opens and closes the map.
+   */
+  private hasCompass = false;
+  private mapOpen = false;
   private facing = new Map<number, number>();
   private today: TodayKills = readToday();
   private readonly cleanups: (() => void)[] = [];
@@ -262,29 +270,21 @@ export class WarfareGame {
         if (victim) this.view.addBlood(victim.x, victim.y);
         const t = this.host.t;
         const name = (id: string, n: string) => id === ME ? t('warfare.you') : n;
-        const killer = this.world.soldiers.get(e.killer);
-        const dist = killer && victim ? ` · ${metres(Math.hypot(killer.x - victim.x, killer.y - victim.y))} m` : '';
-        this.pushFeed({ who: name(e.killer, e.killerName), verb: t('warfare.feed.killed'), whom: name(e.victim, e.victimName), tail: t(`warfare.gun.${e.weapon}`) + dist, mine: e.killer === ME || e.victim === ME });
+        if (e.killer === ME || this.social.inParty(e.killer)) {
+          this.killLine = { text: `${name(e.killer, e.killerName)} ${t('warfare.feed.killed')} ${name(e.victim, e.victimName)} · ${t(`warfare.gun.${e.weapon}`)}`, age: 0 };
+        }
         if (e.killer === ME) this.today = addTodayKill('players');
       } else if (e.type === 'blast') {
         if (this.onScreen(e.x, e.y)) this.view.addBlast(e.x, e.y);
       } else if (e.type === 'death' && e.by === 'zombie') {
         const victim = this.world.soldiers.get(e.victim);
         if (victim) this.view.addBlood(victim.x, victim.y);
-        const t = this.host.t;
-        if (victim) this.pushFeed({ who: t('warfare.feed.dead'), verb: t('warfare.feed.took'), whom: e.victim === ME ? t('warfare.you') : victim.name, tail: '', mine: e.victim === ME });
       }
     }
   }
 
-  private pushFeed(row: Omit<FeedRow, 'alpha'>): void {
-    this.feed.unshift({ ...row, age: 0, alpha: 1 });
-    this.feed.length = Math.min(this.feed.length, 4);
-  }
-
   private ageEffects(dt: number): void {
-    for (const f of this.feed) { f.age += dt; f.alpha = Math.min(1, (8 - f.age) / 1.5); }
-    if (this.feed.length && this.feed[this.feed.length - 1].age >= 8) this.feed = this.feed.filter(f => f.age < 8);
+    if (this.killLine && (this.killLine.age += dt) >= KILL_LINE_S) this.killLine = null;
   }
 
   // ── View ─────────────────────────────────────────────────────────────────
@@ -448,37 +448,18 @@ export class WarfareGame {
     this.drawDarkness();
     if (this.me.risen) this.drawRot();
     this.drawTags();
-    const t = this.host.t;
     const me = this.me;
     const now = this.world.time;
-    const zone = this.zoneLabel();
-    const gun = me.guns[me.active];
-    const def = WEAPONS[gun.id];
-    const alt = me.guns[me.active === 0 ? 1 : 0];
-    const rec = statsOf(this.world.ledger, ME).byWeapon[gun.id];
-    const sum = activeGunSummary(this.world, ME);
-    const notice = me.alive ? this.notice() : null;
+    const kl = this.killLine;
     this.dom.update({
-      zone: zone.name,
-      zoneSub: zone.sub,
-      hot: !me.inSafe,
-      chip: notice,
-      name: me.name,
-      lifeLine: t('warfare.hud.life', { n: me.kills + me.zombieKills }),
+      chip: me.alive ? this.notice() : null,
+      killLine: kl ? { text: kl.text, alpha: Math.min(1, (KILL_LINE_S - kl.age) / 0.4) } : null,
       hp: me.hp,
       hpMax: me.risen ? RISEN.hp : SOLDIER_HP,
-      todayLine: t('warfare.kills.today', { p: this.today.players, z: this.today.zombies }),
-      gunName: t(`warfare.gun.${gun.id}`),
-      gunKind: t(`warfare.kind.${gun.id}`),
-      ammo: gun.ammo,
-      mag: def.magazine,
-      reloadFrac: me.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (me.reloadUntil - now) / def.reloadS)) : null,
-      reloadLabel: t('warfare.reloading'),
-      gunRecord: (sum ? (sum.name ? `“${sum.name}” · ` : '') + t('warfare.gunRecord', { tier: t(`warfare.gunTier.${sum.tierId}`), kp: sum.kp, k: sum.playerKills + sum.zombieKills, o: sum.owners }) + ' · ' : '')
-        + t('warfare.hud.gunRecord', { k: rec?.kills ?? 0, z: rec?.zombieKills ?? 0, a: rec && rec.shots ? Math.round((rec.hits / rec.shots) * 100) : 0 }),
-      altLine: this.host.touch ? t('warfare.hud.altTouch', { gun: t(`warfare.gun.${alt.id}`) })
-        : t('warfare.hud.altKeys', { slot: me.active === 0 ? 2 : 1, gun: t(`warfare.gun.${alt.id}`) }),
-      feed: this.feed,
+      risen: !!me.risen,
+      armour: me.armour,
+      armourMax: me.maxArmour,
+      map: this.hasCompass && this.mapOpen,
       mates: this.social.party()?.members.filter(m => !m.me && m.alive) ?? [],
     }, this.world, me, me.alive);
 
@@ -489,22 +470,15 @@ export class WarfareGame {
       this.drawStick(this.moveStick, 90, this.h - 90);
       this.drawStick(this.aimStick, this.w - 90, this.h - 90);
     }
+    this.drawAmmo(me.alive);
 
     if (!me.alive) {
+      const t = this.host.t;
       g.fillStyle = 'rgba(10,10,10,0.55)';
       g.fillRect(0, 0, this.w, this.h);
       text(g, me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t('warfare.dead.zombie'), this.w / 2, this.h / 2 - 8, 22, '#ffffff', 'center');
       text(g, t('warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }), this.w / 2, this.h / 2 + 20, 14, '#c9c3b8', 'center');
     }
-  }
-
-  private zoneLabel(): { name: string; sub: string } {
-    const t = this.host.t;
-    const me = this.me;
-    if (!me.inSafe) return { name: t('warfare.hud.warzone'), sub: t('warfare.hud.heat', { n: heatAt(me.x, me.y) }) };
-    if (Math.hypot(me.x - MAP_PX / 2, me.y - MAP_PX / 2) < HAVEN_RADIUS) return { name: t('warfare.hud.haven'), sub: t('warfare.hud.safe') };
-    const o = OUTPOSTS[activeOutpost(this.world.time).index];
-    return { name: t('warfare.hud.outpost', { name: t(`warfare.outpost.${o.id}`) }), sub: t('warfare.hud.safe') };
   }
 
   /** Playing a zombie: the screen rots green from the edges in. */
@@ -578,6 +552,60 @@ export class WarfareGame {
     }
   }
 
+  /**
+   * Ammo is a small number by the crosshair (owner, 2026-12-18). Desktop: a small crosshair at the mouse
+   * with "24 / 30" beside it; phones: next to the aim stick. Reloading shows as a thin ring filling up.
+   */
+  private drawAmmo(alive: boolean): void {
+    const g = this.ctx;
+    const me = this.me;
+    const gun = me.guns[me.active];
+    const def = WEAPONS[gun.id];
+    const reload = me.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (me.reloadUntil - this.world.time) / def.reloadS)) : null;
+    let x: number, y: number, ring: number;
+    if (this.host.touch) {
+      const s = this.aimStick;
+      const ox = s ? s.ox : this.w - 90, oy = s ? s.oy : this.h - 90;
+      ring = 58;
+      x = ox - ring - 8; y = oy + 5;
+      if (!alive) return;
+      if (reload !== null) this.ring(ox, oy, ring, reload);
+    } else {
+      const cx = this.mouseX, cy = this.mouseY;
+      g.strokeStyle = 'rgba(232,216,176,0.85)'; g.lineWidth = 2;
+      g.beginPath();
+      for (const [a, b, c, d] of [[0, -14, 0, -5], [0, 5, 0, 14], [-14, 0, -5, 0], [5, 0, 14, 0]]) { g.moveTo(cx + a, cy + b); g.lineTo(cx + c, cy + d); }
+      g.stroke();
+      ring = 19;
+      if (reload !== null) this.ring(cx, cy, ring, reload);
+      x = cx + 24; y = cy + 12;
+    }
+    if (!alive) return;
+    const low = gun.ammo <= Math.ceil(def.magazine * 0.2);
+    const align: CanvasTextAlign = this.host.touch ? 'right' : 'left';
+    g.font = '600 13px Georgia, "Times New Roman", serif';
+    const tail = ` / ${def.magazine}`;
+    const tw = g.measureText(tail).width;
+    if (align === 'left') {
+      text(g, String(gun.ammo), x, y, 16, low ? '#e8574a' : '#d9c08a', 'left');
+      g.font = '600 16px Georgia, "Times New Roman", serif';
+      text(g, tail, x + g.measureText(String(gun.ammo)).width, y, 13, '#7a6a52', 'left');
+    } else {
+      text(g, tail, x, y, 13, '#7a6a52', 'right');
+      text(g, String(gun.ammo), x - tw, y, 16, low ? '#e8574a' : '#d9c08a', 'right');
+    }
+  }
+
+  /** A thin ring filling clockwise from the top. */
+  private ring(x: number, y: number, r: number, frac: number): void {
+    const g = this.ctx;
+    g.lineWidth = 2;
+    g.strokeStyle = 'rgba(0,0,0,0.55)';
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = 'rgba(232,140,60,0.95)';
+    g.beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); g.stroke();
+  }
+
   private drawStick(stick: Stick | null, homeX: number, homeY: number): void {
     const g = this.ctx;
     const ox = stick ? stick.ox : homeX, oy = stick ? stick.oy : homeY;
@@ -608,6 +636,7 @@ export class WarfareGame {
       if (e.code === 'Digit2') this.pressedSwap = 1;
       if (e.code === 'KeyQ') this.pressedSwap = this.me.active === 0 ? 1 : 0;
       if (e.code === 'KeyC') this.pressedStance = this.me.stance === 'crouch' ? 'stand' : 'crouch';
+      if (e.code === 'KeyM' && this.hasCompass) this.mapOpen = !this.mapOpen;
       if (e.code === 'KeyZ') this.pressedStance = this.me.stance === 'prone' ? 'stand' : 'prone';
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
