@@ -53,6 +53,10 @@ DEFAULT_BODY = {
     'iris': '#3d4a52',    # eye colour
     'hair': None,         # overrides the base hair gear's style: crop | buzz | slick | none
     'seed': 1,
+    # where the body comes from: 'makehuman' (MPFB2's CC0 base mesh; the default for the living when
+    # MPFB2 is installed) or 'sculpt' (the metaball/loft sculpt below; always used for the undead and Brutes)
+    'source': None,
+    'mh': None,           # raw MPFB macro overrides for makehuman bodies (forge/makehuman.py)
 }
 
 
@@ -485,6 +489,15 @@ def sculpt_brute(b, J, meta):
 
 def build_body(b, tris=6000, resolution=0.008, name='body'):
     b = {**DEFAULT_BODY, **b}
+    src = b.get('source') or ('makehuman' if not b['rot'] and b.get('plan') != 'brute' else 'sculpt')
+    if src == 'makehuman':
+        from . import makehuman
+        if makehuman.available():
+            obj, J, b['eye_at'] = makehuman.build(b, name)
+            obj = decimate_to(obj, tris)
+            shade_smooth(obj)
+            return obj, J, b
+        print('forge: MPFB2 not installed, sculpting the body instead (README: MakeHuman bodies)')
     J = joints(b)
     meta = Meta(name, resolution)
     if b.get('plan') == 'brute':
