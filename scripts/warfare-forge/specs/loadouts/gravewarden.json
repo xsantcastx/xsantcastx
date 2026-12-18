@@ -14,20 +14,25 @@
   "chest": 0.95,
   "leg_len": 1.1,
   "waist": 0.82,
-  "face_gaunt": 0.75,
-  "eyes_deep": 0.6,
-  "brow": 0.5,
-  "age": 0.45,
+  "face_gaunt": 1.0,
+  "eyes_deep": 0.7,
+  "brow": 1.0,
+  "age": 0.8,
   "nose": 1.08,
-  "lips": 0.8,
+  "lips": 0.6,
   "chin": 1.1,
   "jaw": 0.95,
   "iris": "#7d95a3",
   "hair": "slick",
   "hair_len": 0.13,
   "beard": "stubble",
-  "frown": 0.3,
-  "face_long": 0.3
+  "frown": 0.8,
+  "face_long": 0.5,
+  "mh": {
+   "age": 0.85,
+   "muscle": 0.35,
+   "weight": 0.15
+  }
  },
  "base_materials": {
   "skin": {

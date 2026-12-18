@@ -26,6 +26,16 @@ git clone --depth 1 https://github.com/makehumancommunity/mpfb2.git /tmp/mpfb2
 $PY -I -c "import bpy; bpy.ops.extensions.package_install_files(filepath='/tmp/mpfb.zip', repo='user_default', enable_on_install=True); bpy.ops.wm.save_userpref()"
 ```
 
+MakeHuman's CC0 system assets (eyebrows, eyelashes, hair, skins; `forge/mhproxy.py`, the skin shader):
+
+```bash
+mkdir -p /tmp/mhassets && curl -sLo /tmp/mhassets/sys.zip https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
+unzip -q /tmp/mhassets/sys.zip -d /tmp/mhassets/sys      # or point FORGE_MH_ASSETS at it
+```
+
+Without them, MakeHuman bodies build without brows, lashes and the skin photo detail. Read only at
+build time, never committed; only the CC0 pack is used (no CC-BY community assets).
+
 Never run Python from inside the `mpfb` folder: its `types.py` shadows the standard library.
 Body knobs that drive it: `height`, `sex` (0 male, 1 female; same skeleton, so every item fits
 both), `bulk`, `gaunt`, `age`, and `mh` for raw MPFB macros (`{"mh": {"muscle": 0.8}}`). `source`

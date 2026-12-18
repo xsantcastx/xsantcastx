@@ -504,6 +504,15 @@ def build_body(b, tris=6000, resolution=0.008, name='body'):
             b['eye_at'] = tuple(eye - hc)
             b.setdefault('hairline', 9.0)      # degrees: MakeHuman foreheads are taller than the sculpt's
             face.zone_head(obj, J, b)          # the skin shader's face colour zones, fitted to this head
+            # MakeHuman's UVs, kept under their own name for the CC0 skin texture (mats.py, skin); the
+            # bake makes its own atlas in a fresh active 'UVMap'
+            if obj.data.uv_layers:
+                obj.data.uv_layers[0].name = 'mh_uv'
+                obj.data.uv_layers.new(name='UVMap')
+                obj.data.uv_layers.active = obj.data.uv_layers['UVMap']
+                at = obj.data.attributes.new('mh_skin', 'FLOAT', 'POINT')
+                for d in at.data:
+                    d.value = 1.0
             obj = decimate_to(obj, tris)
             shade_smooth(obj)
             return obj, J, b

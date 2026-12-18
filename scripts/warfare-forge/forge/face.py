@@ -152,7 +152,8 @@ def mh_targets(b):
         add(s + '-eye-push1-in', 0.8 * deep)                 # eyes sunk under the brow
         add(s + '-eye-push2-in', 0.5 * deep)
         add(s + '-eye-bag-incr', 0.5 * age)
-        add(s + '-eye-height2-incr', 0.35)                     # a fuller eye opening (the base squints)
+        add(s + '-eye-height2-incr', 0.7)                      # open the eyes (the base squints)
+        add(s + '-eye-height1-incr', 0.4)
         add(s + '-eye-eyefold-down', 0.15 * deep + 0.15 * age)  # a heavier upper lid
     add('forehead-temple-decr', 0.8 * g)                     # hollow temples
     add('head-fat-decr', 0.6 * g)
@@ -174,6 +175,15 @@ def mh_targets(b):
     add('chin-width-decr', 3 * (1 - jaw) + 0.4 * g); add('chin-width-incr', 3 * (jaw - 1))
     add('chin-bones-decr', 3 * (1 - jaw) + 0.3 * g)
     add('neck-scale-horiz-decr', 0.5 * g)
+    # grim set of the face from MakeHuman's CC0 expression units: brows lowered, lips pressed thin,
+    # mouth corners pulled down, neck cords standing out; the eyes kept open
+    ex = 'expression/units/caucasian/'
+    for side in ('left', 'right'):
+        add(ex + 'eyebrows-%s-down' % side, 0.7 * frown)
+        add(ex + 'eye-%s-opened-up' % side, 0.25 * frown)
+    add(ex + 'mouth-compression', 0.7 * frown)
+    add(ex + 'mouth-depression', 0.35 * frown)
+    add(ex + 'neck-platysma', 0.6 * g * frown)
     return t
 
 
@@ -405,6 +415,7 @@ def g_eyes_human(ctx, p):
     if ctx.b.get('rot', 0):
         return []
     white, iris = _eye_mats(ctx)
+    extra = [(bpy.data.objects[n], 'head') for n in ctx.b.get('mh_proxies', []) if n in bpy.data.objects]
     hs = ctx.hs
     out = []
     for s in (1, -1):
@@ -422,7 +433,7 @@ def g_eyes_human(ctx, p):
         out.append((sphere(c + d * (EYE_R * hs * 0.84), EYE_R * hs * 0.64, ctx.M['limbal'], scale=(1, 0.3, 1), rot=_dir_rot(d), segs=12, rings=5, name='iris'), 'head'))
         out.append((sphere(c + d * (EYE_R * hs * 1.08), EYE_R * hs * 0.2, ctx.M['pupil'], scale=(1, 0.3, 1), rot=_dir_rot(d), segs=8, rings=4, name='iris'), 'head'))
         out.append((sphere(ic, EYE_R * hs * 0.52, iris, scale=(1, 0.35, 1), rot=_dir_rot(d), segs=10, rings=5, name='iris'), 'head'))
-    return out
+    return out + extra
 
 
 def _dir_rot(d):
