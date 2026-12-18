@@ -60,7 +60,7 @@ reproduce it.
 - **The server decides.** Rules are pure TypeScript in `sim/`, run by the server; clients send inputs only.
 - **Scrap is earned, never bought.** No real money for anything game-like; chance games show odds and pay back under 100%.
 - **Original art only, made in-house** through the Forge. Nothing bought, no outside artists.
-- **Paid cloud needs the owner's go-ahead.** Budget is $30/month for two small servers (EU + US).
+- **Paid cloud needs the owner's go-ahead.** Budget is $30/month; one small server in Europe to start (owner, 2026-12-18), US later.
 - **Phones are first-class.** 44 px targets, nothing over the centre of the screen.
 
 ## Adding to the studio
