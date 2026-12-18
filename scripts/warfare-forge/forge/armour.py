@@ -533,7 +533,9 @@ def g_pauldron(ctx, p):
     over the arm (each flared, rolled at its hem, riveted), a bone fringe under the last one.
     p: sides, size (+ size_L/size_R), lames (3), fringe (bones), skull (side with a riveted skull),
     horns (side with a row of swept-back bone horns along the crest), fins/fin_side/fin_len/fin_splay
-    (blade fins rising off the crest; fin_len scales their length, fin_splay leans them outward), crest (vertebrae), mat, trim
+    (blade fins rising off the crest; fin_len scales their length, fin_splay leans them outward, fin_sweep
+    scales how far they rake back, fin_edge a bright material key for a honed edge bead, fin_lean how far they follow the plate's
+    outward normal, default 0.4), crown (material key of the top plate), skull_at ([round, up] degrees), skull_size, crest (vertebrae), mat, trim
     (bone material key), rim (rolled-edge material key, default the plate's own iron)."""
     J = ctx.J
     out = []
@@ -560,7 +562,7 @@ def g_pauldron(ctx, p):
         out += [(o, bone) for o in rivets(c, Rc, (o_ - 140, o_ + 140), 16, rv, rot=tilt, n=9, r=0.0042 * sz)]
         # a second, smaller plate laid over the crown of the cap (layered, its own rim and rivets)
         Ro = (r0 * 1.03, r0 * 1.15, r0 * (flat + 0.04))
-        out.append((shell(c, Ro, (o_ - 200, o_ + 200), (46, 88), m, rot=tilt, nu=32, nv=5,
+        out.append((shell(c, Ro, (o_ - 200, o_ + 200), (46, 88), ctx.mat(p.get('crown', p.get('mat', 'iron'))), rot=tilt, nu=32, nv=5,
                           thick=0.004, ridge=0.014 * sz, name='pauldron_crown'), bone))
         out.append((shell_rim(c, Ro, (o_ - 180, o_ + 180), 46, rim_m, rot=tilt, r=0.0045 * sz), bone))
         out += [(o, bone) for o in rivets(c, Ro, (o_ - 150, o_ + 150), 52, rv, rot=tilt, n=8, r=0.0038 * sz)]
@@ -622,10 +624,11 @@ def g_pauldron(ctx, p):
         # blade fins: flat iron blades rising off the crest, swept up and back, sharp at the tip
         for ph_a, ph_b, L, sweep in ((14, 40, 0.22, 0.12), (40, 62, 0.17, 0.25), (62, 82, 0.11, 0.4))[:p.get('fins', 0) if p.get('fin_side', side) == side else 0]:
             L *= p.get('fin_len', 1.0)
+            sweep *= p.get('fin_sweep', 1.0)
             qa, qb = shell_point(Rc, math.radians(o_), math.radians(ph_a)), shell_point(Rc, math.radians(o_), math.radians(ph_b))
             wa, wb = M @ qa, M @ qb
             nrm = (M.to_3x3() @ ((qa + qb) / 2)).normalized()
-            d = (nrm * 0.4 + Vector((sgn * p.get('fin_splay', 0.0), sweep, 1.0))).normalized()
+            d = (nrm * p.get('fin_lean', 0.4) + Vector((sgn * p.get('fin_splay', 0.0), sweep, 1.0))).normalized()
             tip = (wa + wb) / 2 + d * L * sz
             belly = wa.lerp(tip, 0.55) + Vector((0, -0.012 * sz, 0.0)) + nrm * (0.01 + 0.03 * p.get('fin_splay', 0.0)) * sz
             bmf = bmesh.new()
@@ -636,6 +639,10 @@ def g_pauldron(ctx, p):
             of = apply_mod(of, 'SOLIDIFY', thickness=0.007 * sz, offset=0)
             of = apply_mod(of, 'BEVEL', width=0.0015, segments=1)
             out.append((of, bone))
+            if p.get('fin_edge'):     # a honed edge: a bright bead along the cutting side so the blade reads at night
+                em = ctx.mat(p['fin_edge'])
+                out.append((tube([wa, wa.lerp(belly, 0.5), belly, belly.lerp(tip, 0.5), tip], 0.0026 * sz, em, name='fin_edge'), bone))
+                out.append((tube([tip, wb.lerp(tip, 0.5) + Vector((0, 0.008, 0)), wb], 0.0018 * sz, em, name='fin_edge'), bone))
         # vertebra crest over the cap, front to back
         if p.get('crest', False):
             nv = p.get('crest_n', 6)
@@ -647,9 +654,11 @@ def g_pauldron(ctx, p):
                 rot_v = (math.degrees(a) * -1, tilt[1] * 0.4, 0)
                 out += [(o, bone) for o in vertebra(w, sz_v, bone_m, rot=rot_v)]
         if p.get('skull') == side:
-            q = shell_point((r0, r0 * 1.12, r0 * 0.85), math.radians(o_), math.radians(30))
+            sth, sph = p.get('skull_at', (0, 30))     # (degrees round from the outside toward the front, up)
+            q = shell_point((r0, r0 * 1.12, r0 * 0.85), math.radians(o_ - sgn * sth), math.radians(sph))
             w = M @ (q * 1.05)
-            out += [(o, bone) for o in skull(w, 0.08 * sz, bone_m, rot=(0, -sgn * 20, sgn * 75), jaw_open=8)]
+            out += [(o, bone) for o in skull(w, p.get('skull_size', 0.08) * sz, bone_m,
+                                              rot=(0, -sgn * 20, sgn * (75 - sth)), jaw_open=8)]
     return out
 
 
@@ -757,7 +766,38 @@ def g_cuirass(ctx, p):
         R = (0.085 * k + 0.008 * i, 0.075 * k + 0.008 * i, 0.05 * k)
         out.append((shell(Vector((0, J['neck'].y + 0.005, nz - 0.03 * i)), R, (0, 360), (-45, 20), m, nu=28, nv=5,
                           flare=0.25, thick=0.005, name='gorget'), 'chest'))
+    if p.get('collar'):
+        _collar(ctx, p['collar'], m, rv, out)
     return out
+
+
+def _collar(ctx, c, m, rv, out):
+    """A high standing collar: `lames` (2) flared plates rising round the back and sides of the neck
+    to `height`, open at the front by `open` degrees, the top cut into `points` spikes `dag` degrees
+    tall, every top edge rolled in `rim` (material key) and riveted at the foot. Cupped outward so it
+    frames the head and catches rim light."""
+    J, k = ctx.J, ctx.k
+    rim_m = ctx.mat(c.get('rim', 'iron'))
+    h, op, nl = c.get('height', 0.11) * k, c.get('open', 90), c.get('lames', 2)
+    th = (-90 + op / 2, 270 - op / 2)
+    for i in range(nl):
+        s = 1 + 0.07 * (nl - 1 - i)          # the outer lame sits lower and wider, the inner one rises above it
+        R = (0.125 * k * s, 0.118 * k * s, h * 1.35)
+        cz = J['neck'].z + h * (0.95 - 0.28 * (nl - 1 - i))
+        at = Vector((0, J['neck'].y + 0.012, cz))
+        top = -4 - 3 * (nl - 1 - i)
+        out.append((shell(at, R, th, (top, -52), m, nu=34, nv=6, thick=0.005, ridge=0.006 * k,
+                          dag=-c.get('dag', 9) * (1 - 0.35 * (nl - 1 - i)), teeth=c.get('points', 5), name='collar'), 'chest'))
+        M = _frame(at, (0, 0, 0))
+        dg, tt = c.get('dag', 9) * (1 - 0.35 * (nl - 1 - i)), c.get('points', 5)
+        pts = []
+        for j in range(61):
+            u = j / 60
+            a = math.radians(th[0] + (th[1] - th[0]) * u)
+            ph_ = math.radians(top) + math.radians(dg) * (1 - abs(math.sin(u * math.pi * tt))) ** 2
+            pts.append(M @ shell_point(R, a, ph_))
+        out.append((tube(pts, 0.0034 * k, rim_m, name='rim'), 'chest'))
+        out += [(o, 'chest') for o in rivets(at, R, (th[0] + 12, th[1] - 12), -46, rv, n=7, r=0.0036 * k)]
 
 
 def g_fauld(ctx, p):

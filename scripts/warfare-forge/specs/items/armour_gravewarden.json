@@ -1,5 +1,5 @@
 {"id": "armour_gravewarden", "kind": "item", "slot": "armour", "texture": 1024, "tris": 14000,
- "note": "Gravewarden: a necromancer's war-gear. Blackened iron lames, bone trim, one tall blade-finned pauldron on the right over a small layered one on the left, a laminar cuirass of narrow lames with a riveted keel strap, segmented arms and elbow fans, ridged greaves with fanned knee cops, vertebrae down the back, a deep cowl, a scale coat skirt edged in iron, an oxblood-lined cape, a wide war belt hung with chains and talismans. Original design.",
+ "note": "Gravewarden: a necromancer's war-gear. Blackened iron lames, bone trim, one tall blade-finned pauldron on the right over a small layered one on the left, a laminar cuirass of narrow lames with a riveted keel strap, segmented arms and elbow fans, ridged greaves with fanned knee cops, vertebrae down the back, a high spiked collar, a scale coat skirt edged in iron, an oxblood-lined cape, a wide war belt hung with chains and talismans. Original design.",
  "materials": {
    "iron":    {"kind": "iron", "color": "#5c5f66", "wear": 0.7, "dirt": 0.15},
    "rivet":   {"kind": "iron", "color": "#4a4440", "wear": 0.9, "dirt": 0.3},
@@ -11,7 +11,9 @@
    "metal":   {"kind": "iron", "color": "#6a6058", "wear": 0.9, "dirt": 0.2},
    "cloak":   {"kind": "cloth_torn", "color": "#1c0507", "wear": 0.3, "dirt": 0.9, "blood": 0.15},
    "lining":  {"kind": "fabric", "color": "#3e080c", "wear": 0.3, "dirt": 0.5},
-   "scale":   {"kind": "mail", "color": "#5e6168", "wear": 0.5, "dirt": 0.5}
+   "scale":   {"kind": "mail", "color": "#5e6168", "wear": 0.5, "dirt": 0.5},
+   "blade":   {"kind": "iron", "color": "#8a8f98", "wear": 0.35, "dirt": 0.05},
+   "edge":    {"kind": "iron", "color": "#c9ccd2", "wear": 0.1, "dirt": 0.0}
  },
  "garment": [
    {"regions": ["torso", "upper_arm", "forearm"], "mat": "mail", "thickness": 0.012},
@@ -20,9 +22,9 @@
    {"regions": ["foot"], "mat": "leather", "thickness": 0.006}
  ],
  "gear": [
-   {"type": "cuirass", "style": "laminar", "bands": 12},
+   {"type": "cuirass", "style": "laminar", "bands": 12, "collar": {"height": 0.12, "open": 96, "lames": 2, "points": 5, "dag": 10, "rim": "edge"}},
    {"type": "fauld", "rows": 2},
-   {"type": "pauldron", "sides": ["R"], "size": 1.45, "lames": 5, "flat": 0.55, "tilt": 44, "flare": 0.3, "dag": 14, "lame_step": 11, "fins": 3, "fin_len": 1.25, "fin_splay": 0.35, "fin_mat": "iron", "fringe": 4},
+   {"type": "pauldron", "sides": ["R"], "size": 1.45, "lames": 5, "flat": 0.55, "tilt": 44, "flare": 0.3, "dag": 14, "lame_step": 11, "fins": 3, "fin_len": 1.7, "fin_splay": -0.4, "fin_lean": 0.0, "fin_sweep": 0.3, "fin_mat": "blade", "fin_edge": "edge", "rim": "edge", "skull": "R", "skull_at": [55, 12], "skull_size": 0.07, "crown": "blade", "fringe": 4},
    {"type": "pauldron", "sides": ["L"], "size": 0.72, "lames": 3, "flat": 0.6, "tilt": 32, "flare": 0.2, "lame_step": 12, "fringe": 0},
    {"type": "arm_lames", "rere": 5, "vamb": 5},
    {"type": "greave", "bands": 5, "knee": "cop", "knee_r": 0.066, "fan": 1.25},
