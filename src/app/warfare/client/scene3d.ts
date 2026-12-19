@@ -19,13 +19,13 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
-import { Tile, tileAt } from '../sim/map';
-import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
+import { Tile, tileAt, type WarMap } from '../sim/map';
+import { activeOutpost, EXIT_WIDTH, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
 import type { Soldier, World, Zombie } from '../sim/world';
 import { buildCity, type CityKit } from './city';
 import { buildHouseArt, planHouses, type HouseArt } from './houses3d';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
-import { placeProps } from '../sim/props';
+import { exitLanes, placeProps, safeZones } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
 import { bloodTexture, brickTexture, FLOOR_SPAN, floorTextures, glowTexture, stoneTopTexture, woodTexture } from './textures';
 import { clockAt, kindOf } from '../sim/zombies';
@@ -142,7 +142,7 @@ export class WarScene {
       this.dropFigures();
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
     }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));
-    this.rings = this.buildSafeZones();
+    this.rings = this.buildSafeZones(world.map);
 
     // Tracers: one pooled line set, additive so they glow in the dark.
     this.tracerGeo.setAttribute('position', new BufferAttribute(this.tracerPos, 3).setUsage(DynamicDrawUsage));
@@ -247,7 +247,7 @@ export class WarScene {
     }).catch(err => console.warn('Warfare city kit did not load; keeping the plain walls.', err));
   }
 
-  private buildSafeZones(): { haven: Mesh; outposts: Mesh[] } {
+  private buildSafeZones(map: WarMap): { haven: Mesh; outposts: Mesh[] } {
     const ringMat = (color: number) => new MeshBasicMaterial({ color, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false });
     const ring = (x: number, y: number, r: number) => {
       const mesh = new Mesh(new RingGeometry(r / TILE - 0.08, r / TILE, 96).rotateX(-Math.PI / 2), ringMat(0xd9a441));
@@ -255,26 +255,27 @@ export class WarScene {
       this.scene.add(mesh);
       return mesh;
     };
-    // Braziers: an iron bowl with a glowing coal, round each zone.
+    // Braziers: an iron bowl with a glowing coal, a pair flanking each gate so the way out reads from across
+    // the camp (exit standard, sim/rules.ts). They have no collision, so they stand just outside the lane.
     const bowl = new CylinderGeometry(0.22, 0.12, 0.5, 10);
     const coal = new SphereGeometry(0.16, 10, 8);
     const iron = new MeshStandardMaterial({ color: 0x222020, roughness: 0.5, metalness: 0.7 });
     const ember = new MeshStandardMaterial({ color: 0x000000, emissive: 0xff7a1a, emissiveIntensity: 3 });
     const glowMat = new SpriteMaterial({ map: glowTexture(), color: 0xff8a2a, blending: AdditiveBlending, depthWrite: false, transparent: true });
-    const braziers = (x: number, y: number, r: number, count: number) => {
-      for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2;
-        const bx = (x + Math.cos(a) * (r - TILE * 0.6)) / TILE, bz = (y + Math.sin(a) * (r - TILE * 0.6)) / TILE;
+    const zones = safeZones();
+    for (const gate of exitLanes(map)) {
+      const z = zones[gate.zone], r = z.r - TILE * 0.6;
+      const half = (EXIT_WIDTH / 2 + TILE * 0.45) / r;
+      for (const a of [gate.angle - half, gate.angle + half]) {
+        const bx = (z.x + Math.cos(a) * r) / TILE, bz = (z.y + Math.sin(a) * r) / TILE;
         const b = new Mesh(bowl, iron); b.position.set(bx, 0.25, bz); b.castShadow = true;
         const c = new Mesh(coal, ember); c.position.set(bx, 0.5, bz);
         const glow = new Sprite(glowMat); glow.position.set(bx, 0.8, bz); glow.scale.set(1.6, 1.6, 1);
         this.glows.push(glow);
         this.scene.add(b, c, glow);
       }
-    };
+    }
     const c = MAP_PX / 2;
-    braziers(c, c, HAVEN_RADIUS, 8);
-    for (const o of OUTPOSTS) braziers(o.x, o.y, OUTPOST_RADIUS, 4);
     this.havenFire.position.set(c / TILE + HAVEN_FIRE[0], 1.6, c / TILE + HAVEN_FIRE[1]);
     return { haven: ring(c, c, HAVEN_RADIUS), outposts: OUTPOSTS.map(o => ring(o.x, o.y, OUTPOST_RADIUS)) };
   }

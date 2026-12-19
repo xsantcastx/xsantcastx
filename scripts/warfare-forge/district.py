@@ -35,20 +35,35 @@ SEED = 20261218   # client/game.ts ASHFALL_SEED
 
 
 def load_map(seed=SEED):
-    """The sim's own Ashfall tiles, via esbuild + node (cached per seed in /tmp)."""
-    cache = f'/tmp/ashfall-tiles-{seed}.json'
-    src = os.path.join(ROOT, 'src', 'app', 'warfare', 'sim', 'map.ts')
-    if os.path.exists(cache) and os.path.getmtime(cache) > os.path.getmtime(src):
+    """The sim's own Ashfall tiles and safe-zone exit lanes, via esbuild + node (cached per seed in /tmp)."""
+    cache = f'/tmp/ashfall-tiles-exits-{seed}.json'
+    sim = os.path.join(ROOT, 'src', 'app', 'warfare', 'sim')
+    newest = max(os.path.getmtime(os.path.join(sim, f)) for f in ('map.ts', 'props.ts', 'rules.ts', 'houses.ts'))
+    if os.path.exists(cache) and os.path.getmtime(cache) > newest:
         return json.load(open(cache))
-    bundle = '/tmp/ashfall-map.mjs'
-    subprocess.run(['npx', '-y', 'esbuild@0.25', src, '--bundle', '--format=esm', '--platform=node',
-                    f'--outfile={bundle}', '--log-level=warning'], check=True, cwd=ROOT)
-    out = subprocess.run(['node', '-e', f"import('{bundle}').then(m=>{{const w=m.buildAshfall({seed});"
-                                        "console.log(JSON.stringify({size:w.size,tiles:Array.from(w.tiles)}))})"],
+    bundle = '/tmp/ashfall-props.mjs'
+    entry = "export { buildAshfall } from './map'; export { exitLanes } from './props'; export { EXIT_WIDTH, TILE } from './rules';"
+    subprocess.run(['npx', '-y', 'esbuild@0.25', '--bundle', '--format=esm', '--platform=node', f'--outfile={bundle}',
+                    '--log-level=warning', '--sourcefile=district-entry.ts', '--loader=ts'],
+                   input=entry, text=True, check=True, cwd=sim)
+    out = subprocess.run(['node', '-e', f"import('{bundle}').then(m=>{{const w=m.buildAshfall({seed}),T=m.TILE;"
+                                        "console.log(JSON.stringify({size:w.size,tiles:Array.from(w.tiles),"
+                                        "exits:m.exitLanes(w).map(l=>({x0:l.x0/T,y0:l.y0/T,x1:l.x1/T,y1:l.y1/T})),"
+                                        "exitWidth:m.EXIT_WIDTH/T}))})"],
                          check=True, capture_output=True, text=True).stdout
     data = json.loads(out)
     json.dump(data, open(cache, 'w'))
     return data
+
+
+def in_exit_lane(m, x, y, margin=0.5):
+    """Is the point (tiles) in a safe-zone gate's lane? Dressing never goes there (sim/rules.ts exit standard)."""
+    for l in m.get('exits', []):
+        vx, vy = l['x1'] - l['x0'], l['y1'] - l['y0']
+        t = max(0.0, min(1.0, ((x - l['x0']) * vx + (y - l['y0']) * vy) / (vx * vx + vy * vy)))
+        if math.hypot(x - (l['x0'] + vx * t), y - (l['y0'] + vy * t)) < m['exitWidth'] / 2 + margin:
+            return True
+    return False
 
 
 def pick(rand, table):
@@ -83,8 +98,12 @@ def plan(spec, m):
     walls, ground, dress = spec['walls'], spec['ground'], spec.get('dressing', {})
     used_road = set()
 
-    def put(asset, x, y, rot=0, dx=0.0, dy=0.0):
+    def put(asset, x, y, rot=0, dx=0.0, dy=0.0, dressing=False):
+        # Exit standard: no dressing in a safe-zone gate's lane (ground, walls and crates come from the tiles).
+        if dressing and in_exit_lane(m, x + 0.5 + dx, y + 0.5 + dy):
+            return False
         out.append({'asset': asset, 'tx': x, 'ty': y, 'rot': rot, 'dx': round(dx, 3), 'dy': round(dy, 3)})
+        return True
 
     for y in range(y0, y0 + h):
         for x in range(x0, x0 + w):
@@ -128,13 +147,13 @@ def plan(spec, m):
                 if rand.random() < dress.get('wreck_rate', 0.0):
                     horiz = at(x + 1, y) == T_ROAD and at(x - 1, y) == T_ROAD and at(x, y - 1) != T_ROAD
                     if horiz and at(x + 1, y) == T_ROAD and (x + 1, y) not in used_road:
-                        put(pick(rand, dress['wrecks']), x, y, rand.uniform(-14, 14), dx=0.5)
-                        used_road |= {(x, y), (x + 1, y)}
+                        if put(pick(rand, dress['wrecks']), x, y, rand.uniform(-14, 14), dx=0.5, dressing=True):
+                            used_road |= {(x, y), (x + 1, y)}
                     elif at(x, y + 1) == T_ROAD and (x, y + 1) not in used_road:
-                        put(pick(rand, dress['wrecks']), x, y, 90 + rand.uniform(-14, 14), dy=0.5)
-                        used_road |= {(x, y), (x, y + 1)}
+                        if put(pick(rand, dress['wrecks']), x, y, 90 + rand.uniform(-14, 14), dy=0.5, dressing=True):
+                            used_road |= {(x, y), (x, y + 1)}
                 elif rand.random() < dress.get('road_junk_rate', 0.0):
-                    put(pick(rand, dress['road_junk']), x, y, rand.uniform(0, 360), dx=rand.uniform(-0.25, 0.25), dy=rand.uniform(-0.25, 0.25))
+                    put(pick(rand, dress['road_junk']), x, y, rand.uniform(0, 360), dx=rand.uniform(-0.25, 0.25), dy=rand.uniform(-0.25, 0.25), dressing=True)
             if t in (T_GROUND,):
                 near_road = [(a, b) for a, b in ((0, -1), (-1, 0), (0, 1), (1, 0)) if at(x + a, y + b) == T_ROAD]
                 near_wall = any(at(x + a, y + b) == T_WALL for a, b in ((0, -1), (-1, 0), (0, 1), (1, 0)))
@@ -143,20 +162,20 @@ def plan(spec, m):
                     a, b = near_road[0]
                     rot = {(0, -1): 90, (-1, 0): 180, (0, 1): 270, (1, 0): 0}[(a, b)]
                     lamp = pick(rand, dress['lamps'])
-                    put(lamp, x, y, rot, dx=a * 0.32, dy=b * 0.32)
-                    lights.append((lamp, x + a * 0.32, y + b * 0.32, rot))
+                    if put(lamp, x, y, rot, dx=a * 0.32, dy=b * 0.32, dressing=True):
+                        lights.append((lamp, x + a * 0.32, y + b * 0.32, rot))
                 elif near_wall and rand.random() < dress.get('wall_junk_rate', 0.0):
                     put(pick(rand, dress['wall_junk']), x, y, rand.choice((0, 90, 180, 270)) + rand.uniform(-10, 10),
-                        dx=rand.uniform(-0.2, 0.2), dy=rand.uniform(-0.2, 0.2))
+                        dx=rand.uniform(-0.2, 0.2), dy=rand.uniform(-0.2, 0.2), dressing=True)
                 elif rand.random() < dress.get('lot_debris_rate', 0.0):
-                    put(pick(rand, dress['lot_debris']), x, y, rand.uniform(0, 360))
+                    put(pick(rand, dress['lot_debris']), x, y, rand.uniform(0, 360), dressing=True)
             if t == T_FLOOR and rand.random() < dress.get('floor_debris_rate', 0.0):
-                put(pick(rand, dress['floor_debris']), x, y, rand.uniform(0, 360))
+                put(pick(rand, dress['floor_debris']), x, y, rand.uniform(0, 360), dressing=True)
             if t == T_PLAZA and dress.get('braziers'):
                 edge = any(at(x + a, y + b) != T_PLAZA for a, b in ((0, -1), (-1, 0), (0, 1), (1, 0)))
                 if edge and (x * 5 + y * 3) % dress['braziers'] == 0:
-                    put('brazier', x, y, 0)
-                    lights.append(('brazier', x, y, 0))
+                    if put('brazier', x, y, 0, dressing=True):
+                        lights.append(('brazier', x, y, 0))
     return out, lights
 
 

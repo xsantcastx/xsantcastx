@@ -4,8 +4,8 @@
  * the solid ones into low cover (`coverOf`), so nothing that looks solid can be walked or shot through
  * (owner's playtest: zombies walked through the cover he hid behind).
  */
-import { rng, Tile, tileAt, type WarMap } from './map';
-import { HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, TILE } from './rules';
+import { isSolid, rng, Tile, tileAt, type WarMap } from './map';
+import { DOOR_CLEAR, EXIT_MAX, EXIT_MIN_APART, EXIT_RUN, EXIT_WIDTH, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, TILE } from './rules';
 
 const BLOCK = 12, ROAD = 3;
 
@@ -19,6 +19,8 @@ export interface Props {
   debris: Placed[]; bones: Placed[]; cars: Placed[]; bags: Placed[]; hogs: Placed[]; lamps: Placed[];
   blood: Placed[]; puddles: Placed[]; scorch: Placed[]; ash: Placed[]; kerbs: Placed[]; camps: Placed[];
   tents: Placed[]; pit: Placed;
+  /** The way out of each safe zone: lanes kept clear of every solid prop (see `exitLanes`). */
+  exits: Lane[];
   /** The generator, left where placement finished, for anything the renderer still rolls (lamp flicker). */
   r: () => number;
 }
@@ -79,22 +81,26 @@ export function placeProps(map: WarMap, seed = 7): Props {
       kerbs.push({ x: tx + 0.5 + dx * 0.5, z: ty + 0.5 + dy * 0.5, rot: dx ? Math.PI / 2 : 0, s: 1 });
     }
   }
-  // Haven and the Outposts: sandbag arcs round the edge with gaps to walk through, and supplies
+  // Haven and the Outposts: a sandbag ring round the edge, open only at the gates, where a street leaves the
+  // zone (owner's playtest, 2026-12-19: the old ring of small gaps was hard to get through). Supplies are
   // stacked by the braziers.
   const camps: Placed[] = [];
-  const ring = (cx: number, cz: number, rad: number, every: number) => {
+  const exits = exitLanes(map);
+  const ring = (zone: number, cx: number, cz: number, rad: number) => {
+    const gates = exits.filter(e => e.zone === zone);
     const count = Math.round((Math.PI * 2 * rad) / 1.7);
     for (let i = 0; i < count; i++) {
-      if (i % every === every - 1) continue;
       const a = (i / count) * Math.PI * 2;
+      // Skip a bag if any part of it (1.43 tiles long) reaches into a gate's width.
+      if (gates.some(g => Math.abs(angleBetween(a, g.angle)) * rad < EXIT_WIDTH / 2 / TILE + SANDBAG_HALF)) continue;
       const x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
       if (at(x, z) !== Tile.Plaza) continue;
       bags.push({ x, z, rot: Math.atan2(-Math.cos(a), -Math.sin(a)), s: 1 });
     }
   };
   const hc = MAP_PX / 2 / TILE;
-  ring(hc, hc, HAVEN_RADIUS / TILE + 0.55, 4);
-  for (const o of OUTPOSTS) ring(o.x / TILE, o.y / TILE, OUTPOST_RADIUS / TILE + 0.55, 3);
+  ring(0, hc, hc, HAVEN_RADIUS / TILE + 0.55);
+  OUTPOSTS.forEach((o, i) => ring(i + 1, o.x / TILE, o.y / TILE, OUTPOST_RADIUS / TILE + 0.55));
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.3;
     const rad = HAVEN_RADIUS / TILE - 1.4;
@@ -106,29 +112,125 @@ export function placeProps(map: WarMap, seed = 7): Props {
     return { x: hc + Math.cos(a) * rad, z: hc + Math.sin(a) * rad, rot: -a, s: 1 };
   });
   const pit: Placed = { x: hc + HAVEN_FIRE[0], z: hc + HAVEN_FIRE[1], rot: 0.4, s: 1 };
-  return { debris, bones, cars, bags, hogs, lamps, blood, puddles, scorch, ash, kerbs, camps, tents, pit, r };
+  // Keep every exit clear: no solid prop in a gate's lane or in front of a door.
+  const doors: { x: number; y: number }[] = [];
+  for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) if (tileAt(map, tx, ty) === Tile.Door) doors.push({ x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE });
+  const blocksExit = (c: Cover) => exits.some(e => laneDistance(e, c.x, c.y) < EXIT_WIDTH / 2 + c.r) || doors.some(d => Math.hypot(d.x - c.x, d.y - c.y) < DOOR_CLEAR + c.r);
+  const keep = (kind: PropKind) => (q: Placed) => !circlesOf(kind, q).some(blocksExit);
+  return {
+    debris, bones, cars: cars.filter(keep('car')), bags: bags.filter(keep('bags')), hogs: hogs.filter(keep('hog')), lamps: lamps.filter(keep('lamp')),
+    blood, puddles, scorch, ash, kerbs, camps: camps.filter(keep('camp')), tents: tents.filter(keep('tent')), pit, exits, r,
+  };
+}
+
+/** A gate's lane: a straight run from three tiles inside a safe zone's edge out through its gate to EXIT_RUN past the ring (map px). */
+export interface Lane { zone: number; angle: number; x0: number; y0: number; x1: number; y1: number }
+
+/** Half the length of a sandbag wall in tiles (the kit's 1.9 m piece drawn at 1.5 × half a tile per metre). */
+const SANDBAG_HALF = 0.72;
+
+/** Safe zones in map px: Haven (zone 0), then the Outposts in OUTPOSTS order. */
+export function safeZones(): { x: number; y: number; r: number }[] {
+  return [{ x: MAP_PX / 2, y: MAP_PX / 2, r: HAVEN_RADIUS }, ...OUTPOSTS.map(o => ({ x: o.x, y: o.y, r: OUTPOST_RADIUS }))];
+}
+
+/**
+ * The gates of every safe zone: directions where a lane EXIT_WIDTH wide runs from the zone's middle to EXIT_RUN
+ * past its edge without meeting a wall, crate, furniture, door or window tile (the streets that leave it). Up to
+ * EXIT_MAX per zone, the widest openings first, at least EXIT_MIN_APART apart. Tiles only, never door state or
+ * props, so every client and the server agree whenever they build it.
+ */
+export function exitLanes(map: WarMap): Lane[] {
+  const lanes: Lane[] = [];
+  const A = 144;
+  safeZones().forEach((z, zone) => {
+    const reach = z.r + TILE + EXIT_RUN;
+    const open: boolean[] = [];
+    for (let i = 0; i < A; i++) {
+      const a = (i / A) * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
+      let ok = true;
+      for (let d = 0; d <= reach && ok; d += TILE / 4) ok = tilesClear(map, z.x + dx * d, z.y + dy * d, EXIT_WIDTH / 2);
+      open.push(ok);
+    }
+    // Runs of open directions round the circle (a run may wrap past angle 0).
+    const runs: { mid: number; len: number }[] = [];
+    const start = open.indexOf(false);
+    if (start < 0) return; // open all round: no ring needed, nothing to keep clear
+    for (let k = 1, len = 0; k <= A; k++) {
+      const i = (start + k) % A;
+      if (open[i]) len++;
+      if ((!open[i] || k === A) && len) { runs.push({ mid: start + k - (open[i] ? 0 : 1) - (len - 1) / 2, len }); len = 0; }
+    }
+    runs.sort((a, b) => b.len - a.len);
+    const picked: number[] = [];
+    for (const run of runs) {
+      const angle = ((run.mid % A) / A) * Math.PI * 2;
+      if (picked.length >= EXIT_MAX || picked.some(p => Math.abs(angleBetween(p, angle)) < EXIT_MIN_APART)) continue;
+      picked.push(angle);
+      const from = Math.max(0, z.r - 3 * TILE);
+      lanes.push({ zone, angle, x0: z.x + Math.cos(angle) * from, y0: z.y + Math.sin(angle) * from, x1: z.x + Math.cos(angle) * reach, y1: z.y + Math.sin(angle) * reach });
+    }
+  });
+  return lanes;
+}
+
+/** Signed smallest turn from angle a to angle b, in (−π, π]. */
+function angleBetween(a: number, b: number): number {
+  const d = (b - a) % (Math.PI * 2);
+  return d > Math.PI ? d - Math.PI * 2 : d <= -Math.PI ? d + Math.PI * 2 : d;
+}
+
+/** Distance from a point to a lane's centre line (px). */
+export function laneDistance(l: Lane, x: number, y: number): number {
+  const vx = l.x1 - l.x0, vy = l.y1 - l.y0;
+  const t = Math.max(0, Math.min(1, ((x - l.x0) * vx + (y - l.y0) * vy) / (vx * vx + vy * vy)));
+  return Math.hypot(x - (l.x0 + vx * t), y - (l.y0 + vy * t));
+}
+
+/** Is a circle clear of every tile that is ever solid (walls, crates, furniture, and doors and windows whatever their state)? */
+function tilesClear(map: WarMap, x: number, y: number, r: number): boolean {
+  for (let ty = Math.floor((y - r) / TILE); ty <= Math.floor((y + r) / TILE); ty++) {
+    for (let tx = Math.floor((x - r) / TILE); tx <= Math.floor((x + r) / TILE); tx++) {
+      const t = tileAt(map, tx, ty);
+      if (!isSolid(t) && t !== Tile.Door && t !== Tile.Window) continue;
+      const nx = Math.max(tx * TILE, Math.min(x, tx * TILE + TILE)), ny = Math.max(ty * TILE, Math.min(y, ty * TILE + TILE));
+      if ((x - nx) ** 2 + (y - ny) ** 2 < r * r) return false;
+    }
+  }
+  return true;
 }
 
 /** A solid prop as the sim sees it: a circle (map px) and the height of its top in soldier heights. */
 export interface Cover { x: number; y: number; r: number; h: number }
 
 /**
- * The solid props as circles: a car is three along its length, a sandbag wall two, a steel hedgehog,
+ * The solid props as circles: a car is three along its length, a sandbag wall four, a steel hedgehog,
  * lamp post, tent, supply stack and the fire pit one each. Kerbs, debris, bones and decals stay walk-over.
  */
 export function coverOf(p: Props): Cover[] {
   const out: Cover[] = [];
-  const along = (q: Placed, offsets: number[], r: number, h: number) => {
-    // The renderer turns a prop by `rot` about the vertical: its length axis is (cos rot, -sin rot) in (x, z).
-    const ax = Math.cos(q.rot), az = -Math.sin(q.rot);
-    for (const o of offsets) out.push({ x: (q.x + ax * o * q.s) * TILE, y: (q.z + az * o * q.s) * TILE, r: r * q.s * TILE, h });
-  };
-  for (const c of p.cars) along(c, [-0.62, 0, 0.62], 0.42, 0.8);
-  for (const b of p.bags) along(b, [-0.4, 0.4], 0.36, 0.5);
-  for (const g of p.hogs) along(g, [0], 0.34, 0.6);
-  for (const l of p.lamps) along(l, [0], 0.13, 2.4);
-  for (const t of p.tents) along(t, [-0.4, 0.4], 0.42, 0.65);
-  for (const c of p.camps) along(c, [0], 0.3, 0.3);
-  along(p.pit, [0], 0.5, 0.3);
+  const add = (kind: PropKind, list: Placed[]) => { for (const q of list) out.push(...circlesOf(kind, q)); };
+  add('car', p.cars); add('bags', p.bags); add('hog', p.hogs); add('lamp', p.lamps); add('tent', p.tents); add('camp', p.camps); add('pit', [p.pit]);
   return out;
+}
+
+type PropKind = 'car' | 'bags' | 'hog' | 'lamp' | 'tent' | 'camp' | 'pit';
+
+/** One solid prop's circles, sized to what is drawn: a body bumps what it can see, never air beside it. */
+function circlesOf(kind: PropKind, q: Placed): Cover[] {
+  // The renderer turns a prop by `rot` about the vertical: its length axis is (cos rot, -sin rot) in (x, z).
+  const ax = Math.cos(q.rot), az = -Math.sin(q.rot);
+  const along = (offsets: number[], r: number, h: number) =>
+    offsets.map(o => ({ x: (q.x + ax * o * q.s) * TILE, y: (q.z + az * o * q.s) * TILE, r: r * q.s * TILE, h }));
+  switch (kind) {
+    case 'car': return along([-0.62, 0, 0.62], 0.42, 0.8);
+    // The kit's sandbag wall is 1.43 tiles long and only a quarter tile deep: four slim circles, not two
+    // fat ones (owner's playtest, 2026-12-19: you got stuck on bags you could not see).
+    case 'bags': return along([-0.56, -0.19, 0.19, 0.56], 0.16, 0.5);
+    case 'hog': return along([0], 0.34, 0.6);
+    case 'lamp': return along([0], 0.13, 2.4);
+    case 'tent': return along([-0.4, 0.4], 0.42, 0.65);
+    case 'camp': return along([0], 0.3, 0.3);
+    case 'pit': return along([0], 0.5, 0.3);
+  }
 }

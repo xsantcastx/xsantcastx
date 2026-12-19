@@ -16,8 +16,8 @@
   "averagePlayersOnlinePerServer": 8,
   "perClientKBpsCapNote": "Target for a full front at p95 (256 kbit/s, fine on a phone on 4G). Above it the gate warns; above the baseline by more than 10% it fails.",
   "baseline": {
-    "measured": "2026-12-18 after solid cover (sandbags, cars, hedgehogs, lamps, tents now block movement and sight), seed 11, 6 s after a 5 s warm-up. Was 44 / 2.3 before: the full front got 18% cheaper (props hide players from each other) and a typical 8-player front 15% dearer over 10 seeds (bots live longer when zombies can't walk through cover, so more of them are in view). Still $20.5 of $30.",
-    "fullFrontKBpsP95": 36,
+    "measured": "2026-12-19 after clear exits (Haven and Outposts get 3-tile gates on their streets, slim sandbag colliders, soldiers ease round small props), seed 11, 20 s after a 5 s warm-up. Was 36 before: the old ring of fat sandbag colliders held about a third of the bots in Haven through the warm-up (9 of 32 at 5 s, now 4), so the full front measured smaller than a real one. Same bill ($19.6 of $30); a typical 8-player front is 2.7. Previous (2026-12-18, solid cover): 44 -> 36.",
+    "fullFrontKBpsP95": 43,
     "typicalKBpsAvg": 3.0
   },
   "serversNote": "Owner (2026-12-18): start with one server in Europe; add the US one when players there need it and the budget allows."

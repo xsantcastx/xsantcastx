@@ -35,6 +35,19 @@ export function activeOutpost(t: number): { index: number; closesIn: number } {
   return { index: n % OUTPOSTS.length, closesIn: (n + 1) * OUTPOST_ROTATE_S - t };
 }
 
+/**
+ * Exits (owner's playtest, 2026-12-19: "too many things in the outer circle, I can't get out"). Standard for
+ * every safe-zone gate and every door: a gate is a gap in the sandbag ring EXIT_WIDTH wide, set where a street
+ * leaves the zone, and nothing solid stands in its lane from three tiles inside the zone to EXIT_RUN past the ring, or
+ * within DOOR_CLEAR of a door. sim/props.ts places by these rules; collision.spec.ts walks every exit.
+ */
+export const EXIT_WIDTH = 3 * TILE;
+export const EXIT_RUN = 4 * TILE;
+/** Most gates a zone gets (fewer only if fewer streets leave it); they sit at least this far apart. */
+export const EXIT_MAX = 4;
+export const EXIT_MIN_APART = Math.PI / 4;
+export const DOOR_CLEAR = 1.2 * TILE;
+
 /** Shooting or being shot outside a safe zone tags you: the Haven border blocks you while tagged. */
 export const COMBAT_TAG_S = 10;
 /** Protection after walking out of Haven, cancelled when you fire. */
