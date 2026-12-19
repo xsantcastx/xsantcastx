@@ -1,0 +1,59 @@
+{
+  "kind": "loot",
+  "id": "molotov",
+  "piece": "loot_throwable",
+  "category": "loot/throwable",
+  "params": {
+    "throwable": "molotov"
+  },
+  "about": "Molotov: bottle of fuel, a rag stuffed in the neck, an ember on it.",
+  "tags": [
+    "throwable",
+    "grenade"
+  ],
+  "materials": {
+    "glass": {
+      "kind": "glass",
+      "color": "#3a4a2a"
+    },
+    "liquid": {
+      "kind": "glass",
+      "color": "#8a5a1a"
+    },
+    "rag": {
+      "kind": "fabric",
+      "color": "#8a7a60",
+      "wear": 0.5,
+      "dirt": 0.8
+    },
+    "glow": {
+      "kind": "glow",
+      "color": "#ff7a2a",
+      "emit": 5.0
+    }
+  },
+  "weather": {
+    "rag": {
+      "grime": 0.7,
+      "seep": 0.5,
+      "scale": 6
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 2,
+    "slot": "throwable",
+    "stack": 2,
+    "ingame": false,
+    "why": "no use in the sim yet: melee and throwing land in a follow-up",
+    "angle": "loot_long"
+  },
+  "scale": [
+    1.8,
+    1.8,
+    1.8
+  ],
+  "tris": 1200,
+  "texture": 256,
+  "seed": 3
+}

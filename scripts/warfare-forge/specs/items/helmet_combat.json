@@ -1,4 +1,71 @@
-{"id": "helmet_combat", "kind": "item", "slot": "head", "texture": 512,
- "materials": {"helmet": {"kind": "metal_painted", "color": "olive", "wear": 0.6, "dirt": 0.5}, "team": {"kind": "fabric", "color": "teal"}},
- "gear": [{"type": "helmet", "style": "combat", "band": "team"}],
- "variants": {"tan": {"materials": {"helmet": {"color": "fde"}}}, "black": {"materials": {"helmet": {"color": "#1c1c1e"}}}}}
+{
+  "id": "helmet_combat",
+  "kind": "item",
+  "slot": "head",
+  "tier": 2,
+  "inv": {
+    "w": 2,
+    "h": 2,
+    "stack": 1
+  },
+  "texture": 512,
+  "materials": {
+    "helmet": {
+      "kind": "metal_painted",
+      "color": "#2c3022",
+      "wear": 0.7,
+      "dirt": 0.7
+    },
+    "team": {
+      "kind": "fabric",
+      "color": "teal"
+    },
+    "comms": {
+      "kind": "polymer",
+      "color": "#1b1c1d",
+      "wear": 0.5,
+      "dirt": 0.5
+    },
+    "pouch": {
+      "kind": "fabric",
+      "color": "#3a3326",
+      "wear": 0.5,
+      "dirt": 0.7
+    },
+    "velcro": {
+      "kind": "fabric",
+      "color": "#3a3a30",
+      "wear": 0.3,
+      "dirt": 0.6
+    }
+  },
+  "gear": [
+    {
+      "type": "helmet",
+      "style": "combat",
+      "band": "team",
+      "headset": "comms",
+      "counterweight": "pouch",
+      "velcro": "velcro"
+    }
+  ],
+  "variants": {
+    "tan": {
+      "materials": {
+        "helmet": {
+          "color": "fde"
+        }
+      }
+    },
+    "black": {
+      "materials": {
+        "helmet": {
+          "color": "#1c1c1e"
+        }
+      }
+    }
+  },
+  "highpoly": {
+    "dents": 0.003
+  }
+}

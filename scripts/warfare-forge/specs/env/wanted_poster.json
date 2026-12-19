@@ -1,0 +1,45 @@
+{
+  "kind": "env",
+  "id": "wanted_poster",
+  "piece": "wanted_poster",
+  "category": "props/bounty",
+  "about": "Wanted poster nailed to a wall. Mesh 'swap_poster' (UV 0..1, own material) takes the bounty's poster texture; ships with a placeholder. Wall prop: origin at the sheet's centre, facing -Y.",
+  "tags": [
+    "bounty",
+    "poster",
+    "wall",
+    "haven"
+  ],
+  "materials": {
+    "paper": {
+      "kind": "fabric",
+      "color": "#b8a680",
+      "wear": 0.4,
+      "dirt": 0.7
+    },
+    "metal": {
+      "kind": "metal_painted",
+      "color": "#6e7072",
+      "wear": 0.3,
+      "dirt": 0.4,
+      "metal": 1.0,
+      "rough": 0.38
+    }
+  },
+  "weather": {
+    "paper": {
+      "grime": 0.6,
+      "seep": 0.3,
+      "scale": 6
+    }
+  },
+  "swap_image": "textures/wanted_placeholder.jpg",
+  "tris": 400,
+  "texture": 256,
+  "seed": 4,
+  "solid": null,
+  "footprint": [
+    1,
+    1
+  ]
+}

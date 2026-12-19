@@ -1,0 +1,16 @@
+{
+  "id": "soldier_tier1",
+  "kind": "loadout",
+  "base": "base",
+  "note": "Armour tier 1 of 3 (forge/tiers.py): every slot at tier 1, for the tier sheet and as a preset.",
+  "items": [
+    "helmet_bump",
+    "jacket_field",
+    "vest_soft",
+    "trousers_cargo",
+    "gloves_tactical",
+    "boots_combat",
+    "belt_rig",
+    "armband_team"
+  ]
+}

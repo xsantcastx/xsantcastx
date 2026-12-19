@@ -1,0 +1,152 @@
+{
+ "id": "gravewarden_helm_cowl",
+ "kind": "item",
+ "slot": "head",
+ "inv": {"w": 2, "h": 2, "stack": 1},
+ "set": "gravewarden",
+ "tags": [
+  "skin",
+  "necro",
+  "gravewarden",
+  "helm",
+  "cowl"
+ ],
+ "category": "armour",
+ "texture": 512,
+ "tris": 3000,
+ "game": {
+  "color": 384,
+  "normal": 256,
+  "rough": 128
+ },
+ "note": "Gravewarden cowl: a peaked near-black hood drawn up to a point at the back, the brim drooping over the brow, heavy folds dropped as real cloth onto the shoulders and collar, a torn hem, over the Gravewarden's bone face guard. Part of the Gravewarden skin set; original design.",
+ "materials": {
+  "iron": {
+   "kind": "iron",
+   "color": "#5c5f66",
+   "wear": 0.7,
+   "dirt": 0.15
+  },
+  "rivet": {
+   "kind": "iron",
+   "color": "#4a4440",
+   "wear": 0.9,
+   "dirt": 0.3
+  },
+  "bone": {
+   "kind": "bone",
+   "color": "#c2b292",
+   "wear": 0.2,
+   "dirt": 0.6
+  },
+  "leather": {
+   "kind": "leather",
+   "color": "#2a1e17",
+   "wear": 0.5,
+   "dirt": 0.6
+  },
+  "cloth": {
+   "kind": "fabric",
+   "color": "#1c1a1d",
+   "wear": 0.3,
+   "dirt": 0.8
+  },
+  "mail": {
+   "kind": "mail",
+   "color": "#7a7d84",
+   "wear": 0.4,
+   "dirt": 0.6
+  },
+  "cape": {
+   "kind": "cloth_torn",
+   "color": "#121012",
+   "wear": 0.3,
+   "dirt": 0.9
+  },
+  "metal": {
+   "kind": "iron",
+   "color": "#6a6058",
+   "wear": 0.9,
+   "dirt": 0.2
+  },
+  "cloak": {
+   "kind": "cloth_torn",
+   "color": "#1c0507",
+   "wear": 0.3,
+   "dirt": 0.9,
+   "blood": 0.15
+  },
+  "lining": {
+   "kind": "fabric",
+   "color": "#3e080c",
+   "wear": 0.3,
+   "dirt": 0.5
+  },
+  "scale": {
+   "kind": "mail",
+   "color": "#5e6168",
+   "wear": 0.5,
+   "dirt": 0.5
+  },
+  "blade": {
+   "kind": "iron",
+   "color": "#8a8f98",
+   "wear": 0.35,
+   "dirt": 0.05
+  },
+  "ribbone": {
+   "kind": "bone",
+   "color": "#48443e",
+   "wear": 0.7,
+   "dirt": 1.0
+  },
+  "underlay": {
+   "kind": "iron",
+   "color": "#2c2b2e",
+   "wear": 0.5,
+   "dirt": 0.4
+  },
+  "collar": {
+   "kind": "leather",
+   "color": "#1b1512",
+   "wear": 0.6,
+   "dirt": 0.5
+  },
+  "edge": {
+   "kind": "iron",
+   "color": "#c9ccd2",
+   "wear": 0.1,
+   "dirt": 0.0
+  }
+ },
+ "gear": [
+  {
+   "type": "hood",
+   "mat": "cape",
+   "mantle": false,
+   "scale": 1.0,
+   "depth": 0.05,
+   "droop": 0.06,
+   "peak": 1.0,
+   "hem": -80,
+   "rag": 0.8,
+   "skirt": 1.6,
+   "creases": 1.8,
+   "open": 44,
+   "sim": true,
+   "skirt_y": 1.0,
+   "push": 0.08
+  },
+  {
+   "type": "necro_helm",
+   "mat": "iron",
+   "trim": "ribbone",
+   "rim": "edge",
+   "cap": false,
+   "crest": 0,
+   "crown": 0,
+   "crown_size": 0.04
+  }
+ ],
+ "variants": {}
+}

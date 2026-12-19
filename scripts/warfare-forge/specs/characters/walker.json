@@ -11,18 +11,22 @@
     "asym": 1.0,
     "arm_len": 1.08,
     "jaw": 1.1,
+    "rot": 1.0,
+    "jaw_open": 0.55,
+    "nose_gone": 1.0,
+    "lipless": 0.4,
     "seed": 7
   },
-  "tris": 3800,
+  "tris": 3300,
   "total_tris": 5200,
   "texture": 1024,
   "materials": {
     "skin": {
       "kind": "zombie_skin",
-      "color": "#3a4238",
+      "color": "#242821",
       "wear": 0,
       "dirt": 0.7,
-      "blood": 0.5
+      "blood": 0.6
     },
     "shirt": {
       "kind": "cloth_torn",
@@ -40,13 +44,13 @@
     },
     "shoes": {
       "kind": "leather",
-      "color": "#2a2420",
+      "color": "#1a1613",
       "wear": 0.5,
       "dirt": 1.0
     },
     "rags": {
       "kind": "cloth_torn",
-      "color": "#3a3530",
+      "color": "#23201d",
       "wear": 0.2,
       "dirt": 1.0,
       "blood": 0.5
@@ -64,6 +68,33 @@
       "wear": 0.2,
       "dirt": 0.8,
       "blood": 0.6
+    },
+    "gore": {
+      "kind": "flesh",
+      "color": "#4e0b08",
+      "wear": 0,
+      "dirt": 0.3,
+      "blood": 0.7
+    },
+    "hair": {
+      "kind": "fabric",
+      "color": "#0e0b08",
+      "wear": 0,
+      "dirt": 0.6,
+      "scale": 3.0
+    },
+    "belt": {
+      "kind": "leather",
+      "color": "#16100c",
+      "wear": 0.6,
+      "dirt": 0.9
+    },
+    "undershirt": {
+      "kind": "cloth_torn",
+      "color": "#37342b",
+      "wear": 0.2,
+      "dirt": 1.0,
+      "blood": 0.8
     }
   },
   "outfit": {
@@ -90,12 +121,14 @@
     {
       "type": "teeth",
       "count": 7,
-      "seed": 3
+      "seed": 3,
+      "size": 1.3
     },
     {
-      "type": "rags",
-      "count": 5,
-      "seed": 11
+      "type": "hair_clumps",
+      "count": 6,
+      "strands": 3,
+      "seed": 8
     },
     {
       "type": "cuffs",
@@ -104,9 +137,100 @@
       "sleeve": "shirt"
     },
     {
+      "type": "tatters",
+      "at": "hem",
+      "dz": -0.035,
+      "count": 7,
+      "len": 0.12,
+      "mat": "undershirt",
+      "seed": 9
+    },
+    {
+      "type": "tatters",
+      "at": "hem",
+      "count": 9,
+      "len": 0.14,
+      "mat": "shirt",
+      "seed": 3
+    },
+    {
+      "type": "tatters",
+      "at": "sleeve",
+      "count": 4,
+      "len": 0.1,
+      "mat": "shirt",
+      "seed": 4
+    },
+    {
+      "type": "tatters",
+      "at": "cuff",
+      "count": 4,
+      "len": 0.07,
+      "mat": "jeans",
+      "seed": 5
+    },
+    {
+      "type": "belt",
+      "pouches": [],
+      "holster": false,
+      "mat": "belt",
+      "pouch_mat": "belt"
+    },
+    {
+      "type": "wound",
+      "at": "chest",
+      "ang": 28,
+      "dz": -0.05,
+      "size": 0.085,
+      "lip": "shirt",
+      "chunks": 3,
+      "drip": 0.12,
+      "seed": 2
+    },
+    {
       "type": "ribs",
       "count": 3,
       "side": 1
+    },
+    {
+      "type": "wound",
+      "at": "neck",
+      "ang": -70,
+      "size": 0.05,
+      "chunks": 2,
+      "drip": 0.1,
+      "seed": 3
+    },
+    {
+      "type": "gut",
+      "ang": -12,
+      "dz": 0.02,
+      "len": 0.24
+    },
+    {
+      "type": "wound",
+      "at": "belly",
+      "ang": -12,
+      "dz": 0.03,
+      "size": 0.07,
+      "lip": "shirt",
+      "chunks": 2,
+      "seed": 4
+    },
+    {
+      "type": "bone_out",
+      "at": "forearm.R",
+      "t0": 0.35,
+      "t1": 0.75
+    },
+    {
+      "type": "wound",
+      "at": "thigh.L",
+      "t": 0.85,
+      "ang": 0,
+      "size": 0.05,
+      "lip": "jeans",
+      "seed": 5
     }
   ]
 }

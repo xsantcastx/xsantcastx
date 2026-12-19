@@ -1,0 +1,10 @@
+{"id": "staff_gravewarden", "kind": "item", "slot": "hand", "inv": {"w": 1, "h": 4, "stack": 1, "slot": "melee", "ingame": false, "why": "not in game until melee lands"}, "texture": 512, "tris": 3000,
+ "note": "Gravewarden staff: black wood, iron bands, a leather-bound grip, a cage of ribs, and a bone hand clutching a green ember at the head.",
+ "materials": {
+   "wood": {"kind": "wood", "color": "#22170f", "wear": 0.3, "dirt": 0.5},
+   "iron": {"kind": "iron", "color": "#2c2a29", "wear": 0.7, "dirt": 0.4},
+   "bone": {"kind": "bone", "color": "#c2b292", "wear": 0.2, "dirt": 0.6},
+   "leather": {"kind": "leather", "color": "#2a1e17", "wear": 0.6, "dirt": 0.5},
+   "glow": {"kind": "eyes_glow", "color": "#7cf0a8", "emit": 12}
+ },
+ "gear": [{"type": "staff", "bone": "root", "head_size": 1.45}]}

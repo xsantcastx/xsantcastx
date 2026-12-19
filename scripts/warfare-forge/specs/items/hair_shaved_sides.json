@@ -1,0 +1,12 @@
+{
+ "id": "hair_shaved_sides",
+ "kind": "hair",
+ "slot": "hair",
+ "tags": [
+  "hair",
+  "look"
+ ],
+ "category": "hair",
+ "style": "shaved_sides",
+ "note": "High-and-tight: 3 mm sides and back, a few cm of messy top swept back. Grown with forge/groom.py, baked to shell + cards by hair.py."
+}

@@ -1,0 +1,13 @@
+{
+ "id": "hair_long_greasy",
+ "kind": "hair",
+ "slot": "hair",
+ "tags": [
+  "hair",
+  "look"
+ ],
+ "category": "hair",
+ "style": "long_greasy",
+ "tucked": true,
+ "note": "Lank, unwashed, middle parting, falling behind the ears to the shoulders. Tucked = under a cape or high collar. Grown with forge/groom.py, baked to shell + cards by hair.py."
+}

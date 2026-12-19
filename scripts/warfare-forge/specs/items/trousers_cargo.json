@@ -1,7 +1,79 @@
-{"id": "trousers_cargo", "kind": "item", "slot": "legs", "texture": 1024,
- "materials": {"trousers": {"kind": "camo", "color": "ranger_green", "color2": "khaki", "color3": "olive_dark", "wear": 0.4, "dirt": 0.9}},
- "garment": [{"regions": ["hips", "thigh", "shin"], "mat": "trousers", "thickness": 0.013}],
- "gear": [{"type": "cuffs", "trouser": "trousers", "boot": null, "sleeve": null}, {"type": "thigh_pockets", "mat": "trousers"}],
- "variants": {"desert": {"materials": {"trousers": {"color": "#7a6a4e", "color2": "#a08c66", "color3": "#5a4a34"}}},
-              "urban":  {"materials": {"trousers": {"color": "#3c3e42", "color2": "#6a6c70", "color3": "#1e2024"}}},
-              "jeans":  {"materials": {"trousers": {"kind": "fabric", "color": "denim"}}}}}
+{
+  "id": "trousers_cargo",
+  "kind": "item",
+  "slot": "legs",
+  "tier": 1,
+  "inv": {
+    "w": 2,
+    "h": 2,
+    "stack": 1
+  },
+  "texture": 1024,
+  "materials": {
+    "trousers": {
+      "kind": "camo",
+      "color": "#1e2318",
+      "color2": "#2f2d22",
+      "color3": "#10120c",
+      "wear": 0.5,
+      "dirt": 1.0,
+      "scale": 2.4
+    }
+  },
+  "garment": [
+    {
+      "regions": [
+        "hips",
+        "thigh",
+        "shin"
+      ],
+      "mat": "trousers",
+      "thickness": 0.013,
+      "folds": {
+        "depth": 0.007,
+        "seams": true,
+        "seed": 2
+      }
+    }
+  ],
+  "gear": [
+    {
+      "type": "cuffs",
+      "trouser": "trousers",
+      "boot": null,
+      "sleeve": null
+    },
+    {
+      "type": "thigh_pockets",
+      "mat": "trousers"
+    }
+  ],
+  "variants": {
+    "desert": {
+      "materials": {
+        "trousers": {
+          "color": "#7a6a4e",
+          "color2": "#a08c66",
+          "color3": "#5a4a34"
+        }
+      }
+    },
+    "urban": {
+      "materials": {
+        "trousers": {
+          "color": "#3c3e42",
+          "color2": "#6a6c70",
+          "color3": "#1e2024"
+        }
+      }
+    },
+    "jeans": {
+      "materials": {
+        "trousers": {
+          "kind": "fabric",
+          "color": "denim"
+        }
+      }
+    }
+  }
+}

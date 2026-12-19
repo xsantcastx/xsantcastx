@@ -1,0 +1,65 @@
+{
+  "kind": "loot",
+  "id": "machete",
+  "piece": "loot_melee",
+  "category": "loot/melee",
+  "params": {
+    "weapon": "machete"
+  },
+  "about": "Machete: long straight blade, wrapped grip. Ground drop; held: specs/items/machete_held.json.",
+  "tags": [
+    "melee",
+    "weapon"
+  ],
+  "materials": {
+    "steel": {
+      "kind": "metal_painted",
+      "color": "#6e7072",
+      "wear": 0.3,
+      "dirt": 0.4,
+      "metal": 1.0,
+      "rough": 0.38
+    },
+    "grip": {
+      "kind": "polymer",
+      "color": "black",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "dark": {
+      "kind": "rubber",
+      "color": "black",
+      "wear": 0.2,
+      "dirt": 0.5
+    }
+  },
+  "weather": {
+    "steel": {
+      "rust": 0.35,
+      "grime": 0.5,
+      "blood": 0.4,
+      "scale": 5
+    },
+    "grip": {
+      "grime": 0.6,
+      "scale": 5
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 3,
+    "slot": "melee",
+    "stack": 1,
+    "ingame": false,
+    "why": "no use in the sim yet: melee and throwing land in a follow-up",
+    "angle": "loot_long"
+  },
+  "scale": [
+    1.6,
+    1.6,
+    1.6
+  ],
+  "tris": 1400,
+  "texture": 256,
+  "seed": 3
+}

@@ -1,0 +1,15 @@
+{
+ "id": "beard_full",
+ "kind": "hair",
+ "slot": "beard",
+ "tags": [
+  "hair",
+  "look"
+ ],
+ "category": "hair",
+ "beard": "full",
+ "bases": [
+  "base"
+ ],
+ "note": "Scraggly full beard, ~6 cm. Grown with forge/groom.py, baked to shell + cards by hair.py."
+}

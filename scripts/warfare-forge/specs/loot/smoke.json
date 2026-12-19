@@ -1,0 +1,64 @@
+{
+  "kind": "loot",
+  "id": "smoke",
+  "piece": "loot_throwable",
+  "category": "loot/throwable",
+  "params": {
+    "throwable": "smoke"
+  },
+  "about": "Smoke grenade: grey-green can with a white band.",
+  "tags": [
+    "throwable",
+    "grenade"
+  ],
+  "materials": {
+    "main": {
+      "kind": "metal_painted",
+      "color": "#4a5048",
+      "wear": 0.3,
+      "dirt": 0.5
+    },
+    "band": {
+      "kind": "metal_painted",
+      "color": "#c8c4b8",
+      "wear": 0.4,
+      "dirt": 0.4
+    },
+    "steel": {
+      "kind": "metal_painted",
+      "color": "#6e7072",
+      "wear": 0.3,
+      "dirt": 0.4,
+      "metal": 1.0,
+      "rough": 0.38
+    }
+  },
+  "weather": {
+    "main": {
+      "chips": 0.5,
+      "grime": 0.6,
+      "scale": 6
+    },
+    "band": {
+      "chips": 0.5,
+      "grime": 0.4,
+      "scale": 6
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 1,
+    "slot": "throwable",
+    "stack": 3,
+    "ingame": false,
+    "why": "no use in the sim yet: melee and throwing land in a follow-up"
+  },
+  "scale": [
+    3.0,
+    3.0,
+    3.0
+  ],
+  "tris": 1200,
+  "texture": 256,
+  "seed": 3
+}
