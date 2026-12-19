@@ -88,5 +88,10 @@
     {
       "type": "eyes_human"
     }
-  ]
+  ],
+  "game": {
+    "color": 1024,
+    "normal": 512,
+    "rough": 256
+  }
 }

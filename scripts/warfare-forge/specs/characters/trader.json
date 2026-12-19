@@ -226,5 +226,6 @@
    "type": "wares",
    "seed": 4
   }
- ]
+ ],
+  "game": {"color": 1024, "normal": 512, "rough": 256}
 }
