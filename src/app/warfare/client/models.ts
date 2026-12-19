@@ -18,7 +18,7 @@
  * blockouts until `WarModels.load` resolves, and worn pieces and guns appear as their files arrive.
  */
 import {
-  AnimationClip, AnimationMixer, type AnimationAction, type Bone, Group, LoopOnce, type Mesh, type MeshStandardMaterial,
+  AnimationClip, AnimationMixer, type AnimationAction, type Bone, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Mesh, type MeshStandardMaterial,
   type Object3D, Skeleton, type SkinnedMesh, Vector3,
 } from 'three';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -221,7 +221,7 @@ export class WarModels {
     fig.add(tilt);
     const mixer = new AnimationMixer(model);
     const legs = new Map<string, AnimationAction>(), upper = new Map<string, AnimationAction>();
-    for (const c of clips) {
+    for (const c of clips.map(steadyClip)) {
       if (!layered) { legs.set(c.name, mixer.clipAction(c)); continue; }
       const bone = (t: { name: string }) => t.name.split('.').slice(0, -1).join('.');
       legs.set(c.name, mixer.clipAction(new AnimationClip(`${c.name}:legs`, c.duration, c.tracks.filter(t => !UPPER.test(bone(t))))));
@@ -232,6 +232,32 @@ export class WarModels {
     if (layered) { playLegs(fig, 'idle', 0); playUpper(fig, 'aim', 0); }
     return fig;
   }
+}
+
+/**
+ * The Forge's clips come out of Blender as glTF CUBICSPLINE tracks whose tangents overshoot between keys:
+ * played as exported, a standing soldier's head swings ~9 cm about eight times a second (the "seizure"
+ * idle, owner playtest 2026-12-19). The keys themselves are the animator's poses, so keep them and drop
+ * the tangents: positions and scales ease through the keys (Catmull-Rom, three.js InterpolateSmooth),
+ * rotations slerp between them. Measured on player.glb's idle: head swing 9 cm at 8 Hz becomes a 1 cm breath.
+ */
+const steadied = new WeakMap<AnimationClip, AnimationClip>();
+function steadyClip(clip: AnimationClip): AnimationClip {
+  let out = steadied.get(clip);
+  if (out) return out;
+  out = new AnimationClip(clip.name, clip.duration, clip.tracks.map(t => {
+    // GLTFLoader marks its cubic-spline tracks by swapping in its own interpolant factory.
+    const factory = (t as unknown as { createInterpolant?: { isInterpolantFactoryMethodGLTFCubicSpline?: boolean } }).createInterpolant;
+    if (!factory?.isInterpolantFactoryMethodGLTFCubicSpline) return t;
+    // Each key is stored as [in-tangent, value, out-tangent]; keep the value.
+    const n = t.getValueSize() / 3, values = new Float32Array(t.times.length * n);
+    for (let i = 0; i < t.times.length; i++) values.set(t.values.subarray(i * 3 * n + n, i * 3 * n + 2 * n), i * n);
+    const track = new (t.constructor as new (name: string, times: ArrayLike<number>, values: ArrayLike<number>) => KeyframeTrack)(t.name, t.times, values);
+    if (!(track instanceof QuaternionKeyframeTrack)) track.setInterpolation(InterpolateSmooth);
+    return track;
+  }));
+  steadied.set(clip, out);
+  return out;
 }
 
 function boneMap(root: Object3D): Map<string, Object3D> {
