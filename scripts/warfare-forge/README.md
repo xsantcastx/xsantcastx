@@ -116,8 +116,8 @@ in key art); `--cards` renders the game version instead.
 **Game version** (`hair.py`): the same groom becomes the usual real-time set-up - a scalp **shell**
 with a tiling short-hair texture (buzz, fades, stubble, and under every long style so gaps show hair,
 not skin) plus **alpha cards** laid along the groom's guides (flat on the head, smooth outward
-normals), both textured from images *rendered from strands* (an 8-lock atlas and a wrap-around tile,
-per colour). Alpha clip 0.5 (glTF MASK), double sided, ~1-2.2k tris per piece, one GLB per piece on
+normals), both textured from images *rendered from strands* (an 8-lock 512 atlas and a 128 wrap-around tile, rendered at 2x and filtered down; a spec "game": {"color", "tile"} changes them;
+per colour), 28-151 KB per GLB. Alpha clip 0.5 (glTF MASK), double sided, ~1-2.2k tris per piece, one GLB per piece on
 the `head` bone so hair and beard swap like any item:
 
 Specs: `specs/items/hair_*.json`, `beard_*.json` (`"kind": "hair"`, no `inv`: hair is a look, not
