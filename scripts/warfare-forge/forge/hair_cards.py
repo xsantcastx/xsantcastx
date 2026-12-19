@@ -19,7 +19,7 @@ groom's own guides, textured from an atlas of rendered strand locks.
   material   base colour + alpha from the image, alpha clip 0.5 (glTF MASK: no sorting, cheap),
              double sided, roughness 0.55.
 
-Budget: buzz/stubble ~400-900 tris (shell only), long styles ~2-3k tris, one 1024 atlas + 256 tile.
+Budget: buzz/stubble ~400-900 tris (shell only), long styles ~2-3k tris, one 512 atlas + 128 tile (spec "game": {"color", "tile"}).
 """
 import math
 import os
@@ -107,8 +107,10 @@ def _lock(rr, x0, w, n_strands, clump, pts=24):
     return out
 
 
-def render_textures(colour, grey, out_dir, size=1024, tile=256, seed=3):
-    """Render the lock atlas and the short-hair tile for one hair colour. Resets the scene."""
+def render_textures(colour, grey, out_dir, size=512, tile=128, seed=3):
+    """Render the lock atlas and the short-hair tile for one hair colour. Resets the scene.
+    Both are rendered at twice their size and filtered down (like every `game` map), so strands thinner
+    than a texel average into soft locks instead of aliasing into noise that costs WebP bytes."""
     from . import util
     util.reset()
     sc = bpy.context.scene
@@ -139,10 +141,11 @@ def render_textures(colour, grey, out_dir, size=1024, tile=256, seed=3):
     o = _curves('atlas', strands, 0.7 * px, mat)
     cam.data.ortho_scale = 1.0
     cam.location = (0.5, 0.5, 1.0)
-    sc.render.resolution_x = sc.render.resolution_y = size
+    sc.render.resolution_x = sc.render.resolution_y = size * 2
     paths['atlas'] = os.path.join(out_dir, 'atlas.png')
     sc.render.filepath = paths['atlas']
     bpy.ops.render.render(write_still=True)
+    _shrink(paths['atlas'], size)
     bpy.data.objects.remove(o)
     # tile: short strands pointing down the image, wrapped round both edges so it repeats
     strands = []
@@ -156,11 +159,19 @@ def render_textures(colour, grey, out_dir, size=1024, tile=256, seed=3):
             for dy in (-1, 0, 1):
                 strands.append([(a + dx, b + dy, z) for a, b, z in s])
     o = _curves('tile', strands, 0.9 * tp, mat)
-    sc.render.resolution_x = sc.render.resolution_y = tile
+    sc.render.resolution_x = sc.render.resolution_y = tile * 2
     paths['tile'] = os.path.join(out_dir, 'tile.png')
     sc.render.filepath = paths['tile']
     bpy.ops.render.render(write_still=True)
+    _shrink(paths['tile'], tile)
     return paths
+
+
+def _shrink(path, size):
+    im = bpy.data.images.load(path)
+    im.scale(size, size)
+    im.filepath_raw = path; im.file_format = 'PNG'; im.save()
+    bpy.data.images.remove(im)
 
 
 # ── geometry ─────────────────────────────────────────────────────────────────
