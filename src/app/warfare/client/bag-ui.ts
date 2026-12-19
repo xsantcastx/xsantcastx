@@ -51,14 +51,15 @@ export const RARITY_COLOR: Readonly<Record<Rarity, string>> = {
  * Units are cells: [x, y, w, h].
  */
 const DOLL: Readonly<Partial<Record<EquipSlot, readonly [number, number, number, number]>>> = {
-  gun1: [0, 0.55, 2, 4], gun2: [8, 0.55, 2, 4],
+  // Owner (2026-12-19): equipped guns lie horizontal, in wide wells either side of the helmet, under D2R's I / II tabs.
+  gun1: [0, 0.55, 3.6, 1.95], gun2: [6.4, 0.55, 3.6, 1.95],
   head: [4, 0.15, 2, 2], vest: [4, 2.35, 2, 3], belt: [4, 5.55, 2, 1],
   hands: [0, 4.75, 2, 1.8], feet: [8, 4.75, 2, 1.8],
   sidearm: [2.2, 5.55, 1.6, 1], back: [6.2, 5.55, 1.6, 1],
-  eyes: [6.3, 1.1, 1.2, 1.2],
-  shoulders: [2.3, 0.15, 1.4, 1.2], arms: [2.3, 1.5, 1.4, 1.2], torso: [2.3, 2.85, 1.4, 1.2], face: [2.3, 4.2, 1.4, 1.15],
-  cape: [6.3, 2.5, 1.4, 1.2], legs: [6.3, 3.85, 1.4, 1.2],
-  knees: [6.3, 5.55 - 1.3, 1.4, 1.15],
+  eyes: [6.4, 2.85, 1.2, 1.2],
+  shoulders: [0, 2.85, 1.2, 1.2], arms: [1.3, 2.85, 1.2, 1.2], torso: [2.6, 2.85, 1.2, 1.2], face: [2.4, 4.2, 1.2, 1.15],
+  cape: [7.6, 2.85, 1.2, 1.2], legs: [6.4, 4.2, 1.2, 1.15],
+  knees: [8.8, 2.85, 1.2, 1.2],
 };
 /** Layers D2R has no slot for: their wells show only when worn, or while you carry something they take. */
 const EXTRA: ReadonlySet<EquipSlot> = new Set(['shoulders', 'arms', 'torso', 'face', 'cape', 'legs', 'knees']);
@@ -69,7 +70,6 @@ const SIL: Readonly<Partial<Record<EquipSlot, string>>> = {
   hands: 'gloves_tactical', feet: 'boots_combat', back: 'backpack_assault', eyes: 'goggles', torso: 'jacket_field',
   legs: 'trousers_cargo', knees: 'knee_pads', face: 'mask_shemagh', shoulders: 'gravewarden_pauldrons', arms: 'gravewarden_arms', cape: 'gravewarden_cape',
 };
-const LONG_GUNS: readonly EquipSlot[] = ['gun1', 'gun2'];
 
 /** The mounts any attachment fits on a gun class (a pistol has no under-barrel rail). */
 const mountsFor = (cls: GunClass): Mount[] => MOUNTS.filter(m => [...ITEMS.values()].some(d => d.attachment?.mount === m && d.attachment.fits.includes(cls)));
@@ -278,7 +278,7 @@ export class BagPanel {
       el('span', 'wf-b-slot-l', s, this.t(`warfare.slot.${slot}`));
       const sil = SIL[slot] && icons?.[SIL[slot]!];
       if (sil) {
-        const img = el('img', `wf-b-sil${LONG_GUNS.includes(slot) ? ' wf-b-sil-up' : ''}`, s);
+        const img = el('img', 'wf-b-sil', s);
         img.src = sil; img.alt = ''; img.draggable = false;
       }
     } else {
@@ -286,12 +286,11 @@ export class BagPanel {
       b.dataset['from'] = 'slot';
       b.dataset['slot'] = slot;
       if (it.serial) b.dataset['gun'] = String(it.uid);
-      if (LONG_GUNS.includes(slot)) b.classList.add('wf-b-upright');
     }
     // Sockets on a gun, D2R-style: holes over the weapon, filled with what is fitted.
     if (gun && it) {
       const cls = itemDef(it.id)?.gun?.cls;
-      const socks = el('div', `wf-b-socks${slot === 'sidearm' ? ' wf-b-socks-s' : ''}`, s);
+      const socks = el('div', 'wf-b-socks wf-b-socks-s', s);
       for (const m of cls ? mountsFor(cls) : MOUNTS) {
         const k = el('div', 'wf-b-sock', socks);
         k.title = this.t(`warfare.mount.${m}`);
