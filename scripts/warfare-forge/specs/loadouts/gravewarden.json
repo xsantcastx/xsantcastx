@@ -1,0 +1,76 @@
+{
+ "id": "gravewarden",
+ "kind": "loadout",
+ "base": "base",
+ "note": "Necromancer set (owner's D2 comparison, 2026-12-18).",
+ "body": {
+  "height": 1.92,
+  "leg_bulk": 0.8,
+  "arm_bulk": 0.84,
+  "bulk": 0.88,
+  "shoulders": 0.9,
+  "hips": 0.92,
+  "belly": 0.82,
+  "chest": 0.95,
+  "leg_len": 1.1,
+  "waist": 0.82,
+  "face_gaunt": 1.0,
+  "eyes_deep": 1.0,
+  "brow": 1.0,
+  "age": 0.8,
+  "nose": 1.08,
+  "lips": 0.6,
+  "chin": 1.1,
+  "jaw": 0.95,
+  "iris": "#7d95a3",
+  "hair": "slick",
+  "hair_len": 0.22,
+  "beard": "stubble",
+  "frown": 0.8,
+  "face_long": 0.5,
+  "mh": {
+   "age": 0.85,
+   "muscle": 0.35,
+   "weight": 0.15
+  },
+  "scars": 3
+ },
+ "base_materials": {
+  "skin": {
+   "color": "#8a8279",
+   "dirt": 0.7
+  },
+  "hair": {
+   "color": "#d8d2c8"
+  }
+ },
+ "items": [
+  "gravewarden_mail",
+  "gravewarden_chest",
+  "gravewarden_pauldrons",
+  "gravewarden_arms",
+  "gravewarden_gloves",
+  "gravewarden_legs",
+  "gravewarden_greaves",
+  "gravewarden_boots",
+  "gravewarden_cape",
+  "gravewarden_belt",
+  "staff_gravewarden"
+ ],
+ "bodies": {
+  "base_female": {
+   "height": 1.8,
+   "leg_len": 1.08,
+   "waist": 0.8,
+   "bulk": 0.85,
+   "arm_bulk": 0.78,
+   "face_gaunt": 0.6,
+   "eyes_deep": 0.5,
+   "age": 0.3,
+   "iris": "#7d95a3",
+   "hair": "slick",
+   "hair_len": 0.38,
+   "beard": "none"
+  }
+ }
+}

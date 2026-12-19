@@ -1,0 +1,76 @@
+{
+  "id": "shirt_ballistic",
+  "kind": "item",
+  "slot": "torso",
+  "tier": 3,
+  "inv": {
+    "w": 2,
+    "h": 3,
+    "stack": 1
+  },
+  "note": "Tiered soldier armour (forge/tiers.py): tier 3 of 3 for the torso slot. Ballistic undersuit: tight aramid shirt with strapped polymer bicep and forearm guards.",
+  "texture": 1024,
+  "materials": {
+    "shirt": {
+      "kind": "fabric",
+      "color": "#1f211b",
+      "wear": 0.4,
+      "dirt": 0.85
+    },
+    "guard": {
+      "kind": "polymer",
+      "color": "#2d3028",
+      "wear": 0.7,
+      "dirt": 0.8
+    },
+    "strap": {
+      "kind": "fabric",
+      "color": "#141413",
+      "wear": 0.3,
+      "dirt": 0.7
+    }
+  },
+  "garment": [
+    {
+      "regions": [
+        "torso",
+        "upper_arm",
+        "forearm"
+      ],
+      "mat": "shirt",
+      "thickness": 0.015,
+      "folds": {
+        "depth": 0.005,
+        "seams": true,
+        "seed": 8
+      }
+    }
+  ],
+  "gear": [
+    {
+      "type": "collar",
+      "mat": "shirt"
+    },
+    {
+      "type": "cuffs",
+      "trouser": null,
+      "boot": null,
+      "sleeve": "shirt"
+    },
+    {
+      "type": "arm_guards",
+      "mat": "guard",
+      "strap": "strap"
+    }
+  ],
+  "variants": {
+    "black": {
+      "materials": {
+        "guard": {
+          "color": "#1b1b1c"
+        }
+      }
+    }
+  },
+  "tris": 3400
+}

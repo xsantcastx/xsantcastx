@@ -1,7 +1,9 @@
 {
   "id": "mule12", "name": "Mule 12", "class": "shotgun",
+  "inv": {"w": 4, "h": 2, "slot": "gun"},
+  "hold": {"scale": [1.45, 1.2, 1.45]},
   "notes": "Pump shotgun: tall receiver, ribbed pump forend over the tube magazine, side saddle of red shells, bead sight.",
-  "finish": {"furniture": "polymer", "furniture_color": "olive", "metal_color": "gunmetal", "wear": 0.45, "dirt": 0.22},
+  "finish": {"metal": "blued", "furniture": "polymer", "furniture_color": "olive", "metal_color": "gunmetal", "wear": 0.45, "dirt": 0.32},
   "bore_z": 0.076,
   "receiver": {"style": "shotgun", "front": -0.17, "back": 0.06, "width": 0.038, "top": 0.024, "bottom": 0.054, "rail": true},
   "handguard": {"style": "pump", "length": 0.17, "width": 0.054, "gap": 0.05, "ribs": 7},

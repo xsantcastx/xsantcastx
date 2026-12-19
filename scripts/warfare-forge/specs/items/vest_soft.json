@@ -1,0 +1,72 @@
+{
+  "id": "vest_soft",
+  "kind": "item",
+  "slot": "vest",
+  "tier": 1,
+  "inv": {
+    "w": 3,
+    "h": 3,
+    "stack": 1
+  },
+  "note": "Tiered soldier armour (forge/tiers.py): tier 1 of 3 for the vest slot. Soft armour vest: concealable panels hugging the torso, side closure straps, no plates.",
+  "texture": 1024,
+  "materials": {
+    "vest": {
+      "kind": "fabric",
+      "color": "#4b4433",
+      "wear": 0.5,
+      "dirt": 0.85
+    },
+    "strap": {
+      "kind": "fabric",
+      "color": "#1a1a18",
+      "wear": 0.3,
+      "dirt": 0.7
+    },
+    "pouch": {
+      "kind": "fabric",
+      "color": "#3a3428",
+      "wear": 0.5,
+      "dirt": 0.85
+    },
+    "metal": {
+      "kind": "gunmetal",
+      "color": "gunmetal"
+    },
+    "team": {
+      "kind": "fabric",
+      "color": "teal"
+    }
+  },
+  "garment": [
+    {
+      "regions": [
+        "torso"
+      ],
+      "mat": "vest",
+      "thickness": 0.03,
+      "folds": {
+        "depth": 0.004,
+        "seams": true,
+        "seed": 4
+      },
+      "hem": 0.008
+    }
+  ],
+  "gear": [
+    {
+      "type": "soft_vest",
+      "patch": "team"
+    }
+  ],
+  "variants": {
+    "black": {
+      "materials": {
+        "vest": {
+          "color": "#1d1d1e"
+        }
+      }
+    }
+  },
+  "tris": 2600
+}

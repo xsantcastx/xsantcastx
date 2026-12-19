@@ -1,0 +1,15 @@
+{
+ "id": "beard_stubble",
+ "kind": "hair",
+ "slot": "beard",
+ "tags": [
+  "hair",
+  "look"
+ ],
+ "category": "hair",
+ "beard": "stubble",
+ "bases": [
+  "base"
+ ],
+ "note": "A few days of stubble, 2 mm. Grown with forge/groom.py, baked to shell + cards by hair.py."
+}

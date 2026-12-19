@@ -1,0 +1,54 @@
+{
+ "id": "knife_held",
+ "kind": "item",
+ "slot": "hand",
+ "texture": 256,
+ "tris": 1400,
+ "about": "Combat knife: blackened clip-point blade, ringed grip. Held in the right fist (the \"knife\" pickup when equipped).",
+ "tags": [
+  "melee",
+  "weapon",
+  "held"
+ ],
+ "category": "items/melee",
+ "materials": {
+  "steel": {
+   "kind": "metal_painted",
+   "color": "#3a3c3e",
+   "wear": 0.5,
+   "dirt": 0.4,
+   "metal": 1.0,
+   "rough": 0.4
+  },
+  "grip": {
+   "kind": "polymer",
+   "color": "coyote",
+   "wear": 0.3,
+   "dirt": 0.6
+  },
+  "dark": {
+   "kind": "rubber",
+   "color": "black",
+   "wear": 0.2,
+   "dirt": 0.5
+  }
+ },
+ "gear": [
+  {
+   "type": "melee",
+   "weapon": "knife",
+   "weather": {
+    "steel": {
+     "chips": 0.6,
+     "grime": 0.5,
+     "blood": 0.3,
+     "scale": 6
+    },
+    "grip": {
+     "grime": 0.6,
+     "scale": 6
+    }
+   }
+  }
+ ]
+}

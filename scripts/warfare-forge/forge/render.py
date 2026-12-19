@@ -37,7 +37,9 @@ def stage(center=(0, 0, 0.9), ortho=2.6, res=(900, 1100), samples=48, iso=True, 
     c = Vector(center)
     cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'; cam.ortho_scale = ortho
     co = link(bpy.data.objects.new('cam', cam))
-    if iso:
+    if iso == 'side':
+        d = Vector((1, -0.08, 0.12)).normalized()  # profile (prone and crawling poses)
+    elif iso:
         d = Vector((1, -1, 1.15)).normalized()   # from front-left-above, like the game
     else:
         d = Vector((0.35, -1, 0.25)).normalized()

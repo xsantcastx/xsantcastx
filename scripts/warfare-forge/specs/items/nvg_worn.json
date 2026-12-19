@@ -1,0 +1,7 @@
+{"id": "nvg_worn", "kind": "item", "slot": "eyes", "texture": 256,
+ "about": "Night-vision goggles worn down over the eyes (the 'nvg' pickup when equipped; ground drop: specs/loot/nvg).",
+ "tags": ["gadget", "optics", "night", "worn"], "category": "items/eyes",
+ "materials": {"body": {"kind": "polymer", "color": "black", "wear": 0.4, "dirt": 0.6},
+               "glow": {"kind": "eyes_glow", "color": "#4dff7a", "emit": 3.0},
+               "strap": {"kind": "fabric", "color": "ranger_green", "wear": 0.3, "dirt": 0.7}},
+ "gear": [{"type": "nvg_worn"}]}

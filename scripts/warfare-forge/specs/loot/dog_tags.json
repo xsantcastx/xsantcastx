@@ -1,0 +1,48 @@
+{
+  "kind": "loot",
+  "id": "dog_tags",
+  "piece": "loot_dog_tags",
+  "category": "loot/valuable",
+  "about": "Dog tags on a ball chain: dropped by killed players, banked for Scrap in safe zones.",
+  "tags": [
+    "valuable",
+    "bounty",
+    "dog_tags"
+  ],
+  "materials": {
+    "main": {
+      "kind": "metal_painted",
+      "color": "#9a9c9e",
+      "wear": 0.4,
+      "dirt": 0.4,
+      "metal": 1.0,
+      "rough": 0.32
+    },
+    "rim": {
+      "kind": "rubber",
+      "color": "black"
+    }
+  },
+  "weather": {
+    "main": {
+      "grime": 0.5,
+      "blood": 0.4,
+      "scale": 8
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 1,
+    "slot": "bag",
+    "stack": 20,
+    "kind": "valuable"
+  },
+  "scale": [
+    3.0,
+    3.0,
+    3.0
+  ],
+  "tris": 900,
+  "texture": 256,
+  "seed": 3
+}

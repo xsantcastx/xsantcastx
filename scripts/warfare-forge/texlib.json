@@ -1,0 +1,96 @@
+{
+ "note": "CC0 scanned surface per material kind, layered under mats.make's procedural look by forge/texlib.py. albedo/rough/height = how strongly the photo's luminance, roughness and height modulate the kind (0 = off). tile > 1 = finer grain than the photo's real size. A kind set to null stays procedural. Every set here must be CC0.",
+ "kinds": {
+  "iron": {
+   "source": "polyhaven",
+   "id": "rust_coarse_01",
+   "res": "1k",
+   "licence": "CC0-1.0",
+   "albedo": 1.0,
+   "rough": 1.0,
+   "height": 0.8,
+   "tile": 4.0
+  },
+  "mail": {
+   "source": "polyhaven",
+   "id": "rust_coarse_01",
+   "res": "1k",
+   "licence": "CC0-1.0",
+   "albedo": 0.7,
+   "rough": 0.9,
+   "height": 0.3,
+   "tile": 4.0
+  },
+  "leather": {
+   "source": "polyhaven",
+   "id": "fabric_leather_02",
+   "res": "1k",
+   "licence": "CC0-1.0",
+   "albedo": 1.0,
+   "rough": 0.8,
+   "height": 0.7,
+   "tile": 2.0
+  },
+  "fabric": {
+   "source": "polyhaven",
+   "id": "poly_wool_herringbone",
+   "res": "1k",
+   "licence": "CC0-1.0",
+   "albedo": 0.9,
+   "rough": 0.6,
+   "height": 0.6,
+   "tile": 1.5
+  },
+  "cloth_torn": {
+   "source": "polyhaven",
+   "id": "hessian_230",
+   "res": "1k",
+   "licence": "CC0-1.0",
+   "albedo": 0.9,
+   "rough": 0.6,
+   "height": 0.6,
+   "tile": 2.5
+  },
+  "camo": {
+   "source": "polyhaven",
+   "id": "denim_fabric_03",
+   "res": "1k",
+   "licence": "CC0-1.0",
+   "albedo": 0.8,
+   "rough": 0.5,
+   "height": 0.5,
+   "tile": 1.5
+  },
+  "bone": {
+   "source": "polyhaven",
+   "id": "clay_plaster",
+   "res": "1k",
+   "licence": "CC0-1.0",
+   "albedo": 0.8,
+   "rough": 0.6,
+   "height": 0.5,
+   "tile": 3.0
+  },
+  "wood": {
+   "source": "polyhaven",
+   "id": "oak_veneer_01",
+   "res": "1k",
+   "licence": "CC0-1.0",
+   "albedo": 0.9,
+   "rough": 0.6,
+   "height": 0.6,
+   "tile": 1.0
+  },
+  "rubber": {
+   "source": "polyhaven",
+   "id": "rubberized_track",
+   "res": "1k",
+   "licence": "CC0-1.0",
+   "albedo": 0.7,
+   "rough": 0.6,
+   "height": 0.5,
+   "tile": 2.0
+  },
+  "skin": null
+ }
+}

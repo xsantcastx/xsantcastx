@@ -79,6 +79,21 @@ RELAXED = {'upper_arm.L': {'rot': (6, 42, 0)}, 'upper_arm.R': {'rot': (4, -42, 0
            'head': {'rot': (-4, 0, 8)}, 'hips': {'rot': (0, 2, -6)}, 'thigh.L': {'rot': (-4, 0, 0)}, 'shin.L': {'rot': (8, 0, 0)}}
 
 
+# Key-art stance (hero renders): contrapposto. The weight sits on the right leg, straight and under
+# the body: the pelvis shifts over that foot and tips up on the right; the left leg rests, knee
+# bent, foot turned out a little ahead. Ribcage and shoulders tip back the other way (left shoulder
+# high), the head turns and drops a touch. Left arm hangs loose, a little off the body; the right arm
+# is bent with the hand out at the side at hip height, wrist turned so the fingers close round a
+# planted staff (hero.py stands the staff in that hand). Mix over RELAXED.
+HERO = {'hips': {'rot': (0, 8, -6), 'loc': (-0.045, 0, -0.015)},
+        'spine': {'rot': (2, -4, 3)}, 'chest': {'rot': (-3, -8, 6)},
+        'neck': {'rot': (0, 2, -4)}, 'head': {'rot': (-3, 4, -10)},   # chin up: a war hero stands tall
+        'thigh.R': {'rot': (0, -10, 4)}, 'shin.R': {'rot': (2, 0, 0)}, 'foot.R': {'rot': (-2, 0, 0)},
+        'thigh.L': {'rot': (-18, -17, 12)}, 'shin.L': {'rot': (28, 0, 0)}, 'foot.L': {'rot': (-1, 5, 0)},
+        'upper_arm.L': {'rot': (8, 38, 4)}, 'forearm.L': {'rot': (-24, 0, -10)}, 'hand.L': {'rot': (-6, 0, 10)},
+        'upper_arm.R': {'rot': (28, -18, 21)}, 'forearm.R': {'rot': (-81, 0, -17)}, 'hand.R': {'rot': (-21, -38, 31)}}
+
+
 # ── armed soldier ──────────────────────────────────────────────────────────────
 
 AIM = {'gun': {'rot': (0, 0, 0)}, 'chest': {'rot': (4, 0, 0)}, 'head': {'rot': (4, 0, 0)}}
@@ -228,6 +243,143 @@ def ghoul_clips():
 
     return [('idle', 70, True, idle), ('walk', 36, True, walk), ('run', 16, True, run),
             ('attack', 22, False, attack), ('hit', 10, False, hit), ('die', 30, False, die)]
+
+
+def runner_clips():
+    """Runners: fresh-turned and fast. Walker idle and hits, but a flat-out sprint bent forward with arms
+    pumping and clawing, and a lunging two-handed grab."""
+    base = dict((c[0], c) for c in zombie_clips(0.8))
+    lean = {'spine': {'rot': (22, 0, 0)}, 'chest': {'rot': (10, 0, 0)}, 'neck': {'rot': (-22, 0, 0)}, 'head': {'rot': (-14, 0, 0)}}
+    lunge = {'hips': {'rot': (14, 0, 0), 'loc': (0, -0.06, -0.06)}, 'spine': {'rot': (16, 0, 0)}, 'chest': {'rot': (8, 0, 0)},
+             'neck': {'rot': (-30, 0, 0)}, 'head': {'rot': (-20, 0, 0)}}
+
+    def run(t):
+        a = TAU * t
+        sw = S(a)
+        # a falling-forward lunge: the whole body pitched over the feet, long low strides (no high knees)
+        return mix(lunge, legs_cycle(t, 50, 62, 0.06, 0.75), {'thigh.L': {'rot': (-12, 0, 0)}, 'thigh.R': {'rot': (-12, 0, 0)},
+                   'hips': {'rot': (0, 10 * sw, 0)},
+                   'upper_arm.L': {'rot': (-40 + 55 * sw, 30, 0)}, 'upper_arm.R': {'rot': (-40 - 55 * sw, -30, 0)},
+                   'forearm.L': {'rot': (-60, 0, 0)}, 'forearm.R': {'rot': (-60, 0, 0)},
+                   'hand.L': {'rot': (30, 0, 0)}, 'hand.R': {'rot': (30, 0, 0)}, 'head': {'rot': (0, 0, -5 * sw)}})
+
+    def attack(t):
+        k = S(math.pi * min(1, t * 1.3))
+        return mix(lean, {'upper_arm.L': {'rot': (-80 - 40 * k, 30 - 15 * k, 0)}, 'upper_arm.R': {'rot': (-80 - 40 * k, -30 + 15 * k, 0)},
+                          'forearm.L': {'rot': (-30 + 20 * k, 0, 0)}, 'forearm.R': {'rot': (-30 + 20 * k, 0, 0)},
+                          'hips': {'loc': (0, -0.25 * k, -0.04 * k)}, 'spine': {'rot': (12 * k, 0, 0)},
+                          'thigh.L': {'rot': (-35 * k, 0, 0)}, 'shin.L': {'rot': (30 * k, 0, 0)},
+                          'thigh.R': {'rot': (20 * k, 0, 0)}, 'shin.R': {'rot': (25 * k, 0, 0)}, 'head': {'rot': (-10 * k, 0, 0)}})
+
+    return [base['idle'], base['walk'], ('run', 14, True, run), ('attack', 18, False, attack), base['hit'], base['die']]
+
+
+def bloated_clips():
+    """Bloated: a slow, rolling waddle, arms held out from the swollen gut, and a forward heave (the
+    attack the game turns into the burst)."""
+    base = dict((c[0], c) for c in zombie_clips(1.5))
+    stance = {'upper_arm.L': {'rot': (-30, 30, -6)}, 'upper_arm.R': {'rot': (-25, -32, 6)},
+              'forearm.L': {'rot': (-30, 0, 0)}, 'forearm.R': {'rot': (-40, 0, 0)},
+              'spine': {'rot': (-6, 0, 0)}, 'chest': {'rot': (6, 0, 0)}, 'neck': {'rot': (-6, 0, 0)}, 'head': {'rot': (-4, 0, 8)},
+              'thigh.L': {'rot': (0, 0, 6)}, 'thigh.R': {'rot': (0, 0, -6)}}
+
+    def idle(t):
+        a = TAU * t
+        return mix(stance, breathe(t, 3.0), {'hips': {'rot': (0, 3 * S(a), 0)}, 'head': {'rot': (4 * S(2 * a), 0, 6 * S(a))}})
+
+    def walk(t):
+        a = TAU * t
+        return mix(stance, legs_cycle(t, 16, 22, 0.02, 0.5), {'hips': {'rot': (0, 4 * S(a), 9 * S(a + math.pi / 2))},
+                   'chest': {'rot': (0, 0, -8 * S(a + math.pi / 2))}, 'head': {'rot': (0, 0, 6 * S(a))}})
+
+    def run(t):
+        a = TAU * t
+        return mix(stance, legs_cycle(t, 24, 36, 0.04, 0.7), {'spine': {'rot': (8, 0, 0)}, 'hips': {'rot': (0, 6 * S(a), 10 * S(a + math.pi / 2))}})
+
+    def attack(t):
+        w = S(math.pi * min(1, t * 1.2))
+        return mix(stance, {'spine': {'rot': (-14 * w + 30 * max(0, w - 0.6), 0, 0)}, 'chest': {'rot': (-10 * w, 0, 0)},
+                            'upper_arm.L': {'rot': (-60 * w, 30 * w, 0)}, 'upper_arm.R': {'rot': (-60 * w, -30 * w, 0)},
+                            'head': {'rot': (-20 * w, 0, 0)}, 'hips': {'loc': (0, -0.08 * w, -0.05 * w)}})
+
+    return [('idle', 100, True, idle), ('walk', 64, True, walk), ('run', 40, True, run),
+            ('attack', 40, False, attack), base['hit'], base['die']]
+
+
+def crawler_clips():
+    """Crawlers: back broken, face-down, head craned up at you, dragging the dead legs behind on
+    alternating arm pulls. Same clip names as Walkers ('run' is a frantic scrabble)."""
+    prone = {'hips': {'rot': (80, 0, 0), 'loc': (0, -0.15, -0.79)}, 'spine': {'rot': (2, 0, 0)}, 'chest': {'rot': (-8, 0, 0)},
+             'neck': {'rot': (-48, 0, 0)}, 'head': {'rot': (-30, 0, 0)},
+             'thigh.L': {'rot': (12, 0, 7)}, 'thigh.R': {'rot': (10, 0, -3)},
+             'shin.L': {'rot': (-4, 0, 0)}, 'shin.R': {'rot': (8, 0, 0)}, 'foot.L': {'rot': (55, 0, 0)}, 'foot.R': {'rot': (40, 0, 20)}}
+
+    def arm(side, ph, reach=1.0):
+        # ph 0..1: 0 = reaching ahead, 0.5 = pulled under the chest
+        c = math.cos(TAU * ph)
+        sx = 1 if side == 'L' else -1
+        return {'upper_arm.' + side: {'rot': (-150 * reach + 50 * (1 - c) / 2 * reach, 25 * sx, 0)},
+                'forearm.' + side: {'rot': (-10 - 50 * (1 - c) / 2, 0, 0)},
+                'hand.' + side: {'rot': (40 - 30 * c, 0, 0)}}
+
+    def crawl(t, reach=1.0, pull=0.06):
+        a = TAU * t
+        return mix(prone, arm('L', t, reach), arm('R', t + 0.5, reach),
+                   {'hips': {'loc': (0, pull * S(a * 2), 0), 'rot': (0, 4 * S(a), 0)},
+                    'chest': {'rot': (0, 8 * S(a), 0)}, 'head': {'rot': (0, 0, 8 * S(a))}})
+
+    def idle(t):
+        a = TAU * t
+        tw = max(0.0, S(a * 2)) ** 10
+        return mix(prone, arm('L', 0.1, 0.9), arm('R', 0.55, 0.9), {'head': {'rot': (-6 * tw, 0, 18 * tw * S(a * 5))},
+                                                                  'chest': {'rot': (-3 * S(a), 0, 0)}})
+
+    def attack(t):
+        k = S(math.pi * min(1, t * 1.3))
+        return mix(prone, arm('L', 0.0, 1.0 + 0.1 * k), arm('R', 0.0, 1.0 + 0.1 * k),
+                   {'chest': {'rot': (-18 * k, 0, 0)}, 'neck': {'rot': (-10 * k, 0, 0)}, 'hips': {'loc': (0, -0.15 * k, 0.05 * k)}})
+
+    def hit(t):
+        k = S(math.pi * t)
+        return mix(crawl(0), {'chest': {'rot': (-12 * k, 0, 10 * k)}, 'head': {'rot': (-15 * k, 0, 0)}})
+
+    def die(t):
+        f = min(1, t * 1.6) ** 2
+        return mix(prone, arm('L', 0.25, 0.8), arm('R', 0.6, 0.8), {'neck': {'rot': (45 * f, 0, 0)}, 'head': {'rot': (40 * f, 0, 30 * f)},
+                                                                  'hips': {'loc': (0, 0, -0.06 * f)}})
+
+    return [('idle', 70, True, idle), ('walk', 56, True, lambda t: crawl(t)), ('run', 28, True, lambda t: crawl(t, 1.1, 0.1)),
+            ('attack', 24, False, attack), ('hit', 12, False, hit), ('die', 30, False, die)]
+
+
+def npc_clips():
+    """Haven NPCs (unarmed, never fight): idle (weight shifts, breathing, a look round), talk (the
+    right hand makes the point, the head nods), wave (hailing you over) and walk."""
+    def idle(t):
+        a = TAU * t
+        return mix(RELAXED, breathe(2 * t, 1.5), {'hips': {'rot': (0, 2 * S(a), 0), 'loc': (0.012 * S(a), 0, 0)},
+                                                  'head': {'rot': (2 * S(2 * a), 0, 12 * S(a))}, 'chest': {'rot': (0, 0, -3 * S(a))}})
+
+    def talk(t):
+        a = TAU * t
+        g = 0.5 + 0.5 * S(2 * a)
+        return mix(RELAXED, breathe(2 * t, 1.0), {'upper_arm.R': {'rot': (-30 - 14 * g, 18, 0)}, 'forearm.R': {'rot': (-55 - 20 * g, 0, -10)},
+                                                  'hand.R': {'rot': (-10 * g, 0, 15)},
+                                                  'upper_arm.L': {'rot': (-8 * max(0, S(a + 2)), 0, 0)},
+                                                  'head': {'rot': (6 * max(0, S(3 * a)), 0, 6 * S(a))}, 'chest': {'rot': (0, 0, -5 * g)}})
+
+    def wave(t):
+        a = TAU * t
+        return mix(RELAXED, {'upper_arm.R': {'rot': (-30, 120, 0)}, 'forearm.R': {'rot': (-20, 0, 22 * S(2 * a))},
+                             'hand.R': {'rot': (0, 0, 15 * S(2 * a))}, 'head': {'rot': (-5, 0, 0)}, 'chest': {'rot': (0, 0, -5)}})
+
+    def walk(t):
+        a = TAU * t
+        sw = S(a + math.pi / 2)
+        return mix(legs_cycle(t, 26, 38, 0.025, 0.9), {'upper_arm.L': {'rot': (22 * sw, 42, 0)}, 'upper_arm.R': {'rot': (-22 * sw, -42, 0)},
+                   'forearm.L': {'rot': (-16, 0, 0)}, 'forearm.R': {'rot': (-16, 0, 0)}, 'chest': {'rot': (0, 0, 4 * sw)}})
+
+    return [('idle', 120, True, idle), ('talk', 72, True, talk), ('wave', 40, True, wave), ('walk', 34, True, walk)]
 
 
 def bake_clips(rig, clips, armed):
