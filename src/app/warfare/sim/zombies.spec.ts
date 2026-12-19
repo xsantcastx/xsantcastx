@@ -174,6 +174,30 @@ describe('Warfare zombies', () => {
     expect(me.infection).toBeNull();
   });
 
+  it('a risen soldier lunges at prey in front, out of plain reach, and every press swings', () => {
+    const w = quiet();
+    const p = clearSpot(w, 3 * TILE, 120);
+    const me = outside(w, 'me', p.x, p.y);
+    me.hp = 1;
+    w.zombies.push(zombie(9, p.x + 20, p.y));
+    for (let i = 0; i < 120 && !me.risen; i++) step(w, 1 / 60);
+    w.zombies.length = 0;
+    me.x = p.x; me.y = p.y;
+    // Prey two tiles off, behind you: the swipe whiffs (no lunge backwards) but still swings.
+    const prey = outside(w, 'prey', me.x - RISEN.reach - 30, me.y);
+    me.input = input({ fire: true, aim: 0 });
+    step(w, 1 / 60);
+    expect(me.risen!.swings).toBe(1);
+    expect(me.risen!.bites).toBe(0);
+    // In front, out of reach but inside the lunge: you leap and bite.
+    prey.x = me.x + RISEN.reach + 30; prey.y = me.y;
+    const x0 = me.x;
+    for (let i = 0; i < 60 && me.risen!.bites === 0; i++) step(w, 1 / 60);
+    expect(me.risen!.bites).toBe(1);
+    expect(me.x).toBeGreaterThan(x0 + 20);
+    expect(prey.hp).toBeLessThan(100);
+  });
+
   it('a risen soldier bites with no guns; its kills count, and its victim rises too', () => {
     const w = quiet();
     const p = clearSpot(w);

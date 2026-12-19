@@ -31,7 +31,7 @@ import {
   STANCES, ZOMBIE_HEAD, type Stance,
 } from './rules';
 import {
-  bloaterBlast, createUndead, docIvyCures, infect, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
+  bloaterBlast, createUndead, docIvyCures, infect, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, RISEN, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
   type Infection, type RisenState, type UndeadKind, type UndeadState, type ZombieKind,
 } from './zombies';
 
@@ -304,12 +304,21 @@ const undeadHooks = {
   inSafeZone,
   bite: (w: World, victim: Soldier, dmg: number, by: Soldier) => {
     victim.combatUntil = w.time + COMBAT_TAG_S;
+    // Grabbed: a bitten soldier flinches and can't fire for a moment, so up close the dead win and at
+    // range the gun does (the Left 4 Dead rule: an infected that reaches you pins you).
+    victim.nextShotAt = Math.max(victim.nextShotAt, w.time + RISEN.flinch);
     w.events.push({ type: 'bite', target: victim.id });
     record(w.ledger, { t: w.time, kind: 'bite', actor: victim.id, target: by.id, zombieType: 'risen', asZombie: true, x: victim.x, y: victim.y, dmg, hpAfter: Math.max(0, victim.hp - dmg) });
     damageSoldier(w, victim, dmg, by, null);
     infect(w, victim, by.id, 'risen');
   },
   respawn: (w: World, s: Soldier) => respawn(w, s),
+  smash: (w: World, s: Soldier, aim: number, dmg: number) => {
+    const o = blockingOpening(w, s, aim);
+    if (!o) return false;
+    batter(w, s.id, o, dmg);
+    return true;
+  },
 };
 
 function respawn(w: World, s: Soldier): void {
@@ -513,6 +522,9 @@ function canBeHurt(w: World, s: Soldier): boolean {
  */
 function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, weapon: WeaponId | null, dist = 0, zombie?: Zombie, turned?: Infection): void {
   if (by && sameParty(w, by.id, s.id)) return; // no friendly fire inside a party (sim/party.ts)
+  // Dead flesh: a risen soldier takes half damage, so the minute is a fight and not a one-second
+  // execution by the nearest rifle (owner playtest, 2026-12-19).
+  if (s.risen) dmg *= RISEN.hurt;
   // Worn armour (helmet, plate carrier: sim/items.ts) soaks hits before health; it refills in safe zones.
   const soak = turned ? 0 : Math.min(s.armour, dmg);
   s.armour -= soak;
@@ -702,7 +714,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
   if (hunting) {
     const o = blockingOpening(w, z, base);
     if (o) {
-      if (w.time >= z.biteAt) { z.biteAt = w.time + type.biteEvery; batter(w, z, o, type.bite); }
+      if (w.time >= z.biteAt) { z.biteAt = w.time + type.biteEvery; batter(w, `z:${z.id}`, o, type.bite); }
       return;
     }
   }

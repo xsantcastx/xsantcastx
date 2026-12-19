@@ -15,7 +15,7 @@ import { WarHud, type ChipTone } from './hud-dom';
 import { activeGunSummary, addSoldier, canSee, headOf, createWorld, drainEvents, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
 import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
-import { clockAt, infect, rise, RISEN } from '../sim/zombies';
+import { clockAt, infect, rise, RISEN, risenPrey } from '../sim/zombies';
 import { BARRICADE_S, MAX_PLANKS } from '../sim/houses';
 import { canBoard, nearestOpening } from '../sim/openings';
 import { wearLevel } from './grime';
@@ -580,13 +580,14 @@ export class WarfareGame {
     this.drawLoot();
     if (me.alive && !me.risen && !this.drawLootHint()) this.drawDoorHint();
     this.drawHeartbeat();
+    if (me.alive && me.risen) this.drawScent();
 
     // Phone sticks.
     if (this.host.touch) {
       this.drawStick(this.moveStick, 90, this.h - 90);
       this.drawStick(this.aimStick, this.w - 90, this.h - 90);
     }
-    this.drawAmmo(me.alive);
+    this.drawAmmo(me.alive && !me.risen); // a zombie has no gun
 
     if (!me.alive) {
       const t = this.host.t;
@@ -675,6 +676,49 @@ export class WarfareGame {
    * middle, aim up; each pulse lights the blips, which fade until the next one. Only while the gun in
    * hand carries a sensor.
    */
+  /**
+   * Playing a zombie: you smell the living (Left 4 Dead's infected see survivors through walls). A red
+   * claw-mark arrow round you points at the nearest living soldier outside the safe zones, brighter the
+   * closer they are, and whoever your next swipe would leap at gets a red ring at their feet.
+   */
+  private drawScent(): void {
+    const g = this.ctx, me = this.me;
+    let near: Soldier | null = null, best = Infinity;
+    for (const o of this.world.soldiers.values()) {
+      if (o === me || !o.alive || o.risen || o.inSafe) continue;
+      const d = Math.hypot(o.x - me.x, o.y - me.y);
+      if (d < best) { best = d; near = o; }
+    }
+    const pulse = 0.5 + 0.5 * Math.sin(this.world.time * 6);
+    g.save();
+    // You smell the living through the dark and walls nearby: a faint red ring at each one's feet.
+    for (const o of this.world.soldiers.values()) {
+      if (o === me || !o.alive || o.risen || o.inSafe || Math.hypot(o.x - me.x, o.y - me.y) > SCENT_RANGE) continue;
+      const p = this.view.toScreen(o.x, o.y);
+      g.fillStyle = `rgba(220,30,20,${0.32 + 0.18 * pulse})`;
+      g.beginPath(); g.ellipse(p.x, p.y, 18, 9, 0, 0, Math.PI * 2); g.fill();
+    }
+    const prey = risenPrey(this.world, me);
+    if (prey) {
+      const p = this.view.toScreen(prey.x, prey.y);
+      g.strokeStyle = `rgba(230,40,30,${0.55 + 0.45 * pulse})`; g.lineWidth = 3;
+      g.beginPath(); g.ellipse(p.x, p.y, 22, 11, 0, 0, Math.PI * 2); g.stroke();
+    }
+    if (near && best > RISEN.reach + RISEN.lunge) {
+      const o = this.view.toScreen(me.x, me.y);
+      const q = this.view.toScreen(near.x, near.y);
+      const a = Math.atan2(q.y - o.y, q.x - o.x);
+      const close = Math.max(0, 1 - best / (TILE * 40));
+      const r = 58, x = o.x + Math.cos(a) * r, y = o.y + Math.sin(a) * r;
+      g.translate(x, y); g.rotate(a);
+      g.fillStyle = `rgba(220,40,30,${0.35 + 0.4 * close + 0.25 * pulse})`;
+      g.strokeStyle = 'rgba(20,0,0,0.8)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(14, 0); g.lineTo(-8, -10); g.lineTo(-3, 0); g.lineTo(-8, 10); g.closePath();
+      g.fill(); g.stroke();
+    }
+    g.restore();
+  }
+
   private drawHeartbeat(): void {
     if (!this.hasMap()) return;
     const g = this.ctx, r = 46;
@@ -756,7 +800,7 @@ export class WarfareGame {
     const t = this.host.t;
     const me = this.me;
     const now = this.world.time;
-    if (me.risen) return { text: t('warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), tone: 'alert' };
+    if (me.risen) return { text: t(this.host.touch ? 'warfare.risenTouch' : 'warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), tone: 'alert' };
     if (!me.inSafe && now < me.combatUntil) return { text: t('warfare.tagged', { s: Math.ceil(me.combatUntil - now) }), tone: 'alert' };
     const { index, closesIn } = activeOutpost(now);
     const o = OUTPOSTS[index];
@@ -1009,6 +1053,26 @@ export class WarfareGame {
         this.world.zombies.push({ id: 999999, x: x + 90, y, hp: 40, maxHp: 40, heat: 2, targetId: null, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0 });
         this.camX = x; this.camY = y;
       },
+      /** Rise as a zombie in the street with one bot two tiles east, so the lunge and bite can be played. */
+      stageRisen: () => {
+        const x = MAP_PX / 2 + 640, y = MAP_PX / 2;
+        this.world.zombies.length = 0;
+        this.world.spawnCheckAt = Infinity;
+        rise(this.world, this.me, 'z:0', 'walker');
+        this.me.x = x; this.me.y = y;
+        let first = true;
+        for (const s of this.world.soldiers.values()) {
+          if (!s.bot) continue;
+          if (first) { s.alive = true; s.x = x + 2 * TILE; s.y = y; s.inSafe = false; s.shieldUntil = 0; s.hp = SOLDIER_HP; s.risen = null; first = false; }
+          else { s.alive = false; s.respawnAt = Infinity; }
+        }
+        this.camX = x; this.camY = y;
+        const prey = [...this.world.soldiers.values()].find(s => s.bot && s.alive)!;
+        return { id: prey.id, x: prey.x, y: prey.y };
+      },
+      soldierHp: (id: string) => this.world.soldiers.get(id)?.hp ?? null,
+      soldierPos: (id: string) => { const s = this.world.soldiers.get(id); return s ? { x: s.x, y: s.y, alive: s.alive } : null; },
+      swings: () => this.me.risen?.swings ?? 0,
       screenOf: (x: number, y: number) => this.view.toScreen(x, y),
       /** Put any catalogue item in your bag (offline playtests and screenshots). Returns what did not fit. */
       give: (id: string, n = 1) => addToBag(this.me.inv, sizer(this.world), id, n),
@@ -1064,6 +1128,9 @@ function stickVector(s: Stick): { x: number; y: number; len: number } {
 }
 
 /** Outlined HUD text. With maxWidth, the font shrinks (down to 8 px) until the line fits. */
+/** How far a risen soldier smells the living through the dark (px). */
+const SCENT_RANGE = TILE * 12;
+
 function text(g: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left', maxWidth = 0): void {
   g.font = `600 ${size}px Georgia, "Times New Roman", serif`;
   while (maxWidth && size > 8 && g.measureText(s).width > maxWidth) {

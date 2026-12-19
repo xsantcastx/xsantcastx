@@ -121,3 +121,22 @@ test('closing a deep-linked panel in Eclipse Realms keeps you in the game, not t
   await expect(shell).toBeAttached();
   await expect(page.getByTestId('play-warfare')).toHaveCount(0);
 });
+
+test('as a risen zombie, holding the button lunges and bites a living soldier', async ({ page }) => {
+  test.setTimeout(90_000); // the 3D world renders in software in CI browsers
+  type Hooks = { __warfare: { stageRisen(): { id: string; x: number; y: number }; soldierHp(id: string): number | null; swings(): number; screenOf(x: number, y: number): { x: number; y: number } } };
+  await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
+  await page.goto('/play/warfare');
+  await page.waitForFunction(() => 'stageRisen' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+  const prey = await page.evaluate(() => (window as unknown as Hooks).__warfare.stageRisen());
+  expect((await state(page) as WarState & { risen: boolean }).risen).toBe(true);
+  await expect(page.getByText(/Zombie \d+s · click to lunge and bite/)).toBeVisible();
+  // The soldier stands two tiles off: out of plain reach, so only the lunge can land the bite.
+  const at = await page.evaluate(([x, y]) => (window as unknown as Hooks).__warfare.screenOf(x, y), [prey.x, prey.y]);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await expect.poll(() => page.evaluate(id => (window as unknown as Hooks).__warfare.soldierHp(id), prey.id), { timeout: 10_000 }).toBeLessThan(100);
+  await page.mouse.up();
+  expect(await page.evaluate(() => (window as unknown as Hooks).__warfare.swings())).toBeGreaterThan(0);
+  if (process.env['WF_SHOTS']) await page.screenshot({ path: `${process.env['WF_SHOTS']}/risen-bite.png` });
+});

@@ -538,7 +538,11 @@ export class WarScene {
       if (!fig) { fig = this.zombieFigure('risen'); this.risen.set(s.id, fig); }
       fig.visible = s.id === this.meId || seen(s.x, s.y);
       this.place(fig, s.x, s.y, s.aim);
-      if (modelRig(fig)) animateUndeadModel(fig, s.input.mx !== 0 || s.input.my !== 0, false, false, dt);
+      // Every swipe plays the claw, hit or miss, so the button always answers.
+      const swings = s.risen.swings ?? 0;
+      const bit = fig.userData['swings'] !== undefined && fig.userData['swings'] !== swings;
+      fig.userData['swings'] = swings;
+      if (modelRig(fig)) animateUndeadModel(fig, s.input.mx !== 0 || s.input.my !== 0, false, bit, dt);
     }
   }
 
