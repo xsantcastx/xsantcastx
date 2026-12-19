@@ -48,7 +48,9 @@ def build_spec(spec, base_id, out_dir=OUT, preview=None):
         base = modular.load(base_id, 'players')
         colour = s.get('colour') or base['materials'].get('hair', {}).get('color', '#2a2119')
         grey = s.get('grey', 0.2)
-        tex = hair_cards.render_textures(colour, grey, tempfile.mkdtemp(prefix='hair_'))
+        g = s.get('game', {})
+        tex = hair_cards.render_textures(colour, grey, tempfile.mkdtemp(prefix='hair_'),
+                                         size=g.get('color', 512), tile=g.get('tile', 128))
         for tuck in ([False, True] if s.get('tucked') else [False]):
             base_t = copy.deepcopy(base)
             base_t['gear'] = [g for g in base_t.get('gear', []) if g['type'] != 'hair']
