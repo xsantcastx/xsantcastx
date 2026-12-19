@@ -1,4 +1,35 @@
-{"id": "mask_shemagh", "kind": "item", "slot": "face", "texture": 256,
- "materials": {"scarf": {"kind": "fabric", "color": "khaki", "wear": 0.2, "dirt": 0.6}},
- "gear": [{"type": "mask"}, {"type": "scarf"}],
- "variants": {"black": {"materials": {"scarf": {"color": "#202022"}}}}}
+{
+  "id": "mask_shemagh",
+  "kind": "item",
+  "slot": "face",
+  "inv": {"w": 2, "h": 1, "stack": 1},
+  "texture": 256,
+  "materials": {
+    "scarf": {
+      "kind": "fabric",
+      "color": "#4a4232",
+      "wear": 0.2,
+      "dirt": 0.6
+    }
+  },
+  "gear": [
+    {
+      "type": "mask",
+      "down": true,
+      "folds": 0.006
+    },
+    {
+      "type": "scarf",
+      "folds": 0.006
+    }
+  ],
+  "variants": {
+    "black": {
+      "materials": {
+        "scarf": {
+          "color": "#202022"
+        }
+      }
+    }
+  }
+}

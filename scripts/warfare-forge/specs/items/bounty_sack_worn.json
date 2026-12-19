@@ -1,0 +1,47 @@
+{
+  "id": "bounty_sack_worn",
+  "kind": "item",
+  "slot": "back",
+  "texture": 256,
+  "tris": 1200,
+  "about": "The bounty carrier's sack slung on the back so everyone sees who holds the head (the 'bounty_sack' pickup when carried).",
+  "tags": [
+    "bounty",
+    "worn"
+  ],
+  "category": "items/back",
+  "materials": {
+    "main": {
+      "kind": "fabric",
+      "color": "#8a7250",
+      "wear": 0.4,
+      "dirt": 0.5,
+      "blood": 0.15,
+      "scale": 2.5
+    },
+    "rope": {
+      "kind": "fabric",
+      "color": "#5a4a30",
+      "wear": 0.3,
+      "dirt": 0.6,
+      "scale": 2.5
+    }
+  },
+  "gear": [
+    {
+      "type": "bounty_sack_worn",
+      "weather": {
+        "main": {
+          "grime": 0.5,
+          "seep": 0.45,
+          "scale": 3
+        },
+        "rope": {
+          "grime": 0.6,
+          "seep": 0.4,
+          "scale": 2.5
+        }
+      }
+    }
+  ]
+}

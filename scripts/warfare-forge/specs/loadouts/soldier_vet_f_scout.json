@@ -1,0 +1,65 @@
+{
+ "id": "soldier_vet_f_scout",
+ "kind": "loadout",
+ "base": "base_female",
+ "note": "Soldier preset (owner: no clones in the war zone). Scout: young but hard, the cheek scar, assault pack, bareheaded. Face (MakeHuman targets): small round skull, short upturned nose, high cheeks, small chin, pointed winged ears.",
+ "body": {
+  "age": 0.15,
+  "scars": 2,
+  "face_gaunt": 0.5,
+  "eyes_deep": 0.6,
+  "frown": 0.5,
+  "bulk": 0.88,
+  "iris": "#5b4a3a",
+  "mh": {
+   "muscle": 0.55,
+   "weight": 0.3,
+   "race": {
+    "asian": 0.4,
+    "caucasian": 0.5,
+    "african": 0.1
+   }
+  },
+  "height": 1.66,
+  "mh_targets": {
+   "head/head-round": 0.5,
+   "head/head-scale-horiz-decr": 0.2,
+   "nose/nose-point-up": 0.5,
+   "nose/nose-scale-vert-decr": 0.4,
+   "nose/nose-curve-concave": 0.4,
+   "chin/chin-height-decr": 0.3,
+   "chin/chin-prominent-decr": 0.3,
+   "eyebrows/eyebrows-trans-forward": 0.4,
+   "cheek/l-cheek-trans-up": 0.5,
+   "cheek/r-cheek-trans-up": 0.5,
+   "ears/l-ear-shape-pointed": 0.5,
+   "ears/r-ear-shape-pointed": 0.5,
+   "ears/l-ear-wing-incr": 0.5,
+   "ears/r-ear-wing-incr": 0.5
+  },
+  "grey": 0.0
+ },
+ "base_materials": {
+  "skin": {
+   "color": "#a88466"
+  },
+  "hair": {
+   "color": "#2b1710"
+  }
+ },
+ "items": [
+  "jacket_field",
+  "trousers_cargo",
+  "boots_combat",
+  "gloves_tactical",
+  "plate_carrier",
+  "belt_rig",
+  "knee_pads",
+  "armband_team",
+  "backpack_assault"
+ ],
+ "variants": {
+  "boots_combat": "black",
+  "mask_shemagh": "black"
+ }
+}

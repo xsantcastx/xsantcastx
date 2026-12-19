@@ -11,6 +11,45 @@
   "handles",
   "stencil"
  ],
+ "ammo_heavy": [
+  "band",
+  "can",
+  "handle",
+  "lid",
+  "rounds"
+ ],
+ "ammo_pistol": [
+  "band",
+  "can",
+  "handle",
+  "lid",
+  "rounds"
+ ],
+ "ammo_rifle": [
+  "band",
+  "can",
+  "handle",
+  "lid",
+  "rounds"
+ ],
+ "ammo_shell": [
+  "band",
+  "can",
+  "handle",
+  "lid",
+  "rounds"
+ ],
+ "antidote": [
+  "cap",
+  "glass",
+  "label",
+  "liquid"
+ ],
+ "bandage": [
+  "clip",
+  "roll",
+  "tail"
+ ],
  "barrel_fire": [
   "body",
   "fire",
@@ -45,6 +84,23 @@
   "books",
   "case"
  ],
+ "bounty_board": [
+  "board",
+  "braces",
+  "header",
+  "lantern",
+  "nails",
+  "posts",
+  "roof",
+  "scraps",
+  "sheets",
+  "swap_poster"
+ ],
+ "bounty_sack": [
+  "neck",
+  "rope",
+  "sack"
+ ],
  "brazier": [
   "bowl",
   "coals",
@@ -72,6 +128,13 @@
   "glass",
   "hood",
   "wheels"
+ ],
+ "cash_box": [
+  "bands",
+  "box",
+  "handle",
+  "lid",
+  "notes"
  ],
  "chair_toppled": [
   "back",
@@ -142,6 +205,11 @@
   "slats",
   "stencil"
  ],
+ "crowbar": [
+  "bar",
+  "claw",
+  "hook"
+ ],
  "debris_concrete": [
   "lumps",
   "planks",
@@ -151,6 +219,11 @@
   "lumps",
   "planks",
   "rebar"
+ ],
+ "dog_tags": [
+  "chain",
+  "rims",
+  "tags"
  ],
  "door_brick": [
   "body",
@@ -245,10 +318,27 @@
   "leaf",
   "plinth"
  ],
+ "drop_bag": [
+  "bag",
+  "ends",
+  "straps",
+  "tape"
+ ],
  "dumpster": [
   "body",
   "lid",
   "wheels"
+ ],
+ "fire_axe": [
+  "bit",
+  "handle",
+  "head",
+  "knob"
+ ],
+ "flashbang": [
+  "body",
+  "fuze",
+  "holes"
  ],
  "floor_carpet": [
   "body",
@@ -284,6 +374,10 @@
  "floor_wood_quarter": [
   "body"
  ],
+ "frag": [
+  "body",
+  "fuze"
+ ],
  "fridge": [
   "body",
   "doors",
@@ -314,6 +408,12 @@
   "body",
   "stripes"
  ],
+ "knife": [
+  "blade",
+  "grip",
+  "guard",
+  "pommel"
+ ],
  "lamp_cobra": [
   "arm",
   "base",
@@ -343,6 +443,37 @@
  ],
  "lamp_toppled": [
   "items"
+ ],
+ "machete": [
+  "blade",
+  "grip",
+  "guard",
+  "pommel"
+ ],
+ "medkit": [
+  "case",
+  "cross",
+  "handle",
+  "zip"
+ ],
+ "molotov": [
+  "bottle",
+  "ember",
+  "fuel",
+  "rag"
+ ],
+ "noise_lure": [
+  "bells",
+  "can",
+  "hammer",
+  "led",
+  "tape"
+ ],
+ "nvg": [
+  "bridge",
+  "lenses",
+  "strap",
+  "tubes"
  ],
  "roof_cottage": [
   "chimney",
@@ -388,6 +519,12 @@
  "sandbags_low": [
   "bags"
  ],
+ "scrap": [
+  "bits",
+  "gear",
+  "pipe",
+  "plates"
+ ],
  "slab_asphalt": [
   "body"
  ],
@@ -414,11 +551,30 @@
  "slab_plaza": [
   "body"
  ],
+ "small_safe": [
+  "body",
+  "dial",
+  "door",
+  "feet",
+  "handle",
+  "hinges"
+ ],
+ "smoke": [
+  "band",
+  "body",
+  "fuze"
+ ],
  "sofa": [
   "arms",
   "back",
   "base",
   "cushions"
+ ],
+ "spiked_bat": [
+  "bat",
+  "nails",
+  "tape",
+  "wire"
  ],
  "stairs_wood": [
   "hatch",
@@ -434,9 +590,24 @@
   "hob",
   "knobs"
  ],
+ "supply_crate": [
+  "band",
+  "beacon",
+  "bumpers",
+  "chute",
+  "cords",
+  "crate",
+  "ribs"
+ ],
  "table_kitchen": [
   "legs",
   "top"
+ ],
+ "thermal": [
+  "eyecups",
+  "housing",
+  "lens",
+  "strap"
  ],
  "tree_burnt": [
   "branches",
@@ -569,6 +740,11 @@
   "plinth",
   "shutter",
   "sill"
+ ],
+ "wanted_poster": [
+  "nails",
+  "sheet",
+  "swap_poster"
  ],
  "wardrobe": [
   "body",

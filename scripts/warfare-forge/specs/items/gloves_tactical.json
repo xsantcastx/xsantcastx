@@ -1,4 +1,46 @@
-{"id": "gloves_tactical", "kind": "item", "slot": "hands", "texture": 256,
- "materials": {"gloves": {"kind": "leather", "color": "#1e1d1c", "wear": 0.4, "dirt": 0.5}},
- "garment": [{"regions": ["hand"], "mat": "gloves", "thickness": 0.004}],
- "variants": {"tan": {"materials": {"gloves": {"color": "fde"}}}}}
+{
+  "id": "gloves_tactical",
+  "kind": "item",
+  "slot": "hands",
+  "inv": {"w": 2, "h": 1, "stack": 1},
+  "texture": 256,
+  "materials": {
+    "gloves": {
+      "kind": "fabric",
+      "color": "#1e1d1c",
+      "wear": 0.4,
+      "dirt": 0.7
+    },
+    "knuckle": {
+      "kind": "polymer",
+      "color": "#141414",
+      "wear": 0.6,
+      "dirt": 0.6
+    }
+  },
+  "garment": [
+    {
+      "regions": [
+        "hand"
+      ],
+      "mat": "gloves",
+      "thickness": 0.004
+    }
+  ],
+  "variants": {
+    "tan": {
+      "materials": {
+        "gloves": {
+          "color": "fde"
+        }
+      }
+    }
+  },
+  "gear": [
+    {
+      "type": "knuckles",
+      "mat": "knuckle",
+      "strap": "gloves"
+    }
+  ]
+}

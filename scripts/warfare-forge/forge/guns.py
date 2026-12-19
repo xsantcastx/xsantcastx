@@ -12,9 +12,10 @@ Run:  python -m forge.guns specs/guns/ridgeback.json [more specs...] [--out DIR]
 Spec layout: see specs/guns/*.json. Every block is optional except id + receiver; numbers are metres,
 angles degrees. Styles:
   receiver.style   ar | boxy | shotgun | bolt | lmg | pistol
-  handguard.style  rail | slim | pump | lmg | none
+  handguard.style  rail | slim | pump | lmg | forend | none
   muzzle.style     flash | brake | comp | bead | thread | none
-  stock.style      collapsible | fixed | skeleton | wire | none
+  stock.style      collapsible | fixed | sporter | skeleton | wire | none
+  grip.style       pistol (default) | wrist (no pistol grip: a sporter stock's wrist is the grip)
   magazine.style   curved | box | tube | ammo_box | pistol | none
   extras           bipod, side_saddle, carry_handle, bolt_handle, hand_stop, cocking_tube
 """
@@ -31,7 +32,11 @@ from . import mats as M
 from .shapes import box as _box, cyl as _cyl, sphere, _obj
 from .util import reset, apply_mod, join, tri_count, shade_smooth
 
-SOCKETS = ('socket_optic', 'socket_muzzle', 'socket_under', 'socket_mag', 'socket_offhand')
+SOCKETS = ('socket_optic', 'socket_muzzle', 'socket_under', 'socket_side', 'socket_mag', 'socket_offhand')
+# socket_side is turned so its local -Z points out of the gun's right side (-X): side attachments (torch, laser)
+# are built hanging down -Z like under-rail ones and the socket turns them onto the side rail. Pistols mount them
+# under the dust cover, so their socket_side is not turned.
+SIDE_ROT = (0.0, math.radians(90), 0.0)
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPEC_DIR = os.path.join(os.path.dirname(HERE), 'specs', 'guns')
 DEFAULT_OUT = os.path.normpath(os.path.join(HERE, '..', '..', '..', 'src', 'assets', 'warfare', 'models', 'guns'))
@@ -177,14 +182,20 @@ def materials(spec):
     wear, dirt = f.get('wear', 0.35), f.get('dirt', 0.2)
     sc = f.get('grain', 3.0)
     blood = f.get('blood', 0.0)
+    # finish.metal: 'park' (parkerized, the military default) or 'blued' (pistols, sporting guns); polymer
+    # furniture gets the scuffed, oily gun polymer; wooden furniture runs its grain down the gun and takes dents
+    mk = {'blued': 'gun_blued', 'park': 'gun_park'}[f.get('metal', 'park')]
+    fk = f.get('furniture', 'polymer')
+    fk = 'gun_polymer' if fk == 'polymer' else fk
     return {
-        'metal': M.make('gunmetal', 'metal', f.get('metal_color', 'gunmetal'), wear=wear * 0.35, dirt=dirt, blood=blood, scale=sc),
-        'furn': M.make(f.get('furniture', 'polymer'), 'furn', f.get('furniture_color', 'polymer'), wear=wear * 0.5, dirt=dirt, blood=blood, seed=3, scale=sc),
-        'dark': M.make('polymer', 'dark', '#0b0b0c', wear=0.05, dirt=dirt * 0.4, rough=0.75),
+        'metal': M.make(mk, 'metal', f.get('metal_color', 'gunmetal'), wear=wear, dirt=dirt, blood=blood, scale=sc),
+        'furn': M.make(fk, 'furn', f.get('furniture_color', 'polymer'), wear=wear * 0.8, dirt=dirt, blood=blood, seed=3, scale=sc,
+                       grain=(1.0, 0.07, 1.0) if fk == 'wood' else None),
+        'dark': M.make('gun_polymer', 'dark', '#0b0b0c', wear=0.15, dirt=dirt * 0.6),
         'rubber': M.make('rubber', 'rubber', '#151516', wear=0.1, dirt=dirt),
         'brass': M.make('gunmetal', 'brass', 'brass', wear=0.2, dirt=0.3),
         'shell': M.make('polymer', 'shell', '#5c1a15', wear=0.3, dirt=0.3, seed=5),
-        'steel': M.make('gunmetal', 'steel', 'steel', wear=0.2, dirt=0.4),
+        'steel': M.make('gun_blued', 'steel', 'steel', wear=0.4, dirt=0.4),
         'lens': M.make('eyes_glow', 'lens', '#d01e10', wear=0, dirt=0, emit=4.0),
         'glass': M.make('gunmetal', 'glass', '#0e2228', wear=0, dirt=0),
     }
@@ -192,7 +203,7 @@ def materials(spec):
 
 class Parts:
     def __init__(self, m):
-        self.m, self.objs, self.sockets = m, [], {}
+        self.m, self.objs, self.sockets, self.rot = m, [], {}, {}
 
     def add(self, o):
         self.objs.append(o)
@@ -374,6 +385,7 @@ def rec_pistol(P, s, bz):
         'socket_optic': (0, sb - 0.035, st),
         'socket_muzzle': (0, sf - 0.0045, bz + 0.003),
         'socket_under': (0, (ff + 0.004 - 0.06) / 2, rz),
+        'socket_side': (0, (ff + 0.004 - 0.06) / 2, rz),
         'socket_mag': (0, by, bzp),
         'socket_offhand': (0.022, -0.008, -0.02),
     })
@@ -387,7 +399,8 @@ RECEIVERS = {'ar': rec_ar, 'boxy': rec_boxy, 'shotgun': rec_shotgun, 'bolt': rec
 def handguard(P, s, bz, R):
     h = s.get('handguard', {}); st = h.get('style', 'rail'); m = P.m
     if st == 'none':
-        return dict(front=R['rf'], bottom=R['lb'], under_y=R['rf'] + 0.035, offhand_y=R['rf'] + 0.04)
+        return dict(front=R['rf'], bottom=R['lb'], under_y=R['rf'] + 0.035, offhand_y=R['rf'] + 0.04,
+                    side=(-(R['w'] / 2 + 0.002), R['rf'] + 0.045, s.get('bore_z', 0.08) - 0.012))
     L = h.get('length', 0.29); y0, y1 = R['rf'], R['rf'] - L
     W, H = h.get('width', 0.05), h.get('height', 0.05)
     if st in ('rail', 'lmg'):
@@ -406,7 +419,8 @@ def handguard(P, s, bz, R):
             ub = bot
         # barrel nut ring at the back
         P.add(ycyl(y0 - 0.004, y0 + 0.002, min(W, H) / 2 + 0.002, m['metal'], z=cz, name='nut'))
-        return dict(front=y1, bottom=bot, under_y=(uy0 + uy1) / 2, under_z=ub, cz=cz, offhand_y=(uy0 + uy1) / 2 + 0.05)
+        return dict(front=y1, bottom=bot, under_y=(uy0 + uy1) / 2, under_z=ub, cz=cz, offhand_y=(uy0 + uy1) / 2 + 0.05,
+                    side=(-(W / 2 + 0.001), y1 + 0.045, cz))
     if st == 'slim':
         r = h.get('r', 0.023); cz = R['rail_top'] - 0.0085 - r - 0.002 if h.get('flush') else bz
         P.add(extrude(rrect(2 * r, 2 * r, r * 0.55, cz), y1, y0 + 0.004, m['furn' if h.get('furn') else 'metal'], 'y', bevel=0.0025, name='hg'))
@@ -419,7 +433,8 @@ def handguard(P, s, bz, R):
         bot = cz - r
         uy0, uy1 = y1 + 0.012, y1 + min(0.11, L * 0.45)
         ub = rail(P, uy1, uy0, bot, down=True, w=0.019) if h.get('under_rail', True) else bot
-        return dict(front=y1, bottom=bot, under_y=(uy0 + uy1) / 2, under_z=ub, cz=cz, offhand_y=(uy0 + uy1) / 2 + 0.06)
+        return dict(front=y1, bottom=bot, under_y=(uy0 + uy1) / 2, under_z=ub, cz=cz, offhand_y=(uy0 + uy1) / 2 + 0.06,
+                    side=(-(r + 0.001), y1 + 0.04, cz))
     if st == 'pump':
         # forend wraps the tube magazine under the barrel; ribs for grip
         tz = bz - s.get('magazine', {}).get('drop', 0.03)
@@ -432,7 +447,27 @@ def handguard(P, s, bz, R):
         # action bars back into the receiver
         for sx in (-1, 1):
             P.add(box((sx * (W / 2 - 0.006), (fy0 + R['rf']) / 2 + 0.006, tz + 0.006), (0.004, fy0 - R['rf'] + 0.012, 0.006), m['steel'], bevel=0.001, name='bar'))
-        return dict(front=fy1, bottom=fz0, under_y=(fy0 + fy1) / 2, under_z=fz0, cz=(fz0 + fz1) / 2, offhand_y=(fy0 + fy1) / 2)
+        return dict(front=fy1, bottom=fz0, under_y=(fy0 + fy1) / 2, under_z=fz0, cz=(fz0 + fz1) / 2, offhand_y=(fy0 + fy1) / 2,
+                    side=(-(W / 2 + 0.006), fy1 + 0.03, (fz0 + fz1) / 2))
+    if st == 'forend':
+        # one-piece wooden forend under a free-floated barrel (sporter rifles): tapered, rounded belly,
+        # a dark schnabel tip and a sling stud; no rails, so under/side mounts clamp onto the forend itself
+        y0, y1 = R['rf'] + 0.02, R['rf'] - L
+        tz = bz - h.get('top_drop', 0.004); d0, d1 = h.get('depth', 0.05), h.get('tip_depth', 0.034)
+        W1 = h.get('tip_width', W * 0.8)
+        fo = side([(y0, tz), (y1 + 0.02, tz), (y1, tz - 0.006), (y1, tz - d1 + 0.006), (y1 + 0.01, tz - d1),
+                   (y1 + L * 0.5, tz - (d0 + d1) / 2 - 0.002), (y0, tz - d0)], W, m['furn'], bevel=0.005, segs=2, name='forend')
+        for v in fo.data.vertices:          # taper the width towards the tip
+            f = max(0.0, min(1.0, (y0 - v.co.y) / max(L, 1e-6)))
+            v.co.x *= 1 - (1 - W1 / W) * f
+        P.add(fo)
+        P.add(side([(y1 + 0.022, tz + 0.001), (y1 - 0.002, tz + 0.001), (y1 - 0.002, tz - d1 + 0.003), (y1 + 0.022, tz - d1 + 0.001)],
+                   W1 + 0.002, m['dark'], bevel=0.003, name='tip'))
+        sf = 0.04 / (L * 0.5 - 0.01)
+        P.add(cyl((0, y1 + 0.05, tz - d1 - sf * ((d0 - d1) / 2 + 0.002) - 0.003), 0.004, 0.01, m['steel'], name='stud'))
+        bot = tz - (d0 + d1) / 2
+        return dict(front=y1, bottom=bot, under_y=y1 + 0.08, under_z=bot, cz=tz - d1 / 2, offhand_y=y1 + 0.14,
+                    side=(-(W1 / 2 + 0.001), y1 + 0.07, tz - d1 / 2))
     raise ValueError('handguard style ' + st)
 
 
@@ -532,6 +567,24 @@ def stock(P, s, bz, R):
         if k.get('sling'):
             P.add(xcyl(0, s1 - 0.05, bot + 0.012, 0.004, k.get('width', 0.042) + 0.008, m['steel']))
         R['butt'] = s1 + 0.016
+    elif st == 'sporter':
+        # classic one-piece hunting stock: the wrist is the grip (grip.style 'wrist'), raised comb, dark grip cap,
+        # straight butt with a rubber pad and a sling stud on the belly
+        L = k.get('length', 0.3); hgt = k.get('height', 0.135); s1 = rb + L; comb = k.get('comb', 0.016)
+        wd = k.get('wrist_drop', 0.085); w = k.get('width', 0.04)
+        top = z + comb
+        P.add(side([(rb - 0.02, z + 0.006), (rb + 0.03, z - 0.008), (rb + 0.075, z - 0.004), (rb + 0.12, top), (s1, top + 0.006), (s1, top + 0.006 - hgt),
+                    (rb + 0.15, z - wd + 0.03), (rb + 0.105, z - wd + 0.006), (rb + 0.085, z - wd), (rb + 0.05, z - wd + 0.006),
+                    (rb + 0.03, z - wd * 0.55), (rb + 0.005, R['lb'] + 0.004), (rb - 0.02, R['lb'] + 0.01)],
+                   w, m['furn'], bevel=0.005, segs=2, name='stock'))
+        P.add(side([(rb + 0.05, z - wd + 0.007), (rb + 0.085, z - wd + 0.001), (rb + 0.088, z - wd - 0.004), (rb + 0.05, z - wd + 0.002)],
+                   w * 0.8, m['dark'], bevel=0.002, name='gripcap'))
+        if k.get('checkering', True):
+            P.add(blocks([((sx * (w / 2 + 0.0006), rb + 0.05, z - wd * 0.5), (0.0016, 0.026, 0.024)) for sx in (-1, 1)], m['dark'], name='checker'))
+        P.add(side([(s1, top + 0.006), (s1 + 0.018, top + 0.006), (s1 + 0.018, top + 0.006 - hgt), (s1, top + 0.006 - hgt)], w + 0.002,
+                   m['rubber'], bevel=0.003, name='pad'))
+        P.add(cyl((0, s1 - 0.06, top + 0.006 - hgt * 0.86 - 0.004), 0.004, 0.01, m['steel'], name='stud'))
+        R['butt'] = s1 + 0.018
     elif st in ('skeleton', 'wire'):
         L = k.get('length', 0.22); hgt = k.get('height', 0.11); t = 0.012 if st == 'skeleton' else 0.007
         s1 = rb + L
@@ -560,10 +613,11 @@ def grip_and_trigger(P, s, bz, R):
     pr = [(-gd / 2, top), (gd / 2 + 0.006, top), (gd / 2 + 0.004, top - 0.012), (gd / 2, top - 0.02), (gd / 2 + 0.002, -gl + 0.006),
           (gd / 2 - 0.006, -gl), (-gd / 2 + 0.004, -gl), (-gd / 2 - 0.002, -gl + 0.008), (-gd / 2 - 0.004, -0.03),
           (-gd / 2, -0.016), (-gd / 2 - 0.003, -0.002), (-gd / 2, 0.012)]
-    P.add(side(pr, gw, m['furn'], rot=ga, bevel=0.0035, name='grip'))
-    tp = [(-gd / 2 + 0.006, -0.004), (gd / 2 - 0.004, -0.004), (gd / 2 - 0.004, -gl + 0.012), (-gd / 2 + 0.008, -gl + 0.012)]
-    for sx in (-1, 1):
-        P.add(extrude(tp, sx * (gw / 2 - 0.0005), sx * (gw / 2 + 0.0008), m['dark'], 'x', bevel=0, rot=ga, name='texture'))
+    if g.get('style', 'pistol') != 'wrist':
+        P.add(side(pr, gw, m['furn'], rot=ga, bevel=0.0035, name='grip'))
+        tp = [(-gd / 2 + 0.006, -0.004), (gd / 2 - 0.004, -0.004), (gd / 2 - 0.004, -gl + 0.012), (-gd / 2 + 0.008, -gl + 0.012)]
+        for sx in (-1, 1):
+            P.add(extrude(tp, sx * (gw / 2 - 0.0005), sx * (gw / 2 + 0.0008), m['dark'], 'x', bevel=0, rot=ga, name='texture'))
     # trigger guard: from the mag-well back face to the grip front
     lb = R['lb']; gz = lb - g.get('guard_drop', 0.032)
     gf = R.get('mwb', -0.085) - 0.002
@@ -668,16 +722,18 @@ def extras(P, s, bz, R, HG):
 
 
 # ----------------------------------------------------------------------------------------- assembly
-def _empty(name, loc, parent):
+def _empty(name, loc, parent, rot=None):
     e = bpy.data.objects.new(name, None)
     e.empty_display_type = 'ARROWS'; e.empty_display_size = 0.03
     bpy.context.scene.collection.objects.link(e)
     e.location = loc
+    if rot:
+        e.rotation_euler = rot
     e.parent = parent
     return e
 
 
-def finish(parts, name, sockets, size=512, do_bake=True):
+def finish(parts, name, sockets, size=512, do_bake=True, rots=None):
     """Join parts, crisp normals, bake one texture set, add socket empties. -> (mesh, [empties])."""
     obj = join(parts, name)
     shade_smooth(obj, angle=math.radians(38))
@@ -686,8 +742,20 @@ def finish(parts, name, sockets, size=512, do_bake=True):
         bpy.context.view_layer.update()
         from .bake import bake
         bake(obj, size=size)
-    empties = [_empty(k, sockets[k], obj) for k in SOCKETS if k in sockets]
+    empties = [_empty(k, sockets[k], obj, (rots or {}).get(k)) for k in SOCKETS if k in sockets]
     return obj, empties
+
+
+def ground_pose(obj):
+    """Empty 'pose_ground' for a gun dropped on the ground, lying on its left side (+X down) so the right side
+    with the ejection port, bolt and side rail faces the sky. It marks the contact point on the gun with its local
+    +Z pointing up out of the ground. To lay the gun down in the game: gun.matrix = groundSpot * inverse(pose.matrix)
+    (Three.js: gun.matrix.copy(spot).multiply(pose.matrix.clone().invert()))."""
+    vs = [v.co for v in obj.data.vertices]
+    xm = max(v.x for v in vs)
+    y0, y1 = min(v.y for v in vs), max(v.y for v in vs)
+    z0, z1 = min(v.z for v in vs), max(v.z for v in vs)
+    return _empty('pose_ground', (xm, (y0 + y1) / 2, (z0 + z1) / 2), obj, (0.0, math.radians(-90), 0.0))
 
 
 def _demetal(obj):
@@ -718,14 +786,16 @@ def build_gun(spec, do_bake=True):
         P.sockets['socket_under'] = (0, HG['under_y'], HG.get('under_z', HG['bottom']))
         P.sockets.setdefault('socket_mag', (0, R['my'], R['mwz']))
         P.sockets['socket_offhand'] = (0, HG['offhand_y'], HG['bottom'])
+        P.sockets['socket_side'] = HG['side']; P.rot['socket_side'] = SIDE_ROT
     for k, v in spec.get('sockets', {}).items():
         P.sockets[k] = tuple(v)
-    return finish(P.objs, spec['id'], P.sockets, do_bake=do_bake)
+    obj, empties = finish(P.objs, spec['id'], P.sockets, do_bake=do_bake, rots=P.rot)
+    return obj, empties + [ground_pose(obj)]
 
 
 # ----------------------------------------------------------------------------------------- attachments
 def _attach_mats():
-    return materials({'finish': {'wear': 0.25, 'dirt': 0.35, 'furniture': 'polymer', 'furniture_color': 'polymer'}})
+    return materials({'finish': {'wear': 0.4, 'dirt': 0.35, 'furniture': 'polymer', 'furniture_color': 'polymer'}})
 
 
 def build_attachment(name, do_bake=True):
@@ -791,13 +861,144 @@ def build_attachment(name, do_bake=True):
         P.add(ycyl(-0.0765, -0.074, 0.016, m['lens'], z=-0.028, bevel=0, name='lens'))
         P.add(ycyl(0.055, 0.065, 0.01, m['rubber'], z=-0.028, name='tailcap'))
         P.add(blocks([((0, -0.01 + 0.012 * i, -0.028), (0.0262, 0.004, 0.0262)) for i in range(4)], m['dark'], name='knurl'))
+    elif name == 'holo':
+        # holographic sight: low box body with the battery bay behind, a big square window in a hood, red ring
+        P.add(box((0, 0, 0.004), (0.028, 0.05, 0.008), m['metal'], bevel=0.002, name='clamp'))
+        P.add(box((0.016, 0.01, 0.004), (0.006, 0.016, 0.008), m['steel'], bevel=0.0015, name='lever'))
+        P.add(box((0, 0.002, 0.015), (0.034, 0.058, 0.014), m['metal'], bevel=0.003, name='body'))
+        P.add(box((0, 0.024, 0.026), (0.026, 0.016, 0.012), m['metal'], bevel=0.003, name='battery'))
+        for sx in (-1, 1):
+            P.add(box((sx * 0.0155, -0.012, 0.037), (0.004, 0.026, 0.032), m['metal'], bevel=0.0012, name='post'))
+        P.add(box((0, -0.012, 0.0545), (0.035, 0.026, 0.005), m['metal'], bevel=0.0015, name='hood'))
+        P.add(box((0, -0.02, 0.037), (0.027, 0.0016, 0.03), m['glass'], bevel=0, name='window'))
+        P.add(blocks([((0, -0.019, 0.037), (0.008, 0.001, 0.0016)), ((0, -0.019, 0.037), (0.0016, 0.001, 0.008))], m['lens'], name='ring'))
+        P.add(blocks([((sx * 0.006, 0.033, 0.027), (0.006, 0.002, 0.004)) for sx in (-1, 1)], m['rubber'], name='buttons'))
+    elif name == 'scope_8x':
+        # long-range scope: long tube, big objective bell with a sunshade, tall turrets, parallax knob, high rings
+        r, cz = 0.015, 0.048
+        P.add(ycyl(-0.14, 0.12, r, m['metal'], z=cz, segs=10, bevel=0, name='tube'))
+        P.add(ycyl(-0.215, -0.14, 0.028, m['metal'], z=cz, segs=10, r2=r, name='bell'))
+        P.add(ycyl(-0.275, -0.215, 0.0285, m['metal'], z=cz, segs=10, bevel=0, name='shade'))
+        P.add(ycyl(-0.2765, -0.273, 0.026, m['glass'], z=cz, segs=10, bevel=0, name='objlens'))
+        P.add(ycyl(0.12, 0.15, r, m['metal'], z=cz, segs=10, r2=0.021, bevel=0, name='eyebell'))
+        P.add(ycyl(0.15, 0.18, 0.021, m['rubber'], z=cz, segs=10, name='eyecup'))
+        P.add(box((0, -0.01, cz), (0.034, 0.04, 0.03), m['metal'], bevel=0.004, name='saddle'))
+        P.add(cyl((0, -0.01, cz + 0.026), 0.011, 0.022, m['metal'], bevel=0, name='turret'))
+        P.add(cyl((-0.026, -0.01, cz), 0.011, 0.022, m['metal'], rot=(0, 90, 0), bevel=0, name='turret2'))
+        P.add(cyl((0.026, -0.01, cz), 0.013, 0.016, m['metal'], rot=(0, 90, 0), segs=10, bevel=0, name='parallax'))
+        P.add(ycyl(0.085, 0.105, r + 0.003, m['rubber'], z=cz, segs=10, bevel=0, name='power'))
+        for y in (-0.085, 0.06):
+            P.add(box((0, y, 0.0045), (0.028, 0.022, 0.009), m['metal'], bevel=0, name='ringbase'))
+            P.add(box((0, y, 0.02), (0.014, 0.02, 0.024), m['metal'], bevel=0, name='ringpost'))
+            P.add(ycyl(y - 0.01, y + 0.01, r + 0.004, m['metal'], z=cz, segs=10, bevel=0, name='ring'))
+    elif name == 'pistol_suppressor':
+        L, r = 0.13, 0.0155
+        P.add(ycyl(-0.02, 0.0, 0.009, m['metal'], name='mount'))
+        P.add(ycyl(-L, -0.016, r, m['metal'], segs=10, name='can'))
+        P.add(ycyl(-0.022, -0.012, r, m['metal'], r2=0.01, segs=10, name='rearcone'))
+        P.add(ycyl(-L - 0.005, -L + 0.002, r - 0.0025, m['metal'], segs=10, name='endcap'))
+        P.add(ycyl(-L - 0.0056, -L - 0.004, 0.005, m['dark'], bevel=0, name='bore'))
+        P.add(blocks([((0, -0.04 - 0.022 * i, r + 0.0004), (0.006, 0.012, 0.002)) for i in range(4)], m['dark'], name='flats'))
+    elif name == 'compensator':
+        L, r = 0.05, 0.0135
+        P.add(ycyl(-L, 0.002, r, m['metal'], name='comp'))
+        P.add(blocks([((0, -L * (i + 0.7) / 3.4, r - 0.001), (r * 0.9, 0.006, 0.004)) for i in range(3)], m['dark'], name='ports'))
+        P.add(blocks([((sx * (r - 0.001), -L * 0.7, 0), (0.004, 0.012, r * 0.9)) for sx in (-1, 1)], m['dark'], name='sideports'))
+        P.add(ycyl(-L - 0.0006, -L + 0.004, 0.006, m['dark'], bevel=0, name='bore'))
+    elif name == 'muzzle_brake':
+        L, bw, bh = 0.062, 0.032, 0.026
+        P.add(ycyl(-0.01, 0.002, 0.011, m['metal'], name='collar'))
+        P.add(box((0, -0.01 - L / 2, 0), (bw, L, bh), m['metal'], bevel=0.004, segs=2, name='brake'))
+        P.add(blocks([((sx * (bw / 2 + 0.0008), -0.01 - L * (i + 0.6) / 3.4, 0), (0.002, L * 0.16, bh * 0.62)) for i in range(3) for sx in (-1, 1)],
+                     m['dark'], name='ports'))
+        P.add(ycyl(-0.0106 - L, -0.006 - L, 0.006, m['dark'], bevel=0, name='bore'))
+    elif name == 'angled_grip':
+        # angled foregrip: a wedge that ramps down to the front, thumb shelf at the back
+        P.add(box((0, 0, -0.004), (0.024, 0.06, 0.008), m['metal'], bevel=0.002, name='clamp'))
+        P.add(side([(-0.036, -0.006), (0.032, -0.006), (0.032, -0.013), (-0.018, -0.044), (-0.032, -0.045), (-0.038, -0.036)], 0.026,
+                   m['furn'], bevel=0.004, segs=2, name='wedge'))
+        P.add(blocks([((sx * 0.0135, -0.012 - 0.012 * i, -0.022 - 0.006 * i), (0.0016, 0.006, 0.01)) for i in range(3) for sx in (-1, 1)],
+                     m['dark'], name='ribs'))
+    elif name == 'bipod':
+        # folded bipod: clamp and pivot block, two two-piece legs folded forward under the barrel, rubber feet
+        P.add(box((0, 0, -0.005), (0.034, 0.03, 0.01), m['metal'], bevel=0.002, name='clamp'))
+        P.add(box((0, -0.004, -0.017), (0.04, 0.024, 0.014), m['metal'], bevel=0.003, name='pivot'))
+        P.add(box((0.022, 0.004, -0.008), (0.006, 0.012, 0.008), m['steel'], bevel=0.0015, name='lever'))
+        for sx in (-1, 1):
+            P.add(ycyl(-0.12, -0.004, 0.0062, m['metal'], x=sx * 0.013, z=-0.024, segs=8, name='leg'))
+            P.add(ycyl(-0.175, -0.11, 0.0046, m['steel'], x=sx * 0.013, z=-0.024, segs=6, name='leg2'))
+            P.add(box((sx * 0.013, -0.182, -0.024), (0.014, 0.018, 0.014), m['rubber'], bevel=0.002, name='foot'))
+        P.add(ycyl(-0.06, -0.01, 0.003, m['steel'], z=-0.031, segs=6, bevel=0, name='spring'))
+    elif name == 'laser':
+        # laser module: clamp, body with twin apertures (visible red laser, IR emitter), pressure pad at the back
+        P.add(box((0, 0, -0.004), (0.024, 0.03, 0.008), m['metal'], bevel=0.002, name='clamp'))
+        P.add(box((0, 0, -0.011), (0.014, 0.02, 0.008), m['metal'], bevel=0.002, name='arm'))
+        P.add(box((0, -0.006, -0.027), (0.028, 0.064, 0.024), m['metal'], bevel=0.004, segs=2, name='body'))
+        P.add(ycyl(-0.041, -0.037, 0.0055, m['lens'], x=-0.006, z=-0.027, bevel=0, name='laser'))
+        P.add(ycyl(-0.041, -0.037, 0.0055, m['glass'], x=0.006, z=-0.027, bevel=0, name='ir'))
+        P.add(box((0, 0.028, -0.027), (0.02, 0.006, 0.016), m['rubber'], bevel=0.002, name='pad'))
+        P.add(blocks([((sx * 0.0146, -0.012, -0.027), (0.002, 0.006, 0.006)) for sx in (-1, 1)], m['steel'], name='knobs'))
+    elif name == 'heartbeat_sensor':
+        # heartbeat sensor: a rugged scanner box on an arm, its glowing green screen faces the shooter (+Y) and is
+        # tilted towards the sky once the side socket turns it onto the rail; a ribbed sensor head points forward
+        m2 = dict(m); m2['screen'] = M.make('eyes_glow', 'screen', '#2bd96a', wear=0, dirt=0, emit=3.0)
+        parts = []
+        parts.append(box((0, 0, -0.004), (0.024, 0.03, 0.008), m['metal'], bevel=0.002, name='clamp'))
+        parts.append(box((0, 0.004, -0.016), (0.014, 0.022, 0.018), m['metal'], bevel=0.002, name='arm'))
+        parts.append(box((0, 0.004, -0.05), (0.05, 0.036, 0.054), m['furn'], bevel=0.005, segs=2, name='body'))
+        parts.append(box((0, 0.0225, -0.05), (0.04, 0.003, 0.042), m['dark'], bevel=0, name='bezel'))
+        parts.append(box((0, 0.0237, -0.05), (0.034, 0.0016, 0.036), m2['screen'], bevel=0, name='screen'))
+        parts.append(blocks([((0, 0.0247, -0.05 + dz), (0.03, 0.0008, 0.0012)) for dz in (-0.009, 0.0, 0.009)] +
+                            [((0, 0.0247, -0.05), (0.0012, 0.0008, 0.03))], m['dark'], name='grid'))
+        parts.append(ycyl(-0.03, -0.014, 0.015, m['rubber'], z=-0.05, segs=10, name='head'))
+        parts.append(blocks([((0, -0.022 - 0.004 * i, -0.05), (0.033, 0.0016, 0.033)) for i in range(2)], m['dark'], name='headribs'))
+        for x, z in ((0.018, -0.022), (-0.018, -0.022)):
+            parts.append(box((x, 0.004, z), (0.008, 0.03, 0.006), m['rubber'], bevel=0.0015, name='bumper'))
+        tilt = Matrix.Translation((0, 0, -0.02)) @ Matrix.Rotation(math.radians(45), 4, 'Z') @ Matrix.Translation((0, 0, 0.02))
+        for o in parts[1:]:
+            o.data.transform(tilt)
+        for o in parts:
+            P.add(o)
+    elif name == 'drum_rifle':
+        # drum magazine: a straight feed neck that fits the rifle well, then a fat drum with a winding key
+        # the neck follows the Ridgeback mag's curve a hair bigger and the drum swallows the rest of it, so the
+        # gun's own mag never shows through when this is fitted
+        mg = json.load(open(os.path.join(SPEC_DIR, 'ridgeback.json'))).get('magazine', {})
+        t, d = mg.get('thick', 0.024), mg.get('depth', 0.062)
+        L = mg.get('length', 0.19) + 0.02
+        P.add(sweep(curve_stations(0, 0.02, L, mg.get('curve', 24), t / 2 + 0.0012, d / 2 + 0.0012, n=8)[:5], m['furn'], name='neck'))
+        cy, cz, R = -0.04, -0.13, 0.072
+        P.add(cyl((0, cy, cz), R, 0.056, m['furn'], rot=(0, 90, 0), segs=16, bevel=0.003, name='drum'))
+        for sx in (-1, 1):
+            P.add(cyl((sx * 0.029, cy, cz), R - 0.008, 0.004, m['dark'], rot=(0, 90, 0), segs=16, bevel=0, name='cover'))
+        P.add(cyl((0.034, cy, cz), 0.014, 0.01, m['metal'], rot=(0, 90, 0), name='hub'))
+        P.add(box((0.041, cy, cz), (0.006, 0.034, 0.008), m['steel'], bevel=0.0015, name='key'))
+        P.add(blocks([((0, cy + math.sin(a) * (R + 0.001), cz + math.cos(a) * (R + 0.001)), (0.05, 0.004, 0.004))
+                      for a in [math.radians(40 + 35 * i) for i in range(8)]], m['dark'], name='ribs'))
+    elif name == 'ext_mag_pistol':
+        # extended pistol mag: a sleeve that carries on down the grip line, with its own baseplate
+        ga = json.load(open(os.path.join(SPEC_DIR, 'warden.json'))).get('grip', {}).get('angle', 17)   # follows the sidearm's grip rake
+        c, sn = math.cos(math.radians(ga)), math.sin(math.radians(ga))
+        P.add(side([(-0.022, 0.004), (0.022, 0.004), (0.02, -0.048), (-0.02, -0.048)], 0.027, m['furn'], bevel=0.003, rot=ga, name='sleeve'))
+        P.add(blocks([((sx * 0.0137, 0.0, -0.02), (0.0014, 0.02, 0.03)) for sx in (-1, 1)], m['dark'], name='grip'))
+        P.add(box((0.054 * sn, 0, -0.054 * c), (0.03, 0.05, 0.009), m['metal'], bevel=0.002, rot=(ga, 0, 0), name='baseplate'))
+    elif name == 'ext_mag_sniper':
+        # extended bolt-rifle box mag: straight, steel body, polymer base pad, witness holes
+        t, d, L = 0.038, 0.09, 0.12
+        P.add(sweep(curve_stations(0, 0.02, L, 0, t / 2, d / 2, n=1), m['dark'], name='mag'))
+        P.add(sweep([(0, 0.02 - L + 0.004, 0, t / 2 + 0.003, d / 2 + 0.004), (0, 0.02 - L - 0.012, 0, t / 2 + 0.003, d / 2 + 0.006)],
+                    m['furn'], name='base'))
+        P.add(blocks([((-(t / 2 + 0.0008), 0.01, -0.02 - 0.018 * i), (0.002, 0.006, 0.006)) for i in range(4)], m['steel'], name='holes'))
     else:
         raise ValueError('attachment ' + name)
-    obj, _ = finish(P.objs, name, {}, size=256 if name != 'scope_4x' else 512, do_bake=do_bake)
+    obj, _ = finish(P.objs, name, {}, size=256, do_bake=do_bake)
+    if ATTACHMENT_INV[name]['mount'] == 'muzzle':
+        # the flash and smoke move to the end of a can, brake or comp: chain VFX to this instead of the gun's socket
+        return obj, [_empty('socket_muzzle', (0.0, min(v.co.y for v in obj.data.vertices), 0.0), obj)]
     return obj, []
 
 
-ATTACHMENTS = ('red_dot', 'scope_4x', 'suppressor', 'foregrip', 'ext_mag_rifle', 'torch')
+from .gun_inv import ATTACHMENTS, ATTACHMENT_INV  # noqa: E402  (pure data, no bpy: the library and gates read it too)
 
 
 # ----------------------------------------------------------------------------------------- CLI

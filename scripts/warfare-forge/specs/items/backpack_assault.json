@@ -1,4 +1,46 @@
-{"id": "backpack_assault", "kind": "item", "slot": "back", "texture": 512,
- "materials": {"pack": {"kind": "fabric", "color": "olive_dark", "wear": 0.4, "dirt": 0.6}, "bedroll": {"kind": "fabric", "color": "khaki", "dirt": 0.6}},
- "gear": [{"type": "backpack", "size": 0.85}],
- "variants": {"coyote": {"materials": {"pack": {"color": "coyote"}}}}}
+{
+  "id": "backpack_assault",
+  "kind": "item",
+  "slot": "back",
+  "inv": {"w": 3, "h": 3, "stack": 1},
+  "texture": 512,
+  "materials": {
+    "pack": {
+      "kind": "fabric",
+      "color": "#22261b",
+      "wear": 0.4,
+      "dirt": 0.6
+    },
+    "bedroll": {
+      "kind": "fabric",
+      "color": "#4f4734",
+      "dirt": 0.6
+    },
+    "strap": {
+      "kind": "fabric",
+      "color": "#1a1a18",
+      "wear": 0.3,
+      "dirt": 0.7
+    },
+    "metal": {
+      "kind": "gunmetal",
+      "color": "gunmetal"
+    }
+  },
+  "gear": [
+    {
+      "type": "backpack",
+      "size": 0.85,
+      "straps": "strap"
+    }
+  ],
+  "variants": {
+    "coyote": {
+      "materials": {
+        "pack": {
+          "color": "coyote"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "kind": "loot",
+  "id": "ammo_pistol",
+  "piece": "loot_ammo",
+  "category": "loot/ammo",
+  "scale": [
+    1.6,
+    1.6,
+    1.6
+  ],
+  "params": {
+    "calibre": "pistol"
+  },
+  "about": "Ammo can, calibre band in #c9a23a: Pistol and SMG rounds (Warden, Hornet).",
+  "materials": {
+    "main": {
+      "kind": "metal_painted",
+      "color": "olive_dark",
+      "wear": 0.25,
+      "dirt": 0.7,
+      "scale": 4
+    },
+    "metal": {
+      "kind": "metal_painted",
+      "color": "gunmetal",
+      "wear": 0.3,
+      "dirt": 0.6,
+      "scale": 4
+    },
+    "band": {
+      "kind": "metal_painted",
+      "color": "#c9a23a",
+      "wear": 0.5,
+      "dirt": 0.6,
+      "emit": 0.0,
+      "scale": 4
+    },
+    "brass": {
+      "kind": "metal_painted",
+      "color": "#b08a3c",
+      "wear": 0.1,
+      "dirt": 0.2,
+      "metal": 1.0,
+      "rough": 0.35
+    },
+    "tip": {
+      "kind": "metal_painted",
+      "color": "#8a5a30",
+      "wear": 0.1,
+      "dirt": 0.3,
+      "metal": 1.0,
+      "rough": 0.4
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 1,
+    "slot": "bag",
+    "stack": 60
+  },
+  "tags": [
+    "ammo",
+    "pistol"
+  ],
+  "tris": 900,
+  "texture": 256,
+  "seed": 3,
+  "weather": {
+    "main": {
+      "rust": 0.45,
+      "chips": 0.6,
+      "grime": 0.7,
+      "scale": 4
+    },
+    "band": {
+      "chips": 0.7,
+      "grime": 0.5,
+      "scale": 4
+    },
+    "metal": {
+      "rust": 0.6,
+      "grime": 0.6,
+      "scale": 4
+    }
+  }
+}

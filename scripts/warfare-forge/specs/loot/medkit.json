@@ -1,0 +1,59 @@
+{
+  "kind": "loot",
+  "id": "medkit",
+  "piece": "loot_medkit",
+  "category": "loot/medical",
+  "scale": [
+    1.6,
+    1.6,
+    1.6
+  ],
+  "about": "Red trauma kit with a white cross on top.",
+  "materials": {
+    "main": {
+      "kind": "fabric",
+      "color": "#8a1a16",
+      "wear": 0.2,
+      "dirt": 0.5,
+      "scale": 4
+    },
+    "cross": {
+      "kind": "fabric",
+      "color": "#e6e1d6",
+      "wear": 0.1,
+      "dirt": 0.3,
+      "scale": 4
+    },
+    "dark": {
+      "kind": "rubber",
+      "color": "black",
+      "wear": 0.1,
+      "dirt": 0.4
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 2,
+    "slot": "bag",
+    "stack": 1
+  },
+  "tags": [
+    "medical",
+    "heal"
+  ],
+  "tris": 900,
+  "texture": 256,
+  "seed": 3,
+  "weather": {
+    "main": {
+      "grime": 0.7,
+      "blood": 0.6,
+      "scale": 4
+    },
+    "cross": {
+      "grime": 0.6,
+      "blood": 0.5,
+      "scale": 4
+    }
+  }
+}

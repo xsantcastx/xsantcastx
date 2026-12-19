@@ -1,0 +1,67 @@
+{
+ "id": "soldier_vet_raider",
+ "kind": "loadout",
+ "base": "base",
+ "note": "Soldier preset (owner: no clones in the war zone). Lean raider: gaunt and hollow-eyed, the cheek and brow scars, helmet and goggles. Face (MakeHuman targets): long narrow skull, hooked thin nose, knife cheekbones, pointed chin, ears that stick out, thin lips.",
+ "body": {
+  "age": 0.4,
+  "scars": 2,
+  "face_gaunt": 0.9,
+  "eyes_deep": 0.9,
+  "frown": 0.7,
+  "bulk": 0.92,
+  "hair": "crop",
+  "iris": "#3d4a52",
+  "mh": {
+   "muscle": 0.6,
+   "weight": 0.2,
+   "race": {
+    "caucasian": 0.4,
+    "asian": 0.5,
+    "african": 0.1
+   }
+  },
+  "height": 1.84,
+  "mh_targets": {
+   "head/head-scale-horiz-decr": 0.45,
+   "head/head-scale-vert-incr": 0.4,
+   "nose/nose-curve-convex": 0.8,
+   "nose/nose-point-down": 0.5,
+   "nose/nose-width1-decr": 0.5,
+   "nose/nose-scale-vert-incr": 0.4,
+   "chin/chin-triangle": 0.6,
+   "mouth/mouth-lowerlip-volume-decr": 0.6,
+   "mouth/mouth-upperlip-volume-decr": 0.5,
+   "cheek/l-cheek-bones-incr": 0.8,
+   "cheek/r-cheek-bones-incr": 0.8,
+   "cheek/l-cheek-inner-decr": 0.6,
+   "cheek/r-cheek-inner-decr": 0.6,
+   "ears/l-ear-wing-incr": 0.7,
+   "ears/r-ear-wing-incr": 0.7,
+   "ears/l-ear-rot-backward": 0.4,
+   "ears/r-ear-rot-backward": 0.4
+  },
+  "grey": 0.2
+ },
+ "base_materials": {
+  "skin": {
+   "color": "#b08f74"
+  }
+ },
+ "items": [
+  "jacket_field",
+  "trousers_cargo",
+  "boots_combat",
+  "gloves_tactical",
+  "plate_carrier",
+  "belt_rig",
+  "knee_pads",
+  "armband_team",
+  "helmet_combat",
+  "goggles"
+ ],
+ "variants": {
+  "boots_combat": "black",
+  "mask_shemagh": "black"
+ }
+}

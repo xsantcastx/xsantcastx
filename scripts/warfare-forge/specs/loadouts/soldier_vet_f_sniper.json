@@ -1,0 +1,59 @@
+{
+ "id": "soldier_vet_f_sniper",
+ "kind": "loadout",
+ "base": "base_female",
+ "note": "Soldier preset (owner: no clones in the war zone). Sniper: gaunt, sunk eyes, one scar through the brow, hair scraped back. Bareheaded. Face (MakeHuman targets): inverted-triangle face, high hollow cheekbones, long straight nose, hard slanted brows, thin lips.",
+ "body": {
+  "age": 0.35,
+  "scars": 1,
+  "face_gaunt": 0.8,
+  "eyes_deep": 0.85,
+  "frown": 0.6,
+  "bulk": 0.86,
+  "iris": "#4f6a5a",
+  "mh": {
+   "muscle": 0.45,
+   "weight": 0.15
+  },
+  "height": 1.74,
+  "mh_targets": {
+   "head/head-invertedtriangular": 0.6,
+   "nose/nose-scale-depth-incr": 0.4,
+   "nose/nose-scale-vert-incr": 0.4,
+   "nose/nose-width2-decr": 0.4,
+   "chin/chin-triangle": 0.4,
+   "eyebrows/eyebrows-angle-down": 0.6,
+   "mouth/mouth-upperlip-volume-decr": 0.6,
+   "mouth/mouth-scale-horiz-decr": 0.3,
+   "cheek/l-cheek-bones-incr": 0.9,
+   "cheek/r-cheek-bones-incr": 0.9,
+   "cheek/l-cheek-volume-decr": 0.6,
+   "cheek/r-cheek-volume-decr": 0.6,
+   "ears/l-ear-scale-decr": 0.3,
+   "ears/r-ear-scale-decr": 0.3
+  },
+  "grey": 0.04
+ },
+ "base_materials": {
+  "skin": {
+   "color": "#c29b80"
+  },
+  "hair": {
+   "color": "#17100b"
+  }
+ },
+ "items": [
+  "jacket_field",
+  "trousers_cargo",
+  "boots_combat",
+  "gloves_tactical",
+  "plate_carrier",
+  "belt_rig",
+  "knee_pads",
+  "armband_team"
+ ],
+ "variants": {
+  "boots_combat": "black",
+  "mask_shemagh": "black"
+ }
+}

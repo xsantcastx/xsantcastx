@@ -1,0 +1,12 @@
+{
+ "id": "hair_crop",
+ "kind": "hair",
+ "slot": "hair",
+ "tags": [
+  "hair",
+  "look"
+ ],
+ "category": "hair",
+ "style": "crop",
+ "note": "Short soldier's crop, ~2 cm, pushed forward. Grown with forge/groom.py, baked to shell + cards by hair.py."
+}

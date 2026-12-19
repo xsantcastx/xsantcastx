@@ -1,0 +1,57 @@
+{
+  "kind": "loot",
+  "id": "flashbang",
+  "piece": "loot_throwable",
+  "category": "loot/throwable",
+  "params": {
+    "throwable": "flashbang"
+  },
+  "about": "Flashbang: black perforated can.",
+  "tags": [
+    "throwable",
+    "grenade"
+  ],
+  "materials": {
+    "main": {
+      "kind": "metal_painted",
+      "color": "black",
+      "wear": 0.4,
+      "dirt": 0.4
+    },
+    "dark": {
+      "kind": "rubber",
+      "color": "#0a0a0a"
+    },
+    "steel": {
+      "kind": "metal_painted",
+      "color": "#6e7072",
+      "wear": 0.3,
+      "dirt": 0.4,
+      "metal": 1.0,
+      "rough": 0.38
+    }
+  },
+  "weather": {
+    "main": {
+      "chips": 0.6,
+      "grime": 0.5,
+      "scale": 6
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 1,
+    "slot": "throwable",
+    "stack": 3,
+    "ingame": false,
+    "why": "no use in the sim yet: melee and throwing land in a follow-up"
+  },
+  "scale": [
+    3.0,
+    3.0,
+    3.0
+  ],
+  "tris": 1200,
+  "texture": 256,
+  "seed": 3
+}

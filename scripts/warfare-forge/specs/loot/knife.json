@@ -1,0 +1,65 @@
+{
+  "kind": "loot",
+  "id": "knife",
+  "piece": "loot_melee",
+  "category": "loot/melee",
+  "params": {
+    "weapon": "knife"
+  },
+  "about": "Combat knife: blackened clip-point blade, ringed grip. Ground drop; held: specs/items/knife_held.json.",
+  "tags": [
+    "melee",
+    "weapon"
+  ],
+  "materials": {
+    "steel": {
+      "kind": "metal_painted",
+      "color": "#3a3c3e",
+      "wear": 0.5,
+      "dirt": 0.4,
+      "metal": 1.0,
+      "rough": 0.4
+    },
+    "grip": {
+      "kind": "polymer",
+      "color": "coyote",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "dark": {
+      "kind": "rubber",
+      "color": "black",
+      "wear": 0.2,
+      "dirt": 0.5
+    }
+  },
+  "weather": {
+    "steel": {
+      "chips": 0.6,
+      "grime": 0.5,
+      "blood": 0.3,
+      "scale": 6
+    },
+    "grip": {
+      "grime": 0.6,
+      "scale": 6
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 2,
+    "slot": "melee",
+    "stack": 1,
+    "ingame": false,
+    "why": "no use in the sim yet: melee and throwing land in a follow-up",
+    "angle": "loot_long"
+  },
+  "scale": [
+    1.9,
+    1.9,
+    1.9
+  ],
+  "tris": 1400,
+  "texture": 256,
+  "seed": 3
+}

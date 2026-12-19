@@ -50,7 +50,10 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/angled_grip.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/angled_grip_lod1.glb",
+   "assets/warfare/models/guns/attachments/angled_grip_lod2.glb"
+  ],
   "mount": "under",
   "slot": "attachment",
   "stack": 1,
@@ -68,10 +71,13 @@
  },
  "backpack_assault": {
   "glb": "assets/warfare/models/items/backpack_assault.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/backpack_assault@base_female.glb",
   "h": 3,
   "icon": "assets/warfare/icons/backpack_assault.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/backpack_assault_lod1.glb",
+   "assets/warfare/models/items/backpack_assault_lod2.glb"
+  ],
   "skins": {
    "coyote": {
     "glb": "assets/warfare/models/items/backpack_assault_coyote.glb",
@@ -94,10 +100,13 @@
  },
  "beanie": {
   "glb": "assets/warfare/models/items/beanie.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/beanie@base_female.glb",
   "h": 2,
   "icon": "assets/warfare/icons/beanie.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/beanie_lod1.glb",
+   "assets/warfare/models/items/beanie_lod2.glb"
+  ],
   "skins": {
    "red": {
     "glb": "assets/warfare/models/items/beanie_red.glb",
@@ -110,10 +119,13 @@
  },
  "belt_rig": {
   "glb": "assets/warfare/models/items/belt_rig.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/belt_rig@base_female.glb",
   "h": 1,
   "icon": "assets/warfare/icons/belt_rig.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/belt_rig_lod1.glb",
+   "assets/warfare/models/items/belt_rig_lod2.glb"
+  ],
   "slot": "belt",
   "stack": 1,
   "w": 2
@@ -128,7 +140,10 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/bipod.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/bipod_lod1.glb",
+   "assets/warfare/models/guns/attachments/bipod_lod2.glb"
+  ],
   "mount": "under",
   "slot": "attachment",
   "stack": 1,
@@ -136,10 +151,13 @@
  },
  "boots_combat": {
   "glb": "assets/warfare/models/items/boots_combat.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/boots_combat@base_female.glb",
   "h": 2,
   "icon": "assets/warfare/icons/boots_combat.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/boots_combat_lod1.glb",
+   "assets/warfare/models/items/boots_combat_lod2.glb"
+  ],
   "skins": {
    "black": {
     "glb": "assets/warfare/models/items/boots_combat_black.glb",
@@ -164,10 +182,13 @@
  },
  "cap_patrol": {
   "glb": "assets/warfare/models/items/cap_patrol.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/cap_patrol@base_female.glb",
   "h": 2,
   "icon": "assets/warfare/icons/cap_patrol.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/cap_patrol_lod1.glb",
+   "assets/warfare/models/items/cap_patrol_lod2.glb"
+  ],
   "skins": {
    "black": {
     "glb": "assets/warfare/models/items/cap_patrol_black.glb",
@@ -201,7 +222,10 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/compensator.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/compensator_lod1.glb",
+   "assets/warfare/models/guns/attachments/compensator_lod2.glb"
+  ],
   "mount": "muzzle",
   "slot": "attachment",
   "stack": 1,
@@ -226,7 +250,10 @@
   "glb_female": null,
   "h": 2,
   "icon": "assets/warfare/icons/drum_rifle.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/drum_rifle_lod1.glb",
+   "assets/warfare/models/guns/attachments/drum_rifle_lod2.glb"
+  ],
   "mount": "mag",
   "slot": "attachment",
   "stack": 1,
@@ -241,7 +268,10 @@
   "glb_female": null,
   "h": 2,
   "icon": "assets/warfare/icons/ext_mag_pistol.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/ext_mag_pistol_lod1.glb",
+   "assets/warfare/models/guns/attachments/ext_mag_pistol_lod2.glb"
+  ],
   "mount": "mag",
   "slot": "attachment",
   "stack": 1,
@@ -255,7 +285,10 @@
   "glb_female": null,
   "h": 2,
   "icon": "assets/warfare/icons/ext_mag_rifle.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/ext_mag_rifle_lod1.glb",
+   "assets/warfare/models/guns/attachments/ext_mag_rifle_lod2.glb"
+  ],
   "mount": "mag",
   "slot": "attachment",
   "stack": 1,
@@ -270,7 +303,10 @@
   "glb_female": null,
   "h": 2,
   "icon": "assets/warfare/icons/ext_mag_sniper.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/ext_mag_sniper_lod1.glb",
+   "assets/warfare/models/guns/attachments/ext_mag_sniper_lod2.glb"
+  ],
   "mount": "mag",
   "slot": "attachment",
   "stack": 1,
@@ -288,7 +324,10 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/foregrip.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/foregrip_lod1.glb",
+   "assets/warfare/models/guns/attachments/foregrip_lod2.glb"
+  ],
   "mount": "under",
   "slot": "attachment",
   "stack": 1,
@@ -296,10 +335,13 @@
  },
  "gloves_tactical": {
   "glb": "assets/warfare/models/items/gloves_tactical.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/gloves_tactical@base_female.glb",
   "h": 1,
   "icon": "assets/warfare/icons/gloves_tactical.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gloves_tactical_lod1.glb",
+   "assets/warfare/models/items/gloves_tactical_lod2.glb"
+  ],
   "skins": {
    "tan": {
     "glb": "assets/warfare/models/items/gloves_tactical_tan.glb",
@@ -312,10 +354,13 @@
  },
  "goggles": {
   "glb": "assets/warfare/models/items/goggles.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/goggles@base_female.glb",
   "h": 1,
   "icon": "assets/warfare/icons/goggles.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/goggles_lod1.glb",
+   "assets/warfare/models/items/goggles_lod2.glb"
+  ],
   "slot": "eyes",
   "stack": 1,
   "w": 2
@@ -333,47 +378,62 @@
    ]
   },
   "icon": "assets/warfare/icons/gravedigger.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/gravedigger_lod1.glb",
+   "assets/warfare/models/guns/gravedigger_lod2.glb"
+  ],
   "slot": "gun",
   "stack": 1,
   "w": 5
  },
  "gravewarden_arms": {
   "glb": "assets/warfare/models/items/gravewarden_arms.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/gravewarden_arms@base_female.glb",
   "h": 2,
   "icon": "assets/warfare/icons/gravewarden_arms.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gravewarden_arms_lod1.glb",
+   "assets/warfare/models/items/gravewarden_arms_lod2.glb"
+  ],
   "slot": "arms",
   "stack": 1,
   "w": 2
  },
  "gravewarden_belt": {
   "glb": "assets/warfare/models/items/gravewarden_belt.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/gravewarden_belt@base_female.glb",
   "h": 1,
   "icon": "assets/warfare/icons/gravewarden_belt.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gravewarden_belt_lod1.glb",
+   "assets/warfare/models/items/gravewarden_belt_lod2.glb"
+  ],
   "slot": "belt",
   "stack": 1,
   "w": 2
  },
  "gravewarden_boots": {
   "glb": "assets/warfare/models/items/gravewarden_boots.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/gravewarden_boots@base_female.glb",
   "h": 2,
   "icon": "assets/warfare/icons/gravewarden_boots.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gravewarden_boots_lod1.glb",
+   "assets/warfare/models/items/gravewarden_boots_lod2.glb"
+  ],
   "slot": "feet",
   "stack": 1,
   "w": 2
  },
  "gravewarden_cape": {
   "glb": "assets/warfare/models/items/gravewarden_cape.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/gravewarden_cape@base_female.glb",
   "h": 3,
   "icon": "assets/warfare/icons/gravewarden_cape.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gravewarden_cape_lod1.glb",
+   "assets/warfare/models/items/gravewarden_cape_lod2.glb"
+  ],
   "slot": "cape",
   "stack": 1,
   "w": 2
@@ -383,77 +443,101 @@
   "glb_female": "assets/warfare/models/items/gravewarden_chest@base_female.glb",
   "h": 3,
   "icon": "assets/warfare/icons/gravewarden_chest.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gravewarden_chest_lod1.glb",
+   "assets/warfare/models/items/gravewarden_chest_lod2.glb"
+  ],
   "slot": "vest",
   "stack": 1,
   "w": 3
  },
  "gravewarden_gloves": {
   "glb": "assets/warfare/models/items/gravewarden_gloves.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/gravewarden_gloves@base_female.glb",
   "h": 1,
   "icon": "assets/warfare/icons/gravewarden_gloves.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gravewarden_gloves_lod1.glb",
+   "assets/warfare/models/items/gravewarden_gloves_lod2.glb"
+  ],
   "slot": "hands",
   "stack": 1,
   "w": 2
  },
  "gravewarden_greaves": {
   "glb": "assets/warfare/models/items/gravewarden_greaves.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/gravewarden_greaves@base_female.glb",
   "h": 1,
   "icon": "assets/warfare/icons/gravewarden_greaves.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gravewarden_greaves_lod1.glb",
+   "assets/warfare/models/items/gravewarden_greaves_lod2.glb"
+  ],
   "slot": "knees",
   "stack": 1,
   "w": 2
  },
  "gravewarden_helm": {
   "glb": "assets/warfare/models/items/gravewarden_helm.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/gravewarden_helm@base_female.glb",
   "h": 2,
   "icon": "assets/warfare/icons/gravewarden_helm.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gravewarden_helm_lod1.glb",
+   "assets/warfare/models/items/gravewarden_helm_lod2.glb"
+  ],
   "slot": "head",
   "stack": 1,
   "w": 2
  },
  "gravewarden_helm_cowl": {
   "glb": "assets/warfare/models/items/gravewarden_helm_cowl.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/gravewarden_helm_cowl@base_female.glb",
   "h": 2,
   "icon": "assets/warfare/icons/gravewarden_helm_cowl.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gravewarden_helm_cowl_lod1.glb",
+   "assets/warfare/models/items/gravewarden_helm_cowl_lod2.glb"
+  ],
   "slot": "head",
   "stack": 1,
   "w": 2
  },
  "gravewarden_legs": {
   "glb": "assets/warfare/models/items/gravewarden_legs.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/gravewarden_legs@base_female.glb",
   "h": 2,
   "icon": "assets/warfare/icons/gravewarden_legs.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gravewarden_legs_lod1.glb",
+   "assets/warfare/models/items/gravewarden_legs_lod2.glb"
+  ],
   "slot": "legs",
   "stack": 1,
   "w": 2
  },
  "gravewarden_mail": {
   "glb": "assets/warfare/models/items/gravewarden_mail.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/gravewarden_mail@base_female.glb",
   "h": 3,
   "icon": "assets/warfare/icons/gravewarden_mail.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gravewarden_mail_lod1.glb",
+   "assets/warfare/models/items/gravewarden_mail_lod2.glb"
+  ],
   "slot": "torso",
   "stack": 1,
   "w": 2
  },
  "gravewarden_pauldrons": {
   "glb": "assets/warfare/models/items/gravewarden_pauldrons.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/gravewarden_pauldrons@base_female.glb",
   "h": 2,
   "icon": "assets/warfare/icons/gravewarden_pauldrons.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/gravewarden_pauldrons_lod1.glb",
+   "assets/warfare/models/items/gravewarden_pauldrons_lod2.glb"
+  ],
   "slot": "shoulders",
   "stack": 1,
   "w": 2
@@ -472,15 +556,38 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/heartbeat_sensor.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/heartbeat_sensor_lod1.glb",
+   "assets/warfare/models/guns/attachments/heartbeat_sensor_lod2.glb"
+  ],
   "mount": "side",
   "slot": "attachment",
   "stack": 1,
   "w": 1
  },
+ "helmet_bump": {
+  "glb": "assets/warfare/models/items/helmet_bump.glb",
+  "glb_female": "assets/warfare/models/items/helmet_bump@base_female.glb",
+  "h": 2,
+  "icon": "assets/warfare/icons/helmet_bump.webp",
+  "lods": [
+   "assets/warfare/models/items/helmet_bump_lod1.glb",
+   "assets/warfare/models/items/helmet_bump_lod2.glb"
+  ],
+  "skins": {
+   "black": {
+    "glb": "assets/warfare/models/items/helmet_bump_black.glb",
+    "icon": "assets/warfare/icons/helmet_bump_black.webp"
+   }
+  },
+  "slot": "head",
+  "stack": 1,
+  "tier": 1,
+  "w": 2
+ },
  "helmet_combat": {
   "glb": "assets/warfare/models/items/helmet_combat.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/helmet_combat@base_female.glb",
   "h": 2,
   "icon": "assets/warfare/icons/helmet_combat.webp",
   "lods": [
@@ -499,6 +606,27 @@
   },
   "slot": "head",
   "stack": 1,
+  "tier": 2,
+  "w": 2
+ },
+ "helmet_heavy": {
+  "glb": "assets/warfare/models/items/helmet_heavy.glb",
+  "glb_female": "assets/warfare/models/items/helmet_heavy@base_female.glb",
+  "h": 2,
+  "icon": "assets/warfare/icons/helmet_heavy.webp",
+  "lods": [
+   "assets/warfare/models/items/helmet_heavy_lod1.glb",
+   "assets/warfare/models/items/helmet_heavy_lod2.glb"
+  ],
+  "skins": {
+   "black": {
+    "glb": "assets/warfare/models/items/helmet_heavy_black.glb",
+    "icon": "assets/warfare/icons/helmet_heavy_black.webp"
+   }
+  },
+  "slot": "head",
+  "stack": 1,
+  "tier": 3,
   "w": 2
  },
  "holo": {
@@ -513,7 +641,10 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/holo.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/holo_lod1.glb",
+   "assets/warfare/models/guns/attachments/holo_lod2.glb"
+  ],
   "mount": "optic",
   "slot": "attachment",
   "stack": 1,
@@ -532,14 +663,17 @@
    ]
   },
   "icon": "assets/warfare/icons/hornet.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/hornet_lod1.glb",
+   "assets/warfare/models/guns/hornet_lod2.glb"
+  ],
   "slot": "gun",
   "stack": 1,
   "w": 3
  },
  "jacket_field": {
   "glb": "assets/warfare/models/items/jacket_field.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/jacket_field@base_female.glb",
   "h": 3,
   "icon": "assets/warfare/icons/jacket_field.webp",
   "lods": [
@@ -562,14 +696,18 @@
   },
   "slot": "torso",
   "stack": 1,
+  "tier": 1,
   "w": 2
  },
  "knee_pads": {
   "glb": "assets/warfare/models/items/knee_pads.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/knee_pads@base_female.glb",
   "h": 1,
   "icon": "assets/warfare/icons/knee_pads.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/knee_pads_lod1.glb",
+   "assets/warfare/models/items/knee_pads_lod2.glb"
+  ],
   "slot": "knees",
   "stack": 1,
   "w": 2
@@ -588,11 +726,34 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/laser.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/laser_lod1.glb",
+   "assets/warfare/models/guns/attachments/laser_lod2.glb"
+  ],
   "mount": "side",
   "slot": "attachment",
   "stack": 1,
   "w": 1
+ },
+ "legs_heavy": {
+  "glb": "assets/warfare/models/items/legs_heavy.glb",
+  "glb_female": "assets/warfare/models/items/legs_heavy@base_female.glb",
+  "h": 2,
+  "icon": "assets/warfare/icons/legs_heavy.webp",
+  "lods": [
+   "assets/warfare/models/items/legs_heavy_lod1.glb",
+   "assets/warfare/models/items/legs_heavy_lod2.glb"
+  ],
+  "skins": {
+   "black": {
+    "glb": "assets/warfare/models/items/legs_heavy_black.glb",
+    "icon": "assets/warfare/icons/legs_heavy_black.webp"
+   }
+  },
+  "slot": "legs",
+  "stack": 1,
+  "tier": 3,
+  "w": 2
  },
  "longreach": {
   "class": "sniper",
@@ -607,17 +768,23 @@
    ]
   },
   "icon": "assets/warfare/icons/longreach.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/longreach_lod1.glb",
+   "assets/warfare/models/guns/longreach_lod2.glb"
+  ],
   "slot": "gun",
   "stack": 1,
   "w": 5
  },
  "mask_shemagh": {
   "glb": "assets/warfare/models/items/mask_shemagh.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/mask_shemagh@base_female.glb",
   "h": 1,
   "icon": "assets/warfare/icons/mask_shemagh.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/mask_shemagh_lod1.glb",
+   "assets/warfare/models/items/mask_shemagh_lod2.glb"
+  ],
   "skins": {
    "black": {
     "glb": "assets/warfare/models/items/mask_shemagh_black.glb",
@@ -651,7 +818,10 @@
    ]
   },
   "icon": "assets/warfare/icons/mule12.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/mule12_lod1.glb",
+   "assets/warfare/models/guns/mule12_lod2.glb"
+  ],
   "slot": "gun",
   "stack": 1,
   "w": 4
@@ -667,7 +837,10 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/muzzle_brake.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/muzzle_brake_lod1.glb",
+   "assets/warfare/models/guns/attachments/muzzle_brake_lod2.glb"
+  ],
   "mount": "muzzle",
   "slot": "attachment",
   "stack": 1,
@@ -694,7 +867,10 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/pistol_suppressor.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/pistol_suppressor_lod1.glb",
+   "assets/warfare/models/guns/attachments/pistol_suppressor_lod2.glb"
+  ],
   "mount": "muzzle",
   "slot": "attachment",
   "stack": 1,
@@ -702,10 +878,13 @@
  },
  "plate_carrier": {
   "glb": "assets/warfare/models/items/plate_carrier.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/plate_carrier@base_female.glb",
   "h": 3,
   "icon": "assets/warfare/icons/plate_carrier.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/plate_carrier_lod1.glb",
+   "assets/warfare/models/items/plate_carrier_lod2.glb"
+  ],
   "skins": {
    "black": {
     "glb": "assets/warfare/models/items/plate_carrier_black.glb",
@@ -718,6 +897,27 @@
   },
   "slot": "vest",
   "stack": 1,
+  "tier": 2,
+  "w": 3
+ },
+ "plate_heavy": {
+  "glb": "assets/warfare/models/items/plate_heavy.glb",
+  "glb_female": "assets/warfare/models/items/plate_heavy@base_female.glb",
+  "h": 3,
+  "icon": "assets/warfare/icons/plate_heavy.webp",
+  "lods": [
+   "assets/warfare/models/items/plate_heavy_lod1.glb",
+   "assets/warfare/models/items/plate_heavy_lod2.glb"
+  ],
+  "skins": {
+   "black": {
+    "glb": "assets/warfare/models/items/plate_heavy_black.glb",
+    "icon": "assets/warfare/icons/plate_heavy_black.webp"
+   }
+  },
+  "slot": "vest",
+  "stack": 1,
+  "tier": 3,
   "w": 3
  },
  "red_dot": {
@@ -734,7 +934,10 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/red_dot.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/red_dot_lod1.glb",
+   "assets/warfare/models/guns/attachments/red_dot_lod2.glb"
+  ],
   "mount": "optic",
   "slot": "attachment",
   "stack": 1,
@@ -772,7 +975,10 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/scope_4x.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/scope_4x_lod1.glb",
+   "assets/warfare/models/guns/attachments/scope_4x_lod2.glb"
+  ],
   "mount": "optic",
   "slot": "attachment",
   "stack": 1,
@@ -787,7 +993,10 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/scope_8x.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/scope_8x_lod1.glb",
+   "assets/warfare/models/guns/attachments/scope_8x_lod2.glb"
+  ],
   "mount": "optic",
   "slot": "attachment",
   "stack": 1,
@@ -803,6 +1012,46 @@
   "stack": 500,
   "w": 1
  },
+ "shirt_ballistic": {
+  "glb": "assets/warfare/models/items/shirt_ballistic.glb",
+  "glb_female": "assets/warfare/models/items/shirt_ballistic@base_female.glb",
+  "h": 3,
+  "icon": "assets/warfare/icons/shirt_ballistic.webp",
+  "lods": [
+   "assets/warfare/models/items/shirt_ballistic_lod1.glb",
+   "assets/warfare/models/items/shirt_ballistic_lod2.glb"
+  ],
+  "skins": {
+   "black": {
+    "glb": "assets/warfare/models/items/shirt_ballistic_black.glb",
+    "icon": "assets/warfare/icons/shirt_ballistic_black.webp"
+   }
+  },
+  "slot": "torso",
+  "stack": 1,
+  "tier": 3,
+  "w": 2
+ },
+ "smock_padded": {
+  "glb": "assets/warfare/models/items/smock_padded.glb",
+  "glb_female": "assets/warfare/models/items/smock_padded@base_female.glb",
+  "h": 3,
+  "icon": "assets/warfare/icons/smock_padded.webp",
+  "lods": [
+   "assets/warfare/models/items/smock_padded_lod1.glb",
+   "assets/warfare/models/items/smock_padded_lod2.glb"
+  ],
+  "skins": {
+   "urban": {
+    "glb": "assets/warfare/models/items/smock_padded_urban.glb",
+    "icon": "assets/warfare/icons/smock_padded_urban.webp"
+   }
+  },
+  "slot": "torso",
+  "stack": 1,
+  "tier": 2,
+  "w": 2
+ },
  "stag": {
   "class": "sniper",
   "glb": "assets/warfare/models/guns/stag.glb",
@@ -816,7 +1065,10 @@
    ]
   },
   "icon": "assets/warfare/icons/stag.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/stag_lod1.glb",
+   "assets/warfare/models/guns/stag_lod2.glb"
+  ],
   "slot": "gun",
   "stack": 1,
   "w": 5
@@ -832,7 +1084,10 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/suppressor.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/suppressor_lod1.glb",
+   "assets/warfare/models/guns/attachments/suppressor_lod2.glb"
+  ],
   "mount": "muzzle",
   "slot": "attachment",
   "stack": 1,
@@ -864,18 +1119,44 @@
   "glb_female": null,
   "h": 1,
   "icon": "assets/warfare/icons/torch.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/attachments/torch_lod1.glb",
+   "assets/warfare/models/guns/attachments/torch_lod2.glb"
+  ],
   "mount": "side",
   "slot": "attachment",
   "stack": 1,
   "w": 1
  },
+ "trousers_armoured": {
+  "glb": "assets/warfare/models/items/trousers_armoured.glb",
+  "glb_female": "assets/warfare/models/items/trousers_armoured@base_female.glb",
+  "h": 2,
+  "icon": "assets/warfare/icons/trousers_armoured.webp",
+  "lods": [
+   "assets/warfare/models/items/trousers_armoured_lod1.glb",
+   "assets/warfare/models/items/trousers_armoured_lod2.glb"
+  ],
+  "skins": {
+   "urban": {
+    "glb": "assets/warfare/models/items/trousers_armoured_urban.glb",
+    "icon": "assets/warfare/icons/trousers_armoured_urban.webp"
+   }
+  },
+  "slot": "legs",
+  "stack": 1,
+  "tier": 2,
+  "w": 2
+ },
  "trousers_cargo": {
   "glb": "assets/warfare/models/items/trousers_cargo.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/trousers_cargo@base_female.glb",
   "h": 2,
   "icon": "assets/warfare/icons/trousers_cargo.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/trousers_cargo_lod1.glb",
+   "assets/warfare/models/items/trousers_cargo_lod2.glb"
+  ],
   "skins": {
    "desert": {
     "glb": "assets/warfare/models/items/trousers_cargo_desert.glb",
@@ -892,14 +1173,18 @@
   },
   "slot": "legs",
   "stack": 1,
+  "tier": 1,
   "w": 2
  },
  "tshirt": {
   "glb": "assets/warfare/models/items/tshirt.glb",
-  "glb_female": null,
+  "glb_female": "assets/warfare/models/items/tshirt@base_female.glb",
   "h": 3,
   "icon": "assets/warfare/icons/tshirt.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/items/tshirt_lod1.glb",
+   "assets/warfare/models/items/tshirt_lod2.glb"
+  ],
   "skins": {
    "black": {
     "glb": "assets/warfare/models/items/tshirt_black.glb",
@@ -918,6 +1203,26 @@
   "stack": 1,
   "w": 2
  },
+ "vest_soft": {
+  "glb": "assets/warfare/models/items/vest_soft.glb",
+  "glb_female": "assets/warfare/models/items/vest_soft@base_female.glb",
+  "h": 3,
+  "icon": "assets/warfare/icons/vest_soft.webp",
+  "lods": [
+   "assets/warfare/models/items/vest_soft_lod1.glb",
+   "assets/warfare/models/items/vest_soft_lod2.glb"
+  ],
+  "skins": {
+   "black": {
+    "glb": "assets/warfare/models/items/vest_soft_black.glb",
+    "icon": "assets/warfare/icons/vest_soft_black.webp"
+   }
+  },
+  "slot": "vest",
+  "stack": 1,
+  "tier": 1,
+  "w": 3
+ },
  "vigil": {
   "class": "dmr",
   "glb": "assets/warfare/models/guns/vigil.glb",
@@ -931,7 +1236,10 @@
    ]
   },
   "icon": "assets/warfare/icons/vigil.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/vigil_lod1.glb",
+   "assets/warfare/models/guns/vigil_lod2.glb"
+  ],
   "slot": "gun",
   "stack": 1,
   "w": 5
@@ -949,7 +1257,10 @@
    ]
   },
   "icon": "assets/warfare/icons/warden.webp",
-  "lods": [],
+  "lods": [
+   "assets/warfare/models/guns/warden_lod1.glb",
+   "assets/warfare/models/guns/warden_lod2.glb"
+  ],
   "slot": "sidearm",
   "stack": 1,
   "w": 2

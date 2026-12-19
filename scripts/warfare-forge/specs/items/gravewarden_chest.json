@@ -1,0 +1,155 @@
+{
+ "id": "gravewarden_chest",
+ "kind": "item",
+ "slot": "vest",
+ "inv": {"w": 3, "h": 3, "stack": 1},
+ "set": "gravewarden",
+ "tags": [
+  "skin",
+  "necro",
+  "gravewarden"
+ ],
+ "category": "armour",
+ "texture": 768,
+ "tris": 5500,
+ "game": {
+  "color": 512,
+  "normal": 384,
+  "rough": 192
+ },
+ "note": "Gravewarden bone-cage chest: a vertebral column down the sternum, iron-bound ribs over a dark plate, filigree plates with shoulder bosses, a tall flared leather collar and vertebrae down the back. Part of the Gravewarden skin set; original design.",
+ "materials": {
+  "iron": {
+   "kind": "iron",
+   "color": "#5c5f66",
+   "wear": 0.7,
+   "dirt": 0.15
+  },
+  "rivet": {
+   "kind": "iron",
+   "color": "#4a4440",
+   "wear": 0.9,
+   "dirt": 0.3
+  },
+  "bone": {
+   "kind": "bone",
+   "color": "#c2b292",
+   "wear": 0.2,
+   "dirt": 0.6
+  },
+  "leather": {
+   "kind": "leather",
+   "color": "#2a1e17",
+   "wear": 0.5,
+   "dirt": 0.6
+  },
+  "cloth": {
+   "kind": "fabric",
+   "color": "#1c1a1d",
+   "wear": 0.3,
+   "dirt": 0.8
+  },
+  "mail": {
+   "kind": "mail",
+   "color": "#7a7d84",
+   "wear": 0.4,
+   "dirt": 0.6
+  },
+  "cape": {
+   "kind": "cloth_torn",
+   "color": "#121012",
+   "wear": 0.3,
+   "dirt": 0.9
+  },
+  "metal": {
+   "kind": "iron",
+   "color": "#6a6058",
+   "wear": 0.9,
+   "dirt": 0.2
+  },
+  "cloak": {
+   "kind": "cloth_torn",
+   "color": "#1c0507",
+   "wear": 0.3,
+   "dirt": 0.9,
+   "blood": 0.15
+  },
+  "lining": {
+   "kind": "fabric",
+   "color": "#3e080c",
+   "wear": 0.3,
+   "dirt": 0.5
+  },
+  "scale": {
+   "kind": "mail",
+   "color": "#5e6168",
+   "wear": 0.5,
+   "dirt": 0.5
+  },
+  "blade": {
+   "kind": "iron",
+   "color": "#8a8f98",
+   "wear": 0.35,
+   "dirt": 0.05
+  },
+  "ribbone": {
+   "kind": "bone",
+   "color": "#48443e",
+   "wear": 0.7,
+   "dirt": 1.0
+  },
+  "underlay": {
+   "kind": "iron",
+   "color": "#2c2b2e",
+   "wear": 0.5,
+   "dirt": 0.4
+  },
+  "collar": {
+   "kind": "leather",
+   "color": "#1b1512",
+   "wear": 0.6,
+   "dirt": 0.5
+  },
+  "edge": {
+   "kind": "iron",
+   "color": "#c9ccd2",
+   "wear": 0.1,
+   "dirt": 0.0
+  }
+ },
+ "garment": [],
+ "gear": [
+  {
+   "type": "cuirass",
+   "style": "bone_cage",
+   "bands": 7,
+   "ribs": 5,
+   "column": 9,
+   "bone": "ribbone",
+   "under": "underlay",
+   "plate": "blade",
+   "plate_rim": "edge",
+   "filigree": "edge",
+   "boss": "blade",
+   "collar": {
+    "height": 0.2,
+    "open": 104,
+    "lames": 1,
+    "points": 0,
+    "dag": 0,
+    "flare": 0.4,
+    "width": 1.06,
+    "thick": 0.009,
+    "mat": "collar",
+    "rim": "iron",
+    "rim_r": 0.0045,
+    "reach": 0.1
+   }
+  },
+  {
+   "type": "spine_ridge",
+   "count": 11
+  }
+ ],
+ "variants": {}
+}

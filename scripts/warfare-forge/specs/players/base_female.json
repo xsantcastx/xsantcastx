@@ -1,0 +1,92 @@
+{
+  "id": "player_female",
+  "kind": "base",
+  "note": "Female base body: the base with sex 1 (body thread knob in forge/body.py), same skeleton and bone names. The other proportion numbers are a PLACEHOLDER so fits can be checked before that knob lands; drop them for whatever the body thread suggests. Items are built once per base: items/<id>@base_female.glb. Veteran face by default (owner 2026-12-18: every soldier a grim, scarred veteran): face pass 6 knobs; loadout presets vary it. Game hair: the slick cards are thinned (24 locks, 4 strands, 5 rows, ~3k tris) to fit the item budget; hero renders grow strand hair instead.",
+  "body": {
+    "sex": 1,
+    "height": 1.7,
+    "bulk": 0.9,
+    "shoulders": 0.86,
+    "chest": 0.94,
+    "waist": 0.84,
+    "hips": 1.12,
+    "belly": 0.9,
+    "arm_bulk": 0.8,
+    "leg_bulk": 0.95,
+    "hand": 0.86,
+    "head": 0.96,
+    "neck": 0.88,
+    "jaw": 0.82,
+    "chin": 0.9,
+    "lips": 1.2,
+    "nose": 0.9,
+    "beard": "none",
+    "hair": "slick",
+    "hair_len": 0.26,
+    "face_gaunt": 0.35,
+    "eyes_deep": 0.5,
+    "brow": 0.2,
+    "frown": 0.45,
+    "scars": 1,
+    "age": 0.3
+  },
+  "tris": 6500,
+  "texture": 1024,
+  "materials": {
+    "skin": {
+      "kind": "skin",
+      "color": "skin_mid",
+      "wear": 0,
+      "dirt": 0.6
+    },
+    "undershirt": {
+      "kind": "fabric",
+      "color": "#4a4740",
+      "wear": 0.2,
+      "dirt": 0.7
+    },
+    "shorts": {
+      "kind": "fabric",
+      "color": "#2e2c28",
+      "wear": 0.2,
+      "dirt": 0.7
+    },
+    "socks": {
+      "kind": "fabric",
+      "color": "#3a3631",
+      "wear": 0.1,
+      "dirt": 1.0
+    },
+    "hair": {
+      "kind": "fabric",
+      "color": "#1e1712",
+      "wear": 0,
+      "dirt": 0.3,
+      "scale": 3.0
+    }
+  },
+  "outfit": {
+    "torso": "undershirt",
+    "hips": "shorts",
+    "thigh": "shorts",
+    "foot": "socks"
+  },
+  "thickness": {
+    "undershirt": 0.004,
+    "shorts": 0.005
+  },
+  "gear": [
+    {
+      "type": "hair",
+      "style": "slick",
+      "recede": 0.0,
+      "locks": 24,
+      "strands": 4,
+      "loose": 0,
+      "rows": 5
+    },
+    {
+      "type": "eyes_human"
+    }
+  ]
+}

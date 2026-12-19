@@ -1,0 +1,5 @@
+{"id": "soldier_gravewarden_mix", "kind": "loadout", "base": "base",
+ "note": "Mix-and-match example: the soldier kit with three Gravewarden skin pieces swapped in by slot (vest, shoulders, cape).",
+ "items": ["jacket_field", "trousers_cargo", "boots_combat", "gloves_tactical", "helmet_combat", "goggles",
+           "mask_shemagh", "gravewarden_chest", "gravewarden_pauldrons", "gravewarden_cape", "belt_rig", "knee_pads"],
+ "variants": {"boots_combat": "black", "mask_shemagh": "black"}}

@@ -1,0 +1,58 @@
+{
+  "kind": "loot",
+  "id": "thermal",
+  "piece": "loot_thermal",
+  "category": "loot/gadget",
+  "scale": [
+    1.6,
+    1.6,
+    1.6
+  ],
+  "about": "Thermal goggles: one wide amber-glowing objective, harness.",
+  "materials": {
+    "main": {
+      "kind": "polymer",
+      "color": "charcoal",
+      "wear": 0.2,
+      "dirt": 0.3,
+      "scale": 4
+    },
+    "glow": {
+      "kind": "glow",
+      "color": "#ff8a2a",
+      "emit": 3.0
+    },
+    "strap": {
+      "kind": "fabric",
+      "color": "coyote",
+      "wear": 0.2,
+      "dirt": 0.5,
+      "scale": 4
+    }
+  },
+  "inv": {
+    "w": 2,
+    "h": 1,
+    "slot": "eyes",
+    "stack": 1
+  },
+  "tags": [
+    "gadget",
+    "optics",
+    "thermal"
+  ],
+  "tris": 900,
+  "texture": 256,
+  "seed": 3,
+  "weather": {
+    "main": {
+      "chips": 0.4,
+      "grime": 0.6,
+      "scale": 4
+    },
+    "strap": {
+      "grime": 0.7,
+      "scale": 4
+    }
+  }
+}

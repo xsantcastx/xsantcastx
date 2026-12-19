@@ -1,0 +1,68 @@
+{
+  "kind": "loot",
+  "id": "noise_lure",
+  "piece": "loot_throwable",
+  "category": "loot/throwable",
+  "params": {
+    "throwable": "noise_lure"
+  },
+  "about": "Zombie lure: a taped tin can with an alarm bell and a blinking red light.",
+  "tags": [
+    "throwable",
+    "grenade"
+  ],
+  "materials": {
+    "main": {
+      "kind": "metal_painted",
+      "color": "#8a8478",
+      "wear": 0.5,
+      "dirt": 0.6
+    },
+    "steel": {
+      "kind": "metal_painted",
+      "color": "#6e7072",
+      "wear": 0.3,
+      "dirt": 0.4,
+      "metal": 1.0,
+      "rough": 0.38
+    },
+    "tape": {
+      "kind": "fabric",
+      "color": "#8a7a3a",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "glow": {
+      "kind": "glow",
+      "color": "#ff2a1a",
+      "emit": 5.0
+    }
+  },
+  "weather": {
+    "main": {
+      "rust": 0.5,
+      "grime": 0.6,
+      "scale": 5
+    },
+    "steel": {
+      "rust": 0.4,
+      "scale": 5
+    }
+  },
+  "inv": {
+    "w": 1,
+    "h": 1,
+    "slot": "throwable",
+    "stack": 3,
+    "ingame": false,
+    "why": "no use in the sim yet: melee and throwing land in a follow-up"
+  },
+  "scale": [
+    2.8,
+    2.8,
+    2.8
+  ],
+  "tris": 1200,
+  "texture": 256,
+  "seed": 3
+}

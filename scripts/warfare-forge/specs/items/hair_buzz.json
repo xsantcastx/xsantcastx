@@ -1,0 +1,12 @@
+{
+ "id": "hair_buzz",
+ "kind": "hair",
+ "slot": "hair",
+ "tags": [
+  "hair",
+  "look"
+ ],
+ "category": "hair",
+ "style": "buzz",
+ "note": "Clipper cut, ~6 mm, the scalp showing through. Grown with forge/groom.py, baked to shell + cards by hair.py."
+}
