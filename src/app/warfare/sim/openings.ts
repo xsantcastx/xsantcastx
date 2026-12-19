@@ -86,8 +86,8 @@ export function soldierOpenings(w: World, s: Soldier, dt: number): void {
 }
 
 /** A zombie hits an opening for `dmg`: planks first, then the door or the glass. */
-export function batter(w: World, z: Zombie, o: Opening, dmg: number): void {
-  const zid = `z:${z.id}`;
+/** `by` is the ledger id of whoever hits it: `z:<id>` for a zombie, a soldier's id for a risen soldier. */
+export function batter(w: World, zid: string, o: Opening, dmg: number): void {
   const c = centre(w, o.i);
   if (o.planks > 0) {
     o.plankHp -= dmg;
@@ -168,7 +168,7 @@ export function zombieWaypoint(w: World, z: Zombie, gx: number, gy: number): { x
 }
 
 /** The opening that blocks a zombie stepping toward angle `a`, if any. */
-export function blockingOpening(w: World, z: Zombie, a: number): Opening | null {
+export function blockingOpening(w: World, z: { x: number; y: number }, a: number): Opening | null {
   const ops = w.map.openings;
   if (!ops?.size) return null;
   const reach = ZOMBIE_RADIUS + TILE * 0.45;

@@ -53,7 +53,8 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.tier.legend': { en: 'Legend', es: 'Leyenda' },
   'warfare.infected.title': { en: 'INFECTED {{time}}', es: 'INFECTADO {{time}}' },
   'warfare.infected.sub': { en: 'Reach Doc Ivy in Haven to be cured', es: 'Llega hasta Doc Ivy en Haven para curarte' },
-  'warfare.risen': { en: 'You rose as a zombie: bite the living ({{s}}s) · kills {{n}}', es: 'Te has levantado como zombi: muerde a los vivos ({{s}} s) · bajas {{n}}' },
+  'warfare.risen': { en: 'Zombie {{s}}s · click to lunge and bite · kills {{n}}', es: 'Zombi {{s}} s · clic para abalanzarte y morder · bajas {{n}}' },
+  'warfare.risenTouch': { en: 'Zombie {{s}}s · push the right stick to lunge and bite · kills {{n}}', es: 'Zombi {{s}} s · empuja el stick derecho para morder · bajas {{n}}' },
   'warfare.night': { en: 'Night: the dead are faster · dawn in {{time}}', es: 'Noche: los muertos son más rápidos · amanece en {{time}}' },
   'warfare.nightFalls': { en: 'Night falls in {{time}}', es: 'La noche cae en {{time}}' },
 

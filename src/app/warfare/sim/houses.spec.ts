@@ -71,6 +71,26 @@ describe('Warfare houses', () => {
     expect(drainEvents(w).some(e => e.type === 'opening' && e.why === 'plank')).toBeTrue();
   });
 
+  it('a risen soldier claws a shut door down when nobody is in reach', () => {
+    const w = createWorld(20261218, 0, 0);
+    w.zombies.length = 0; w.spawnCheckAt = Infinity;
+    const o = outerDoor(w);
+    o.open = false; o.broken = false; o.hp = DOOR_HP; o.planks = 1; o.plankHp = 40;
+    const c = px(w, o.i);
+    const s = addSoldier(w, 'me', 'Me', false);
+    s.x = c.x + o.ox * TILE * 0.9; s.y = c.y + o.oy * TILE * 0.9; s.inSafe = false; s.shieldUntil = 0;
+    s.risen = { until: 1e9, kind: 'walker', by: 'z:1', byKind: 'walker', bites: 0, kills: 0, damage: 0, biteAt: 0 };
+    const aim = Math.atan2(c.y - s.y, c.x - s.x);
+    let broke = false;
+    for (let i = 0; i < 60 * 60 && !broke; i++) {
+      s.input = { ...idle, aim, fire: true };
+      step(w, 1 / 60);
+      for (const e of drainEvents(w)) if (e.type === 'opening' && e.why === 'break') broke = true;
+    }
+    expect(o.planks).toBe(0);
+    expect(broke).toBeTrue();
+  });
+
   it('a zombie hunting someone inside batters the door down, planks first', () => {
     const w = createWorld(20261218, 0, 0);
     w.zombies.length = 0;

@@ -185,12 +185,25 @@ export function undeadTick(w: World): void {
 
 export const RISEN = {
   seconds: 60,
-  hp: 150,
+  hp: 200,
   /** A shamble next to a soldier, still faster than a Walker so the minute is fun. */
   speed: SOLDIER_SPEED * 0.75,
-  bite: 25,
-  biteEvery: 0.8,
-  reach: SOLDIER_RADIUS * 2 + 8,
+  bite: 30,
+  /** One swipe per press, never faster than this (seconds). */
+  biteEvery: 0.7,
+  reach: SOLDIER_RADIUS * 2 + 12,
+  /**
+   * The lunge (owner playtest, 2026-12-19: "as a zombie I can only walk"): a swipe leaps up to this far
+   * at living prey inside the cone in front of you, the way a Hunter pounces in Left 4 Dead or a killer
+   * lunges in Dead by Daylight. It is what lets a shambling zombie catch a soldier who runs.
+   */
+  lunge: TILE * 2.5,
+  /** A bitten soldier can't fire for this long (seconds). */
+  flinch: 0.55,
+  /** What a hit does to a risen soldier, times the damage (dead flesh shrugs off half of it). */
+  hurt: 0.5,
+  /** Half-width of the lunge cone round your aim (radians). */
+  cone: Math.PI / 3,
   /** Risen bots chase living soldiers inside this range. */
   hunt: 600,
 };
@@ -205,6 +218,8 @@ export interface RisenState {
   kills: number;
   damage: number;
   biteAt: number;
+  /** Swipes made this minute (the client plays the claw on each new one). */
+  swings?: number;
 }
 
 /**
@@ -246,6 +261,8 @@ export interface UndeadHooks {
   bite(w: World, victim: Soldier, dmg: number, by: Soldier): void;
   /** The minute is over: back to Haven. */
   respawn(w: World, s: Soldier): void;
+  /** Claw at a door, window or its planks in front of you; true when something was there to hit. */
+  smash(w: World, s: Soldier, aim: number, dmg: number): boolean;
 }
 
 /** Called by world.ts when a soldier dies to a zombie, a Bloater's blast, or a risen soldier's bite. */
@@ -287,19 +304,43 @@ export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks):
   if (my) tryMove(s.x, s.y + my * speed);
   s.inSafe = false;
 
-  // Fire is the bite: the closest living soldier in reach who can be hurt.
+  // Fire is a swipe (one per press of the cooldown): it always plays, so the button never does nothing.
+  // Living prey in reach, or in the cone up to a lunge away, gets leapt at and bitten; with nobody
+  // there it claws at the door, window or planks in front of you, like the dead outside.
   if (!inp.fire || w.time < r.biteAt) return;
-  let prey: Soldier | null = null, best = RISEN.reach;
-  for (const o of w.soldiers.values()) {
-    if (o === s || !o.alive || o.risen || o.inSafe || w.time < o.shieldUntil) continue;
-    const d = Math.hypot(o.x - s.x, o.y - s.y);
-    if (d < best) { best = d; prey = o; }
-  }
-  if (!prey) return;
   r.biteAt = w.time + RISEN.biteEvery;
+  r.swings = (r.swings ?? 0) + 1;
+  const prey = risenPrey(w, s);
+  if (!prey) { hooks.smash(w, s, s.aim, RISEN.bite); return; }
+  const a = Math.atan2(prey.y - s.y, prey.x - s.x);
+  s.aim = a;
+  // The lunge: up to RISEN.lunge toward the prey, stopping at walls, safe zones and the prey itself.
+  let left = Math.min(RISEN.lunge, Math.hypot(prey.x - s.x, prey.y - s.y) - (SOLDIER_RADIUS * 2 + 2));
+  while (left > 0) {
+    const stepLen = Math.min(4, left);
+    const ox = s.x, oy = s.y;
+    tryMove(s.x + Math.cos(a) * stepLen, s.y + Math.sin(a) * stepLen);
+    if (s.x === ox && s.y === oy) break;
+    left -= stepLen;
+  }
+  if (Math.hypot(prey.x - s.x, prey.y - s.y) > RISEN.reach) return;
   r.bites++;
   r.damage += Math.min(prey.hp, RISEN.bite);
   hooks.bite(w, prey, RISEN.bite, s);
+}
+
+/** Who a risen soldier's swipe goes for: the closest living soldier in reach, or in the lunge cone. */
+export function risenPrey(w: World, s: Soldier): Soldier | null {
+  let prey: Soldier | null = null, best = Infinity;
+  for (const o of w.soldiers.values()) {
+    if (o === s || !o.alive || o.risen || o.inSafe || w.time < o.shieldUntil) continue;
+    const d = Math.hypot(o.x - s.x, o.y - s.y);
+    if (d >= best || d > RISEN.reach + RISEN.lunge) continue;
+    let off = Math.abs(Math.atan2(o.y - s.y, o.x - s.x) - s.aim) % (Math.PI * 2);
+    if (off > Math.PI) off = Math.PI * 2 - off;
+    if (d <= RISEN.reach || off <= RISEN.cone) { best = d; prey = o; }
+  }
+  return prey;
 }
 
 /** A bot that rose: chase the closest living soldier outside the safe zones, bite when close. */
@@ -314,7 +355,7 @@ function driveRisenBot(w: World, s: Soldier): void {
   }
   if (prey) {
     inp.aim = Math.atan2(prey.y - s.y, prey.x - s.x);
-    inp.fire = best < RISEN.reach;
+    inp.fire = best < RISEN.reach + RISEN.lunge * 0.6;
   } else {
     // Nobody near: drift outward, away from Haven, where the living go.
     const away = Math.atan2(s.y - MAP_PX / 2, s.x - MAP_PX / 2);
