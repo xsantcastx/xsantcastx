@@ -122,7 +122,7 @@ export const WARFARE_ITEMS_I18N: Readonly<Record<string, { en: string; es: strin
   'warfare.mount.side': { en: 'Side', es: 'Lateral' },
   'warfare.mount.mag': { en: 'Mag', es: 'Cargador' },
 
-  'warfare.bag.title': { en: 'Bag', es: 'Mochila' },
+  'warfare.bag.title': { en: 'Inventory', es: 'Inventario' },
   'warfare.bag.button': { en: 'Bag', es: 'Mochila' },
   'warfare.bag.close': { en: 'Close', es: 'Cerrar' },
   'warfare.bag.ground': { en: 'On the ground', es: 'En el suelo' },

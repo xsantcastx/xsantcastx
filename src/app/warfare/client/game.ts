@@ -166,6 +166,7 @@ export class WarfareGame {
     this.bag = new BagPanel(host.bag, {
       view: () => this.bagView(),
       rev: () => this.bagRev(),
+      armour: () => ({ n: this.me.armour, max: this.me.maxArmour ?? 0 }),
       op: (o: BagOp) => this.bagOp(o),
     }, host.t, host.touch);
   }
@@ -628,8 +629,10 @@ export class WarfareGame {
 
   private bagRev(): string {
     const me = this.me;
-    const piles = this.nearPiles().map(p => p.id).join(',');
-    return `${me.invRev ?? 0}:${this.world.loot.rev}:${piles}:${me.alive}:${me.guns[0].serial}:${me.guns[1].serial}:${Math.round(me.armour)}:${me.using?.id ?? ''}:${me.scrap ?? 0}`;
+    // Only the piles within reach count: the world's loot changes all the time out in the war zone
+    // (drops, despawns, crates), and redrawing the Bag for that made it flicker under the mouse.
+    const piles = this.nearPiles().map(p => `${p.id}=${p.items.map(i => `${i.id}x${i.qty}`).join('+')}`).join(',');
+    return `${me.invRev ?? 0}:${piles}:${me.alive}:${me.guns[0].serial}:${me.guns[1].serial}:${me.maxArmour ?? 0}:${me.using?.id ?? ''}:${me.scrap ?? 0}`;
   }
 
   private nearPiles() {
@@ -651,7 +654,7 @@ export class WarfareGame {
       pile: p.id, of: p.of ? (w.soldiers.get(p.of)?.name ?? p.of) : undefined,
       items: p.items.map(i => { const [cw, ch] = size(i); return { uid: i.uid, id: i.id, qty: i.qty, x: 0, y: 0, w: cw, h: ch, rot: false, ...extra(i) }; }),
     }));
-    return { cols: BAG_COLS, rows: bagRows(me.inv), items, equip, ground, scrap: me.scrap ?? 0, armour: me.armour, armourMax: me.maxArmour, using: me.using?.id ?? null, alive: me.alive };
+    return { cols: BAG_COLS, rows: bagRows(me.inv), items, equip, ground, scrap: me.scrap ?? 0, armour: me.armour, armourMax: me.maxArmour, using: me.using?.id ?? null, alive: me.alive, hand: me.active };
   }
 
   /** A Bag screen action: the sim decides (offline here; through the front server when online). */
@@ -910,7 +913,8 @@ export class WarfareGame {
     ro.observe(this.canvas);
     this.cleanups.push(() => ro.disconnect());
     on(window, 'keydown', e => {
-      if (e.code === 'Escape') { this.host.onMenu(); return; }
+      // Esc closes the inventory first (owner, 2026-12-19); only with nothing open does it bring up the menu.
+      if (e.code === 'Escape') { if (this.bag.isOpen) { e.preventDefault(); this.bag.setOpen(false); } else this.host.onMenu(); return; }
       if ((e.target as HTMLElement)?.closest?.('button, a, input')) return;
       if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); this.keys.clear(); this.chat.open(); return; }
       this.keys.add(e.code);
@@ -1006,6 +1010,8 @@ export class WarfareGame {
         this.camX = x; this.camY = y;
       },
       screenOf: (x: number, y: number) => this.view.toScreen(x, y),
+      /** Put any catalogue item in your bag (offline playtests and screenshots). Returns what did not fit. */
+      give: (id: string, n = 1) => addToBag(this.me.inv, sizer(this.world), id, n),
       /** Wear these gear items (item ids) right now, straight from nowhere (model screenshots and playtests). */
       dress: (ids: string[]) => {
         const me = this.me, size = sizer(this.world);
