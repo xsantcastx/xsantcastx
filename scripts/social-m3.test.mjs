@@ -8,6 +8,8 @@ import { PROTOCOL, createSocialServer } from './social-server.mjs';
 import { memoryStore } from './social-identity.mjs';
 import { load } from './world-sim-build.mjs';
 import { readFileSync } from 'node:fs';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 
 /** combat-sim's walk between pulls (read from its source: importing it runs the whole sim). */
 const TRAVEL = Number(/export const TRAVEL = (\d+(?:\.\d+)?);/.exec(readFileSync(new URL('./combat-sim.mjs', import.meta.url), 'utf8'))[1]);
@@ -285,7 +287,11 @@ test('protocol 9: a world boss\'s omen reaches every protocol-9 Keeper anywhere 
 
 test('protocol 9: every area loaded with Keepers spread over them stays well inside one vCPU and 512 MiB', async () => {
   const t = { now: T0 };
-  const heap0 = process.memoryUsage().heapUsed;
+  // Heap is read after a full GC, so it counts what the world keeps, not garbage V8 hasn't collected yet (that part
+  // swings with the machine: 101-115 MB locally, 159 MB once on CI). Works without --expose-gc (Node's documented trick).
+  const gc = globalThis.gc ?? (setFlagsFromString('--expose-gc'), runInNewContext('gc'));
+  const heapNow = () => { gc(); gc(); return process.memoryUsage().heapUsed; };
+  const heap0 = heapNow();
   const all = WORLD_AREAS_ALL.map(a => world(a, t, `cpu|${a}`));
   // 12 Keepers: three on each land's surface (walking; an act of sections — the Reach — gets one in each of three of its
   // wild sections, S7), the rest on floors with creatures; every other area dormant.
@@ -318,13 +324,13 @@ test('protocol 9: every area loaded with Keepers spread over them stays well ins
   };
   run(10);
   const { avg, max } = run(60);
-  const heapMB = (process.memoryUsage().heapUsed - heap0) / 1048576, rssMB = process.memoryUsage().rss / 1048576;
+  const heapMB = (heapNow() - heap0) / 1048576, rssMB = process.memoryUsage().rss / 1048576;
   const creatures = all.reduce((n, w) => n + w.mobs.mobs.length, 0);
   console.log(`# all ${all.length} areas, ${busy.length} Keepers, ${creatures} creatures: step avg ${avg.toFixed(2)} ms (max ${max.toFixed(1)}) of a 50 ms tick = ${(avg / 50 * 100).toFixed(1)}% of one vCPU; heap +${heapMB.toFixed(0)} MB, rss ${rssMB.toFixed(0)} MB`);
   assert.ok(avg < 10, `a step costs ${avg.toFixed(2)} ms (≤ 20% of a vCPU)`);
   // (rss here carries the TypeScript compiler the test loads the world with; the image runs the bundle, measured in the
-  // M3 handoff, docs/handoff/room-world.md.)
-  assert.ok(heapMB < 150, `the world's heap +${heapMB.toFixed(0)} MB`);
+  // M3 handoff, docs/handoff/room-world.md.) Retained heap after a full GC is ~8 MB; 64 MB is 8x headroom, still a leak alarm.
+  assert.ok(heapMB < 64, `the world's heap +${heapMB.toFixed(0)} MB`);
 });
 
 test('weather v1: the room owns the sky\'s roll — a Keeper hears the window and every land\'s roll from the room\'s clock, and again when the window turns', async t => {
