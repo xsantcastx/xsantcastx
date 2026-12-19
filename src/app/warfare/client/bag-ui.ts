@@ -36,6 +36,8 @@ export interface BagHost {
   view(): BagView;
   /** Bumps whenever the view would change (bag, body, ground nearby). */
   rev(): string;
+  /** Worn armour now and its cap: refilled every frame without redrawing the Bag (it regenerates). */
+  armour?(): { n: number; max: number };
   op(op: BagOp): boolean;
 }
 
@@ -185,10 +187,21 @@ export class BagPanel {
   update(): void {
     if (!this.opened || this.drag) return;
     const rev = this.host.rev();
-    if (rev === this.drawn) return;
+    if (rev === this.drawn) { this.refreshArmour(); return; }
     this.drawn = rev;
     this.view = this.host.view();
     this.render(this.view);
+  }
+
+  private armourEl: HTMLElement | null = null;
+  private armourShown = '';
+  private refreshArmour(): void {
+    const a = this.host.armour?.();
+    if (!a || !this.armourEl) return;
+    const txt = `${Math.round(a.n)} / ${a.max}`;
+    if (txt === this.armourShown) return;
+    this.armourShown = txt;
+    this.armourEl.textContent = this.t('warfare.bag.armour', { n: txt });
   }
 
   dispose(): void {
@@ -260,7 +273,8 @@ export class BagPanel {
     el('span', 'wf-b-coin', gold);
     el('span', 'wf-b-scrap', gold, v.scrap.toLocaleString());
     gold.title = t('warfare.bag.scrap', { n: v.scrap });
-    const arm = el('div', 'wf-b-armour', this.foot, t('warfare.bag.armour', { n: `${Math.round(v.armour)} / ${v.armourMax}` }));
+    this.armourShown = `${Math.round(v.armour)} / ${v.armourMax}`;
+    const arm = this.armourEl = el('div', 'wf-b-armour', this.foot, t('warfare.bag.armour', { n: this.armourShown }));
     arm.title = t('warfare.bag.armour', { n: '' });
     if (v.using) el('div', 'wf-b-using', this.foot, t('warfare.bag.using', { name: t(`warfare.item.${v.using}`) }));
   }
