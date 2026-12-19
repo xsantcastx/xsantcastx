@@ -376,8 +376,15 @@ export function moveSoldier(w: World, s: Soldier, dt: number): void {
     s.x = nx; s.y = ny;
     return true;
   };
+  const x0 = s.x, y0 = s.y;
   if (mx) tryMove(s.x + mx * speed, s.y);
   if (my) tryMove(s.x, s.y + my * speed);
+  // Stopped dead on something round (a sandbag end, barrel, lamp post)? Ease round it the way action games
+  // do: try the same step turned 30°, then 60°, either side. A flat wall head-on still stops you.
+  if ((mx || my) && Math.hypot(s.x - x0, s.y - y0) < speed * 0.25) {
+    const a = Math.atan2(my, mx), step = Math.hypot(mx, my) * speed;
+    for (const turn of [0.52, -0.52, 1.05, -1.05]) if (tryMove(s.x + Math.cos(a + turn) * step, s.y + Math.sin(a + turn) * step)) break;
+  }
 
   const wasIn = s.inSafe;
   s.inSafe = inSafeZone(s.x, s.y, w.time);

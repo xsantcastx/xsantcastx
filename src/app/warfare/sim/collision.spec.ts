@@ -1,6 +1,6 @@
 import { buildAshfall, circleFree, Tile } from './map';
-import { coverOf, placeProps } from './props';
-import { SOLDIER_RADIUS, TILE, ZOMBIE_RADIUS } from './rules';
+import { coverOf, exitLanes, placeProps, safeZones } from './props';
+import { DOOR_CLEAR, EXIT_RUN, EXIT_WIDTH, SOLDIER_RADIUS, TILE, ZOMBIE_RADIUS } from './rules';
 import { addSoldier, createWorld, step, type SoldierInput, type World } from './world';
 
 const input = (over: Partial<SoldierInput> = {}): SoldierInput => ({ mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null, ...over });
@@ -56,5 +56,50 @@ describe('Warfare collision (playtest: zombies walked through cover)', () => {
       }
       for (const z of w.zombies) expect(clear(w, z.x, z.y, ZOMBIE_RADIUS)).withContext(`zombie ${z.id} ${z.kind ?? 'walker'} at step ${i}`).toBeTrue();
     }
+  });
+
+  describe('exits stay clear (owner playtest 2026-12-19: could not get out of Haven past the sandbags)', () => {
+    for (const seed of [20261218, 1, 7, 42]) {
+      it(`seed ${seed}: Haven has at least 3 gates and every Outpost 2, each a lane ${EXIT_WIDTH / TILE} tiles wide with nothing solid in it`, () => {
+        const w = createWorld(seed, 0);
+        const lanes = exitLanes(w.map);
+        safeZones().forEach((_, zone) => {
+          expect(lanes.filter(l => l.zone === zone).length).withContext(`zone ${zone}`).toBeGreaterThanOrEqual(zone === 0 ? 3 : 2);
+        });
+        for (const l of lanes) {
+          const len = Math.hypot(l.x1 - l.x0, l.y1 - l.y0);
+          for (let d = 0; d <= len; d += 4) {
+            const x = l.x0 + ((l.x1 - l.x0) * d) / len, y = l.y0 + ((l.y1 - l.y0) * d) / len;
+            expect(circleFree(w.map, x, y, EXIT_WIDTH / 2 - 1)).withContext(`zone ${l.zone} gate ${l.angle.toFixed(2)} at ${d.toFixed(0)} px`).toBeTrue();
+          }
+        }
+      });
+    }
+
+    it('a soldier walks straight out of every gate, from inside the zone to past the ring, without stopping', () => {
+      const w = createWorld(20261218, 0);
+      for (const l of exitLanes(w.map)) {
+        const me = addSoldier(w, `walker-${l.zone}-${l.angle.toFixed(2)}`, 'Tester', false);
+        me.x = l.x0; me.y = l.y0;
+        me.input = input({ mx: Math.cos(l.angle), my: Math.sin(l.angle) });
+        const z = safeZones()[l.zone];
+        for (let i = 0; i < 60 * 6 && Math.hypot(me.x - z.x, me.y - z.y) < z.r + EXIT_RUN; i++) step(w, 1 / 60);
+        expect(Math.hypot(me.x - z.x, me.y - z.y)).withContext(`zone ${l.zone} gate ${l.angle.toFixed(2)}`).toBeGreaterThanOrEqual(z.r + EXIT_RUN);
+        w.soldiers.delete(me.id);
+      }
+    });
+
+    it('no solid prop stands in front of a door', () => {
+      const w = createWorld(20261218, 0);
+      const n = w.map.size;
+      let doors = 0;
+      for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) {
+        if (w.map.tiles[ty * n + tx] !== Tile.Door) continue;
+        doors++;
+        const x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE;
+        for (const c of w.map.cover!) expect(Math.hypot(c.x - x, c.y - y)).withContext(`door ${tx},${ty}`).toBeGreaterThanOrEqual(DOOR_CLEAR + c.r);
+      }
+      expect(doors).toBeGreaterThan(0);
+    });
   });
 });
