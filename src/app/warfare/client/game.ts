@@ -387,7 +387,8 @@ export class WarfareGame {
   }
 
   /**
-   * Sight (owner, 2026-12-18): black everywhere except the cone you face and a small circle round you,
+   * Sight (owner, 2026-12-18): dark everywhere except the cone you face and a small circle round you (by day
+   * only a light veil, 2026-12-19),
    * with walls casting the cone's shadows. Drawn as a mask over the 3D view.
    */
   private drawDarkness(): void {
@@ -398,9 +399,11 @@ export class WarfareGame {
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, this.w, this.h);
-    // Outside your sight stays black; by day it is the grey-brown of ash, not the blue-black of night.
+    // Outside your sight: at night it is near black. By day the world stays lit and only a light ash veil
+    // marks where your eyes are not (owner, 2026-12-19: "everything lit up, I just can't see the enemies").
+    // What you can't see is still hidden by day: soldiers and the undead outside the cone are not drawn.
     const day = clockAt(this.world.time).daylight;
-    g.fillStyle = `rgba(${Math.round(2 + 14 * day)},${Math.round(2 + 12 * day)},${Math.round(4 + 7 * day)},${0.97 - 0.05 * day})`;
+    g.fillStyle = `rgba(${Math.round(2 + 14 * day)},${Math.round(2 + 12 * day)},${Math.round(4 + 7 * day)},${0.97 - 0.75 * day})`;
     g.fillRect(0, 0, this.w, this.h);
     g.globalCompositeOperation = 'destination-out';
     g.fillStyle = '#000';
@@ -545,7 +548,7 @@ export class WarfareGame {
     // The dark closes in at the edges.
     const v = g.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.3, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
     v.addColorStop(0, 'rgba(0,0,0,0)');
-    v.addColorStop(1, `rgba(0,0,0,${0.75 - 0.3 * clockAt(this.world.time).daylight})`);
+    v.addColorStop(1, `rgba(0,0,0,${0.75 - 0.5 * clockAt(this.world.time).daylight})`);
     g.fillStyle = v;
     g.fillRect(0, 0, this.w, this.h);
     this.drawDarkness();
