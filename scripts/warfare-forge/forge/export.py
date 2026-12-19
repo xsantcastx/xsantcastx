@@ -31,7 +31,10 @@ def glb(path, objects, animations=True, jpeg=True):
         export_apply=False, export_yup=True,
         export_image_format='AUTO',
         export_animations=animations, export_animation_mode='ACTIONS',
-        export_force_sampling=False, export_optimize_animation_size=True,
+        # sampled LINEAR keys: Blender's CUBICSPLINE tangents overshoot between keys, so the idle shook
+        # the head ~9 cm at 8 Hz in Three.js. Sampling bakes the Bezier easing into plain linear keys.
+        export_force_sampling=True, export_sampling_interpolation_fallback='LINEAR',
+        export_optimize_animation_size=True,
         export_def_bones=False, export_skins=True, export_morph=False,
         export_tangents=False, export_extras=True,
     )
