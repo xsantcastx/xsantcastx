@@ -52,6 +52,16 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > (`sim/inventory.ts`, `sim/bag.ts`, the Bag screen `client/bag-ui.ts`), loot tables with a pity counter,
 > crates, zombie drops and death bags (`sim/loot.ts`), reloads from the bag, armour from gear, and the
 > heartbeat sensor that replaces the compass. Design card `docs/warfare/design/items-and-loot.md`.
+>
+> **2026-12-18, Forge models in the war zone:** soldiers and the undead in `/play/warfare` are the Forge's
+> rigged GLBs now (`client/models.ts`), not the code-built blockouts (those stay only until the models load).
+> A soldier wears what is in their body slots (each piece re-bound to the base body's skeleton by bone name,
+> item id to file through `assets/warfare/items.json`), holds the Forge gun of the active weapon on the
+> `weapon` bone, and plays legs (idle/walk) and upper body (aim/reload) as separate layers; crouch and prone
+> are posed on top until the Forge has clips for them. Undead pick their own model per kind (runner,
+> bloated, soldier_zombie once the Forge zombie variants land; ghoul, brute, walker stand in). The CSP gained
+> `'wasm-unsafe-eval'` (meshopt's WASM decoder; it was blocking the city kit in prod too) and `blob:` in
+> `connect-src` (GLTFLoader fetches embedded textures from blob URLs).
 
 ---
 

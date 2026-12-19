@@ -1005,6 +1005,18 @@ export class WarfareGame {
       screenOf: (x: number, y: number) => this.view.toScreen(x, y),
       /** Put any catalogue item in your bag (offline playtests and screenshots). Returns what did not fit. */
       give: (id: string, n = 1) => addToBag(this.me.inv, sizer(this.world), id, n),
+      /** Wear these gear items (item ids) right now, straight from nowhere (model screenshots and playtests). */
+      dress: (ids: string[]) => {
+        const me = this.me, size = sizer(this.world);
+        for (const id of ids) {
+          const slot = itemDef(id)?.slot;
+          if (!slot || slot === 'gun' || slot === 'sidearm') continue;
+          addToBag(me.inv, size, id, 1);
+          const it = [...me.inv.items.values()].reverse().find(i => i.id === id && !Object.values(me.inv.equip).includes(i.uid));
+          if (it) applyBagOp(this.world, me, { op: 'equip', uid: it.uid, slot });
+        }
+        me.invRev = (me.invRev ?? 0) + 1;
+      },
       /** Fill the bag with a spread of loot and drop a pile at your feet (screenshots and playtests). */
       giveKit: () => {
         const w = this.world, me = this.me, size = sizer(w);
