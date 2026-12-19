@@ -265,7 +265,7 @@ def build_base(spec, out_dir):
     util.reset()
     B = Base(spec)
     mesh = B.dress()
-    bake.bake(mesh, size=spec.get('texture', 1024), name='player')
+    bake.bake(mesh, size=spec.get('texture', 1024), name='player', game=spec.get('game'))
     anim.bake_clips(B.rig, anim.soldier_clips(), True)
     return _export_one(os.path.join(out_dir, 'characters', spec.get('id', 'player') + '.glb'), B.rig, mesh, True)
 
