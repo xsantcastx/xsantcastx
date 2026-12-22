@@ -28,6 +28,7 @@ import { BAG_COLS, bagRows } from '../sim/inventory';
 import { HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, type Mount } from '../sim/items';
 import { LOOT_REACH, materialise, nearestCrate, nearestPile, sizer, spill, takeFromPile } from '../sim/loot';
 import { addToBag } from '../sim/inventory';
+import { WarSound } from './sound';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
 
 /** Same seed for everyone, so every client and the server build the same Ashfall. */
@@ -148,6 +149,8 @@ export class WarfareGame {
   /** Chat and parties (social.ts), offline against bots or through the front server. */
   readonly social: Social;
   private readonly chat: ChatPanel;
+  /** Everything you hear (sound.ts); the Locker sets its volume. */
+  readonly sound: WarSound;
   /** Name plates drawn this frame (screen px), so the next one never lands on top of them. */
   private tagBoxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
   /** Name tags drawn this frame (screen px): in a safe zone a click on one invites that soldier. */
@@ -161,6 +164,7 @@ export class WarfareGame {
     this.net = server ? new FrontNet(server, this.me.name, ME) : null;
     this.view = new WarScene(glCanvas, this.world, ME);
     this.dom = new WarHud(host.hud);
+    this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
     this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
     this.chat = new ChatPanel(host.chat, this.social, host.t, host.touch, typing => { if (typing) { this.keys.clear(); this.mouseDown = false; } });
     this.bag = new BagPanel(host.bag, {
@@ -198,6 +202,7 @@ export class WarfareGame {
     for (const c of this.cleanups) c();
     this.view.dispose();
     this.bag.dispose();
+    this.sound.dispose();
     delete (window as unknown as Record<string, unknown>)['__warfare'];
   }
 
@@ -330,6 +335,7 @@ export class WarfareGame {
   private consumeEvents(): void {
     for (const e of drainEvents(this.world)) {
       this.social.onEvent(e);
+      this.sound.event(e);
       if (e.type === 'shot') {
         if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.view.addTracer(e.x1, e.y1, e.x2, e.y2);
       } else if (e.type === 'hit') {
@@ -361,6 +367,7 @@ export class WarfareGame {
         if (victim) this.view.addBlood(victim.x, victim.y);
       }
     }
+    this.sound.update();
   }
 
   private ageEffects(dt: number): void {

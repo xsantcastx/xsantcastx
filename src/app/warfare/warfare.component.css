@@ -499,6 +499,10 @@
 .wf-l-foot { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
 .wf-l-foot .wf-l-note { margin: 0; max-width: 760px; }
 .wf-l-foot .wf-btn { flex: none; padding: 0 22px; }
+.wf-l-sound { display: flex; align-items: center; gap: 12px; flex: none; }
+.wf-l-sound .wf-btn { min-width: 130px; }
+.wf-l-sound input { width: 150px; height: 44px; margin: 0; accent-color: var(--wf-ember); cursor: pointer; }
+.wf-l-sound input:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
 
 @media (max-width: 900px) {
   .wf-locker { padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); gap: 12px; }
@@ -513,6 +517,7 @@
   .wf-l-gunname { font-size: 24px; }
   .wf-l-cols { grid-template-columns: 1fr; gap: 0; }
   .wf-l-foot { flex-direction: column; align-items: stretch; }
+  .wf-l-sound input { flex: 1; width: auto; min-width: 0; }
 }
 
 /* Locker → Front: your party and everyone on this front. */

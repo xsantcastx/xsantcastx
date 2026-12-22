@@ -44,6 +44,12 @@ export function checkAssets(): GateResult {
   return worst(out);
 }
 
+/** Sounds are made from recipes the way models are made from specs (scripts/warfare-sound). */
+function checkSounds(): GateResult {
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/warfare-sound/build.mjs'), '--check'], { encoding: 'utf8' });
+  return r.status === 0 ? pass(r.stdout.trim()) : fail(r.stderr.trim());
+}
+
 export const assets: Department = {
   id: 'assets',
   title: 'Assets (the Forge)',
@@ -76,5 +82,6 @@ export const assets: Department = {
       },
     },
   },
-  gates: [{ id: 'forge', what: 'Every Forge spec is valid and every shipped model can be rebuilt from a spec', run: checkAssets }],
+  gates: [{ id: 'forge', what: 'Every Forge spec is valid and every shipped model can be rebuilt from a spec', run: checkAssets },
+    { id: 'sounds', what: 'Every sound has a recipe, its files and its entry in the client, inside the download budget', run: checkSounds }],
 };

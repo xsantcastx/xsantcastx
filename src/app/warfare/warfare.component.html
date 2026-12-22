@@ -235,6 +235,10 @@
 
       <div class="wf-l-foot">
         <p class="wf-l-note">{{ touch() ? t('warfare.menu.touch') : t('warfare.menu.keys') }} · {{ t('warfare.menu.running') }}</p>
+        <div class="wf-l-sound">
+          <button type="button" class="wf-btn" data-testid="wf-sound" [attr.aria-pressed]="!muted()" (click)="toggleSound()">{{ t(muted() ? 'warfare.sound.off' : 'warfare.sound.on') }}</button>
+          <input #vol type="range" min="0" max="100" step="5" data-testid="wf-volume" [value]="muted() ? 0 : volume()" (input)="setVolume(+vol.value)" [attr.aria-label]="t('warfare.sound.volume')">
+        </div>
         <a class="wf-btn" routerLink="/play" data-testid="wf-library">{{ t('warfare.menu.library') }}</a>
       </div>
     </div>
