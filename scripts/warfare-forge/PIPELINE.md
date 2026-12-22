@@ -44,7 +44,7 @@ city kit, baking, budgets and export.
 | Hair | `forge/groom.py` strand grooms on Blender's CC0 hair nodes; `forge/hair_cards.py` shells + cards rendered from them (README "Hair and beards") | **done** (first pass) |
 | Face | `forge/face.py` code-built face | **weak** (owner: "face still needs a lot of work") |
 | Rig + skin | `forge/rig.py` heat weights with envelope fallback | **done**, fragile on thin bodies |
-| Animation | procedural clips in `forge/anim.py` | ok; **missing** real motion |
+| Animation | procedural clips in `forge/anim.py`; crouch, prone, crawl and deaths are CC0 Mesh2Motion clips (`forge/mocap.py`) | ok; walk and run still procedural |
 | LODs | none | **missing** |
 | Dark iso lighting | `forge/stage.py` key-art lights; game lights in the client | partly |
 | Import gate | budgets in README, previews | partly (no automatic gate) |
