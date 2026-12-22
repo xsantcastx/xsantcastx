@@ -427,6 +427,7 @@ export class WarfareGame {
   private consumeEvents(): void {
     for (const e of drainEvents(this.world)) {
       this.social.onEvent(e);
+      if (e.type === 'death') this.view.addFallen(this.world, e.victim, e.by);
       if (e.type === 'shot') {
         if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.view.addTracer(e.x1, e.y1, e.x2, e.y2);
       } else if (e.type === 'hit') {

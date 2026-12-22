@@ -61,6 +61,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > `first-steps.md`. Next: night vision, thermal, torch, laser and scopes that work, skins for Scrap; then supply
 > drops and daily challenges.
 >
+> **2026-12-22, real crouch, crawl and death (owner: "loop until its fully playable"):** soldiers crouch, crouch-walk,
+> lie prone, crawl, reload low and die with real motion (Mesh2Motion, CC0) baked onto the Forge rig for both bodies
+> (`scripts/warfare-forge/clips.py`); the hand-posed bones in `client/models.ts` are gone. A soldier who is shot
+> falls away from the shot and the body lies there 20 s. Every gun was held upside down (magazine up): fixed.
+>
 > **2026-12-18, Forge models in the war zone:** soldiers and the undead in `/play/warfare` are the Forge's
 > rigged GLBs now (`client/models.ts`), not the code-built blockouts (those stay only until the models load).
 > A soldier wears what is in their body slots (each piece re-bound to the base body's skeleton by bone name,

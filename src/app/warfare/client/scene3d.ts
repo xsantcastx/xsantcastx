@@ -30,7 +30,7 @@ import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombi
 import { bloodTexture, brickTexture, FLOOR_SPAN, floorTextures, glowTexture, stoneTopTexture, woodTexture } from './textures';
 import { clockAt, kindOf } from '../sim/zombies';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
-import { animateSoldierModel, animateUndeadModel, modelRig, OTHER_LOOK, playLegs, WarModels } from './models';
+import { animateSoldierModel, animateUndeadModel, fallModel, modelRig, OTHER_LOOK, playLegs, WarModels } from './models';
 import { GEAR_SLOTS } from '../sim/items';
 import { equipped } from '../sim/inventory';
 import { KEEPER_REACH } from '../sim/shop';
@@ -38,6 +38,8 @@ import { KEEPER_REACH } from '../sim/shop';
 const WALL_H = 1.35;
 const CRATE_H = 0.6;
 const CHEST = FIGURE_CHEST;
+/** How long a fallen soldier lies there (s), and how many bodies at once. */
+const FALLEN_S = 20, FALLEN_MAX = 12;
 /** Camera direction: 45° round, about 30° down, like the classic isometric ARPGs. */
 const CAM_DIR = new Vector3(1, 0.82, 1).normalize();
 
@@ -88,6 +90,8 @@ export class WarScene {
   private readonly risen = new Map<string, Group>();
   /** Mags and Doc Ivy at their posts (sim/rules.ts HAVEN_KEEPERS), once their models are in. */
   private readonly keepers: Group[] = [];
+  /** Soldiers who just died: the body falls where it stood, lies there a while, then sinks away. */
+  private readonly fallen: { id: string; fig: Group; x: number; y: number; age: number }[] = [];
   private readonly ambient = new AmbientLight(0x4a4660, 0.9);
   private readonly hemi = new HemisphereLight(0x5a6688, 0x1a120c, 0.55);
   /** Daylight 0 (night) … 1 (full day), from applyDaylight. */
@@ -352,6 +356,7 @@ export class WarScene {
       for (const fig of pool.values()) this.scene.remove(fig);
       pool.clear();
     }
+    for (const f of this.fallen.splice(0)) this.scene.remove(f.fig);
   }
 
   // ── Effects ───────────────────────────────────────────────────────────────
@@ -384,6 +389,32 @@ export class WarScene {
     d.position.set(x / TILE, 0.015, y / TILE);
     this.scene.add(d);
     this.fx.push({ mesh: d, age: 0, life: 25 });
+  }
+
+  /** Soldier `id` died, by soldier `by` or the dead: their figure becomes a falling body. */
+  addFallen(world: World, id: string, by: string): void {
+    const s = world.soldiers.get(id);
+    const pool = this.risen.has(id) ? this.risen : this.soldiers;
+    const fig = pool.get(id);
+    // Killed by the dead, they get up as one on the spot (syncRisen), so no body is left.
+    if (!s || !fig || !modelRig(fig) || (by === 'zombie' && pool === this.soldiers)) return;
+    pool.delete(id);
+    const killer = world.soldiers.get(by);
+    const fromFront = !killer || Math.cos(Math.atan2(killer.y - s.y, killer.x - s.x) - s.aim) > 0;
+    fallModel(fig, pool === this.risen ? 'stand' : s.stance, fromFront);
+    this.fallen.push({ id, fig, x: s.x, y: s.y, age: 0 });
+    if (this.fallen.length > FALLEN_MAX) this.scene.remove(this.fallen.shift()!.fig);
+  }
+
+  private syncFallen(seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
+    for (let i = this.fallen.length - 1; i >= 0; i--) {
+      const f = this.fallen[i];
+      f.age += dt;
+      if (f.age > FALLEN_S) { this.scene.remove(f.fig); this.fallen.splice(i, 1); continue; }
+      f.fig.visible = seen(f.x, f.y, STANCES.prone.head);
+      f.fig.position.y = -0.5 * Math.max(0, 1 - (FALLEN_S - f.age) / 2);
+      modelRig(f.fig)!.mixer.update(dt);
+    }
   }
 
   // ── Frame ─────────────────────────────────────────────────────────────────
@@ -457,6 +488,7 @@ export class WarScene {
     this.syncWalkers(world, t, seen, dt);
     this.syncRisen(world, t, seen, dt);
     this.syncKeepers(me, dt);
+    this.syncFallen(seen, dt);
 
     // Effects.
     for (let i = 0; i < 64; i++) {
@@ -484,6 +516,8 @@ export class WarScene {
 
   private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
     for (const s of world.soldiers.values()) {
+      // Online the death arrives before the last drawn steps run out: the body already lies there.
+      if (this.fallen.some(f => f.id === s.id && f.age < 1)) continue;
       let fig = this.soldiers.get(s.id);
       // A model is dressed again when what it wears changes (or a worn piece's file arrives).
       if (fig && this.models && modelRig(fig) && modelRig(fig)!.sig !== this.models.loaded(this.worn(s)).join(',')) {
