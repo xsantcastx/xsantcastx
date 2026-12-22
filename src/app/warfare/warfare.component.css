@@ -243,7 +243,7 @@
 @media (max-height: 520px) {
   .wf-menu-btn { top: max(8px, env(safe-area-inset-top)); left: calc(max(8px, env(safe-area-inset-left)) + 100px); }
   :host ::ng-deep .wf-h-notes { top: max(8px, env(safe-area-inset-top)); bottom: auto; left: 212px; right: 212px; }
-  :host ::ng-deep .wf-h-chip { white-space: normal; text-wrap: balance; }
+  :host ::ng-deep .wf-h-chip, :host ::ng-deep .wf-h-kill { white-space: normal; text-wrap: balance; }
 }
 
 /* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */
@@ -899,6 +899,7 @@
 .wf-l-post { display: grid; gap: 10px; }
 .wf-l-post label { display: grid; gap: 4px; font-size: 13px; color: var(--wf-dim); }
 .wf-l-post select { min-height: 44px; padding: 0 10px; font: inherit; font-size: 16px; color: var(--wf-bone); background: rgb(10 8 7); border: 1px solid rgb(74 60 44); }
+.wf-l-post .wf-btn:disabled, .wf-l-turnin:disabled { opacity: 0.45; cursor: default; }
 .wf-l-amounts { display: flex; flex-wrap: wrap; gap: 8px; }
 .wf-l-amounts button { min-height: 44px; min-width: 64px; padding: 0 12px; font: inherit; font-variant-numeric: tabular-nums; color: var(--wf-bone); background: rgb(10 8 7); border: 1px solid rgb(74 60 44); cursor: pointer; }
 .wf-l-amounts button[aria-pressed='true'] { border-color: var(--wf-ember); color: var(--wf-ember); }

@@ -56,11 +56,10 @@ export async function drawPoster(cv: HTMLCanvasElement, who: Wanted, face: HTMLC
 /** The red rubber stamp of the Most Wanted, across a corner of the picture. */
 function stamp(g: CanvasRenderingContext2D, s: string): void {
   g.save();
-  g.globalCompositeOperation = 'multiply';
-  g.translate(POSTER_W / 2 + 34, 344); g.rotate(-0.22);
+  g.translate(POSTER_W / 2 + 30, 352); g.rotate(-0.22);
   g.font = '900 34px "Courier New", monospace';
   const w = Math.min(300, g.measureText(s).width) + 26;
-  g.strokeStyle = g.fillStyle = 'rgba(176,24,18,0.92)';
+  g.strokeStyle = g.fillStyle = 'rgb(190,28,20)';
   g.lineWidth = 5; g.strokeRect(-w / 2, -28, w, 52);
   g.lineWidth = 1.5; g.strokeRect(-w / 2 + 7, -21, w - 14, 38);
   g.fillText(s, 0, 9, 300);

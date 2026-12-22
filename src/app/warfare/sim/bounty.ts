@@ -36,7 +36,7 @@ export const GUN_PAY = 150, GUN_KP_PER_SCRAP = 50, GUN_PAY_MAX = 1500;
  * The Judge keeps this many contracts up, a new one this long after one is paid. About what the same ten minutes of looting earns, plus the
  * hunted one's own loot: more, and a veteran affords a gun finish in under an hour (economy gate).
  */
-export const JUDGE_CONTRACTS = 2, JUDGE_PAY: readonly [number, number] = [50, 170], JUDGE_EVERY_S = 4 * 60;
+export const JUDGE_CONTRACTS = 2, JUDGE_PAY: readonly [number, number] = [40, 160], JUDGE_EVERY_S = 4 * 60;
 /**
  * Wanted posters: the owner's range is 1,000 to 10 million Scrap. Alone against bots a trip pays 150-250, so the floor
  * is 100 while there are no other players; the fee leaves the game (economy model `posterFee`).

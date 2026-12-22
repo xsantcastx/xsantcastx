@@ -168,6 +168,8 @@ export class WarfareGame {
   // effects and HUD state
   /** A kill by you or your party: one line under the notice chip for KILL_LINE_S. */
   private killLine: { text: string; age: number; life: number } | null = null;
+  /** Bounty news waiting for its turn on that line. */
+  private readonly nextLines: { text: string; age: number; life: number }[] = [];
   /** Whose head you are after (picked at the board): the arrow leads to where they were last seen. */
   private hunting: string | null = null;
   /** Prices on heads as you may know them (bounty-view.ts), read twice a second. */
@@ -383,8 +385,17 @@ export class WarfareGame {
     else if (this.me.active === 0 || !this.drawSpare()) this.pressedSwap = this.me.active === 0 ? 1 : 0;
   }
 
-  /** Phone "Use" button held down: board up the nearest door or window. */
-  holdUse(on: boolean): void { this.holdBarricade = on; }
+  /**
+   * Phone "Use" button held down: take the head at your feet, or board up the nearest door or window. Beside a keeper
+   * a slow press is still a talk, opened when the thumb lifts (or its click would land on the page that opens).
+   */
+  holdUse(on: boolean): void {
+    const k = this.atKeeper();
+    if (!on && this.slowTalk && k) this.talk(k);
+    this.slowTalk = on && !!k;
+    this.holdBarricade = on && !k;
+  }
+  private slowTalk = false;
 
   // ── Loop ─────────────────────────────────────────────────────────────────
 
@@ -484,7 +495,8 @@ export class WarfareGame {
         if (victim) this.view.addBlood(victim.x, victim.y);
         const t = this.host.t;
         const name = (id: string, n: string) => id === ME ? t('warfare.you') : n;
-        if (e.killer === ME || this.social.inParty(e.killer)) {
+        // Bounty news is worth reading to the end: the plain line does not push it off.
+        if (this.killLine?.life !== NEWS_LINE_S && (e.killer === ME || this.social.inParty(e.killer))) {
           this.killLine = { text: `${name(e.killer, e.killerName)} ${t('warfare.feed.killed')} ${name(e.victim, e.victimName)} · ${t(`warfare.gun.${e.weapon}`)}`, age: 0, life: KILL_LINE_S };
         }
         if (e.killer === ME) this.today = addTodayKill('players');
@@ -522,7 +534,8 @@ export class WarfareGame {
 
   /** One line under the notice, and in the chat log so it can be read again. */
   private say(key: string, vars: Record<string, string | number> = {}): void {
-    this.killLine = { text: this.host.t(key, vars), age: 0, life: NEWS_LINE_S };
+    const line = { text: this.host.t(key, vars), age: 0, life: NEWS_LINE_S };
+    if (this.killLine?.life === NEWS_LINE_S) this.nextLines.push(line); else this.killLine = line;
     this.social.sys(key, vars);
   }
 
@@ -570,7 +583,7 @@ export class WarfareGame {
   }
 
   private ageEffects(dt: number): void {
-    if (this.killLine && (this.killLine.age += dt) >= this.killLine.life) this.killLine = null;
+    if (this.killLine && (this.killLine.age += dt) >= this.killLine.life) this.killLine = this.nextLines.shift() ?? null;
   }
 
   // ── View ─────────────────────────────────────────────────────────────────

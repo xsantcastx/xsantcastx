@@ -218,7 +218,7 @@
                       @for (n of amounts(b.scrap); track n) { <button type="button" [attr.aria-pressed]="n === pay" (click)="price.set(n)">{{ n.toLocaleString() }}</button> }
                     </div>
                     <button type="button" class="wf-btn" data-testid="wf-post" [disabled]="!b.open || b.scrap < pay + fee(pay)" (click)="post(who.id, who.name, pay)">{{ t('warfare.bounty.postFor', { name: who.name, n: (pay + fee(pay)).toLocaleString() }) }}</button>
-                    <p class="wf-l-note">{{ t(b.open ? 'warfare.bounty.postNote' : 'warfare.bounty.closed', { fee: fee(pay).toLocaleString() }) }}</p>
+                    <p class="wf-l-note">{{ t(!b.open ? 'warfare.bounty.closed' : b.scrap < pay + fee(pay) ? 'warfare.bounty.short' : 'warfare.bounty.postNote', { fee: fee(pay).toLocaleString(), n: (pay + fee(pay)).toLocaleString() }) }}</p>
                   }
                 </div>
               </div>

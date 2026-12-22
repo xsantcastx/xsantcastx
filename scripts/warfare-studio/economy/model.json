@@ -7,7 +7,7 @@
     { "id": "scrapPile", "scrap": 8, "doc": "Owner: Scrap found on the map (piles)" },
     { "id": "cashBox", "scrap": 40, "doc": "Owner: Scrap found on the map (cash boxes, safes)" },
     { "id": "soldLoot", "scrap": 12, "doc": "sim/shop.ts SELL_VALUE: what Mags pays per thing sold, mostly common (8) with some uncommon (25)" },
-    { "id": "bountyHead", "scrap": 110, "doc": "sim/bounty.ts: a head turned in to the Judge. JUDGE_PAY 50-170, streaks from 75, feared guns from 150. One hunt and the trip home take about 10 minutes (estimate), so the other rates of each player type are lowered by that share of the hour. Posters by players are not here: that Scrap only changes hands" },
+    { "id": "bountyHead", "scrap": 100, "doc": "sim/bounty.ts: a head turned in to the Judge. JUDGE_PAY 40-160, streaks from 75, feared guns from 150. One hunt and the trip home take about 10 minutes (estimate), so the other rates of each player type are lowered by that share of the hour. Posters by players are not here: that Scrap only changes hands" },
     { "id": "dailyChallenge", "scrap": 150, "doc": "Design doc: daily challenges" }
   ],
   "sinks": [

@@ -62,16 +62,16 @@ export function mugshot(renderer: WebGLRenderer, fig: Group, turn: number): HTML
   if (!rig || !head) return null;
   rig.mixer.update(0);
   const scene = new Scene();
-  scene.add(fig, new AmbientLight(0xffffff, 0.9));
-  const lamp = new DirectionalLight(0xffffff, 4.2);
-  lamp.position.set(2, 2.2, 1.6);
+  scene.add(fig, new AmbientLight(0xffffff, 1.6));
+  const lamp = new DirectionalLight(0xffffff, 5);
+  lamp.position.set(3, 1.6, 1.7);
   scene.add(lamp);
   fig.position.set(0, 0, 0); fig.rotation.set(0, turn, 0);
   fig.updateMatrixWorld(true);
   const at = head.getWorldPosition(new Vector3());
-  const cam = new PerspectiveCamera(24, 1, 0.05, 10);
-  cam.position.set(at.x + 1.35, at.y + 0.12, at.z);
-  cam.lookAt(at.x, at.y - 0.02, at.z);
+  const cam = new PerspectiveCamera(17, 1, 0.05, 10);
+  cam.position.set(at.x + 1.35, at.y + 0.08, at.z);
+  cam.lookAt(at.x, at.y + 0.02, at.z);
   const target = new WebGLRenderTarget(SHOT, SHOT);
   const before = renderer.getRenderTarget(), bg = renderer.getClearAlpha();
   const px = new Uint8Array(SHOT * SHOT * 4);
@@ -91,7 +91,7 @@ export function mugshot(renderer: WebGLRenderer, fig: Group, turn: number): HTML
     const i = ((SHOT - 1 - y) * SHOT + x) * 4, o = (y * SHOT + x) * 4;
     // Linear light to a print: gamma, more contrast, warm black ink on the paper's own colour.
     const lit = Math.pow((0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]) / 255, 1 / 2.2);
-    const v = Math.max(0, Math.min(1, (lit - 0.12) * 1.5)), a = px[i + 3] / 255;
+    const v = Math.max(0, Math.min(1, (lit - 0.1) * 1.7)), a = px[i + 3] / 255;
     const k = 1 - a + a * v;
     out.data[o] = 38 + 217 * k; out.data[o + 1] = 26 + 229 * k; out.data[o + 2] = 18 + 237 * k; out.data[o + 3] = 255;
   }
