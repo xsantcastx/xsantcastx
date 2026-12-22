@@ -8,6 +8,11 @@ Last updated: 2026-12-18
 
 Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]` later / blocked
 
+> **2026-12-22, trial only:** a private copy of the site runs on Vercel (project `xsantcastx-test`) from
+> `vercel.json`, which `node scripts/firebase-to-vercel.js` writes from the `hosting` block of `firebase.json`:
+> edit `firebase.json`, then rerun it. The live site, its domain and its deploys stay on Firebase until the
+> owner decides to switch.
+>
 > **2026-11-18, owner's decision:** the front door is now a projects store. `/` renders an app-store page
 > for Eclipse Realms, Decanter and Cronta (`src/app/store/`, catalogue in `projects.data.ts`), `/home` redirects
 > to it, and `/apps/<id>` are the detail pages. The game stays fully intact at `/play`; unknown URLs still land there.
