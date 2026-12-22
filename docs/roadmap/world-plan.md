@@ -75,6 +75,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > tab, kept through death and shown on the gun (`sim/skins.ts`). Card `docs/warfare/design/night-kit.md`. Next:
 > replay the whole game as a new player. Supply drops and daily challenges have their own thread.
 >
+> **2026-12-22, bot soldiers worth fighting (owner: "Bots only for now", "loop until its fully playable"):** bots have a
+> real brain (`sim/bots.ts`) and real pathfinding (`sim/nav.ts`). They used to fire 0.02 s after seeing you and kill in
+> 2 s everywhere; now reaction, aim and how many shoot at once follow one table by Heat, the first burst at you misses,
+> nobody opens fire at the gates, and they use cover, bandages, houses and loot and patrol all five rings. New
+> `studio gameplay duels`, gate `bots-fair`, soak rule `bots-move`. Card `docs/warfare/design/bot-soldiers.md`.
+>
 > **2026-12-22, real crouch, crawl and death (owner: "loop until its fully playable"):** soldiers crouch, crouch-walk,
 > lie prone, crawl, reload low and die with real motion (Mesh2Motion, CC0) baked onto the Forge rig for both bodies
 > (`scripts/warfare-forge/clips.py`); the hand-posed bones in `client/models.ts` are gone. A soldier who is shot

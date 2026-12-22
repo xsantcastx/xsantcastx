@@ -23,7 +23,7 @@ import { findSpot, type ItemInst, placeInBag, release } from './inventory';
 import { record } from './ledger';
 import { sizer } from './loot';
 import { sameParty } from './party';
-import { TILE } from './rules';
+import { heatAt, TILE } from './rules';
 import { canTrade } from './shop';
 import type { Soldier, World } from './world';
 
@@ -315,7 +315,9 @@ function veteran(w: World): void {
   if (w.time < b.veteranAt) return;
   const bots = [...w.soldiers.values()].filter(s => s.bot && s.alive && !s.risen);
   if (bots.length < 2) return;
-  const s = bots[Math.floor(w.rand() * bots.length)];
+  // Out on the hard rings when it can be: worth a journey, and never the first soldier a newcomer meets.
+  const far = bots.filter(o => heatAt(o.x, o.y) >= 3), from = far.length ? far : bots;
+  const s = from[Math.floor(w.rand() * from.length)];
   const g = gunRecord(w.armory, s.guns[0].serial);
   if (!g) return;
   const kp = VETERAN_KP[0] + Math.floor(w.rand() * (VETERAN_KP[1] - VETERAN_KP[0]));

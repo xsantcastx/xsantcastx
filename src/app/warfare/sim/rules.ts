@@ -158,12 +158,8 @@ export const AWARENESS = 1.6 * TILE;
  */
 export const NIGHT_KIT = { bareEyes: 0.65, thermal: 1.15, torchSeenByDead: 1.3 } as const;
 
-/** Stand-in soldiers so a front feels alive before the multiplayer server is live. */
+/** Bot soldiers on a front with no server; how they see, shoot and move is in sim/bots.ts. */
 export const BOT_COUNT = 7;
-export const BOT_SIGHT = 430;
-/** Radians of aim error a bot adds to every shot. */
-export const BOT_AIM_ERROR = 0.18;
-export const BOT_RETREAT_HP = 35;
 
 /** Heat 1 next to Haven up to 5 in the far corners. */
 export function heatAt(x: number, y: number): number {
