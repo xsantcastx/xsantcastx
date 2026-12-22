@@ -11,9 +11,10 @@
  * Walls run west to east in the kit; corners, T-junctions and wall ends are a post on the tile centre
  * plus a half-wall arm turned toward each wall neighbour.
  */
-import { BufferGeometry, InstancedMesh, Matrix4, Mesh, Quaternion, type Material, type Scene, Vector3 } from 'three';
+import { BufferGeometry, Matrix4, Mesh, Quaternion, type Material, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import type { Field, InstanceFields } from './instance-field';
 import { Tile, tileAt, type WarMap } from '../sim/map';
 import type { Placed, Props } from '../sim/props';
 
@@ -93,15 +94,14 @@ export function planCity(map: WarMap, props: Props): KitPiece[] {
 }
 
 export interface CityKit {
+  /** Every wall, crate and prop, built hidden: show them once their textures are on the GPU. */
+  readonly fields: readonly Field[];
   /** Tiles (ty * size + tx) whose walls should drop to stumps; everything else stands. */
   cut(tiles: Set<number>): void;
 }
 
-/** Load the kit pieces the plan uses and add them to the scene as instances. Rejects if any piece fails to load. */
-/** Tiles per side of one culling chunk. */
-const CHUNK = 12;
-
-export async function buildCity(scene: Scene, map: WarMap, props: Props, extra: KitPiece[] = []): Promise<CityKit> {
+/** Load the kit pieces the plan uses and add them to `fields`. Rejects if any piece fails to load. */
+export async function buildCity(fields: InstanceFields, map: WarMap, props: Props, extra: KitPiece[] = []): Promise<CityKit> {
   const plan = [...planCity(map, props), ...extra];
   const ids = [...new Set(plan.map(p => p.asset))];
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // Forge pieces are meshopt-compressed
@@ -116,46 +116,37 @@ export async function buildCity(scene: Scene, map: WarMap, props: Props, extra: 
     parts.set(id, { geo: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), mat: mesh.material as Material });
   }));
 
-  // One InstancedMesh per asset per CHUNK x CHUNK tiles, so the camera and the shadow pass can skip
-  // what is off screen (one mesh for the whole map draws every wall in Ashfall every frame).
   const byAsset = new Map<string, KitPiece[]>();
   for (const p of plan) {
-    const key = p.asset + '@' + Math.floor(p.x / CHUNK) + ',' + Math.floor(p.z / CHUNK);
-    if (!byAsset.has(key)) byAsset.set(key, []);
-    byAsset.get(key)!.push(p);
+    if (!byAsset.has(p.asset)) byAsset.set(p.asset, []);
+    byAsset.get(p.asset)!.push(p);
   }
   const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), pos = new Vector3(), scl = new Vector3();
   const place = (p: KitPiece, low: boolean) => m.compose(pos.set(p.x, 0, p.z), q.setFromAxisAngle(up, p.rot), scl.set(p.s, low ? p.s * STUMP : p.s, p.s));
   /** Per wall tile, where its instances live, for the cut-away. */
-  const byTile = new Map<number, { mesh: InstancedMesh; i: number; p: KitPiece }[]>();
-  for (const [key, list] of byAsset) {
-    const id = key.slice(0, key.indexOf('@'));
+  const byTile = new Map<number, { field: Field; i: number; p: KitPiece }[]>();
+  const made: Field[] = [];
+  for (const [id, list] of byAsset) {
     const { geo, mat } = parts.get(id)!;
-    const mesh = new InstancedMesh(geo, mat, list.length);
+    const field = fields.add(geo, mat, list.map(p => place(p, false).clone()), { name: 'city:' + id, on: false });
+    made.push(field);
     list.forEach((p, i) => {
-      mesh.setMatrixAt(i, place(p, false));
-      if (p.tile !== undefined) {
-        if (!byTile.has(p.tile)) byTile.set(p.tile, []);
-        byTile.get(p.tile)!.push({ mesh, i, p });
-      }
+      if (p.tile === undefined) return;
+      if (!byTile.has(p.tile)) byTile.set(p.tile, []);
+      byTile.get(p.tile)!.push({ field, i, p });
     });
-    mesh.computeBoundingSphere();
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    mesh.name = 'city:' + key;
-    scene.add(mesh);
   }
 
   let low = new Set<number>();
   return {
+    fields: made,
     cut(tiles: Set<number>): void {
-      const dirty = new Set<InstancedMesh>();
       const set = (k: number, down: boolean) => {
-        for (const r of byTile.get(k) ?? []) { r.mesh.setMatrixAt(r.i, place(r.p, down)); dirty.add(r.mesh); }
+        for (const r of byTile.get(k) ?? []) fields.set(r.field, r.i, place(r.p, down));
       };
       for (const k of low) if (!tiles.has(k)) set(k, false);
       for (const k of tiles) if (!low.has(k)) set(k, true);
       low = new Set(tiles);
-      for (const mesh of dirty) mesh.instanceMatrix.needsUpdate = true;
     },
   };
 }

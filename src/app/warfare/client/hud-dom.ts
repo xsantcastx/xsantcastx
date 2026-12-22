@@ -328,6 +328,7 @@ export class WarHud {
 
   update(f: HudFrame, world: World, me: Soldier, alive: boolean): void {
     this.prop(this.root, 'dead', String(!alive), () => this.root.classList.toggle('wf-h-dead', !alive));
+    this.prop(this.root, 'risen', String(f.risen), () => this.root.classList.toggle('wf-h-risen', f.risen));
     if (f.chip) {
       this.set(this.chip, f.chip.text);
       const tone = f.chip.tone;
