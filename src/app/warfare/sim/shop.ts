@@ -13,7 +13,7 @@ import { ammoFor, itemDef, type Rarity } from './items';
 import { record } from './ledger';
 import { materialise, sizer } from './loot';
 import { HAVEN_RADIUS, MAP_PX, TILE, WEAPONS } from './rules';
-import { reserveAmmo } from './bag';
+import { reserveAmmo, wearIfBare } from './bag';
 import type { Soldier, World } from './world';
 
 export interface Offer { id: string; qty: number; price: number }
@@ -80,7 +80,7 @@ export function buy(w: World, s: Soldier, id: string): boolean {
       const [gun] = materialise(w, [{ id, qty: 1 }], s);
       placeInBag(s.inv, sizer(w), gun);
       transferGun(w.armory, w.ledger, w.time, gun.serial!, s, 'found');
-    }
+    } else wearIfBare(w, s, probe.uid);
   }
   s.scrap = (s.scrap ?? 0) - o.price;
   record(w.ledger, { t: w.time, kind: 'buy', actor: s.id, name: id, n: o.price, x: s.x, y: s.y });

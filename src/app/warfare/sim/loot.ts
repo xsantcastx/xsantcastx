@@ -14,6 +14,7 @@
  *
  * Every pickup, drop, search and bank is a ledger row. Pure TypeScript, no DOM: the server runs it too.
  */
+import { wearIfBare } from './bag';
 import { ration } from './shop';
 import { dropGun, issueGun, transferGun } from './guns';
 import { findSpot, addToBag, allItems, equipped, type ItemInst, release, type UidSource, placeInBag } from './inventory';
@@ -253,6 +254,7 @@ export function takeFromPile(w: World, s: Soldier, pile: Pile, uid?: number): nu
       pile.items.splice(pile.items.indexOf(inst), 1);
       if (inst.serial) transferGun(w.armory, w.ledger, w.time, inst.serial, s, 'found');
       record(w.ledger, { t: w.time, kind: 'pickup', actor: s.id, name: inst.id, n: 1, serial: inst.serial, x: s.x, y: s.y });
+      wearIfBare(w, s, inst.uid);
       moved++;
     }
   }

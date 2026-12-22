@@ -831,6 +831,7 @@
 :host ::ng-deep .wf-b-c-lines li { margin: 1px 0; }
 :host ::ng-deep .wf-b-c-found { font-size: 15px; color: rgb(136 150 255); }
 :host ::ng-deep .wf-b-c-use { font-size: 15px; color: rgb(200 184 150); }
+:host ::ng-deep .wf-b-c-act { margin-top: 8px; padding-top: 7px; border-top: 1px solid rgb(60 54 46); font-size: 15px; color: rgb(240 214 160); }
 
 @media (max-width: 900px) {
   :host ::ng-deep .wf-b-stage { flex-direction: column; justify-content: flex-start; align-items: center; gap: 56px; padding: 56px 8px 12px; overflow: auto; pointer-events: auto; }

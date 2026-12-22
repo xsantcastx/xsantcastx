@@ -70,8 +70,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > clumsy newcomer (`npm run studio -- gameplay newcomer`). Found and fixed: a survivor with no rounds and no Scrap
 > was stuck (Mags fronts two magazines, `sim/shop.ts` RATION); one visit in four began in the dark (a front played
 > alone starts in the morning); on a phone on its side the Bag ran off the top of the screen, and the consent bar
-> took 40% of it; pickups said nothing; a full bag blocked the crate beside it. Still open: bots kill a newcomer
-> about every 30 s (bots thread; target: 3 minutes or more).
+> took 40% of it; pickups said nothing; a full bag blocked the crate beside it. Gear picked up or bought goes on
+> by itself when its slot is empty (never replacing what you wear), and item cards name the quick action (use, wear,
+> fit); on phones a tap now shows that card. With the new bots (PR 116) four simulated newcomers over 30 minutes
+> each died 5 to 9 times, first after 6 to 12 minutes; before, about every 30 s.
 >
 > **2026-12-22, bot soldiers worth fighting (owner: "Bots only for now", "loop until its fully playable"):** bots have a
 > real brain (`sim/bots.ts`) and real pathfinding (`sim/nav.ts`). They used to fire 0.02 s after seeing you and kill in

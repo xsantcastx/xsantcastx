@@ -137,6 +137,16 @@ function gunItem(s: Soldier, uid: number): ItemInst | undefined {
   return inst?.serial ? inst : undefined;
 }
 
+/**
+ * Gear just put in the bag that fills an empty place goes straight on: a helmet on a bare head, a backpack on a
+ * bare back (the PUBG and Apex rule). A better find never replaces what you chose to wear.
+ */
+export function wearIfBare(w: World, s: Soldier, uid: number): void {
+  const d = itemDef(s.inv.items.get(uid)?.id ?? '');
+  const slot = d?.gear ? d.slot as EquipSlot : null;
+  if (slot && !equipped(s.inv, slot)) applyBagOp(w, s, { op: 'equip', uid, slot });
+}
+
 /** Apply one action from the Bag screen. False (and nothing changed) when it is not allowed. */
 export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
   if (!s.alive || s.risen) return false;

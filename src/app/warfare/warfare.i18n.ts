@@ -220,7 +220,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.shop.buy': { en: 'Buy', es: 'Comprar' },
   'warfare.shop.sell': { en: 'Sell from your bag', es: 'Vender de tu mochila' },
   'warfare.shop.hello': { en: '“Bring me what they dropped. I pay in Scrap.”', es: '«Tráeme lo que soltaron. Pago en chatarra.»' },
-  'warfare.shop.bought': { en: 'In your bag: {{what}}.', es: 'En tu mochila: {{what}}.' },
+  'warfare.shop.bought': { en: 'Yours now: {{what}}.', es: 'Ya es tuyo: {{what}}.' },
   'warfare.shop.sold': { en: 'Sold: {{what}}.', es: 'Vendido: {{what}}.' },
   'warfare.shop.noRoom': { en: 'No room in your bag for this: {{what}}.', es: 'No cabe en tu mochila: {{what}}.' },
   'warfare.shop.closed': { en: 'Mags only trades inside Haven.', es: 'Mags solo comercia dentro de Haven.' },

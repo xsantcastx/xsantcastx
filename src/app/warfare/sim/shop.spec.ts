@@ -3,7 +3,7 @@ import { gunRecord } from './guns';
 import { addToBag, count, equipped } from './inventory';
 import { itemDef } from './items';
 import { statsOf } from './ledger';
-import { hasRoomFor, materialise, sizer, spill } from './loot';
+import { hasRoomFor, materialise, sizer, spill, takeFromPile } from './loot';
 import { sanitizeBagOp } from './protocol';
 import { HAVEN_KEEPERS, HAVEN_RADIUS, MAP_PX, TILE } from './rules';
 import { loadSoldier, saveSoldier } from './save';
@@ -34,6 +34,17 @@ describe("Warfare: Mags' store", () => {
     dry();
     step(w, 1 / 60);
     expect(reserveAmmo(me, 0)).toBe(0); // once every two minutes
+  });
+
+  it('puts a first helmet straight on, and never replaces what you wear', () => {
+    const { w, me } = front();
+    me.scrap = 1000;
+    expect(buy(w, me, 'helmet_bump')).toBeTrue();
+    expect(equipped(me.inv, 'head')?.id).toBe('helmet_bump');
+    expect(me.maxArmour).toBe(10);
+    takeFromPile(w, me, spill(w, me.x, me.y, materialise(w, [{ id: 'helmet_heavy', qty: 1 }], me))!);
+    expect(equipped(me.inv, 'head')?.id).toBe('helmet_bump');
+    expect(count(me.inv, 'helmet_heavy')).toBe(1);
   });
 
   it('knows when a pile has nothing you can carry', () => {

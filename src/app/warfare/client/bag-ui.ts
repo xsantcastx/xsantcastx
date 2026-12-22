@@ -100,8 +100,20 @@ function loadIcons(): Promise<void> {
 }
 
 interface Drag {
+  /** What was pressed: a tap that never moved shows its card on phones. */
+  tgt: HTMLElement;
   cell: BagCell; from: 'bag' | 'slot' | 'ground' | 'mount'; pile?: number; slot?: EquipSlot; mount?: Mount; gunUid?: number;
   rot: boolean; gx: number; gy: number; ghost: HTMLElement; moved: boolean; sx: number; sy: number; pointer: number;
+}
+
+/** What the quick action (right-click, or hold on phones) does with this item where it lies: see `quick`. */
+function quickAction(d: ItemDef, from: string): 'take' | 'detach' | 'use' | 'fit' | 'wear' | 'hold' | null {
+  if (from === 'ground') return 'take';
+  if (from === 'mount') return 'detach';
+  if (d.med) return 'use';
+  if (d.attachment) return 'fit';
+  if (from !== 'bag') return null;
+  return d.gun ? 'hold' : d.gear && d.slot ? 'wear' : null;
 }
 
 export class BagPanel {
@@ -155,7 +167,7 @@ export class BagPanel {
       p.addEventListener('contextmenu', e => e.preventDefault());
       p.addEventListener('pointerdown', e => this.down(e));
       p.addEventListener('pointerover', e => this.hover(e));
-      p.addEventListener('pointerout', () => { if (!this.drag) this.card.classList.remove('wf-b-card-on'); });
+      p.addEventListener('pointerout', () => { if (!this.drag && !this.touch) this.card.classList.remove('wf-b-card-on'); });
     }
     window.addEventListener('pointermove', this.moveFn);
     window.addEventListener('pointerup', this.upFn);
@@ -352,9 +364,13 @@ export class BagPanel {
     if (this.drag) return;
     const tgt = (e.target as HTMLElement).closest<HTMLElement>('[data-uid], [data-att]');
     if (!tgt) { this.card.classList.remove('wf-b-card-on'); return; }
+    if (!this.touch) this.showCard(tgt); // on phones a tap shows it (upFn)
+  }
+
+  private showCard(tgt: HTMLElement): void {
     const id = tgt.dataset['id'] ?? tgt.dataset['att']!;
     const cell = this.find(Number(tgt.dataset['uid']));
-    this.fillCard(id, cell);
+    this.fillCard(id, cell, tgt.dataset['from'] ?? 'mount');
     const r = tgt.getBoundingClientRect();
     // D2R places the card beside the item, on whichever side has room, kept on screen.
     this.card.classList.add('wf-b-card-on');
@@ -364,10 +380,16 @@ export class BagPanel {
     const edge = main && tgt.closest('.wf-b-main') ? Math.min(r.left, main.left - PILLAR_W) : r.left;
     const x = edge - cw - 14 >= 6 ? edge - cw - 14 : Math.min(innerWidth - cw - 6, (main?.right ?? r.right) + 14);
     this.card.style.left = `${x}px`;
+    if (this.touch) {
+      // Over the panel, above or below the item, never on it.
+      this.card.style.left = `${Math.max(6, Math.min(innerWidth - cw - 6, r.left + r.width / 2 - cw / 2))}px`;
+      this.card.style.top = `${r.top - ch - 10 >= 6 ? r.top - ch - 10 : Math.min(innerHeight - ch - 6, r.bottom + 10)}px`;
+      return;
+    }
     this.card.style.top = `${Math.max(6, Math.min(innerHeight - ch - 6, r.top + r.height / 2 - ch / 2))}px`;
   }
 
-  private fillCard(id: string, cell: BagCell | undefined): void {
+  private fillCard(id: string, cell: BagCell | undefined, from: string): void {
     const t = this.t, d = itemDef(id);
     this.card.replaceChildren();
     if (!d) return;
@@ -379,6 +401,8 @@ export class BagPanel {
     for (const s of statLines(d, t, cell)) line(s);
     el('div', 'wf-b-c-found', this.card, t('warfare.bag.found', { v: t(`warfare.found.${d.found}`) }));
     el('div', 'wf-b-c-use', this.card, t(`warfare.use.${d.use}`));
+    const act = quickAction(d, from);
+    if (act) el('div', 'wf-b-c-act', this.card, t(this.touch ? 'warfare.bag.hold' : 'warfare.bag.rightClick', { act: t(`warfare.bag.act.${act}`) }));
   }
 
   private find(uid: number): BagCell | undefined {
@@ -423,7 +447,7 @@ export class BagPanel {
       cell, from, pile: tgt.dataset['pile'] ? Number(tgt.dataset['pile']) : undefined, slot: tgt.dataset['slot'] as EquipSlot | undefined,
       mount: tgt.dataset['mount'] as Mount | undefined, gunUid, rot: cell.rot,
       gx: from === 'bag' ? Math.floor((e.clientX - r.left) / this.cell) : 0, gy: from === 'bag' ? Math.floor((e.clientY - r.top) / this.cell) : 0,
-      ghost, moved: false, sx: e.clientX, sy: e.clientY, pointer: e.pointerId,
+      ghost, tgt, moved: false, sx: e.clientX, sy: e.clientY, pointer: e.pointerId,
     };
     this.sizeGhost();
     this.placeGhost(e.clientX, e.clientY);
@@ -453,7 +477,7 @@ export class BagPanel {
     if (!d || e.pointerId !== d.pointer) return;
     clearTimeout(this.press);
     this.cancelDrag();
-    if (!d.moved) return;
+    if (!d.moved) { if (this.touch && d.tgt.isConnected) this.showCard(d.tgt); return; }
     const under = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
     this.dropAt(d, under, e.clientX, e.clientY);
     this.drawn = '';
