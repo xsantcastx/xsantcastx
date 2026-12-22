@@ -176,7 +176,7 @@ const CX = MAP_PX / 2;
 const CY = MAP_PX / 2;
 const BOT_NAMES = ['Vex', 'Kilo-4', 'Rook', 'Sable', 'Mako', 'Juno', 'Brask', 'Tally', 'Onyx', 'Quill'];
 
-const idleInput = (): SoldierInput => ({ mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null });
+export const idleInput = (): SoldierInput => ({ mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null });
 
 /**
  * `startTime` is the world clock in seconds. Clients pass wall-clock time so the Outpost rotation

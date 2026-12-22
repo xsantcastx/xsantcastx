@@ -5,8 +5,9 @@ the money supply healthy.
 
 **Spec:** `scripts/warfare-studio/economy/model.json`: faucets (where Scrap comes from), sinks (where
 it leaves), player types (casual, regular, veteran) with how they play and spend, skin prices and the
-targets. Every faucet and sink names where the owner or the design doc set it. Scrap isn't in the sim
-yet: when it lands, the values move to `sim/economy.ts` and the model reads them from there.
+targets. Every faucet and sink names where the owner or the design doc set it. What is live in the
+sim: loot and soldier pay (`sim/loot.ts`), Mags' prices (`sim/shop.ts`). The Exchange, Arena and posters
+are still proposals.
 
 **Commands**
 - `npm run studio -- economy report` shows Scrap per hour and day per player type, time to each skin

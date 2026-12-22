@@ -38,6 +38,7 @@
     <div class="wf-touch-btns">
       <button type="button" class="wf-btn" (click)="swap()">{{ t('warfare.btn.swap') }}</button>
       <button type="button" class="wf-btn" (click)="reload()">{{ t('warfare.btn.reload') }}</button>
+      <button type="button" class="wf-btn" data-testid="wf-heal" (click)="heal()">{{ t('warfare.btn.heal') }}</button>
       <button type="button" class="wf-btn" (click)="stance()">{{ t('warfare.btn.stance') }}</button>
       <button type="button" class="wf-btn" data-testid="wf-use" (pointerdown)="useDown()" (pointerup)="useUp()" (pointercancel)="useUp()" (pointerleave)="useUp()">{{ t('warfare.btn.use') }}</button>
     </div>
@@ -47,11 +48,11 @@
     <div class="wf-locker" role="dialog" aria-modal="false" [attr.aria-label]="t('warfare.locker.title')" data-testid="wf-menu-panel">
       <div class="wf-l-dim"></div>
       <div class="wf-l-tabs" role="tablist">
-        @for (k of ['loadout', 'skins', 'stats', 'front']; track k) {
+        @for (k of tabs; track k) {
           <button type="button" role="tab" class="wf-l-tab" [class.on]="tab() === k" [attr.aria-selected]="tab() === k"
-            [attr.data-testid]="'wf-tab-' + k" (click)="tab.set($any(k))">{{ t('warfare.locker.tab.' + k) }}</button>
+            [attr.data-testid]="'wf-tab-' + k" (click)="tab.set(k)">{{ t('warfare.locker.tab.' + k) }}</button>
         }
-        <button type="button" class="wf-l-tab wf-l-back" (click)="toggleMenu()">{{ t('warfare.locker.back') }}</button>
+        <button type="button" class="wf-l-tab wf-l-back" (click)="toggleMenu()">{{ t(touch() ? 'warfare.locker.backTouch' : 'warfare.locker.back') }}</button>
       </div>
 
       @if (view(); as v) {
@@ -119,6 +120,43 @@
                 }
               </section>
             }
+          }
+
+          @if (tab() === 'shop') {
+            <section class="wf-l-plate wf-l-wide" data-testid="wf-shop">
+              <h2 class="wf-l-cart">{{ t('warfare.shop.title') }}</h2>
+              <div class="wf-l-counter">
+              <p class="wf-l-purse"><span>{{ t('warfare.shop.scrap') }}</span> <b data-testid="wf-scrap">{{ v.shop.scrap.toLocaleString() }}</b></p>
+              <p class="wf-l-note wf-l-says" role="status" [class.bad]="!v.shop.open || shopSays()?.bad">
+                @if (!v.shop.open) { {{ t('warfare.shop.closed') }} }
+                @else if (shopSays(); as s) { {{ t(s.key, { what: t('warfare.item.' + s.id) }) }} }
+                @else { {{ t('warfare.shop.hello') }} }
+              </p>
+              </div>
+              <h3>{{ t('warfare.shop.buy') }}</h3>
+              <div class="wf-l-skins">
+                @for (o of v.shop.offers; track o.id) {
+                  <button type="button" class="wf-l-skin wf-l-offer" [disabled]="!v.shop.open || v.shop.scrap < o.price" [attr.data-testid]="'wf-buy-' + o.id" (click)="buy(o.id)">
+                    <span class="wf-l-skin-art" aria-hidden="true"><img [src]="'/assets/warfare/icons/' + o.id + '.webp'" alt="" loading="lazy" decoding="async"></span>
+                    <b>{{ t('warfare.item.' + o.id) }}@if (o.qty > 1) { ×{{ o.qty }} }</b>
+                    <span class="wf-l-price">{{ t('warfare.shop.price', { n: o.price }) }}</span>
+                  </button>
+                }
+              </div>
+              <h3>{{ t('warfare.shop.sell') }}</h3>
+              <div class="wf-l-skins">
+                @for (s of v.shop.sells; track s.uid) {
+                  <button type="button" class="wf-l-skin wf-l-offer" [disabled]="!v.shop.open" [attr.data-testid]="'wf-sell-' + s.id" (click)="sell(s.uid, s.id)">
+                    <span class="wf-l-skin-art" aria-hidden="true"><img [src]="'/assets/warfare/icons/' + s.id + '.webp'" alt="" decoding="async"></span>
+                    <b>{{ t('warfare.item.' + s.id) }}</b>
+                    <span class="wf-l-price gain">+{{ t('warfare.shop.price', { n: s.price }) }}</span>
+                  </button>
+                } @empty {
+                  <p class="wf-l-note">{{ t('warfare.shop.nothing') }}</p>
+                }
+              </div>
+              <p class="wf-l-note">{{ t('warfare.shop.note') }}</p>
+            </section>
           }
 
           @if (tab() === 'skins') {
@@ -235,6 +273,9 @@
 
       <div class="wf-l-foot">
         <p class="wf-l-note">{{ touch() ? t('warfare.menu.touch') : t('warfare.menu.keys') }} · {{ t('warfare.menu.running') }}</p>
+        @if (view(); as v) {
+          <button type="button" class="wf-btn" data-testid="wf-guide" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button>
+        }
         <div class="wf-l-sound">
           <button type="button" class="wf-btn" data-testid="wf-sound" [attr.aria-pressed]="!muted()" (click)="toggleSound()">{{ t(muted() ? 'warfare.sound.off' : 'warfare.sound.on') }}</button>
           <input #vol type="range" min="0" max="100" step="5" data-testid="wf-volume" [value]="muted() ? 0 : volume()" (input)="setVolume(+vol.value)" [attr.aria-label]="t('warfare.sound.volume')">

@@ -133,6 +133,8 @@ export const createLoot = (): LootState => ({ piles: [], nextPile: 1, crates: ne
 /** Loose loot lies this long; a dead soldier's bag twice as long (time to come back for it). */
 export const PILE_S = 5 * 60;
 export const DEATH_BAG_S = 10 * 60;
+/** Every soldier carries their pay: Scrap in the bag they drop (owner: players pay far more than the dead do). */
+export const SOLDIER_PAY = 25;
 /** A searched crate fills again after this long. */
 export const CRATE_RESTOCK_S = 10 * 60;
 /** Reach for searching a crate or taking from a pile (a little more than a door's). */
@@ -283,6 +285,7 @@ export function deathDrop(w: World, s: Soldier): Pile | null {
     if (rec && rec.holder !== null) continue; // taken by the killer: it is in their hands now
     items.push(inst);
   }
+  items.push(...materialise(w, [{ id: 'scrap', qty: SOLDIER_PAY }], s));
   return spill(w, s.x, s.y, items, DEATH_BAG_S, s.id);
 }
 

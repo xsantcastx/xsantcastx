@@ -1,0 +1,73 @@
+/**
+ * play-warfare-loop.spec.ts — the loop that makes Warfare playable: the first-steps guide moves on by doing, H heals,
+ * loot sells to Mags for Scrap that buys rounds, and all of it is still yours after closing the page; a death
+ * leaves your bag out there and puts you back in Haven.
+ */
+import { expect, type Page, test } from '@playwright/test';
+
+interface Hooks {
+  state(): { x: number; y: number; hp: number; scrap: number; alive: boolean; inSafe: boolean; risen: boolean };
+  guide(): string | null;
+  give(id: string, n?: number): number;
+  hurt(n: number): void;
+  teleport(x: number, y: number): void;
+  stageZombie(): void;
+  stageDuel(): void;
+  setClock(phase: number): void;
+  infect(): void;
+  piles(): { of: string | null }[];
+  bag(): { items: { id: string; qty: number }[] };
+}
+const call = <T>(page: Page, fn: (h: Hooks) => T) => page.evaluate(`(${fn.toString()})(window.__warfare)`) as Promise<T>;
+const ready = (page: Page) => page.waitForFunction(() => 'guide' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+// Small, so software WebGL (CI, sandboxes) keeps the war near real time.
+test.use({ viewport: { width: 640, height: 400 } });
+const slow = { timeout: 30_000 }; // the 3D front runs in software in CI
+
+test('earn, heal, trade with Mags, and keep it after a reload', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
+  await page.goto('/play/warfare');
+  await ready(page);
+  expect(await call(page, h => h.guide())).toBe('move');
+  await call(page, h => h.stageZombie()); // out in the war
+  await expect.poll(() => call(page, h => h.guide()), slow).toBe('kill');
+
+  // Two tiles from Mags, in Haven, with something to sell and a wound.
+  await call(page, h => { const s = h.state(); h.teleport(s.x - 640 + 96, s.y + 96); h.give('scrap', 40); h.give('suppressor', 1); h.give('medkit', 1); });
+  await expect.poll(() => call(page, h => h.state().scrap), slow).toBe(40); // banked by walking in
+  await call(page, h => h.hurt(60));
+  await page.keyboard.press('KeyH');
+  await expect.poll(() => call(page, h => h.bag().items.some(i => i.id === 'medkit')), slow).toBe(false);
+
+  await page.keyboard.press('KeyE');
+  await expect(page.getByTestId('wf-shop')).toBeVisible();
+  await page.getByTestId('wf-sell-suppressor').click();
+  await expect(page.getByTestId('wf-scrap')).toHaveText('100');
+  await page.getByTestId('wf-buy-ammo_shell').click();
+  await expect(page.getByTestId('wf-scrap')).toHaveText('80');
+  await expect(page.getByTestId('wf-buy-hornet')).toBeDisabled();
+
+  await page.reload();
+  await ready(page);
+  expect(await call(page, h => h.state().scrap)).toBe(80);
+  expect(await call(page, h => h.bag().items.some(i => i.id === 'ammo_shell'))).toBe(true);
+});
+
+test('a death leaves your bag behind, and the zombie minute can be given up', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
+  await page.goto('/play/warfare');
+  await ready(page);
+  await call(page, h => { h.setClock(600); h.give('medkit', 1); h.stageDuel(); });
+  await expect.poll(() => call(page, h => h.state().alive), slow).toBe(false);
+  expect(await call(page, h => h.piles().filter(p => p.of === 'me').length)).toBe(1);
+  await expect.poll(() => call(page, h => h.state().alive && h.state().inSafe), slow).toBe(true);
+  expect(await call(page, h => h.bag().items.some(i => i.id === 'medkit'))).toBe(false);
+
+  await call(page, h => h.infect());
+  expect(await call(page, h => h.state().risen)).toBe(true);
+  await page.keyboard.down('KeyE');
+  await expect.poll(() => call(page, h => h.state().risen), slow).toBe(false);
+  await page.keyboard.up('KeyE');
+});

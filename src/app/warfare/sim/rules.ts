@@ -48,6 +48,16 @@ export const EXIT_MAX = 4;
 export const EXIT_MIN_APART = Math.PI / 4;
 export const DOOR_CLEAR = 1.2 * TILE;
 
+/**
+ * Haven's keepers, in tiles from its centre: Mags (sells and buys, sim/shop.ts) by the supply stack, Doc Ivy (cures
+ * and heals) by the west tent. Both stand clear of the exit lanes (collision.spec.ts) and in sight of the fire.
+ */
+export const HAVEN_KEEPERS = [
+  { id: 'mags', dx: 3.86, dy: 2.11 },
+  { id: 'ivy', dx: -2.9, dy: 1.75 },
+] as const;
+export type KeeperId = (typeof HAVEN_KEEPERS)[number]['id'];
+
 /** Shooting or being shot outside a safe zone tags you: the Haven border blocks you while tagged. */
 export const COMBAT_TAG_S = 10;
 /** Protection after walking out of Haven, cancelled when you fire. */
