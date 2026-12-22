@@ -451,7 +451,6 @@ function useGun(w: World, s: Soldier): void {
   gun.ammo--;
   s.nextShotAt = w.time + def.interval;
   s.shieldUntil = 0;
-  s.combatUntil = w.time + COMBAT_TAG_S;
   if (gun.ammo === 0 && reserveAmmo(s) > 0) s.reloadUntil = w.time + st.reloadS;
   gunShot(w.armory, gun.serial);
   const dmg = gunDamage(w.armory, gun.serial, gun.id);
@@ -520,7 +519,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
     }
   } else if (hitS) {
     if (canBeHurt(w, hitS)) {
-      hitS.combatUntil = w.time + COMBAT_TAG_S;
+      s.combatUntil = hitS.combatUntil = w.time + COMBAT_TAG_S;
       w.events.push({ type: 'hit', x: x2, y: y2, zombie: false, victim: hitS.id, fromX: s.x, fromY: s.y, silenced });
       record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: hitS.id, weapon: gun.id, serial: gun.serial, x: x2, y: y2, dmg, hpAfter: Math.max(0, hitS.hp - dmg), dist });
       gunHit(w.armory, gun.serial, dmg);
@@ -757,7 +756,6 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
     if (w.time >= z.biteAt) {
       z.biteAt = w.time + type.biteEvery;
       if (canBeHurt(w, target)) {
-        target.combatUntil = w.time + COMBAT_TAG_S;
         w.events.push({ type: 'bite', target: target.id });
         record(w.ledger, { t: w.time, kind: 'bite', actor: target.id, target: `z:${z.id}`, x: target.x, y: target.y, dmg: type.bite, hpAfter: Math.max(0, target.hp - type.bite), zombieType: kindOf(z) });
         damageSoldier(w, target, type.bite, null, null, 0, z);

@@ -58,7 +58,11 @@ export const HAVEN_KEEPERS = [
 ] as const;
 export type KeeperId = (typeof HAVEN_KEEPERS)[number]['id'];
 
-/** Shooting or being shot outside a safe zone tags you: the Haven border blocks you while tagged. */
+/**
+ * A fight between soldiers (a hit given or taken, or a risen player's bite) tags both: the Haven border blocks you
+ * while tagged, so nobody shoots and ducks inside. The ordinary dead never tag: with them behind you, Haven is where
+ * you run (a simulated newcomer spent 4 to 5 minutes of every 30 shut out at the gate over Walkers).
+ */
 export const COMBAT_TAG_S = 10;
 /** Protection after walking out of Haven, cancelled when you fire. */
 export const SPAWN_SHIELD_S = 3;
