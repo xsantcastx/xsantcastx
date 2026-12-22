@@ -12,7 +12,7 @@ import {
 import type { Stance } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
 import { WarHud, type ChipTone } from './hud-dom';
-import { activeGunSummary, addSoldier, canSee, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
+import { activeGunSummary, addSoldier, canSee, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World } from '../sim/world';
 import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
 import { clockAt, infect, rise, RISEN, risenPrey } from '../sim/zombies';
@@ -29,6 +29,8 @@ import { HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, type Mount } from '../sim/
 import { LOOT_REACH, materialise, nearestCrate, nearestPile, sizer, spill, takeFromPile } from '../sim/loot';
 import { addToBag } from '../sim/inventory';
 import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/shop';
+import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challenges';
+import { atCrate, nextSupplyIn, SUPPLY } from '../sim/supply';
 import { loadSoldier, saveSoldier } from '../sim/save';
 import { readProfile, writeProfile } from './profile';
 import { Guide, type GuideNews } from './guide';
@@ -45,6 +47,8 @@ const ME = 'me';
 const NIGHT_WARN_S = 120;
 /** How long a kill line stays under the notice chip. */
 const KILL_LINE_S = 2;
+/** News of a supply drop or a finished challenge stays longer: there is more to read, and it comes rarely. */
+const NEWS_LINE_S = 5;
 /** Offline, your soldier is written to this device this often (and when the page goes away). */
 const SAVE_S = 5;
 /** Below this health, out in the war, the way to Haven shows. */
@@ -97,6 +101,8 @@ export interface LockerView {
   front: { id: string; name: string; inParty: boolean; muted: boolean }[];
   party: PartyInfo | null;
   shop: ShopView;
+  /** Null on a front server: it doesn't send them yet. */
+  today: TodayView | null;
   /** The first-steps guide is still running (the Locker offers to skip it, or to start it again). */
   guiding: boolean;
 }
@@ -109,6 +115,14 @@ export interface ShopView {
   offers: readonly Offer[];
   /** What she takes from your bag, dearest first. */
   sells: { uid: number; id: string; price: number }[];
+}
+
+/** The Locker's Today tab: three challenges and the next supply plane. */
+export interface TodayView {
+  goals: { id: string; n: number; need: number; pay: number }[];
+  /** Clock until the next three. */
+  renews: string;
+  supply: { key: string; time: string };
 }
 
 /** How this life ended, for the death screen. */
@@ -159,7 +173,8 @@ export class WarfareGame {
 
   // effects and HUD state
   /** A kill by you or your party: one line under the notice chip for KILL_LINE_S. */
-  private killLine: { text: string; age: number } | null = null;
+  private killLine: { text: string; age: number; life: number } | null = null;
+  private readonly newsNext: string[] = [];
   /** The heartbeat sensor's last pulse (sim/bag.ts heartbeat): what it showed and when. */
   private beat: { blips: Blip[]; at: number } = { blips: [], at: -99 };
   /** The Bag screen (bag-ui.ts). */
@@ -270,7 +285,18 @@ export class WarfareGame {
       front: this.social.soldiers().map(s => ({ ...s, inParty: this.social.inParty(s.id), muted: this.social.isMuted(s.name) })),
       party: this.social.party(),
       shop: this.shop(),
+      today: this.net ? null : this.todayView(),
       guiding: this.guide.step !== null,
+    };
+  }
+
+  /** Today's three challenges and the next supply plane, for the Locker and the notice in Haven. */
+  private todayView(): TodayView {
+    const w = this.world, d = dailyOf(w, this.me), { drop } = w.supply;
+    return {
+      goals: challengesOn(d.day).map((c, i) => ({ id: c.id, need: c.need, n: d.n[i], pay: CHALLENGE_PAY[i] })),
+      renews: clock(nextDayIn(w.time)),
+      supply: drop ? { key: w.time < drop.lands ? 'warfare.supply.inbound' : 'warfare.supply.down', time: clock(Math.max(0, drop.lands - w.time)) } : { key: 'warfare.supply.next', time: clock(nextSupplyIn(w.time)) },
     };
   }
 
@@ -454,9 +480,13 @@ export class WarfareGame {
         const t = this.host.t;
         const name = (id: string, n: string) => id === ME ? t('warfare.you') : n;
         if (e.killer === ME || this.social.inParty(e.killer)) {
-          this.killLine = { text: `${name(e.killer, e.killerName)} ${t('warfare.feed.killed')} ${name(e.victim, e.victimName)} · ${t(`warfare.gun.${e.weapon}`)}`, age: 0 };
+          this.killLine = { text: `${name(e.killer, e.killerName)} ${t('warfare.feed.killed')} ${name(e.victim, e.victimName)} · ${t(`warfare.gun.${e.weapon}`)}`, age: 0, life: KILL_LINE_S };
         }
         if (e.killer === ME) this.today = addTodayKill('players');
+      } else if (e.type === 'supply') {
+        this.supplyNews(e);
+      } else if (e.type === 'challenge') {
+        if (e.who === ME) { this.tell(this.host.t('warfare.today.done', { what: this.goal(e.id), n: e.pay })); this.save(); }
       } else if (e.type === 'opening') {
         this.view.refreshOpening(e.i);
       } else if (e.type === 'blast') {
@@ -467,6 +497,26 @@ export class WarfareGame {
       }
     }
     this.sound.update();
+  }
+
+  /** One line under the notice, held long enough to read. */
+  private tell(line: string): void {
+    // Opening a crate can finish a challenge in the same breath: the second line waits for the first.
+    if (this.killLine?.life === NEWS_LINE_S) this.newsNext.push(line); else this.killLine = { text: line, age: 0, life: NEWS_LINE_S };
+  }
+
+  private goal(id: string): string {
+    return this.host.t(`warfare.today.goal.${id}`, { n: challengesOn(Math.floor(this.world.time / 86400)).find(c => c.id === id)?.need ?? 0 });
+  }
+
+  /** A supply drop told in one line: called, landed, opened, and how the chase ended. */
+  private supplyNews(e: Extract<WarEvent, { type: 'supply' }>): void {
+    const t = this.host.t, mine = e.by === ME;
+    if (e.what === 'opened') {
+      this.view.addBurst(e.x, e.y);
+      this.tell(mine ? t('warfare.supply.yours', { what: t(`warfare.item.${e.got?.[0]}`) }) : t('warfare.supply.opened', { name: e.byName ?? '?' }));
+    } else if (e.what === 'lost' || e.what === 'kept') this.tell(t(`warfare.supply.${e.what}${mine ? 'You' : ''}`, { name: e.byName ?? '?' }));
+    else if (e.what !== 'inbound') this.tell(t(`warfare.supply.${e.what}`)); // the notice counts it in
   }
 
   /** New ledger rows about you: what the guide waits for, and how a life ended. */
@@ -500,7 +550,11 @@ export class WarfareGame {
   }
 
   private ageEffects(dt: number): void {
-    if (this.killLine && (this.killLine.age += dt) >= KILL_LINE_S) this.killLine = null;
+    if (this.killLine && (this.killLine.age += dt) >= this.killLine.life) {
+      this.killLine = null;
+      const next = this.newsNext.shift();
+      if (next) this.tell(next);
+    }
   }
 
   // ── View ─────────────────────────────────────────────────────────────────
@@ -705,7 +759,7 @@ export class WarfareGame {
     const inf = living && me.infection ? me.infection : null;
     this.dom.update({
       chip: me.alive && !inf ? this.notice() : null,
-      killLine: kl ? { text: kl.text, alpha: Math.min(1, (KILL_LINE_S - kl.age) / 0.4) } : null,
+      killLine: kl ? { text: kl.text, alpha: Math.min(1, (kl.life - kl.age) / 0.4) } : null,
       hp: me.hp,
       hpMax: me.risen ? RISEN.hp : SOLDIER_HP,
       risen: !!me.risen,
@@ -720,7 +774,7 @@ export class WarfareGame {
     this.drawHitArcs();
     this.drawLoot();
     if (me.alive && !me.risen) {
-      if (!this.drawTalkHint() && !this.drawLootHint()) this.drawDoorHint();
+      if (!this.drawTalkHint() && !this.drawCrateHint() && !this.drawLootHint()) this.drawDoorHint();
       this.drawHeal();
       for (const p of this.pointers()) {
         const at = drawPointer(g, p, me, (x, y) => this.view.toScreen(x, y), { w: this.w, h: this.h }, now);
@@ -780,6 +834,12 @@ export class WarfareGame {
     if (step && !out.length) out.push({ ...step, color: '255, 206, 96', label: `${m(step.x, step.y)} m` });
     const bag = this.myBag();
     if (bag && m(bag.x, bag.y) > 3) out.push({ x: bag.x, y: bag.y, color: '255, 170, 70', label: t('warfare.way.bag', { m: m(bag.x, bag.y), time: clock(bag.until - this.world.time) }) });
+    // The supply drop, then whoever carries it off (never you: you know).
+    const { drop, mark } = this.world.supply;
+    const carrier = mark && mark.id !== ME ? this.world.soldiers.get(mark.id) : null;
+    const now = this.world.time;
+    if (drop && m(drop.x, drop.y) > 3) out.push({ x: drop.x, y: drop.y, color: '255, 110, 80', label: now < drop.lands ? t('warfare.supply.wayIn', { m: m(drop.x, drop.y), time: clock(drop.lands - now) }) : t('warfare.supply.way', { m: m(drop.x, drop.y) }) });
+    else if (mark && carrier) out.push({ x: carrier.x, y: carrier.y, color: '255, 110, 80', label: t('warfare.supply.wayMark', { name: carrier.name, m: m(carrier.x, carrier.y), time: clock(mark.until - now) }) });
     // Scrap is only yours once it is banked: a small bare arrow home while you carry some.
     if (!out.length && !me.inSafe && me.inv.bag.some(p => me.inv.items.get(p.uid)?.id === 'scrap')) home('200, 160, 90', null);
     return out.slice(0, 2);
@@ -794,6 +854,18 @@ export class WarfareGame {
   private drawTalkHint(): boolean {
     if (!this.atMags()) return false;
     text(this.ctx, this.host.t(this.host.touch ? 'warfare.shop.tap' : 'warfare.shop.talk'), this.w / 2, this.hintY(), 14, '#f0d6a0', 'center');
+    return true;
+  }
+
+  /** At the supply crate: the key to hold, and a ring filling while you pry. */
+  private drawCrateHint(): boolean {
+    const d = this.world.supply.drop;
+    if (!d || !atCrate(this.world, this.me)) return false;
+    text(this.ctx, this.host.t(this.host.touch ? 'warfare.supply.hold' : 'warfare.supply.pry'), this.w / 2, this.hintY(), 14, '#f0d6a0', 'center');
+    if (this.me.prying) {
+      const p = this.view.toScreen(d.x, d.y, 0.4);
+      this.ring(p.x, p.y, 34, this.me.prying / SUPPLY.open);
+    }
     return true;
   }
 
@@ -1016,6 +1088,8 @@ export class WarfareGame {
     const me = this.me;
     const now = this.world.time;
     if (me.risen) return { text: t(this.host.touch ? 'warfare.risenTouch' : 'warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), tone: 'alert' };
+    const { drop, mark } = this.world.supply;
+    if (mark?.id === ME) return { text: t('warfare.supply.marked', { time: clock(mark.until - now) }), tone: 'alert' };
     if (!me.inSafe && now < me.combatUntil) return { text: t('warfare.tagged', { s: Math.ceil(me.combatUntil - now) }), tone: 'alert' };
     const { index, closesIn } = activeOutpost(now);
     const o = OUTPOSTS[index];
@@ -1026,6 +1100,10 @@ export class WarfareGame {
     if (me.inSafe && me.input.fire) return { text: t('warfare.noFire'), tone: 'warn' };
     if (!this.net && this.guide.step) return { text: t(`warfare.guide.${this.guide.step}${this.host.touch ? 'Touch' : ''}`), tone: 'info' };
     if (now < me.shieldUntil) return { text: t('warfare.shield'), tone: 'warn' };
+    if (drop && now < drop.lands) return { text: t('warfare.supply.inbound', { time: clock(drop.lands - now) }), tone: 'warn' };
+    // In Haven the quiet line takes turns: what is left to do today, then the outposts.
+    const left = me.inSafe && !this.net && Math.floor(now / 8) % 2 ? this.todayView().goals.find(c => c.n < c.need) : undefined;
+    if (left) return { text: t('warfare.today.chip', { what: this.goal(left.id), n: left.n, need: left.need }), tone: 'info' };
     const day = clockAt(now);
     if (day.night) return { text: t('warfare.night', { time: clock(day.untilChange) }), tone: 'info' };
     if (day.untilChange < NIGHT_WARN_S) return { text: t('warfare.nightFalls', { time: clock(day.untilChange) }), tone: 'warn' };
@@ -1331,6 +1409,16 @@ export class WarfareGame {
       /** Lose this much health (medicine tests). */
       hurt: (n: number) => { this.me.hp = Math.max(1, this.me.hp - n); },
       bagOp: (op: BagOp) => this.bagOp(op),
+      /** Call the supply plane now, landing in `lands` seconds on the street `dx` tiles east of you; bots stay out of it. */
+      stageSupply: (lands: number, dx = 2) => {
+        const w = this.world, me = this.me, x = MAP_PX / 2 + 640, y = MAP_PX / 2;
+        w.zombies.length = 0; w.spawnCheckAt = Infinity;
+        for (const s of w.soldiers.values()) if (s.bot) { s.alive = false; s.respawnAt = Infinity; }
+        me.x = x; me.y = y; me.inSafe = false; me.shieldUntil = 0; this.camX = x; this.camY = y;
+        w.supply.drop = { x: x + dx * TILE, y, lands: w.time + lands, until: w.time + lands + 300, solid: null, hunters: [] };
+      },
+      supply: () => ({ drop: this.world.supply.drop && { ...this.world.supply.drop }, mark: this.world.supply.mark, prying: this.me.prying ?? 0 }),
+      goals: () => this.todayView().goals,
       piles: () => this.world.loot.piles.map(p => ({ id: p.id, x: p.x, y: p.y, n: p.items.length, of: p.of ?? null })),
       /** Move you (screenshots and playtests). */
       teleport: (x: number, y: number) => { this.me.x = x; this.me.y = y; this.camX = x; this.camY = y; },

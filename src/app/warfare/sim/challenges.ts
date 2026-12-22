@@ -27,10 +27,10 @@ const soldier = (r: LedgerEntry) => (r.kind === 'kill' && !r.asZombie ? 1 : 0);
 const goal = (id: string, need: number, counts: Challenge['counts']): Challenge => ({ id, need, counts });
 
 /**
- * Scrap for each, by how hard. All three come to 200: about one good trip home (sim/shop.ts measures a trip at
+ * Scrap for each, by how hard. All three come to 150: about one trip home (sim/shop.ts measures a trip at
  * 150-250), enough to feel, never enough to live on.
  */
-export const CHALLENGE_PAY = [40, 60, 100] as const;
+export const CHALLENGE_PAY = [30, 45, 75] as const;
 
 /** Sized in minutes of play: about five for an easy one, ten for a medium, fifteen for a hard. */
 export const CHALLENGES: readonly [readonly Challenge[], readonly Challenge[], readonly Challenge[]] = [

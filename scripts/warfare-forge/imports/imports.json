@@ -1,0 +1,13 @@
+{
+  "note": "Free CC0 models brought in whole instead of built from a spec. One entry per shipped file name: where it came from, who made it, the licence shown on that page, and the script here that turns the download into the shipped GLB. CC0 only.",
+  "models": {
+    "an2": {
+      "what": "The Antonov An-2 that flies the supply drops",
+      "source": "https://opengameart.org/content/an-2-airplane-lowpoly",
+      "author": "Mehozavr",
+      "licence": "CC0",
+      "script": "an2.py",
+      "ships": "src/assets/warfare/models/loot/an2.glb"
+    }
+  }
+}
