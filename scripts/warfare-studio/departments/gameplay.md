@@ -11,8 +11,12 @@ rules; a spec beside it; a ledger row kind for everything it does.
   template and adds the system's row kind to `LedgerKind`. Then wire `<id>Tick(w, state)` into `step()`.
 - `npm run studio -- gameplay match [--minutes 10] [--bots 7] [--seed N] [--night]` plays a front with
   bots, headless, and reports accuracy, time to kill, kill range, kills per hour and deaths.
+- `npm run studio -- gameplay duels [--n 40]` fights one bot at each Heat, as someone who does nothing and as a
+  beginner: time to the first shot, time to die, how often the beginner wins. Run it after any change to
+  `BOT_SKILL` (`sim/bots.ts`), gun damage or health.
 
-**Gates:** `front-plays` (3 minutes of bot play produce real fights), `specs-cover-sim` (every sim module is
+**Gates:** `front-plays` (3 minutes of bot play produce real fights), `bots-fair` (bots give you time to react and get
+deadlier with Heat), `specs-cover-sim` (every sim module is
 imported by a spec or a game-server test).
 
 **Rules of the sim**
