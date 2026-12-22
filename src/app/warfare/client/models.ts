@@ -8,10 +8,10 @@
  * soldier wears is read from their body slots, through the Forge's catalogue (assets/warfare/items.json,
  * item id -> glb). The gun in hand is the Forge gun on the `weapon` bone. Undead are single models.
  *
- * Animation is layered like any ARPG rig: legs play idle / walk / run, the upper body plays aim or
- * reload on top (each clip is split by bone, so the two layers never fight). Crouch and prone have no
- * Forge clips yet, so they are posed here on top of the clips: knees bend and the feet are kept on the
- * ground, or the body lies forward propped on the elbows.
+ * Animation is layered like any ARPG rig: the legs and the upper body each play a clip (every clip is
+ * split by bone, so the two layers never fight). Standing, the legs idle or walk under an aim or a
+ * reload; crouched and prone play whole-body motion (scripts/warfare-forge/clips.py), with their own
+ * reload on top. A soldier who dies plays a fall once and lies there (`fallModel`).
  *
  * A figure is a Group that faces +x like the code-built figures (the Forge models face glTF +z), so
  * the scene places and turns it the same way. Everything loads in the background; the scene keeps its
@@ -19,11 +19,12 @@
  */
 import {
   AnimationClip, AnimationMixer, type AnimationAction, type Bone, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Mesh, type MeshStandardMaterial,
-  type Object3D, Skeleton, type SkinnedMesh, Vector3,
+  type Object3D, Skeleton, type SkinnedMesh,
 } from 'three';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { SOLDIER_SPEED, STANCES, TILE } from '../sim/rules';
 import type { UndeadKind } from '../sim/zombies';
 
 const ROOT = 'assets/warfare/models/';
@@ -65,16 +66,10 @@ export interface ModelRig {
   upper: Map<string, AnimationAction>;
   legClip: string;
   upperClip: string;
-  /** The model under the facing turn and scale, and the group that tilts it for prone. */
-  model: Object3D;
-  tilt: Group;
   bones: Map<string, Object3D>;
   /** Signature of the worn pieces it was dressed in, and the gun it holds. */
   sig: string;
   gun: string;
-  /** Smoothed stance pose: 0 stand, 1 crouched / prone. */
-  crouch: number;
-  prone: number;
 }
 
 interface Catalogue { [id: string]: { glb?: string | null; slot?: string } }
@@ -180,7 +175,7 @@ export class WarModels {
     for (const old of [...weapon.children]) weapon.remove(old);
     const gun = file.scene.clone();
     gun.name = 'gun-model';
-    gun.rotation.x = -Math.PI / 2;
+    gun.rotation.set(-Math.PI / 2, 0, Math.PI); // down the barrel, sights up
     gun.traverse(o => { if ((o as Mesh).isMesh) { o.castShadow = true; o.frustumCulled = false; } });
     weapon.add(gun);
     rig.gun = id;
@@ -215,10 +210,8 @@ export class WarModels {
     inner.rotation.y = Math.PI / 2; // glTF faces +z; the scene's figures face +x
     inner.scale.setScalar(MODEL_SCALE);
     inner.add(model);
-    const tilt = new Group();
-    tilt.add(inner);
     const fig = new Group();
-    fig.add(tilt);
+    fig.add(inner);
     const mixer = new AnimationMixer(model);
     const legs = new Map<string, AnimationAction>(), upper = new Map<string, AnimationAction>();
     for (const c of clips.map(steadyClip)) {
@@ -227,7 +220,7 @@ export class WarModels {
       legs.set(c.name, mixer.clipAction(new AnimationClip(`${c.name}:legs`, c.duration, c.tracks.filter(t => !UPPER.test(bone(t))))));
       upper.set(c.name, mixer.clipAction(new AnimationClip(`${c.name}:upper`, c.duration, c.tracks.filter(t => UPPER.test(bone(t))))));
     }
-    const rig: ModelRig = { mixer, legs, upper, legClip: '', upperClip: '', model, tilt, bones: boneMap(model), sig: '', gun: '', crouch: 0, prone: 0 };
+    const rig: ModelRig = { mixer, legs, upper, legClip: '', upperClip: '', bones: boneMap(model), sig: '', gun: '' };
     fig.userData['model'] = rig;
     if (layered) { playLegs(fig, 'idle', 0); playUpper(fig, 'aim', 0); }
     return fig;
@@ -276,7 +269,7 @@ function play(rig: ModelRig, actions: Map<string, AnimationAction>, from: string
   if (from === clip) return false;
   const prev = actions.get(from);
   next.reset();
-  if (clip === 'die' || clip === 'hit' || clip === 'attack') { next.setLoop(LoopOnce, 1); next.clampWhenFinished = true; }
+  if (clip.startsWith('die') || clip === 'hit' || clip === 'attack') { next.setLoop(LoopOnce, 1); next.clampWhenFinished = true; }
   next.play();
   if (prev && fade > 0) prev.crossFadeTo(next, fade, false); else prev?.stop();
   // Out of step with its neighbours, so a crowd doesn't march in time.
@@ -296,48 +289,46 @@ export function playUpper(fig: Object3D, clip: string, fade = 0.15, speed = 1): 
   if (rig && play(rig, rig.upper, rig.upperClip, clip, fade, speed)) rig.upperClip = clip;
 }
 
-const tmp = new Vector3();
+/**
+ * How fast (tiles a second) each ground-covering clip carries the body when played as made, measured on the
+ * planted foot or hand. Played at the soldier's real speed over this, nothing slides.
+ */
+const CROUCH_WALK_PACE = 0.45, CRAWL_PACE = 0.6;
+const PACE = SOLDIER_SPEED / TILE;
 
 /**
- * One frame of a soldier model: legs idle / walk, upper body aim or reload, then the stance pose on top.
- * Crouch bends the knees and drops the hips so the feet stay planted; prone lays the body forward,
- * chest propped up on the elbows so the rifle points ahead, and a crawl is a slow walk.
+ * One frame of a soldier model. Standing: legs idle / walk, upper body aim or reload. Crouched and
+ * prone: one motion for the whole body, still or moving, and a reload that takes over the upper body.
  */
 export function animateSoldierModel(fig: Group, moving: boolean, stance: Stance, reloading: boolean, dt: number): void {
   const rig = modelRig(fig)!;
-  const k = 1 - Math.exp(-dt * 12);
-  rig.crouch += ((stance === 'crouch' ? 1 : 0) - rig.crouch) * k;
-  rig.prone += ((stance === 'prone' ? 1 : 0) - rig.prone) * k;
-  playLegs(fig, moving ? 'walk' : 'idle', 0.2, stance === 'stand' ? 1 : stance === 'crouch' ? 0.7 : 0.45);
-  playUpper(fig, reloading ? 'reload' : 'aim');
+  if (stance === 'stand') {
+    const up = rig.legClip !== 'idle' && rig.legClip !== 'walk'; // getting up takes a moment longer than a step
+    playLegs(fig, moving ? 'walk' : 'idle', up ? 0.3 : 0.2);
+    playUpper(fig, reloading ? 'reload' : 'aim', up ? 0.3 : 0.15);
+  } else {
+    const [still, go] = stance === 'crouch' ? ['crouch', 'crouch_walk'] : ['prone', 'crawl'];
+    const clip = moving ? go : still;
+    const speed = moving ? PACE * STANCES[stance].speed / (stance === 'crouch' ? CROUCH_WALK_PACE : CRAWL_PACE) : 1;
+    playLegs(fig, clip, 0.3, speed);
+    playUpper(fig, reloading ? `${stance}_reload` : clip, 0.3, reloading ? 1 : speed);
+    // The two halves of one motion keep the same beat, also when a reload ends mid-stride.
+    if (rig.upperClip === rig.legClip) rig.upper.get(clip)!.time = rig.legs.get(clip)!.time;
+  }
   rig.mixer.update(dt);
-
-  const c = rig.crouch, p = rig.prone;
-  const b = rig.bones;
-  // Crouch: thighs forward, shins back (one knee lower than the other reads as a combat crouch).
-  if (c > 0.01) {
-    bend(b.get('thighL'), -1.25 * c); bend(b.get('shinL'), 1.55 * c);
-    bend(b.get('thighR'), -0.65 * c); bend(b.get('shinR'), 1.7 * c);
-    bend(b.get('spine'), -0.25 * c);
-  }
-  // Prone: the whole body tips forward onto the ground; the chest comes back up onto the elbows.
-  rig.tilt.rotation.z = -1.5 * p;
-  if (p > 0.01) { bend(b.get('spine'), 0.55 * p); bend(b.get('chest'), 0.5 * p); bend(b.get('neck'), 0.35 * p); }
-  // Keep the lowest foot (or, prone, the lowest point of the body) on the ground.
-  rig.tilt.position.set(0, 0, 0);
-  fig.updateMatrixWorld(true);
-  let low = Infinity;
-  for (const name of p > 0.5 ? ['toeL', 'toeR', 'handL', 'handR', 'chest', 'hips'] : ['toeL', 'toeR', 'footL', 'footR']) {
-    const bone = b.get(name);
-    if (bone) low = Math.min(low, fig.worldToLocal(bone.getWorldPosition(tmp)).y);
-  }
-  if (Number.isFinite(low)) rig.tilt.position.y = (c > 0.01 || p > 0.01) ? 0.03 * MODEL_SCALE - low : 0;
-  // Prone pivots on the feet; slide back so the body lies over the soldier's own spot.
-  rig.tilt.position.x = -0.75 * MODEL_SCALE * p;
 }
 
-function bend(bone: Object3D | undefined, a: number): void {
-  if (bone) bone.rotateX(a);
+/**
+ * Start a soldier's or a risen soldier's fall, once: onto their back when shot from the front, onto their
+ * face otherwise. From a crouch or prone the forward fall is joined where the body is already that low.
+ */
+export function fallModel(fig: Group, stance: Stance, fromFront: boolean): void {
+  const rig = modelRig(fig)!;
+  const clip = stance === 'stand' && fromFront || !rig.legs.has('die_front') ? 'die' : 'die_front';
+  playLegs(fig, clip, 0.15);
+  playUpper(fig, clip, 0.15);
+  const at = clip === 'die' || stance === 'stand' ? 0 : stance === 'crouch' ? 0.42 : 0.8;
+  for (const a of [rig.legs.get(clip), rig.upper.get(clip)]) if (a) a.time = at * a.getClip().duration;
 }
 
 /**

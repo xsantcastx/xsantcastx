@@ -1,0 +1,71 @@
+"""Bake the soldier's stance and death clips (forge/anim.stance_clips) straight into the shipped bodies,
+without rebuilding their meshes or textures (a full `forge.py specs/players/base.json` bakes them too).
+
+    /tmp/bpyenv/bin/python scripts/warfare-forge/clips.py [player player_female ...] [--keep /tmp/dir]
+
+Each body gets clips fitted to its own proportions. LODs are left alone: they share the skeleton, and the
+game plays the full model's clips."""
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'src', 'assets', 'warfare', 'models', 'characters'))
+TOOL = os.path.join(HERE, 'glb_clips.mjs')
+
+
+def controls(rig):
+    """The IK targets and poles a shipped GLB no longer has (same places as forge/rig.build_armature)."""
+    import bpy
+    from mathutils import Vector
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = rig.data.edit_bones
+    grip = eb['gun'].head.copy()
+    for name, head, step, parent in [
+            ('ik_hand.L', grip + Vector((0, -0.27, 0.03)), Vector((0, -0.05, 0)), 'gun'),
+            ('ik_hand.R', grip, Vector((0, -0.05, 0)), 'gun'),
+            *[('pole.' + s, eb['forearm.' + s].head + Vector((x * 0.35, 0.25, -0.35)), Vector((0, 0, 0.05)), 'chest')
+              for s, x in (('L', 1), ('R', -1))]]:
+        b = eb.new(name); b.head = head; b.tail = head + step; b.parent = eb[parent]
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def bake(name, tmp):
+    import bpy
+    from forge import anim, export, util
+    util.reset()
+    plain = os.path.join(tmp, name + '_plain.glb')
+    subprocess.run(['node', TOOL, 'unpack', os.path.join(OUT, name + '.glb'), plain], check=True)
+    bpy.ops.import_scene.gltf(filepath=plain, bone_heuristic='BLENDER')
+    rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+    for a in list(bpy.data.actions):
+        bpy.data.actions.remove(a)
+    rig.animation_data_clear()
+    controls(rig)
+    anim.bake_clips(rig, anim.stance_clips(), True)
+    out = os.path.join(tmp, name + '_clips.glb')
+    for o in list(bpy.data.objects):       # only the skeleton and its clips are needed
+        if o.type == 'MESH':
+            bpy.data.objects.remove(o)
+    bpy.context.view_layer.update()
+    export.glb(out, [rig])
+    return out
+
+
+def main(argv):
+    keep = argv[argv.index('--keep') + 1] if '--keep' in argv else None
+    names = [a for a in argv if not a.startswith('--') and a != keep] or ['player', 'player_female']
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in names:
+            clips = bake(name, keep or tmp)
+            path = os.path.join(OUT, name + '.glb')
+            before = os.path.getsize(path)
+            subprocess.run(['node', TOOL, 'graft', path, clips], check=True)
+            print(f'{name}.glb: {before // 1024} -> {os.path.getsize(path) // 1024} KB')
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
