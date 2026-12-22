@@ -503,10 +503,10 @@ function patrolGoal(w: World, b: BotBrain): NonNullable<BotBrain['goal']> {
   return { x: MAP_PX / 2, y: MAP_PX / 2, hold: 5 };
 }
 
-/** A pile or a crate worth a detour. Never a player's own bag, and never a crate a player could be heading for. */
+/** A pile or a crate worth a detour. Never a player's own bag, never what is laid down inside a safe zone, and never a crate a player could be heading for. */
 function spotLoot(w: World, s: Soldier, b: BotBrain): void {
   if (b.goal && (b.goal.pile !== undefined || b.goal.crate !== undefined)) return;
-  const good = (p: Pile) => p.id !== b.skipPile && dist(p, s) < 7 * TILE && !(p.of && w.soldiers.get(p.of)?.bot === false)
+  const good = (p: Pile) => p.id !== b.skipPile && dist(p, s) < 7 * TILE && !(p.of && w.soldiers.get(p.of)?.bot === false) && toSafeEdge(w, p.x, p.y) > 0
     && line(w, s.x, s.y, STANCES.stand.eye, p.x, p.y, 0.7);
   const pile = w.loot.piles.find(good);
   if (pile) { b.goal = { x: pile.x, y: pile.y, hold: 0, pile: pile.id }; return; }
