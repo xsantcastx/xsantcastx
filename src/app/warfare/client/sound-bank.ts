@@ -1,0 +1,99 @@
+/**
+ * sound-bank.ts — every Warfare sound: how many takes, how loud, how far it carries. No DOM.
+ *
+ * The files are `src/assets/warfare/sounds/<name>-<take>.mp3`, made by scripts/warfare-sound (a recipe per sound).
+ * To swap one for a recording, replace its files and keep the names; nothing here changes.
+ */
+import type { WeaponId } from '../sim/rules';
+
+export interface SoundDef {
+  /** Files: `<name>-0` … `<name>-<takes-1>`, played in turn. */
+  takes: number;
+  /** Loudness beside you, 0–1. */
+  gain: number;
+  /** Silent past this many world px (a tile is 32). Left out: not in the world (yours, or the HUD's). */
+  range?: number;
+}
+
+export const SOUNDS = {
+  // Guns carry in the order the dead hear them (sim/zombies.ts GUN_NOISE), and well past the edge of the screen:
+  // a fight two streets away is news.
+  shot_ridgeback: { takes: 3, gain: 0.62, range: 1500 },
+  shot_warden: { takes: 3, gain: 0.55, range: 1200 },
+  shot_hornet: { takes: 3, gain: 0.5, range: 1300 },
+  shot_mule12: { takes: 2, gain: 0.75, range: 1600 },
+  shot_longreach: { takes: 2, gain: 0.8, range: 2200 },
+  shot_vigil: { takes: 2, gain: 0.68, range: 1900 },
+  shot_stag: { takes: 2, gain: 0.8, range: 2200 },
+  shot_gravedigger: { takes: 3, gain: 0.62, range: 1900 },
+  shot_silenced: { takes: 3, gain: 0.4, range: 330 },
+  dry: { takes: 1, gain: 0.35 },
+  swap: { takes: 1, gain: 0.35 },
+  mag_out: { takes: 1, gain: 0.45, range: 300 },
+  mag_in: { takes: 1, gain: 0.5, range: 300 },
+  bolt: { takes: 1, gain: 0.5, range: 300 },
+  shell_in: { takes: 2, gain: 0.45, range: 300 },
+  hit_flesh: { takes: 3, gain: 0.5, range: 520 },
+  hit_wall: { takes: 3, gain: 0.3, range: 480 },
+  hurt: { takes: 2, gain: 0.6 },
+  kill: { takes: 1, gain: 0.35 },
+  death: { takes: 1, gain: 0.7 },
+  groan: { takes: 4, gain: 0.36, range: 460 },
+  hunt: { takes: 3, gain: 0.46, range: 620 },
+  screech: { takes: 3, gain: 0.42, range: 800 },
+  gurgle: { takes: 2, gain: 0.46, range: 560 },
+  zombie_die: { takes: 3, gain: 0.45, range: 620 },
+  bite: { takes: 3, gain: 0.6, range: 420 },
+  swipe: { takes: 2, gain: 0.45, range: 360 },
+  blast: { takes: 2, gain: 0.9, range: 1700 },
+  step: { takes: 4, gain: 0.2, range: 260 },
+  shuffle: { takes: 3, gain: 0.17, range: 230 },
+  door_open: { takes: 1, gain: 0.5, range: 420 },
+  door_close: { takes: 1, gain: 0.55, range: 480 },
+  door_bang: { takes: 3, gain: 0.65, range: 700 },
+  hammer: { takes: 2, gain: 0.55, range: 620 },
+  splinter: { takes: 2, gain: 0.7, range: 850 },
+  glass: { takes: 2, gain: 0.6, range: 800 },
+  pickup: { takes: 2, gain: 0.45 },
+  bandage: { takes: 1, gain: 0.4 },
+  scrap: { takes: 1, gain: 0.35 },
+  cured: { takes: 1, gain: 0.4 },
+  infected: { takes: 1, gain: 0.55 },
+  heart: { takes: 1, gain: 0.5 },
+  siren: { takes: 1, gain: 0.3 },
+  bed_day: { takes: 1, gain: 0.16 },
+  bed_night: { takes: 1, gain: 0.2 },
+  bed_haven: { takes: 1, gain: 0.13 },
+} as const satisfies Record<string, SoundDef>;
+
+export type SoundName = keyof typeof SOUNDS;
+
+/** Seconds of the ambience loops that repeat seamlessly (LOOP in scripts/warfare-sound/sounds.mjs). */
+export const BED_LOOP_S = 10;
+
+export const shotSound = (weapon: WeaponId, silenced: boolean): SoundName => (silenced ? 'shot_silenced' : `shot_${weapon}`);
+
+/** A sound through a wall keeps this share of its loudness and loses everything above this pitch. */
+const WALL_GAIN = 0.55;
+const WALL_HZ = 850;
+/** Pitches above this are lost with distance; beside you everything is heard. */
+const FAR_HZ = 1100;
+const OPEN_HZ = 18000;
+
+export interface Placement { gain: number; pan: number; cutoff: number }
+
+/**
+ * How a sound at (dx, dy) world px from your ears is heard: quieter and duller with distance, dull behind a wall,
+ * and to the side it is on ON SCREEN (`right` is the world direction of screen right). Null when out of earshot.
+ */
+export function place(dx: number, dy: number, range: number, right: { x: number; y: number }, walled: boolean): Placement | null {
+  const d = Math.hypot(dx, dy);
+  if (d >= range) return null;
+  const near = 1 - d / range;
+  return {
+    gain: near * near * (walled ? WALL_GAIN : 1),
+    // Within a few steps it is all round you; by 400 px it sits fully to its side (never hard in one ear).
+    pan: Math.max(-0.85, Math.min(0.85, (dx * right.x + dy * right.y) / 400)),
+    cutoff: Math.min(walled ? WALL_HZ : OPEN_HZ, FAR_HZ * (OPEN_HZ / FAR_HZ) ** near),
+  };
+}

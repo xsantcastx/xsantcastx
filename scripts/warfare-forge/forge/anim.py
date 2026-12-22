@@ -130,18 +130,66 @@ def soldier_clips():
         return mix(AIM, {'chest': {'rot': (-12 * k, 0, 6 * k)}, 'head': {'rot': (-10 * k, 0, 0)},
                          'hips': {'loc': (0, 0.04 * k, 0)}})
 
-    def die(t):
-        e = min(1, t * 1.6)
-        f = e * e
-        land = min(1, max(0, (t - 0.45) / 0.25))
-        return {'gun': {'rot': (70 * f, 0, 40 * f), 'loc': (0.15 * f, 0.2 * f, -0.3 * f)},
-                'hips': {'rot': (-80 * f, 0, 10 * f), 'loc': (0, 0.55 * f, -0.82 * f + 0.06 * land)},
-                'spine': {'rot': (-10 * f, 0, 0)}, 'head': {'rot': (-25 * f, 0, 15 * f)},
-                'thigh.L': {'rot': (-60 * f, 0, 0)}, 'shin.L': {'rot': (70 * f, 0, 0)},
-                'thigh.R': {'rot': (-30 * f, 0, 0)}, 'shin.R': {'rot': (20 * f, 0, 0)}}
-
     return [('idle', 60, True, idle), ('walk', 30, True, walk), ('run', 20, True, run), ('aim', 60, True, aim),
-            ('fire', 8, False, fire), ('reload', 45, False, reload), ('hit', 10, False, hit), ('die', 36, False, die)]
+            ('fire', 8, False, fire), ('reload', 45, False, reload), ('hit', 10, False, hit)] + stance_clips()
+
+
+def stance_clips():
+    """Crouched, prone and dying: real motion (forge/mocap.py) under our own rifle handling. These poses
+    are functions of the rig, not dicts; `ground` is the height the body's lowest point rests at (a
+    little up when lying, for the vest and pouches under it), `ik` whether both hands are on the gun."""
+    from . import mocap
+
+    def pose(clip, gun, ground=0.0, ik=True, lift=None):
+        def at(t):
+            def put(rig):
+                gun(rig, mocap.body(rig, clip, t, lift), t)
+            put.ground, put.ik = ground, ik
+            return put
+        return at
+
+    def reloading(t):
+        e = S(math.pi * min(1, t * 1.15)) ** 2
+        return {'shift': (0.05 * e, 0.05 * e, -0.03 * e), 'turn': mocap._turn(-12 * e, -32 * e, 18 * e)}
+
+    # the actor sneaks with the face to the ground; a rifleman keeps the eyes over the sights
+    ALERT = {'spine': 10, 'chest': 22, 'shoulder.L': 22, 'shoulder.R': 22, 'neck': 26, 'head': 42}
+    CRANE = {'neck': 14, 'head': 26}
+    crouched = lambda rig, p, t: mocap.hold(rig, p)
+    crouch_reload = lambda rig, p, t: mocap.hold(rig, p, **reloading(t))
+    PRONE = {'low': 0.24, 'elbows': (0.22, 0.5)}
+    lying = lambda rig, p, t: mocap.hold(rig, p, **PRONE)
+    prone_reload = lambda rig, p, t: mocap.hold(rig, p, **PRONE, **reloading(t))
+    crawling = lambda rig, p, t: mocap.carry(rig, p, low=0.13, turn=mocap._turn(roll=55, yaw=8))
+    fall_back = lambda rig, p, t: mocap.drop(rig, p, t, 0.42, 0.66, (-0.18, 0.05), 'back', -50)
+    fall_front = lambda rig, p, t: mocap.drop(rig, p, t, 0.30, 0.55, (-0.2, -0.1), 'front', 35)
+
+    return [('crouch', mocap.frames('crouch'), True, pose('crouch', crouched, lift=ALERT)),
+            ('crouch_walk', mocap.frames('crouch_walk'), True, pose('crouch_walk', crouched, lift=ALERT)),
+            ('crouch_reload', 45, False, pose('crouch', crouch_reload, lift=ALERT)),
+            ('prone', mocap.frames('prone'), True, pose('prone', lying, 0.03)),
+            ('crawl', mocap.frames('crawl'), True, pose('crawl', crawling, 0.03, ik=False, lift=CRANE)),
+            ('prone_reload', 45, False, pose('prone', prone_reload, 0.03)),
+            # the actor's falls, played faster: nobody shot takes three seconds to go down
+            ('die', round(mocap.frames('die_back') / 1.25), False, pose('die_back', fall_back, 0.02, ik=False)),
+            ('die_front', round(mocap.frames('die_front') / 1.7), False, pose('die_front', fall_front, 0.02, ik=False))]
+
+
+def undead_falls(heavy=1.0):
+    """How the dead go down for good: the soldiers' two falls (real motion), empty-handed. `die` lands on
+    the back, `die_front` on the face; heavy > 1 is slower. The body always ends lying on the ground,
+    however wide it is."""
+    from . import mocap
+
+    def fall(clip):
+        def at(t):
+            def put(rig):
+                mocap.body(rig, clip, t)
+            put.ground, put.ik = 0.0, False
+            return put
+        return at
+    return [('die', round(mocap.frames('die_back') / 1.35 * heavy), False, fall('die_back')),
+            ('die_front', round(mocap.frames('die_front') / 1.9 * heavy), False, fall('die_front'))]
 
 
 # ── the dead ──────────────────────────────────────────────────────────────────
@@ -183,16 +231,9 @@ def zombie_clips(heavy=1.0):
         k = S(math.pi * t)
         return mix(lean, arms(0, 0.5), {'chest': {'rot': (-18 * k, 0, 8 * k)}, 'head': {'rot': (-20 * k, 0, 0)}})
 
-    def die(t):
-        e = min(1, t * 1.4); f = e * e
-        return mix(arms(0, 0.3), {'hips': {'rot': (70 * f, 0, -15 * f), 'loc': (0, -0.45 * f, -0.85 * f * heavy)},
-                                  'spine': {'rot': (15 * f, 0, 0)}, 'head': {'rot': (20 * f, 0, 25 * f)},
-                                  'thigh.L': {'rot': (-50 * f, 0, 0)}, 'shin.L': {'rot': (80 * f, 0, 0)},
-                                  'thigh.R': {'rot': (-75 * f, 0, 0)}, 'shin.R': {'rot': (95 * f, 0, 0)}})
-
     sl = lambda n: int(n * heavy)
     return [('idle', sl(80), True, idle), ('walk', sl(48), True, walk), ('run', sl(22), True, run),
-            ('attack', sl(28), False, attack), ('hit', 12, False, hit), ('die', sl(40), False, die)]
+            ('attack', sl(28), False, attack), ('hit', 12, False, hit)] + undead_falls(heavy)
 
 
 def ghoul_clips():
@@ -236,13 +277,8 @@ def ghoul_clips():
         k = S(math.pi * t)
         return mix(crouch, arms(0, 0.6), {'chest': {'rot': (-20 * k, 0, 10 * k)}, 'head': {'rot': (-25 * k, 0, 0)}})
 
-    def die(t):
-        f = min(1, t * 1.5) ** 2
-        return mix(crouch, arms(0, 0.4), {'hips': {'rot': (60 * f, 0, 20 * f), 'loc': (0, -0.3 * f, -0.55 * f)},
-                                          'head': {'rot': (30 * f, 0, 30 * f)}})
-
     return [('idle', 70, True, idle), ('walk', 36, True, walk), ('run', 16, True, run),
-            ('attack', 22, False, attack), ('hit', 10, False, hit), ('die', 30, False, die)]
+            ('attack', 22, False, attack), ('hit', 10, False, hit)] + undead_falls()
 
 
 def runner_clips():
@@ -271,7 +307,7 @@ def runner_clips():
                           'thigh.L': {'rot': (-35 * k, 0, 0)}, 'shin.L': {'rot': (30 * k, 0, 0)},
                           'thigh.R': {'rot': (20 * k, 0, 0)}, 'shin.R': {'rot': (25 * k, 0, 0)}, 'head': {'rot': (-10 * k, 0, 0)}})
 
-    return [base['idle'], base['walk'], ('run', 14, True, run), ('attack', 18, False, attack), base['hit'], base['die']]
+    return [base['idle'], base['walk'], ('run', 14, True, run), ('attack', 18, False, attack), base['hit'], base['die'], base['die_front']]
 
 
 def bloated_clips():
@@ -303,7 +339,7 @@ def bloated_clips():
                             'head': {'rot': (-20 * w, 0, 0)}, 'hips': {'loc': (0, -0.08 * w, -0.05 * w)}})
 
     return [('idle', 100, True, idle), ('walk', 64, True, walk), ('run', 40, True, run),
-            ('attack', 40, False, attack), base['hit'], base['die']]
+            ('attack', 40, False, attack), base['hit'], base['die'], base['die_front']]
 
 
 def crawler_clips():
@@ -385,20 +421,38 @@ def npc_clips():
 def bake_clips(rig, clips, armed):
     """Pose each clip, let IK settle, record the result as plain local keys (one action per clip)."""
     from .rig import arm_ik
+    from . import mocap
     arm_ik(rig, armed)
     scene = bpy.context.scene
+    scene.render.fps = FPS                     # Blender's default is 24: clips shipped a quarter too slow
     recorded = []
     for name, frames, loop, fn in clips:
-        rows = []
+        rows, lows, ground = [], [], None
         for f in range(frames + 1):
             t = f / frames
-            apply_pose(rig, fn(0.0 if (loop and f == frames) else t))
+            pose = fn(0.0 if (loop and f == frames) else t)
+            if callable(pose):                 # real motion (forge/mocap.py)
+                apply_pose(rig, {})
+                pose(rig)
+                for pb in rig.pose.bones:
+                    for c in pb.constraints:
+                        c.mute = not pose.ik
+                ground = pose.ground
+            else:
+                apply_pose(rig, pose)
+                for pb in rig.pose.bones:
+                    for c in pb.constraints:
+                        c.mute = False
             bpy.context.view_layer.update()
+            if ground is not None:
+                lows.append(mocap.lowest(rig))
             row = {}
             for pb in rig.pose.bones:
                 m = rig.convert_space(pose_bone=pb, matrix=pb.matrix, from_space='POSE', to_space='LOCAL')
                 row[pb.name] = m.decompose()
             rows.append(row)
+        if ground is not None:
+            mocap.settle(rig, rows, lows, ground, loop)
         recorded.append((name, rows))
     arm_ik(rig, False)
     rig.animation_data_create()

@@ -388,9 +388,27 @@ function equip(itemScene: Object3D): void {       // an items/<id>.glb scene
     player.add(m);                                  // the item's own armature is not needed
   });
 }
-// Guns: player.getObjectByName('weapon')!.add(gunScene); gunScene.rotation.x = -Math.PI / 2;
+// Guns: player.getObjectByName('weapon')!.add(gunScene); gunScene.rotation.set(-Math.PI / 2, 0, Math.PI);
 // Shadows: set light.shadow.normalBias ≈ 0.02 or skinned meshes show stripe acne.
 ```
+
+## Real motion (`mocap.py`, `forge/mocap.py`, `clips.py`)
+
+Crouch, crouch-walk, prone, crawl and both deaths are real motion from
+[Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) (animations CC0 1.0), not hand-posed.
+
+1. `mocap.py /tmp/m2m [clip ...]` turns a source clip into `forge/mocap_data/<clip>.json` (bone turns and
+   the pelvis track, no source rig or mesh). Add a line to `CLIPS` there to import another one: the
+   library has about 150 (rifle walks, grenade throw, knockbacks, kicks).
+2. `forge/anim.stance_clips()` puts it on our rig and adds the rifle: `hold` (shouldered, both hands by
+   IK), `carry` (right hand) or `drop`. `lift` tips the back or chin up where the actor stoops.
+3. `clips.py [body ...]` bakes them straight into the shipped soldiers and undead in seconds, meshes and
+   textures untouched. A full `forge.py` build of a body bakes them too.
+
+`crouch crouch_walk crouch_reload prone crawl prone_reload die die_front`: `die` falls on the back,
+`die_front` on the face. The undead share both falls, empty-handed (`anim.undead_falls`; heavy bodies go
+down slower); the crawler keeps its own. If a walk or crawl changes, measure its pace again (`*_PACE` in
+`client/models.ts`) or the feet slide.
 
 ## Loot and drops (`specs/loot/`, `forge/loot.py`)
 

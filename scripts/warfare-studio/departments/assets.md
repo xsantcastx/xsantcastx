@@ -16,3 +16,8 @@ its own skill (`warfare-forge`) and README are the full guide. The studio only f
 (`<id>.glb`, or `<id>_<skin>.glb` for items) or the attachment list, so it can always be rebuilt.
 
 **Done when:** the model is built from a spec, previewed under game lighting, and its render is in the PR.
+
+## Sounds
+
+Sounds follow the same rule as models: a recipe in, files out, nothing bought. Recipes, build command and how to
+add one: `scripts/warfare-sound/README.md`. Gate `sounds` checks recipes, files, the client's table and the size.
