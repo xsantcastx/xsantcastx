@@ -807,11 +807,24 @@
 :host ::ng-deep .wf-b-c-use { font-size: 15px; color: rgb(200 184 150); }
 
 @media (max-width: 900px) {
-  :host ::ng-deep .wf-b-stage { flex-direction: column-reverse; justify-content: flex-start; align-items: center; gap: 56px; padding: 56px 8px 12px; overflow: auto; pointer-events: auto; }
+  :host ::ng-deep .wf-b-stage { flex-direction: column; justify-content: flex-start; align-items: center; gap: 56px; padding: 56px 8px 12px; overflow: auto; pointer-events: auto; }
+  /* At the bottom, by the thumbs, when it fits; from its top edge, close button first, when it does not. */
+  :host ::ng-deep .wf-b-main { margin-top: auto; }
+  :host ::ng-deep .wf-b-groundp { order: 1; }
   :host ::ng-deep .wf-b-main::after { display: none; }
   :host ::ng-deep .wf-b-plaque { width: 280px; height: 66px; top: -42px; padding-top: 24px; font-size: 17px; }
   :host ::ng-deep .wf-b-panel { border-width: 16px; border-image-width: 16px; }
 }
+
+/* A phone on its side: the body left, the grid right, the whole panel on one screen. */
+:host ::ng-deep .wf-b-wide .wf-b-stage { padding: 34px 40px 6px; gap: 44px; }
+:host ::ng-deep .wf-b-wide .wf-b-main { margin: auto 0; flex: none; padding: 20px 8px 4px; }
+:host ::ng-deep .wf-b-wide .wf-b-main::after { display: none; }
+:host ::ng-deep .wf-b-wide .wf-b-inner { flex-direction: row; align-items: center; gap: calc(var(--cell) * 0.6); }
+:host ::ng-deep .wf-b-wide .wf-b-panel { border-width: 12px; border-image-width: 12px; }
+:host ::ng-deep .wf-b-wide .wf-b-plaque { width: 230px; height: 48px; top: -34px; padding-top: 14px; font-size: 15px; }
+:host ::ng-deep .wf-b-wide .wf-b-foot { margin-top: 4px; min-height: 34px; }
+:host ::ng-deep .wf-b-wide .wf-b-gold { height: 34px; width: 200px; }
 
 /* Phones: the Bag button never sits on the armour orb (it did, top right). Tall: under the orb, mirroring
    the Locker under the health orb. On its side: beside the orb. After the base rule above, so it wins. */

@@ -54,6 +54,7 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       case 'kill': case 'death': out.push(e); break;
       // Doors and windows are part of the map everyone shares (sim/houses.ts): every client keeps them in step.
       case 'opening': out.push(e); break;
+      case 'ration': if (e.victim === me.id) out.push(e); break;
       case 'bite': if (e.target === me.id) out.push(e); break;
       case 'hit': {
         if (!canSee(w, me, e.x, e.y)) break;

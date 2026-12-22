@@ -35,7 +35,9 @@ export type LedgerKind =
   // Mags' store (sim/shop.ts): name = item id, n = Scrap paid or received.
   | 'buy' | 'sell'
   // Gun finishes (sim/skins.ts): one bought (`name`, `n` Scrap), one put on a gun.
-  | 'buySkin' | 'paint';
+  | 'buySkin' | 'paint'
+  // Rounds Mags fronted a soldier with none and no Scrap (sim/shop.ts RATION); `n` = rounds.
+  | 'ration';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

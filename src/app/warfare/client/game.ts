@@ -15,7 +15,7 @@ import { WarHud, type ChipTone } from './hud-dom';
 import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
 import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
-import { clockAt, infect, rise, RISEN, risenPrey } from '../sim/zombies';
+import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey } from '../sim/zombies';
 import { BARRICADE_S, MAX_PLANKS } from '../sim/houses';
 import { canBoard, nearestOpening } from '../sim/openings';
 import { wearLevel } from './grime';
@@ -26,12 +26,13 @@ import { BagPanel, type BagPile, type BagView, cellsOf, RARITY_COLOR } from './b
 import { applyBagOp, type BagOp, bestMedicine, type Blip, handStats, heartbeat, reserveAmmo } from '../sim/bag';
 import { BAG_COLS, bagRows } from '../sim/inventory';
 import { HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, type Mount } from '../sim/items';
-import { LOOT_REACH, materialise, nearestCrate, nearestPile, sizer, spill, takeFromPile } from '../sim/loot';
+import { hasRoomFor, LOOT_REACH, materialise, nearestCrate, nearestPile, sizer, spill, takeFromPile } from '../sim/loot';
 import { addToBag } from '../sim/inventory';
 import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/shop';
 import { loadSoldier, saveSoldier } from '../sim/save';
 import { readProfile, writeProfile } from './profile';
 import { Guide, type GuideNews } from './guide';
+import { nearestKind } from './guide-targets';
 import { drawPointer, type Pointer } from './pointers';
 import { WarSound } from './sound';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
@@ -116,6 +117,13 @@ export interface ShopView {
 /** How this life ended, for the death screen. */
 interface Recap { by: string | null; weapon: string | null; distM: number; kills: number; dead: number; livedS: number; dropped: number; at: number }
 
+/** How long a pickup line stays. */
+const GAIN_S = 2.4;
+/** Seconds after first light that a front without a server starts. */
+const MORNING = 150;
+/** A front played alone starts in the morning of the running day: about 25 minutes of light before the first night. */
+const morning = (t: number) => Math.floor(t / DAY_CYCLE_S) * DAY_CYCLE_S + MORNING;
+
 /** Map pixels to metres (one 32 px tile is about 2 m). */
 export const metres = (px: number) => Math.round(px / 16);
 
@@ -187,6 +195,10 @@ export class WarfareGame {
   private seq = 0;
   private recap: Recap | null = null;
   private savedAt = 0;
+  /** What you just picked up, newest last. */
+  private gains: { id: string; n: number; banked: boolean; age: number }[] = [];
+  /** Mags fronted you rounds: say so until this time. */
+  private rationUntil = 0;
   /** Everything you hear (sound.ts); the Locker sets its volume. */
   readonly sound: WarSound;
   /** Name plates drawn this frame (screen px), so the next one never lands on top of them. */
@@ -197,7 +209,7 @@ export class WarfareGame {
   constructor(glCanvas: HTMLCanvasElement, private readonly canvas: HTMLCanvasElement, private readonly host: GameHost) {
     this.ctx = canvas.getContext('2d')!;
     const server = frontServerUrl();
-    this.world = createWorld(ASHFALL_SEED, server ? 0 : undefined, Date.now() / 1000);
+    this.world = createWorld(ASHFALL_SEED, server ? 0 : undefined, server ? Date.now() / 1000 : morning(Date.now() / 1000));
     this.me = addSoldier(this.world, ME, guestName(), false);
     if (!server) { const saved = readProfile(); if (saved) loadSoldier(this.world, this.me, saved); }
     this.net = server ? new FrontNet(server, this.me.name, ME) : null;
@@ -438,6 +450,7 @@ export class WarfareGame {
     for (const e of drainEvents(this.world)) {
       this.social.onEvent(e);
       this.sound.event(e);
+      if (e.type === 'ration' && e.victim === ME) this.rationUntil = this.world.time + 8;
       if (e.type === 'death') this.view.addFallen(this.world, e.victim, e.by);
       if (e.type === 'shot') {
         if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.view.addTracer(e.x1, e.y1, e.x2, e.y2);
@@ -483,6 +496,8 @@ export class WarfareGame {
       const r = rows[i];
       this.seq = r.seq;
       if (r.actor !== ME) continue;
+      if (r.kind === 'pickup') this.gain(r.name!, r.n ?? 1);
+      else if (r.kind === 'bank') this.gain('scrap', r.n ?? 0, true);
       if (r.kind === 'kill' || r.kind === 'zombieKill') this.news.killed = true;
       else if (r.kind === 'search' || r.kind === 'pickup') this.news.looted = true;
       else if (r.kind === 'death') {
@@ -504,7 +519,29 @@ export class WarfareGame {
     return mine;
   }
 
+  /** Say what you just picked up or banked; the same thing twice in a moment is one line that counts up. */
+  private gain(id: string, n: number, banked = false): void {
+    const same = this.gains.find(g => g.id === id && g.banked === banked);
+    if (same) { same.n += n; same.age = Math.min(same.age, 0.3); }
+    else this.gains.push({ id, n, banked, age: 0 });
+    if (this.gains.length > 5) this.gains.shift();
+  }
+
+  /** Pickups rise off your soldier in their rarity colour and fade, D2R-style: no panel, gone in a moment. */
+  private drawGains(): void {
+    const g = this.ctx, p = this.view.toScreen(this.me.x, this.me.y, 1.9);
+    this.gains.forEach((k, i) => {
+      const name = this.host.t(`warfare.item.${k.id}`);
+      g.save();
+      g.globalAlpha = Math.min(1, (GAIN_S - k.age) / 0.5);
+      text(g, k.banked ? this.host.t('warfare.loot.banked', { n: k.n }) : k.n > 1 ? `+${k.n} ${name}` : `+ ${name}`,
+        p.x, p.y - (this.gains.length - 1 - i) * 17 - k.age * 7, 13, RARITY_COLOR[itemDef(k.id)?.rarity ?? 'common'], 'center');
+      g.restore();
+    });
+  }
+
   private ageEffects(dt: number): void {
+    this.gains = this.gains.filter(g => (g.age += dt) < GAIN_S);
     if (this.killLine && (this.killLine.age += dt) >= KILL_LINE_S) this.killLine = null;
   }
 
@@ -783,6 +820,7 @@ export class WarfareGame {
     if (me.alive && !me.risen) {
       if (!this.drawTalkHint() && !this.drawLootHint()) this.drawDoorHint();
       this.drawHeal();
+      this.drawGains();
       for (const p of this.pointers()) {
         const at = drawPointer(g, p, me, (x, y) => this.view.toScreen(x, y), { w: this.w, h: this.h }, now);
         if (at) this.tag(p.label, at.x, at.y, `rgb(${p.color})`);
@@ -1049,9 +1087,11 @@ export class WarfareGame {
   private drawLootHint(): boolean {
     const me = this.me, t = this.host.t, touch = this.host.touch;
     const pile = nearestPile(this.world, me.x, me.y);
-    const crate = pile ? null : nearestCrate(this.world, me.x, me.y);
+    const room = !!pile && hasRoomFor(this.world, me, pile);
+    const crate = room ? null : nearestCrate(this.world, me.x, me.y);
     if (!pile && crate === null) return false;
-    const line = pile ? t(touch ? 'warfare.loot.tapTake' : 'warfare.loot.take') : t(touch ? 'warfare.loot.tapSearch' : 'warfare.loot.search');
+    const line = pile && !room && crate === null ? t(touch ? 'warfare.loot.tapFull' : 'warfare.loot.full')
+      : room ? t(touch ? 'warfare.loot.tapTake' : 'warfare.loot.take') : t(touch ? 'warfare.loot.tapSearch' : 'warfare.loot.search');
     text(this.ctx, line, this.w / 2, this.hintY(), 14, '#e8dcc4', 'center');
     return true;
   }
@@ -1085,6 +1125,7 @@ export class WarfareGame {
       return { text: t('warfare.outpost.closing', { name: t(`warfare.outpost.${o.id}`), time: clock(closesIn), next: t(`warfare.outpost.${next.id}`) }), tone: 'warn' };
     }
     if (me.inSafe && me.input.fire) return { text: t('warfare.noFire'), tone: 'warn' };
+    if (now < this.rationUntil) return { text: t('warfare.ration'), tone: 'info' };
     if (!this.net && this.guide.step) return { text: t(`warfare.guide.${this.guide.step}${this.host.touch ? 'Touch' : ''}`), tone: 'info' };
     if (now < me.shieldUntil) return { text: t('warfare.shield'), tone: 'warn' };
     const day = clockAt(now);
@@ -1332,6 +1373,8 @@ export class WarfareGame {
         gunRecord(w.armory, me.guns[me.active].serial)!.skin = what.startsWith('skin-') ? what.slice(5) : undefined;
         this.camX = x; this.camY = y;
       },
+      /** The nearest crate still full (world px). */
+      crate: () => nearestKind(this.world, this.me, 'loot'),
       /** Show the UI at a wear level 0–5 (null = from time alive). */
       setWear: (n: number | null) => { this.wearForce = n; },
       /** Raise a zombie of a kind at a point. */

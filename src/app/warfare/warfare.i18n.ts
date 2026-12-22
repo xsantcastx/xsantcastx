@@ -210,6 +210,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.loot.yourBag': { en: 'Your bag', es: 'Tu bolsa' },
   'warfare.keeper.mags': { en: 'Mags · store', es: 'Mags · tienda' },
   'warfare.keeper.ivy': { en: 'Doc Ivy · medic', es: 'Doc Ivy · médica' },
+  'warfare.ration': { en: 'Out of rounds and broke: Mags fronts you a couple of magazines', es: 'Sin balas ni chatarra: Mags te adelanta un par de cargadores' },
   'warfare.shop.talk': { en: 'E  Trade with Mags', es: 'E  Comerciar con Mags' },
   'warfare.shop.tap': { en: 'Use: trade with Mags', es: 'Usar: comerciar con Mags' },
   'warfare.locker.tab.shop': { en: 'Store', es: 'Tienda' },

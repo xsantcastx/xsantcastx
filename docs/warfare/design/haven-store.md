@@ -37,6 +37,7 @@ sixty rounds, and when I open the game tomorrow it is all still mine."
 | Rounds, bandages | 15 to 30 Scrap | A fifth of a ten-crate trip: nobody is ever stuck without rounds. |
 | Light armour, optic | 60 to 200 | About one trip home. |
 | Suppressor, Hornet, Mule 12 | 250 to 350 | Two or three trips. |
+| RATION | 2 magazines per gun, at most every 120 s | Only for a soldier who is out of rounds and cannot pay for a box, so nobody is ever stuck. |
 | Heartbeat sensor | 600 | An evening's saving: it is also the map. |
 | Selling | 8 / 25 / 60 / 150 / 500 by rarity | At most half of what she charges, so buying to sell always loses. |
 | SOLDIER_PAY | 25 Scrap | In every dead soldier's bag: players pay far more than the dead (owner). |
@@ -51,7 +52,7 @@ sixty rounds, and when I open the game tomorrow it is all still mine."
 
 ## Ledger rows
 
-- `buy`: name = item, n = Scrap paid. `sell`: name = item, n = Scrap received, the serial for a gun.
+- `buy`: name = item, n = Scrap paid. `sell`: name = item, n = Scrap received, the serial for a gun. `ration`: n = rounds fronted.
 
 ## Departments touched
 

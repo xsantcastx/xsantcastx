@@ -92,3 +92,18 @@ test('a death leaves your bag behind, and the zombie minute can be given up', as
   await expect.poll(() => call(page, h => h.state().risen), slow).toBe(false);
   await page.keyboard.up('KeyE');
 });
+
+test('on a phone held sideways the whole Bag fits the screen, close button included', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => localStorage.setItem('xsantcastx_consent', 'denied'));
+  await page.setViewportSize({ width: 750, height: 342 });
+  await page.goto('/play/warfare');
+  await ready(page);
+  await page.getByTestId('wf-bag-toggle').click();
+  const close = page.locator('.wf-b-close');
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.wf-b-slot-gun1')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.wf-b-grid')).toBeInViewport({ ratio: 1 });
+  await close.click();
+  await expect(page.getByTestId('wf-bag')).toBeHidden();
+});

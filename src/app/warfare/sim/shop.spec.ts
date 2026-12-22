@@ -3,7 +3,7 @@ import { gunRecord } from './guns';
 import { addToBag, count, equipped } from './inventory';
 import { itemDef } from './items';
 import { statsOf } from './ledger';
-import { sizer } from './loot';
+import { hasRoomFor, materialise, sizer, spill } from './loot';
 import { sanitizeBagOp } from './protocol';
 import { HAVEN_KEEPERS, HAVEN_RADIUS, MAP_PX, TILE } from './rules';
 import { loadSoldier, saveSoldier } from './save';
@@ -19,6 +19,31 @@ const front = () => {
 const C = MAP_PX / 2;
 
 describe("Warfare: Mags' store", () => {
+  it('fronts rounds to a soldier with none and no Scrap, and to nobody else', () => {
+    const { w, me } = front();
+    const dry = () => { me.guns[0].ammo = 0; me.guns[1].ammo = 0; for (const p of [...me.inv.bag]) if (p && me.inv.items.get(p.uid)!.id.startsWith('ammo_')) { me.inv.items.delete(p.uid); me.inv.bag = me.inv.bag.filter(q => q !== p); } };
+    step(w, 1 / 60);
+    expect(reserveAmmo(me, 0)).toBe(90); // the start kit is plenty
+    dry(); me.scrap = 500;
+    step(w, 1 / 60);
+    expect(reserveAmmo(me, 0)).toBe(0); // she sells to those who can pay
+    me.scrap = 3;
+    step(w, 1 / 60);
+    expect(reserveAmmo(me, 0)).toBe(60);
+    expect(reserveAmmo(me, 1)).toBeGreaterThan(0);
+    dry();
+    step(w, 1 / 60);
+    expect(reserveAmmo(me, 0)).toBe(0); // once every two minutes
+  });
+
+  it('knows when a pile has nothing you can carry', () => {
+    const { w, me } = front();
+    const pile = spill(w, me.x, me.y, materialise(w, [{ id: 'hornet', qty: 1 }], me))!;
+    expect(hasRoomFor(w, me, pile)).toBeTrue();
+    while (addToBag(me.inv, sizer(w), 'beanie', 1) === 0);
+    expect(hasRoomFor(w, me, pile)).toBeFalse();
+  });
+
   it('sells for banked Scrap in Haven only, and refuses what you cannot afford or carry', () => {
     const { w, me } = front();
     expect(buy(w, me, 'medkit')).toBeFalse();

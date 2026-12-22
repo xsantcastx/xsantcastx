@@ -95,7 +95,7 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
         if (go(C + HAVEN_KEEPERS[1].dx * TILE, C + HAVEN_KEEPERS[1].dy * TILE - TILE) || !me.infection) {
           for (const p of [...me.inv.bag]) if (sellPrice(me.inv.items.get(p.uid)!)) applyBagOp(w, me, { op: 'sell', uid: p.uid });
           const earned = (me.scrap ?? 0) - scrapWas;
-          r.scrapPerTrip.push(earned); r.trips++;
+          if (looted || earned) { r.scrapPerTrip.push(earned); r.trips++; }
           for (const id of ['bandage', 'ammo_rifle', 'helmet_bump', 'vest_soft'] as const) {
             const worn = Object.values(me.inv.equip).some(u => me.inv.items.get(u!)?.id === id);
             if (worn || (id === 'ammo_rifle' && reserveAmmo(me, 0) >= 120) || !STOCK.some(k => k.id === id)) continue;

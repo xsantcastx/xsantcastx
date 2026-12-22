@@ -24,7 +24,7 @@ import { createParties, partyKill, sameParty, type Parties } from './party';
 import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo } from './bag';
 import { equipped, type Inventory } from './inventory';
 import { itemDef } from './items';
-import { createLoot, deathDrop, lootTick, nearestCrate, nearestPile, searchCrate, takeFromPile, zombieDrop, type LootState } from './loot';
+import { createLoot, deathDrop, lootTick, hasRoomFor, nearestCrate, nearestPile, searchCrate, takeFromPile, zombieDrop, type LootState } from './loot';
 import {
   BOT_AIM_ERROR, BOT_COUNT, BOT_RETREAT_HP, BOT_SIGHT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
   HEAT_HP_STEP, heatAt, MAP_PX, RESPAWN_S, SOLDIER_HP, SOLDIER_RADIUS, SOLDIER_SPEED, SPAWN_SHIELD_S,
@@ -112,6 +112,8 @@ export interface Soldier {
   invRev?: number;
   /** Banked Scrap: yours for good, kept through death (sim/loot.ts bankValuables). */
   scrap?: number;
+  /** Mags fronts rounds again from this time (sim/shop.ts RATION). */
+  rationAt?: number;
   /** Gun finishes bought with Scrap (sim/skins.ts): yours for good, like the Scrap. */
   skins?: string[];
   /** Crates searched since the last rare find (sim/loot.ts RARE_PITY). */
@@ -150,6 +152,7 @@ export type WarEvent =
   | { type: 'infected'; victim: string; by: UndeadKind }
   | { type: 'bitten'; victim: string; until: number }
   | { type: 'cured'; victim: string }
+  | { type: 'ration'; victim: string; n: number }
   | { type: 'blast'; x: number; y: number }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
@@ -288,7 +291,8 @@ export function step(w: World, dt: number): void {
 function soldierLoot(w: World, s: Soldier): void {
   const press = !!s.input.use && !s.usePressed;
   if (!press) return;
-  const pile = nearestPile(w, s.x, s.y);
+  // A pile you have no room for never keeps you from the crate beside it.
+  const near = nearestPile(w, s.x, s.y), pile = near && hasRoomFor(w, s, near) ? near : null;
   const crate = pile ? null : nearestCrate(w, s.x, s.y);
   if (!pile && crate === null) return;
   const door = nearestOpening(w, s.x, s.y, d => d.kind === 'door' && !d.broken && d.planks === 0);

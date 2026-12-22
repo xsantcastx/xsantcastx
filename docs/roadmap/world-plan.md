@@ -63,8 +63,15 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > **2026-12-22, Warfare playable loop, round 2:** items that did nothing now work. Nights cut bare eyes to two
 > thirds; a gun torch, night vision or thermal goggles give the view back, each at its own price; lasers draw a
 > line, scopes reach further (`sim/world.ts` `sightRange`, NIGHT_KIT). Seven gun finishes for Scrap in the Skins
-> tab, kept through death and shown on the gun (`sim/skins.ts`). Card `docs/warfare/design/night-kit.md`. Next:
-> replay the whole game as a new player. Supply drops and daily challenges have their own thread.
+> tab, kept through death and shown on the gun (`sim/skins.ts`). Card `docs/warfare/design/night-kit.md`. Supply
+> drops and daily challenges have their own thread.
+>
+> **2026-12-22, Warfare playable loop, first replay as a new player:** the studio can now play whole hours as a
+> clumsy newcomer (`npm run studio -- gameplay newcomer`). Found and fixed: a survivor with no rounds and no Scrap
+> was stuck (Mags fronts two magazines, `sim/shop.ts` RATION); one visit in four began in the dark (a front played
+> alone starts in the morning); on a phone on its side the Bag ran off the top of the screen, and the consent bar
+> took 40% of it; pickups said nothing; a full bag blocked the crate beside it. Still open: bots kill a newcomer
+> about every 30 s (bots thread; target: 3 minutes or more).
 >
 > **2026-12-22, real crouch, crawl and death (owner: "loop until its fully playable"):** soldiers crouch, crouch-walk,
 > lie prone, crawl, reload low and die with real motion (Mesh2Motion, CC0) baked onto the Forge rig for both bodies

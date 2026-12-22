@@ -66,6 +66,8 @@ const DOLL: Readonly<Partial<Record<EquipSlot, readonly [number, number, number,
 /** Layers D2R has no slot for: their wells show only when worn, or while you carry something they take. */
 const EXTRA: ReadonlySet<EquipSlot> = new Set(['shoulders', 'arms', 'torso', 'face', 'cape', 'legs', 'knees']);
 const DOLL_H = 6.6;
+/** Below this height (px) the inventory lies on its side, like the CSS's phone rules. */
+const SHORT_H = 520;
 /** The faint silhouette an empty well shows: the plainest thing that goes there. */
 const SIL: Readonly<Partial<Record<EquipSlot, string>>> = {
   gun1: 'ridgeback', gun2: 'ridgeback', sidearm: 'warden', head: 'helmet_combat', vest: 'plate_carrier', belt: 'belt_rig',
@@ -215,8 +217,11 @@ export class BagPanel {
   private render(v: BagView): void {
     const t = this.t;
     // One cell size for doll and grid, as big as the screen allows (D2R's cells are ~58 px at 1080p).
-    const fit = Math.floor((innerHeight - 300) / (DOLL_H + 0.6 + v.rows));
-    this.cell = Math.max(this.touch ? 26 : 30, Math.min(58, fit, Math.floor((innerWidth - 40) / 10.6)));
+    // On a short screen (a phone on its side) the body and the grid stand side by side instead of stacked.
+    const high = this.root.clientHeight || innerHeight, wide = high <= SHORT_H;
+    this.root.classList.toggle('wf-b-wide', wide);
+    const fit = wide ? Math.floor((high - 150) / (Math.max(DOLL_H, v.rows) + 0.7)) : Math.floor((high - 300) / (DOLL_H + 0.6 + v.rows));
+    this.cell = Math.max(this.touch && !wide ? 26 : wide ? 18 : 30, Math.min(58, fit, Math.floor((innerWidth - (wide ? 70 : 40)) / (wide ? 21.2 : 10.6))));
     this.root.style.setProperty('--cell', `${this.cell}px`);
 
     this.doll.replaceChildren();

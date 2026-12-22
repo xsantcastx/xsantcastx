@@ -14,8 +14,9 @@
  *
  * Every pickup, drop, search and bank is a ledger row. Pure TypeScript, no DOM: the server runs it too.
  */
+import { ration } from './shop';
 import { dropGun, issueGun, transferGun } from './guns';
-import { addToBag, allItems, equipped, type ItemInst, release, type UidSource, placeInBag } from './inventory';
+import { findSpot, addToBag, allItems, equipped, type ItemInst, release, type UidSource, placeInBag } from './inventory';
 import { gunSize, type ItemDef, itemDef, type Rarity, RARITIES } from './items';
 import { record } from './ledger';
 import { Tile } from './map';
@@ -223,6 +224,13 @@ export function zombieDrop(w: World, kind: string, x: number, y: number): Pile |
   return spill(w, x, y, materialise(w, drops, { x, y }));
 }
 
+/** Is there room in the bag for anything lying in this pile? */
+export function hasRoomFor(w: World, s: Soldier, pile: Pile): boolean {
+  const size = sizer(w);
+  return pile.items.some(i => !!findSpot(s.inv, size, i)
+    || s.inv.bag.some(p => { const have = s.inv.items.get(p.uid)!; return have.id === i.id && have.qty < (itemDef(i.id)?.stack ?? 1); }));
+}
+
 /**
  * Take items from a pile into the bag: one item by uid, or everything that fits. A gun picked up is
  * 'found' (its record says so). Returns how many items moved.
@@ -311,7 +319,7 @@ export function lootTick(w: World): void {
   if (w.loot.piles.length !== before) w.loot.rev++;
   for (const s of w.soldiers.values()) {
     if (!s.alive || s.risen) continue;
-    if (s.inSafe) bankValuables(w, s);
+    if (s.inSafe) { bankValuables(w, s); ration(w, s); }
     const p = nearestPile(w, s.x, s.y, TILE * 0.7);
     if (!p || p.of) continue; // a dead soldier's bag is opened on purpose (use, or the Bag screen)
     for (const inst of [...p.items]) {
