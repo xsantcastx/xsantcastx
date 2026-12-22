@@ -90,7 +90,7 @@ describe('Warfare sim', () => {
   const at = (tx: number) => ({ x: (tx + 0.5) * TILE, y: 20.5 * TILE });
 
   it('crates are low cover: standing you see over them, crouched or prone behind one you are hidden', () => {
-    const w = createWorld(1, 0);
+    const w = createWorld(1, 0, 600); // broad daylight: at night bare eyes reach less far (NIGHT_KIT)
     crateStreet(w);
     const me = addSoldier(w, 'me', 'Tester', false);
     const foe = addSoldier(w, 'foe', 'Foe', false);
