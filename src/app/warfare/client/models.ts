@@ -197,6 +197,17 @@ export class WarModels {
     for (const m of this.eyeMats) m.emissiveIntensity = 0.8 + 2.2 * night;
   }
 
+  /** The light goes out of a killed zombie's eyes (its own material copy; the living keep theirs). */
+  dimEyes(fig: Object3D): void {
+    fig.traverse(o => {
+      const mesh = o as Mesh;
+      if (!this.eyeMats.has(mesh.material as MeshStandardMaterial)) return;
+      const dead = (mesh.material as MeshStandardMaterial).clone();
+      dead.emissiveIntensity = 0;
+      mesh.material = dead;
+    });
+  }
+
   private wrap(model: Object3D, clips: AnimationClip[], layered: boolean): Group {
     model.traverse(o => {
       const mesh = o as Mesh;
@@ -319,7 +330,7 @@ export function animateSoldierModel(fig: Group, moving: boolean, stance: Stance,
 }
 
 /**
- * Start a soldier's or a risen soldier's fall, once: onto their back when shot from the front, onto their
+ * Start a soldier's or a zombie's fall, once: onto their back when shot from the front, onto their
  * face otherwise. From a crouch or prone the forward fall is joined where the body is already that low.
  */
 export function fallModel(fig: Group, stance: Stance, fromFront: boolean): void {

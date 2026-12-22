@@ -349,6 +349,7 @@ export class WarfareGame {
         }
       } else if (e.type === 'zombieKill') {
         this.view.addBlood(e.x, e.y);
+        this.view.addZombieFallen(this.world, e.x, e.y, e.killer);
         if (e.killer === ME) this.today = addTodayKill('zombies');
       } else if (e.type === 'kill') {
         const victim = this.world.soldiers.get(e.victim);

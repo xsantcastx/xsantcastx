@@ -30,15 +30,15 @@ import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombi
 import { bloodTexture, brickTexture, FLOOR_SPAN, floorTextures, glowTexture, stoneTopTexture, woodTexture } from './textures';
 import { clockAt, kindOf } from '../sim/zombies';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
-import { animateSoldierModel, animateUndeadModel, fallModel, modelRig, OTHER_LOOK, WarModels } from './models';
+import { animateSoldierModel, animateUndeadModel, fallModel, modelRig, OTHER_LOOK, type Stance, WarModels } from './models';
 import { GEAR_SLOTS } from '../sim/items';
 import { equipped } from '../sim/inventory';
 
 const WALL_H = 1.35;
 const CRATE_H = 0.6;
 const CHEST = FIGURE_CHEST;
-/** How long a fallen soldier lies there (s), and how many bodies at once. */
-const FALLEN_S = 20, FALLEN_MAX = 12;
+/** How long a fallen soldier or zombie lies there (s), and how many bodies at once. */
+const FALLEN_S = 20, FALLEN_MAX = 16;
 /** Camera direction: 45° round, about 30° down, like the classic isometric ARPGs. */
 const CAM_DIR = new Vector3(1, 0.82, 1).normalize();
 
@@ -85,8 +85,10 @@ export class WarScene {
   /** Builds Runners, Bloaters and risen soldiers (Walkers when it returns null use walkerFigure). Swap for real models. */
   zombieFactory: ZombieFigureFactory = placeholderZombieFigure;
   private readonly risen = new Map<string, Group>();
-  /** Soldiers who just died: the body falls where it stood, lies there a while, then sinks away. */
+  /** Soldiers and zombies who just died: the body falls where it stood, lies there a while, then sinks away. */
   private readonly fallen: { id: string; fig: Group; x: number; y: number; age: number }[] = [];
+  /** Zombie kills whose zombie is still drawn: online it leaves the snapshots a moment after the news. */
+  private zombieKills: { x: number; y: number; by: string; at: number }[] = [];
   private readonly ambient = new AmbientLight(0x4a4660, 0.9);
   private readonly hemi = new HemisphereLight(0x5a6688, 0x1a120c, 0.55);
   /** Daylight 0 (night) … 1 (full day), from applyDaylight. */
@@ -393,10 +395,21 @@ export class WarScene {
     // Killed by the dead, they get up as one on the spot (syncRisen), so no body is left.
     if (!s || !fig || !modelRig(fig) || (by === 'zombie' && pool === this.soldiers)) return;
     pool.delete(id);
+    if (pool === this.risen) this.models?.dimEyes(fig);
+    this.fall(world, id, fig, s.x, s.y, s.aim, pool === this.risen ? 'stand' : s.stance, by);
+  }
+
+  /** A zombie was killed at (x, y): it falls as soon as it leaves the world (syncWalkers). */
+  addZombieFallen(world: World, x: number, y: number, by: string): void {
+    this.zombieKills.push({ x, y, by, at: world.time });
+  }
+
+  /** A figure facing sim angle `aim` goes down at (x, y), away from the killer. */
+  private fall(world: World, id: string, fig: Group, x: number, y: number, aim: number, stance: Stance, by: string): void {
     const killer = world.soldiers.get(by);
-    const fromFront = !killer || Math.cos(Math.atan2(killer.y - s.y, killer.x - s.x) - s.aim) > 0;
-    fallModel(fig, pool === this.risen ? 'stand' : s.stance, fromFront);
-    this.fallen.push({ id, fig, x: s.x, y: s.y, age: 0 });
+    const fromFront = !killer || Math.cos(Math.atan2(killer.y - y, killer.x - x) - aim) > 0;
+    fallModel(fig, stance, fromFront);
+    this.fallen.push({ id, fig, x, y, age: 0 });
     if (this.fallen.length > FALLEN_MAX) this.scene.remove(this.fallen.shift()!.fig);
   }
 
@@ -550,10 +563,16 @@ export class WarScene {
         animateUndeadModel(fig, moving, kindOf(z) === 'runner', bit, fig.visible ? dt : 0);
       } else animateZombie(fig, t + z.id * 0.37, true);
     }
+    this.zombieKills = this.zombieKills.filter(k => Math.abs(t - k.at) < 0.6);
     for (const [id, fig] of this.walkers) {
       if (alive.has(id)) continue;
-      this.scene.remove(fig);
       this.walkers.delete(id);
+      // Gone because it was killed, or only out of sight? A kill was reported where it stood.
+      const x = fig.position.x * TILE, y = fig.position.z * TILE;
+      const kill = this.zombieKills.findIndex(k => Math.hypot(k.x - x, k.y - y) < TILE);
+      if (kill < 0 || !modelRig(fig)) { this.scene.remove(fig); continue; }
+      this.models?.dimEyes(fig);
+      this.fall(world, `z:${id}`, fig, x, y, -fig.rotation.y, 'stand', this.zombieKills.splice(kill, 1)[0].by);
     }
   }
 
