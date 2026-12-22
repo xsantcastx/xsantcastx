@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { gunRecord } from '../../../src/app/warfare/sim/guns';
 import type { LedgerEntry } from '../../../src/app/warfare/sim/ledger';
-import { MAP_PX, SOLDIER_HP } from '../../../src/app/warfare/sim/rules';
+import { MAP_PX, SOLDIER_HP, TILE } from '../../../src/app/warfare/sim/rules';
 import { RISEN } from '../../../src/app/warfare/sim/zombies';
 import type { World } from '../../../src/app/warfare/sim/world';
 import { runMatch } from '../lib/match';
@@ -24,12 +24,14 @@ export const INVARIANTS: Invariant[] = [
   { id: 'ledger-order', what: 'ledger rows arrive in strictly rising order, never reused' },
   { id: 'kill-death', what: 'every kill row has the victim\'s death row in the same step' },
   { id: 'guns-held', what: 'every living soldier holds guns the armory says are theirs' },
+  { id: 'bots-move', what: 'no bot that wants to walk stays on the same spot for 8 seconds' },
 ];
 
 class Broken extends Error {}
 
 export function soak(seconds: number, seed: number, bots: number, startTime = 0): GateResult & { ms: number; steps: number } {
   const prevHp = new Map<string, number>();
+  const spot = new Map<string, { x: number; y: number; t: number }>();
   let lastSeq = 0;
   let stepNo = 0;
   const t0 = Date.now();
@@ -42,6 +44,10 @@ export function soak(seconds: number, seed: number, bots: number, startTime = 0)
       const before = prevHp.get(s.id);
       if (s.alive && s.inSafe && !s.risen && before !== undefined && s.hp < before - 1e-9) throw new Broken(`safe-zones: ${s.id} lost ${fmt(before - s.hp)} hp inside a safe zone [${at(w)}]`);
       prevHp.set(s.id, s.alive && s.inSafe && !s.risen ? s.hp : Number.NEGATIVE_INFINITY);
+      const at0 = spot.get(s.id);
+      const walking = s.alive && !s.risen && s.bot && Math.hypot(s.input.mx, s.input.my) > 0.3;
+      if (!walking || !at0 || Math.hypot(s.x - at0.x, s.y - at0.y) > TILE / 2) spot.set(s.id, { x: s.x, y: s.y, t: w.time });
+      else if (w.time - at0.t > 8) throw new Broken(`bots-move: ${s.id} walks on the spot at (${fmt(s.x)}, ${fmt(s.y)}) [${at(w)}]`);
       if (s.alive && !s.risen) for (const g of s.guns) {
         const rec = gunRecord(w.armory, g.serial);
         if (!rec || rec.holder !== s.id) throw new Broken(`guns-held: ${s.id} holds ${g.serial} but the armory says ${rec ? `holder ${rec.holder}` : 'no such gun'} [${at(w)}]`);
