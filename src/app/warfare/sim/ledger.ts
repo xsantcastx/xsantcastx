@@ -37,7 +37,9 @@ export type LedgerKind =
   // Supply drops (sim/supply.ts): name = inbound, landed, opened, gone, or how the marked minute ended (kept, lost).
   | 'supplyDrop'
   // A daily challenge finished (sim/challenges.ts): name = its id, n = Scrap paid.
-  | 'challenge';
+  | 'challenge'
+  // Gun finishes (sim/skins.ts): one bought (`name`, `n` Scrap), one put on a gun.
+  | 'buySkin' | 'paint';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

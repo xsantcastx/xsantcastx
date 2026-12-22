@@ -10,10 +10,11 @@ import type { WarEvent } from './world';
 import type { Stance, WeaponId } from './rules';
 import type { BagOp } from './bag';
 import { STOCK } from './shop';
+import { skinDef } from './skins';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 
 /** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
 export const MAX_FRONT_PLAYERS = 100;
@@ -196,6 +197,9 @@ export interface BagStateMsg {
   equip: Partial<Record<EquipSlot, number>>;
   atts: Record<string, string[]>;
   scrap: number;
+  /** Gun finishes owned, and the ones on the two guns in hand by serial (sim/skins.ts). */
+  skins: string[];
+  paint: Record<string, string>;
   piles: { id: number; x: number; y: number; of?: string; items: ItemView[] }[];
   /** Medicine being used: [item id, sim time it takes effect]. */
   using?: [string, number];
@@ -228,6 +232,8 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
     }
     case 'drop': return uid !== null ? { op: 'drop', uid } : null;
     case 'use': return uid !== null ? { op: 'use', uid } : null;
+    case 'buySkin': return typeof r['id'] === 'string' && skinDef(r['id']) ? { op: 'buySkin', id: r['id'] } : null;
+    case 'paint': return typeof r['id'] === 'string' && skinDef(r['id']) && (r['hand'] === 0 || r['hand'] === 1) ? { op: 'paint', hand: r['hand'], id: r['id'] } : null;
     case 'sell': return uid !== null ? { op: 'sell', uid } : null;
     case 'buy': return typeof r['id'] === 'string' && STOCK.some(o => o.id === r['id']) ? { op: 'buy', id: r['id'] } : null;
     case 'take': {

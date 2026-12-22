@@ -15,6 +15,7 @@ import { EQUIP_SLOTS, type EquipSlot, itemDef } from './items';
 import { emptyStats, type SoldierStats } from './ledger';
 import { sizer, spill } from './loot';
 import { WEAPONS, type WeaponId } from './rules';
+import { SKINS } from './skins';
 import type { GunState, Soldier, World } from './world';
 
 export const SAVE_VERSION = 1;
@@ -23,6 +24,7 @@ export interface SoldierSave {
   v: number;
   scrap: number;
   pity: number;
+  skins?: string[];
   items: ItemInst[];
   bag: Placed[];
   equip: Partial<Record<EquipSlot, number>>;
@@ -33,17 +35,17 @@ export interface SoldierSave {
   daily?: Daily;
 }
 
-/** What outlives a death: banked Scrap, the luck counter, the totals and today's challenges. Written while dead, so closing the page never undoes one. */
-export interface FallenSave { v: number; dead: true; scrap: number; pity: number; stats: SoldierStats; daily?: Daily }
+/** What outlives a death: banked Scrap, gun finishes, the luck counter, the totals and today's challenges. Written while dead, so closing the page never undoes one. */
+export interface FallenSave { v: number; dead: true; scrap: number; pity: number; skins?: string[]; stats: SoldierStats; daily?: Daily }
 
 /** Everything, while alive; only what outlives a death otherwise. */
 export function saveSoldier(w: World, s: Soldier): SoldierSave | FallenSave {
-  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, stats: w.ledger.stats.get(s.id) ?? emptyStats(), daily: s.daily };
+  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? [], stats: w.ledger.stats.get(s.id) ?? emptyStats(), daily: s.daily };
   handsToBag(w, s); // the rounds in the magazine
   const items = [...s.inv.items.values()];
   const serials = new Set([...items.map(i => i.serial), ...s.guns.map(g => g.serial)]);
   return {
-    v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active,
+    v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? [], items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active,
     records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), daily: s.daily,
   };
 }
@@ -100,9 +102,10 @@ export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
   return true;
 }
 
-function keep(w: World, s: Soldier, m: { scrap: number; pity: number; stats: SoldierStats; daily?: Daily }): void {
+function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: string[]; stats: SoldierStats; daily?: Daily }): void {
   s.scrap = count(m.scrap);
   s.pity = count(m.pity);
+  s.skins = Array.isArray(m.skins) ? SKINS.filter(k => k.price && m.skins!.includes(k.id)).map(k => k.id) : [];
   s.daily = readDaily(w, m.daily);
   w.ledger.stats.set(s.id, { ...emptyStats(), ...(m.stats ?? {}) });
 }

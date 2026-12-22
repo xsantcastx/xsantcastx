@@ -26,7 +26,7 @@
     { "id": "veteran", "share": 0.1, "hoursPerDay": 3, "perHour": { "zombieKill": 60, "playerKill": 5, "scrapPile": 8, "cashBox": 1.5, "soldLoot": 14, "supplyDrop": 1 }, "dailyChallenge": 1,
       "spendShare": { "lockerStore": 0.35, "magsSupplies": 0.15, "exchangeTax": 0.6, "arenaRake": 0.3, "posterFee": 0.15, "lostOnDeath": 0.2 } }
   ],
-  "prices": { "cheapestSkin": 600, "midSkin": 2500, "topSkin": 15000 },
+  "prices": { "cheapestSkin": 750, "midSkin": 2500, "topSkin": 15000 },
   "targets": {
     "hoursToCheapestSkin": [1, 4],
     "hoursToMidSkin": [4, 15],

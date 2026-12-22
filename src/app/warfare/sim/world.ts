@@ -22,19 +22,20 @@ import { batter, blockingOpening, shatterAlong, soldierOpenings, toggleDoor, zom
 import { CLIMB_SPEED, PLANKS_CARRIED } from './houses';
 import { createParties, partyKill, sameParty, type Parties } from './party';
 import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo } from './bag';
-import type { Inventory } from './inventory';
+import { equipped, type Inventory } from './inventory';
+import { itemDef } from './items';
 import { challengesTick, type Daily } from './challenges';
 import { createLoot, deathDrop, lootTick, nearestCrate, nearestPile, searchCrate, takeFromPile, zombieDrop, type LootState } from './loot';
 import {
   BOT_AIM_ERROR, BOT_COUNT, BOT_RETREAT_HP, BOT_SIGHT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
   HEAT_HP_STEP, heatAt, MAP_PX, RESPAWN_S, SOLDIER_HP, SOLDIER_RADIUS, SOLDIER_SPEED, SPAWN_SHIELD_S,
-  SWAP_S, TILE, WALKER, activeOutpost, OUTPOST_RADIUS, OUTPOSTS, AWARENESS, VISION_FOV, VISION_RANGE, WeaponId, WEAPONS, ZOMBIE_RADIUS, ZOMBIE_SPAWN_MIN_DIST, ZOMBIE_TARGET,
+  SWAP_S, TILE, WALKER, activeOutpost, OUTPOST_RADIUS, OUTPOSTS, AWARENESS, VISION_FOV, VISION_RANGE, WeaponId, WEAPONS, ZOMBIE_RADIUS, ZOMBIE_SPAWN_MIN_DIST, ZOMBIE_TARGET, NIGHT_KIT,
   STANCES, ZOMBIE_HEAD, type Stance,
 } from './rules';
 import { createSupply, pryCrate, supplyGoal, supplyTick, type SupplyNews, type SupplyState } from './supply';
 import {
   bloaterBlast, createUndead, docIvyCures, infect, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, RISEN, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
-  type Infection, type RisenState, type UndeadKind, type UndeadState, type ZombieKind,
+  type Infection, type RisenState, type UndeadKind, type UndeadState, type ZombieKind, clockAt,
 } from './zombies';
 
 export interface SoldierInput {
@@ -113,6 +114,8 @@ export interface Soldier {
   invRev?: number;
   /** Banked Scrap: yours for good, kept through death (sim/loot.ts bankValuables). */
   scrap?: number;
+  /** Gun finishes bought with Scrap (sim/skins.ts): yours for good, like the Scrap. */
+  skins?: string[];
   /** Crates searched since the last rare find (sim/loot.ts RARE_PITY). */
   pity?: number;
   /** Medicine being used: item id and when it takes effect (sim/bag.ts). */
@@ -637,23 +640,50 @@ export function headOf(s: Soldier): number {
 
 // ── Vision ─────────────────────────────────────────────────────────────────
 
-/** Can soldier `s` see the point (x, y)? Inside the awareness circle, or inside the cone with a clear line. */
-export function canSee(w: World, s: Soldier, x: number, y: number, targetHead = ZOMBIE_HEAD): boolean {
+export type Goggles = 'night' | 'thermal' | null;
+
+/** The goggles over their eyes right now: down at night outside the safe zones, up otherwise. */
+export function gogglesOn(w: World, s: Soldier): Goggles {
+  if (s.risen || s.inSafe || clockAt(w.time).daylight > 0.5) return null;
+  const worn = equipped(s.inv, 'eyes');
+  const gear = worn && itemDef(worn.id)?.gear;
+  return gear?.thermal ? 'thermal' : gear?.nightVision ? 'night' : null;
+}
+
+/** Is this soldier's gun torch lit? On its own at night, off by day and in the safe zones. */
+export function torchLit(w: World, s: Soldier): boolean {
+  return s.alive && !s.risen && !s.inSafe && clockAt(w.time).daylight <= 0.5 && handStats(w, s).light;
+}
+
+/** How far soldier `s` sees in their cone: stance, the scope on the gun in hand, the hour and the night kit. */
+export function sightRange(w: World, s: Soldier): number {
+  if (s.risen) return VISION_RANGE; // the dead need no light
+  const gun = handStats(w, s);
+  const base = VISION_RANGE * STANCES[s.stance].vision * gun.viewMul;
+  const goggles = gogglesOn(w, s);
+  if (goggles === 'thermal') return base * NIGHT_KIT.thermal;
+  if (goggles === 'night' || gun.light) return base;
+  return base * (NIGHT_KIT.bareEyes + (1 - NIGHT_KIT.bareEyes) * clockAt(w.time).daylight);
+}
+
+/** Can soldier `s` see the point (x, y)? `lit`: it carries a light, so the dark does not hide it. Inside the awareness circle, or inside the cone with a clear line. */
+export function canSee(w: World, s: Soldier, x: number, y: number, targetHead = ZOMBIE_HEAD, lit = false): boolean {
   const dx = x - s.x, dy = y - s.y;
   const d = Math.hypot(dx, dy);
   if (d <= AWARENESS) return true;
   // Inside a safe zone there is no cone: you see the whole zone (owner, 2026-12-18).
   if (s.inSafe && inSafeZone(x, y, w.time) && sameSafeZone(s.x, s.y, x, y)) return true;
   const st = s.risen ? STANCES.stand : STANCES[s.stance];
-  if (d > VISION_RANGE * st.vision) return false;
   const off = Math.atan2(Math.sin(Math.atan2(dy, dx) - s.aim), Math.cos(Math.atan2(dy, dx) - s.aim));
   if (Math.abs(off) > VISION_FOV / 2) return false;
+  const range = sightRange(w, s);
+  if (d > (lit ? Math.max(range, VISION_RANGE * st.vision) : range)) return false;
   return lineOfSight(w, s.x, s.y, x, y, st.eye, targetHead);
 }
 
 /** Can soldier `s` see soldier `o` (their stance decides whether a crate hides them)? */
 export function canSeeSoldier(w: World, s: Soldier, o: Soldier): boolean {
-  return canSee(w, s, o.x, o.y, headOf(o));
+  return canSee(w, s, o.x, o.y, headOf(o), torchLit(w, o));
 }
 
 /** Both points inside the same safe zone (Haven, or the open Outpost). */
@@ -668,14 +698,26 @@ function sameSafeZone(x1: number, y1: number, x2: number, y2: number): boolean {
  */
 export function visionFan(w: World, s: Soldier, rays = 96): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
+  const range = sightRange(w, s);
   for (let i = 0; i <= rays; i++) {
     const a = s.aim - VISION_FOV / 2 + (VISION_FOV * i) / rays;
     const dx = Math.cos(a), dy = Math.sin(a);
-    const range = VISION_RANGE * (s.risen ? 1 : STANCES[s.stance].vision);
     const d = rayToWall(w.map, s.x, s.y, dx, dy, range, s.risen ? STANCES.stand.eye : STANCES[s.stance].eye);
     out.push({ x: s.x + dx * d, y: s.y + dy * d });
   }
   return out;
+}
+
+/** Where the line down a soldier's barrel ends: the first body or wall on it, or the gun's reach (the laser's dot). */
+export function aimEnd(w: World, s: Soldier): { x: number; y: number } {
+  const dx = Math.cos(s.aim), dy = Math.sin(s.aim);
+  let d = rayToWall(w.map, s.x, s.y, dx, dy, Math.min(handStats(w, s).range, sightRange(w, s)), STANCES[s.stance].eye);
+  const bodies = [...w.zombies.map(z => ({ x: z.x, y: z.y, r: ZOMBIE_RADIUS })), ...[...w.soldiers.values()].filter(o => o !== s && o.alive).map(o => ({ x: o.x, y: o.y, r: SOLDIER_RADIUS }))];
+  for (const b of bodies) {
+    const t = rayCircle(s.x, s.y, dx, dy, b.x, b.y, b.r);
+    if (t !== null && t < d) d = t;
+  }
+  return { x: s.x + dx * d, y: s.y + dy * d };
 }
 
 // ── Walkers ────────────────────────────────────────────────────────────────
@@ -706,7 +748,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
   let best = type.sight;
   for (const s of w.soldiers.values()) {
     if (!s.alive || s.inSafe || s.risen) continue;
-    const d = Math.hypot(s.x - z.x, s.y - z.y);
+    const d = Math.hypot(s.x - z.x, s.y - z.y) / (torchLit(w, s) ? NIGHT_KIT.torchSeenByDead : 1);
     if (d < best && (s.id === z.targetId || lineOfSight(w, z.x, z.y, s.x, s.y, ZOMBIE_HEAD, headOf(s)))) { best = d; target = s; }
   }
   z.targetId = target ? target.id : null;
