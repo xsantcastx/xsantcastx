@@ -1,7 +1,8 @@
-"""Bake the soldier's stance and death clips (forge/anim.stance_clips) straight into the shipped bodies,
-without rebuilding their meshes or textures (a full `forge.py specs/players/base.json` bakes them too).
+"""Bake the real-motion clips straight into the shipped bodies, without rebuilding their meshes or
+textures (a full forge.py build bakes them too): stances and deaths for the soldiers
+(forge/anim.stance_clips), the two falls for the undead (forge/anim.undead_falls).
 
-    /tmp/bpyenv/bin/python scripts/warfare-forge/clips.py [player player_female ...] [--keep /tmp/dir]
+    /tmp/bpyenv/bin/python scripts/warfare-forge/clips.py [player walker ...] [--keep /tmp/dir]
 
 Each body gets clips fitted to its own proportions. LODs are left alone: they share the skeleton, and the
 game plays the full model's clips."""
@@ -14,6 +15,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 OUT = os.path.normpath(os.path.join(HERE, '..', '..', 'src', 'assets', 'warfare', 'models', 'characters'))
 TOOL = os.path.join(HERE, 'glb_clips.mjs')
+
+
+# The undead that stand (Crawlers die lying down, with their own clip), and how slowly they fall.
+UNDEAD = {'walker': 1.0, 'runner': 0.8, 'ghoul': 1.0, 'soldier_zombie': 1.0, 'bloated': 1.5, 'brute': 1.35}
 
 
 def controls(rig):
@@ -44,8 +49,11 @@ def bake(name, tmp):
     for a in list(bpy.data.actions):
         bpy.data.actions.remove(a)
     rig.animation_data_clear()
-    controls(rig)
-    anim.bake_clips(rig, anim.stance_clips(), True)
+    if name in UNDEAD:
+        anim.bake_clips(rig, anim.undead_falls(UNDEAD[name]), False)
+    else:
+        controls(rig)
+        anim.bake_clips(rig, anim.stance_clips(), True)
     out = os.path.join(tmp, name + '_clips.glb')
     for o in list(bpy.data.objects):       # only the skeleton and its clips are needed
         if o.type == 'MESH':
@@ -57,7 +65,7 @@ def bake(name, tmp):
 
 def main(argv):
     keep = argv[argv.index('--keep') + 1] if '--keep' in argv else None
-    names = [a for a in argv if not a.startswith('--') and a != keep] or ['player', 'player_female']
+    names = [a for a in argv if not a.startswith('--') and a != keep] or ['player', 'player_female', *UNDEAD]
     with tempfile.TemporaryDirectory() as tmp:
         for name in names:
             clips = bake(name, keep or tmp)
