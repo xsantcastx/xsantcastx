@@ -72,6 +72,9 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.house.holdBoard': { en: 'Hold Use: board up ({{n}} planks)', es: 'Mantén Usar: tapiar ({{n}} tablas)' },
   'warfare.house.boarded': { en: 'Boarded up', es: 'Tapiada' },
 
+  'warfare.sound.on': { en: 'Sound on', es: 'Sonido sí' },
+  'warfare.sound.off': { en: 'Sound off', es: 'Sonido no' },
+  'warfare.sound.volume': { en: 'Volume', es: 'Volumen' },
   'warfare.menu.library': { en: 'Back to the games library', es: 'Volver a la biblioteca de juegos' },
   'warfare.menu.keys': { en: 'WASD move · mouse aim · click fire · R reload · 1/2 or Q swap gun · C crouch · Z prone · E door · hold F board up · Enter chat · Esc locker', es: 'WASD moverse · ratón apuntar · clic disparar · R recargar · 1/2 o Q cambiar arma · C agacharse · Z tumbarse · E puerta · mantén F tapiar · Intro chat · Esc taquilla' },
   'warfare.menu.touch': { en: 'Left thumb moves. Right thumb aims and fires while held.', es: 'El pulgar izquierdo mueve. El derecho apunta y dispara mientras lo mantienes.' },

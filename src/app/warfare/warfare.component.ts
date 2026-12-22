@@ -56,6 +56,8 @@ export class WarfareComponent {
   /** Which gun the Locker's detail card shows (0 main, 1 secondary). */
   readonly pick = signal<0 | 1>(0);
   readonly view = signal<LockerView | null>(null);
+  readonly volume = signal(70);
+  readonly muted = signal(false);
   /** The war paper's painted layers (client/grime.ts), made the first time the Locker opens. */
   readonly paperBg = signal('');
   readonly skins = SKINS;
@@ -84,6 +86,7 @@ export class WarfareComponent {
         });
         this.game.start();
       });
+      this.showSound();
       this.started.set(true);
     });
     destroyRef.onDestroy(() => {
@@ -146,6 +149,14 @@ export class WarfareComponent {
   mute(name: string, on: boolean): void { this.game?.mute(name, on); this.view.set(this.game?.locker() ?? null); }
   report(id: string): void { this.game?.report(id); }
   leaveParty(): void { this.game?.leaveParty(); this.view.set(this.game?.locker() ?? null); }
+
+  /** Locker footer: sound on/off and how loud. Moving the slider while muted turns the sound back on. */
+  toggleSound(): void { this.game?.sound.set({ muted: !this.muted() }); this.showSound(); }
+  setVolume(percent: number): void { this.game?.sound.set({ volume: percent / 100, muted: percent === 0 }); this.showSound(); }
+  private showSound(): void {
+    const s = this.game?.sound.settings;
+    if (s) { this.volume.set(Math.round(s.volume * 100)); this.muted.set(s.muted); }
+  }
 
   reload(): void {
     this.game?.press('reload');
