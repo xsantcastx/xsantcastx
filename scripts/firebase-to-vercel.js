@@ -58,7 +58,7 @@ const config = {
   framework: 'vite',
   installCommand: 'npm ci',
   // AUTH_DOMAIN is set only on the test project, so its sign-in runs through its own /__/auth/ proxy.
-  buildCommand: 'sed -i "s/authDomain: \\"xsantcastx.com\\"/authDomain: \\"${AUTH_DOMAIN:-xsantcastx.com}\\"/" src/environments/environment.prod.ts && npm run build',
+  buildCommand: 'sed -i "s/authDomain: \\"xsantcastx.com\\"/authDomain: \\"${AUTH_DOMAIN:-xsantcastx.com}\\"/" src/environments/environment.ts && npm run build',
   outputDirectory: hosting.public,
   trailingSlash: hosting.trailingSlash,
   headers: hosting.headers.flatMap(h => sources(h.source).map(source => ({
