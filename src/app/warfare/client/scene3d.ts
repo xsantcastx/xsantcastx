@@ -21,7 +21,9 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Tile, tileAt, type WarMap } from '../sim/map';
 import { activeOutpost, EXIT_WIDTH, HAVEN_KEEPERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
-import type { Soldier, World, Zombie } from '../sim/world';
+import { gogglesOn, type Goggles, type Soldier, torchLit, type World, type Zombie } from '../sim/world';
+import { gunRecord } from '../sim/guns';
+import { skinDef } from '../sim/skins';
 import { buildCity, type CityKit } from './city';
 import { buildHouseArt, planHouses, type HouseArt } from './houses3d';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
@@ -95,6 +97,7 @@ export class WarScene {
   private w = 1;
   private h = 1;
   private flashAt = -1;
+  private eyes: Goggles = null;
   private readonly focus = new Vector3();
   private readonly glows: Sprite[] = [];
   /** Wall instances, by tile, so the ones between the camera and you can be cut down. */
@@ -485,7 +488,7 @@ export class WarScene {
     if (this.fallen.length > FALLEN_MAX) this.scene.remove(this.fallen.shift()!.fig);
   }
 
-  private syncFallen(seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
+  private syncFallen(seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     for (let i = this.fallen.length - 1; i >= 0; i--) {
       const f = this.fallen[i];
       f.age += dt;
@@ -566,7 +569,7 @@ export class WarScene {
   }
 
   /** `seen(x, y)`: is that point in your sight? Soldiers and Walkers outside it are not drawn. */
-  render(world: World, camX: number, camY: number, dt: number, seen: (x: number, y: number, head?: number) => boolean): void {
+  render(world: World, camX: number, camY: number, dt: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean): void {
     const t = world.time;
     this.renderer.info.reset();
     if (this.governed && this.governor.frame(dt)) this.resize(this.w, this.h, this.dpr);
@@ -595,6 +598,9 @@ export class WarScene {
     this.lantern.intensity = 30 + Math.sin(t * 9) * 1.4 + Math.sin(t * 23) * 0.8;
     this.havenFire.intensity = 55 + Math.sin(t * 7) * 4;
     this.applyDaylight(t, !!me?.alive);
+    // The gun torch is a real beam; without one only a weak glow goes ahead of you.
+    if (me?.alive && this.day < 0.5) this.torch.intensity = torchLit(world, me) ? 60 : 14;
+    this.goggles(me ? gogglesOn(world, me) : null);
 
     // Safe-zone rings: old brass when safe, grey when closed, pulsing red while you are tagged. The resting
     // ring is a worn inlay in the stone (D2R refs: no glowing UI lines in the world), not a neon stroke.
@@ -650,7 +656,7 @@ export class WarScene {
     this.composer.render(dt);
   }
 
-  private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
+  private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     for (const s of world.soldiers.values()) {
       // Online the death arrives before the last drawn steps run out: the body already lies there.
       if (this.fallen.some(f => f.id === s.id && f.age < 1)) continue;
@@ -661,13 +667,13 @@ export class WarScene {
         fig = undefined;
       }
       if (!fig) { fig = this.soldierFigure(s); this.soldiers.set(s.id, fig); }
-      this.show(fig, s.alive && !s.risen && (s.id === this.meId || (this.near(s.x, s.y) && seen(s.x, s.y, STANCES[s.stance].head))));
+      this.show(fig, s.alive && !s.risen && (s.id === this.meId || (this.near(s.x, s.y) && seen(s.x, s.y, STANCES[s.stance].head, torchLit(world, s)))));
       if (!s.alive) continue;
       this.place(fig, s.x, s.y, s.aim);
       if (!fig.visible) continue;
       const moving = s.input.mx !== 0 || s.input.my !== 0;
       if (this.models && modelRig(fig)) {
-        this.models.holdGun(fig, s.guns[s.active].id);
+        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gunRecord(world.armory, s.guns[s.active].serial)?.skin)?.color);
         animateSoldierModel(fig, moving, s.stance, t < s.reloadUntil, dt);
         continue;
       }
@@ -703,7 +709,15 @@ export class WarScene {
     }
   }
 
-  private syncWalkers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
+  /** What the goggles do to the picture: green tube glass, or a cold grey world for thermal (heat is drawn by game.ts). */
+  private goggles(on: Goggles): void {
+    if (on === this.eyes) return;
+    this.eyes = on;
+    this.renderer.domElement.style.filter = on === 'night' ? 'grayscale(1) brightness(2.6) contrast(1.05) sepia(1) hue-rotate(62deg) saturate(3)'
+      : on === 'thermal' ? 'grayscale(1) brightness(1.7) contrast(0.8) sepia(0.6) hue-rotate(185deg) saturate(1.4)' : '';
+  }
+
+  private syncWalkers(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     const alive = new Set<number>();
     for (const z of world.zombies) {
       alive.add(z.id);
@@ -739,7 +753,7 @@ export class WarScene {
   }
 
   /** Soldiers playing a zombie for their risen minute: the soldier figure hides, this one shows. */
-  private syncRisen(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
+  private syncRisen(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     for (const s of world.soldiers.values()) {
       let fig = this.risen.get(s.id);
       if (!s.alive || !s.risen) { if (fig) { this.scene.remove(fig); this.risen.delete(s.id); } continue; }

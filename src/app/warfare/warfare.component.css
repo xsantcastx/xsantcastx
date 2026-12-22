@@ -897,3 +897,6 @@
 .wf-l-purse b { font-size: 26px; color: rgb(240 214 160); font-variant-numeric: tabular-nums; }
 .wf-l-says { margin: 6px 0 0; text-align: center; font-size: 15px; color: var(--wf-bone); min-height: 1.45em; }
 .wf-l-says.bad { color: rgb(255 170 140); }
+
+/* The finish on your gun is a disabled button only because it is already on: it stays fully lit. */
+.wf-l-skin.on:disabled { opacity: 1; }

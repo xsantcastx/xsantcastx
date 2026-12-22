@@ -54,6 +54,27 @@ test('earn, heal, trade with Mags, and keep it after a reload', async ({ page })
   expect(await call(page, h => h.bag().items.some(i => i.id === 'ammo_shell'))).toBe(true);
 });
 
+test('a gun finish is bought with Scrap, goes on the gun, and is still there after a reload', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
+  await page.goto('/play/warfare');
+  await ready(page);
+  await call(page, h => h.give('scrap', 700));
+  await expect.poll(() => call(page, h => h.state().scrap), slow).toBe(700); // banked: you start in Haven
+  await page.getByTestId('wf-menu').click();
+  await page.getByTestId('wf-tab-skins').click();
+  await expect(page.getByTestId('wf-skin-bone')).toBeDisabled(); // too dear
+  await page.getByTestId('wf-skin-moss').click();
+  await expect(page.getByTestId('wf-skin-scrap')).toHaveText('100');
+  await expect(page.getByTestId('wf-skin-moss')).toHaveAttribute('aria-pressed', 'true');
+
+  await page.reload();
+  await ready(page);
+  await page.getByTestId('wf-menu').click();
+  await page.getByTestId('wf-tab-skins').click();
+  await expect(page.getByTestId('wf-skin-moss')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('a death leaves your bag behind, and the zombie minute can be given up', async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));

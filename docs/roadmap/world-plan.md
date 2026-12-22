@@ -58,8 +58,22 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > (`sim/shop.ts`, the Locker's Store tab), your soldier is saved on the device (`sim/save.ts`,
 > `client/profile.ts`), a first-steps guide with arrows (`client/guide.ts`), H / Heal, the way home, your bag after a
 > death, a death screen, and the zombie minute can be given up. Cards `docs/warfare/design/haven-store.md` and
-> `first-steps.md`. Next: night vision, thermal, torch, laser and scopes that work, skins for Scrap; then supply
-> drops and daily challenges.
+> `first-steps.md`.
+>
+> **2026-12-22, Warfare playable loop, round 2:** items that did nothing now work. Nights cut bare eyes to two
+> thirds; a gun torch, night vision or thermal goggles give the view back, each at its own price; lasers draw a
+> line, scopes reach further (`sim/world.ts` `sightRange`, NIGHT_KIT). Seven gun finishes for Scrap in the Skins
+> tab, kept through death and shown on the gun (`sim/skins.ts`). Card `docs/warfare/design/night-kit.md`. Next:
+> replay the whole game as a new player. Supply drops and daily challenges have their own thread.
+>
+> **2026-12-22, Warfare smooth on phones (owner: "loop until its fully playable"):** the scene drew every wall, door
+> state and prop of the whole city in every pass. Now only what is near the camera is sent (`client/instance-field.ts`),
+> off-screen figures are detached, phones use the lighter item models and smaller shadow maps, city and body textures
+> ship at 512 px (roofs and cars 1024; the Forge caps them), and `client/frame-governor.ts` lowers the drawing
+> resolution when frames run slow. In a fight of 24 on a phone screen (counted, software WebGL): 736 to about 212 draw
+> calls, 8.9M to 0.6M triangles, about 630 to 286 MB of textures, 10.7 to 6.0 MB downloaded. Real phone frame rate
+> is not measured (no GPU here). Buttons now answer the second thumb while the first holds a stick, and fit phones
+> on their side. `e2e/play-warfare-phone.spec.ts` holds the drawing budget.
 >
 > **2026-12-22, real crouch, crawl and death (owner: "loop until its fully playable"):** soldiers crouch, crouch-walk,
 > lie prone, crawl, reload low and die with real motion (Mesh2Motion, CC0) baked onto the Forge rig for both bodies
