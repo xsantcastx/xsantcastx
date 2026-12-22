@@ -73,6 +73,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > took 40% of it; pickups said nothing; a full bag blocked the crate beside it. Still open: bots kill a newcomer
 > about every 30 s (bots thread; target: 3 minutes or more).
 >
+> **2026-12-22, bot soldiers worth fighting (owner: "Bots only for now", "loop until its fully playable"):** bots have a
+> real brain (`sim/bots.ts`) and real pathfinding (`sim/nav.ts`). They used to fire 0.02 s after seeing you and kill in
+> 2 s everywhere; now reaction, aim and how many shoot at once follow one table by Heat, the first burst at you misses,
+> nobody opens fire at the gates, and they use cover, bandages, houses and loot and patrol all five rings. New
+> `studio gameplay duels`, gate `bots-fair`, soak rule `bots-move`. Card `docs/warfare/design/bot-soldiers.md`.
+>
 > **2026-12-22, real crouch, crawl and death (owner: "loop until its fully playable"):** soldiers crouch, crouch-walk,
 > lie prone, crawl, reload low and die with real motion (Mesh2Motion, CC0) baked onto the Forge rig for both bodies
 > (`scripts/warfare-forge/clips.py`); the hand-posed bones in `client/models.ts` are gone. A soldier who is shot
@@ -96,7 +102,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > the Bloater's blast, loot, low health, nightfall, and day, night and Haven ambience. `client/sound.ts` places them:
 > quieter and duller with distance, muffled behind walls, left or right as on screen. Volume and mute are in the
 > Locker's footer (`xw.sound`). Known limit: online, another player's suppressor is not on the wire yet, so theirs
-> sounds unsuppressed until `shot` carries it.
+> sounds unsuppressed until `shot` carries it. Later that day the guns, the dead, reloads, steps, doors and loot were
+> replaced with CC0 recordings (sources in `scripts/warfare-sound/README.md`).
 
 ---
 

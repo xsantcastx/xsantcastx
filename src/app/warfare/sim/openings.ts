@@ -46,8 +46,8 @@ export function nearestOpening(w: World, x: number, y: number, ok: (o: Opening) 
 function occupied(w: World, i: number): boolean {
   const c = centre(w, i), half = TILE / 2;
   const hit = (x: number, y: number, r: number) => Math.abs(x - c.x) < half + r && Math.abs(y - c.y) < half + r;
-  for (const s of w.soldiers.values()) if (s.alive && hit(s.x, s.y, SOLDIER_RADIUS - 2)) return true;
-  return w.zombies.some(z => hit(z.x, z.y, ZOMBIE_RADIUS - 2));
+  for (const s of w.soldiers.values()) if (s.alive && hit(s.x, s.y, SOLDIER_RADIUS)) return true;
+  return w.zombies.some(z => hit(z.x, z.y, ZOMBIE_RADIUS));
 }
 
 /** Open or shut a door. Returns whether anything changed. */

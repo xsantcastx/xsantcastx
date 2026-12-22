@@ -14,7 +14,7 @@ import { RECIPES } from './sounds.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const out = join(root, 'src/assets/warfare/sounds');
 /** Everything a player downloads for sound, on the first click. */
-const BUDGET_KB = 700;
+const BUDGET_KB = 900;
 const files = Object.entries(RECIPES).flatMap(([name, [takes]]) => Array.from({ length: takes }, (_, i) => `${name}-${i}.mp3`));
 
 if (process.argv.includes('--check')) {
@@ -32,18 +32,26 @@ if (process.argv.includes('--check')) {
   process.exit(0);
 }
 
-mkdirSync(out, { recursive: true });
-const only = process.argv.slice(2);
-let seed = 1;
-for (const [name, [takes, make]] of Object.entries(RECIPES)) {
-  for (let i = 0; i < takes; i++) {
-    seed += 7919;
-    if (only.length && !only.includes(name)) continue;
-    const bed = name.startsWith('bed_');
-    const pcm = normalise(make(rng(seed), i));
-    if (!bed) fadeOut(pcm);
-    const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'f32le', '-ar', String(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-b:a', bed ? '40k' : '56k', join(out, `${name}-${i}.mp3`)], { input: Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength) });
-    if (r.status !== 0) { console.error(String(r.stderr)); process.exit(1); }
-  }
+/** Write samples as `<file>.mp3` beside the other sounds. */
+export function encode(file, pcm, rate = '56k') {
+  mkdirSync(out, { recursive: true });
+  const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'f32le', '-ar', String(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-b:a', rate, join(out, `${file}.mp3`)], { input: Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength) });
+  if (r.status !== 0) { console.error(String(r.stderr)); process.exit(1); }
 }
-console.log(`rendered ${only.length ? only.join(', ') : files.length + ' files'} to src/assets/warfare/sounds`);
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const only = process.argv.slice(2);
+  let seed = 1, n = 0;
+  for (const [name, [takes, make]] of Object.entries(RECIPES)) {
+    for (let i = 0; i < takes; i++) {
+      seed += 7919;
+      // A null recipe is a recording (recordings.mjs, cut.mjs): never rendered.
+      if (!make || (only.length && !only.includes(name))) continue;
+      const bed = name.startsWith('bed_');
+      const pcm = normalise(make(rng(seed), i));
+      encode(`${name}-${i}`, bed ? pcm : fadeOut(pcm), bed ? '40k' : '56k');
+      n++;
+    }
+  }
+  console.log(`rendered ${n} files to src/assets/warfare/sounds`);
+}
