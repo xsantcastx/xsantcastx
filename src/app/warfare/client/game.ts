@@ -188,7 +188,10 @@ export class WarfareGame {
   /** Everything you hear (sound.ts); the Locker sets its volume. */
   readonly sound: WarSound;
   /** Name plates drawn this frame (screen px), so the next one never lands on top of them. */
-  private tagBoxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
+  private tagBoxes: { x0: number; y0: number; x1: number; y1: number; out?: true }[] = [];
+  /** Screen boxes of the DOM chrome (notices, guide line, buttons): name plates step around them. */
+  private keepOut: { x0: number; y0: number; x1: number; y1: number; out: true }[] = [];
+  private keepOutAt = -1;
   /** Name tags drawn this frame (screen px): in a safe zone a click on one invites that soldier. */
   private tagHits: { id: string; x0: number; y0: number; x1: number; y1: number }[] = [];
 
@@ -598,7 +601,13 @@ export class WarfareGame {
       this.bar(p.x, p.y, 26, z.hp / z.maxHp, '#7c9a5a');
     }
     this.tagHits = [];
-    this.tagBoxes = [];
+    this.refreshKeepOut();
+    this.tagBoxes = [...this.keepOut];
+    if (!this.me.alive) {
+      // The death lines (drawRecap) own the middle of the screen: plates there drop below them.
+      const small = this.h < 480, top = this.h * (small ? 0.3 : 0.34) - (small ? 26 : 40), half = Math.min(this.w / 2 - 16, 340);
+      this.tagBoxes.push({ x0: this.w / 2 - half, y0: top, x1: this.w / 2 + half, y1: top + (small ? 24 : 38) + 6 + 4 * (small ? 19 : 24), out: true });
+    }
     const party = this.social.party();
     const mates = new Set(party?.members.filter(m => !m.me).map(m => m.id));
     // In a safe zone a tag can be clicked to invite. Only the tag under the pointer says so (D2R shows a
@@ -648,6 +657,22 @@ export class WarfareGame {
    * A name over a soldier, D2R-style: carved caps on a small dark plate. Tags never overlap: one that would
    * land on a tag already drawn this frame steps up above it. Returns where it went.
    */
+  /** Re-measure the DOM chrome a few times a second (cheap, and the layout rarely moves). */
+  private refreshKeepOut(): void {
+    const now = performance.now();
+    if (now - this.keepOutAt < 400) return;
+    this.keepOutAt = now;
+    const root = this.canvas.parentElement;
+    if (!root) return;
+    const base = this.canvas.getBoundingClientRect();
+    this.keepOut = [];
+    root.querySelectorAll<HTMLElement>('.wf-h-notes > *, .wf-btn, .wf-b-toggle').forEach(e => {
+      const r = e.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1 || getComputedStyle(e).visibility === 'hidden') return;
+      this.keepOut.push({ x0: r.left - base.left - 2, y0: r.top - base.top - 2, x1: r.right - base.left + 2, y1: r.bottom - base.top + 2, out: true });
+    });
+  }
+
   private tag(name: string, x: number, y: number, color: string): { x0: number; y0: number; x1: number; y1: number; cx: number } {
     const g = this.ctx;
     g.font = '700 11px Cinzel, Georgia, "Times New Roman", serif';
@@ -657,7 +682,8 @@ export class WarfareGame {
     for (let tries = 0; tries < 6; tries++) {
       const hit = this.tagBoxes.find(b => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0);
       if (!hit) break;
-      const dy = box.y1 - hit.y0 + 2;
+      // Another plate: step up over it. A notice or button: drop just below it (they hug the screen top).
+      const dy = hit.out ? -(hit.y1 - box.y0 + 2) : box.y1 - hit.y0 + 2;
       box = { ...box, y0: box.y0 - dy, y1: box.y1 - dy };
     }
     this.tagBoxes.push(box);
@@ -974,7 +1000,7 @@ export class WarfareGame {
         label = p.of === ME ? t('warfare.loot.yourBag') : p.of ? t('warfare.loot.bagOf', { name: this.world.soldiers.get(p.of)?.name ?? '?' }) : t('warfare.loot.items', { n: p.items.length });
         color = RARITY_COLOR[best];
       }
-      g.font = '600 12px Georgia, "Times New Roman", serif';
+      g.font = '600 12px Alegreya, Georgia, "Times New Roman", serif';
       const tw = g.measureText(label).width + 12;
       g.fillStyle = 'rgba(8,6,5,0.72)';
       g.fillRect(pt.x - tw / 2, pt.y - 22, tw, 17);
@@ -1103,14 +1129,14 @@ export class WarfareGame {
     if (!alive) return;
     const low = gun.ammo <= Math.ceil(st.magazine * 0.2);
     const align: CanvasTextAlign = this.host.touch ? 'right' : 'left';
-    g.font = '600 13px Georgia, "Times New Roman", serif';
+    g.font = '600 13px Alegreya, Georgia, "Times New Roman", serif';
     // Rounds in the magazine / rounds of that calibre left in the bag.
     const left = reserveAmmo(me);
     const tail = ` / ${Number.isFinite(left) ? left : '∞'}`;
     const tw = g.measureText(tail).width;
     if (align === 'left') {
       text(g, String(gun.ammo), x, y, 16, low ? '#e8574a' : '#d9c08a', 'left');
-      g.font = '600 16px Georgia, "Times New Roman", serif';
+      g.font = '600 16px Alegreya, Georgia, "Times New Roman", serif';
       text(g, tail, x + g.measureText(String(gun.ammo)).width, y, 13, '#7a6a52', 'left');
     } else {
       text(g, tail, x, y, 13, '#7a6a52', 'right');
@@ -1364,10 +1390,10 @@ function stickVector(s: Stick): { x: number; y: number; len: number } {
 const SCENT_RANGE = TILE * 12;
 
 function text(g: CanvasRenderingContext2D, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'left', maxWidth = 0): void {
-  g.font = `600 ${size}px Georgia, "Times New Roman", serif`;
+  g.font = `600 ${size}px Alegreya, Georgia, "Times New Roman", serif`;
   while (maxWidth && size > 8 && g.measureText(s).width > maxWidth) {
     size--;
-    g.font = `600 ${size}px Georgia, "Times New Roman", serif`;
+    g.font = `600 ${size}px Alegreya, Georgia, "Times New Roman", serif`;
   }
   g.textAlign = align;
   g.fillStyle = '#000';

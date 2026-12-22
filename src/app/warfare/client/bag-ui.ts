@@ -408,7 +408,7 @@ export class BagPanel {
     Object.assign(ghost.style, {
       position: 'fixed', zIndex: '60', pointerEvents: 'none', display: 'grid', placeItems: 'center', opacity: '0.85',
       background: 'rgba(10,12,30,0.55)', outline: `1px solid ${RARITY_COLOR[itemDef(cell.id)?.rarity ?? 'common']}`,
-      color: '#e8dcc4', font: '600 13px Georgia, serif', textAlign: 'center', boxSizing: 'border-box',
+      color: '#e8dcc4', font: '600 13px Alegreya, Georgia, serif', textAlign: 'center', boxSizing: 'border-box',
       filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.9))',
     });
     this.face(ghost, cell.id, cell.w);
