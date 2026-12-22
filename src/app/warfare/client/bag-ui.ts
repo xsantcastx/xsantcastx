@@ -569,7 +569,8 @@ export function statLines(d: ItemDef, t: Translate, cell?: BagCell): string[] {
   }
   if (d.gear?.armour) out.push(t('warfare.istat.armour', { v: d.gear.armour }));
   if (d.gear?.bagRows) out.push(t('warfare.istat.rows', { v: d.gear.bagRows }));
-  if (d.gear?.nightVision || d.gear?.thermal) out.push(t('warfare.fx.light'));
+  if (d.gear?.nightVision) out.push(t('warfare.fx.nightVision'));
+  if (d.gear?.thermal) out.push(t('warfare.fx.thermal'));
   if (d.med && d.med.heal) out.push(t('warfare.istat.heal', { v: d.med.heal, s: d.med.useS }));
   if (d.scrap) out.push(t('warfare.istat.scrap', { v: d.scrap * (cell?.qty ?? 1) }));
   return out;

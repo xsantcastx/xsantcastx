@@ -33,7 +33,9 @@ export type LedgerKind =
   // (name = item id, n = quantity or Scrap banked).
   | 'search' | 'loot' | 'pickup' | 'drop' | 'equip' | 'gunDetach' | 'use' | 'bank'
   // Mags' store (sim/shop.ts): name = item id, n = Scrap paid or received.
-  | 'buy' | 'sell';
+  | 'buy' | 'sell'
+  // Gun finishes (sim/skins.ts): one bought (`name`, `n` Scrap), one put on a gun.
+  | 'buySkin' | 'paint';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */
