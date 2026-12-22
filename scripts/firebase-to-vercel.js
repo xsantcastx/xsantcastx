@@ -53,7 +53,9 @@ function rewrite(r) {
 
 const config = {
   $schema: 'https://openapi.vercel.sh/vercel.json',
-  framework: null,
+  // Not null: Vercel then detects Angular and adds its own fallback to index.html, so a missing chunk
+  // came back as a 200 page cached for a year instead of a 404. The vite preset adds no routes.
+  framework: 'vite',
   installCommand: 'npm ci',
   buildCommand: 'npm run build',
   outputDirectory: hosting.public,
