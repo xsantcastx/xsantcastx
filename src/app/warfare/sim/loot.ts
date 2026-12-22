@@ -14,7 +14,7 @@
  *
  * Every pickup, drop, search and bank is a ledger row. Pure TypeScript, no DOM: the server runs it too.
  */
-import { wearIfBare } from './bag';
+import { bareSlot, wearIfBare } from './bag';
 import { ration } from './shop';
 import { dropGun, issueGun, transferGun } from './guns';
 import { findSpot, addToBag, allItems, equipped, type ItemInst, release, type UidSource, placeInBag } from './inventory';
@@ -225,10 +225,10 @@ export function zombieDrop(w: World, kind: string, x: number, y: number): Pile |
   return spill(w, x, y, materialise(w, drops, { x, y }));
 }
 
-/** Is there room in the bag for anything lying in this pile? */
+/** Is there room in the bag, or an empty place on the body, for anything lying in this pile? */
 export function hasRoomFor(w: World, s: Soldier, pile: Pile): boolean {
   const size = sizer(w);
-  return pile.items.some(i => !!findSpot(s.inv, size, i)
+  return pile.items.some(i => !!findSpot(s.inv, size, i) || !!bareSlot(s, i.id)
     || s.inv.bag.some(p => { const have = s.inv.items.get(p.uid)!; return have.id === i.id && have.qty < (itemDef(i.id)?.stack ?? 1); }));
 }
 
@@ -250,11 +250,13 @@ export function takeFromPile(w: World, s: Soldier, pile: Pile, uid?: number): nu
       if (!left) pile.items.splice(pile.items.indexOf(inst), 1);
       moved++;
     } else {
-      if (!placeInBag(s.inv, sizer(w), inst)) { s.inv.items.delete(inst.uid); continue; }
+      // No room in the bag, but gear can still go straight on an empty slot (a full bag is when you want a backpack).
+      const placed = placeInBag(s.inv, sizer(w), inst);
+      if (!placed && !wearIfBare(w, s, inst.uid)) { s.inv.items.delete(inst.uid); continue; }
       pile.items.splice(pile.items.indexOf(inst), 1);
       if (inst.serial) transferGun(w.armory, w.ledger, w.time, inst.serial, s, 'found');
       record(w.ledger, { t: w.time, kind: 'pickup', actor: s.id, name: inst.id, n: 1, serial: inst.serial, x: s.x, y: s.y });
-      wearIfBare(w, s, inst.uid);
+      if (placed) wearIfBare(w, s, inst.uid);
       moved++;
     }
   }

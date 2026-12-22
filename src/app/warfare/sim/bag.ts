@@ -139,12 +139,18 @@ function gunItem(s: Soldier, uid: number): ItemInst | undefined {
 
 /**
  * Gear just put in the bag that fills an empty place goes straight on: a helmet on a bare head, a backpack on a
- * bare back (the PUBG and Apex rule). A better find never replaces what you chose to wear.
+ * bare back (the PUBG and Apex rule). A better find never replaces what you chose to wear. True if it went on.
  */
-export function wearIfBare(w: World, s: Soldier, uid: number): void {
-  const d = itemDef(s.inv.items.get(uid)?.id ?? '');
+export function wearIfBare(w: World, s: Soldier, uid: number): boolean {
+  const slot = bareSlot(s, s.inv.items.get(uid)?.id ?? '');
+  return !!slot && applyBagOp(w, s, { op: 'equip', uid, slot });
+}
+
+/** The empty body slot this gear would fill, or null. */
+export function bareSlot(s: Soldier, id: string): EquipSlot | null {
+  const d = itemDef(id);
   const slot = d?.gear ? d.slot as EquipSlot : null;
-  if (slot && !equipped(s.inv, slot)) applyBagOp(w, s, { op: 'equip', uid, slot });
+  return slot && !equipped(s.inv, slot) ? slot : null;
 }
 
 /** Apply one action from the Bag screen. False (and nothing changed) when it is not allowed. */

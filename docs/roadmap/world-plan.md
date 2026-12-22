@@ -71,7 +71,7 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > was stuck (Mags fronts two magazines, `sim/shop.ts` RATION); one visit in four began in the dark (a front played
 > alone starts in the morning); on a phone on its side the Bag ran off the top of the screen, and the consent bar
 > took 40% of it; pickups said nothing; a full bag blocked the crate beside it. Gear picked up or bought goes on
-> by itself when its slot is empty (never replacing what you wear), and item cards name the quick action (use, wear,
+> by itself when its slot is empty (never replacing what you wear; a backpack even with a full bag), and item cards name the quick action (use, wear,
 > fit); on phones a tap now shows that card. With the new bots (PR 116) four simulated newcomers over 30 minutes
 > each died 5 to 9 times, first after 6 to 12 minutes; before, about every 30 s.
 >

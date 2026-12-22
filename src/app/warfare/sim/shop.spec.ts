@@ -53,6 +53,18 @@ describe("Warfare: Mags' store", () => {
     expect(hasRoomFor(w, me, pile)).toBeTrue();
     while (addToBag(me.inv, sizer(w), 'beanie', 1) === 0);
     expect(hasRoomFor(w, me, pile)).toBeFalse();
+    expect(takeFromPile(w, me, pile)).toBe(0);
+    expect(pile.items.length).toBe(1); // what does not fit stays on the ground
+  });
+
+  it('puts a backpack on a bare back even when the bag is full, once', () => {
+    const { w, me } = front();
+    while (addToBag(me.inv, sizer(w), 'beanie', 1) === 0);
+    const pile = spill(w, me.x, me.y, materialise(w, [{ id: 'backpack_assault', qty: 1 }], me))!;
+    expect(hasRoomFor(w, me, pile)).toBeTrue();
+    expect(takeFromPile(w, me, pile)).toBe(1);
+    expect(equipped(me.inv, 'back')?.id).toBe('backpack_assault');
+    expect(me.inv.bag.length).toBeGreaterThan(0);
   });
 
   it('sells for banked Scrap in Haven only, and refuses what you cannot afford or carry', () => {
