@@ -57,7 +57,8 @@ const config = {
   // came back as a 200 page cached for a year instead of a 404. The vite preset adds no routes.
   framework: 'vite',
   installCommand: 'npm ci',
-  buildCommand: 'npm run build',
+  // AUTH_DOMAIN is set only on the test project, so its sign-in runs through its own /__/auth/ proxy.
+  buildCommand: 'sed -i "s/authDomain: \\"xsantcastx.com\\"/authDomain: \\"${AUTH_DOMAIN:-xsantcastx.com}\\"/" src/environments/environment.prod.ts && npm run build',
   outputDirectory: hosting.public,
   trailingSlash: hosting.trailingSlash,
   headers: hosting.headers.flatMap(h => sources(h.source).map(source => ({
