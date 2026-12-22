@@ -1,0 +1,115 @@
+/**
+ * nav.ts — finding a way through Ashfall on foot: A* over the tile grid, then the corners cut off the path.
+ *
+ * The method is the usual one for tile games (A* with a binary heap and octile distance, then "string
+ * pulling" by walking tests, as in PathFinding.js, MIT). It is written here on flat typed arrays because that
+ * library builds a node object per tile and needs a fresh grid for every search, and because doors, planks,
+ * broken glass and the Haven border change what a tile costs from one search to the next.
+ *
+ * Pure TypeScript, no DOM, no randomness: the server and every client find the same path.
+ */
+import { openingBlocksMove } from './houses';
+import { blocksMove, circleFree, Tile, type WarMap } from './map';
+import { SOLDIER_RADIUS, TILE } from './rules';
+
+/** Extra steps a way costs: a shut door has to be opened, a broken window is a slow climb. */
+const DOOR_COST = 2, WINDOW_COST = 6;
+
+/** Tiles a soldier can stand in the middle of, whatever the doors do (props and walls never move). */
+const standable = new WeakMap<WarMap, Uint8Array>();
+function floorOf(map: WarMap): Uint8Array {
+  let f = standable.get(map);
+  if (!f) {
+    const n = map.size;
+    f = new Uint8Array(n * n);
+    for (let i = 0; i < n * n; i++) {
+      const t = map.tiles[i];
+      f[i] = t === Tile.Door || t === Tile.Window ? 2 : circleFree(map, (i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE, SOLDIER_RADIUS) ? 1 : 0;
+    }
+    standable.set(map, f);
+  }
+  return f;
+}
+
+/** Can a soldier walk through this tile now (opening a shut door on the way)? */
+export function walkable(map: WarMap, i: number): boolean {
+  const f = floorOf(map)[i];
+  if (f !== 2) return f === 1;
+  const o = map.openings?.get(i);
+  return !!o && (!openingBlocksMove(o) || (o.kind === 'door' && o.planks === 0));
+}
+
+export const tileOf = (map: WarMap, x: number, y: number): number => Math.floor(y / TILE) * map.size + Math.floor(x / TILE);
+export const centreOf = (map: WarMap, i: number): { x: number; y: number } => ({ x: (i % map.size + 0.5) * TILE, y: (Math.floor(i / map.size) + 0.5) * TILE });
+
+/**
+ * Tiles from `from` to `to`, without `from`. `cost(tile)` adds steps to a tile (Infinity shuts it). When there
+ * is no way, the path leads to the closest tile that can be reached and `whole` is false.
+ */
+export function findPath(map: WarMap, from: number, to: number, cost: (i: number) => number = () => 0): { path: number[]; whole: boolean } {
+  const n = map.size, size = n * n;
+  const g = new Float32Array(size).fill(Infinity), f = new Float32Array(size), prev = new Int32Array(size).fill(-1), done = new Uint8Array(size);
+  const tx = to % n, ty = Math.floor(to / n);
+  const guess = (i: number) => {
+    const dx = Math.abs(i % n - tx), dy = Math.abs(Math.floor(i / n) - ty);
+    return Math.max(dx, dy) + 0.4142 * Math.min(dx, dy);
+  };
+  const heap: number[] = [];
+  const push = (i: number) => {
+    let k = heap.push(i) - 1;
+    while (k) {
+      const p = (k - 1) >> 1;
+      if (f[heap[p]] <= f[i]) break;
+      heap[k] = heap[p]; k = p;
+    }
+    heap[k] = i;
+  };
+  const pop = () => {
+    const top = heap[0], last = heap.pop()!;
+    if (heap.length) {
+      let k = 0;
+      for (;;) {
+        let c = 2 * k + 1;
+        if (c >= heap.length) break;
+        if (c + 1 < heap.length && f[heap[c + 1]] < f[heap[c]]) c++;
+        if (f[heap[c]] >= f[last]) break;
+        heap[k] = heap[c]; k = c;
+      }
+      heap[k] = last;
+    }
+    return top;
+  };
+  g[from] = 0; f[from] = guess(from);
+  push(from);
+  let near = from, nearD = guess(from);
+  while (heap.length) {
+    const i = pop();
+    if (done[i]) continue;
+    done[i] = 1;
+    const h = guess(i);
+    if (h < nearD) { nearD = h; near = i; }
+    if (i === to) break;
+    const x = i % n;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if ((!dx && !dy) || x + dx < 0 || x + dx >= n) continue;
+      const j = i + dy * n + dx;
+      if (j < 0 || j >= size || done[j] || !walkable(map, j)) continue;
+      const opening = map.tiles[j] === Tile.Door || map.tiles[j] === Tile.Window || map.tiles[i] === Tile.Door || map.tiles[i] === Tile.Window;
+      // Corners are not cut, and doors and windows are walked straight through.
+      if (dx && dy && (opening || !walkable(map, i + dx) || !walkable(map, i + dy * n))) continue;
+      const extra = cost(j) + (map.tiles[j] === Tile.Window ? WINDOW_COST : map.tiles[j] === Tile.Door && blocksMove(map, j % n, Math.floor(j / n)) ? DOOR_COST : 0);
+      const d = g[i] + (dx && dy ? 1.4142 : 1) + extra;
+      if (d < g[j]) { g[j] = d; f[j] = d + guess(j); prev[j] = i; push(j); }
+    }
+  }
+  const path: number[] = [];
+  for (let i = near; i !== from && i >= 0; i = prev[i]) path.push(i);
+  return { path: path.reverse(), whole: near === to };
+}
+
+/** Can a soldier walk the straight line, brushing nothing? */
+export function clearWalk(map: WarMap, x1: number, y1: number, x2: number, y2: number): boolean {
+  const d = Math.hypot(x2 - x1, y2 - y1), steps = Math.ceil(d / 8);
+  for (let k = 1; k <= steps; k++) if (!circleFree(map, x1 + (x2 - x1) * k / steps, y1 + (y2 - y1) * k / steps, SOLDIER_RADIUS + 1)) return false;
+  return true;
+}

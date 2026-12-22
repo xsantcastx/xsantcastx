@@ -17,8 +17,10 @@
   /* Your party: teal tags, minimap dots and chat lines. */
   --wf-team: rgb(95 212 196);
   --wf-coin: rgb(217 166 64);
-  --wf-serif: 'DejaVu Serif', Georgia, 'Times New Roman', serif;
-  --wf-sans: 'DejaVu Sans', system-ui, sans-serif;
+  /* One reading face for every sentence, price, prompt and chat line (Alegreya, self-hosted);
+     --wf-sans is kept as a name only, so older rules land on the same face. */
+  --wf-serif: 'Alegreya', Georgia, 'Times New Roman', serif;
+  --wf-sans: var(--wf-serif);
   /* Carved caps for every label a player reads at a glance (buttons, tabs, headings, notices, names):
      the D2R reference look in a free OFL face (Cinzel, self-hosted in assets/fonts). */
   --wf-display: 'Cinzel', var(--wf-serif);
@@ -29,7 +31,7 @@
   --wf-face: linear-gradient(180deg, rgb(40 34 28 / 0.96), rgb(16 13 11 / 0.97) 70%, rgb(10 8 7 / 0.97));
   background: rgb(5 5 7);
   color: var(--wf-bone);
-  font-family: var(--font-body, system-ui, sans-serif);
+  font-family: var(--wf-serif);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -510,6 +512,30 @@
 .wf-l-sound { display: flex; align-items: center; gap: 12px; flex: none; }
 .wf-l-sound .wf-btn { min-width: 130px; }
 .wf-l-sound input { width: 150px; height: 44px; margin: 0; accent-color: var(--wf-ember); cursor: pointer; }
+/* The volume slider as a sunken iron groove with a brass knob (no browser-default orange bar). */
+.wf-l-sound input[type='range'] { -webkit-appearance: none; appearance: none; background: none; }
+.wf-l-sound input[type='range']::-webkit-slider-runnable-track {
+  height: 8px; border: 1px solid rgb(0 0 0); border-radius: 0;
+  background: linear-gradient(180deg, rgb(4 3 2), rgb(30 24 18));
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.9), 0 1px 0 rgb(128 104 72 / 0.45);
+}
+.wf-l-sound input[type='range']::-moz-range-track {
+  height: 8px; border: 1px solid rgb(0 0 0);
+  background: linear-gradient(180deg, rgb(4 3 2), rgb(30 24 18));
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.9), 0 1px 0 rgb(128 104 72 / 0.45);
+}
+.wf-l-sound input[type='range']::-moz-range-progress { height: 8px; background: linear-gradient(180deg, rgb(150 70 24), rgb(90 36 12)); }
+.wf-l-sound input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 26px; margin-top: -10px;
+  border: 1px solid rgb(0 0 0); border-radius: 2px;
+  background: linear-gradient(180deg, rgb(214 176 110), rgb(150 112 56) 55%, rgb(86 62 30));
+  box-shadow: inset 0 1px 0 rgb(255 230 180 / 0.6), 0 2px 4px rgb(0 0 0 / 0.8);
+}
+.wf-l-sound input[type='range']::-moz-range-thumb {
+  width: 18px; height: 26px; border: 1px solid rgb(0 0 0); border-radius: 2px;
+  background: linear-gradient(180deg, rgb(214 176 110), rgb(150 112 56) 55%, rgb(86 62 30));
+  box-shadow: inset 0 1px 0 rgb(255 230 180 / 0.6), 0 2px 4px rgb(0 0 0 / 0.8);
+}
 .wf-l-sound input:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
 
 @media (max-width: 900px) {
@@ -889,7 +915,7 @@
 .wf-l-offer:hover:enabled, .wf-l-offer:focus-visible { border-color: var(--wf-ember); }
 .wf-l-offer:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
 .wf-l-offer:disabled { cursor: default; opacity: 0.45; }
-.wf-l-price { color: var(--wf-ember); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: none; font-variant-numeric: tabular-nums; }
+.wf-l-price { color: var(--wf-coin); font-size: 15px; font-weight: 700; letter-spacing: 0.02em; text-transform: none; font-variant-numeric: tabular-nums; }
 .wf-l-price.gain { color: rgb(160 200 120); }
 /* What you have and what she said stay in view while the shelves scroll. */
 .wf-l-counter { position: sticky; top: -1px; z-index: 1; margin: 0 -6px; padding: 8px 6px; background: linear-gradient(180deg, rgb(12 10 8) 80%, rgb(12 10 8 / 0)); }
