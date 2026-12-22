@@ -75,6 +75,14 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > bloated, soldier_zombie once the Forge zombie variants land; ghoul, brute, walker stand in). The CSP gained
 > `'wasm-unsafe-eval'` (meshopt's WASM decoder; it was blocking the city kit in prod too) and `blob:` in
 > `connect-src` (GLTFLoader fetches embedded textures from blob URLs).
+>
+> **2026-12-22, Warfare sound (owner: "loop until its fully playable"):** the war zone had no audio. Every sound is
+> now made from code (`scripts/warfare-sound/`, 45 recipes, 91 takes, under 700 KB, fetched on the first click or
+> key): a shot per gun and a suppressed one, reloads in parts, bites, the dead by kind, footsteps, doors and planks,
+> the Bloater's blast, loot, low health, nightfall, and day, night and Haven ambience. `client/sound.ts` places them:
+> quieter and duller with distance, muffled behind walls, left or right as on screen. Volume and mute are in the
+> Locker's footer (`xw.sound`). Known limit: online, another player's suppressor is not on the wire yet, so theirs
+> sounds unsuppressed until `shot` carries it.
 
 ---
 
