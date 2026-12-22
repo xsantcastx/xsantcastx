@@ -15,6 +15,7 @@ import { EQUIP_SLOTS, type EquipSlot, itemDef } from './items';
 import { emptyStats, type SoldierStats } from './ledger';
 import { sizer, spill } from './loot';
 import { WEAPONS, type WeaponId } from './rules';
+import { SKINS } from './skins';
 import type { GunState, Soldier, World } from './world';
 
 export const SAVE_VERSION = 1;
@@ -23,6 +24,7 @@ export interface SoldierSave {
   v: number;
   scrap: number;
   pity: number;
+  skins?: string[];
   items: ItemInst[];
   bag: Placed[];
   equip: Partial<Record<EquipSlot, number>>;
@@ -36,17 +38,17 @@ export interface SoldierSave {
 /** What stays up while you are away: what you paid to have others hunted, what others paid for you, and the heads in your bag. */
 export interface BountySave { mine: { target: string; pay: number }[]; onMe: PriceLine[]; heads: Head[] }
 
-/** What outlives a death: banked Scrap, the luck counter and the totals. Written while dead, so closing the page never undoes one. */
-export interface FallenSave { v: number; dead: true; scrap: number; pity: number; stats: SoldierStats; bounties?: BountySave }
+/** What outlives a death: banked Scrap, gun finishes, the luck counter and the totals. Written while dead, so closing the page never undoes one. */
+export interface FallenSave { v: number; dead: true; scrap: number; pity: number; skins?: string[]; stats: SoldierStats; bounties?: BountySave }
 
 /** Everything, while alive; only what outlives a death otherwise. */
 export function saveSoldier(w: World, s: Soldier): SoldierSave | FallenSave {
-  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, []) };
+  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? [], stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, []) };
   handsToBag(w, s); // the rounds in the magazine
   const items = [...s.inv.items.values()];
   const serials = new Set([...items.map(i => i.serial), ...s.guns.map(g => g.serial)]);
   return {
-    v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active,
+    v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? [], items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active,
     records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, items),
   };
 }
@@ -133,9 +135,10 @@ export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
   return true;
 }
 
-function keep(w: World, s: Soldier, m: { scrap: number; pity: number; stats: SoldierStats; bounties?: BountySave }): void {
+function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: string[]; stats: SoldierStats; bounties?: BountySave }): void {
   s.scrap = count(m.scrap);
   s.pity = count(m.pity);
+  s.skins = Array.isArray(m.skins) ? SKINS.filter(k => k.price && m.skins!.includes(k.id)).map(k => k.id) : [];
   w.ledger.stats.set(s.id, { ...emptyStats(), ...(m.stats ?? {}) });
   const b = m.bounties;
   for (const p of Array.isArray(b?.mine) ? b.mine : []) {

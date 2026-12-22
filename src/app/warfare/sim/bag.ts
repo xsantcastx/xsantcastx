@@ -21,6 +21,7 @@ import { record } from './ledger';
 import { dropItem, LOOT_REACH, sizer, spill, takeFromPile } from './loot';
 import { buy, sell } from './shop';
 import { postBounty, turnIn } from './bounty';
+import { buySkin, paintGun } from './skins';
 import type { BagStateMsg, ItemView } from './protocol';
 import { SOLDIER_HP, type WeaponId } from './rules';
 import type { Soldier, World } from './world';
@@ -36,7 +37,9 @@ export type BagOp =
   | { op: 'buy'; id: string }
   | { op: 'sell'; uid: number }
   | { op: 'post'; target: string; pay: number }
-  | { op: 'turnin' };
+  | { op: 'turnin' }
+  | { op: 'buySkin'; id: string }
+  | { op: 'paint'; hand: 0 | 1; id: string };
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
@@ -179,6 +182,8 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'sell': ok = sell(w, s, op.uid); break;
     case 'post': ok = postBounty(w, s, op.target, op.pay); break;
     case 'turnin': ok = turnIn(w, s) > 0; break;
+    case 'buySkin': ok = buySkin(w, s, op.id); break;
+    case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
   }
   if (ok) s.invRev = (s.invRev ?? 0) + 1;
   return ok;
@@ -312,11 +317,14 @@ const itemView = (i: ItemInst): ItemView => (i.serial ? [i.uid, i.id, i.qty, i.s
 export function bagState(w: World, s: Soldier): BagStateMsg {
   const atts: Record<string, string[]> = {};
   for (const i of s.inv.items.values()) if (i.serial) atts[i.serial] = gunRecord(w.armory, i.serial)?.attachments.map(a => a.id) ?? [];
+  const paint: Record<string, string> = {};
+  for (const g of s.guns) { const skin = gunRecord(w.armory, g.serial)?.skin; if (skin) paint[g.serial] = skin; }
   const piles = w.loot.piles.filter(p => Math.hypot(p.x - s.x, p.y - s.y) <= LOOT_REACH * 1.5).map(p => {
     for (const i of p.items) if (i.serial) atts[i.serial] = gunRecord(w.armory, i.serial)?.attachments.map(a => a.id) ?? [];
     return { id: p.id, x: p.x, y: p.y, ...(p.of ? { of: p.of } : {}), items: p.items.map(itemView) };
   });
   return {
+    skins: s.skins ?? [], paint,
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
     equip: { ...s.inv.equip }, atts, scrap: s.scrap ?? 0, piles, ...(s.using ? { using: [s.using.id, s.using.until] as [string, number] } : {}),
   };
@@ -342,6 +350,8 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
       });
     }
   }
+  s.skins = m.skins;
+  for (const g of s.guns) { const r = w.armory.guns.get(g.serial); if (r) r.skin = m.paint[g.serial]; }
   // Loot within reach: replace the piles near you, keep the rest (they are out of reach anyway).
   const ids = new Set(m.piles.map(p => p.id));
   w.loot.piles = w.loot.piles.filter(p => !ids.has(p.id) && Math.hypot(p.x - s.x, p.y - s.y) > LOOT_REACH * 1.5)

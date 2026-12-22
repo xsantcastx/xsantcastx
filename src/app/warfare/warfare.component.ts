@@ -18,21 +18,10 @@ import { WARFARE_I18N } from './warfare.i18n';
 import { WARFARE_ITEMS_I18N } from './warfare-items.i18n';
 import { posterAmounts } from './client/bounty-view';
 import { posterFee } from './sim/bounty';
+import { SKINS } from './sim/skins';
 import { metres, WarfareGame, type LockerView } from './client/game';
 
 export type LockerTab = 'loadout' | 'shop' | 'bounties' | 'skins' | 'stats' | 'front';
-
-/** Placeholder skins: cosmetic only, never sold for real money. Only Factory is owned today. */
-export const SKINS = [
-  { id: 'factory', color: '#5b544a', owned: true },
-  { id: 'ash', color: '#8d877c', owned: false },
-  { id: 'rust', color: '#8a3f1e', owned: false },
-  { id: 'bone', color: '#d9ccb0', owned: false },
-  { id: 'night', color: '#1f2633', owned: false },
-  { id: 'ember', color: '#c4541f', owned: false },
-  { id: 'moss', color: '#4e5a32', owned: false },
-  { id: 'blood', color: '#6e1717', owned: false },
-] as const;
 
 @Component({
   selector: 'app-warfare',
@@ -64,6 +53,8 @@ export class WarfareComponent {
   readonly paperBg = signal('');
   readonly skins = SKINS;
   readonly tabs: readonly LockerTab[] = ['loadout', 'shop', 'bounties', 'skins', 'stats', 'front'];
+  /** The finish just bought. */
+  readonly skinSays = signal<string | null>(null);
   /** What Mags last said: the i18n key and the item it is about. */
   readonly shopSays = signal<{ key: string; id: string; bad: boolean } | null>(null);
   readonly metres = metres;
@@ -113,6 +104,7 @@ export class WarfareComponent {
     clearInterval(this.refresh);
     this.shopSays.set(null);
     this.judgeSays.set(null);
+    this.skinSays.set(null);
     if (!open) return;
     // The fight goes on behind the Locker, so its numbers refresh once a second while it is open.
     this.paint();
@@ -219,6 +211,18 @@ export class WarfareComponent {
     const ok = this.game?.trade({ op: 'post', target: id, pay }) ?? false;
     this.judgeSays.set({ key: ok ? 'warfare.bounty.says.posted' : 'warfare.bounty.says.no', vars: { name, n: pay.toLocaleString() }, bad: !ok });
     this.view.set(this.game?.locker() ?? null);
+  }
+
+  /** A finish in the Skins tab: put it on the picked gun, buying it first when it is not yours yet. */
+  skin(id: string): void {
+    const g = this.game;
+    if (!g) return;
+    this.skinSays.set(null);
+    const own = g.locker().skins.owned.includes(id);
+    if (!own && !g.trade({ op: 'buySkin', id })) return;
+    g.trade({ op: 'paint', hand: this.pick(), id });
+    if (!own) this.skinSays.set(id);
+    this.view.set(g.locker());
   }
 
   /** Skip the first-steps guide, or start it again (and go and see it). */

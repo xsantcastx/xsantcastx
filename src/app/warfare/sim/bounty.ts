@@ -29,11 +29,14 @@ import type { Soldier, World } from './world';
 
 // ── Numbers, with their reasons ────────────────────────────────────────────
 /** Kills in one life that put a price on you, what that pays, and what every further kill adds. */
-export const STREAK_KILLS = 3, STREAK_PAY = 100, STREAK_STEP = 50, STREAK_MAX = 1000;
+export const STREAK_KILLS = 3, STREAK_PAY = 75, STREAK_STEP = 25, STREAK_MAX = 1000;
 /** Most Wanted: a base for any Elite gun plus 1 Scrap per 50 Kill Points on it ("more points, bigger payout"). */
-export const GUN_PAY = 200, GUN_KP_PER_SCRAP = 50, GUN_PAY_MAX = 1500;
-/** The Judge keeps this many contracts up, a new one this long after one is paid. A trip home is worth 150-250 Scrap (sim/shop.ts). */
-export const JUDGE_CONTRACTS = 2, JUDGE_PAY: readonly [number, number] = [120, 300], JUDGE_EVERY_S = 4 * 60;
+export const GUN_PAY = 150, GUN_KP_PER_SCRAP = 50, GUN_PAY_MAX = 1500;
+/**
+ * The Judge keeps this many contracts up, a new one this long after one is paid. About what the same ten minutes of looting earns, plus the
+ * hunted one's own loot: more, and a veteran affords a gun finish in under an hour (economy gate).
+ */
+export const JUDGE_CONTRACTS = 2, JUDGE_PAY: readonly [number, number] = [50, 170], JUDGE_EVERY_S = 4 * 60;
 /**
  * Wanted posters: the owner's range is 1,000 to 10 million Scrap. Alone against bots a trip pays 150-250, so the floor
  * is 100 while there are no other players; the fee leaves the game (economy model `posterFee`).

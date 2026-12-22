@@ -36,7 +36,9 @@ export type LedgerKind =
   | 'buy' | 'sell'
   // Bounties (sim/bounty.ts), n = Scrap: a price put up (actor 'judge' or whoever paid) and its fee, a head taken off
   // a body, paid for at the Judge, or gone (what was posted is back on the board).
-  | 'bountyPost' | 'bountyFee' | 'headTaken' | 'bountyPaid' | 'bountyBack';
+  | 'bountyPost' | 'bountyFee' | 'headTaken' | 'bountyPaid' | 'bountyBack'
+  // Gun finishes (sim/skins.ts): one bought (`name`, `n` Scrap), one put on a gun.
+  | 'buySkin' | 'paint';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

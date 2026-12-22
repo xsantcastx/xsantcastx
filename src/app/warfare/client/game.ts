@@ -9,10 +9,10 @@
 import {
   activeOutpost, AWARENESS, HAVEN_KEEPERS, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
 } from '../sim/rules';
-import type { Stance } from '../sim/rules';
+import { type Stance, STANCES, VISION_RANGE } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
 import { paintMap, WarHud, type ChipTone } from './hud-dom';
-import { activeGunSummary, addSoldier, canSee, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World } from '../sim/world';
+import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World } from '../sim/world';
 import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
 import { clockAt, infect, rise, RISEN, risenPrey } from '../sim/zombies';
@@ -103,6 +103,8 @@ export interface LockerView {
   party: PartyInfo | null;
   shop: ShopView;
   bounties: BountyView;
+  /** Gun finishes you own, and the one on each gun in hand. */
+  skins: { owned: readonly string[]; on: [string, string] };
   /** The first-steps guide is still running (the Locker offers to skip it, or to start it again). */
   guiding: boolean;
 }
@@ -276,6 +278,7 @@ export class WarfareGame {
         return { id: g.id, ammo: g.ammo, def: WEAPONS[g.id], ...w, paper: this.paper(g.serial, nameOf) };
       }),
       wear: this.wear(),
+      skins: { owned: ['factory', ...(this.me.skins ?? [])], on: this.me.guns.map(g => gunRecord(this.world.armory, g.serial)?.skin ?? 'factory') as [string, string] },
       stats: st,
       victims: top(st.killsByVictim).slice(0, 3),
       nemesis: top(killers)[0] ?? null,
@@ -297,7 +300,7 @@ export class WarfareGame {
   /** From the Locker's store. False when Mags can't: no room in the bag, not enough Scrap, not in Haven. */
   trade(op: BagOp): boolean {
     const ok = this.bagOp(op);
-    if (ok) { this.news.traded ||= op.op === 'buy' || op.op === 'sell'; this.save(); }
+    if (ok) { this.news.traded ||= op.op === 'buy' || op.op === 'sell' || op.op === 'buySkin'; this.save(); }
     return ok;
   }
 
@@ -411,13 +414,15 @@ export class WarfareGame {
     this.bag.update();
     this.pulse();
     // Camera follows you, leaning a little toward where you aim.
-    const lean = this.host.touch ? 0 : 48;
+    // A scope pushes the view out along the barrel by half the reach it adds, on phones too.
+    const reach = this.me.alive && !this.me.risen ? handStats(this.world, this.me).viewMul - 1 : 0;
+    const lean = (this.host.touch ? 0 : 48) + reach * VISION_RANGE * 0.5;
     const tx = this.me.x + Math.cos(this.me.aim) * lean;
     const ty = this.me.y + Math.sin(this.me.aim) * lean;
     const k = 1 - Math.exp(-dt * 10);
     this.camX += (tx - this.camX) * k;
     this.camY += (ty - this.camY) * k;
-    const seen = (x: number, y: number, head?: number) => !this.me.alive || canSee(this.world, this.me, x, y, head);
+    const seen = (x: number, y: number, head?: number, lit?: boolean) => this.sees(x, y, head, lit);
     this.view.render(this.world, this.camX, this.camY, dt, seen);
     this.drawHud();
   }
@@ -584,8 +589,8 @@ export class WarfareGame {
     return p.x > -80 && p.y > -80 && p.x < this.w + 80 && p.y < this.h + 80;
   }
 
-  private sees(x: number, y: number, head?: number): boolean {
-    return !this.me.alive || canSee(this.world, this.me, x, y, head);
+  private sees(x: number, y: number, head?: number, lit?: boolean): boolean {
+    return !this.me.alive || canSee(this.world, this.me, x, y, head, lit);
   }
 
   /**
@@ -654,6 +659,60 @@ export class WarfareGame {
     hud.restore();
   }
 
+  /** Lights on guns: a laser's red thread to the first thing on its line, and the glare of someone else's torch. */
+  private drawGunLights(): void {
+    const g = this.ctx;
+    for (const s of this.world.soldiers.values()) {
+      if (!s.alive || s.risen || s.inSafe) continue;
+      const { laser, light } = handStats(this.world, s);
+      if (!laser && !light) continue;
+      const lit = light && torchLit(this.world, s);
+      if (s.id !== ME && !(this.onScreen(s.x, s.y) && this.sees(s.x, s.y, headOf(s), lit))) continue;
+      const h = STANCES[s.stance].eye * 1.05;
+      if (lit && s.id !== ME) {
+        const p = this.view.toScreen(s.x + Math.cos(s.aim) * 16, s.y + Math.sin(s.aim) * 16, h);
+        const glare = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, 34);
+        glare.addColorStop(0, 'rgba(255,250,230,0.95)'); glare.addColorStop(0.15, 'rgba(255,225,170,0.55)'); glare.addColorStop(1, 'rgba(255,200,120,0)');
+        g.fillStyle = glare; g.fillRect(p.x - 34, p.y - 34, 68, 68);
+      }
+      if (!laser) continue;
+      const end = aimEnd(this.world, s);
+      const a = this.view.toScreen(s.x + Math.cos(s.aim) * 20, s.y + Math.sin(s.aim) * 20, h), b = this.view.toScreen(end.x, end.y, h);
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      const line = g.createLinearGradient(a.x, a.y, b.x, b.y);
+      line.addColorStop(0, 'rgba(255,40,30,0.75)'); line.addColorStop(1, 'rgba(255,40,30,0.3)');
+      g.strokeStyle = line; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      const dot = g.createRadialGradient(b.x, b.y, 0, b.x, b.y, 7);
+      dot.addColorStop(0, 'rgba(255,170,150,1)'); dot.addColorStop(0.3, 'rgba(255,50,35,0.9)'); dot.addColorStop(1, 'rgba(255,30,20,0)');
+      g.fillStyle = dot; g.fillRect(b.x - 7, b.y - 7, 14, 14);
+      g.restore();
+    }
+  }
+
+  /** Thermal goggles: every body you can see burns, the living white-hot and the dead a dull ember. */
+  private drawHeat(): void {
+    if (gogglesOn(this.world, this.me) !== 'thermal') return;
+    const g = this.ctx;
+    const glow = (x: number, y: number, core: string, rim: string) => {
+      const p = this.view.toScreen(x, y, 0.8);
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.translate(p.x, p.y); g.scale(0.62, 1);
+      const r = g.createRadialGradient(0, 0, 0, 0, 0, 46);
+      r.addColorStop(0, core); r.addColorStop(0.45, rim); r.addColorStop(1, 'rgba(120,20,0,0)');
+      g.fillStyle = r; g.fillRect(-46, -46, 92, 92);
+      g.restore();
+    };
+    for (const z of this.world.zombies) if (this.onScreen(z.x, z.y) && this.sees(z.x, z.y)) glow(z.x, z.y, 'rgba(255,120,30,0.8)', 'rgba(210,50,10,0.45)');
+    for (const s of this.world.soldiers.values()) {
+      if (s.id === ME || !s.alive || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y, headOf(s))) continue;
+      if (s.risen) glow(s.x, s.y, 'rgba(255,120,30,0.8)', 'rgba(210,50,10,0.45)');
+      else glow(s.x, s.y, 'rgba(255,250,225,0.95)', 'rgba(255,170,50,0.6)');
+    }
+  }
+
   /** Names and health over the other soldiers, health over hurt Walkers. */
   private drawTags(): void {
     const g = this.ctx;
@@ -670,7 +729,7 @@ export class WarfareGame {
     // name and nothing else); the chat hint already tells players how to invite.
     const canInvite = this.me.alive && this.me.inSafe && (party?.members.length ?? 1) < 4;
     for (const s of this.world.soldiers.values()) {
-      if (s.id === ME || !s.alive || mates.has(s.id) || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y, headOf(s))) continue;
+      if (s.id === ME || !s.alive || mates.has(s.id) || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y, headOf(s), torchLit(this.world, s))) continue;
       const p = this.view.toScreen(s.x, s.y, 1.6);
       this.bar(p.x, p.y, 30, s.hp / SOLDIER_HP, '#b8322a');
       const price = this.wanted.find(q => q.id === s.id);
@@ -760,6 +819,8 @@ export class WarfareGame {
     g.fillStyle = v;
     g.fillRect(0, 0, this.w, this.h);
     this.drawDarkness();
+    this.drawGunLights();
+    if (this.me.alive) this.drawHeat();
     if (this.me.risen) this.drawRot();
     this.drawTags();
     const me = this.me;
@@ -848,7 +909,7 @@ export class WarfareGame {
       out.push({ x: JUDGE.x, y: JUDGE.y, color: MARK_COLOR.head, label: t('warfare.way.judge', { m: m(JUDGE.x, JUDGE.y) }) });
     }
     const prey = this.wanted.find(p => p.id === this.hunting), live = prey && this.world.soldiers.get(prey.id);
-    const spot = prey && (prey.body ?? (live?.alive && this.sees(live.x, live.y, headOf(live)) ? live : prey.seen));
+    const spot = prey && (prey.body ?? (live?.alive && this.sees(live.x, live.y, headOf(live), torchLit(this.world, live)) ? live : prey.seen));
     if (prey && spot && out.length < 2) out.push({ x: spot.x, y: spot.y, color: MARK_COLOR[prey.body ? 'head' : prey.gun ? 'gun' : 'poster'], label: t(prey.body ? 'warfare.way.body' : 'warfare.way.prey', { name: prey.name, m: m(spot.x, spot.y) }) });
     const step = this.net ? null : this.guide.target(this.world, me);
     if (step && !out.length) out.push({ ...step, color: '255, 206, 96', label: `${m(step.x, step.y)} m` });
@@ -1338,6 +1399,33 @@ export class WarfareGame {
       infect: () => rise(this.world, this.me, 'z:0', 'walker'),
       /** Get bitten and live: the three-minute infection starts (Doc Ivy in Haven cures it). */
       bite: () => { this.me.inSafe = false; infect(this.world, this.me, 'z:0', 'walker'); },
+      /** Stand in a street with a Walker and a rival ahead, set up with one piece of the night kit or a gun finish (screenshots). */
+      stageKit: (what: 'bare' | 'torch' | 'nvg' | 'thermal' | 'laser' | 'scope' | 'rival-torch' | `skin-${string}`) => {
+        const me = this.me, w = this.world, x = MAP_PX / 2 + 640, y = MAP_PX / 2;
+        const day = what.startsWith('skin-') || what === 'laser' || what === 'scope';
+        w.time = Math.floor(w.time / 2400) * 2400 + (day ? 600 : 2000);
+        w.zombies.length = 0; w.spawnCheckAt = Infinity;
+        const stand = (s: Soldier, dx: number, dy: number) => Object.assign(s, { x: x + dx, y: y + dy, alive: true, risen: null, infection: null, hp: SOLDIER_HP, inSafe: false, input: idleInput(), shieldUntil: 0, stance: 'stand' });
+        stand(me, 0, 0);
+        const bots = [...w.soldiers.values()].filter(s => s.id !== ME);
+        for (const s of bots) { s.bot = false; s.alive = false; s.respawnAt = Infinity; }
+        // Ahead of you, whichever way the pointer has you facing.
+        const a = this.lastAim, ahead = (d: number, side: number) => ({ dx: Math.cos(a) * d - Math.sin(a) * side, dy: Math.sin(a) * d + Math.cos(a) * side });
+        const foe = ahead(what === 'rival-torch' ? 340 : 210, 0), dead = ahead(130, -50);
+        stand(bots[0], foe.dx, foe.dy).aim = a + Math.PI;
+        w.zombies.push({ id: 999999, x: x + dead.dx, y: y + dead.dy, hp: 90, maxHp: 90, heat: 2, targetId: null, biteAt: Infinity, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0, kind: 'walker' });
+        const fit = (s: Soldier, id?: string) => { gunRecord(w.armory, s.guns[s.active].serial)!.attachments = id ? [{ id, dmgPct: 0 }] : []; };
+        fit(me, what === 'torch' || what === 'laser' ? what : what === 'scope' ? 'scope_8x' : undefined);
+        fit(bots[0], what === 'rival-torch' ? 'torch' : undefined);
+        delete me.inv.equip.eyes;
+        if (what === 'nvg' || what === 'thermal') {
+          addToBag(me.inv, sizer(w), what, 1);
+          const it = [...me.inv.items.values()].find(i => i.id === what)!;
+          applyBagOp(w, me, { op: 'equip', uid: it.uid, slot: 'eyes' });
+        }
+        gunRecord(w.armory, me.guns[me.active].serial)!.skin = what.startsWith('skin-') ? what.slice(5) : undefined;
+        this.camX = x; this.camY = y;
+      },
       /** Show the UI at a wear level 0–5 (null = from time alive). */
       setWear: (n: number | null) => { this.wearForce = n; },
       /** Raise a zombie of a kind at a point. */

@@ -7,7 +7,7 @@
     { "id": "scrapPile", "scrap": 8, "doc": "Owner: Scrap found on the map (piles)" },
     { "id": "cashBox", "scrap": 40, "doc": "Owner: Scrap found on the map (cash boxes, safes)" },
     { "id": "soldLoot", "scrap": 12, "doc": "sim/shop.ts SELL_VALUE: what Mags pays per thing sold, mostly common (8) with some uncommon (25)" },
-    { "id": "bountyHead", "scrap": 220, "doc": "sim/bounty.ts: a head turned in to the Judge. JUDGE_PAY 120-300, streaks from 100, feared guns from 200. Posters by players are not here: that Scrap only changes hands" },
+    { "id": "bountyHead", "scrap": 110, "doc": "sim/bounty.ts: a head turned in to the Judge. JUDGE_PAY 50-170, streaks from 75, feared guns from 150. One hunt and the trip home take about 10 minutes (estimate), so the other rates of each player type are lowered by that share of the hour. Posters by players are not here: that Scrap only changes hands" },
     { "id": "dailyChallenge", "scrap": 150, "doc": "Design doc: daily challenges" }
   ],
   "sinks": [
@@ -19,11 +19,11 @@
     { "id": "lostOnDeath", "kind": "fee", "rate": 0.25, "doc": "Bank-it-or-lose-it: unbanked Scrap a killer does not pick up is lost (share of carried Scrap)" }
   ],
   "players": [
-    { "id": "casual", "share": 0.6, "hoursPerDay": 0.5, "perHour": { "zombieKill": 30, "playerKill": 0.5, "scrapPile": 6, "cashBox": 0.5, "soldLoot": 8, "bountyHead": 0.2 }, "dailyChallenge": 0.5,
+    { "id": "casual", "share": 0.6, "hoursPerDay": 0.5, "perHour": { "zombieKill": 29, "playerKill": 0.5, "scrapPile": 5.8, "cashBox": 0.5, "soldLoot": 7.7, "bountyHead": 0.2 }, "dailyChallenge": 0.5,
       "spendShare": { "lockerStore": 0.35, "magsSupplies": 0.25, "exchangeTax": 0.1, "arenaRake": 0.1, "posterFee": 0.0, "lostOnDeath": 0.4 } },
-    { "id": "regular", "share": 0.3, "hoursPerDay": 1.5, "perHour": { "zombieKill": 45, "playerKill": 2, "scrapPile": 8, "cashBox": 1, "soldLoot": 12, "bountyHead": 0.6 }, "dailyChallenge": 1,
+    { "id": "regular", "share": 0.3, "hoursPerDay": 1.5, "perHour": { "zombieKill": 40, "playerKill": 1.8, "scrapPile": 7.2, "cashBox": 0.9, "soldLoot": 10.8, "bountyHead": 0.6 }, "dailyChallenge": 1,
       "spendShare": { "lockerStore": 0.35, "magsSupplies": 0.2, "exchangeTax": 0.3, "arenaRake": 0.2, "posterFee": 0.05, "lostOnDeath": 0.3 } },
-    { "id": "veteran", "share": 0.1, "hoursPerDay": 3, "perHour": { "zombieKill": 60, "playerKill": 5, "scrapPile": 8, "cashBox": 1.5, "soldLoot": 14, "bountyHead": 1 }, "dailyChallenge": 1,
+    { "id": "veteran", "share": 0.1, "hoursPerDay": 3, "perHour": { "zombieKill": 52, "playerKill": 4.3, "scrapPile": 6.9, "cashBox": 1.3, "soldLoot": 12.1, "bountyHead": 0.8 }, "dailyChallenge": 1,
       "spendShare": { "lockerStore": 0.35, "magsSupplies": 0.15, "exchangeTax": 0.6, "arenaRake": 0.3, "posterFee": 0.15, "lostOnDeath": 0.2 } }
   ],
   "prices": { "cheapestSkin": 600, "midSkin": 2500, "topSkin": 15000 },

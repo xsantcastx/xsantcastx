@@ -150,6 +150,14 @@ export const VISION_RANGE = 15 * TILE;
 export const VISION_FOV = (100 * Math.PI) / 180;
 export const AWARENESS = 1.6 * TILE;
 
+/**
+ * Night sight (docs/warfare/design/night-kit.md). Bare eyes reach two thirds as far in full night, so a Walker
+ * shows about ten tiles out: still two seconds of warning at a run. A gun torch gives the whole cone back and
+ * shows you to everyone (the dead notice you 1.3 times as far off, players see you at full range). Night vision
+ * gives it back with nothing shown. Thermal reaches a little further than daylight and body heat glows.
+ */
+export const NIGHT_KIT = { bareEyes: 0.65, thermal: 1.15, torchSeenByDead: 1.3 } as const;
+
 /** Stand-in soldiers so a front feels alive before the multiplayer server is live. */
 export const BOT_COUNT = 7;
 export const BOT_SIGHT = 430;

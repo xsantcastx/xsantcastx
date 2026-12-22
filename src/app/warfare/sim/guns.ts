@@ -96,6 +96,8 @@ export interface GunRecord {
   /** The three most valuable kills, best first. */
   trophies: Trophy[];
   attachments: Attachment[];
+  /** Its finish (sim/skins.ts), or none for factory. Stays on the gun when it changes hands. */
+  skin?: string;
   owners: OwnerSpan[];
   /** Current holder, or null when it lies dropped. */
   holder: string | null;

@@ -74,7 +74,11 @@ export interface ModelRig {
 
 interface Catalogue { [id: string]: { glb?: string | null; slot?: string } }
 
+/** How far a finish is brightened over the gun's dark steel texture. */
+const PAINT_LIFT = 3.2;
+
 export class WarModels {
+  private readonly paints = new Map<string, MeshStandardMaterial>();
   private readonly files = new Map<string, GLTF>();
   private readonly pending = new Map<string, Promise<GLTF | null>>();
   private readonly failed = new Set<string>();
@@ -165,9 +169,10 @@ export class WarModels {
   }
 
   /** Put gun `id` (a weapon id) in the figure's hands; returns false while its file is still loading. */
-  holdGun(fig: Object3D, id: string): boolean {
+  holdGun(fig: Object3D, id: string, finish?: string): boolean {
     const rig = modelRig(fig);
-    if (!rig || rig.gun === id) return true;
+    const want = finish ? `${id}:${finish}` : id;
+    if (!rig || rig.gun === want) return true;
     const file = this.ready(this.catalogue[id]?.glb ? this.pathFor(id) : `guns/${id}`);
     if (!file) return false;
     const weapon = rig.bones.get('weapon');
@@ -176,10 +181,29 @@ export class WarModels {
     const gun = file.scene.clone();
     gun.name = 'gun-model';
     gun.rotation.set(-Math.PI / 2, 0, Math.PI); // down the barrel, sights up
-    gun.traverse(o => { if ((o as Mesh).isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    gun.traverse(o => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      m.castShadow = true; m.frustumCulled = false;
+      if (finish) m.material = this.painted(m.material as MeshStandardMaterial, finish);
+    });
     weapon.add(gun);
-    rig.gun = id;
+    rig.gun = want;
     return true;
+  }
+
+  /** A gun material in a finish: the scan's own wear and light, over the finish's colour. One per material and colour. */
+  private painted(base: MeshStandardMaterial, color: string): MeshStandardMaterial {
+    const key = `${base.uuid}:${color}`;
+    let mat = this.paints.get(key);
+    if (!mat) {
+      mat = base.clone();
+      // Gun textures are dark steel: the finish is lifted so it reads from the camera's height.
+      mat.color.set(color).multiplyScalar(PAINT_LIFT);
+      mat.metalness = Math.min(mat.metalness, 0.35);
+      this.paints.set(key, mat);
+    }
+    return mat;
   }
 
   /** One of the undead (Walker, Runner, Bloater, a risen soldier); null if none of its files loaded. */
