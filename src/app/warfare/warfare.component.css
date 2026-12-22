@@ -121,6 +121,7 @@
   flex-direction: row;
   gap: 10px;
 }
+.wf-dead .wf-touch-btns { visibility: hidden; }
 .wf-touch-btns .wf-btn { font-size: 0.75rem; padding: 0 10px; letter-spacing: 0.04em; }
 @media (min-height: 600px) {
   .wf-touch-btns {

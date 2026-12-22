@@ -702,7 +702,7 @@ export class WarfareGame {
     if (!this.me.alive) {
       // The death lines (drawRecap) own the middle of the screen: plates there drop below them.
       const small = this.h < 480, top = this.h * (small ? 0.3 : 0.34) - (small ? 26 : 40), half = Math.min(this.w / 2 - 16, 340);
-      this.tagBoxes.push({ x0: this.w / 2 - half, y0: top, x1: this.w / 2 + half, y1: top + (small ? 24 : 38) + 6 + 4 * (small ? 19 : 24), out: true });
+      this.tagBoxes.push({ x0: this.w / 2 - half, y0: top, x1: this.w / 2 + half, y1: top + (small ? 24 : 38) + 6 + (this.w < 480 ? 6 : 4) * (small ? 19 : 24), out: true });
     }
     const party = this.social.party();
     const mates = new Set(party?.members.filter(m => !m.me).map(m => m.id));
@@ -778,7 +778,13 @@ export class WarfareGame {
     for (let tries = 0; tries < 6; tries++) {
       const hit = this.tagBoxes.find(b => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0);
       if (!hit) break;
-      // Another plate: step up over it. A notice or button: drop just below it (they hug the screen top).
+      // Another plate: step up over it. A notice or button: slide off a button's side (phones stack them in a
+      // column), else drop just below it (notices hug the screen top).
+      if (hit.out && hit.x1 - hit.x0 < 130) {
+        const left = box.x1 - hit.x0 + 2, right = hit.x1 - box.x0 + 2;
+        const dx = left <= right && box.x0 - left > 4 ? -left : right < left && box.x1 + right < this.w - 4 ? right : 0;
+        if (dx) { box = { ...box, x0: box.x0 + dx, x1: box.x1 + dx, cx: box.cx + dx }; continue; }
+      }
       const dy = hit.out ? -(hit.y1 - box.y0 + 2) : box.y1 - hit.y0 + 2;
       box = { ...box, y0: box.y0 - dy, y1: box.y1 - dy };
     }
@@ -789,9 +795,9 @@ export class WarfareGame {
     g.strokeRect(Math.round(box.x0) + 0.5, Math.round(box.y0) + 0.5, w - 1, h - 1);
     const ty = box.y0 + 11;
     g.fillStyle = '#000';
-    g.fillText(name, x + 1, ty + 1);
+    g.fillText(name, box.cx + 1, ty + 1);
     g.fillStyle = color;
-    g.fillText(name, x, ty);
+    g.fillText(name, box.cx, ty);
     return box;
   }
 
@@ -855,8 +861,9 @@ export class WarfareGame {
     this.drawHeartbeat();
     if (me.alive && me.risen) this.drawScent();
 
-    // Phone sticks.
-    if (this.host.touch) {
+    // Phone sticks and buttons: nothing to press while you are dead, and the death lines need the room.
+    this.host.hud.parentElement?.classList.toggle('wf-dead', !me.alive);
+    if (this.host.touch && me.alive) {
       this.drawStick(this.moveStick, 90, this.h - 90);
       this.drawStick(this.aimStick, this.w - 90, this.h - 90);
     }
@@ -883,7 +890,18 @@ export class WarfareGame {
     g.fillStyle = '#000'; g.fillText(title, x + 2, y + 2);
     g.fillStyle = '#c8301f'; g.fillText(title, x, y);
     y += line + 6;
-    const put = (s: string, color: string) => { text(g, s, x, y, small ? 13 : 15, color, 'center', this.w - 32); y += line; };
+    const px = small ? 13 : 15;
+    // A line too long for a tall phone breaks onto the next one rather than shrinking.
+    const put = (s: string, color: string) => {
+      g.font = `600 ${px}px Alegreya, Georgia, "Times New Roman", serif`;
+      let row = '';
+      for (const word of [...s.split(' '), '']) {
+        const next = row ? `${row} ${word}` : word;
+        if (word && g.measureText(next).width <= this.w - 32) { row = next; continue; }
+        text(g, row, x, y, px, color, 'center', this.w - 32);
+        y += line; row = word;
+      }
+    };
     if (r) {
       if (r.weapon) put(t('warfare.dead.how', { gun: t(`warfare.item.${r.weapon}`), m: r.distM }), '#e8dcc4');
       put(t('warfare.dead.life', { time: clock(r.livedS), k: r.kills, z: r.dead }), '#c9b48a');

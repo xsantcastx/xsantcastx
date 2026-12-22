@@ -118,6 +118,15 @@ describe('Warfare bots', () => {
     expect(w.loot.piles.length).toBe(1);
   });
 
+  it('leave loot to a player who is near it, and take it when nobody is', () => {
+    for (const near of [true, false]) {
+      const { w, bot, me } = street();
+      Object.assign(me, near ? { x: 36.5 * TILE, y: 20.5 * TILE, shieldUntil: Infinity } : { x: MAP_PX / 2, y: MAP_PX / 2 });
+      spill(w, bot.x + 3 * TILE, bot.y, [{ uid: 999001, id: 'medkit', qty: 1 }]);
+      expect(run(w, 20, () => !w.loot.piles.length)).withContext(near ? 'player near' : 'nobody near').toBe(!near);
+    }
+  });
+
   it('find a way from Haven to every tile they patrol, and never stand still against a wall', () => {
     const w = createWorld(1, 7);
     const from = tileOf(w.map, MAP_PX / 2 + TILE * 2, MAP_PX / 2 + TILE * 2);

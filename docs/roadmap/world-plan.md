@@ -73,7 +73,9 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > took 40% of it; pickups said nothing; a full bag blocked the crate beside it. Gear picked up or bought goes on
 > by itself when its slot is empty (never replacing what you wear; a backpack even with a full bag), and item cards name the quick action (use, wear,
 > fit); on phones a tap now shows that card. With the new bots (PR 116) four simulated newcomers over 30 minutes
-> each died 5 to 9 times, first after 6 to 12 minutes; before, about every 30 s.
+> each died 5 to 9 times, first after 6 to 12 minutes; before, about every 30 s. Second replay: on a phone held
+> upright the buttons covered the death lines (hidden while dead now, long lines wrap) and arrow labels dropped under
+> the sticks (they slide beside the buttons now); bots no longer take loot in Haven or near a player.
 >
 > **2026-12-22, bot soldiers worth fighting (owner: "Bots only for now", "loop until its fully playable"):** bots have a
 > real brain (`sim/bots.ts`) and real pathfinding (`sim/nav.ts`). They used to fire 0.02 s after seeing you and kill in
