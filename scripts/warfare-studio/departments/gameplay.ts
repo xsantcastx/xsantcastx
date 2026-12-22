@@ -7,6 +7,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { runMatch, type MatchReport } from '../lib/match';
+import { playNewcomer } from '../lib/newcomer';
 import { camel, fail, fmt, listFiles, num, pascal, pass, read, rel, ROOT, scaffold, SIM, slug, table, warn, type Department } from '../lib/kit';
 
 /** Add a row kind to the LedgerKind union in sim/ledger.ts, so the new system's rows type-check. */
@@ -65,6 +66,26 @@ export const gameplay: Department = {
         // The day is 40 min with the last 10 as night (sim/zombies.ts): --night starts 31 min in.
         const { report } = runMatch({ seconds: minutes * 60, bots: num(a, 'bots', 7), seed: a['seed'] ? num(a, 'seed', 1) : undefined, startTime: a['night'] ? 31 * 60 : 0 });
         printReport(report);
+      },
+    },
+    newcomer: {
+      help: 'Play the first hour as someone new (slow, wide aim): how long they live, what kills them, what a trip earns.',
+      usage: '[--minutes 60] [--seeds 3] [--night]',
+      run(a) {
+        const minutes = num(a, 'minutes', 60);
+        for (let seed = 1; seed <= num(a, 'seeds', 3); seed++) {
+          const r = playNewcomer({ minutes, seed, startTime: a['night'] ? 31 * 60 : 600 });
+          const mid = (xs: number[]) => (xs.length ? [...xs].sort((x, y) => x - y)[xs.length >> 1] : 0);
+          console.log(table([
+            [`newcomer ${seed}`, `${minutes} min of play`],
+            ['deaths', `${r.deaths}; first after ${r.firstDeathS ?? '-'} s; median life ${mid(r.lives)} s`],
+            ['killed by', Object.entries(r.killedBy).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ${n}`).join(', ') || '-'],
+            ['kills', `${r.kills} soldiers, ${r.zombieKills} of the dead`],
+            ['bitten / cured', `${r.infections} / ${r.cured}`],
+            ['crates, trips home', `${r.crates}, ${r.trips} (median ${mid(r.scrapPerTrip)} Scrap a trip; ${r.spent} spent, ${r.scrap} left)`],
+            ['stuck / out of rounds', `${r.stuckS} s / ${r.dryS} s`],
+          ]));
+        }
       },
     },
   },
