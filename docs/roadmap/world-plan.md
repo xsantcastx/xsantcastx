@@ -98,7 +98,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > the Bloater's blast, loot, low health, nightfall, and day, night and Haven ambience. `client/sound.ts` places them:
 > quieter and duller with distance, muffled behind walls, left or right as on screen. Volume and mute are in the
 > Locker's footer (`xw.sound`). Known limit: online, another player's suppressor is not on the wire yet, so theirs
-> sounds unsuppressed until `shot` carries it.
+> sounds unsuppressed until `shot` carries it. Later that day the guns, the dead, reloads, steps, doors and loot were
+> replaced with CC0 recordings (sources in `scripts/warfare-sound/README.md`).
 
 ---
 

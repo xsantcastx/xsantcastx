@@ -71,6 +71,9 @@ export class WarfareComponent {
       this.touch.set(matchMedia('(pointer: coarse)').matches);
       // Site chrome that docks around the game (the consent bar) dresses in Warfare iron while this is mounted.
       document.documentElement.classList.add('wf-on');
+      // The HUD canvas draws in Cinzel and Alegreya: fetch both now so its first labels are not drawn in a fallback face.
+      void document.fonts?.load('700 11px Cinzel');
+      void document.fonts?.load('600 13px Alegreya');
       this.zone.runOutsideAngular(() => {
         this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
           t: (key, vars) => this.t(key, vars),

@@ -1,7 +1,7 @@
 # Warfare sounds
 
-Every sound in `/play/warfare` is made from code, the way the Forge makes the models: a recipe in, files out.
-Nothing is bought or downloaded, so everything is ours to ship.
+Every sound in `/play/warfare` is either made from code, the way the Forge makes the models (a recipe in, files
+out), or cut from a CC0 recording listed below. Nothing is bought, so everything is ours to ship.
 
 ```bash
 node scripts/warfare-sound/build.mjs              # render all of them (needs ffmpeg, about 10 s)
@@ -9,8 +9,7 @@ node scripts/warfare-sound/build.mjs groan bite   # just these
 node scripts/warfare-sound/build.mjs --check      # recipes, files, client table and size agree (studio gate `sounds`)
 ```
 
-- `sounds.mjs`: the recipes. A gun is a crack, a muzzle blast, a chest thump and an echo off the street; the
-  dead are a torn voice through moving formants; doors, magazines and glass are struck parts plus friction.
+- `sounds.mjs`: the recipes. Struck parts, friction noise, formant voices.
 - `dsp.mjs`: noise, filters, envelopes, mixing.
 - `src/app/warfare/client/sound-bank.ts`: how loud each sound is, how far it carries, how many takes.
 - `src/app/warfare/client/sound.ts`: when each one plays, and where it is heard from.
@@ -18,5 +17,19 @@ node scripts/warfare-sound/build.mjs --check      # recipes, files, client table
 **New sound:** a recipe in `RECIPES`, a line in `SOUNDS` with the same name and takes, build, then play it from
 `event` (something happened) or `update` (something is going on).
 
-**Swapping in a recording:** it must be CC0 (note the source and licence here). Save it as `<name>-<take>.mp3`,
-mono, over the made one; the game does not change. A full rebuild would overwrite it, so from then on build by name.
+## Recordings
+
+The guns, the dead, reloads, steps, doors, glass and loot are CC0 recordings, because a real one beats a made one.
+Their recipe in `RECIPES` is `[takes, null]`, so `build.mjs` never renders over them. `recordings.mjs` says which part
+of which file each take is, and `node scripts/warfare-sound/cut.mjs <download folder> [names]` cuts and levels them.
+Only CC0, checked on the source page:
+
+| Source | By | Used for |
+| --- | --- | --- |
+| [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library) | Still North Media | every unsuppressed shot |
+| [Zombie moans](https://opengameart.org/content/zombie-moans) | darsycho | `groan`, `zombie_die` |
+| [Hungry ghoul](https://opengameart.org/content/hungry-ghoul) | see page | `screech`, `gurgle`, `zombie_die` |
+| [Zombies sound pack](https://opengameart.org/content/zombies-sound-pack) | see page | `hunt`, `zombie_die` |
+| [Gun reload sounds](https://opengameart.org/content/gun-reload-sounds) | see page | `mag_out`, `mag_in`, `bolt` |
+| [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects) | Kenney | `step`, `door_open`, `door_close`, loot |
+| [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx), [100 CC0 SFX 2](https://opengameart.org/content/100-cc0-sfx-2) | see pages | `door_bang`, `glass` |
