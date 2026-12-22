@@ -65,6 +65,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > lie prone, crawl, reload low and die with real motion (Mesh2Motion, CC0) baked onto the Forge rig for both bodies
 > (`scripts/warfare-forge/clips.py`); the hand-posed bones in `client/models.ts` are gone. A soldier who is shot
 > falls away from the shot and the body lies there 20 s. Every gun was held upside down (magazine up): fixed.
+> Killed zombies (Walker, Runner, Bloater, risen) now fall the same way and leave a body with its eyes gone dark,
+> instead of vanishing; one that only walks out of sight leaves none.
 >
 > **2026-12-18, Forge models in the war zone:** soldiers and the undead in `/play/warfare` are the Forge's
 > rigged GLBs now (`client/models.ts`), not the code-built blockouts (those stay only until the models load).

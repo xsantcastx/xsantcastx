@@ -175,6 +175,23 @@ def stance_clips():
             ('die_front', round(mocap.frames('die_front') / 1.7), False, pose('die_front', fall_front, 0.02, ik=False))]
 
 
+def undead_falls(heavy=1.0):
+    """How the dead go down for good: the soldiers' two falls (real motion), empty-handed. `die` lands on
+    the back, `die_front` on the face; heavy > 1 is slower. The body always ends lying on the ground,
+    however wide it is."""
+    from . import mocap
+
+    def fall(clip):
+        def at(t):
+            def put(rig):
+                mocap.body(rig, clip, t)
+            put.ground, put.ik = 0.0, False
+            return put
+        return at
+    return [('die', round(mocap.frames('die_back') / 1.35 * heavy), False, fall('die_back')),
+            ('die_front', round(mocap.frames('die_front') / 1.9 * heavy), False, fall('die_front'))]
+
+
 # ── the dead ──────────────────────────────────────────────────────────────────
 
 def zombie_clips(heavy=1.0):
@@ -214,16 +231,9 @@ def zombie_clips(heavy=1.0):
         k = S(math.pi * t)
         return mix(lean, arms(0, 0.5), {'chest': {'rot': (-18 * k, 0, 8 * k)}, 'head': {'rot': (-20 * k, 0, 0)}})
 
-    def die(t):
-        e = min(1, t * 1.4); f = e * e
-        return mix(arms(0, 0.3), {'hips': {'rot': (70 * f, 0, -15 * f), 'loc': (0, -0.45 * f, -0.85 * f * heavy)},
-                                  'spine': {'rot': (15 * f, 0, 0)}, 'head': {'rot': (20 * f, 0, 25 * f)},
-                                  'thigh.L': {'rot': (-50 * f, 0, 0)}, 'shin.L': {'rot': (80 * f, 0, 0)},
-                                  'thigh.R': {'rot': (-75 * f, 0, 0)}, 'shin.R': {'rot': (95 * f, 0, 0)}})
-
     sl = lambda n: int(n * heavy)
     return [('idle', sl(80), True, idle), ('walk', sl(48), True, walk), ('run', sl(22), True, run),
-            ('attack', sl(28), False, attack), ('hit', 12, False, hit), ('die', sl(40), False, die)]
+            ('attack', sl(28), False, attack), ('hit', 12, False, hit)] + undead_falls(heavy)
 
 
 def ghoul_clips():
@@ -267,13 +277,8 @@ def ghoul_clips():
         k = S(math.pi * t)
         return mix(crouch, arms(0, 0.6), {'chest': {'rot': (-20 * k, 0, 10 * k)}, 'head': {'rot': (-25 * k, 0, 0)}})
 
-    def die(t):
-        f = min(1, t * 1.5) ** 2
-        return mix(crouch, arms(0, 0.4), {'hips': {'rot': (60 * f, 0, 20 * f), 'loc': (0, -0.3 * f, -0.55 * f)},
-                                          'head': {'rot': (30 * f, 0, 30 * f)}})
-
     return [('idle', 70, True, idle), ('walk', 36, True, walk), ('run', 16, True, run),
-            ('attack', 22, False, attack), ('hit', 10, False, hit), ('die', 30, False, die)]
+            ('attack', 22, False, attack), ('hit', 10, False, hit)] + undead_falls()
 
 
 def runner_clips():
@@ -302,7 +307,7 @@ def runner_clips():
                           'thigh.L': {'rot': (-35 * k, 0, 0)}, 'shin.L': {'rot': (30 * k, 0, 0)},
                           'thigh.R': {'rot': (20 * k, 0, 0)}, 'shin.R': {'rot': (25 * k, 0, 0)}, 'head': {'rot': (-10 * k, 0, 0)}})
 
-    return [base['idle'], base['walk'], ('run', 14, True, run), ('attack', 18, False, attack), base['hit'], base['die']]
+    return [base['idle'], base['walk'], ('run', 14, True, run), ('attack', 18, False, attack), base['hit'], base['die'], base['die_front']]
 
 
 def bloated_clips():
@@ -334,7 +339,7 @@ def bloated_clips():
                             'head': {'rot': (-20 * w, 0, 0)}, 'hips': {'loc': (0, -0.08 * w, -0.05 * w)}})
 
     return [('idle', 100, True, idle), ('walk', 64, True, walk), ('run', 40, True, run),
-            ('attack', 40, False, attack), base['hit'], base['die']]
+            ('attack', 40, False, attack), base['hit'], base['die'], base['die_front']]
 
 
 def crawler_clips():
