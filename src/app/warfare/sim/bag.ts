@@ -20,6 +20,7 @@ import { sameParty } from './party';
 import { record } from './ledger';
 import { dropItem, LOOT_REACH, sizer, spill, takeFromPile } from './loot';
 import { buy, sell } from './shop';
+import { postBounty, turnIn } from './bounty';
 import type { BagStateMsg, ItemView } from './protocol';
 import { SOLDIER_HP, type WeaponId } from './rules';
 import type { Soldier, World } from './world';
@@ -33,7 +34,9 @@ export type BagOp =
   | { op: 'take'; pile: number; uid?: number }
   | { op: 'use'; uid: number }
   | { op: 'buy'; id: string }
-  | { op: 'sell'; uid: number };
+  | { op: 'sell'; uid: number }
+  | { op: 'post'; target: string; pay: number }
+  | { op: 'turnin' };
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
@@ -174,6 +177,8 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'use': ok = startUse(w, s, op.uid); break;
     case 'buy': ok = buy(w, s, op.id); break;
     case 'sell': ok = sell(w, s, op.uid); break;
+    case 'post': ok = postBounty(w, s, op.target, op.pay); break;
+    case 'turnin': ok = turnIn(w, s) > 0; break;
   }
   if (ok) s.invRev = (s.invRev ?? 0) + 1;
   return ok;

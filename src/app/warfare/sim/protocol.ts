@@ -10,10 +10,11 @@ import type { WarEvent } from './world';
 import type { Stance, WeaponId } from './rules';
 import type { BagOp } from './bag';
 import { STOCK } from './shop';
+import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. */
-export const PROTOCOL_VERSION = 5;
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 7: bounties (post, turnin). */
+export const PROTOCOL_VERSION = 7;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
 export const MAX_FRONT_PLAYERS = 100;
@@ -230,6 +231,11 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
     case 'use': return uid !== null ? { op: 'use', uid } : null;
     case 'sell': return uid !== null ? { op: 'sell', uid } : null;
     case 'buy': return typeof r['id'] === 'string' && STOCK.some(o => o.id === r['id']) ? { op: 'buy', id: r['id'] } : null;
+    case 'post': {
+      const pay = int(r['pay'], POSTER_MIN, POSTER_MAX), target = r['target'];
+      return pay !== null && typeof target === 'string' && /^[\w-]{1,64}$/.test(target) ? { op: 'post', target, pay } : null;
+    }
+    case 'turnin': return { op: 'turnin' };
     case 'take': {
       const pile = int(r['pile'], 1, 1e9);
       if (pile === null) return null;

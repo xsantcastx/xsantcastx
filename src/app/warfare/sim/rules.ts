@@ -50,13 +50,16 @@ export const DOOR_CLEAR = 1.2 * TILE;
 
 /**
  * Haven's keepers, in tiles from its centre: Mags (sells and buys, sim/shop.ts) by the supply stack, Doc Ivy (cures
- * and heals) by the west tent. Both stand clear of the exit lanes (collision.spec.ts) and in sight of the fire.
+ * and heals) by the west tent, the Judge (pays for heads, sim/bounty.ts) by his board. All stand clear of the exit lanes (collision.spec.ts) and in sight of the fire.
  */
 export const HAVEN_KEEPERS = [
   { id: 'mags', dx: 3.86, dy: 2.11 },
   { id: 'ivy', dx: -2.9, dy: 1.75 },
+  { id: 'judge', dx: 2.35, dy: -2.65 },
 ] as const;
 export type KeeperId = (typeof HAVEN_KEEPERS)[number]['id'];
+/** The Wanted board, in tiles from Haven's centre: across the camp from the gates' lanes, its face to the camera. */
+export const HAVEN_BOARD = { dx: 3.3, dy: -4.1, rot: Math.PI / 4 } as const;
 
 /** Shooting or being shot outside a safe zone tags you: the Haven border blocks you while tagged. */
 export const COMBAT_TAG_S = 10;

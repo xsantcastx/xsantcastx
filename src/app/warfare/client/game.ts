@@ -11,8 +11,8 @@ import {
 } from '../sim/rules';
 import type { Stance } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
-import { WarHud, type ChipTone } from './hud-dom';
-import { activeGunSummary, addSoldier, canSee, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type World } from '../sim/world';
+import { paintMap, WarHud, type ChipTone } from './hud-dom';
+import { activeGunSummary, addSoldier, canSee, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World } from '../sim/world';
 import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
 import { clockAt, infect, rise, RISEN, risenPrey } from '../sim/zombies';
@@ -33,6 +33,9 @@ import { loadSoldier, saveSoldier } from '../sim/save';
 import { readProfile, writeProfile } from './profile';
 import { Guide, type GuideNews } from './guide';
 import { drawPointer, type Pointer } from './pointers';
+import { carried, HEAD_S, headFits } from '../sim/bounty';
+import { type BountyView, bountyView, headHere, JUDGE, mapMarks, type Wanted, wantedList } from './bounty-view';
+import { drawPoster, MARK_COLOR } from './bounty-art';
 import { WarSound } from './sound';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
 
@@ -45,6 +48,8 @@ const ME = 'me';
 const NIGHT_WARN_S = 120;
 /** How long a kill line stays under the notice chip. */
 const KILL_LINE_S = 2;
+/** Bounty news stays longer: there is something to read, and maybe to do. */
+const NEWS_LINE_S = 5;
 /** Offline, your soldier is written to this device this often (and when the page goes away). */
 const SAVE_S = 5;
 /** Below this health, out in the war, the way to Haven shows. */
@@ -56,8 +61,8 @@ export interface GameHost {
   t: (key: string, vars?: Record<string, string | number>) => string;
   touch: boolean;
   onMenu: () => void;
-  /** You spoke to Mags: open the Locker on her store. */
-  onShop: () => void;
+  /** You spoke to a keeper: open the Locker on their page (Mags' store, the Judge's bounties). */
+  onTalk: (to: 'shop' | 'bounties') => void;
   /** Where the DOM HUD plates go (hud-dom.ts). */
   hud: HTMLElement;
   /** Where the chat window and invite chip go (chat-ui.ts). */
@@ -97,6 +102,7 @@ export interface LockerView {
   front: { id: string; name: string; inParty: boolean; muted: boolean }[];
   party: PartyInfo | null;
   shop: ShopView;
+  bounties: BountyView;
   /** The first-steps guide is still running (the Locker offers to skip it, or to start it again). */
   guiding: boolean;
 }
@@ -159,7 +165,13 @@ export class WarfareGame {
 
   // effects and HUD state
   /** A kill by you or your party: one line under the notice chip for KILL_LINE_S. */
-  private killLine: { text: string; age: number } | null = null;
+  private killLine: { text: string; age: number; life: number } | null = null;
+  /** Whose head you are after (picked at the board): the arrow leads to where they were last seen. */
+  private hunting: string | null = null;
+  /** Prices on heads as you may know them (bounty-view.ts), read twice a second. */
+  private wanted: Wanted[] = [];
+  private wantedAt = -1;
+  private wasMostWanted = false;
   /** The heartbeat sensor's last pulse (sim/bag.ts heartbeat): what it showed and when. */
   private beat: { blips: Blip[]; at: number } = { blips: [], at: -99 };
   /** The Bag screen (bag-ui.ts). */
@@ -270,6 +282,7 @@ export class WarfareGame {
       front: this.social.soldiers().map(s => ({ ...s, inParty: this.social.inParty(s.id), muted: this.social.isMuted(s.name) })),
       party: this.social.party(),
       shop: this.shop(),
+      bounties: bountyView(this.world, this.me, this.hunting),
       guiding: this.guide.step !== null,
     };
   }
@@ -284,9 +297,17 @@ export class WarfareGame {
   /** From the Locker's store. False when Mags can't: no room in the bag, not enough Scrap, not in Haven. */
   trade(op: BagOp): boolean {
     const ok = this.bagOp(op);
-    if (ok) { this.news.traded = true; this.save(); }
+    if (ok) { this.news.traded ||= op.op === 'buy' || op.op === 'sell'; this.save(); }
     return ok;
   }
+
+  /** From the board: go after this one (or stop, when it is the one you were after). */
+  hunt(id: string): void { this.hunting = this.hunting === id ? null : id; }
+
+  /** The Locker's poster of a wanted soldier, and the Judge's map with where they were last seen. */
+  poster(cv: HTMLCanvasElement, who: Wanted): void { void drawPoster(cv, who, this.view.face(this.world, who.id), this.host.t); }
+  hasFace(id: string): boolean { return !!this.view.face(this.world, id); }
+  bountyMap(cv: HTMLCanvasElement): void { paintMap(cv, this.world, this.me, [], mapMarks(this.world, this.me, this.hunting), false); }
 
   /** From the Locker: skip the first-steps guide, or start it again. */
   setGuide(on: boolean): void { this.guide.set(on); }
@@ -298,15 +319,17 @@ export class WarfareGame {
     writeProfile(saveSoldier(this.world, this.me));
   }
 
-  /** Mags, when you stand with her: the use key talks to her instead of the nearest door or crate. */
-  private atMags(): boolean {
-    return canTrade(this.me) && Math.hypot(this.me.x - KEEPERS[0].x, this.me.y - KEEPERS[0].y) < KEEPER_REACH;
+  /** Mags or the Judge, when you stand with them: the use key talks instead of using the nearest door or crate. */
+  private atKeeper(): 'mags' | 'judge' | null {
+    if (!canTrade(this.me)) return null;
+    for (const k of KEEPERS) if (k.id !== 'ivy' && Math.hypot(this.me.x - k.x, this.me.y - k.y) < KEEPER_REACH) return k.id;
+    return null;
   }
 
-  private talk(): void {
+  private talk(to: 'mags' | 'judge'): void {
     this.keys.clear();
-    this.news.traded = true;
-    this.host.onShop();
+    if (to === 'mags') this.news.traded = true;
+    this.host.onTalk(to === 'mags' ? 'shop' : 'bounties');
   }
 
   /** The heal key: start the right medicine from the bag (sim/bag.ts bestMedicine). */
@@ -349,7 +372,7 @@ export class WarfareGame {
 
   /** From the phone buttons. */
   press(what: 'reload' | 'swap' | 'stance' | 'use' | 'heal'): void {
-    if (what === 'use') { if (this.atMags()) this.talk(); else this.pressedUse = true; return; }
+    if (what === 'use') { const k = this.atKeeper(); if (k) this.talk(k); else this.pressedUse = true; return; }
     if (what === 'heal') { this.heal(); return; }
     if (what === 'stance') { this.pressedStance = this.me.stance === 'stand' ? 'crouch' : this.me.stance === 'crouch' ? 'prone' : 'stand'; return; }
     if (what === 'reload') this.pressedReload = true;
@@ -382,6 +405,7 @@ export class WarfareGame {
       this.news = { killed: false, looted: false, traded: false };
       if (this.world.time - this.savedAt >= SAVE_S || this.world.time < this.savedAt) this.save();
     }
+    this.readBounties();
     this.social.update(this.world.time);
     this.chat.update();
     this.bag.update();
@@ -425,8 +449,10 @@ export class WarfareGame {
       aim = Math.atan2(my, mx); // no aim stick: face where you walk
     }
     this.lastAim = aim;
+    // On a phone the held Use button takes a head when you stand over one, and boards up otherwise.
+    const over = this.holdBarricade && !!headHere(this.world, this.me);
     return { mx, my, aim, fire, reload: this.pressedReload || this.keys.has('KeyR'), swap: this.pressedSwap, stance: this.pressedStance,
-      use: this.pressedUse || this.keys.has('KeyE'), barricade: this.holdBarricade || this.keys.has('KeyF') };
+      use: this.pressedUse || this.keys.has('KeyE') || over, barricade: (this.holdBarricade && !over) || this.keys.has('KeyF') };
   }
 
   private consumeEvents(): void {
@@ -454,9 +480,11 @@ export class WarfareGame {
         const t = this.host.t;
         const name = (id: string, n: string) => id === ME ? t('warfare.you') : n;
         if (e.killer === ME || this.social.inParty(e.killer)) {
-          this.killLine = { text: `${name(e.killer, e.killerName)} ${t('warfare.feed.killed')} ${name(e.victim, e.victimName)} · ${t(`warfare.gun.${e.weapon}`)}`, age: 0 };
+          this.killLine = { text: `${name(e.killer, e.killerName)} ${t('warfare.feed.killed')} ${name(e.victim, e.victimName)} · ${t(`warfare.gun.${e.weapon}`)}`, age: 0, life: KILL_LINE_S };
         }
         if (e.killer === ME) this.today = addTodayKill('players');
+      } else if (e.type === 'bounty') {
+        this.bountyNews(e);
       } else if (e.type === 'opening') {
         this.view.refreshOpening(e.i);
       } else if (e.type === 'blast') {
@@ -467,6 +495,43 @@ export class WarfareGame {
       }
     }
     this.sound.update();
+  }
+
+  /** What happens to a price, when it is yours to know: your own head, your posters, your hunt, and the Judge's calls. */
+  private bountyNews(e: Extract<WarEvent, { type: 'bounty' }>): void {
+    const n = e.pay.toLocaleString(), name = e.name, by = e.byName ?? '';
+    if (e.what === 'posted') {
+      if (e.target === ME) this.say('warfare.bounty.news.onYou', { by, n });
+      else if (!e.by) this.say('warfare.bounty.news.judge', { name, n });
+    } else if (e.what === 'streak') { if (e.target === ME) this.say('warfare.bounty.news.streak', { n }); }
+    else if (e.what === 'down') { if (e.by === ME) this.say(this.host.touch ? 'warfare.bounty.news.downTouch' : 'warfare.bounty.news.down', { name, n }); }
+    else if (e.what === 'taken') { if (e.target === ME) this.say('warfare.bounty.news.lost', { by }); }
+    else if (e.what === 'paid') {
+      if (e.by === ME) this.say('warfare.bounty.news.paid', { name, n });
+      else if (e.posters?.includes(ME)) this.say('warfare.bounty.news.claimed', { name, by });
+      else if (e.target === ME) this.say('warfare.bounty.news.sold', { by, n });
+    } else if (e.what === 'escaped') { if (e.target === ME) this.say(e.pay ? 'warfare.bounty.news.escaped' : 'warfare.bounty.news.free', { n }); }
+    if (e.target === this.hunting && e.what === 'paid') this.hunting = null;
+    this.wantedAt = -1;
+  }
+
+  /** One line under the notice, and in the chat log so it can be read again. */
+  private say(key: string, vars: Record<string, string | number> = {}): void {
+    this.killLine = { text: this.host.t(key, vars), age: 0, life: NEWS_LINE_S };
+    this.social.sys(key, vars);
+  }
+
+  /** Twice a second: who is wanted, for the arrow, the tags, the map and the board by the Judge. */
+  private readBounties(): void {
+    const now = this.world.time;
+    if (now - this.wantedAt < 0.5 && now >= this.wantedAt) return;
+    this.wantedAt = now;
+    this.wanted = wantedList(this.world, this.me);
+    if (this.hunting && !this.wanted.some(p => p.id === this.hunting)) this.hunting = null;
+    this.view.bounties(this.world, this.wanted, this.host.t);
+    const top = !!this.world.bounties.marks.get(ME)?.gun;
+    if (top && !this.wasMostWanted) this.say('warfare.bounty.news.mostWanted');
+    this.wasMostWanted = top;
   }
 
   /** New ledger rows about you: what the guide waits for, and how a life ended. */
@@ -500,7 +565,7 @@ export class WarfareGame {
   }
 
   private ageEffects(dt: number): void {
-    if (this.killLine && (this.killLine.age += dt) >= KILL_LINE_S) this.killLine = null;
+    if (this.killLine && (this.killLine.age += dt) >= this.killLine.life) this.killLine = null;
   }
 
   // ── View ─────────────────────────────────────────────────────────────────
@@ -608,7 +673,8 @@ export class WarfareGame {
       if (s.id === ME || !s.alive || mates.has(s.id) || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y, headOf(s))) continue;
       const p = this.view.toScreen(s.x, s.y, 1.6);
       this.bar(p.x, p.y, 30, s.hp / SOLDIER_HP, '#b8322a');
-      const box = this.tag(s.name, p.x, p.y - 5, '#e0c38a');
+      const price = this.wanted.find(q => q.id === s.id);
+      const box = price ? this.tag(`${s.name} · ${price.pay.toLocaleString()}`, p.x, p.y - 5, `rgb(${MARK_COLOR[price.sack ? 'head' : price.gun ? 'gun' : 'poster']})`) : this.tag(s.name, p.x, p.y - 5, '#e0c38a');
       if (canInvite) {
         this.tagHits.push({ id: s.id, x0: box.x0 - 6, y0: box.y0 - 14, x1: box.x1 + 6, y1: p.y + 10 });
         const hover = !this.host.touch && this.mouseX >= box.x0 - 6 && this.mouseX <= box.x1 + 6 && this.mouseY >= box.y0 - 14 && this.mouseY <= p.y + 10;
@@ -705,7 +771,7 @@ export class WarfareGame {
     const inf = living && me.infection ? me.infection : null;
     this.dom.update({
       chip: me.alive && !inf ? this.notice() : null,
-      killLine: kl ? { text: kl.text, alpha: Math.min(1, (KILL_LINE_S - kl.age) / 0.4) } : null,
+      killLine: kl ? { text: kl.text, alpha: Math.min(1, (kl.life - kl.age) / 0.4) } : null,
       hp: me.hp,
       hpMax: me.risen ? RISEN.hp : SOLDIER_HP,
       risen: !!me.risen,
@@ -715,12 +781,13 @@ export class WarfareGame {
       armourMax: me.maxArmour,
       map: this.hasMap() && this.mapOpen,
       mates: this.social.party()?.members.filter(m => !m.me && m.alive) ?? [],
+      marks: this.hasMap() && this.mapOpen ? mapMarks(this.world, me, this.hunting) : [],
     }, this.world, me, me.alive);
 
     this.drawHitArcs();
     this.drawLoot();
     if (me.alive && !me.risen) {
-      if (!this.drawTalkHint() && !this.drawLootHint()) this.drawDoorHint();
+      if (!this.drawTalkHint() && !this.drawHeadHint() && !this.drawLootHint()) this.drawDoorHint();
       this.drawHeal();
       for (const p of this.pointers()) {
         const at = drawPointer(g, p, me, (x, y) => this.view.toScreen(x, y), { w: this.w, h: this.h }, now);
@@ -776,6 +843,13 @@ export class WarfareGame {
     const home = (color: string, key: string | null) => out.push({ x: c, y: c, color, label: key ? t(key, { m: m(c, c) }) : '' });
     if (!inHaven && me.infection) home('150, 220, 90', 'warfare.way.ivy');
     else if (!inHaven && me.hp < HURT_HP) home('240, 120, 90', 'warfare.way.haven');
+    // A head in your bag goes to the Judge; otherwise the one you picked at the board: their body, themselves in sight, or the last report.
+    if (!out.length && this.carrying().length && !this.atKeeper()) {
+      out.push({ x: JUDGE.x, y: JUDGE.y, color: MARK_COLOR.head, label: t('warfare.way.judge', { m: m(JUDGE.x, JUDGE.y) }) });
+    }
+    const prey = this.wanted.find(p => p.id === this.hunting), live = prey && this.world.soldiers.get(prey.id);
+    const spot = prey && (prey.body ?? (live?.alive && this.sees(live.x, live.y, headOf(live)) ? live : prey.seen));
+    if (prey && spot && out.length < 2) out.push({ x: spot.x, y: spot.y, color: MARK_COLOR[prey.body ? 'head' : prey.gun ? 'gun' : 'poster'], label: t(prey.body ? 'warfare.way.body' : 'warfare.way.prey', { name: prey.name, m: m(spot.x, spot.y) }) });
     const step = this.net ? null : this.guide.target(this.world, me);
     if (step && !out.length) out.push({ ...step, color: '255, 206, 96', label: `${m(step.x, step.y)} m` });
     const bag = this.myBag();
@@ -790,10 +864,25 @@ export class WarfareGame {
     return this.h - (this.host.touch ? (this.h < 600 ? 72 : 212) : 64);
   }
 
-  /** Beside Mags: what the use key does. */
+  private carrying() { return carried(this.world, this.me); }
+
+  /** Over a body with a head on it: hold the key; the ring fills while you do. */
+  private drawHeadHint(): boolean {
+    const h = headHere(this.world, this.me);
+    if (!h) return false;
+    const me = this.me, t = this.host.t, room = h.own || headFits(this.world, me);
+    const key = !room ? 'warfare.bounty.noRoom' : `warfare.bounty.${h.own ? 'own' : 'take'}${this.host.touch ? 'Touch' : ''}`;
+    text(this.ctx, t(key, { name: h.name, n: h.pay.toLocaleString() }), this.w / 2, this.hintY(), 14, room ? `rgb(${MARK_COLOR.head})` : '#c98a6a', 'center', this.w - 24);
+    if (me.cutting) { const p = this.view.toScreen(me.x, me.y, 0.7); this.ring(p.x, p.y, 34, Math.min(1, me.cutting / HEAD_S)); }
+    return true;
+  }
+
+  /** Beside Mags or the Judge: what the use key does. */
   private drawTalkHint(): boolean {
-    if (!this.atMags()) return false;
-    text(this.ctx, this.host.t(this.host.touch ? 'warfare.shop.tap' : 'warfare.shop.talk'), this.w / 2, this.hintY(), 14, '#f0d6a0', 'center');
+    const k = this.atKeeper();
+    if (!k) return false;
+    const [tap, press] = k === 'mags' ? ['warfare.shop.tap', 'warfare.shop.talk'] : ['warfare.bounty.tap', 'warfare.bounty.talk'];
+    text(this.ctx, this.host.t(this.host.touch ? tap : press), this.w / 2, this.hintY(), 14, '#f0d6a0', 'center');
     return true;
   }
 
@@ -969,6 +1058,8 @@ export class WarfareGame {
         const d = itemDef(p.items[0].id);
         label = t(`warfare.item.${d?.id ?? p.items[0].id}`) + (p.items[0].qty > 1 ? ` x${p.items[0].qty}` : '');
         color = RARITY_COLOR[d?.rarity ?? 'common'];
+        const head = p.items[0].head === undefined ? undefined : this.world.bounties.heads.get(p.items[0].head);
+        if (head) label = t('warfare.bounty.headOf', { name: head.name });
       } else {
         const best = p.items.map(i => itemDef(i.id)?.rarity ?? 'common').sort((a, b) => RARITY_RANK[b] - RARITY_RANK[a])[0] ?? 'common';
         label = p.of === ME ? t('warfare.loot.yourBag') : p.of ? t('warfare.loot.bagOf', { name: this.world.soldiers.get(p.of)?.name ?? '?' }) : t('warfare.loot.items', { n: p.items.length });
@@ -1017,6 +1108,8 @@ export class WarfareGame {
     const now = this.world.time;
     if (me.risen) return { text: t(this.host.touch ? 'warfare.risenTouch' : 'warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), tone: 'alert' };
     if (!me.inSafe && now < me.combatUntil) return { text: t('warfare.tagged', { s: Math.ceil(me.combatUntil - now) }), tone: 'alert' };
+    const sack = this.carrying();
+    if (sack.length) return { text: t(canTrade(me) ? 'warfare.bounty.carryHome' : 'warfare.bounty.carry', { name: sack.map(h => h.name).join(', ') }), tone: 'warn' };
     const { index, closesIn } = activeOutpost(now);
     const o = OUTPOSTS[index];
     if (closesIn < OUTPOST_WARN_S) {
@@ -1182,7 +1275,8 @@ export class WarfareGame {
       if (e.code === 'Digit2') this.pressedSwap = 1;
       if (e.code === 'Digit3' && !e.repeat) this.drawSpare();
       if (e.code === 'KeyH' && !e.repeat) this.heal();
-      if (e.code === 'KeyE' && this.atMags()) { this.keys.delete(e.code); if (!e.repeat) this.talk(); return; }
+      const keeper = e.code === 'KeyE' ? this.atKeeper() : null;
+      if (keeper) { this.keys.delete(e.code); if (!e.repeat) this.talk(keeper); return; }
       if (e.code === 'KeyQ') this.pressedSwap = this.me.active === 0 ? 1 : 0;
       if (e.code === 'KeyC') this.pressedStance = this.me.stance === 'crouch' ? 'stand' : 'crouch';
       if (e.code === 'KeyM' && this.hasMap()) this.mapOpen = !this.mapOpen;
@@ -1234,7 +1328,7 @@ export class WarfareGame {
         x: this.me.x, y: this.me.y, alive: this.me.alive, inSafe: this.me.inSafe, hp: this.me.hp,
         kills: this.me.kills, zombieKills: this.me.zombieKills, ammo: this.me.guns[this.me.active].ammo,
         active: this.me.active, today: this.today, zombies: this.world.zombies.length,
-        gun: activeGunSummary(this.world, this.me.id), armour: this.me.armour, scrap: this.me.scrap ?? 0, map: this.hasMap(),
+        gun: activeGunSummary(this.world, this.me.id), armour: this.me.armour, scrap: this.me.scrap ?? 0, cutting: this.me.cutting ?? 0, map: this.hasMap(),
         risen: !!this.me.risen, infected: !!this.me.infection, wear: this.wear(), night: clockAt(this.world.time).night, planks: this.me.planks, boarding: this.me.boarding,
         kinds: this.world.zombies.reduce<Record<string, number>>((n, z) => ((n[z.kind ?? 'walker'] = (n[z.kind ?? 'walker'] ?? 0) + 1), n), {}),
       }),
@@ -1328,6 +1422,30 @@ export class WarfareGame {
         me.invRev = (me.invRev ?? 0) + 1;
       },
       bag: () => this.bagView(),
+      bounties: () => bountyView(this.world, this.me, this.hunting),
+      /** The Judge's first contract stands three tiles east, one shot from dead and still (a puppet, away from Haven). */
+      stageBounty: () => {
+        const me = this.me, x = MAP_PX / 2 + 640, y = MAP_PX / 2;
+        this.world.zombies.length = 0; this.world.spawnCheckAt = Infinity;
+        me.x = x; me.y = y; me.shieldUntil = 0; me.inSafe = false; this.camX = x; this.camY = y;
+        const id = wantedList(this.world, me)[0]?.id;
+        for (const s of this.world.soldiers.values()) {
+          if (!s.bot) continue;
+          if (s.id !== id) { s.alive = false; s.respawnAt = Infinity; continue; }
+          s.alive = true; s.hp = 1; s.armour = 0; s.risen = null; s.inSafe = false; s.x = x + 3 * TILE; s.y = y; s.bot = false; s.shieldUntil = 0; s.input = idleInput();
+        }
+        return id ?? null;
+      },
+      /** Shoot whoever stands there, along the line to them (no mouse needed). */
+      shootAt: (id: string) => {
+        const s = this.world.soldiers.get(id)!, me = this.me;
+        me.aim = Math.atan2(s.y - me.y, s.x - me.x); this.lastAim = me.aim;
+        const keep = me.input; me.input = { ...idleInput(), aim: me.aim, fire: true }; me.nextShotAt = 0; me.reloadUntil = 0; me.firePressed = false;
+        for (let i = 0; i < 40 && s.alive; i++) step(this.world, STEP);
+        me.input = keep;
+        return !s.alive;
+      },
+      hunt: (id: string) => this.hunt(id),
       /** Lose this much health (medicine tests). */
       hurt: (n: number) => { this.me.hp = Math.max(1, this.me.hp - n); },
       bagOp: (op: BagOp) => this.bagOp(op),

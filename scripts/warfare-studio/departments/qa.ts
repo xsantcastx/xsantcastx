@@ -24,6 +24,7 @@ export const INVARIANTS: Invariant[] = [
   { id: 'ledger-order', what: 'ledger rows arrive in strictly rising order, never reused' },
   { id: 'kill-death', what: 'every kill row has the victim\'s death row in the same step' },
   { id: 'guns-held', what: 'every living soldier holds guns the armory says are theirs' },
+  { id: 'heads', what: 'every bounty head is in exactly one place (a body, a bag or a pile on the ground), and no price is below zero' },
 ];
 
 class Broken extends Error {}
@@ -50,6 +51,18 @@ export function soak(seconds: number, seed: number, bots: number, startTime = 0)
     for (const z of w.zombies) {
       if (!Number.isFinite(z.x) || !Number.isFinite(z.y) || z.x < 0 || z.y < 0 || z.x > MAP_PX || z.y > MAP_PX) throw new Broken(`positions: zombie ${z.id} at (${z.x}, ${z.y}) [${at(w)}]`);
       if (!(z.hp <= z.maxHp)) throw new Broken(`health: zombie ${z.id} hp ${z.hp} of ${z.maxHp} [${at(w)}]`);
+    }
+    if (stepNo % 60 === 0) {
+      const seen = new Map<number, number>();
+      const put = (id?: number) => { if (id !== undefined) seen.set(id, (seen.get(id) ?? 0) + 1); };
+      for (const q of w.bounties.bodies) put(q.head);
+      for (const s of w.soldiers.values()) for (const i of s.inv.items.values()) put(i.head);
+      for (const p of w.loot.piles.values()) for (const i of p.items) put(i.head);
+      for (const [id, h] of w.bounties.heads) {
+        if (seen.get(id) !== 1) throw new Broken(`heads: head ${id} of ${h.target} is in ${seen.get(id) ?? 0} places [${at(w)}]`);
+        if (h.lines.some(l => !(l.pay > 0))) throw new Broken(`heads: head ${id} has a price of zero or less [${at(w)}]`);
+      }
+      for (const id of seen.keys()) if (!w.bounties.heads.has(id)) throw new Broken(`heads: head ${id} lies about but pays nobody [${at(w)}]`);
     }
     const deaths = new Set<string>();
     for (const r of rows) {

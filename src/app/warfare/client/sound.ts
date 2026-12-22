@@ -234,6 +234,12 @@ export class WarSound {
       case 'bitten': if (e.victim === me) this.play('infected'); break;
       case 'cured': if (e.victim === me) this.play('cured'); break;
       case 'blast': this.play('blast', e, 'blast'); break;
+      case 'bounty': {
+        const by = e.by ? who(e.by) : undefined;
+        if (e.what === 'taken' && by) this.play('hit_flesh', by, 'head');
+        else if (e.target === me && (e.what === 'posted' || e.what === 'streak')) this.play('infected');
+        break;
+      }
       case 'opening': {
         const n = this.world.map.size, o = this.world.map.openings?.get(e.i);
         const at = { x: (e.i % n + 0.5) * TILE, y: (Math.floor(e.i / n) + 0.5) * TILE };

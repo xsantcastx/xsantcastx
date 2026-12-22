@@ -71,13 +71,13 @@ export function fuzz(cases: number, seed = 1): GateResult {
       }
     } catch (e) { bad(`sanitizeInput threw ${(e as Error).message}`, raw); }
     // Bag actions: the same junk with an op name glued on, so every branch gets hostile values.
-    const ops = ['move', 'equip', 'attach', 'detach', 'drop', 'use', 'take', 'buy', 'sell', 'boom'];
-    const bagRaw = raw && typeof raw === 'object' ? { ...(raw as object), op: ops[Math.floor(r() * ops.length)], uid: junk(r), x: junk(r), y: junk(r), slot: junk(r), mount: junk(r), gun: junk(r), pile: junk(r), id: junk(r) } : raw;
+    const ops = ['move', 'equip', 'attach', 'detach', 'drop', 'use', 'take', 'buy', 'sell', 'post', 'turnin', 'boom'];
+    const bagRaw = raw && typeof raw === 'object' ? { ...(raw as object), op: ops[Math.floor(r() * ops.length)], uid: junk(r), x: junk(r), y: junk(r), slot: junk(r), mount: junk(r), gun: junk(r), pile: junk(r), id: junk(r), target: junk(r), pay: junk(r) } : raw;
     try {
       const b = sanitizeBagOp(bagRaw) as Record<string, unknown> | null;
       if (b) {
-        for (const k of ['uid', 'x', 'y', 'gun', 'pile']) if (k in b && !(Number.isInteger(b[k]) && (b[k] as number) >= 0)) bad(`sanitizeBagOp let a bad ${k} through`, bagRaw);
-        if (Object.keys(b).some(k => !['op', 'uid', 'x', 'y', 'rot', 'slot', 'gun', 'mount', 'pile', 'id'].includes(k))) bad('sanitizeBagOp copied unknown keys', bagRaw);
+        for (const k of ['uid', 'x', 'y', 'gun', 'pile', 'pay']) if (k in b && !(Number.isInteger(b[k]) && (b[k] as number) >= 0)) bad(`sanitizeBagOp let a bad ${k} through`, bagRaw);
+        if (Object.keys(b).some(k => !['op', 'uid', 'x', 'y', 'rot', 'slot', 'gun', 'mount', 'pile', 'id', 'target', 'pay'].includes(k))) bad('sanitizeBagOp copied unknown keys', bagRaw);
       }
     } catch (e) { bad(`sanitizeBagOp threw ${(e as Error).message}`, bagRaw); }
     const s = junk(r);

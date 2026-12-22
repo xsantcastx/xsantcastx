@@ -33,7 +33,10 @@ export type LedgerKind =
   // (name = item id, n = quantity or Scrap banked).
   | 'search' | 'loot' | 'pickup' | 'drop' | 'equip' | 'gunDetach' | 'use' | 'bank'
   // Mags' store (sim/shop.ts): name = item id, n = Scrap paid or received.
-  | 'buy' | 'sell';
+  | 'buy' | 'sell'
+  // Bounties (sim/bounty.ts), n = Scrap: a price put up (actor 'judge' or whoever paid) and its fee, a head taken off
+  // a body, paid for at the Judge, or gone (what was posted is back on the board).
+  | 'bountyPost' | 'bountyFee' | 'headTaken' | 'bountyPaid' | 'bountyBack';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */
@@ -112,6 +115,9 @@ export interface SoldierStats {
   blastsTaken: number;
   /** Times the restless dead were pulled to this soldier for standing still. */
   restless: number;
+  /** Heads handed to the Judge and the Scrap they paid. */
+  headsPaid: number;
+  bountyScrap: number;
   zombieKillsByType: Partial<Record<UndeadKind, number>>;
   deathsByZombieType: Partial<Record<UndeadKind, number>>;
 }
@@ -120,7 +126,7 @@ export const emptyStats = (): SoldierStats => ({
   shots: 0, hits: 0, hitsOnPlayers: 0, hitsOnZombies: 0, damageDealt: 0, damageTaken: 0,
   kills: 0, zombieKills: 0, deaths: 0, deathsToZombies: 0, bitesTaken: 0, reloads: 0, swaps: 0, spawns: 0,
   killsByVictim: {}, deathsByKiller: {}, byWeapon: {}, longestKill: 0,
-  infections: 0, bitten: 0, cured: 0, turned: 0, risenKills: 0, risenBites: 0, risenDamage: 0, blastsTaken: 0, restless: 0,
+  infections: 0, bitten: 0, cured: 0, turned: 0, risenKills: 0, risenBites: 0, risenDamage: 0, blastsTaken: 0, restless: 0, headsPaid: 0, bountyScrap: 0,
   zombieKillsByType: {}, deathsByZombieType: {},
 });
 
@@ -206,6 +212,7 @@ export function record(l: Ledger, e: Omit<LedgerEntry, 'seq'>): void {
     case 'cured': a.cured++; break;
     case 'turned': a.turned++; break;
     case 'restless': a.restless++; break;
+    case 'bountyPaid': a.headsPaid++; a.bountyScrap += e.n ?? 0; break;
     case 'gunIssued': case 'gunTaken': case 'gunDropped': case 'gunTier': case 'gunNamed': case 'gunAttach': break;
     case 'stance': break;
     case 'enterSafe': case 'leaveSafe': case 'riseEnd': case 'nightfall': case 'dawn': break;
