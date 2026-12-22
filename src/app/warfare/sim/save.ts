@@ -8,6 +8,7 @@
  * Pure TypeScript, no DOM.
  */
 import { handsToBag, refreshGear } from './bag';
+import { type Daily, readDaily } from './challenges';
 import type { GunRecord } from './guns';
 import { blockFree, findSpot, type ItemInst, type Placed, slotAccepts } from './inventory';
 import { EQUIP_SLOTS, type EquipSlot, itemDef } from './items';
@@ -29,20 +30,21 @@ export interface SoldierSave {
   active: 0 | 1;
   records: GunRecord[];
   stats: SoldierStats;
+  daily?: Daily;
 }
 
-/** What outlives a death: banked Scrap, the luck counter and the totals. Written while dead, so closing the page never undoes one. */
-export interface FallenSave { v: number; dead: true; scrap: number; pity: number; stats: SoldierStats }
+/** What outlives a death: banked Scrap, the luck counter, the totals and today's challenges. Written while dead, so closing the page never undoes one. */
+export interface FallenSave { v: number; dead: true; scrap: number; pity: number; stats: SoldierStats; daily?: Daily }
 
 /** Everything, while alive; only what outlives a death otherwise. */
 export function saveSoldier(w: World, s: Soldier): SoldierSave | FallenSave {
-  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, stats: w.ledger.stats.get(s.id) ?? emptyStats() };
+  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, stats: w.ledger.stats.get(s.id) ?? emptyStats(), daily: s.daily };
   handsToBag(w, s); // the rounds in the magazine
   const items = [...s.inv.items.values()];
   const serials = new Set([...items.map(i => i.serial), ...s.guns.map(g => g.serial)]);
   return {
     v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active,
-    records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(),
+    records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), daily: s.daily,
   };
 }
 
@@ -98,9 +100,10 @@ export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
   return true;
 }
 
-function keep(w: World, s: Soldier, m: { scrap: number; pity: number; stats: SoldierStats }): void {
+function keep(w: World, s: Soldier, m: { scrap: number; pity: number; stats: SoldierStats; daily?: Daily }): void {
   s.scrap = count(m.scrap);
   s.pity = count(m.pity);
+  s.daily = readDaily(w, m.daily);
   w.ledger.stats.set(s.id, { ...emptyStats(), ...(m.stats ?? {}) });
 }
 

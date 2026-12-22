@@ -23,6 +23,7 @@ import { CLIMB_SPEED, PLANKS_CARRIED } from './houses';
 import { createParties, partyKill, sameParty, type Parties } from './party';
 import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo } from './bag';
 import type { Inventory } from './inventory';
+import { challengesTick, type Daily } from './challenges';
 import { createLoot, deathDrop, lootTick, nearestCrate, nearestPile, searchCrate, takeFromPile, zombieDrop, type LootState } from './loot';
 import {
   BOT_AIM_ERROR, BOT_COUNT, BOT_RETREAT_HP, BOT_SIGHT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
@@ -30,6 +31,7 @@ import {
   SWAP_S, TILE, WALKER, activeOutpost, OUTPOST_RADIUS, OUTPOSTS, AWARENESS, VISION_FOV, VISION_RANGE, WeaponId, WEAPONS, ZOMBIE_RADIUS, ZOMBIE_SPAWN_MIN_DIST, ZOMBIE_TARGET,
   STANCES, ZOMBIE_HEAD, type Stance,
 } from './rules';
+import { createSupply, pryCrate, supplyGoal, supplyTick, type SupplyNews, type SupplyState } from './supply';
 import {
   bloaterBlast, createUndead, docIvyCures, infect, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, RISEN, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
   type Infection, type RisenState, type UndeadKind, type UndeadState, type ZombieKind,
@@ -115,6 +117,10 @@ export interface Soldier {
   pity?: number;
   /** Medicine being used: item id and when it takes effect (sim/bag.ts). */
   using?: { id: string; until: number } | null;
+  /** Seconds into prying a supply crate open (sim/supply.ts). */
+  prying?: number;
+  /** Today's challenges so far (sim/challenges.ts); players only. */
+  daily?: Daily;
 }
 
 export interface Zombie {
@@ -148,6 +154,10 @@ export type WarEvent =
   | { type: 'bitten'; victim: string; until: number }
   | { type: 'cured'; victim: string }
   | { type: 'blast'; x: number; y: number }
+  // A supply drop (sim/supply.ts): who opened it or carries the mark, and the item ids that came out.
+  | { type: 'supply'; what: SupplyNews; x: number; y: number; by?: string; byName?: string; got?: string[] }
+  // A daily challenge done and paid (sim/challenges.ts).
+  | { type: 'challenge'; who: string; id: string; pay: number }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
 
@@ -170,6 +180,10 @@ export interface World {
   parties: Parties;
   /** Loot on the ground, crates searched, item ids (sim/loot.ts). */
   loot: LootState;
+  /** The supply drop out there now, and who carries the last one home (sim/supply.ts). */
+  supply: SupplyState;
+  /** Last ledger row counted toward the daily challenges (sim/challenges.ts). */
+  dailySeq: number;
 }
 
 const CX = MAP_PX / 2;
@@ -197,6 +211,8 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     undead: createUndead(),
     parties: createParties(),
     loot: createLoot(),
+    supply: createSupply(startTime),
+    dailySeq: 0,
   };
   for (let i = 0; i < bots; i++) addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true);
   for (let i = 0; i < ZOMBIE_TARGET; i++) spawnZombie(w, true);
@@ -263,8 +279,10 @@ export function step(w: World, dt: number): void {
     if (s.risen) { risenStep(w, s, dt, undeadHooks); continue; }
     if (s.bot) think(w, s);
     moveSoldier(w, s, dt);
-    soldierLoot(w, s);
-    soldierOpenings(w, s, dt);
+    if (!pryCrate(w, s, dt)) {
+      soldierLoot(w, s);
+      soldierOpenings(w, s, dt);
+    }
     useGun(w, s);
     bagTick(w, s);
     if (s.infection && !docIvyCures(w, s) && w.time >= s.infection.until) turn(w, s);
@@ -276,6 +294,8 @@ export function step(w: World, dt: number): void {
   }
   undeadTick(w);
   lootTick(w);
+  supplyTick(w);
+  challengesTick(w);
 }
 
 /**
@@ -339,6 +359,7 @@ function respawn(w: World, s: Soldier): void {
   s.boarding = 0;
   s.infection = null;
   s.using = null;
+  s.prying = 0;
   placeInHaven(w, s);
   freshBag(w, s);
   record(w.ledger, { t: w.time, kind: 'spawn', actor: s.id, x: s.x, y: s.y });
@@ -744,6 +765,7 @@ function think(w: World, s: Soldier): void {
   const inp = s.input;
   inp.reload = false;
   inp.swap = null;
+  inp.use = false;
   // Pick the closest thing worth shooting that it can see.
   let tx = 0, ty = 0, best = BOT_SIGHT, found = false;
   if (!s.inSafe || w.time >= s.thinkAt) {
@@ -768,6 +790,10 @@ function think(w: World, s: Soldier): void {
     s.goalY = Math.max(TILE * 3, Math.min(MAP_PX - TILE * 3, CY + Math.sin(a) * r));
   }
 
+  // A supply drop or whoever carries it (sim/supply.ts) comes before a stroll.
+  const prize = retreat || s.infection ? null : supplyGoal(w, s);
+  if (prize) { s.goalX = prize.x; s.goalY = prize.y; }
+
   const toGoal = Math.atan2(s.goalY - s.y, s.goalX - s.x);
   if (found && !s.inSafe) {
     inp.aim = Math.atan2(ty - s.y, tx - s.x);
@@ -785,6 +811,7 @@ function think(w: World, s: Soldier): void {
     inp.my = Math.sin(toGoal);
     if (s.guns[s.active].ammo < WEAPONS[s.guns[s.active].id].magazine / 2) inp.reload = true;
   }
+  if (prize?.pry && !inp.fire && !found) { inp.use = true; inp.mx = inp.my = 0; return; }
   // Stuck on a wall: open a shut door in the way, else turn and pick a new goal soon.
   const ahead = circleFree(w.map, s.x + inp.mx * 6, s.y + inp.my * 6, SOLDIER_RADIUS);
   const door = ahead ? null : nearestOpening(w, s.x + inp.mx * 12, s.y + inp.my * 12, o => o.kind === 'door' && !o.open && !o.broken && o.planks === 0);
