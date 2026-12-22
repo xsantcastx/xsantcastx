@@ -197,6 +197,15 @@ export class WarModels {
     return fig;
   }
 
+  /** One of Haven's keepers (Mags, Doc Ivy): a single model that idles, or talks when you are close. */
+  async person(file: string): Promise<Group | null> {
+    const g = await this.file(`characters/${file}`);
+    if (!g) return null;
+    const fig = this.wrap(cloneSkinned(g.scene), g.animations, false);
+    playLegs(fig, 'idle', 0);
+    return fig;
+  }
+
   /** Undead eyes glow brighter as the light goes: `night` 0 (day) to 1 (full night). */
   setEyeGlow(night: number): void {
     for (const m of this.eyeMats) m.emissiveIntensity = 0.8 + 2.2 * night;

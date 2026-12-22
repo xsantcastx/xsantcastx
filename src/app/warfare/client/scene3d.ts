@@ -20,7 +20,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Tile, tileAt, type WarMap } from '../sim/map';
-import { activeOutpost, EXIT_WIDTH, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
+import { activeOutpost, EXIT_WIDTH, HAVEN_KEEPERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
 import type { Soldier, World, Zombie } from '../sim/world';
 import { buildCity, type CityKit } from './city';
 import { buildHouseArt, planHouses, type HouseArt } from './houses3d';
@@ -30,15 +30,18 @@ import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombi
 import { bloodTexture, brickTexture, FLOOR_SPAN, floorTextures, glowTexture, stoneTopTexture, woodTexture } from './textures';
 import { clockAt, kindOf } from '../sim/zombies';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
-import { animateSoldierModel, animateUndeadModel, modelRig, OTHER_LOOK, WarModels } from './models';
+import { animateSoldierModel, animateUndeadModel, modelRig, OTHER_LOOK, playLegs, WarModels } from './models';
 import { GEAR_SLOTS } from '../sim/items';
 import { equipped } from '../sim/inventory';
+import { KEEPER_REACH } from '../sim/shop';
 
 const WALL_H = 1.35;
 const CRATE_H = 0.6;
 const CHEST = FIGURE_CHEST;
 /** Camera direction: 45° round, about 30° down, like the classic isometric ARPGs. */
 const CAM_DIR = new Vector3(1, 0.82, 1).normalize();
+
+const KEEPER_MODEL: Readonly<Record<KeeperId, string>> = { mags: 'trader', ivy: 'doc_ivy' };
 
 interface Fx { mesh: Object3D; age: number; life: number }
 
@@ -83,6 +86,8 @@ export class WarScene {
   /** Builds Runners, Bloaters and risen soldiers (Walkers when it returns null use walkerFigure). Swap for real models. */
   zombieFactory: ZombieFigureFactory = placeholderZombieFigure;
   private readonly risen = new Map<string, Group>();
+  /** Mags and Doc Ivy at their posts (sim/rules.ts HAVEN_KEEPERS), once their models are in. */
+  private readonly keepers: Group[] = [];
   private readonly ambient = new AmbientLight(0x4a4660, 0.9);
   private readonly hemi = new HemisphereLight(0x5a6688, 0x1a120c, 0.55);
   /** Daylight 0 (night) … 1 (full day), from applyDaylight. */
@@ -140,6 +145,7 @@ export class WarScene {
     WarModels.load().then(m => {
       this.models = m;
       this.dropFigures();
+      void this.addKeepers(m);
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
     }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));
     this.rings = this.buildSafeZones(world.map);
@@ -450,6 +456,7 @@ export class WarScene {
     this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen, dt);
     this.syncRisen(world, t, seen, dt);
+    this.syncKeepers(me, dt);
 
     // Effects.
     for (let i = 0; i < 64; i++) {
@@ -496,6 +503,33 @@ export class WarScene {
       animateSoldier(fig, t, moving, s.stance, dt);
       fig.getObjectByName('rifle')!.visible = s.guns[s.active].id === 'ridgeback';
       fig.getObjectByName('pistol')!.visible = s.guns[s.active].id === 'warden';
+    }
+  }
+
+  private async addKeepers(models: WarModels): Promise<void> {
+    await Promise.all(HAVEN_KEEPERS.map(async k => {
+      const fig = await models.person(KEEPER_MODEL[k.id]);
+      if (!fig) return;
+      // They face the middle of the camp, where you come from.
+      this.place(fig, MAP_PX / 2 + k.dx * TILE, MAP_PX / 2 + k.dy * TILE, Math.atan2(-k.dy, -k.dx));
+      this.scene.add(fig);
+      this.keepers.push(fig);
+    }));
+  }
+
+  /** Keepers idle, and turn to talk when you stand with them. */
+  private syncKeepers(me: Soldier | undefined, dt: number): void {
+    for (const fig of this.keepers) {
+      const dx = me ? me.x / TILE - fig.position.x : 99, dy = me ? me.y / TILE - fig.position.z : 99;
+      const near = !!me?.alive && Math.hypot(dx, dy) * TILE < KEEPER_REACH;
+      fig.visible = Math.hypot(fig.position.x - this.focus.x, fig.position.z - this.focus.z) < 30;
+      if (!fig.visible) continue;
+      if (near) {
+        const turn = Math.atan2(Math.sin(-Math.atan2(dy, dx) - fig.rotation.y), Math.cos(-Math.atan2(dy, dx) - fig.rotation.y));
+        fig.rotation.y += turn * (1 - Math.exp(-dt * 6));
+      }
+      playLegs(fig, near ? 'talk' : 'idle', 0.3);
+      modelRig(fig)!.mixer.update(dt);
     }
   }
 

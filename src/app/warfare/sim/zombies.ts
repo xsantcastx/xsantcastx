@@ -206,6 +206,8 @@ export const RISEN = {
   cone: Math.PI / 3,
   /** Risen bots chase living soldiers inside this range. */
   hunt: 600,
+  /** Hold the use key this long to end the minute early. */
+  quitS: 1,
 };
 
 export interface RisenState {
@@ -220,6 +222,8 @@ export interface RisenState {
   biteAt: number;
   /** Swipes made this minute (the client plays the claw on each new one). */
   swings?: number;
+  /** Seconds the use key has been held to give the minute up. */
+  quit?: number;
 }
 
 /**
@@ -283,7 +287,9 @@ export function rise(w: World, s: Soldier, by: string, byKind: UndeadKind): void
 /** One step for a soldier playing a zombie: move (no safe zones), bite, and time out. */
 export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks): void {
   const r = s.risen!;
-  if (w.time >= r.until) {
+  // Nobody has to play the minute out: hold use to go back to Haven now.
+  r.quit = !s.bot && (s.input.use || s.input.barricade) ? (r.quit ?? 0) + dt : 0;
+  if (w.time >= r.until || r.quit >= RISEN.quitS) {
     record(w.ledger, { t: w.time, kind: 'riseEnd', actor: s.id, x: s.x, y: s.y, n: r.kills, dmg: r.damage });
     s.risen = null;
     hooks.respawn(w, s);

@@ -19,8 +19,9 @@ import { ammoFor, ARMOUR_CAP, type EquipSlot, EQUIP_SLOTS, fits, GEAR_SLOTS, gun
 import { sameParty } from './party';
 import { record } from './ledger';
 import { dropItem, LOOT_REACH, sizer, spill, takeFromPile } from './loot';
+import { buy, sell } from './shop';
 import type { BagStateMsg, ItemView } from './protocol';
-import type { WeaponId } from './rules';
+import { SOLDIER_HP, type WeaponId } from './rules';
 import type { Soldier, World } from './world';
 
 export type BagOp =
@@ -30,7 +31,9 @@ export type BagOp =
   | { op: 'detach'; gun: number; mount: Mount }
   | { op: 'drop'; uid: number }
   | { op: 'take'; pile: number; uid?: number }
-  | { op: 'use'; uid: number };
+  | { op: 'use'; uid: number }
+  | { op: 'buy'; id: string }
+  | { op: 'sell'; uid: number };
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
@@ -169,6 +172,8 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
       break;
     }
     case 'use': ok = startUse(w, s, op.uid); break;
+    case 'buy': ok = buy(w, s, op.id); break;
+    case 'sell': ok = sell(w, s, op.uid); break;
   }
   if (ok) s.invRev = (s.invRev ?? 0) + 1;
   return ok;
@@ -227,6 +232,17 @@ function clampMagazine(w: World, s: Soldier): void {
     const mag = handStats(w, s, k).magazine;
     if (g.ammo > mag) { if (!s.bot) addToBag(s.inv, sizer(w), ammoFor(g.id), g.ammo - mag); g.ammo = mag; }
   }
+}
+
+/** The medicine the heal key takes: the antidote when infected, else the smallest thing that covers the wound. */
+export function bestMedicine(s: Soldier): ItemInst | null {
+  const have = s.inv.bag.map(p => s.inv.items.get(p.uid)!).filter(i => itemDef(i.id)?.med);
+  if (s.infection) { const a = have.find(i => itemDef(i.id)!.med!.cures); if (a) return a; }
+  const missing = SOLDIER_HP - s.hp;
+  if (missing < 1) return null;
+  const heal = (i: ItemInst) => itemDef(i.id)!.med!.heal;
+  const heals = have.filter(i => heal(i) > 0).sort((a, b) => heal(a) - heal(b));
+  return heals.find(i => heal(i) >= missing) ?? heals[heals.length - 1] ?? null;
 }
 
 // ── Medicine ───────────────────────────────────────────────────────────────
@@ -297,7 +313,7 @@ export function bagState(w: World, s: Soldier): BagStateMsg {
   });
   return {
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
-    equip: { ...s.inv.equip }, atts, scrap: s.scrap ?? 0, piles,
+    equip: { ...s.inv.equip }, atts, scrap: s.scrap ?? 0, piles, ...(s.using ? { using: [s.using.id, s.using.until] as [string, number] } : {}),
   };
 }
 
@@ -308,6 +324,7 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
   s.inv.bag = m.bag.map(([uid, x, y, rot]) => ({ uid, x, y, rot: rot === 1 }));
   s.inv.equip = { ...m.equip };
   s.scrap = m.scrap;
+  s.using = m.using ? { id: m.using[0], until: m.using[1] } : null;
   for (const [serial, ids] of Object.entries(m.atts)) {
     const g = w.armory.guns.get(serial);
     const list = ids.map(id => ({ id, dmgPct: itemDef(id)?.attachment?.fx.dmgPct ?? 0 }));

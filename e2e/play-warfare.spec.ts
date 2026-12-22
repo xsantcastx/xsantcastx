@@ -60,6 +60,7 @@ test('the library drops you into Warfare, and a Walker kill counts', async ({ pa
 
 test('chat: Enter talks without moving you; a party with a bot from the Locker and from an invite', async ({ page }) => {
   test.setTimeout(90_000); // the 3D world renders in software in CI browsers
+  await page.setViewportSize({ width: 640, height: 400 }); // small, so the minute runs near real time there
   type Hooks = { __warfare: { party(): string[]; botInvite(): void } };
   await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
   await page.goto('/play/warfare');
@@ -124,6 +125,7 @@ test('closing a deep-linked panel in Eclipse Realms keeps you in the game, not t
 
 test('as a risen zombie, holding the button lunges and bites a living soldier', async ({ page }) => {
   test.setTimeout(90_000); // the 3D world renders in software in CI browsers
+  await page.setViewportSize({ width: 640, height: 400 }); // small, so the minute runs near real time there
   type Hooks = { __warfare: { stageRisen(): { id: string; x: number; y: number }; soldierHp(id: string): number | null; swings(): number; screenOf(x: number, y: number): { x: number; y: number } } };
   await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
   await page.goto('/play/warfare');

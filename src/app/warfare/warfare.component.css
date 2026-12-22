@@ -136,7 +136,7 @@
 
 .wf-h { position: absolute; inset: 0; pointer-events: none; font-family: var(--wf-sans); }
 /* The Locker covers the war zone; the HUD steps aside while it is open. */
-.wf-h.wf-h-off { visibility: hidden; }
+.wf-h.wf-h-off, .wf-bag.wf-h-off { visibility: hidden; }
 /* The HUD canvas draws its own crosshair at the mouse. */
 .wf-hud { cursor: none; }
 :host ::ng-deep .wf-h-plate {
@@ -243,7 +243,7 @@
 @media (max-height: 520px) {
   .wf-menu-btn { top: max(8px, env(safe-area-inset-top)); left: calc(max(8px, env(safe-area-inset-left)) + 100px); }
   :host ::ng-deep .wf-h-notes { top: max(8px, env(safe-area-inset-top)); bottom: auto; left: 212px; right: 212px; }
-  :host ::ng-deep .wf-h-chip { white-space: nowrap; }
+  :host ::ng-deep .wf-h-chip { white-space: normal; text-wrap: balance; }
 }
 
 /* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */
@@ -870,3 +870,17 @@
 .wf-l-plate .wf-l-rows td:first-child { font-family: var(--wf-display); font-weight: 700; letter-spacing: 0.04em; }
 .wf-l-plate .wf-l-rows tr:hover td { background: rgb(30 22 16 / 0.85); }
 .wf-l-front td.n { width: 1%; }
+
+/* Mags' store: each offer is one button, its price in the well; dimmed when you can't. */
+.wf-l-offer { font-family: inherit; cursor: pointer; }
+.wf-l-offer:hover:enabled, .wf-l-offer:focus-visible { border-color: var(--wf-ember); }
+.wf-l-offer:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
+.wf-l-offer:disabled { cursor: default; opacity: 0.45; }
+.wf-l-price { color: var(--wf-ember); font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: none; font-variant-numeric: tabular-nums; }
+.wf-l-price.gain { color: rgb(160 200 120); }
+/* What you have and what she said stay in view while the shelves scroll. */
+.wf-l-counter { position: sticky; top: -1px; z-index: 1; margin: 0 -6px; padding: 8px 6px; background: linear-gradient(180deg, rgb(12 10 8) 80%, rgb(12 10 8 / 0)); }
+.wf-l-purse { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin: 0; color: var(--wf-dim); text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; }
+.wf-l-purse b { font-size: 26px; color: rgb(240 214 160); font-variant-numeric: tabular-nums; }
+.wf-l-says { margin: 6px 0 0; text-align: center; font-size: 15px; color: var(--wf-bone); min-height: 1.45em; }
+.wf-l-says.bad { color: rgb(255 170 140); }

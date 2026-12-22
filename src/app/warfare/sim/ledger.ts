@@ -31,7 +31,9 @@ export type LedgerKind =
   // Items (sim/loot.ts, sim/bag.ts): a crate searched, loot spilled on the ground, picked up, dropped,
   // worn or held, an attachment fitted or taken off, medicine used, valuables banked for Scrap
   // (name = item id, n = quantity or Scrap banked).
-  | 'search' | 'loot' | 'pickup' | 'drop' | 'equip' | 'gunDetach' | 'use' | 'bank';
+  | 'search' | 'loot' | 'pickup' | 'drop' | 'equip' | 'gunDetach' | 'use' | 'bank'
+  // Mags' store (sim/shop.ts): name = item id, n = Scrap paid or received.
+  | 'buy' | 'sell';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

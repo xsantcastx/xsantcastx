@@ -53,6 +53,14 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > crates, zombie drops and death bags (`sim/loot.ts`), reloads from the bag, armour from gear, and the
 > heartbeat sensor that replaces the compass. Design card `docs/warfare/design/items-and-loot.md`.
 >
+> **2026-12-22, Warfare playable loop, round 1 (owner: "loop until its fully playable"; "Bots only for now", so no
+> game server is deployed):** Mags and Doc Ivy stand in Haven; Mags sells supplies for Scrap and buys loot
+> (`sim/shop.ts`, the Locker's Store tab), your soldier is saved on the device (`sim/save.ts`,
+> `client/profile.ts`), a first-steps guide with arrows (`client/guide.ts`), H / Heal, the way home, your bag after a
+> death, a death screen, and the zombie minute can be given up. Cards `docs/warfare/design/haven-store.md` and
+> `first-steps.md`. Next: night vision, thermal, torch, laser and scopes that work, skins for Scrap; then supply
+> drops and daily challenges.
+>
 > **2026-12-18, Forge models in the war zone:** soldiers and the undead in `/play/warfare` are the Forge's
 > rigged GLBs now (`client/models.ts`), not the code-built blockouts (those stay only until the models load).
 > A soldier wears what is in their body slots (each piece re-bound to the base body's skeleton by bone name,

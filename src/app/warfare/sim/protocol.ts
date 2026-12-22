@@ -9,10 +9,11 @@ import type { ChatChannel } from './chat';
 import type { WarEvent } from './world';
 import type { Stance, WeaponId } from './rules';
 import type { BagOp } from './bag';
+import { STOCK } from './shop';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). */
-export const PROTOCOL_VERSION = 4;
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. */
+export const PROTOCOL_VERSION = 5;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
 export const MAX_FRONT_PLAYERS = 100;
@@ -196,6 +197,8 @@ export interface BagStateMsg {
   atts: Record<string, string[]>;
   scrap: number;
   piles: { id: number; x: number; y: number; of?: string; items: ItemView[] }[];
+  /** Medicine being used: [item id, sim time it takes effect]. */
+  using?: [string, number];
 }
 /** Server → its owner, once per heartbeat-sensor pulse: [x, y, 1 = the dead]. */
 export interface BeatMsg { b: [number, number, 0 | 1][] }
@@ -225,6 +228,8 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
     }
     case 'drop': return uid !== null ? { op: 'drop', uid } : null;
     case 'use': return uid !== null ? { op: 'use', uid } : null;
+    case 'sell': return uid !== null ? { op: 'sell', uid } : null;
+    case 'buy': return typeof r['id'] === 'string' && STOCK.some(o => o.id === r['id']) ? { op: 'buy', id: r['id'] } : null;
     case 'take': {
       const pile = int(r['pile'], 1, 1e9);
       if (pile === null) return null;

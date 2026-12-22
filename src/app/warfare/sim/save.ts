@@ -1,0 +1,120 @@
+/**
+ * save.ts — one soldier written down and brought back: the banked Scrap, everything carried, worn and held,
+ * the guns' own records (kills, lineage, attachments) and the lifetime totals.
+ *
+ * The browser front (no server) keeps this on the device, so leaving the page never costs a player anything:
+ * you come back in Haven with what you had. Reading is defensive: a save from an older catalogue drops only the
+ * items that no longer exist, and a broken one is refused whole, leaving the fresh soldier as they were.
+ * Pure TypeScript, no DOM.
+ */
+import { handsToBag, refreshGear } from './bag';
+import type { GunRecord } from './guns';
+import { blockFree, findSpot, type ItemInst, type Placed, slotAccepts } from './inventory';
+import { EQUIP_SLOTS, type EquipSlot, itemDef } from './items';
+import { emptyStats, type SoldierStats } from './ledger';
+import { sizer, spill } from './loot';
+import { WEAPONS, type WeaponId } from './rules';
+import type { GunState, Soldier, World } from './world';
+
+export const SAVE_VERSION = 1;
+
+export interface SoldierSave {
+  v: number;
+  scrap: number;
+  pity: number;
+  items: ItemInst[];
+  bag: Placed[];
+  equip: Partial<Record<EquipSlot, number>>;
+  guns: [GunState, GunState];
+  active: 0 | 1;
+  records: GunRecord[];
+  stats: SoldierStats;
+}
+
+/** What outlives a death: banked Scrap, the luck counter and the totals. Written while dead, so closing the page never undoes one. */
+export interface FallenSave { v: number; dead: true; scrap: number; pity: number; stats: SoldierStats }
+
+/** Everything, while alive; only what outlives a death otherwise. */
+export function saveSoldier(w: World, s: Soldier): SoldierSave | FallenSave {
+  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, stats: w.ledger.stats.get(s.id) ?? emptyStats() };
+  handsToBag(w, s); // the rounds in the magazine
+  const items = [...s.inv.items.values()];
+  const serials = new Set([...items.map(i => i.serial), ...s.guns.map(g => g.serial)]);
+  return {
+    v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active,
+    records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(),
+  };
+}
+
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+
+/** Put a save (parsed JSON, untrusted) onto a freshly spawned soldier. False, and nothing changed, when it is unusable. */
+export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
+  const kept = raw as FallenSave | null;
+  if (kept && kept.v === SAVE_VERSION && kept.dead === true) { keep(w, s, kept); return true; }
+  const m = raw as SoldierSave | null;
+  if (!m || typeof m !== 'object' || m.v !== SAVE_VERSION || !Array.isArray(m.items) || !Array.isArray(m.bag) || !Array.isArray(m.records)
+    || !Array.isArray(m.guns) || m.guns.length !== 2 || !m.equip || typeof m.equip !== 'object') return false;
+  const records = new Map(m.records.filter(g => g && WEAPONS[g.weapon] && typeof g.serial === 'string' && Array.isArray(g.owners) && Array.isArray(g.attachments)).map(g => [g.serial, g]));
+  if (m.guns.some((g, k) => !g || WEAPONS[g.id as WeaponId]?.slot !== k || !records.has(g.serial))) return false;
+
+  // The world has already made guns with these serials (a new front counts from 1): the saved ones get new numbers.
+  const serial = new Map<string, string>();
+  for (const g of records.values()) {
+    const next = `${g.serial.split('-')[0]}-${String(w.armory.nextSerial++).padStart(6, '0')}`;
+    serial.set(g.serial, next);
+    w.armory.guns.set(next, { ...g, serial: next, holder: s.id });
+  }
+  for (const g of s.guns) w.armory.guns.delete(g.serial); // the start kit handed out a moment ago
+
+  const uid = new Map<number, number>();
+  const inv = s.inv;
+  inv.items = new Map(); inv.bag = []; inv.equip = {};
+  for (const it of m.items) {
+    const d = it && itemDef(it.id);
+    if (!d || (d.gun && !serial.has(it.serial!))) continue;
+    const n = w.loot.uids.n++;
+    uid.set(it.uid, n);
+    inv.items.set(n, { uid: n, id: it.id, qty: Math.max(1, Math.min(d.stack, count(it.qty))), ...(d.gun ? { serial: serial.get(it.serial!), ammo: count(it.ammo) } : {}) });
+  }
+  for (const slot of EQUIP_SLOTS) {
+    const n = uid.get(m.equip[slot]!);
+    if (n !== undefined && slotAccepts(slot, inv.items.get(n)!.id)) inv.equip[slot] = n;
+  }
+  const worn = new Set(Object.values(inv.equip));
+  for (const p of m.bag) {
+    const n = uid.get(p?.uid);
+    if (n !== undefined && !worn.has(n)) inv.bag.push({ uid: n, x: count(p.x), y: count(p.y), rot: p.rot === true });
+  }
+  // Sizes can change between versions: lay the bag out again when anything overlaps, and keep what has no room at your feet.
+  settle(w, s);
+  s.guns = m.guns.map(g => ({ id: g.id, ammo: Math.min(count(g.ammo), 999), serial: serial.get(g.serial)! })) as [GunState, GunState];
+  s.active = m.active === 1 ? 1 : 0;
+  handsToBag(w, s);
+  refreshGear(s);
+  s.armour = s.maxArmour;
+  keep(w, s, m);
+  s.invRev = (s.invRev ?? 0) + 1;
+  return true;
+}
+
+function keep(w: World, s: Soldier, m: { scrap: number; pity: number; stats: SoldierStats }): void {
+  s.scrap = count(m.scrap);
+  s.pity = count(m.pity);
+  w.ledger.stats.set(s.id, { ...emptyStats(), ...(m.stats ?? {}) });
+}
+
+/** Re-place every bag item that no longer fits where the save had it; what fits nowhere is laid on the ground. */
+function settle(w: World, s: Soldier): void {
+  const size = sizer(w), want = s.inv.bag;
+  s.inv.bag = [];
+  const homeless: ItemInst[] = [];
+  for (const p of want) {
+    const it = s.inv.items.get(p.uid)!;
+    const [a, b] = size(it), [cw, ch] = p.rot ? [b, a] : [a, b];
+    const spot = blockFree(s.inv, size, p.x, p.y, cw, ch) ? p : findSpot(s.inv, size, it);
+    if (spot) s.inv.bag.push(spot);
+    else { s.inv.items.delete(it.uid); homeless.push(it); }
+  }
+  spill(w, s.x, s.y, homeless);
+}
