@@ -44,6 +44,18 @@ const give = (w: World, s: Soldier, id: string) => {
 };
 
 describe('Warfare: grenades', () => {
+  it('tells the thrower what each body took, and whether armour took it', () => {
+    const { w, me } = front();
+    const plated = soldier(w, 'plated', 8), thin = soldier(w, 'thin', 9);
+    plated.armour = 500; thin.armour = 5;
+    walker(w, me, 7).biteAt = Infinity;
+    toss(w, me, 8);
+    const hits = run(w, 3).filter(e => e.type === 'hit');
+    expect(hits).toContain(jasmine.objectContaining({ victim: 'plated', by: 'me', armour: 'soak' }));
+    expect(hits).toContain(jasmine.objectContaining({ victim: 'thin', by: 'me', armour: 'broke' }));
+    expect(hits.some(e => e.zombie && e.by === 'me' && (e.dmg ?? 0) > 0)).toBeTrue();
+  });
+
   it('starts you with one frag in the throwing hand and refills it from the bag', () => {
     const { w, me } = front();
     expect(inHand(me)?.id).toBe('frag');
