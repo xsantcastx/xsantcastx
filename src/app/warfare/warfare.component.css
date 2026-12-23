@@ -158,7 +158,7 @@
 
 .wf-h { position: absolute; inset: 0; pointer-events: none; font-family: var(--wf-sans); }
 /* The Locker covers the war zone; the HUD steps aside while it is open. */
-.wf-h.wf-h-off, .wf-bag.wf-h-off { visibility: hidden; }
+.wf-h.wf-h-off, .wf-bag.wf-h-off, .wf-menu-btn.wf-h-off { visibility: hidden; }
 /* The HUD canvas draws its own crosshair at the mouse. */
 .wf-hud { cursor: none; }
 :host ::ng-deep .wf-h-plate {

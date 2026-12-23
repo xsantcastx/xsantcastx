@@ -73,6 +73,8 @@ export const HAVEN_BOARD = { dx: 3.3, dy: -4.1, rot: Math.PI / 4 } as const;
 export const HAVEN_LEADERS = { dx: -5.2, dy: -3.6, rot: Math.PI / 4 } as const;
 /** The statue: far enough from the wall that each has its own prompt. */
 export const HAVEN_HALL = { dx: -3.3, dy: -5.6, rot: Math.PI / 4 } as const;
+/** The war screen (sim/warscreen.ts), south of Mags: clear of every gate's lane, and in front of nobody you talk to. */
+export const HAVEN_SCREEN = { dx: 4.25, dy: 4.5, rot: Math.PI / 4 } as const;
 
 /**
  * A fight between soldiers (a hit given or taken, or a risen player's bite) tags both: the Haven border blocks you
