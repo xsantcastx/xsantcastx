@@ -4,7 +4,7 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run bundle && mkdir -p public && echo 'XsantcastX Warfare front server' > public/index.html",
   "outputDirectory": "public",
-  "ignoreCommand": "git diff --quiet $VERCEL_GIT_PREVIOUS_SHA HEAD -- . ../src/app/warfare/sim || exit 1",
+  "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-none} HEAD -- . ../src/app/warfare/sim || exit 1",
   "git": { "deploymentEnabled": { "main": true, "*": false, "**/*": false } },
   "regions": ["cdg1"],
   "functions": { "api/front.ts": { "maxDuration": 60, "includeFiles": "bundle/**" } }
