@@ -16,8 +16,8 @@ export interface Skin { id: string; color: string; price: number }
 /** Factory is everyone's. Two cheap ones for the first evening, two for a week, two to show off. */
 export const SKINS: readonly Skin[] = [
   { id: 'factory', color: '#5b544a', price: 0 },
-  { id: 'ash', color: '#8d877c', price: 600 },
-  { id: 'moss', color: '#4e5a32', price: 600 },
+  { id: 'ash', color: '#8d877c', price: 750 },
+  { id: 'moss', color: '#4e5a32', price: 750 },
   { id: 'rust', color: '#8a3f1e', price: 1200 },
   { id: 'bone', color: '#d9ccb0', price: 2500 },
   { id: 'night', color: '#1f2633', price: 2500 },

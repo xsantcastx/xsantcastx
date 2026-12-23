@@ -66,8 +66,8 @@ test('a gun finish is bought with Scrap, goes on the gun, and is still there aft
   await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
   await page.goto('/play/warfare');
   await ready(page);
-  await call(page, h => h.give('scrap', 700));
-  await expect.poll(() => call(page, h => h.state().scrap), slow).toBe(700); // banked: you start in Haven
+  await call(page, h => h.give('scrap', 850));
+  await expect.poll(() => call(page, h => h.state().scrap), slow).toBe(850); // banked: you start in Haven
   await page.getByTestId('wf-menu').click();
   await page.getByTestId('wf-tab-skins').click();
   await expect(page.getByTestId('wf-skin-bone')).toBeDisabled(); // too dear
