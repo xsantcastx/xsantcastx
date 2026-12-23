@@ -259,6 +259,13 @@ export function record(l: Ledger, e: Omit<LedgerEntry, 'seq'>): void {
   }
 }
 
+/** Rows still in memory that came after `seq`, oldest first: how a system reads along, once a step. */
+export function rowsAfter(l: Ledger, seq: number): LedgerEntry[] {
+  let i = l.pending.length;
+  while (i > 0 && l.pending[i - 1].seq > seq) i--;
+  return l.pending.slice(i);
+}
+
 /** Hand the rows since the last call to storage (the server batches these to the database). */
 export function drainLedger(l: Ledger): LedgerEntry[] {
   const rows = l.pending;

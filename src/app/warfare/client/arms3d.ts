@@ -92,6 +92,11 @@ export class ArmsArt {
     });
   }
 
+  /** Forget the bursts and their marks (the picture jumps to another time). */
+  clear(): void {
+    for (const b of this.bursts.splice(0)) this.drop(...(b.mark ? [b.mark] : []), b.core, ...b.puffs);
+  }
+
   private fly(l: Live, now: number, seen: (x: number, y: number) => boolean): void {
     const e = l.e, def = itemDef(e.item)!.throwable!;
     if (!l.body.children.length) { const p = this.prop(e.item); if (p) { p.scale.multiplyScalar(DRAWN); l.body.add(p); } }

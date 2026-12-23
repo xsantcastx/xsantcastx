@@ -6,7 +6,7 @@
  *  - no secrets in the code.
  */
 import * as path from 'node:path';
-import { cleanName, sanitizeBagOp, sanitizeInput } from '../../../src/app/warfare/sim/protocol';
+import { cleanName, sanitizeBagOp, sanitizeInput, sanitizeWatch } from '../../../src/app/warfare/sim/protocol';
 import { CHAT_MAX, cleanChat } from '../../../src/app/warfare/sim/chat';
 import { PERKS } from '../../../src/app/warfare/sim/ranks';
 import { petDef } from '../../../src/app/warfare/sim/pets';
@@ -88,6 +88,10 @@ export function fuzz(cases: number, seed = 1): GateResult {
         if (b['op'] === 'xwish' && !tradeables().includes(b['id'] as string)) bad('sanitizeBagOp let an order for nothing we trade through', bagRaw);
       }
     } catch (e) { bad(`sanitizeBagOp threw ${(e as Error).message}`, bagRaw); }
+    try {
+      const w = sanitizeWatch(raw && typeof raw === 'object' ? { ...(raw as object), on: junk(r), next: junk(r) } : raw);
+      if (w && (typeof w.on !== 'boolean' || typeof w.next !== 'boolean' || Object.keys(w).length !== 2)) bad('sanitizeWatch let something else through', raw);
+    } catch (e) { bad(`sanitizeWatch threw ${(e as Error).message}`, raw); }
     const s = junk(r);
     try {
       const n = cleanName(s);

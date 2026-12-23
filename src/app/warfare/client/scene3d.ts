@@ -50,6 +50,7 @@ import { boltLight, skyLight, WeatherArt } from './weather3d';
 import { KingArt } from './king3d';
 import { SupplyArt } from './supply3d';
 import { FameArt } from './fame3d';
+import { ScreenArt } from './screen3d';
 import { TerritoryArt } from './territory3d';
 import { fameFor } from './war-view';
 
@@ -174,6 +175,7 @@ export class WarScene {
   /** The points' poles and banners, and Haven's wall of today's best with the Hall of Fame. */
   private readonly territory: TerritoryArt;
   private fame: FameArt | null = null;
+  private readonly screen = new ScreenArt();
   /** The Zombie King's attacks on the ground (client/king3d.ts). */
   readonly king: KingArt;
   /** Grenades, fire and lures (client/arms3d.ts). */
@@ -228,6 +230,7 @@ export class WarScene {
     const city = this.buildMap(world);
     this.supply = new SupplyArt(this.scene);
     this.territory = new TerritoryArt(this.scene);
+    this.scene.add(this.screen.group);
     this.king = new KingArt(this.scene);
     this.arms = new ArmsArt(this.scene, CAM_DIR, id => this.models?.loose(id) ?? null);
     const soldiers = WarModels.load(phone).then(async m => {
@@ -457,6 +460,7 @@ export class WarScene {
     if (Math.hypot(this.focus.x - c, this.focus.z - c) < 30) {
       this.board?.show(list, t, id => this.face(world, id));
       this.fame?.show(fameFor(world, this.meId), t);
+      this.screen.show(list, t, id => this.face(world, id));
     }
   }
 
@@ -684,8 +688,17 @@ export class WarScene {
     this.houses?.refresh(tile);
   }
 
-  /** `seen(x, y)`: is that point in your sight? Soldiers and Walkers outside it are not drawn. */
-  render(world: World, camX: number, camY: number, dt: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean): void {
+  /** The picture jumps to another time or place (the war screen): bodies, blood and smoke of the one before go. */
+  jump(): void {
+    for (const f of this.fallen.splice(0)) this.scene.remove(f.fig);
+    for (const f of this.fx.splice(0)) this.scene.remove(f.mesh);
+    this.zombieKills = [];
+    this.tracerAge.fill(1);
+    this.arms.clear();
+  }
+
+  /** `seen(x, y)`: is that point in your sight? Soldiers and Walkers outside it are not drawn. `lead`: who the war screen is on; the lights go with them instead of you. */
+  render(world: World, camX: number, camY: number, dt: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, lead: Soldier | null = null): void {
     const t = world.time;
     this.renderer.info.reset();
     if (this.governed && this.governor.frame(dt)) this.resize(this.w, this.h, this.dpr);
@@ -704,7 +717,7 @@ export class WarScene {
       if (this.frameNo % 2) this.moon.shadow.needsUpdate = true; else this.torch.shadow.needsUpdate = true;
     }
 
-    const me = world.soldiers.get(this.meId);
+    const me = lead ?? world.soldiers.get(this.meId);
     if (me) {
       // The lantern hangs on the camera side of you, so your own figure is lit where we see it.
       this.lantern.position.set(me.x / TILE + 1.3, 2.3, me.y / TILE + 1.3);
@@ -717,12 +730,12 @@ export class WarScene {
     this.applyWeather(world);
     // The gun torch is a real beam; without one only a weak glow goes ahead of you.
     if (me?.alive && this.day < 0.5) this.torch.intensity = torchLit(world, me) ? 60 : 14;
-    this.goggles(me ? gogglesOn(world, me) : null);
+    this.goggles(me && !lead ? gogglesOn(world, me) : null);
 
     // Safe-zone rings: old brass when safe, grey when closed, pulsing red while you are tagged. The resting
     // ring is a worn inlay in the stone (D2R refs: no glowing UI lines in the world), not a neon stroke.
     const BRASS = 0xa8783a, BRASS_A = 0.5;
-    const tagged = !!me && !me.inSafe && t < me.combatUntil;
+    const tagged = !!me && !lead && !me.inSafe && t < me.combatUntil;
     const pulse = 0.5 + 0.5 * Math.sin(t * 6);
     const setRing = (mesh: Mesh, color: number, opacity: number) => {
       const mat = mesh.material as MeshBasicMaterial;
@@ -748,7 +761,7 @@ export class WarScene {
     this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen, dt);
     this.syncRisen(world, t, seen, dt);
-    this.syncKeepers(me, dt);
+    this.syncKeepers(lead ? undefined : me, dt);
     this.pets.update(world, this.models, dt, id => !!this.soldiers.get(id)?.visible);
     this.syncFallen(seen, dt);
     this.supply.update(world);
@@ -1024,6 +1037,7 @@ export class WarScene {
     this.supply.dispose();
     this.territory.dispose();
     this.fame?.dispose();
+    this.screen.dispose();
     this.king.dispose();
     this.arms.dispose();
     this.scene.traverse(o => {
