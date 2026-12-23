@@ -800,6 +800,23 @@
 :host ::ng-deep .wf-b-armour { position: absolute; right: 2px; font-size: 14px; color: rgb(168 196 230); text-shadow: 0 1px 2px rgb(0 0 0); }
 :host ::ng-deep .wf-b-using { position: absolute; left: 2px; font-size: 14px; color: var(--wf-good); }
 
+/* Mags' vendor panel (D2's vendor screen): her page on the left, your bag on the right, only while trading. */
+:host ::ng-deep .wf-b-vendor { display: none; padding: calc(var(--cell) * 0.75) calc(var(--cell) * 0.2) calc(var(--cell) * 0.2); }
+:host ::ng-deep .wf-b-trading .wf-b-vendor { display: block; }
+/* Her goods are grid cells, sized like the Bag's: the site's 44 px touch floor would make them overlap. */
+:host ::ng-deep .wf-b-vgrid .wf-b-item { min-width: 0; min-height: 0; }
+:host ::ng-deep .wf-b-trading .wf-b-groundp { display: none; }
+:host ::ng-deep .wf-b-trading .wf-b-stage { justify-content: center; padding-right: 12px; }
+:host ::ng-deep .wf-b-vgrid > .wf-b-item { position: absolute; cursor: pointer; }
+:host ::ng-deep .wf-b-vgrid > .wf-b-item:hover { filter: brightness(1.25); }
+:host ::ng-deep .wf-b-shake { animation: wf-b-shake 0.36s linear; }
+@keyframes wf-b-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+@media (prefers-reduced-motion: reduce) { :host ::ng-deep .wf-b-shake { animation: none; } }
+/* D2's last card line at a vendor: the price in gold, red when you can't pay (or she won't buy). */
+:host ::ng-deep .wf-b-c-cost { margin-top: 8px; font-size: 18px; color: var(--wf-coin); }
+:host ::ng-deep .wf-b-c-poor { color: rgb(230 80 64); }
+:host ::ng-deep .wf-b-c-act { font-size: 14px; color: rgb(170 160 140); }
+
 /* The ground panel (left of the inventory, only when something lies at your feet). */
 :host ::ng-deep .wf-b-groundp { display: none; padding: calc(var(--cell) * 0.7) 8px 8px; max-width: calc(var(--cell) * 7.5); max-height: calc(100vh - 80px); }
 :host ::ng-deep .wf-b-groundp.wf-b-has { display: block; }
@@ -837,6 +854,7 @@
   :host ::ng-deep .wf-b-main::after { display: none; }
   :host ::ng-deep .wf-b-plaque { width: 280px; height: 66px; top: -42px; padding-top: 24px; font-size: 17px; }
   :host ::ng-deep .wf-b-panel { border-width: 16px; border-image-width: 16px; }
+  :host ::ng-deep .wf-b-trading .wf-b-stage { flex-direction: row; align-items: flex-start; gap: 8px; padding: 56px 8px 12px; }
 }
 
 /* Phones: the Bag button never sits on the armour orb (it did, top right). Tall: under the orb, mirroring

@@ -70,7 +70,6 @@
                   </button>
                 }
               </div>
-              <p class="wf-l-note">{{ t('warfare.menu.rules') }}</p>
             </section>
 
             @if (v.guns[pick()]; as g) {
@@ -122,43 +121,6 @@
             }
           }
 
-          @if (tab() === 'shop') {
-            <section class="wf-l-plate wf-l-wide" data-testid="wf-shop">
-              <h2 class="wf-l-cart">{{ t('warfare.shop.title') }}</h2>
-              <div class="wf-l-counter">
-              <p class="wf-l-purse"><span>{{ t('warfare.shop.scrap') }}</span> <b data-testid="wf-scrap">{{ v.shop.scrap.toLocaleString() }}</b></p>
-              <p class="wf-l-note wf-l-says" role="status" [class.bad]="!v.shop.open || shopSays()?.bad">
-                @if (!v.shop.open) { {{ t('warfare.shop.closed') }} }
-                @else if (shopSays(); as s) { {{ t(s.key, { what: t('warfare.item.' + s.id) }) }} }
-                @else { {{ t('warfare.shop.hello') }} }
-              </p>
-              </div>
-              <h3>{{ t('warfare.shop.buy') }}</h3>
-              <div class="wf-l-skins">
-                @for (o of v.shop.offers; track o.id) {
-                  <button type="button" class="wf-l-skin wf-l-offer" [disabled]="!v.shop.open || v.shop.scrap < o.price" [attr.data-testid]="'wf-buy-' + o.id" (click)="buy(o.id)">
-                    <span class="wf-l-skin-art" aria-hidden="true"><img [src]="'/assets/warfare/icons/' + o.id + '.webp'" alt="" loading="lazy" decoding="async"></span>
-                    <b>{{ t('warfare.item.' + o.id) }}@if (o.qty > 1) { ×{{ o.qty }} }</b>
-                    <span class="wf-l-price">{{ t('warfare.shop.price', { n: o.price }) }}</span>
-                  </button>
-                }
-              </div>
-              <h3>{{ t('warfare.shop.sell') }}</h3>
-              <div class="wf-l-skins">
-                @for (s of v.shop.sells; track s.uid) {
-                  <button type="button" class="wf-l-skin wf-l-offer" [disabled]="!v.shop.open" [attr.data-testid]="'wf-sell-' + s.id" (click)="sell(s.uid, s.id)">
-                    <span class="wf-l-skin-art" aria-hidden="true"><img [src]="'/assets/warfare/icons/' + s.id + '.webp'" alt="" decoding="async"></span>
-                    <b>{{ t('warfare.item.' + s.id) }}</b>
-                    <span class="wf-l-price gain">+{{ t('warfare.shop.price', { n: s.price }) }}</span>
-                  </button>
-                } @empty {
-                  <p class="wf-l-note">{{ t('warfare.shop.nothing') }}</p>
-                }
-              </div>
-              <p class="wf-l-note">{{ t('warfare.shop.note') }}</p>
-            </section>
-          }
-
           @if (tab() === 'skins') {
             <section class="wf-l-plate wf-l-wide">
               <h2 class="wf-l-cart">{{ t('warfare.locker.tab.skins') }}</h2>
@@ -205,8 +167,6 @@
                   }
                 </div>
                 <button type="button" class="wf-btn" data-testid="wf-leave" (click)="leaveParty()">{{ t('warfare.party.leave') }}</button>
-              } @else {
-                <p class="wf-l-note">{{ t('warfare.party.howTo') }}</p>
               }
               <h3>{{ t('warfare.front.list', { n: v.front.length + 1 }) }}</h3>
               <table class="wf-l-front wf-l-rows">
@@ -225,7 +185,6 @@
                   <tr><td class="dim">{{ t('warfare.front.empty') }}</td><td></td></tr>
                 }
               </table>
-              <p class="wf-l-note">{{ t('warfare.front.note') }}</p>
             </section>
           }
 
@@ -275,7 +234,6 @@
                   </table>
                 </div>
               </div>
-              <p class="wf-l-note">{{ t('warfare.locker.statsNote') }}</p>
             </section>
           }
         </div>
