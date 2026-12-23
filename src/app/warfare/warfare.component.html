@@ -27,7 +27,7 @@
   <div #bag class="wf-bag" [class.wf-h-off]="menuOpen()"></div>
 
   @if (!started()) {
-    <p class="wf-loading">{{ t('warfare.loading') }}</p>
+    <p class="wf-loading" role="status" data-testid="wf-loading">{{ t('warfare.loading') }}</p>
   }
 
   <button type="button" class="wf-btn wf-menu-btn" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">

@@ -28,10 +28,12 @@ export const BURN_EVERY_S = 0.5;
 /** A throw flies at this speed, but never less than MIN_FLIGHT_S. */
 export const THROW_SPEED = 11 * TILE;
 export const MIN_FLIGHT_S = 0.35;
+/** A key pressed while the hands are busy counts as soon as they are free, for at least this long. */
+export const PRESS_S = 0.4;
 /** Hands busy: no shot, throw or swing for this long after a throw. */
 export const THROW_S = 0.8;
 /** Thrown at head height, so it clears crates and sandbags but not walls. */
-const OVER_COVER = 1.2;
+export const OVER_COVER = 1.2;
 const BLAST_NOISE = 26 * TILE;
 
 /** The rifle butt: always there, never good. Three hits for a Walker. */
@@ -103,9 +105,16 @@ export function useArms(w: World, s: Soldier, hooks: ArmsHooks): void {
   const inp = s.input, toss = inp.toss ?? 0;
   const strike = !!inp.strike && !s.strikePressed, lob = toss > 0 && !s.tossPressed;
   s.strikePressed = !!inp.strike; s.tossPressed = toss > 0;
-  if (s.inSafe || w.time < s.nextShotAt || (!strike && !lob)) return;
-  if (lob && inHand(s)) throwIt(w, s, toss);
-  else if (strike) swing(w, s, hooks);
+  // In the middle of a burst or a bolt the press waits its turn, aimed where it was aimed.
+  if ((lob && inHand(s)) || strike) s.armsNext = { toss: lob && inHand(s) ? toss : 0, aim: s.aim, until: Math.max(w.time + PRESS_S, s.nextShotAt + 0.05) };
+  const next = s.armsNext;
+  if (!next) return;
+  if (s.inSafe || w.time > next.until) { s.armsNext = null; return; }
+  if (w.time < s.nextShotAt) return;
+  s.armsNext = null;
+  s.aim = next.aim;
+  if (next.toss && inHand(s)) throwIt(w, s, next.toss);
+  else if (!next.toss) swing(w, s, hooks);
 }
 
 /** Both hands on something else: no shot until it is done, and a reload picks up where it stopped. */
@@ -167,7 +176,10 @@ function blast(w: World, t: Thrown, def: ThrowDef, hooks: ArmsHooks): void {
   makeNoise(w, t.x, t.y, BLAST_NOISE);
 }
 
-/** Hurt everyone in the circle with no wall between, yourself included; your party is spared, as with bullets. */
+/**
+ * Hurt everyone in the circle with no wall between, yourself included; your party is spared, as with bullets, and so is
+ * every soldier once the thrower has stepped into a safe zone: nobody fights from inside.
+ */
 function caught(w: World, t: Thrown, def: ThrowDef, hooks: ArmsHooks, dmg: (d: number) => number): void {
   const by = w.soldiers.get(t.by) ?? null;
   for (const z of [...w.zombies]) {
@@ -176,7 +188,7 @@ function caught(w: World, t: Thrown, def: ThrowDef, hooks: ArmsHooks, dmg: (d: n
   }
   for (const s of [...w.soldiers.values()]) {
     const d = Math.hypot(s.x - t.x, s.y - t.y);
-    if (d > def.radius || !hooks.canBeHurt(w, s) || (by && by !== s && sameParty(w, by.id, s.id)) || !reaches(w, t.x, t.y, s.x, s.y)) continue;
+    if (d > def.radius || !hooks.canBeHurt(w, s) || (by && by !== s && (by.inSafe || sameParty(w, by.id, s.id))) || !reaches(w, t.x, t.y, s.x, s.y)) continue;
     const own = by === s;
     if (!own) { s.combatUntil = w.time + COMBAT_TAG_S; if (by) by.combatUntil = s.combatUntil; }
     w.events.push({ type: 'hit', x: s.x, y: s.y, zombie: !!s.risen, victim: s.id, fromX: t.x, fromY: t.y });

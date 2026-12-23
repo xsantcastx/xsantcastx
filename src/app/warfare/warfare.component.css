@@ -68,6 +68,9 @@
   margin: 0;
   font-size: 1.1rem;
   letter-spacing: 0.04em;
+  /* Hides the world until your soldier can be drawn whole; the HUD stays over it and input goes through. */
+  background: rgb(5 5 7);
+  pointer-events: none;
 }
 
 .wf-btn,
@@ -98,7 +101,8 @@
 .wf-btn:active, :host ::ng-deep .wf-bag .wf-btn:active { transform: translateY(1px); box-shadow: var(--wf-rim), inset 0 3px 10px rgb(0 0 0 / 0.8); }
 
 /* Everything in the DOM sits over both canvases; the Locker over the HUD. */
-.wf-menu-btn, .wf-touch-btns, .wf-loading, .wf-h { z-index: 2; }
+.wf-loading { z-index: 1; }
+.wf-menu-btn, .wf-touch-btns, .wf-h { z-index: 2; }
 .wf-locker { z-index: 3; }
 
 /* The Locker button: small, top-left (the minimap is gone; the map is an item). */

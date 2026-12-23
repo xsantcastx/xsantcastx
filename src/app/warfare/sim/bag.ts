@@ -14,12 +14,12 @@
 import { readyThrowable } from './arms';
 import { gunRecord } from './guns';
 import {
-  addToBag, blockFree, createInventory, equip, equipped, inBag, type Inventory, type ItemInst, moveInBag, newItem, release, slotOf,
+  addToBag, bagRows, blockFree, createInventory, equip, equipped, inBag, type Inventory, type ItemInst, moveInBag, newItem, release, rowsEmptyFrom, slotOf,
 } from './inventory';
 import { ammoFor, ARMOUR_CAP, type EquipSlot, EQUIP_SLOTS, fits, GEAR_SLOTS, gunStats, type GunStats, HEARTBEAT_RANGE, itemDef, type Mount, MOUNTS } from './items';
 import { sameParty } from './party';
 import { record } from './ledger';
-import { dropItem, sizer, spill, takeFromPile } from './loot';
+import { dropItem, LOOT_REACH, materialise, sizer, spill, takeFromPile } from './loot';
 import { buy, sell } from './shop';
 import { postBounty, turnIn } from './bounty';
 import { buySkin, paintGun, wearSkins } from './skins';
@@ -168,6 +168,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'move': {
       // Hand slots never empty (you always hold a gun): swap a gun in instead.
       ok = moveInBag(s.inv, size, op.uid, op.x, op.y, op.rot, slot => !HANDS.includes(slot));
+      if (ok) refreshGear(s);
       break;
     }
     case 'equip': {
@@ -186,6 +187,9 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'drop': {
       const slot = slotOf(s.inv, op.uid);
       if (slot && HANDS.includes(slot)) return false;
+      // A pack or belt with something in its rows stays on: empty it first.
+      const rows = slot ? itemDef(s.inv.items.get(op.uid)!.id)?.gear?.bagRows ?? 0 : 0;
+      if (rows && !rowsEmptyFrom(s.inv, size, bagRows(s.inv) - rows)) return false;
       ok = dropItem(w, s, op.uid);
       if (ok) refreshGear(s);
       break;
@@ -254,12 +258,15 @@ function detach(w: World, s: Soldier, gunUid: number, mount: Mount): boolean {
   return true;
 }
 
-/** A long mag came off: rounds over the new magazine size go back to the bag. */
+/** A long mag came off: rounds over the new magazine size go back to the bag, or to the ground when it is full. */
 function clampMagazine(w: World, s: Soldier): void {
   for (const k of [0, 1] as const) {
     const g = s.guns[k];
     const mag = handStats(w, s, k).magazine;
-    if (g.ammo > mag) { if (!s.bot) addToBag(s.inv, sizer(w), ammoFor(g.id), g.ammo - mag); g.ammo = mag; }
+    if (g.ammo <= mag) continue;
+    const over = s.bot ? 0 : addToBag(s.inv, sizer(w), ammoFor(g.id), g.ammo - mag);
+    if (over) spill(w, s.x, s.y, materialise(w, [{ id: ammoFor(g.id), qty: over }], s));
+    g.ammo = mag;
   }
 }
 

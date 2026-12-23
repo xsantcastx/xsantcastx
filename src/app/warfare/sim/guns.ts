@@ -207,7 +207,8 @@ export function gunPlayerKill(a: Armory, l: Ledger, t: number, serial: string, v
   g.longestKill = Math.max(g.longestKill, dist);
   const last = g.lastPaid[victim.id];
   const level = victim.level ?? 1;
-  const kp = last !== undefined && t - last < SAME_VICTIM_COOLDOWN_S ? 0 : playerKillKp(level, victimGunTier, bounty);
+  // A last time ahead of the clock is from a front that ran later than this one: it does not count.
+  const kp = last !== undefined && t >= last && t - last < SAME_VICTIM_COOLDOWN_S ? 0 : playerKillKp(level, victimGunTier, bounty);
   if (kp > 0) g.lastPaid[victim.id] = t;
   addKp(a, l, t, g, kp, victim);
   if (kp > 0) {
@@ -249,7 +250,7 @@ export function gunDamage(a: Armory, serial: string, weapon: WeaponId): number {
 }
 
 /**
- * On a death by a player: the killer takes the gun from the victim's hands, with its record and
+ * On a death by a bot: the killer takes the gun from the victim's hands, with its record and
  * attachments. Their matching slot keeps whichever gun has more Kill Points (ties keep their own);
  * the other is dropped. Returns the serial the killer now holds in that slot.
  */
