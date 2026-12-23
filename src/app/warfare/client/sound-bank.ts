@@ -13,7 +13,10 @@ export interface SoundDef {
   gain: number;
   /** Silent past this many world px (a tile is 32). Left out: not in the world (yours, or the HUD's). */
   range?: number;
+  /** Fetched when first needed instead of on the first click: what most visits never hear should not slow them down. */
+  later?: Later;
 }
+export type Later = 'rain' | 'storm';
 
 export const SOUNDS = {
   // Guns carry in the order the dead hear them (sim/zombies.ts GUN_NOISE), and well past the edge of the screen:
@@ -75,6 +78,11 @@ export const SOUNDS = {
   bed_day: { takes: 1, gain: 0.16 },
   bed_night: { takes: 1, gain: 0.2 },
   bed_haven: { takes: 1, gain: 0.13 },
+  // The weather (sim/weather.ts). A step in the rain carries half as far as a dry one, but it is the louder of the two
+  // up close: a splash says exactly where you are. Thunder rolls over the whole front.
+  bed_rain: { takes: 1, gain: 0.34, later: 'rain' },
+  thunder: { takes: 3, gain: 0.8, later: 'storm' },
+  splash: { takes: 3, gain: 0.42, range: 260, later: 'rain' },
 } as const satisfies Record<string, SoundDef>;
 
 export type SoundName = keyof typeof SOUNDS;

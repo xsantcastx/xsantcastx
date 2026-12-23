@@ -86,3 +86,16 @@ i.m-cell { background: rgb(6 6 8 / 0.55); }
 }
 /* Upright: the squares above, the deal below. */
 @media (max-width: 600px) { :host { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); } .m-list header { flex-wrap: wrap; } }
+/* An iPhone with Safari's bars (about 750x342): squares are picture and price, the name is beside the button; what
+   the Broker says takes the usual price's line. */
+@media (max-height: 360px) {
+  .m-cell b { display: none; }
+  .m-cell { flex-direction: row; justify-content: center; gap: 6px; }
+  .m-cell img { flex: 0 1 60%; max-width: 60%; height: 100%; }
+  .m-deal { padding: 4px 8px; }
+  .m-says { order: -1; margin: 0; flex: none; }
+  .m-deal:has(.m-says:not(:empty)) .m-head img { height: 30px; }
+  .m-head h3 { font-size: 13px; line-height: 1.15; }
+  .m-head p { line-height: 1.2; }
+  .m-deal:has(.m-says:not(:empty)) .m-usual { display: none; }
+}

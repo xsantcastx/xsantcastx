@@ -40,6 +40,7 @@ import {
 import type { Told } from './online';
 import { type SkinBook, skinKill, wearSkins } from './skins';
 import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
+import { createWeather, litByBolt, rainOf, type Sky, skyNoise, skySight, WEATHER, weatherNow, type WeatherState, weatherTick } from './weather';
 import {
   bloaterBlast, createUndead, docIvyCures, infect, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, RISEN, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
   type Infection, type RisenState, type UndeadKind, type UndeadState, type ZombieKind, clockAt,
@@ -228,6 +229,9 @@ export interface World {
   supply: SupplyState;
   /** Everything thrown and not yet spent (sim/arms.ts). */
   arms: ArmsState;
+  /** Footprints in the ash and the last sky logged (sim/weather.ts); `sky` holds one sky for a staged test. */
+  weather: WeatherState;
+  sky?: Sky;
   /** Last ledger row counted toward the daily challenges (sim/challenges.ts). */
   dailySeq: number;
   /** Last ledger row that was looked at for pets (sim/pets.ts). */
@@ -268,6 +272,7 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     bounties: createBounties(),
     supply: createSupply(startTime),
     arms: createArms(),
+    weather: createWeather(startTime),
     dailySeq: 0,
     petSeq: 0,
     exchange: createExchange(seed),
@@ -359,6 +364,7 @@ export function step(w: World, dt: number): void {
   lootTick(w);
   bountyTick(w);
   supplyTick(w);
+  weatherTick(w);
   challengesTick(w);
   petsTick(w);
   exchangeTick(w);
@@ -540,8 +546,9 @@ function useGun(w: World, s: Soldier): void {
   gunShot(w.armory, gun.serial);
   const dmg = gunDamage(w.armory, gun.serial, gun.id);
   // Gunfire draws the dead: the louder the gun, the wider the circle (a can cuts it).
-  makeNoise(w, s.x, s.y, GUN_NOISE[gun.id] * st.noiseMul);
-  botsHear(w, s, GUN_NOISE[gun.id] * st.noiseMul);
+  const loud = GUN_NOISE[gun.id] * st.noiseMul * skyNoise(w);
+  makeNoise(w, s.x, s.y, loud);
+  botsHear(w, s, loud);
   // A shotgun fires several pellets, each its own ray.
   for (let p = 0; p < (def.pellets ?? 1); p++) fireRay(w, s, gun, st.spread, st.range, st.silenced, dmg);
 }
@@ -763,9 +770,10 @@ export function sightRange(w: World, s: Soldier): number {
   const gun = handStats(w, s);
   const base = VISION_RANGE * STANCES[s.stance].vision * gun.viewMul;
   const goggles = gogglesOn(w, s);
-  if (goggles === 'thermal') return base * NIGHT_KIT.thermal;
-  if (goggles === 'night' || gun.light) return base;
-  return base * (NIGHT_KIT.bareEyes + (1 - NIGHT_KIT.bareEyes) * clockAt(w.time).daylight);
+  if (goggles === 'thermal') return base * NIGHT_KIT.thermal; // through fog as well
+  const fog = skySight(w);
+  if (goggles === 'night' || gun.light) return Math.min(fog, base);
+  return Math.min(fog, base * (NIGHT_KIT.bareEyes + (1 - NIGHT_KIT.bareEyes) * clockAt(w.time).daylight));
 }
 
 /** Can soldier `s` see the point (x, y)? `lit`: it carries a light, so the dark does not hide it. Inside the awareness circle, or inside the cone with a clear line. */
@@ -776,10 +784,12 @@ export function canSee(w: World, s: Soldier, x: number, y: number, targetHead = 
   // Inside a safe zone there is no cone: you see the whole zone (owner, 2026-12-18).
   if (s.inSafe && inSafeZone(x, y, w.time) && sameSafeZone(s.x, s.y, x, y)) return true;
   const st = s.risen ? STANCES.stand : STANCES[s.stance];
+  // Lightning shows everyone in the open, in front of you or behind.
+  if (d <= VISION_RANGE && litByBolt(w)) return lineOfSight(w, s.x, s.y, x, y, st.eye, targetHead);
   const off = Math.atan2(Math.sin(Math.atan2(dy, dx) - s.aim), Math.cos(Math.atan2(dy, dx) - s.aim));
   if (Math.abs(off) > VISION_FOV / 2) return false;
   const range = sightRange(w, s);
-  if (d > (lit ? Math.max(range, VISION_RANGE * st.vision) : range)) return false;
+  if (d > (lit ? Math.max(range, Math.min(skySight(w), VISION_RANGE * st.vision)) : range)) return false;
   return lineOfSight(w, s.x, s.y, x, y, st.eye, targetHead);
 }
 
@@ -858,10 +868,12 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
     return;
   }
   let target: Soldier | null = null;
-  let best = type.sight;
+  // Fog blinds the dead too, and in the rain they miss whoever keeps low.
+  const rain = rainOf(weatherNow(w)), sneak = 1 - (1 - WEATHER.rainSneak) * rain;
+  let best = Math.min(type.sight, skySight(w));
   for (const s of w.soldiers.values()) {
     if (!s.alive || s.inSafe || s.risen) continue;
-    const d = Math.hypot(s.x - z.x, s.y - z.y) / (torchLit(w, s) ? NIGHT_KIT.torchSeenByDead : 1);
+    const d = Math.hypot(s.x - z.x, s.y - z.y) / (torchLit(w, s) ? NIGHT_KIT.torchSeenByDead : s.stance !== 'stand' ? sneak : 1);
     if (d < best && (s.id === z.targetId || lineOfSight(w, z.x, z.y, s.x, s.y, ZOMBIE_HEAD, headOf(s)))) { best = d; target = s; }
   }
   z.targetId = target ? target.id : null;

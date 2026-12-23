@@ -223,4 +223,7 @@ export const RECIPES = {
   bed_day: [1, bedDay],
   bed_night: [1, bedNight],
   bed_haven: [1, bedHaven],
+  bed_rain: [1, null],
+  thunder: [3, null],
+  splash: [3, null],
 };

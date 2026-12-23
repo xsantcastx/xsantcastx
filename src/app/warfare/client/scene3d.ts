@@ -45,6 +45,8 @@ import { KEEPER_REACH } from '../sim/shop';
 import { ArmsArt } from './arms3d';
 import { LootBeams } from './loot-beams';
 import { PetArt } from './pets3d';
+import { weatherNow } from '../sim/weather';
+import { boltLight, skyLight, WeatherArt } from './weather3d';
 import { SupplyArt } from './supply3d';
 
 const WALL_H = 1.35;
@@ -168,6 +170,8 @@ export class WarScene {
   private readonly beams = new LootBeams(this.scene);
   /** The small ones that follow soldiers (client/pets3d.ts). */
   readonly pets = new PetArt(this.scene);
+  /** Rain, ash, wet streets and footprints (client/weather3d.ts). */
+  private weather!: WeatherArt;
 
   /** `phone`: lighter shadow maps, each redrawn every other frame, and the smaller model files. */
   constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string, private readonly phone = false) {
@@ -209,6 +213,7 @@ export class WarScene {
       spark: new BoxGeometry(0.05, 0.05, 0.05),
     };
 
+    this.weather = new WeatherArt(this.scene, world.map, phone);
     const city = this.buildMap(world);
     this.supply = new SupplyArt(this.scene);
     this.arms = new ArmsArt(this.scene, id => this.models?.loose(id) ?? null);
@@ -278,6 +283,7 @@ export class WarScene {
       geo.setAttribute('uv', new BufferAttribute(uv, 2));
       geo.setAttribute('color', new BufferAttribute(col, 3));
       const mat = new MeshStandardMaterial({ map: floors.get(t)!, vertexColors: true, roughness: t === Tile.Road || t === Tile.Plaza ? 0.62 : 0.95, metalness: 0 });
+      this.weather.floor(mat, t !== Tile.Floor);
       const mesh = new Mesh(geo, mat);
       mesh.receiveShadow = true;
       this.scene.add(mesh);
@@ -690,6 +696,7 @@ export class WarScene {
     this.lantern.intensity = 30 + Math.sin(t * 9) * 1.4 + Math.sin(t * 23) * 0.8;
     this.havenFire.intensity = 55 + Math.sin(t * 7) * 4;
     this.applyDaylight(t, !!me?.alive);
+    this.applyWeather(world);
     // The gun torch is a real beam; without one only a weak glow goes ahead of you.
     if (me?.alive && this.day < 0.5) this.torch.intensity = torchLit(world, me) ? 60 : 14;
     this.goggles(me ? gogglesOn(world, me) : null);
@@ -717,7 +724,9 @@ export class WarScene {
     if (me) this.cutAway(me.x / TILE, me.y / TILE);
     this.fields.update(this.focus.x, this.focus.z, this.view.x, this.view.z);
     this.houses?.update(me && me.alive ? me.x : -1, me && me.alive ? me.y : -1, dt);
-    this.dressing?.update(t, dt, this.focus.x, this.focus.z, this.day);
+    const sky = weatherNow(world);
+    this.dressing?.update(t, dt, this.focus.x, this.focus.z, this.day, sky.sky === 'fog' ? sky.k : 0);
+    this.weather.update(world, sky, this.focus, this.day, seen, (x, y) => this.near(x, y));
     this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen, dt);
     this.syncRisen(world, t, seen, dt);
@@ -894,6 +903,21 @@ export class WarScene {
     setZombieEyeGlow(1 - day);
     this.models?.setEyeGlow(1 - day);
   }
+
+  /** The sky over the day: rain and fog take the sun and lend their own grey, and a bolt turns night to day for a moment. */
+  private applyWeather(world: World): void {
+    const l = skyLight(weatherNow(world)), flash = boltLight(world), grey = this.grey.setHex(l.tint);
+    this.moon.intensity *= l.sun;
+    this.hemi.intensity *= l.sky;
+    this.ambient.intensity *= l.sky;
+    for (const c of [this.moon.color, this.hemi.color, this.ambient.color]) c.lerp(this.dim.copy(grey).multiplyScalar(0.35 + 0.65 * (c === this.moon.color ? 1 : this.day)), l.lean);
+    if (!flash) return;
+    this.moon.color.lerp(grey.setHex(0xdfe8ff), flash);
+    this.moon.intensity += 11 * flash;
+    this.ambient.intensity += 3.5 * flash;
+  }
+  private readonly grey = new Color();
+  private readonly dim = new Color();
 
   addBlast(x: number, y: number): void {
     const mat = new MeshBasicMaterial({ color: 0xc8c040 });
