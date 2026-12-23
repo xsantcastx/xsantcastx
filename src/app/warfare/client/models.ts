@@ -14,8 +14,9 @@
  * reload on top. A soldier who dies plays a fall once and lies there (`fallModel`).
  *
  * A figure is a Group that faces +x like the code-built figures (the Forge models face glTF +z), so
- * the scene places and turns it the same way. Everything loads in the background; the scene keeps its
- * blockouts until `WarModels.load` resolves, and worn pieces and guns appear as their files arrive.
+ * the scene places and turns it the same way. Everything loads in the background; the page
+ * keeps its loading cover until your own soldier is whole (scene3d.ts `ready`); the blockouts only show if
+ * that fails or takes too long. Pieces and guns put on later appear as their files arrive.
  */
 import {
   AnimationClip, AnimationMixer, type AnimationAction, type Bone, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Material, type Mesh, type MeshStandardMaterial,
@@ -166,6 +167,15 @@ export class WarModels {
     return g ?? null;
   }
 
+  /** Resolves once these pieces and guns are in, or have failed to load. */
+  async fetch(pieces: string[], guns: string[]): Promise<void> {
+    await Promise.all([...pieces.map(id => this.file(this.pathFor(id))), ...guns.map(id => this.file(this.gunPath(id)))]);
+  }
+
+  private gunPath(id: string): string {
+    return this.catalogue[id]?.glb ? this.pathFor(id) : `guns/${id}`;
+  }
+
   /** Of these pieces, the ones whose files are in (the rest start loading). Their join is a figure's signature. */
   loaded(pieces: string[]): string[] {
     return pieces.filter(id => this.ready(this.pathFor(id)));
@@ -198,7 +208,7 @@ export class WarModels {
     const rig = modelRig(fig);
     const want = finish ? `${id}:${finish}` : id;
     if (!rig || rig.gun === want) return true;
-    const file = this.ready(this.catalogue[id]?.glb ? this.pathFor(id) : `guns/${id}`);
+    const file = this.ready(this.gunPath(id));
     if (!file) return false;
     const weapon = rig.bones.get('weapon');
     if (!weapon) return true;
