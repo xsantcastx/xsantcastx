@@ -7,13 +7,16 @@
  * over the middle half of the world; on phones the two thumb sticks sit in the bottom corners.
  */
 import {
-  activeOutpost, AWARENESS, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
+  activeOutpost, AWARENESS, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, HAVEN_SCREEN, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
 } from '../sim/rules';
 import { SOLDIER_RADIUS, type Stance, STANCES, VISION_RANGE } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
 import { crown, paintMap, WarHud, type ChipTone } from './hud-dom';
 import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 import { cleanName } from '../sim/protocol';
+import { recapView } from '../sim/recap';
+import { camFor, newViewer, SCREEN, type TapeEvent, type Viewer } from '../sim/warscreen';
+import { type Shown, WarTape, type WatchView } from './watch';
 import { FrontNet, frontServerUrl, goSolo, playingSolo } from './net';
 import { WarScene } from './scene3d';
 import { givePet, type PetId } from '../sim/pets';
@@ -105,6 +108,8 @@ export interface GameHost {
   onWar: (page: WarPage) => void;
   /** You spoke to the Broker: open the Exchange. */
   onBroker: () => void;
+  /** What the war screen shows while you stand at it, or null once you leave. */
+  onWatch: (v: WatchView | null) => void;
   /** Where the DOM HUD plates go (hud-dom.ts). */
   hud: HTMLElement;
   /** Where the chat window and invite chip go (chat-ui.ts). */
@@ -202,6 +207,7 @@ export class WarfareGame {
   private readonly view: WarScene;
   /** Set when a front server URL is configured (net.ts); null = offline with bots, the default. */
   private readonly net: FrontNet | null;
+  private breather = false;
   private raf = 0;
   private last = 0;
   private acc = 0;
@@ -344,6 +350,7 @@ export class WarfareGame {
       if (!this.running) return;
       // Asked for first, so one bad frame is one bad frame and not the end of the war.
       this.raf = requestAnimationFrame(frame);
+      if (this.net?.behind && (this.breather = !this.breather)) return; // every other frame off, so the server's messages get in
       const dt = Math.min(0.25, (now - this.last) / 1000);
       this.last = now;
       this.tick(dt);
@@ -354,6 +361,7 @@ export class WarfareGame {
 
   /** The Locker opened or shut: let go of everything held, so nothing walks or fires on behind it. */
   setMenu(open: boolean): void {
+    if (open) this.stopWatch();
     this.menu = open;
     this.letGo();
     if (open) this.bag.setOpen(false);
@@ -481,14 +489,107 @@ export class WarfareGame {
     return null;
   }
 
-  private read(page: WarPage): void { this.keys.clear(); this.host.onWar(page); }
+  private read(page: WarPage | 'screen'): void {
+    this.keys.clear();
+    // On a phone the tap that asked for it would also land on the buttons it opens.
+    if (page !== 'screen') this.host.onWar(page); else if (this.host.touch) setTimeout(() => this.watch(), 300); else this.watch();
+  }
 
-  /** At Haven's wall or the statue: what the use key opens. */
-  private atWall(): WarPage | null {
+  /** At Haven's wall, the statue or the war screen: what the use key opens. */
+  private atWall(): keyof typeof WALLS | null {
     const c = MAP_PX / 2, far = (p: { dx: number; dy: number }) => Math.hypot(this.me.x - c - p.dx * TILE, this.me.y - c - p.dy * TILE);
     if (!canTrade(this.me)) return null;
-    const wall = far(HAVEN_LEADERS), hall = far(HAVEN_HALL);
-    return Math.min(wall, hall) > WALL_REACH ? null : wall < hall ? 'today' : 'hall';
+    const near = (['today', 'hall', 'screen'] as const).filter(p => far(WALLS[p]) < WALL_REACH);
+    return near.sort((a, b) => far(WALLS[a]) - far(WALLS[b]))[0] ?? null;
+  }
+
+  // ── The war screen ───────────────────────────────────────────────────────
+
+  private watching: { tape: WarTape; viewer: Viewer; askAt: number; recapAt: number } | null = null;
+  private watchSaid = '';
+
+  /** Look at the war screen (sim/warscreen.ts). You still stand in Haven. */
+  watch(): void {
+    if (this.watching || !canTrade(this.me)) return;
+    this.watching = { tape: new WarTape(), viewer: newViewer(), askAt: 0, recapAt: 0 };
+    this.letGo();
+    this.bag.setOpen(false);
+    this.view.jump();
+    this.net?.watch(true);
+  }
+
+  /** Whoever else is on. */
+  nextWatch(): void {
+    const w = this.watching;
+    if (!w) return;
+    w.viewer.next = true;
+    this.net?.watch(true, true);
+  }
+
+  stopWatch(): void {
+    if (!this.watching) return;
+    this.watching = null;
+    this.net?.watch(false);
+    this.view.jump();
+    this.camX = this.me.x; this.camY = this.me.y;
+    this.watchSaid = '';
+    this.host.onWatch(null);
+  }
+
+  /** Fetch the pictures that are due, tell the page what is on, and give back what to draw (null: nothing on). */
+  private playWatch(): Shown | null {
+    const w = this.watching;
+    if (!w) return null;
+    // Carried off, or the line dropped: the screen goes with it.
+    if (!canTrade(this.me) || (this.net && this.net.status !== 'online')) { this.stopWatch(); return null; }
+    const now = performance.now();
+    if (this.net) {
+      for (const m of this.net.takeCam()) w.tape.take(m);
+      w.tape.recap = this.net.recap;
+    } else if (now >= w.askAt) {
+      w.askAt = now + SCREEN.every * 1000;
+      w.tape.take(camFor(this.world, this.me, w.viewer));
+      if (now >= w.recapAt) { w.recapAt = now + 5000; w.tape.recap = recapView(this.world, ME); }
+    }
+    const shown = w.tape.play(this.world, this.me), v = w.tape.view(), said = JSON.stringify(v);
+    if (said !== this.watchSaid) { this.watchSaid = said; this.host.onWatch(v); }
+    if (shown) for (const e of shown.events) this.replay(shown.world, e);
+    return shown;
+  }
+
+  private replay(w: World, e: TapeEvent): void {
+    const v = this.view;
+    if (e[0] === 'shot') v.addTracer(e[1], e[2], e[3], e[4]);
+    else if (e[0] === 'kill') { v.addBlood(e[6], e[7]); v.addFallen(w, e[2], e[1]); }
+    else if (e[0] === 'dead') { v.addBlood(e[2], e[3]); v.addZombieFallen(w, e[2], e[3], e[1]); }
+    else v.addArms({ type: 'burst', item: e[1], x: e[2], y: e[3] }, w.time);
+  }
+
+  /** Over the picture: names and health, whoever it is on in gold, and the edges of an old tube. */
+  private drawWatch(s: Shown | null): void {
+    const g = this.ctx;
+    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.clearRect(0, 0, this.w, this.h);
+    this.tagHits = []; this.prompts = [];
+    if (!s) return;
+    const v = g.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.35, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.7);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.75)');
+    g.fillStyle = v;
+    g.fillRect(0, 0, this.w, this.h);
+    this.tagBoxes = [];
+    for (const z of s.world.zombies) {
+      if (!this.onScreen(z.x, z.y)) continue;
+      if (z.kind === 'king') { this.kingBar(z); continue; }
+      if (z.hp >= z.maxHp) continue;
+      const p = this.view.toScreen(z.x, z.y, 1.45);
+      this.bar(p.x, p.y, 26, z.hp, '#7c9a5a');
+    }
+    for (const q of [...s.world.soldiers.values()].sort((a, b) => +(b.id === s.on.id) - +(a.id === s.on.id))) {
+      if (!q.alive || !this.onScreen(q.x, q.y)) continue;
+      const p = this.view.toScreen(q.x, q.y, 1.6), star = q.id === s.on.id;
+      this.bar(p.x, p.y, star ? 40 : 30, q.hp / SOLDIER_HP, '#b8322a');
+      this.tag(q.name, p.x, p.y - 5, star ? '#ffd27a' : '#e0c38a');
+    }
   }
 
   private talk(to: Exclude<KeeperId, 'ivy'>): void {
@@ -623,11 +724,14 @@ export class WarfareGame {
     const seen = (x: number, y: number, head?: number, lit?: boolean) => this.sees(x, y, head, lit);
     this.shake *= Math.exp(-dt * 7);
     const jolt = (n: number) => this.shake > 0.3 ? Math.sin(this.world.time * n) * this.shake : 0;
-    this.view.render(this.world, this.camX + jolt(61), this.camY + jolt(47), dt, seen);
-    this.drawHud();
+    const shown = this.playWatch();
+    if (shown) this.view.render(shown.world, shown.lead.x, shown.lead.y, dt, seen, shown.lead);
+    else this.view.render(this.world, this.camX + jolt(61), this.camY + jolt(47), dt, seen);
+    if (this.watching) this.drawWatch(shown); else this.drawHud();
   }
 
   private readInput(): SoldierInput {
+    if (this.watching) return { ...idleInput(), aim: this.lastAim };
     let mx = 0, my = 0;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) mx -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) mx += 1;
@@ -729,6 +833,9 @@ export class WarfareGame {
     this.host.onThrowable(held ? { id: held.id, qty: held.qty, next } : null);
   }
 
+  /** Where the effects of right now are drawn: nowhere while the war screen shows another minute. */
+  private get live(): WarScene | null { return this.watching ? null : this.view; }
+
   private consumeEvents(): void {
     for (const e of drainEvents(this.world)) {
       this.social.onEvent(e);
@@ -736,11 +843,11 @@ export class WarfareGame {
       if (e.type === 'heard') continue; // only a sound
       if (e.type === 'ration' && e.victim === ME) this.rationUntil = this.world.time + 8;
       if (e.type === 'skinReady' && e.victim === ME) this.skinReady = { gun: e.weapon, skin: e.name, until: this.world.time + 10 };
-      if (e.type === 'death') this.view.addFallen(this.world, e.victim, e.by);
+      if (e.type === 'death') this.live?.addFallen(this.world, e.victim, e.by);
       if (e.type === 'shot') {
-        if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.view.addTracer(e.x1, e.y1, e.x2, e.y2);
+        if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.live?.addTracer(e.x1, e.y1, e.x2, e.y2);
       } else if (e.type === 'hit') {
-        if (this.onScreen(e.x, e.y)) this.view.addHit(e.x, e.y, e.zombie);
+        if (this.onScreen(e.x, e.y)) this.live?.addHit(e.x, e.y, e.zombie);
         if (e.by === ME && e.victim !== ME) this.feedback.hit(e);
         if (e.victim === ME && e.fromX !== undefined && e.fromY !== undefined) {
           // Offline the sim knows the exact source; a silenced gun still only shows a rough bearing.
@@ -749,14 +856,14 @@ export class WarfareGame {
           if (this.hitArcs.length > 6) this.hitArcs.shift();
         }
       } else if (e.type === 'zombieKill') {
-        this.view.pets.cheer(e.killer);
-        this.view.addBlood(e.x, e.y);
-        this.view.addZombieFallen(this.world, e.x, e.y, e.killer);
+        this.live?.pets.cheer(e.killer);
+        this.live?.addBlood(e.x, e.y);
+        this.live?.addZombieFallen(this.world, e.x, e.y, e.killer);
         if (e.killer === ME) { this.today = addTodayKill('zombies'); this.feedback.kill(e.x, e.y); const n = this.gunKills(); if (n) this.feedback.note(n === 1 ? this.host.t('warfare.feed.gunKill1') : this.host.t('warfare.feed.gunKills', { n })); }
       } else if (e.type === 'kill') {
         const victim = this.world.soldiers.get(e.victim);
-        this.view.pets.cheer(e.killer);
-        if (victim) this.view.addBlood(victim.x, victim.y);
+        this.live?.pets.cheer(e.killer);
+        if (victim) this.live?.addBlood(victim.x, victim.y);
         const t = this.host.t;
         const name = (id: string, n: string) => id === ME ? t('warfare.you') : n;
         // News is worth reading to the end: the plain line does not push it off.
@@ -791,13 +898,13 @@ export class WarfareGame {
       } else if (e.type === 'blinded') {
         if (e.victim === ME) this.me.blindUntil = e.until;
       } else if (e.type === 'blast') {
-        if (this.onScreen(e.x, e.y)) this.view.addBlast(e.x, e.y);
+        if (this.onScreen(e.x, e.y)) this.live?.addBlast(e.x, e.y);
       } else if (e.type === 'throw' || e.type === 'swing' || e.type === 'burst') {
-        this.view.addArms(e, this.world.time);
+        this.live?.addArms(e, this.world.time);
         if (e.type === 'burst' && itemDef(e.item)?.throwable?.does === 'blast') this.shake = Math.max(this.shake, SHAKE_PX * (1 - Math.hypot(e.x - this.me.x, e.y - this.me.y) / (14 * TILE)));
       } else if (e.type === 'death' && e.by === 'zombie') {
         const victim = this.world.soldiers.get(e.victim);
-        if (victim) this.view.addBlood(victim.x, victim.y);
+        if (victim) this.live?.addBlood(victim.x, victim.y);
       }
     }
     // The slam comes down: felt as well as seen.
@@ -989,6 +1096,7 @@ export class WarfareGame {
   }
 
   private sees(x: number, y: number, head?: number, lit?: boolean): boolean {
+    if (this.watching) return true; // only what the picture holds is there
     return !this.me.alive || canSee(this.world, this.me, x, y, head, lit);
   }
 
@@ -1319,7 +1427,8 @@ export class WarfareGame {
       hp: me.hp,
       hpMax: me.risen ? RISEN.hp : SOLDIER_HP,
       risen: !!me.risen,
-      infected: inf ? { title: this.host.t('warfare.infected.title', { time: clock(Math.max(0, inf.until - now)) }), sub: this.host.t('warfare.infected.sub') } : null,
+      // Loud when it happens and when time runs out; one small line in between, or it stands in front of the fight for three minutes.
+      infected: inf ? { title: this.host.t('warfare.infected.title', { time: clock(Math.max(0, inf.until - now)) }), sub: this.host.t('warfare.infected.sub'), loud: now - inf.since < 5 || inf.until - now < 30 } : null,
       wear: this.wear(),
       armour: me.armour,
       armourMax: me.maxArmour,
@@ -1396,6 +1505,7 @@ export class WarfareGame {
   /** Where to go: the guide's next step, your dropped bag, and Haven when you are bitten, hurt or carrying Scrap. */
   private pointers(): Pointer[] {
     const me = this.me, t = this.host.t, out: Pointer[] = [];
+    if (this.atKeeper()) return out; // the button to talk to them stands where the arrows would
     const m = (x: number, y: number) => metres(Math.hypot(x - me.x, y - me.y));
     const c = MAP_PX / 2;
     const inHaven = Math.hypot(me.x - c, me.y - c) < HAVEN_RADIUS;
@@ -1403,7 +1513,7 @@ export class WarfareGame {
     if (!inHaven && me.infection) home('150, 220, 90', 'warfare.way.ivy');
     else if (!inHaven && me.hp < HURT_HP) home('240, 120, 90', 'warfare.way.haven');
     // A head in your bag goes to the Judge; otherwise the one you picked at the board: their body, themselves in sight, or the last report.
-    if (!out.length && this.carrying().length && !this.atKeeper()) {
+    if (!out.length && this.carrying().length) {
       out.push({ x: JUDGE.x, y: JUDGE.y, color: MARK_COLOR.head, label: t('warfare.way.judge', { m: m(JUDGE.x, JUDGE.y) }) });
     }
     const prey = this.wanted.find(p => p.id === this.hunting), live = prey && this.world.soldiers.get(prey.id);
@@ -1413,20 +1523,20 @@ export class WarfareGame {
     if (step && !out.length) out.push({ ...step, color: '255, 206, 96', label: `${m(step.x, step.y)} m` });
     const bag = this.myBag();
     if (bag && m(bag.x, bag.y) > 3) out.push({ x: bag.x, y: bag.y, color: '255, 170, 70', label: t('warfare.way.bag', { m: m(bag.x, bag.y), time: clock(bag.until - this.world.time) }) });
-    // The supply drop, then whoever carries it off (never you: you know).
     // The point you picked in the Locker, then one of yours that somebody is pulling down.
-    const now0 = this.world.time;
-    if (this.alarm && now0 > this.alarm.until) this.alarm = null;
+    const now = this.world.time;
+    if (this.alarm && now > this.alarm.until) this.alarm = null;
     const site = TERRITORIES.find(d => d.id === (this.alarm?.site ?? this.going));
     if (site && Math.hypot(site.x - me.x, site.y - me.y) > TERRITORY.radius) out.push({ x: site.x, y: site.y, color: this.alarm ? '240, 90, 70' : '95, 212, 196', label: t(this.alarm ? 'warfare.point.wayAttack' : 'warfare.point.way', { place: t(`warfare.point.${site.id}`), m: m(site.x, site.y) }) });
+    // The supply drop, then whoever carries it off (never you: you know).
     const { drop, mark } = this.world.supply;
     const carrier = mark && mark.id !== ME ? this.world.soldiers.get(mark.id) : null;
-    const now = now0;
-    if (drop && m(drop.x, drop.y) > 3) out.push({ x: drop.x, y: drop.y, color: '255, 110, 80', label: now < drop.lands ? t('warfare.supply.wayIn', { m: m(drop.x, drop.y), time: clock(drop.lands - now) }) : t('warfare.supply.way', { m: m(drop.x, drop.y) }) });
-    else if (mark && carrier) out.push({ x: carrier.x, y: carrier.y, color: '255, 110, 80', label: t('warfare.supply.wayMark', { name: carrier.name, m: m(carrier.x, carrier.y), time: clock(mark.until - now) }) });
+    const { king } = this.world.king, kingNear = !!king && Math.hypot(king.mark.x - me.x, king.mark.y - me.y) <= KING.markGrid * 1.5;
+    // One thing at a time: beside the King, his health bar and the ring under him come first.
+    if (drop && !kingNear && m(drop.x, drop.y) > 3) out.push({ x: drop.x, y: drop.y, color: '255, 110, 80', label: now < drop.lands ? t('warfare.supply.wayIn', { m: m(drop.x, drop.y), time: clock(drop.lands - now) }) : t('warfare.supply.way', { m: m(drop.x, drop.y) }) });
+    else if (mark && carrier && !kingNear) out.push({ x: carrier.x, y: carrier.y, color: '255, 110, 80', label: t('warfare.supply.wayMark', { name: carrier.name, m: m(carrier.x, carrier.y), time: clock(mark.until - now) }) });
     // The King, roughly: only for whoever is out there with him, and only until they could see him for themselves.
-    const { king } = this.world.king;
-    if (king && !me.inSafe && Math.hypot(king.mark.x - me.x, king.mark.y - me.y) > KING.markGrid * 1.5) out.push({ ...king.mark, color: '255, 197, 69', label: t('warfare.king.way', { m: m(king.mark.x, king.mark.y) }) });
+    if (king && !me.inSafe && !kingNear) out.push({ ...king.mark, color: '255, 197, 69', label: t('warfare.king.way', { m: m(king.mark.x, king.mark.y) }) });
     // Scrap is only yours once it is banked: a small bare arrow home while you carry some.
     if (!out.length && !me.inSafe && me.inv.bag.some(p => me.inv.items.get(p.uid)?.id === 'scrap')) home('200, 160, 90', null);
     return out.slice(0, 2);
@@ -1496,7 +1606,7 @@ export class WarfareGame {
   private drawWallHint(): boolean {
     const p = this.atWall();
     if (!p) return false;
-    const at = p === 'today' ? HAVEN_LEADERS : HAVEN_HALL;
+    const at = WALLS[p];
     this.prompt(MAP_PX / 2 + at.dx * TILE, MAP_PX / 2 + at.dy * TILE, -0.6, 'E', this.host.t(`warfare.war.${p}`));
     return true;
   }
@@ -1948,10 +2058,17 @@ export class WarfareGame {
     this.cleanups.push(() => ro.disconnect());
     on(window, 'keydown', e => {
       // Esc closes the inventory first (owner, 2026-12-19); only with nothing open does it bring up the menu.
+      if (e.code === 'Escape' && this.watching) { e.preventDefault(); this.stopWatch(); return; }
       if (e.code === 'Escape') { if (this.bag.isOpen) { e.preventDefault(); this.bag.setOpen(false); } else this.host.onMenu(); return; }
       if ((e.target as HTMLElement)?.closest?.('button, a, input, select')) return;
       this.net?.comeBack();
       if (this.menu) return;
+      if (this.watching) {
+        if (e.repeat) return;
+        if (e.code === 'KeyE') this.stopWatch();
+        else if (e.code === 'KeyN' || e.code === 'KeyD' || e.code === 'ArrowRight' || e.code === 'Space') { e.preventDefault(); this.nextWatch(); }
+        return;
+      }
       if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); this.keys.clear(); this.chat.open(); return; }
       this.keys.add(e.code);
       if (e.code === 'Digit1') this.pressedSwap = 0;
@@ -1982,6 +2099,7 @@ export class WarfareGame {
     on(c, 'contextmenu', e => e.preventDefault());
     on(c, 'pointerdown', e => {
       this.net?.comeBack();
+      if (this.watching) return;
       // In a safe zone, a click or tap on a soldier's name tag invites them to your party.
       const hit = this.tagHits.find(h => e.clientX >= h.x0 && e.clientX <= h.x1 && e.clientY >= h.y0 && e.clientY <= h.y1);
       if (hit && this.me.inSafe) { this.social.invite(hit.id); return; }
@@ -2215,6 +2333,20 @@ export class WarfareGame {
       bagOp: (op: BagOp) => this.bagOp(op),
       /** A pet of your own (and out), as if you had just found it. */
       pet: (id: PetId) => { givePet(this.world, this.me, id); applyBagOp(this.world, this.me, { op: 'pet', id }); },
+      /** Stand at Haven's war screen. */
+      goScreen: () => { const c = MAP_PX / 2; Object.assign(this.me, { x: c + HAVEN_SCREEN.dx * TILE + TILE * 0.8, y: c + HAVEN_SCREEN.dy * TILE + TILE * 0.8, inSafe: true, combatUntil: 0, shieldUntil: Infinity }); this.camX = this.me.x; this.camY = this.me.y; },
+      /** Run the war on by itself for `s` seconds (you stand still): fills the war screen's tape. */
+      runOn: (s: number) => { setInput(this.world, ME, idleInput()); for (let i = 0; i < s * 60; i++) step(this.world, STEP); this.world.events.length = 0; },
+      /** Two soldiers with a price on their heads fight by the docks road, the dead round them; everybody else away. */
+      stageScreen: (dx = 34) => {
+        const w = this.world, bots = [...w.soldiers.values()].filter(s => s.id !== ME), at = (s: Soldier, x: number, aim: number) => Object.assign(s, { x: MAP_PX / 2 + x * TILE, y: MAP_PX / 2, alive: true, risen: null, infection: null, hp: SOLDIER_HP, armour: 0, inSafe: false, bot: false, shieldUntil: Infinity, input: { ...idleInput(), aim }, aim });
+        w.zombies.length = 0; w.spawnCheckAt = Infinity;
+        for (const s of bots) { s.bot = false; s.alive = false; s.respawnAt = Infinity; }
+        at(bots[0], dx, 0).kills = 9; at(bots[1], dx + 5, Math.PI).kills = 5;
+        at(bots[2], -dx, 0).kills = 6;
+        return [bots[0].name, bots[1].name, bots[2].name];
+      },
+      watching: () => this.watching && { ...this.watching.tape.view(), id: this.watching.viewer.on },
       /** Stand beside a keeper in Haven. */
       goKeeper: (id: KeeperId) => { const k = KEEPERS.find(q => q.id === id)!; Object.assign(this.me, { x: k.x + TILE * 0.9, y: k.y - TILE * 0.5, inSafe: true, combatUntil: 0 }); this.camX = this.me.x; this.camY = this.me.y; },
       scrap: (n: number) => { this.me.scrap = n; },
@@ -2273,6 +2405,7 @@ export class WarfareGame {
 
 /** How near the wall or the statue is near enough to read. */
 const WALL_REACH = 2.1 * TILE;
+const WALLS = { today: HAVEN_LEADERS, hall: HAVEN_HALL, screen: HAVEN_SCREEN } as const;
 const TALK: Readonly<Record<Exclude<KeeperId, 'ivy'>, string>> = { mags: 'warfare.shop.talk', judge: 'warfare.bounty.talk', broker: 'warfare.market.talk' };
 const KEEPERS = HAVEN_KEEPERS.map(k => ({ id: k.id, x: MAP_PX / 2 + k.dx * TILE, y: MAP_PX / 2 + k.dy * TILE }));
 

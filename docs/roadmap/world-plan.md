@@ -128,6 +128,14 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > soldier takes no orders behind the Locker (`WarfareGame.setMenu`) and takes them again once it shuts; Haven's posters
 > no longer come up blank; no 3D in the browser says so instead of loading for ever; a lost model file is asked for twice.
 >
+> **2026-12-23, Warfare played online by three browsers on a local server:** a party holds a territory together, and pets,
+> smoke, death bags and chat reach everyone. Fixed: on a slow device, typing made the browser hold the server's messages
+> back until the game hung up, and the chat line was lost (`client/net.ts` `behind`, `unsaid`).
+>
+> **2026-12-23, Warfare replay with weather, the King, the Exchange and pets:** the infection notice is loud for five
+> seconds and for the last thirty, one small line in between; no arrows over the button beside a keeper, and no supply
+> arrow over the King.
+>
 > **2026-12-23, Warfare smoke and flash grenades (owner: "then why did you stop?"):** a smoke hides you from players, bots
 > and the dead for twelve seconds; a flash blinds whoever looks at it, you too, and dazes the dead. T, or a small button
 > on phones, changes what you throw. Found in crates, sold by Mags; a Heat 4 bot carries smoke. Protocol 11. Card:
@@ -179,6 +187,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > built stand-in soldier (helmet, vest, pack) until the real models arrived. The "Dropping into Ashfall" cover now
 > stays until your own soldier, in their saved gear, and the city are in (`WarScene.ready`, 20 s at most).
 > `e2e/play-warfare-join.spec.ts` holds it.
+>
+> **2026-12-23, Warfare's war screen and war recap:** an iron screen in Haven, south of Mags, shows the war as it was one
+> minute ago with the camera on whoever matters most (the Zombie King, a wanted soldier in a fight, a supply carrier),
+> and never your own party's ground (`sim/warscreen.ts`). Its second page is the last hour, built from the ledger
+> (`sim/recap.ts`). Online the server cuts each viewer's picture; messages `watch`, `cam`, `recap`, no new protocol
+> number. Cards `docs/warfare/design/war-screen.md`, `war-recap.md`; held by `e2e/play-warfare-screen.spec.ts` and
+> `game-server/test/screen.test.ts`.
 >
 > **2026-12-23, Warfare territories, war banners, daily board, Hall of Fame (owner: "then why did you stop?"):** eight
 > territories, one per district; stand in the circle and your banner goes up and pays Scrap to the account every minute

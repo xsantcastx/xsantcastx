@@ -23,10 +23,12 @@ import { applyOpeningState } from '../sim/houses';
 import {
   applyMeDelta, FRONT_ROOM, type JoinOptions, LEAVE, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
   type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
-  type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg,
+  type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg, type WatchMsg,
 } from '../sim/protocol';
 import { applyBagState, type Blip, handStats } from '../sim/bag';
 import type { MarketMsg } from '../sim/exchange';
+import type { RecapView } from '../sim/recap';
+import type { CamMsg } from '../sim/warscreen';
 import { gunRecord } from '../sim/guns';
 import {
   applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, applyKing, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg, type KingMsg, type TracksMsg,
@@ -105,6 +107,8 @@ const FRESH_SNAPS = 10;
 const QUIET_S = 0.5, DEAD_S = 8;
 /** A throw or a blow pressed longer ago than this is forgotten. */
 const STALE_S = 1;
+/** Lines kept while the line is quiet: what the server takes in one burst (sim/chat.ts). */
+const UNSAID = 3;
 
 export class FrontNet {
   status: NetStatus = 'connecting';
@@ -124,6 +128,7 @@ export class FrontNet {
   private serverId: string | null = null;
   private seq = 0;
   private pending: InputMsg[] = [];
+  private readonly unsaid: [type: string, msg: object][] = [];
   /** Presses made while the line was quiet, for the first message after it. */
   private held: Pick<SoldierInput, 'reload' | 'swap' | 'toss' | 'strike'> = { reload: false, swap: null };
   /** When the held throw or blow was pressed: a grenade nobody expects any more stays in the hand. */
@@ -150,6 +155,9 @@ export class FrontNet {
   /** Names your record speaks of, some long gone from this front. */
   private names: Record<string, string> = {};
   beat: Blip[] = [];
+  /** At the war screen: pictures not played yet, and the last hour. */
+  private cam: CamMsg[] = [];
+  recap: RecapView | null = null;
   /** Your soldier as the server last described it, rebuilt from the snapshot deltas. */
   private meView: MeView | null = null;
   private frames: Frame[] = [];
@@ -224,6 +232,8 @@ export class FrontNet {
       on<PointsMsg>('points', m => { this.pointsIn = this.mine(m); });
       on<FameView>('fame', m => { this.fameIn = this.mine(m); });
       on<MarketMsg>('market', m => { this.marketIn = m; });
+      on<CamMsg>('cam', m => { this.cam.push(this.mine(m)); if (this.cam.length > 40) this.cam.shift(); });
+      on<RecapView>('recap', m => { this.recap = this.mine(m); });
       on<KingMsg>('king', m => { this.kingIn = m; });
       on<TracksMsg>('tracks', m => { this.tracksIn.push(...m); });
       on<RecordMsg>('record', m => { this.recordIn = this.mine(m); });
@@ -290,11 +300,22 @@ export class FrontNet {
   rename(name: string): void { this.name = name; this.room?.send('name', name); }
   /** On joining and while the Locker is open: ask for the totals and the guns' papers. */
   askRecord(): void { this.room?.send('record'); }
+  /** Sat down at the war screen or got up; `next`: somebody else, please. */
+  watch(on: boolean, next = false): void { if (!on) { this.cam = []; this.recap = null; } this.room?.send('watch', { on, next } satisfies WatchMsg); }
+  takeCam(): CamMsg[] { return this.cam.splice(0); }
 
-  /** Send a chat, party or report message (the server checks all of it). */
+  /** Send a chat, party or report message (the server checks all of it). Words said while the line is quiet go out once it is back; a Bag move does not. */
   send(type: 'chat' | 'party' | 'report' | 'bag', msg: object): void {
-    this.room?.send(type, msg);
+    if (type === 'bag' || (this.room && !this.silent)) this.room?.send(type, msg);
+    else if (this.unsaid.length < UNSAID) this.unsaid.push([type, msg]);
   }
+
+  private get silent(): boolean { return performance.now() / 1000 - this.heardAt > QUIET_S; }
+  /**
+   * On a front, but nothing heard for a moment. On a device busy drawing, the browser can hold the server's messages back
+   * for seconds while you type: the frame loop then leaves it room to hand them over, or we would hang up on a good line.
+   */
+  get behind(): boolean { return this.status === 'online' && this.silent; }
 
   get myServerId(): string | null { return this.serverId; }
 
@@ -344,6 +365,7 @@ export class FrontNet {
       this.pending.push(msg);
       if (this.pending.length > SIM_HZ * 2) this.pending.shift();
     }
+    for (const [type, msg] of this.unsaid.splice(0)) this.room.send(type, msg);
     // Predict your own movement now; guns, hits and kills wait for the server.
     me.input = input;
     this.walk(world, me);
