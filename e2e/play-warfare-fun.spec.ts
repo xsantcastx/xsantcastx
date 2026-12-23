@@ -57,7 +57,7 @@ test.describe('desktop', () => {
 });
 
 const { defaultBrowserType: _, ...phone } = devices['iPhone 13 landscape'];
-for (const [name, viewport] of [['on its side', { width: 750, height: 342 }], ['upright', { width: 390, height: 664 }]] as const) {
+for (const [name, viewport] of [['on its side', { width: 750, height: 342 }], ['upright', { width: 390, height: 664 }], ['upright and short', { width: 360, height: 600 }]] as const) {
   test.describe(`phone ${name}`, () => {
     test.use({ ...phone, viewport, deviceScaleFactor: 1 });
     test('the powers are clear of every button and a tap takes one', async ({ page }) => {

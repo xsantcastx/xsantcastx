@@ -21,12 +21,12 @@ import { pickKind, zombieHp } from './zombies';
 export const HORDE = {
   /** Seconds out in the open before the first of a life, and between one and the next (Left 4 Dead: 90 to 180 of all time; this clock often stands still). */
   first: 45, every: [60, 100],
-  /** How many: this and one more for every rank, two more for each friend beside you; never past `most`. */
+  /** How many: this and one more for every second rank, two more for each friend beside you; never past `most`. */
   size: 4, mate: 2, most: 18,
   /** They run, in world px a second whatever they are: two thirds of a soldier's pace, so you can always give ground. */
   speed: 112,
-  /** Starved: this share of the health such dead have here, so a burst drops one and a magazine three or four. */
-  health: 0.6,
+  /** Starved: this share of the health such dead have here. With this and `size` a simulated newcomer beats just over half of them (studio `gameplay newcomer`); at 0.6 and one more for every rank it was a third. */
+  health: 0.45,
   /** They rise this far away (tiles), out of your sight, at the end of a way no longer than `way` times that. */
   near: 11, far: 17, way: 1.7,
   /** Not on somebody under this health. */
@@ -82,7 +82,7 @@ export function hordeTick(w: World, dt: number, hooks: HordeHooks): void {
 /** Up they climb, together, on one side of `s`. */
 function raise(w: World, s: Soldier, hooks: HordeHooks): boolean {
   const mates = [...w.soldiers.values()].filter(o => o !== s && !o.bot && o.alive && !o.risen && far(o, s) < HORDE.share * TILE).length;
-  const want = Math.min(HORDE.most, HORDE.size + rankOf(s) + mates * HORDE.mate);
+  const want = Math.min(HORDE.most, HORDE.size + Math.floor(rankOf(s) / 2) + mates * HORDE.mate);
   for (let tries = 0; tries < 24; tries++) {
     const a = w.rand() * Math.PI * 2, d = (HORDE.near + w.rand() * (HORDE.far - HORDE.near)) * TILE, x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d;
     if (x < 2 * TILE || y < 2 * TILE || x > MAP_PX - 2 * TILE || y > MAP_PX - 2 * TILE) continue;

@@ -209,13 +209,18 @@
 /* A phone's foot is all sticks and buttons: under the notice instead. */
 .wf-rank.wf-r-touch { bottom: auto; top: calc(max(20px, env(safe-area-inset-top)) + 54px); width: min(500px, calc(100% - 16px)); }
 /* On its side: under the notice, clear of the Chat sign. Upright: under Locker, Bag and Chat. */
-@media (max-height: 520px) { .wf-rank.wf-r-touch { left: calc(max(8px, env(safe-area-inset-left)) + 204px); right: calc(max(8px, env(safe-area-inset-right)) + 100px); width: auto; transform: none; } }
+@media (max-height: 520px) { .wf-rank.wf-r-touch { top: max(max(20px, env(safe-area-inset-top)) + 54px, var(--wf-r-under, 0px) + 6px); left: calc(max(8px, env(safe-area-inset-left)) + 204px); right: calc(max(8px, env(safe-area-inset-right)) + 100px); width: auto; transform: none; } }
 :host ::ng-deep .wf-r-touch .wf-r-title { display: none; }
 :host ::ng-deep .wf-r-touch .wf-r-row { gap: 6px; }
 :host ::ng-deep .wf-r-touch .wf-r-card { grid-template-columns: 24px 1fr; column-gap: 6px; min-height: 52px; padding: 4px 6px; }
 :host ::ng-deep .wf-r-touch .wf-r-card svg { width: 24px; height: 24px; }
 :host ::ng-deep .wf-r-touch .wf-r-card b, :host ::ng-deep .wf-r-touch .wf-r-card span { font-size: 12.5px; }
 @media (max-width: 700px) and (min-height: 521px) { .wf-rank.wf-r-touch { top: calc(max(4px, env(safe-area-inset-top)) + 196px); } :host ::ng-deep .wf-r-touch .wf-r-card { grid-template-columns: 1fr; justify-items: center; text-align: center; } :host ::ng-deep .wf-r-touch .wf-r-card svg { display: none; } }
+/* A short phone held upright: Use climbs into that row, so the cards take Chat's place until you have chosen. */
+@media (max-width: 700px) and (min-height: 521px) and (max-height: 640px) {
+  .wf-rank.wf-r-touch { top: calc(max(4px, env(safe-area-inset-top)) + 146px); }
+  :host:has(.wf-rank:not([hidden])) ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-toggle { visibility: hidden; }
+}
 
 /* The one notice that matters now, and the kill line under it. */
 :host ::ng-deep .wf-h-notes {

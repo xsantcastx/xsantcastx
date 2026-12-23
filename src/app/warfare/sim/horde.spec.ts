@@ -23,7 +23,7 @@ describe('Warfare: hordes', () => {
       run(w, HORDE.first - 1);
       expect(w.zombies.length).toBe(0);
       for (let t = 0; t < 30 && !w.hordes.packs.length; t += DT) step(w, DT);
-      expect(w.zombies.length).toBe(HORDE.size + 1);
+      expect(w.zombies.length).toBe(HORDE.size);
       for (const z of w.zombies) {
         expect(lineOfSight(w, me.x, me.y, z.x, z.y) && Math.hypot(z.x - me.x, z.y - me.y) < 5 * TILE).toBeFalse();
         expect(inSafeZone(z.x, z.y, w.time)).toBeFalse();
@@ -38,7 +38,7 @@ describe('Warfare: hordes', () => {
   it('brings more for friends, one horde for all of them', () => {
     const { w } = out(3, 2);
     for (let t = 0; t < 90 && !w.hordes.packs.length; t += DT) step(w, DT);
-    expect(w.zombies.length).toBe(HORDE.size + 1 + 2 * HORDE.mate);
+    expect(w.zombies.length).toBe(HORDE.size + 2 * HORDE.mate);
     run(w, 5);
     expect(w.hordes.packs.length).toBe(1);
   });

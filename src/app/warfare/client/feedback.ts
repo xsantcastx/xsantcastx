@@ -63,11 +63,14 @@ export class HitFeedback {
     this.banner = { text, sub, age: 0, run: this.run };
   }
 
-  /** An upright phone has the power cards where the banner goes: say it under the soldier. */
+  /** The power cards are up: an upright phone has them where the banner goes, a low window just under it. */
   low = false;
 
   /** Something won: a new rank, a horde beaten. Said in gold. */
   won(text: string, sub: string): void { this.banner = { text, sub, age: 0, run: 0, gold: true }; }
+
+  /** You are dead: that is the only news now. */
+  hush(): void { this.banner = null; }
 
   /** Something smaller worth a line in the same place (one more kill on the gun). Never over a soldier's name. */
   note(text: string): void {
@@ -125,7 +128,7 @@ export class HitFeedback {
     }
     this.box = null;
     if (this.banner) {
-      const b = this.banner, small = Math.min(w, h) < 480, y = h * (w < h ? (this.low ? 0.56 : 0.34) : small ? 0.72 : 0.7); // an upright phone keeps its notices and buttons low
+      const b = this.banner, small = Math.min(w, h) < 480, y = w < h ? h * (this.low ? 0.56 : 0.34) : Math.min(h * (small ? 0.72 : 0.7), this.low ? h - 170 : h); // an upright phone keeps its notices and buttons low
       const slam = 1 + 0.35 * Math.max(0, 1 - b.age / 0.14);
       g.globalAlpha = Math.min(1, (BANNER_S - b.age) / 0.4);
       const line = (s: string, px: number, dy: number, color: string) => {
