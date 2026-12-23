@@ -71,7 +71,7 @@
       <div class="wf-l-tabs" role="tablist">
         @for (k of tabs; track k) {
           <button type="button" role="tab" class="wf-l-tab" [class.on]="tab() === k" [attr.aria-selected]="tab() === k"
-            [attr.data-testid]="'wf-tab-' + k" (click)="tab.set(k)">{{ t('warfare.locker.tab.' + k) }}</button>
+            [attr.data-testid]="'wf-tab-' + k" (click)="pickTab(k)">{{ t('warfare.locker.tab.' + k) }}</button>
         }
       </div>
 

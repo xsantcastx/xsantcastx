@@ -45,16 +45,10 @@ test('earn, heal, trade with Mags, and keep it after a reload', async ({ page })
   await page.keyboard.press('KeyH');
   await expect.poll(() => call(page, h => h.bag().items.some(i => i.id === 'medkit')), slow).toBe(false);
 
-  // Mags' goods open beside the Bag (D2's vendor screen): drag yours onto her page to sell, click hers to buy.
+  // Mags' goods open beside the Bag (D2's vendor screen): one click on yours sells it, one click on hers buys.
   await page.keyboard.press('KeyE');
   await expect(page.getByTestId('wf-shop')).toBeVisible();
-  const sup = page.locator('.wf-b-grid .wf-b-item[data-id="suppressor"]');
-  const a = (await sup.boundingBox())!, m = (await page.getByTestId('wf-shop').boundingBox())!;
-  await page.mouse.move(a.x + 8, a.y + 8);
-  await page.mouse.down();
-  await page.mouse.move(a.x + 40, a.y + 40, { steps: 2 });
-  await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2, { steps: 3 });
-  await page.mouse.up();
+  await page.locator('.wf-b-grid:not(.wf-b-vgrid) .wf-b-item[data-id="suppressor"]').click();
   await expect(page.getByTestId('wf-scrap')).toHaveText('100');
   await page.getByTestId('wf-buy-ammo_shell').click();
   await expect(page.getByTestId('wf-scrap')).toHaveText('80');
@@ -171,4 +165,17 @@ test('phone buttons: none covers another, all fit a thumb, and Hit turns to the 
     }
     await ctx.close();
   }
+});
+
+test('the Bag: the II tab takes the second gun in hand, Ctrl + click drops an item', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
+  await page.goto('/play/warfare');
+  await ready(page);
+  await call(page, h => h.give('bandage', 1));
+  await page.keyboard.press('KeyB');
+  await page.locator('.wf-b-tab[data-hand="1"]').first().click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __warfare: { state(): { active?: number } } }).__warfare.state().active), slow).toBe(1);
+  await page.locator('.wf-b-grid .wf-b-item[data-id="bandage"]').click({ modifiers: ['Control'] });
+  await expect.poll(() => call(page, h => h.bag().items.some(i => i.id === 'bandage')), slow).toBe(false);
 });
