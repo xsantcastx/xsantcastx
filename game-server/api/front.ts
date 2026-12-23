@@ -63,7 +63,7 @@ async function wake(): Promise<Response> {
 
   // Always the newest server. Two friends may get here together: the lock lets one start it, and both wait for that one.
   const file = `/vercel/front/${randomUUID()}.js`;
-  await box.writeFiles([{ path: file, content: await readFile(join(__dirname, '../bundle/server.js')) }]);
+  await box.writeFiles([{ path: file, content: await readFile(join(import.meta.dirname, '../bundle/server.js')) }]);
   await box.runCommand({
     cmd: 'flock', args: ['-n', '/vercel/front/lock', 'sh', '-c', `mv ${file} server.js; mv -f server.log last.log; exec node server.js > server.log 2>&1`],
     cwd: '/vercel/front', detached: true,
