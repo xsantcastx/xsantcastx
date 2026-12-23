@@ -7,7 +7,7 @@
  * mesh falling slowly. Nothing falls where a house stands: the shader reads the house plan.
  */
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, type MeshStandardMaterial,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh,
   NearestFilter, PlaneGeometry, RedFormat, type Scene, ShaderMaterial, Vector3,
 } from 'three';
 import type { WarMap } from '../sim/map';
