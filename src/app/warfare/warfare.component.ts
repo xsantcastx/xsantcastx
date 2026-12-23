@@ -19,7 +19,7 @@ import { WARFARE_ITEMS_I18N } from './warfare-items.i18n';
 import { SKINS } from './sim/skins';
 import { metres, WarfareGame, type LockerView } from './client/game';
 
-export type LockerTab = 'loadout' | 'today' | 'shop' | 'skins' | 'stats' | 'front';
+export type LockerTab = 'loadout' | 'today' | 'skins' | 'stats' | 'front';
 
 /**
  * A browser only turns the first finger's tap into a click. With one thumb on the move stick, every button
@@ -60,11 +60,10 @@ export class WarfareComponent {
   /** The war paper's painted layers (client/grime.ts), made the first time the Locker opens. */
   readonly paperBg = signal('');
   readonly skins = SKINS;
-  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'shop', 'skins', 'stats', 'front'];
+  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'skins', 'stats', 'front'];
   /** What Mags last said: the i18n key and the item it is about. */
   /** The finish just bought. */
   readonly skinSays = signal<string | null>(null);
-  readonly shopSays = signal<{ key: string; id: string; bad: boolean } | null>(null);
   readonly metres = metres;
   private game: WarfareGame | null = null;
   private refresh = 0;
@@ -88,7 +87,6 @@ export class WarfareComponent {
           touch: this.touch(),
           onMenu: () => this.zone.run(() => this.toggleMenu()),
           // On a phone the store waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
-          onShop: () => setTimeout(() => this.zone.run(() => { this.tab.set('shop'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
           hud: this.hud().nativeElement,
           chat: this.chat().nativeElement,
           bag: this.bagHost().nativeElement,
@@ -114,7 +112,6 @@ export class WarfareComponent {
     const open = !this.menuOpen();
     this.menuOpen.set(open);
     clearInterval(this.refresh);
-    this.shopSays.set(null);
     this.skinSays.set(null);
     if (!open) return;
     // The fight goes on behind the Locker, so its numbers refresh once a second while it is open.
@@ -161,17 +158,6 @@ export class WarfareComponent {
   mute(name: string, on: boolean): void { this.game?.mute(name, on); this.view.set(this.game?.locker() ?? null); }
   report(id: string): void { this.game?.report(id); }
   leaveParty(): void { this.game?.leaveParty(); this.view.set(this.game?.locker() ?? null); }
-
-  buy(id: string): void {
-    const ok = this.game?.trade({ op: 'buy', id }) ?? false;
-    this.shopSays.set({ key: ok ? 'warfare.shop.bought' : 'warfare.shop.noRoom', id, bad: !ok });
-    this.view.set(this.game?.locker() ?? null);
-  }
-
-  sell(uid: number, id: string): void {
-    if (this.game?.trade({ op: 'sell', uid })) this.shopSays.set({ key: 'warfare.shop.sold', id, bad: false });
-    this.view.set(this.game?.locker() ?? null);
-  }
 
   /** A finish in the Skins tab: put it on the picked gun, buying it first when it is not yours yet. */
   skin(id: string): void {
