@@ -28,7 +28,8 @@ date: 2026-12-22
 5. Nobody opens fire within five tiles of a safe zone unless you hurt them first.
 6. Each bot patrols its own ring, so the far districts have soldiers in them. They hold houses for a while, search the odd
    crate far from any player, and wear what they find: beat one and it is in the bag they drop.
-7. A bot in your party follows you.
+7. From Heat 3 out they hold still when you duck out of sight, and after a few seconds throw their frag where you were.
+8. A bot in your party follows you.
 
 What was wrong before (measured, same seeds): a bot fired 0.02 s after seeing you, killed in about 2 s at every Heat, never
 crouched, healed or came back from a shot in the back, and never went past Heat 3.
@@ -41,6 +42,7 @@ crouched, healed or came back from a shot in the back, and never went past Heat 
 | BOT_SKILL shooters | 1, 1, 2, 2, 3 | "Attack tokens": the rest hold behind cover, so a crowd is a fight and not an execution. |
 | NEW_KILLS | 5 | Until you have killed five soldiers in your career, bots up to Heat 3 fight you one Heat gentler. |
 | GATE_TRUCE | 5 tiles | Room to leave Haven and look round. |
+| BOT_SKILL lob | none, none, 3, 2.2, 1.5 s | How long you may sit behind cover; one grenade per player per 20 s, never near a gate. |
 | Spot scores | 40 / 20 / 20 / 10 | Killzone's: line of fire from cover, line of fire in the open, nearness, the gun's best range. |
 | CRATE_EVERY_S | 120 s, never within 20 tiles of a player | The crates are there for people. |
 | Outer-ring respawn | 20 tiles or more from any player | They turn up on their own ring; walking there from Haven emptied Heat 3 to 5. |

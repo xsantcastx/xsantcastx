@@ -1,7 +1,7 @@
 import { applyBagOp, refreshGear, reserveAmmo } from './bag';
-import { addToBag, bagRows, count, createInventory, defSize, equip, findSpot, moveInBag, newItem, spend } from './inventory';
+import { addToBag, allItems, bagRows, count, createInventory, defSize, equip, findSpot, moveInBag, newItem, placeInBag, spend } from './inventory';
 import { ARMOUR_CAP, CLASS_SIZE, type EquipSlot, GEAR_SIZE, GUN_CLASS, gunSize, gunStats, ITEMS, itemDef } from './items';
-import { bankValuables, deathDrop, materialise, nearestCrate, RARE_PITY, rollTable, searchCrate, sizer, TABLES, tableOdds, takeFromPile } from './loot';
+import { bankValuables, deathDrop, lootTick, materialise, nearestCrate, RARE_PITY, rollTable, searchCrate, sizer, TABLES, tableOdds, takeFromPile } from './loot';
 import { Tile } from './map';
 import { TILE, WEAPONS } from './rules';
 import { addSoldier, createWorld, step, type SoldierInput, type World } from './world';
@@ -170,6 +170,68 @@ describe('Warfare loot: crates, drops, death bags, Scrap', () => {
     addToBag(me.inv, sizer(w), 'scope_8x', 1);
     const s8 = [...me.inv.items.values()].find(i => i.id === 'scope_8x')!;
     expect(applyBagOp(w, me, { op: 'attach', uid: s8.uid, gun })).toBeFalse();
+  });
+
+  it('never empties a hand, so a gun can not be copied', () => {
+    const w = createWorld(3, 0);
+    const me = addSoldier(w, 'me', 'Tester', false), gun = me.inv.equip.gun1!, serial = me.guns[0].serial;
+    expect(applyBagOp(w, me, { op: 'equip', uid: gun, slot: 'gun2' })).toBeFalse();
+    for (let i = 0; i < 60 * 6; i++) step(w, 1 / 60);
+    expect(allItems(me.inv).filter(i => i.serial === serial).length).toBe(1);
+    // With a second long gun they trade places.
+    const [spare] = materialise(w, [{ id: 'hornet', qty: 1 }], me);
+    placeInBag(me.inv, sizer(w), spare);
+    expect(applyBagOp(w, me, { op: 'equip', uid: spare.uid, slot: 'gun2' })).toBeTrue();
+    expect(applyBagOp(w, me, { op: 'equip', uid: gun, slot: 'gun2' })).toBeTrue();
+    expect(me.guns[0].id).toBe('hornet');
+    expect(allItems(me.inv).filter(i => i.serial).length).toBe(3);
+  });
+
+  it('leaves what you lay down for a friend, and never strands what is in a pack', () => {
+    const w = createWorld(3, 0);
+    const me = addSoldier(w, 'me', 'Tester', false), pal = addSoldier(w, 'pal', 'Friend', false);
+    pal.x = me.x + 40 * TILE; pal.y = me.y;
+    const box = allItems(me.inv).find(i => i.id === 'ammo_rifle')!, n = box.qty, had = count(me.inv, 'ammo_rifle');
+    expect(applyBagOp(w, me, { op: 'drop', uid: box.uid })).toBeTrue();
+    lootTick(w);
+    expect(count(me.inv, 'ammo_rifle')).toBe(had - n);
+    const { x, y } = me; me.x = pal.x; me.y = pal.y; pal.x = x; pal.y = y;
+    const his = count(pal.inv, 'ammo_rifle');
+    lootTick(w);
+    expect(count(pal.inv, 'ammo_rifle')).toBe(his + n);
+
+    addToBag(me.inv, sizer(w), 'backpack_assault', 1);
+    const pack = allItems(me.inv).find(i => i.id === 'backpack_assault')!;
+    expect(applyBagOp(w, me, { op: 'equip', uid: pack.uid, slot: 'back' })).toBeTrue();
+    addToBag(me.inv, sizer(w), 'medkit', 1);
+    const kit = allItems(me.inv).find(i => i.id === 'medkit')!;
+    expect(applyBagOp(w, me, { op: 'move', uid: kit.uid, x: 0, y: bagRows(me.inv) - 2, rot: false })).toBeTrue();
+    expect(applyBagOp(w, me, { op: 'drop', uid: pack.uid })).toBeFalse();
+    expect(applyBagOp(w, me, { op: 'drop', uid: kit.uid })).toBeTrue();
+    expect(applyBagOp(w, me, { op: 'drop', uid: pack.uid })).toBeTrue();
+  });
+
+  it('takes the armour off with the plate, and lays rounds a full bag cannot hold on the ground', () => {
+    const w = createWorld(3, 0);
+    const me = addSoldier(w, 'me', 'Tester', false);
+    me.inv.bag = []; for (const i of allItems(me.inv)) if (!i.serial) me.inv.items.delete(i.uid);
+    addToBag(me.inv, sizer(w), 'vest_soft', 1);
+    const on = allItems(me.inv).find(i => i.id === 'vest_soft')!;
+    expect(applyBagOp(w, me, { op: 'equip', uid: on.uid, slot: 'vest' })).toBeTrue();
+    me.armour = me.maxArmour;
+    expect(applyBagOp(w, me, { op: 'move', uid: on.uid, x: 0, y: 0, rot: false })).toBeTrue();
+    expect(me.armour).toBe(0);
+
+    // A long mag comes off with room in the bag for the mag and for nothing else.
+    w.armory.guns.get(me.guns[0].serial)!.attachments = [{ id: 'ext_mag_rifle', dmgPct: 0 }];
+    const before = me.guns[0].ammo = gunStats('ridgeback', ['ext_mag_rifle']).magazine;
+    addToBag(me.inv, sizer(w), 'ext_mag_rifle', 1);
+    while (addToBag(me.inv, sizer(w), 'bandage', 1) === 0);
+    me.inv.bag = me.inv.bag.filter(q => me.inv.items.get(q.uid)!.id !== 'ext_mag_rifle');
+    expect(applyBagOp(w, me, { op: 'detach', gun: me.inv.equip.gun1!, mount: 'mag' })).toBeTrue();
+    expect(me.guns[0].ammo).toBe(30);
+    const lying = w.loot.piles.flatMap(p => p.items).filter(i => i.id === 'ammo_rifle').reduce((a, i) => a + i.qty, 0);
+    expect(me.guns[0].ammo + count(me.inv, 'ammo_rifle') + lying).toBe(before);
   });
 
   it('drops the bag where you die and banks valuables in a safe zone', () => {
