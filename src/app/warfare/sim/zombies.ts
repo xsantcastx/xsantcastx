@@ -166,7 +166,7 @@ export function undeadTick(w: World): void {
 
   for (const s of w.soldiers.values()) {
     const c = w.undead.camp.get(s.id);
-    if (!s.alive || s.risen || s.inSafe || heatAt(s.x, s.y) <= 1) { if (c) w.undead.camp.delete(s.id); continue; }
+    if (!s.alive || s.risen || s.inSafe || s.pit || heatAt(s.x, s.y) <= 1) { if (c) w.undead.camp.delete(s.id); continue; }
     if (!c || Math.hypot(s.x - c.x, s.y - c.y) > CAMP_MOVE) {
       w.undead.camp.set(s.id, { x: s.x, y: s.y, since: w.time, pullAt: w.time + CAMP_S });
       continue;

@@ -37,10 +37,9 @@ describe('Warfare collision (playtest: zombies walked through cover)', () => {
   it('you cannot walk through sandbags or a car', () => {
     const w = createWorld(1, 0);
     const me = addSoldier(w, 'me', 'Tester', false);
-    const c = w.map.cover!.find(q => q.r > 0.3 * TILE && q.r < 0.5 * TILE)!;
+    const c = w.map.cover!.find(q => q.r > 0.3 * TILE && q.r < 0.5 * TILE && circleFree(w.map, q.x - q.r - SOLDIER_RADIUS - 6, q.y, SOLDIER_RADIUS))!;
     // Start just west of the prop and walk east into it for two seconds.
     me.x = c.x - c.r - SOLDIER_RADIUS - 6; me.y = c.y; me.inSafe = false;
-    if (!circleFree(w.map, me.x, me.y, SOLDIER_RADIUS)) return pending('no open ground beside this prop');
     me.input = input({ mx: 1 });
     for (let i = 0; i < 120; i++) step(w, 1 / 60);
     expect(Math.hypot(me.x - c.x, me.y - c.y)).toBeGreaterThanOrEqual(c.r + SOLDIER_RADIUS - 0.5);

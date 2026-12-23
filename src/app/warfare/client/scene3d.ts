@@ -20,7 +20,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Tile, tileAt, type WarMap } from '../sim/map';
-import { activeOutpost, EXIT_WIDTH, HAVEN_KEEPERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
+import { activeOutpost, EXIT_WIDTH, HAVEN_KEEPERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, PIT, STANCES, TILE } from '../sim/rules';
 import { gogglesOn, type Goggles, type Soldier, torchLit, type World, type Zombie, type WarEvent } from '../sim/world';
 import { gunRecord } from '../sim/guns';
 import { skinDef } from '../sim/skins';
@@ -37,6 +37,8 @@ import { clockAt, kindOf } from '../sim/zombies';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
 import { FrameGovernor } from './frame-governor';
 import { InstanceFields } from './instance-field';
+import { bodyOf, everybody, GLADIATORS } from '../sim/arena';
+import { PIT_MID, PitArt, pitCut, type PitFrame } from './pit3d';
 import { animateSoldierModel, animateUndeadModel, fallModel, modelRig, OTHER_LOOK, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
 import { GEAR_SLOTS, itemDef } from '../sim/items';
 import { BUTT } from '../sim/arms';
@@ -81,7 +83,7 @@ const READY_MAX_MS = 20_000;
 /** Time (ms) a frame may spend sending textures to the GPU while new models wait to be shown. */
 const UPLOAD_MS = 6;
 
-const KEEPER_MODEL: Readonly<Record<KeeperId, string>> = { mags: 'trader', ivy: 'doc_ivy', judge: 'bounty_keeper', broker: 'broker' };
+const KEEPER_MODEL: Readonly<Record<KeeperId, string>> = { mags: 'trader', ivy: 'doc_ivy', judge: 'bounty_keeper', broker: 'broker', lucky: 'lucky' };
 
 interface Fx { mesh: Object3D; age: number; life: number }
 
@@ -178,6 +180,7 @@ export class WarScene {
   readonly king: KingArt;
   /** Grenades, fire and lures (client/arms3d.ts). */
   private readonly arms: ArmsArt;
+  private readonly pitArt: PitArt;
   private readonly beams = new LootBeams(this.scene);
   /** The small ones that follow soldiers (client/pets3d.ts). */
   readonly pets = new PetArt(this.scene);
@@ -225,10 +228,13 @@ export class WarScene {
     };
 
     this.weather = new WeatherArt(this.scene, world.map, phone);
+    this.rings = this.buildSafeZones(world.map);
     const city = this.buildMap(world);
     this.supply = new SupplyArt(this.scene);
     this.territory = new TerritoryArt(this.scene);
     this.king = new KingArt(this.scene);
+    this.pitArt = new PitArt(this.glows[0].material);
+    this.scene.add(this.pitArt.group);
     this.arms = new ArmsArt(this.scene, CAM_DIR, id => this.models?.loose(id) ?? null);
     const soldiers = WarModels.load(phone).then(async m => {
       const me = world.soldiers.get(meId);
@@ -237,12 +243,12 @@ export class WarScene {
       this.models = m;
       this.dropFigures();
       void this.addKeepers(m);
+      void this.pitArt.furnish(m);
       void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
       void FameArt.load(m).then(f => { this.fame = f; this.scene.add(f.group); });
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
     }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));
     this.ready = Promise.race([Promise.all([city, soldiers]), new Promise(r => setTimeout(r, READY_MAX_MS))]).then(() => undefined);
-    this.rings = this.buildSafeZones(world.map);
 
     // Tracers: one pooled line set, additive so they glow in the dark.
     this.tracerGeo.setAttribute('position', new BufferAttribute(this.tracerPos, 3).setUsage(DynamicDrawUsage));
@@ -398,9 +404,9 @@ export class WarScene {
     const key = Math.floor(px * 2) * 100000 + Math.floor(py * 2);
     if (key === this.cutawayKey) return;
     this.cutawayKey = key;
-    const want = new Set<number>();
+    const want = this.pit ? pitCut(this.mapSize) : new Set<number>();
     const n = this.mapSize;
-    for (let dy = -1; dy <= 4; dy++) for (let dx = -1; dx <= 4; dx++) {
+    if (!this.pit) for (let dy = -1; dy <= 4; dy++) for (let dx = -1; dx <= 4; dx++) {
       const tx = Math.floor(px) + dx, ty = Math.floor(py) + dy;
       // In front means closer to the camera: larger x + y. Beside means |x − y| offset small.
       const ahead = (tx + 0.5 + ty + 0.5) - (px + py);
@@ -430,6 +436,8 @@ export class WarScene {
 
   /** The Forge pieces a soldier is drawn in: what they wear, or a scavenger's kit when their body isn't sent to us. */
   private worn(s: Soldier, models = this.models): string[] {
+    const house = this.gladiators.get(s.id);
+    if (house !== undefined) return [...GLADIATORS[house].worn];
     if (!s.inv?.equip) return OTHER_LOOK;
     const ids: string[] = [];
     for (const slot of GEAR_SLOTS) {
@@ -446,6 +454,9 @@ export class WarScene {
     const fig = this.soldiers.get(this.meId), rig = fig && modelRig(fig);
     return rig ? rig.sig.split(',').filter(Boolean) : null;
   }
+
+  /** The house's fighters in the pit, by id: which of them it is. */
+  private gladiators = new Map<string, number>();
 
   /** Who carries a head right now: the sack hangs from their belt. */
   private sacks = new Set<string>();
@@ -579,7 +590,7 @@ export class WarScene {
 
   /** Soldier `id` died, by soldier `by` or the dead: their figure becomes a falling body. */
   addFallen(world: World, id: string, by: string): void {
-    const s = world.soldiers.get(id);
+    const s = bodyOf(world, id);
     const pool = this.risen.has(id) ? this.risen : this.soldiers;
     const fig = pool.get(id);
     // Killed by the dead, they get up as one on the spot (syncRisen), so no body is left.
@@ -596,7 +607,7 @@ export class WarScene {
 
   /** A figure facing sim angle `aim` goes down at (x, y), away from the killer. */
   private fall(world: World, id: string, fig: Group, x: number, y: number, aim: number, stance: Stance, by: string): void {
-    const killer = world.soldiers.get(by);
+    const killer = bodyOf(world, by);
     const fromFront = !killer || Math.cos(Math.atan2(killer.y - y, killer.x - x) - aim) > 0;
     fallModel(fig, stance, fromFront);
     this.show(fig, true);
@@ -627,12 +638,23 @@ export class WarScene {
     this.bloom.resolution.set(w / 2, h / 2);
     // About 11 tiles across the short side.
     this.ppu = Math.max(36, Math.min(80, Math.min(w, h) / 11));
+    // At the Arena the whole pit fits between the plates, corner to corner, with a wall's height above it.
+    if (this.pit) { const across = PIT.size * Math.SQRT2; this.ppu = Math.min(this.ppu * 1.3, (w - 16) / across, (this.pit.bottom - this.pit.top) / (across * CAM_DIR.y + 0.9)); }
     this.camera.left = -w / 2 / this.ppu; this.camera.right = w / 2 / this.ppu;
     this.camera.top = h / 2 / this.ppu; this.camera.bottom = -h / 2 / this.ppu;
     this.camera.updateProjectionMatrix();
     this.view.x = this.camera.right;
     this.view.z = this.camera.top / CAM_DIR.y;
     this.fitMoon(true);
+  }
+
+  private pit: PitFrame | null = null;
+  /** Show the Arena's pit in this part of the screen, or (null) go back to following the camera. */
+  setPit(frame: PitFrame | null): void {
+    if (frame?.top === this.pit?.top && frame?.bottom === this.pit?.bottom) return;
+    this.pit = frame;
+    this.cutawayKey = -1;
+    this.resize(this.w, this.h, this.dpr);
   }
 
   /**
@@ -690,6 +712,8 @@ export class WarScene {
     this.renderer.info.reset();
     if (this.governed && this.governor.frame(dt)) this.resize(this.w, this.h, this.dpr);
     this.focus.set(camX / TILE, 0, camY / TILE);
+    // The middle of the pit in the middle of the free part of the screen (its back wall stands up into it).
+    if (this.pit) this.focus.set(PIT_MID.x, 0, PIT_MID.z).addScaledVector(GROUND_NEAR, -((this.pit.top + this.pit.bottom) / 2 + 0.45 * this.ppu - this.h / 2) / (this.ppu * CAM_DIR.y));
     this.camera.position.copy(this.focus).addScaledVector(CAM_DIR, 40);
     this.camera.lookAt(this.focus);
     // The shadow box moves in whole texels, so shadow edges hold still while you walk.
@@ -713,10 +737,12 @@ export class WarScene {
     }
     this.lantern.intensity = 30 + Math.sin(t * 9) * 1.4 + Math.sin(t * 23) * 0.8;
     this.havenFire.intensity = 55 + Math.sin(t * 7) * 4;
-    this.applyDaylight(t, !!me?.alive);
+    this.applyDaylight(t, !!me?.alive || !!this.pit);
     this.applyWeather(world);
+    if (this.pit) this.lightPit();
+    else this.havenFire.position.set(MAP_PX / 2 / TILE + HAVEN_FIRE[0], 1.6, MAP_PX / 2 / TILE + HAVEN_FIRE[1]);
     // The gun torch is a real beam; without one only a weak glow goes ahead of you.
-    if (me?.alive && this.day < 0.5) this.torch.intensity = torchLit(world, me) ? 60 : 14;
+    if (!this.pit && me?.alive && this.day < 0.5) this.torch.intensity = torchLit(world, me) ? 60 : 14;
     this.goggles(me ? gogglesOn(world, me) : null);
 
     // Safe-zone rings: old brass when safe, grey when closed, pulsing red while you are tagged. The resting
@@ -780,10 +806,22 @@ export class WarScene {
     this.composer.render(dt);
   }
 
+  /** Haven's fire is out of sight from here: its light hangs over the pit instead, and your torch shines down into it. */
+  private lightPit(): void {
+    this.havenFire.position.set(PIT_MID.x, 3.4, PIT_MID.z);
+    this.havenFire.intensity *= 1.2;
+    this.torch.position.set(PIT_MID.x - 4, 9, PIT_MID.z - 1);
+    this.torch.target.position.set(PIT_MID.x, 0, PIT_MID.z);
+    this.torch.intensity = 110 * (1 - 0.7 * this.day);
+    this.lantern.position.set(PIT_MID.x + 3, 3.2, PIT_MID.z + 3);
+    this.lantern.intensity = 70;
+  }
+
   private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     // Online, players come and go.
-    for (const figs of [this.soldiers, this.risen]) for (const [id, fig] of figs) if (!world.soldiers.has(id)) { this.scene.remove(fig); figs.delete(id); }
-    for (const s of world.soldiers.values()) {
+    for (const figs of [this.soldiers, this.risen]) for (const [id, fig] of figs) if (!bodyOf(world, id)) { this.scene.remove(fig); figs.delete(id); }
+    this.gladiators = new Map(world.arena.sides.flat().flatMap(q => (q.house === undefined ? [] : [[q.id, q.house] as const])));
+    for (const s of everybody(world)) {
       // Online the death arrives before the last drawn steps run out: the body already lies there.
       if (this.fallen.some(f => f.id === s.id && f.age < 1)) continue;
       let fig = this.soldiers.get(s.id);
@@ -1025,6 +1063,7 @@ export class WarScene {
     this.territory.dispose();
     this.fame?.dispose();
     this.king.dispose();
+    this.pitArt.dispose();
     this.arms.dispose();
     this.scene.traverse(o => {
       const mesh = o as Mesh;

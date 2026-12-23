@@ -23,7 +23,7 @@ import { centreOf, clearWalk, findPath, tileOf, walkable } from './nav';
 import { nearestOpening, toggleDoor } from './openings';
 import { partyOf, sameParty } from './party';
 import {
-  activeOutpost, HAVEN_RADIUS, heatAt, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, SOLDIER_RADIUS, SOLDIER_SPEED, STANCES, TILE, type WeaponId, WEAPONS, ZOMBIE_HEAD,
+  activeOutpost, HAVEN_RADIUS, heatAt, inPit, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, SOLDIER_RADIUS, SOLDIER_SPEED, STANCES, TILE, type WeaponId, WEAPONS, ZOMBIE_HEAD,
 } from './rules';
 import { supplyGoal } from './supply';
 import { TERRITORY, territoryGoal } from './territory';
@@ -475,6 +475,7 @@ function calm(w: World, s: Soldier, b: BotBrain, dt: number): void {
     if (s.hp < 100) b.waitUntil = Math.max(b.waitUntil, w.time + 1);
   }
   const lead = leaderOf(w, s);
+  if (lead && inPit(lead.x, lead.y)) { lookRound(w, s, b, dt); return; } // no way in there: wait
   if (lead) {
     // In your party: stay a few steps behind you, wherever you go.
     if (dist(s, lead) > 3.5 * TILE) go(w, s, b, lead.x, lead.y, dt, 1); else lookRound(w, s, b, dt);
@@ -560,7 +561,7 @@ function patrolGoal(w: World, b: BotBrain): NonNullable<BotBrain['goal']> {
   const n = w.map.size, house = w.rand() < 0.35;
   for (let tries = 0; tries < 400; tries++) {
     const i = Math.floor(w.rand() * n * n), c = centreOf(w.map, i), t = w.map.tiles[i];
-    if (heatAt(c.x, c.y) !== b.beat || t === Tile.Door || t === Tile.Window || !walkable(w.map, i)) continue;
+    if (heatAt(c.x, c.y) !== b.beat || inPit(c.x, c.y) || t === Tile.Door || t === Tile.Window || !walkable(w.map, i)) continue;
     if (toSafeEdge(w, c.x, c.y) < GATE_TRUCE + TILE) continue;
     if (house && tries < 300 && !w.map.houseOf?.[i]) continue;
     // Never as long as the dead allow (sim/zombies.ts CAMP_S, 45 s).

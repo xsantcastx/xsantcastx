@@ -7,7 +7,7 @@
  */
 import type { Cover } from './props';
 import { openingBlocksMove, openingBlocksSight, stampHouses, type HouseData } from './houses';
-import { CRATE_HEIGHT, HAVEN_RADIUS, MAP_PX, MAP_TILES, OUTPOST_RADIUS, OUTPOSTS, TILE } from './rules';
+import { CRATE_HEIGHT, HAVEN_RADIUS, MAP_PX, MAP_TILES, OUTPOST_RADIUS, OUTPOSTS, PIT, TILE } from './rules';
 
 export const Tile = {
   Ground: 0,
@@ -28,6 +28,8 @@ export type Tile = (typeof Tile)[keyof typeof Tile];
 export interface WarMap extends Partial<HouseData> {
   size: number;
   tiles: Uint8Array;
+  /** The city before the Arena's pit was dug: street furniture is placed from it, so the pit moves nothing elsewhere. */
+  undug?: Uint8Array;
   /** Solid props (sandbags, cars, hedgehogs…) as circles, from sim/props.ts; set by `attachCover`. */
   cover?: Cover[];
   /** Tile index → indexes into `cover` of every circle that reaches into that tile. */
@@ -159,7 +161,35 @@ export function buildAshfall(seed: number): WarMap {
 
   // The city edge: a solid wall all round.
   for (let i = 0; i < n; i++) { set(i, 0, Tile.Wall); set(i, n - 1, Tile.Wall); set(0, i, Tile.Wall); set(n - 1, i, Tile.Wall); }
-  return { size: n, tiles, ...houses };
+  const undug = tiles.slice();
+  digPit(n, tiles, houses);
+  return { size: n, tiles, undug, ...houses };
+}
+
+/**
+ * The Arena's pit from above, wall and all. Turned half round it is the same, so neither side starts better: W stops shots
+ * and eyes, C is low cover, and no line runs from one corner to the other.
+ */
+const PIT_PLAN = [
+  'WWWWWWWWW',
+  'W       W',
+  'W C   W W',
+  'W       W',
+  'W  WCW  W',
+  'W       W',
+  'W W   C W',
+  'W       W',
+  'WWWWWWWWW',
+];
+
+function digPit(n: number, tiles: Uint8Array, houses: HouseData): void {
+  PIT_PLAN.forEach((row, dy) => [...row].forEach((c, dx) => {
+    const i = (PIT.y + dy) * n + PIT.x + dx;
+    tiles[i] = c === 'W' ? Tile.Wall : c === 'C' ? Tile.Crate : Tile.Ground;
+    houses.houseOf[i] = 0;
+    houses.openings.delete(i);
+    houses.furniture.delete(i);
+  }));
 }
 
 export function tileAt(map: WarMap, tx: number, ty: number): Tile {

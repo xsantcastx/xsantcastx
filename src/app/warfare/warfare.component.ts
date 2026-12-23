@@ -26,6 +26,9 @@ import { MARKET_TABS, type MarketTab, WarfareMarketComponent } from './market.co
 import type { PetView } from './client/market-view';
 import type { BagOp } from './sim/bag';
 import { clock, metres, WarfareGame, type LockerView, type WarPage } from './client/game';
+import type { ArenaView } from './client/arena-view';
+import { WarfareArenaComponent } from './arena.component';
+import type { ArenaOp } from './sim/arena';
 import { paintBanner } from './client/war-art';
 
 export type LockerTab = 'loadout' | 'today' | 'war' | 'bounties' | 'skins' | 'pets' | 'stats' | 'front' | 'exchange';
@@ -43,7 +46,8 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareMarketComponent],
+  imports: [RouterLink, WarfareArenaComponent, WarfareMarketComponent],
+  host: { '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
   styleUrl: './warfare.component.css',
@@ -61,6 +65,9 @@ export class WarfareComponent {
   /** This browser gives us no 3D: say so instead of loading for ever. */
   readonly broken = signal(false);
   readonly menuOpen = signal(false);
+  /** Lucky's screen, while you are at the Arena. */
+  readonly arena = signal<ArenaView | null>(null);
+  readonly arenaOp = (op: ArenaOp): void => { this.game?.arena(op); };
   readonly touch = signal(false);
   /** What the phone's throw button throws; null hides it. */
   readonly throwable = signal<{ id: string; qty: number; next?: string } | null>(null);
@@ -121,6 +128,7 @@ export class WarfareComponent {
             onThrowable: held => this.throwable.set(held),
             onStance: s => this.posture.set(s),
             onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
+            onArena: v => this.arena.set(v),
             onWar: page => setTimeout(() => this.zone.run(() => { this.tab.set('war'); this.warPage.set(page); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
             onBroker: () => setTimeout(() => this.zone.run(() => { this.tab.set('exchange'); this.marketTab.set('buy'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
             hud: this.hud().nativeElement,

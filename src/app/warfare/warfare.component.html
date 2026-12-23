@@ -51,7 +51,7 @@
           <img [src]="'/assets/warfare/icons/' + g.id + '.webp'" alt="" decoding="async"><span>{{ g.qty }}</span>
         </button>
       }
-      <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.hit')" data-testid="wf-hit" (click)="hit()">
+      <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.hit')" data-testid="wf-hit" data-war (click)="hit()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.hit" /></svg>
       </button>
       <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.stance')" (click)="stance()">
@@ -60,16 +60,19 @@
       <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.swap')" (click)="swap()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.swap" /></svg>
       </button>
-      <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.heal')" data-testid="wf-heal" (click)="heal()">
+      <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.heal')" data-testid="wf-heal" data-war (click)="heal()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.heal" /></svg>
       </button>
       <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.reload')" (click)="reload()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.reload" /></svg>
       </button>
-      <button type="button" class="wf-btn" data-testid="wf-use" (pointerdown)="useDown()" (pointerup)="useUp()" (pointercancel)="useUp()" (pointerleave)="useUp()">{{ t('warfare.btn.use') }}</button>
+      <button type="button" class="wf-btn" data-testid="wf-use" data-war (pointerdown)="useDown()" (pointerup)="useUp()" (pointercancel)="useUp()" (pointerleave)="useUp()">{{ t('warfare.btn.use') }}</button>
     </div>
   }
 
+  @if (arena(); as a) {
+    <app-warfare-arena [view]="a" [act]="arenaOp" />
+  }
   @if (menuOpen()) {
     <div class="wf-locker" role="dialog" aria-modal="false" [attr.aria-label]="t('warfare.locker.title')" data-testid="wf-menu-panel">
       <div class="wf-l-dim"></div>

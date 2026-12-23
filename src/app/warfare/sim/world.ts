@@ -11,6 +11,7 @@
  *   step(w, 1 / 60);             // fixed steps
  *   w.events                     // shots, hits and kills since the last drain
  */
+import { type Arena, arenaTick, createArena, everybody, type PitDay, type PitStash, seesPit } from './arena';
 import { type ArmsHooks, type ArmsState, armsTick, blinded, createArms, dealt, smoked, smokeReach, useArms } from './arms';
 import {
   createArmory, dropGun, gunDamage, gunHit, gunPlayerKill, gunRecord, gunShot, gunSummary, gunZombieKill, issueGun,
@@ -33,7 +34,7 @@ import { createExchange, type Exchange, exchangeTick, type MarketMsg } from './e
 import { botPets, type PetBook, type PetId, petsTick } from './pets';
 import { createLoot, deathDrop, lootTick, hasRoomFor, nearestCrate, nearestPile, searchCrate, takeFromPile, zombieDrop, type LootState } from './loot';
 import {
-  BOT_COUNT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
+  BOT_COUNT, COMBAT_TAG_S, HAVEN_RADIUS, inPit, HAVEN_REGEN_PER_S,
   HEAT_HP_STEP, heatAt, MAP_PX, RESPAWN_S, SOLDIER_HP, SOLDIER_RADIUS, SOLDIER_SPEED, SPAWN_SHIELD_S,
   SWAP_S, TILE, WALKER, wayOut, activeOutpost, OUTPOST_RADIUS, OUTPOSTS, AWARENESS, VISION_FOV, VISION_RANGE, WeaponId, WEAPONS, ZOMBIE_RADIUS, ZOMBIE_SPAWN_MIN_DIST, ZOMBIE_TARGET, NIGHT_KIT,
   STANCES, ZOMBIE_HEAD, type Stance,
@@ -155,6 +156,9 @@ export interface Soldier {
   pets?: PetBook;
   /** Online, a player who is not saved between visits: they cannot trade (sim/exchange.ts). */
   guest?: boolean;
+  /** Fighting in the Arena: what they had when they went in (sim/arena.ts); and today's paid wins there. */
+  pit?: PitStash | null;
+  pitDay?: PitDay;
 }
 
 export interface Zombie {
@@ -220,6 +224,9 @@ export type WarEvent =
   | { type: 'pet'; who: string; id: PetId; first: boolean }
   // Something came into your box at the Exchange (sim/exchange.ts): `n` Scrap for a sale, or what you paid.
   | { type: 'market'; who: string; what: 'sold' | 'bought' | 'back'; id: string; n: number }
+  // The Arena (sim/arena.ts): somebody in the pit went down, a bet paid, or beating the house did.
+  | { type: 'arena'; what: 'down'; who: string; name: string; by: string; byName: string }
+  | { type: 'arena'; what: 'paid' | 'prize'; who: string; n: number }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
 
@@ -253,6 +260,8 @@ export interface World {
   /** Footprints in the ash and the last sky logged (sim/weather.ts); `sky` holds one sky for a staged test. */
   weather: WeatherState;
   sky?: Sky;
+  /** The fight in the pit, the bets on it and who is watching (sim/arena.ts). */
+  arena: Arena;
   /** Last ledger row counted toward the daily challenges (sim/challenges.ts). */
   dailySeq: number;
   /** The eight points and whose banner flies there (sim/territory.ts). */
@@ -302,6 +311,7 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     king: createKing(),
     arms: createArms(),
     weather: createWeather(startTime),
+    arena: createArena(),
     dailySeq: 0,
     territory: createTerritory(startTime),
     fame: createFame(startTime),
@@ -369,6 +379,7 @@ function placeInHaven(w: World, s: Soldier): void {
 export function step(w: World, dt: number): void {
   w.time += dt;
   for (const s of w.soldiers.values()) {
+    if (s.pit) continue; // the Arena moves them (sim/arena.ts)
     if (!s.alive) {
       if (w.time >= s.respawnAt) respawn(w, s);
       continue;
@@ -398,6 +409,7 @@ export function step(w: World, dt: number): void {
   bountyTick(w);
   supplyTick(w);
   territoryTick(w, dt);
+  arenaTick(w, dt);
   kingTick(w);
   weatherTick(w);
   challengesTick(w);
@@ -494,7 +506,7 @@ function rearm(w: World, s: Soldier): void {
 /** The HUD's and gun card's view of the gun in this soldier's hands. */
 export function activeGunSummary(w: World, id: string): GunSummary | null {
   const s = w.soldiers.get(id);
-  return s ? gunSummary(w.armory, s.guns[s.active].serial, s.id) : null;
+  return s && !s.pit && !inPit(s.x, s.y) ? gunSummary(w.armory, s.guns[s.active].serial, s.id) : null;
 }
 
 /** Name the gun in your hands: only its first Veteran owner, once. */
@@ -686,7 +698,7 @@ const armsHooks: ArmsHooks = {
 };
 
 function canBeHurt(w: World, s: Soldier): boolean {
-  return s.alive && !s.inSafe && w.time >= s.shieldUntil;
+  return s.alive && !s.inSafe && !s.pit && w.time >= s.shieldUntil;
 }
 
 /**
@@ -768,7 +780,7 @@ function turn(w: World, s: Soldier): void {
 }
 
 /** Distance along a unit ray to a circle, or null when it misses. */
-function rayCircle(ox: number, oy: number, dx: number, dy: number, cx: number, cy: number, r: number): number | null {
+export function rayCircle(ox: number, oy: number, dx: number, dy: number, cx: number, cy: number, r: number): number | null {
   const fx = cx - ox, fy = cy - oy;
   const t = fx * dx + fy * dy;
   if (t < 0) return null;
@@ -823,6 +835,8 @@ export function sightRange(w: World, s: Soldier): number {
 export function canSee(w: World, s: Soldier, x: number, y: number, targetHead = ZOMBIE_HEAD, lit = false): boolean {
   const dx = x - s.x, dy = y - s.y;
   const d = Math.hypot(dx, dy);
+  // The pit is lit from end to end, and nobody looks over its wall.
+  if (inPit(x, y) || inPit(s.x, s.y)) return inPit(x, y) && seesPit(w, s);
   if (d <= AWARENESS) return true;
   // Inside a safe zone there is no cone: you see the whole zone (owner, 2026-12-18).
   if (s.inSafe && inSafeZone(x, y, w.time) && sameSafeZone(s.x, s.y, x, y)) return true;
@@ -870,7 +884,7 @@ export function aimEnd(w: World, s: Soldier): { x: number; y: number } {
   const dx = Math.cos(s.aim), dy = Math.sin(s.aim);
   let d = rayToWall(w.map, s.x, s.y, dx, dy, Math.min(handStats(w, s).range, sightRange(w, s)), STANCES[s.stance].eye);
   if (w.arms.live.length) d = smokeReach(w, s.x, s.y, dx, dy, d); // the dot dies in smoke, and tells nobody who stands behind it
-  const bodies = [...w.zombies.map(z => ({ x: z.x, y: z.y, r: ZOMBIE_RADIUS })), ...[...w.soldiers.values()].filter(o => o !== s && o.alive).map(o => ({ x: o.x, y: o.y, r: SOLDIER_RADIUS }))];
+  const bodies = [...w.zombies.map(z => ({ x: z.x, y: z.y, r: ZOMBIE_RADIUS })), ...everybody(w).filter(o => o !== s && o.alive).map(o => ({ x: o.x, y: o.y, r: SOLDIER_RADIUS }))];
   for (const b of bodies) {
     const t = rayCircle(s.x, s.y, dx, dy, b.x, b.y, b.r);
     if (t !== null && t < d) d = t;
@@ -886,7 +900,7 @@ function spawnZombie(w: World, anywhere: boolean): void {
     const y = TILE * 2 + w.rand() * (MAP_PX - TILE * 4);
     const heat = heatAt(x, y);
     // More zombies where it is hotter: accept a spot with chance heat / 5.
-    if (heat < 2 || w.rand() * 5 > heat || inSafeZone(x, y, w.time)) continue;
+    if (heat < 2 || w.rand() * 5 > heat || inSafeZone(x, y, w.time) || inPit(x, y)) continue;
     if (!circleFree(w.map, x, y, ZOMBIE_RADIUS)) continue;
     if (!anywhere) {
       let near = false;

@@ -7,12 +7,14 @@
  * over the middle half of the world; on phones the two thumb sticks sit in the bottom corners.
  */
 import {
-  activeOutpost, AWARENESS, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
+  activeOutpost, AWARENESS, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, inPit, type KeeperId, MAP_PX, PIT, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
 } from '../sim/rules';
 import { SOLDIER_RADIUS, type Stance, STANCES, VISION_RANGE } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
 import { crown, paintMap, WarHud, type ChipTone } from './hud-dom';
 import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
+import { ARENA, type ArenaOp, bodyOf, everybody, seatOf } from '../sim/arena';
+import { arenaView, type ArenaView } from './arena-view';
 import { cleanName } from '../sim/protocol';
 import { FrontNet, frontServerUrl, goSolo, playingSolo } from './net';
 import { WarScene } from './scene3d';
@@ -87,6 +89,8 @@ const BODY_PX = 15;
 const PILE_LINES = 5;
 /** The sight mask's pixels per CSS pixel. */
 const MASK_SCALE = 0.5;
+/** The keys that still do something in the pit. */
+const PIT_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyR', 'KeyQ', 'Digit1', 'Digit2', 'KeyC', 'KeyZ', 'Space']);
 /** "The dead got you" stays this long over the start of the zombie minute. */
 const ROSE_LINE_S = 5;
 
@@ -101,6 +105,8 @@ export interface GameHost {
   onStance: (s: Stance) => void;
   /** You spoke to the Judge: open the Locker on his page. */
   onJudge: () => void;
+  /** What the Arena shows you, while you stand with Lucky or fight in the pit; null otherwise. */
+  onArena: (v: ArenaView | null) => void;
   /** You read Haven's wall or the statue: open the Locker on that page. */
   onWar: (page: WarPage) => void;
   /** You spoke to the Broker: open the Exchange. */
@@ -474,11 +480,13 @@ export class WarfareGame {
     writeHall(this.world.fame);
   }
 
-  /** Mags, the Judge or the Broker, when you stand with them: the use key talks instead of using the nearest door or crate. */
+  /** Mags, the Judge, the Broker or Lucky, when you stand with them: the use key talks instead of using the nearest door or crate. */
   private atKeeper(): Exclude<KeeperId, 'ivy'> | null {
     if (!canTrade(this.me)) return null;
-    for (const k of KEEPERS) if (k.id !== 'ivy' && Math.hypot(this.me.x - k.x, this.me.y - k.y) < KEEPER_REACH) return k.id;
-    return null;
+    // Two of them can be in reach: the nearer one answers.
+    const far = (k: { x: number; y: number }) => Math.hypot(this.me.x - k.x, this.me.y - k.y);
+    const k = KEEPERS.filter(q => q.id !== 'ivy' && far(q) < KEEPER_REACH).sort((a, b) => far(a) - far(b))[0];
+    return (k?.id as Exclude<KeeperId, 'ivy'> | undefined) ?? null;
   }
 
   private read(page: WarPage): void { this.keys.clear(); this.host.onWar(page); }
@@ -495,10 +503,59 @@ export class WarfareGame {
     this.keys.clear();
     if (to === 'judge') { this.host.onJudge(); return; }
     if (to === 'broker') { this.host.onBroker(); return; }
+    if (to === 'lucky') { if (this.host.touch) setTimeout(() => this.arena({ op: 'arena', do: 'watch' }), 300); else this.arena({ op: 'arena', do: 'watch' }); return; }
     this.news.traded = true;
     // Mags' goods open beside your Bag (D2's vendor screen). On a phone the tap that talked would also land
     // on what opens under it, so it opens a beat later.
     if (this.host.touch) setTimeout(() => this.bag.openTrade(), 300); else this.bag.openTrade();
+  }
+
+  // ── The Arena ────────────────────────────────────────────────────────────
+
+  /** At Lucky's rail, in the pit yourself, or neither. */
+  private get pit(): 'watch' | 'fight' | null { return inPit(this.me.x, this.me.y) ? 'fight' : this.world.arena.watching.has(ME) ? 'watch' : null; }
+
+  /** One button of Lucky's screen. */
+  arena(op: ArenaOp): void {
+    const { watching } = this.world.arena;
+    if (!this.bagOp(op)) return;
+    // Online the server answers in a moment; whether you look on is yours to say.
+    if (op.do === 'watch') { watching.add(ME); this.letGo(); this.bag.setOpen(false); } else if (op.do === 'leave') watching.delete(ME);
+    this.arenaAt = 0;
+    this.save();
+  }
+
+  private arenaAt = 0;
+  private arenaSaid = '';
+  private arenaGot = 0;
+  /** Ten times a second, and at once after a press: what Lucky's screen says, sent on when it changed. */
+  private showArena(): void {
+    const pit = this.pit, now = performance.now();
+    // The line dropped, or you were carried off: Lucky's screen goes with it.
+    if (pit === 'watch' && (!canTrade(this.me) || (this.net && this.net.status !== 'online'))) { this.world.arena.watching.delete(ME); return; }
+    if (this.world.arena.phase === 'bets') this.arenaGot = 0;
+    if (now < this.arenaAt) return;
+    this.arenaAt = now + 100;
+    const v = pit ? arenaView(this.world, this.me, this.arenaGot, this.host.t('warfare.you')) : null, said = JSON.stringify(v);
+    if (said === this.arenaSaid) return;
+    this.arenaSaid = said;
+    this.host.onArena(v);
+  }
+
+  /** The free part of the screen, between Lucky's plates. */
+  private pitFrame(pit: 'watch' | 'fight' | null): { top: number; bottom: number } | null {
+    if (!pit) return null;
+    const small = this.h <= 520 || this.w <= 900, top = small ? 54 : 84;
+    return { top, bottom: this.h - (pit === 'fight' ? 8 : this.w <= 600 ? 220 : small ? 112 : 150) };
+  }
+
+  /** What happened in the pit: who went down, and what came your way. */
+  private arenaNews(e: Extract<WarEvent, { type: 'arena' }>): void {
+    if (e.what !== 'down') { if (e.who === ME) { this.arenaGot += e.n; this.gain('scrap', e.n, true); this.save(); } return; }
+    const s = bodyOf(this.world, e.who);
+    this.view.addFallen(this.world, e.who, e.by);
+    if (s) this.view.addBlood(s.x, s.y);
+    if (e.by === ME && s) this.feedback.kill(s.x, s.y, s.id);
   }
 
   /** The heal key: start the right medicine from the bag (sim/bag.ts bestMedicine). */
@@ -613,6 +670,8 @@ export class WarfareGame {
     this.pulse();
     // Camera follows you, leaning a little toward where you aim.
     // A scope pushes the view out along the barrel by half the reach it adds, on phones too.
+    this.showArena();
+    this.view.setPit(this.pitFrame(this.pit));
     const reach = this.me.alive && !this.me.risen ? handStats(this.world, this.me).viewMul - 1 : 0;
     const lean = (this.host.touch ? 0 : 48) + reach * VISION_RANGE * 0.5;
     const tx = this.me.x + Math.cos(this.me.aim) * lean;
@@ -634,12 +693,16 @@ export class WarfareGame {
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) my -= 1;
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) my += 1;
     let aim = this.lastAim;
+    // At the rail you only look on; before the count is over nobody moves (the server says so too).
+    const pit = this.pit, a = this.world.arena;
+    if (pit === 'watch') return { ...idleInput(), aim };
     let fire = this.mouseDown;
     if (this.moveStick) {
       const v = stickVector(this.moveStick);
       mx = v.x; my = v.y;
     }
     // Keys and sticks are screen-relative (W walks up the screen); the sim wants world directions.
+    if (pit === 'fight' && a.phase === 'fight' && this.world.time < a.goAt) mx = my = 0;
     const move = this.view.screenToWorldDir(mx, my);
     mx = move.x; my = move.y;
     if (this.aimStick) {
@@ -687,7 +750,7 @@ export class WarfareGame {
       if (off < near && py < feet.y + 6 && py > top.y - 4 && this.sees(o.x, o.y, head)) { best = o; near = off; }
     };
     for (const z of this.world.zombies) look(z, z.kind === 'king' ? 2.5 : 1.6);
-    for (const s of this.world.soldiers.values()) if (s !== this.me && s.alive) look(s, s.stance === 'prone' ? 0.6 : s.stance === 'crouch' ? 1.1 : 1.6, headOf(s));
+    for (const s of everybody(this.world)) if (s !== this.me && s.alive) look(s, s.stance === 'prone' ? 0.6 : s.stance === 'crouch' ? 1.1 : 1.6, headOf(s));
     return best;
   }
 
@@ -715,7 +778,7 @@ export class WarfareGame {
       if (d < bd && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= half + (wide ? Math.asin(Math.min(1, SOLDIER_RADIUS / Math.max(1, d))) : 0) && this.sees(o.x, o.y, head)) { best = o; bd = d; }
     };
     for (const z of this.world.zombies) look(z);
-    for (const s of this.world.soldiers.values()) if (s !== this.me && s.alive && !s.inSafe && !this.social.inParty(s.id)) look(s, headOf(s));
+    for (const s of everybody(this.world)) if (s !== this.me && s.alive && !s.inSafe && !this.social.inParty(s.id)) look(s, headOf(s));
     return best;
   }
 
@@ -734,6 +797,7 @@ export class WarfareGame {
       this.social.onEvent(e);
       this.sound.event(e);
       if (e.type === 'heard') continue; // only a sound
+      if (e.type === 'arena') { this.arenaNews(e); continue; }
       if (e.type === 'ration' && e.victim === ME) this.rationUntil = this.world.time + 8;
       if (e.type === 'skinReady' && e.victim === ME) this.skinReady = { gun: e.weapon, skin: e.name, until: this.world.time + 10 };
       if (e.type === 'death') this.view.addFallen(this.world, e.victim, e.by);
@@ -989,6 +1053,7 @@ export class WarfareGame {
   }
 
   private sees(x: number, y: number, head?: number, lit?: boolean): boolean {
+    if (this.pit) return inPit(x, y); // lit from end to end, and nothing else is on the screen
     return !this.me.alive || canSee(this.world, this.me, x, y, head, lit);
   }
 
@@ -1008,6 +1073,7 @@ export class WarfareGame {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   private drawDarkness(): void {
+    if (this.pit) { this.drawPitEdge(); return; }
     if (!this.me.alive) return;
     const m = this.mask;
     // Painted small and stretched: its edges are soft anyway, and a full-size mask was the HUD's biggest cost.
@@ -1082,6 +1148,20 @@ export class WarfareGame {
     this.drawFog(day);
   }
 
+  /** The Arena at night is a lit room in a dark street: everything outside its walls falls away. */
+  private drawPitEdge(): void {
+    const g = this.ctx, at = (x: number, y: number, h = 0) => this.view.toScreen((PIT.x + x) * TILE, (PIT.y + y) * TILE, h), n = PIT.size;
+    const pts = [at(0, n), at(0, n, 1.35), at(0, 0, 1.35), at(n, 0, 1.35), at(n, 0), at(n, n)];
+    g.save();
+    g.fillStyle = `rgba(4,3,4,${0.8 - 0.3 * clockAt(this.world.time).daylight})`;
+    g.beginPath();
+    g.rect(0, 0, this.w, this.h);
+    pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+    g.closePath();
+    g.fill('evenodd');
+    g.restore();
+  }
+
   /** Fog closes in round you: clear at your feet, a grey wall where your sight ends (sim/weather.ts). Thermal looks through it. */
   private drawFog(day: number): void {
     const now = weatherNow(this.world);
@@ -1104,7 +1184,7 @@ export class WarfareGame {
   private drawGunLights(): void {
     const g = this.ctx;
     for (const s of this.world.soldiers.values()) {
-      if (!s.alive || s.risen || s.inSafe) continue;
+      if (!s.alive || s.risen || s.inSafe || this.pit) continue;
       const { laser, light } = handStats(this.world, s);
       if (!laser && !light) continue;
       const lit = light && torchLit(this.world, s);
@@ -1176,6 +1256,8 @@ export class WarfareGame {
     const mates = new Set(party?.members.filter(m => !m.me).map(m => m.id));
     // In a safe zone a tag can be clicked to invite. Only the tag under the pointer says so (D2R shows a
     // name and nothing else); the chat hint already tells players how to invite.
+    const pit = this.pit;
+    if (pit) { this.drawFighters(); return; }
     const canInvite = this.me.alive && this.me.inSafe && (party?.members.length ?? 1) < 4;
     for (const s of this.world.soldiers.values()) {
       if (s.id === ME || !s.alive || mates.has(s.id) || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y, headOf(s), torchLit(this.world, s))) continue;
@@ -1215,6 +1297,18 @@ export class WarfareGame {
       const p = this.view.toScreen(this.me.x, this.me.y, 0.7);
       g.strokeStyle = 'rgba(217,164,65,0.8)'; g.lineWidth = 2;
       g.beginPath(); g.ellipse(p.x, p.y, 26, 34, 0, 0, Math.PI * 2); g.stroke();
+    }
+  }
+
+  /** Over the fighters: name and health in their side's colour, yours too. */
+  private drawFighters(): void {
+    const a = this.world.arena;
+    for (const s of everybody(this.world)) {
+      const side = seatOf(a, s.id);
+      if (side === null || !s.alive || !inPit(s.x, s.y)) continue;
+      const p = this.view.toScreen(s.x, s.y, 1.6), left = a.told?.left[side][a.sides[side].findIndex(q => q.id === s.id)];
+      this.bar(p.x, p.y, 34, left ?? (s.hp + s.armour) / (SOLDIER_HP + ARENA.armour), side ? '#4a84c4' : '#c43e2c');
+      this.tag(s.id === ME ? this.host.t('warfare.you') : s.name, p.x, p.y - 5, side ? '#a8d0ff' : '#ffb296');
     }
   }
 
@@ -1314,7 +1408,7 @@ export class WarfareGame {
     this.living = living;
     const inf = living && me.infection ? me.infection : null;
     this.dom.update({
-      chip: me.alive && !inf ? this.notice() : null,
+      chip: me.alive && !inf && !this.pit ? this.notice() : null,
       killLine: kl ? { text: kl.text, alpha: Math.min(1, (kl.life - kl.age) / 0.4) } : null,
       hp: me.hp,
       hpMax: me.risen ? RISEN.hp : SOLDIER_HP,
@@ -1330,6 +1424,15 @@ export class WarfareGame {
 
     this.drawHitArcs();
     this.prompts = [];
+    const pit = this.pit;
+    if (pit) {
+      const mine = pit === 'fight' && me.alive;
+      if (mine && this.host.touch) { this.drawStick(this.moveStick, 90, this.h - 90); this.drawStick(this.aimStick, this.w - 90, this.h - 90); }
+      if (mine) this.drawAmmo(true); else if (!this.host.touch) this.drawCross();
+      this.drawGains();
+      this.feedback.draw(g, this.lastFrameDt, (x, y, h) => this.view.toScreen(x, y, h), this.host.touch ? null : { x: this.mouseX, y: this.mouseY }, this.w, this.h);
+      return;
+    }
     this.drawLoot();
     if (me.alive && !me.risen) {
       this.drawPoint();
@@ -1844,6 +1947,14 @@ export class WarfareGame {
    * Ammo is a small number by the crosshair (owner, 2026-12-18). Desktop: a small crosshair at the mouse
    * with "24 / 30" beside it; phones: next to the aim stick. Reloading shows as a thin ring filling up.
    */
+  private drawCross(): void {
+    const g = this.ctx, cx = this.mouseX, cy = this.mouseY;
+    g.strokeStyle = 'rgba(232,216,176,0.85)'; g.lineWidth = 2;
+    g.beginPath();
+    for (const [a, b, c, d] of [[0, -14, 0, -5], [0, 5, 0, 14], [-14, 0, -5, 0], [5, 0, 14, 0]]) { g.moveTo(cx + a, cy + b); g.lineTo(cx + c, cy + d); }
+    g.stroke();
+  }
+
   private drawAmmo(alive: boolean): void {
     const g = this.ctx;
     const me = this.me;
@@ -1861,10 +1972,7 @@ export class WarfareGame {
       if (reload !== null) this.ring(ox, oy, ring, reload);
     } else {
       const cx = this.mouseX, cy = this.mouseY;
-      g.strokeStyle = 'rgba(232,216,176,0.85)'; g.lineWidth = 2;
-      g.beginPath();
-      for (const [a, b, c, d] of [[0, -14, 0, -5], [0, 5, 0, 14], [-14, 0, -5, 0], [5, 0, 14, 0]]) { g.moveTo(cx + a, cy + b); g.lineTo(cx + c, cy + d); }
-      g.stroke();
+      this.drawCross();
       ring = 19;
       if (reload !== null) this.ring(cx, cy, ring, reload);
       x = cx + 24; y = cy + 12;
@@ -1948,10 +2056,14 @@ export class WarfareGame {
     this.cleanups.push(() => ro.disconnect());
     on(window, 'keydown', e => {
       // Esc closes the inventory first (owner, 2026-12-19); only with nothing open does it bring up the menu.
+      const pit = this.pit;
+      if (e.code === 'Escape' && pit) { e.preventDefault(); if (pit === 'watch') this.arena({ op: 'arena', do: 'leave' }); return; }
       if (e.code === 'Escape') { if (this.bag.isOpen) { e.preventDefault(); this.bag.setOpen(false); } else this.host.onMenu(); return; }
       if ((e.target as HTMLElement)?.closest?.('button, a, input, select')) return;
       this.net?.comeBack();
       if (this.menu) return;
+      // In the pit: walk, shoot, reload, swap and crouch. Your bag, grenades and the doors stay outside.
+      if (pit === 'watch' || (pit && !PIT_KEYS.has(e.code))) { if (e.code === 'Tab' && pit === 'fight') e.preventDefault(); return; }
       if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); this.keys.clear(); this.chat.open(); return; }
       this.keys.add(e.code);
       if (e.code === 'Digit1') this.pressedSwap = 0;
@@ -2185,6 +2297,12 @@ export class WarfareGame {
         return !s.alive;
       },
       hunt: (id: string) => this.hunt(id),
+      /** Lucky's screen as it stands, and the fight itself: arenaSkip ends the wait. */
+      arena: () => ({ ...arenaView(this.world, this.me, this.arenaGot, this.host.t('warfare.you')), pit: this.pit, at: { x: this.me.x, y: this.me.y } }),
+      arenaSkip: () => { const a = this.world.arena; if (a.phase === 'bets' || a.phase === 'result') a.until = this.world.time; },
+      /** Everybody on this side of the pit goes down at once. */
+      arenaDrop: (side: 0 | 1) => { const a = this.world.arena; for (const s of everybody(this.world)) if (inPit(s.x, s.y) && seatOf(a, s.id) === side) { s.hp = 0; s.armour = 0; s.alive = false; } },
+      purse: (n: number) => { this.me.scrap = n; },
       /** The points, the board and what you won. */
       war: () => ({ ...warView(this.world, this.me, this.going, undefined), holds: this.world.territory.holds.map(h => ({ ...h })), daysWon: this.me.days ?? [], at: TERRITORIES }),
       /** Stand in a point's circle, a rival beside you if asked, in daylight, with the dead and the rest away; bots do not raid. */
@@ -2273,7 +2391,7 @@ export class WarfareGame {
 
 /** How near the wall or the statue is near enough to read. */
 const WALL_REACH = 2.1 * TILE;
-const TALK: Readonly<Record<Exclude<KeeperId, 'ivy'>, string>> = { mags: 'warfare.shop.talk', judge: 'warfare.bounty.talk', broker: 'warfare.market.talk' };
+const TALK: Readonly<Record<Exclude<KeeperId, 'ivy'>, string>> = { mags: 'warfare.shop.talk', judge: 'warfare.bounty.talk', broker: 'warfare.market.talk', lucky: 'warfare.arena.talk' };
 const KEEPERS = HAVEN_KEEPERS.map(k => ({ id: k.id, x: MAP_PX / 2 + k.dx * TILE, y: MAP_PX / 2 + k.dy * TILE }));
 
 function stickVector(s: Stick): { x: number; y: number; len: number } {

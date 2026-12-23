@@ -7,6 +7,7 @@
  * items that no longer exist, and a broken one is refused whole, leaving the fresh soldier as they were.
  * Pure TypeScript, no DOM.
  */
+import { openStake, type PitDay, readPitDay } from './arena';
 import { handsToBag, refreshGear } from './bag';
 import { headsAmong, type Head, heldByPayer, payerGone, POSTER_MAX, type PriceLine, putUp, unclaimed } from './bounty';
 import { type Daily, dayOf, readDaily } from './challenges';
@@ -43,23 +44,26 @@ export interface SoldierSave {
   days?: number[];
   pets?: PetBook;
   trade?: TradeSave;
+  pitDay?: PitDay;
 }
 
 /** What stays up while you are away: what you paid to have others hunted, what others paid for you, and the heads in your bag. */
 export interface BountySave { mine: { target: string; pay: number }[]; onMe: PriceLine[]; heads: Head[] }
 
 /** What outlives a death: banked Scrap, gun skins and the kills to buy them, the luck counter, the totals, today's challenges, the banner and the days won. Written while dead, so closing the page never undoes one. */
-export interface FallenSave { v: number; dead: true; scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave }
+export interface FallenSave { v: number; dead: true; scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave; pitDay?: PitDay }
 
 /** Everything, while alive; only what outlives a death otherwise. */
-export function saveSoldier(w: World, s: Soldier): SoldierSave | FallenSave {
-  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, []), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s) };
+export function saveSoldier(w: World, now: Soldier): SoldierSave | FallenSave {
+  // In the Arena's pit: what is theirs, not what they were lent. A bet they could still take back is theirs too.
+  const s: Soldier = { ...now, ...(now.pit ? { ...now.pit, alive: true } : {}), scrap: (now.scrap ?? 0) + openStake(w, now.id) };
+  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, []), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s), pitDay: s.pitDay };
   handsToBag(w, s); // the rounds in the magazine
   const items = [...s.inv.items.values()];
   const serials = new Set([...items.map(i => i.serial), ...s.guns.map(g => g.serial)]);
   return {
     v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active,
-    records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, items), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s),
+    records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, items), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s), pitDay: s.pitDay,
   };
 }
 
@@ -201,10 +205,11 @@ function load(w: World, s: Soldier, raw: unknown): boolean {
   return true;
 }
 
-function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave }): void {
+function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave; pitDay?: PitDay }): void {
   s.scrap = count(m.scrap);
   s.pity = count(m.pity);
   s.days = readDays(m.days, dayOf(w.time));
+  s.pitDay = readPitDay(m.pitDay);
   s.banner = readBanner(m.banner, s.days);
   s.skins = readSkins(m.skins, s.days);
   wearSkins(w, s);

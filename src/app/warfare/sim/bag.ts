@@ -11,6 +11,7 @@
  * - Right-click (long-press on a phone) to use medicine, to fit, or to take from the ground.
  * Pure TypeScript, no DOM: the server runs it too.
  */
+import { type ArenaOp, arenaOp } from './arena';
 import { readyThrowable } from './arms';
 import { gunRecord } from './guns';
 import {
@@ -27,7 +28,7 @@ import { callPet, type PetId } from './pets';
 import { buySkin, paintGun, wearSkins } from './skins';
 import { setBanner } from './territory';
 import type { BagStateMsg, ItemView } from './protocol';
-import { SOLDIER_HP } from './rules';
+import { inPit, SOLDIER_HP } from './rules';
 import type { Soldier, World } from './world';
 
 export type BagOp =
@@ -51,7 +52,8 @@ export type BagOp =
   | { op: 'xbuy'; n: number }
   | { op: 'xwish'; id: string; price: number }
   | { op: 'xback'; n: number }
-  | { op: 'xcollect' };
+  | { op: 'xcollect' }
+  | ArenaOp;
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
@@ -118,13 +120,14 @@ export function refreshGear(s: Soldier): void {
 /** The live numbers of a gun in hand (its attachments on). */
 export function handStats(w: World, s: Soldier, k: 0 | 1 = s.active): GunStats {
   const g = s.guns[k];
+  if (inPit(s.x, s.y)) return gunStats(g.id, []); // lent by the Arena
   const rec = gunRecord(w.armory, g.serial);
   return gunStats(g.id, rec ? rec.attachments.map(a => a.id) : []);
 }
 
 /** Rounds of this gun's calibre in the bag (bots carry endless rounds). */
 export function reserveAmmo(s: Soldier, k: 0 | 1 = s.active): number {
-  if (s.bot) return Infinity;
+  if (s.bot || inPit(s.x, s.y)) return Infinity;
   let n = 0;
   const id = ammoFor(s.guns[k].id);
   for (const p of s.inv.bag) { const it = s.inv.items.get(p.uid)!; if (it.id === id) n += it.qty; }
@@ -173,7 +176,8 @@ export function bareSlot(s: Soldier, id: string): EquipSlot | null {
 
 /** Apply one action from the Bag screen. False (and nothing changed) when it is not allowed. */
 export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
-  if (!s.alive || s.risen) return false;
+  if (op.op === 'arena') return arenaOp(w, s, op);
+  if (!s.alive || s.risen || s.pit) return false;
   const size = sizer(w);
   let ok = false;
   switch (op.op) {
@@ -343,11 +347,11 @@ export interface Blip { x: number; y: number; dead: boolean }
  * this to its owner once per pulse, so it never leaks more than the sensor shows.
  */
 export function heartbeat(w: World, s: Soldier): Blip[] {
-  if (!s.alive || s.risen || !handStats(w, s).heartbeat) return [];
+  if (!s.alive || s.risen || s.pit || !handStats(w, s).heartbeat) return [];
   const out: Blip[] = [];
   const near = (x: number, y: number) => Math.hypot(x - s.x, y - s.y) <= HEARTBEAT_RANGE;
   for (const o of w.soldiers.values()) {
-    if (o === s || !o.alive || o.stance === 'prone' || sameParty(w, s.id, o.id) || !near(o.x, o.y)) continue;
+    if (o === s || !o.alive || o.stance === 'prone' || o.pit || sameParty(w, s.id, o.id) || !near(o.x, o.y)) continue;
     out.push({ x: o.x, y: o.y, dead: !!o.risen });
   }
   for (const z of w.zombies) if (near(z.x, z.y)) out.push({ x: z.x, y: z.y, dead: true });
