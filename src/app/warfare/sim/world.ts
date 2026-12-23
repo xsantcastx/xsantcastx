@@ -32,6 +32,7 @@ import {
   SWAP_S, TILE, WALKER, activeOutpost, OUTPOST_RADIUS, OUTPOSTS, AWARENESS, VISION_FOV, VISION_RANGE, WeaponId, WEAPONS, ZOMBIE_RADIUS, ZOMBIE_SPAWN_MIN_DIST, ZOMBIE_TARGET, NIGHT_KIT,
   STANCES, ZOMBIE_HEAD, type Stance,
 } from './rules';
+import { type SkinBook, skinKill, wearSkins } from './skins';
 import {
   bloaterBlast, createUndead, docIvyCures, infect, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, RISEN, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
   type Infection, type RisenState, type UndeadKind, type UndeadState, type ZombieKind, clockAt,
@@ -113,8 +114,8 @@ export interface Soldier {
   scrap?: number;
   /** Mags fronts rounds again from this time (sim/shop.ts RATION). */
   rationAt?: number;
-  /** Gun finishes bought with Scrap (sim/skins.ts): yours for good, like the Scrap. */
-  skins?: string[];
+  /** Kills to spend on skins and the skins bought, per gun model (sim/skins.ts): yours for good, like the Scrap. */
+  skins?: SkinBook;
   /** Crates searched since the last rare find (sim/loot.ts RARE_PITY). */
   pity?: number;
   /** Medicine being used: item id and when it takes effect (sim/bag.ts). */
@@ -152,6 +153,8 @@ export type WarEvent =
   | { type: 'bitten'; victim: string; until: number }
   | { type: 'cured'; victim: string }
   | { type: 'ration'; victim: string; n: number }
+  // Your kills now pay for this gun's next skin (sim/skins.ts); `name` = the skin.
+  | { type: 'skinReady'; victim: string; weapon: WeaponId; name: string }
   | { type: 'blast'; x: number; y: number }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
@@ -361,6 +364,7 @@ function rearm(w: World, s: Soldier): void {
     const id = START_KIT[slot];
     s.guns[slot] = { id, ammo: WEAPONS[id].magazine, serial: issueGun(w.armory, w.ledger, w.time, id, s).serial };
   }
+  wearSkins(w, s);
 }
 
 /** The HUD's and gun card's view of the gun in this soldier's hands. */
@@ -512,6 +516,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
       partyKill(w, s.id, true);
       w.events.push({ type: 'zombieKill', killer: s.id, x: hitZ.x, y: hitZ.y });
       const kp = gunZombieKill(w.armory, w.ledger, w.time, gun.serial, zombieType, dist, hitZ);
+      skinKill(w, s, gun.serial);
       record(w.ledger, { t: w.time, kind: 'zombieKill', actor: s.id, target: zid, weapon: gun.id, serial: gun.serial, kp, x: hitZ.x, y: hitZ.y, dist, zombieType });
       zombieDrop(w, zombieType, hitZ.x, hitZ.y);
       const dead = hitZ;
@@ -565,6 +570,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
     w.events.push({ type: 'zombieKill', killer: by.id, x: s.x, y: s.y });
     const used = by.guns[by.active].serial;
     const kp = by.risen ? 0 : gunZombieKill(w.armory, w.ledger, w.time, used, 'walker', dist, s);
+    if (!by.risen) skinKill(w, by, used);
     record(w.ledger, { t: w.time, kind: 'zombieKill', actor: by.id, target: s.id, weapon: weapon ?? undefined, serial: used, kp, x: s.x, y: s.y, dist, zombieType: 'risen' });
   } else if (by && by.risen) {
     // A soldier playing a zombie bit this one to death: no gun changes hands.
@@ -578,11 +584,13 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
     w.events.push({ type: 'kill', killer: by.id, killerName: by.name, victim: s.id, victimName: s.name, weapon: weapon ?? 'ridgeback' });
     const used = by.guns[by.active].serial;
     const kp = gunPlayerKill(w.armory, w.ledger, w.time, used, s, gunRecord(w.armory, lost.serial)?.tier ?? 0, dist);
+    if (kp > 0) skinKill(w, by, used); // the same victim again within 10 minutes pays nothing, as with Kill Points
     record(w.ledger, { t: w.time, kind: 'kill', actor: by.id, target: s.id, weapon: weapon ?? undefined, serial: used, kp, x: s.x, y: s.y, dist });
     // The killer takes the gun from the victim's hands, record and attachments and all (sim/guns.ts).
     const slot = WEAPONS[lost.id].slot;
     const kept = settleKillLoot(w.armory, w.ledger, w.time, by.guns[slot].serial, lost.serial, by);
     if (kept === lost.serial) by.guns[slot] = { id: lost.id, ammo: lost.ammo, serial: lost.serial };
+    wearSkins(w, by);
     handsToBag(w, by); // the gun the killer let go lands at their feet
   } else {
     dropGun(w.armory, w.ledger, w.time, lost.serial, s);

@@ -5,7 +5,7 @@ import { sizer } from './loot';
 import { sanitizeBagOp } from './protocol';
 import { HAVEN_RADIUS, MAP_PX, NIGHT_KIT, STANCES, TILE, VISION_RANGE, WALKER } from './rules';
 import { loadSoldier, saveSoldier } from './save';
-import { SKINS } from './skins';
+import { skinDef, skinKill, SKINS, skinView, wearSkins } from './skins';
 import { addSoldier, aimEnd, canSeeSoldier, createWorld, gogglesOn, type Soldier, sightRange, step, torchLit, type World } from './world';
 import { DAY_CYCLE_S, newZombieStats, NIGHT_S } from './zombies';
 
@@ -83,41 +83,67 @@ describe('Warfare: the night kit', () => {
   });
 });
 
-describe('Warfare: gun finishes', () => {
-  it('buys a finish once, in Haven, with Scrap, and paints only with finishes you own', () => {
+describe('Warfare: gun skins', () => {
+  const kills = (w: World, me: Soldier, n: number, hand: 0 | 1 = 0) => { for (let i = 0; i < n; i++) skinKill(w, me, me.guns[hand].serial); };
+  const paint = (w: World, me: Soldier, hand: 0 | 1 = 0) => gunRecord(w.armory, me.guns[hand].serial)!.skin;
+
+  it('buys the next skin with that gun\'s kills, in order, and puts it on', () => {
     const { w, me } = front(DAY);
-    me.scrap = 700;
-    expect(applyBagOp(w, me, { op: 'buySkin', id: 'ash' })).toBeFalse(); // out in the city
-    me.x = C; me.y = C; me.inSafe = true;
-    expect(applyBagOp(w, me, { op: 'paint', hand: 0, id: 'ash' })).toBeFalse();
-    expect(applyBagOp(w, me, { op: 'buySkin', id: 'bone' })).toBeFalse(); // too dear
-    expect(applyBagOp(w, me, { op: 'buySkin', id: 'ash' })).toBeTrue();
-    expect(applyBagOp(w, me, { op: 'buySkin', id: 'ash' })).toBeFalse();
-    expect(me.scrap).toBe(100);
-    expect(applyBagOp(w, me, { op: 'paint', hand: 0, id: 'ash' })).toBeTrue();
-    expect(gunRecord(w.armory, me.guns[0].serial)!.skin).toBe('ash');
-    expect(w.ledger.pending.filter(r => r.kind === 'buySkin' || r.kind === 'paint').length).toBe(2);
+    me.scrap = 9999;
+    kills(w, me, 24);
+    expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'ash' })).toBeFalse(); // one short, and Scrap is no help
+    kills(w, me, 36);
+    expect(w.events.filter(e => e.type === 'skinReady').length).toBe(1);
+    expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'moss' })).toBeFalse(); // Ash comes first
+    expect(applyBagOp(w, me, { op: 'paint', hand: 0, id: 'ash' })).toBeFalse(); // not bought
+    expect(applyBagOp(w, me, { op: 'buySkin', hand: 1, id: 'ash' })).toBeFalse(); // the pistol made none
+    expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'ash' })).toBeTrue();
+    expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'ash' })).toBeFalse();
+    expect(skinView(w, me, 0)).toEqual({ kills: 35, owned: ['factory', 'ash'], on: 'ash', next: skinDef('moss')! });
+    expect(paint(w, me)).toBe('ash');
+    expect(me.scrap).toBe(9999);
+    expect(applyBagOp(w, me, { op: 'paint', hand: 0, id: 'factory' })).toBeTrue();
+    expect(paint(w, me)).toBeUndefined();
   });
 
-  it('keeps finishes through a save and through a death, and drops ids nobody sells', () => {
+  it('pays one kill for each of the dead shot with the gun', () => {
     const { w, me } = front(DAY);
-    me.skins = ['ash', 'golden_cheat'];
-    gunRecord(w.armory, me.guns[0].serial)!.skin = 'ash';
-    const again = front(DAY);
-    expect(loadSoldier(again.w, again.me, JSON.parse(JSON.stringify(saveSoldier(w, me))))).toBeTrue();
-    expect(again.me.skins).toEqual(['ash']);
-    expect(gunRecord(again.w.armory, again.me.guns[0].serial)!.skin).toBe('ash');
+    w.zombies.push({ id: 1, x: me.x + 80, y: me.y, hp: 1, maxHp: 40, heat: 2, targetId: null, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0 });
+    me.input = { ...me.input, aim: 0, fire: true };
+    for (let i = 0; i < 60 && !me.zombieKills; i++) step(w, 1 / 60);
+    expect(me.zombieKills).toBe(1);
+    expect(skinView(w, me, 0).kills).toBe(1);
+  });
+
+  it('keeps kills and skins through a save and through a death, and refuses a cheated save', () => {
+    const { w, me } = front(DAY);
+    kills(w, me, 30);
+    applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'ash' });
+    const load = (raw: unknown) => { const f = front(DAY); expect(loadSoldier(f.w, f.me, JSON.parse(JSON.stringify(raw)))).toBeTrue(); return f; };
+    const again = load(saveSoldier(w, me));
+    expect(skinView(again.w, again.me, 0)).toEqual(skinView(w, me, 0));
     me.alive = false;
-    const after = front(DAY);
-    loadSoldier(after.w, after.me, JSON.parse(JSON.stringify(saveSoldier(w, me))));
-    expect(after.me.skins).toEqual(['ash']);
-    expect(gunRecord(after.w.armory, after.me.guns[0].serial)!.skin).toBeUndefined();
+    const after = load(saveSoldier(w, me));
+    expect(after.me.skins).toEqual({ ridgeback: { kills: 5, bought: 1, on: 'ash' } });
+    expect(paint(after.w, after.me)).toBe('ash'); // the new gun wears your skin
+    const cheat = load({ ...saveSoldier(w, me), skins: { ridgeback: { kills: -5, bought: 1, on: 'blood' }, golden: { kills: 9, bought: 9, on: 'x' } } });
+    expect(cheat.me.skins).toEqual({ ridgeback: { kills: 0, bought: 1, on: 'factory' } });
+    expect(load({ ...saveSoldier(w, me), skins: ['ash'] }).me.skins).toEqual({}); // the old list of bought finishes
   });
 
-  it('refuses paint jobs for a hand or finish that does not exist', () => {
+  it('leaves the paint on a gun somebody else painted', () => {
+    const { w, me } = front(DAY);
+    me.skins = { ridgeback: { kills: 0, bought: 1, on: 'ash' } };
+    gunRecord(w.armory, me.guns[0].serial)!.skin = 'blood';
+    wearSkins(w, me);
+    expect(paint(w, me)).toBe('blood');
+  });
+
+  it('refuses a hand or skin that does not exist, and every skin costs more than the one before', () => {
     expect(sanitizeBagOp({ op: 'paint', hand: 2, id: 'ash' })).toBeNull();
-    expect(sanitizeBagOp({ op: 'buySkin', id: '__proto__' })).toBeNull();
+    expect(sanitizeBagOp({ op: 'buySkin', hand: 0, id: '__proto__' })).toBeNull();
+    expect(sanitizeBagOp({ op: 'buySkin', id: 'ash' })).toBeNull();
     expect(sanitizeBagOp({ op: 'paint', hand: 1, id: 'ash' })).toEqual({ op: 'paint', hand: 1, id: 'ash' });
-    expect(SKINS.filter(s => s.price > 0).every(s => s.price >= 600)).toBeTrue();
+    expect(SKINS.every((s, i) => i === 0 || s.kills > SKINS[i - 1].kills)).toBeTrue();
   });
 });

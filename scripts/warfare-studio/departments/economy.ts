@@ -1,11 +1,14 @@
 /**
  * Economy: Scrap comes in through faucets (kills, map loot, challenges) and leaves through sinks (the
  * store, Exchange tax, Arena rake, poster fees, loot lost on death). The model below says, per player
- * type, how fast Scrap is earned, how long a skin takes, and whether the money supply runs away.
+ * type, how fast Scrap is earned, how long Mags' gear takes, and whether the money supply runs away.
+ * Skins cost kills with the gun, never Scrap (sim/skins.ts), so their pace is checked in kills.
  * Gold-only rule from the owner applies: Scrap is earned in play, never bought, and every chance game
  * shows its odds and pays back under 100%.
  */
 import * as path from 'node:path';
+import { STOCK } from '../../../src/app/warfare/sim/shop';
+import { SKINS } from '../../../src/app/warfare/sim/skins';
 import { fail, fmt, num, pass, read, STUDIO, table, worst, type Department, type GateResult } from '../lib/kit';
 
 interface Faucet { id: string; scrap: number; doc: string }
@@ -15,13 +18,17 @@ export interface Model {
   faucets: Faucet[];
   sinks: Sink[];
   players: Player[];
-  prices: { cheapestSkin: number; midSkin: number; topSkin: number };
-  targets: { hoursToCheapestSkin: [number, number]; hoursToMidSkin: [number, number]; sinkShare: [number, number]; exchangeTax: [number, number]; arenaRtpMax: number };
+  targets: { hoursToStarterArmour: [number, number]; hoursToDearest: [number, number]; hoursToFirstSkin: [number, number]; hoursToAllSkins: [number, number]; sinkShare: [number, number]; exchangeTax: [number, number]; arenaRtpMax: number };
 }
 
 export const loadModel = (): Model => JSON.parse(read(path.join(STUDIO, 'economy', 'model.json')));
 
-export interface PlayerFlow { id: string; incomePerHour: number; incomePerDay: number; sinkPerDay: number; sinkShare: number; hoursToCheapest: number; hoursToMid: number; daysToTop: number }
+export interface PlayerFlow { id: string; incomePerHour: number; incomePerDay: number; sinkPerDay: number; sinkShare: number; hoursToStarterArmour: number; hoursToDearest: number; hoursToFirstSkin: number; hoursToAllSkins: number }
+
+const price = (id: string): number => STOCK.find(o => o.id === id)!.price;
+/** What a new soldier saves for first, and the dearest thing on Mags' shelf. */
+const STARTER_ARMOUR = price('helmet_bump') + price('vest_soft'), DEAREST = Math.max(...STOCK.map(o => o.price));
+const FIRST_SKIN = SKINS[1].kills, ALL_SKINS = SKINS.reduce((n, k) => n + k.kills, 0);
 
 export function flows(m: Model): PlayerFlow[] {
   const scrap = new Map(m.faucets.map(f => [f.id, f.scrap]));
@@ -36,13 +43,11 @@ export function flows(m: Model): PlayerFlow[] {
     }
     const sinkPerDay = perDay * out;
     const incomePerHour = perDay / p.hoursPerDay;
-    // The store share of income is what buys skins.
-    const storePerHour = incomePerHour * (p.spendShare['lockerStore'] ?? 0);
+    const killsPerHour = (p.perHour['zombieKill'] ?? 0) + (p.perHour['playerKill'] ?? 0);
     return {
       id: p.id, incomePerHour, incomePerDay: perDay, sinkPerDay, sinkShare: out,
-      hoursToCheapest: m.prices.cheapestSkin / incomePerHour,
-      hoursToMid: m.prices.midSkin / incomePerHour,
-      daysToTop: storePerHour > 0 ? m.prices.topSkin / (storePerHour * p.hoursPerDay) : Infinity,
+      hoursToStarterArmour: STARTER_ARMOUR / incomePerHour, hoursToDearest: DEAREST / incomePerHour,
+      hoursToFirstSkin: FIRST_SKIN / killsPerHour, hoursToAllSkins: ALL_SKINS / killsPerHour,
     };
   });
 }
@@ -68,7 +73,7 @@ export function checkModel(m: Model): GateResult {
   const known = new Set(ids);
   for (const p of m.players) for (const k of [...Object.keys(p.perHour), ...Object.keys(p.spendShare)]) if (!known.has(k)) out.push(fail(`${p.id}: "${k}" is not a faucet or sink`));
   for (const p of m.players) {
-    const store = p.spendShare['lockerStore'] ?? 0;
+    const store = p.spendShare['magsSupplies'] ?? 0;
     if (store > 1) out.push(fail(`${p.id}: spends more than all their income at the store`));
   }
   const tax = m.sinks.find(s => s.id === 'exchangeTax')?.rate ?? 0;
@@ -77,9 +82,9 @@ export function checkModel(m: Model): GateResult {
   const rtp = 1 - rake;
   out.push(rtp <= m.targets.arenaRtpMax ? pass(`Arena pays back ${fmt(rtp * 100)}% (under 100%: a Scrap sink, odds shown)`) : fail(`Arena pays back ${fmt(rtp * 100)}%: must stay at or under ${m.targets.arenaRtpMax * 100}%`));
   for (const f of flows(m)) {
-    const a = `${f.id}: ${fmt(f.incomePerHour, 0)} Scrap/hour, cheapest skin in ${fmt(f.hoursToCheapest)} h, mid skin in ${fmt(f.hoursToMid)} h`;
-    out.push(inBand(f.hoursToCheapest, m.targets.hoursToCheapestSkin) && (f.id !== 'casual' || inBand(f.hoursToMid, m.targets.hoursToMidSkin))
-      ? pass(a) : fail(`${a} (targets: cheapest ${m.targets.hoursToCheapestSkin.join('-')} h; casual mid ${m.targets.hoursToMidSkin.join('-')} h)`));
+    const a = `${f.id}: ${fmt(f.incomePerHour, 0)} Scrap/hour, first armour in ${fmt(f.hoursToStarterArmour)} h, dearest gear in ${fmt(f.hoursToDearest)} h; first skin in ${fmt(f.hoursToFirstSkin)} h, all of one gun's in ${fmt(f.hoursToAllSkins)} h`;
+    const off = (['hoursToStarterArmour', 'hoursToDearest', 'hoursToFirstSkin', 'hoursToAllSkins'] as const).filter(k => !inBand(f[k], m.targets[k]));
+    out.push(off.length ? fail(`${a} (outside target: ${off.map(k => `${k} ${m.targets[k].join('-')}`).join(', ')})`) : pass(a));
   }
   const share = populationSinkShare(m);
   const line = `sinks remove ${fmt(share * 100)}% of the Scrap made each day (target ${m.targets.sinkShare.map(x => fmt(x * 100)).join('-')}%)`;
@@ -93,11 +98,11 @@ export const economy: Department = {
   playbook: 'scripts/warfare-studio/departments/economy.md',
   commands: {
     report: {
-      help: 'Scrap earned and spent per player type, time to each skin price, and the population sink share.',
+      help: 'Scrap earned and spent per player type, time to gear and to the skins, and the population sink share.',
       run() {
         const m = loadModel();
-        const rows: (string | number)[][] = [['player', 'Scrap/h', 'Scrap/day', 'leaves/day', 'sink %', 'cheapest skin h', 'mid skin h', 'top skin days']];
-        for (const f of flows(m)) rows.push([f.id, fmt(f.incomePerHour, 0), fmt(f.incomePerDay, 0), fmt(f.sinkPerDay, 0), fmt(f.sinkShare * 100), fmt(f.hoursToCheapest), fmt(f.hoursToMid), fmt(f.daysToTop)]);
+        const rows: (string | number)[][] = [['player', 'Scrap/h', 'Scrap/day', 'leaves/day', 'sink %', 'first armour h', 'dearest gear h', 'first skin h', 'all skins h']];
+        for (const f of flows(m)) rows.push([f.id, fmt(f.incomePerHour, 0), fmt(f.incomePerDay, 0), fmt(f.sinkPerDay, 0), fmt(f.sinkShare * 100), fmt(f.hoursToStarterArmour), fmt(f.hoursToDearest), fmt(f.hoursToFirstSkin), fmt(f.hoursToAllSkins)]);
         console.log(table(rows));
         console.log(`\nWhole population: sinks remove ${fmt(populationSinkShare(m) * 100)}% of the Scrap made each day.`);
       },
@@ -116,9 +121,9 @@ export const economy: Department = {
           if (d === 1 || d % 7 === 0 || d === days) rows.push([d, fmt(supply, 0), fmt(supply / n, 0)]);
         }
         console.log(table(rows));
-        console.log('\nSupply always grows a little (players save up). It must grow slower than prices are set for: compare per player with the skin prices.');
+        console.log('\nSupply always grows a little (players save up). It must grow slower than prices are set for: compare per player with Mags\' prices.');
       },
     },
   },
-  gates: [{ id: 'scrap-model', what: 'Scrap model: every faucet and sink has a source, time to a skin is fair, sinks keep up, Arena under 100%', run: () => checkModel(loadModel()) }],
+  gates: [{ id: 'scrap-model', what: 'Scrap model: every faucet and sink has a source, time to gear and skins is fair, sinks keep up, Arena under 100%', run: () => checkModel(loadModel()) }],
 };

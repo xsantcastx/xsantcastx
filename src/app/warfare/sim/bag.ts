@@ -20,7 +20,7 @@ import { sameParty } from './party';
 import { record } from './ledger';
 import { dropItem, LOOT_REACH, sizer, spill, takeFromPile } from './loot';
 import { buy, sell } from './shop';
-import { buySkin, paintGun } from './skins';
+import { buySkin, paintGun, wearSkins } from './skins';
 import type { BagStateMsg, ItemView } from './protocol';
 import { SOLDIER_HP, type WeaponId } from './rules';
 import type { Soldier, World } from './world';
@@ -35,7 +35,7 @@ export type BagOp =
   | { op: 'use'; uid: number }
   | { op: 'buy'; id: string }
   | { op: 'sell'; uid: number }
-  | { op: 'buySkin'; id: string }
+  | { op: 'buySkin'; hand: 0 | 1; id: string }
   | { op: 'paint'; hand: 0 | 1; id: string };
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
@@ -85,6 +85,7 @@ function bagToHands(w: World, s: Soldier): void {
     s.guns[k] = { id: itemDef(inst.id)!.gun!.weapon, ammo: inst.ammo ?? 0, serial: inst.serial };
     if (s.active === k) { s.reloadUntil = 0; s.nextShotAt = Math.max(s.nextShotAt, w.time + 0.5); }
   });
+  wearSkins(w, s);
 }
 
 /** Armour, bag rows and goggles from what is worn. */
@@ -193,7 +194,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'use': ok = startUse(w, s, op.uid); break;
     case 'buy': ok = buy(w, s, op.id); break;
     case 'sell': ok = sell(w, s, op.uid); break;
-    case 'buySkin': ok = buySkin(w, s, op.id); break;
+    case 'buySkin': ok = buySkin(w, s, op.hand, op.id); break;
     case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
   }
   if (ok) s.invRev = (s.invRev ?? 0) + 1;
@@ -335,7 +336,7 @@ export function bagState(w: World, s: Soldier): BagStateMsg {
     return { id: p.id, x: p.x, y: p.y, ...(p.of ? { of: p.of } : {}), items: p.items.map(itemView) };
   });
   return {
-    skins: s.skins ?? [], paint,
+    skins: s.skins ?? {}, paint,
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
     equip: { ...s.inv.equip }, atts, scrap: s.scrap ?? 0, piles, ...(s.using ? { using: [s.using.id, s.using.until] as [string, number] } : {}),
   };

@@ -160,22 +160,22 @@
           }
 
           @if (tab() === 'skins') {
-            <section class="wf-l-plate wf-l-wide">
+            @let mine = v.skins[pick()];
+            <section class="wf-l-plate wf-l-wide" data-testid="wf-skins">
               <h2 class="wf-l-cart">{{ t('warfare.locker.tab.skins') }}</h2>
-              <div class="wf-l-counter">
-                <p class="wf-l-purse"><span>{{ t('warfare.shop.scrap') }}</span> <b data-testid="wf-skin-scrap">{{ v.shop.scrap.toLocaleString() }}</b></p>
-                <p class="wf-l-note wf-l-says" role="status" [class.bad]="!v.shop.open">
-                  @if (skinSays(); as id) { {{ t('warfare.skin.bought', { what: t('warfare.skin.' + id) }) }} }
-                  @else if (!v.shop.open) { {{ t('warfare.shop.closed') }} }
-                </p>
+              <div class="wf-l-hands">
+                @for (g of v.guns; track g.id; let i = $index) {
+                  <button type="button" class="wf-btn" [class.on]="pick() === i" [attr.aria-pressed]="pick() === i" [attr.data-testid]="'wf-skin-gun-' + i" (click)="pick.set($any(i))">{{ t('warfare.gun.' + g.id) }}</button>
+                }
               </div>
-              <h3>{{ t('warfare.locker.skinsFor', { gun: t('warfare.gun.' + v.guns[pick()].id) }) }}</h3>
-              <div class="wf-l-skins">
+              <p class="wf-l-purse"><span>{{ t('warfare.skin.kills') }}</span> <b data-testid="wf-skin-kills">{{ mine.kills.toLocaleString() }}</b></p>
+              <div class="wf-l-skins wf-l-ladder">
                 @for (s of skins; track s.id) {
-                  @let mine = v.skins.owned.includes(s.id);
-                  @let on = v.skins.on[pick()] === s.id;
-                  <button type="button" class="wf-l-skin wf-l-offer" [class.on]="on" [class.locked]="!mine" [attr.aria-pressed]="on" [attr.data-testid]="'wf-skin-' + s.id"
-                    [disabled]="on || (!mine && (!v.shop.open || v.shop.scrap < s.price))" (click)="skin(s.id)">
+                  @let own = mine.owned.includes(s.id);
+                  @let on = mine.on === s.id;
+                  @let can = own || (mine.next?.id === s.id && mine.kills >= s.kills);
+                  <button type="button" class="wf-l-skin wf-l-offer" [class.on]="on" [class.locked]="!can" [class.ready]="can && !own" [attr.aria-pressed]="on" [attr.data-testid]="'wf-skin-' + s.id"
+                    [disabled]="on || !can" (click)="skin(s.id)">
                     <!-- The picked gun's Forge icon, recoloured by the skin (keeps the icon's light, takes the skin's hue). -->
                     <span class="wf-l-skin-art" aria-hidden="true">
                       <img [src]="'/assets/warfare/icons/' + v.guns[pick()].id + '.webp'" alt="" decoding="async">
@@ -183,13 +183,11 @@
                         <i [style.background-color]="s.color" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
                       }
                     </span>
-                    <span class="wf-l-swatch" [style.background]="s.color"></span>
                     <b>{{ t('warfare.skin.' + s.id) }}</b>
-                    <span>{{ on ? t('warfare.locker.equipped') : mine ? t('warfare.locker.skinUse') : t('warfare.locker.skinBuy', { n: s.price }) }}</span>
+                    <span class="wf-l-price">{{ on ? t('warfare.skin.on') : own ? t('warfare.skin.yours') : t('warfare.skin.price', { n: s.kills }) }}</span>
                   </button>
                 }
               </div>
-              <p class="wf-l-note">{{ t('warfare.locker.skinsNote') }}</p>
             </section>
           }
 

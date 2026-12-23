@@ -66,6 +66,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > tab, kept through death and shown on the gun (`sim/skins.ts`). Card `docs/warfare/design/night-kit.md`. Supply
 > drops and daily challenges have their own thread.
 >
+> **2026-12-23, Warfare gun skins cost kills (owner):** every kill with a gun is one to spend on that gun's next skin
+> (25, 50, 100, 200, 400, 800, 1500), bought in order in the Locker. Kills and skins are kept per gun model and
+> survive death; Scrap no longer buys looks, only Mags' gear, and the economy gate checks both paces. Card:
+> `docs/warfare/design/gun-skins.md`.
+>
 > **2026-12-22, Warfare playable loop, first replay as a new player:** the studio can now play whole hours as a
 > clumsy newcomer (`npm run studio -- gameplay newcomer`). Found and fixed: a survivor with no rounds and no Scrap
 > was stuck (Mags fronts two magazines, `sim/shop.ts` RATION); one visit in four began in the dark (a front played

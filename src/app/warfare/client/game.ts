@@ -28,6 +28,7 @@ import { BAG_COLS, bagRows } from '../sim/inventory';
 import { HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, type Mount } from '../sim/items';
 import { hasRoomFor, LOOT_REACH, materialise, nearestCrate, nearestPile, sizer, spill, takeFromPile } from '../sim/loot';
 import { addToBag } from '../sim/inventory';
+import { skinKill, type SkinView, skinView } from '../sim/skins';
 import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/shop';
 import { loadSoldier, saveSoldier } from '../sim/save';
 import { readProfile, writeProfile } from './profile';
@@ -98,8 +99,8 @@ export interface LockerView {
   front: { id: string; name: string; inParty: boolean; muted: boolean }[];
   party: PartyInfo | null;
   shop: ShopView;
-  /** Gun finishes you own, and the one on each gun in hand. */
-  skins: { owned: readonly string[]; on: [string, string] };
+  /** The skins of the gun in each hand, and the kills to buy the next (sim/skins.ts). */
+  skins: [SkinView, SkinView];
   /** The first-steps guide is still running (the Locker offers to skip it, or to start it again). */
   guiding: boolean;
 }
@@ -199,6 +200,8 @@ export class WarfareGame {
   private gains: { id: string; n: number; banked: boolean; age: number }[] = [];
   /** Mags fronted you rounds: say so until this time. */
   private rationUntil = 0;
+  /** A gun's next skin came within reach: said for a few seconds. */
+  private skinReady: { gun: string; skin: string; until: number } | null = null;
   /** Everything you hear (sound.ts); the Locker sets its volume. */
   readonly sound: WarSound;
   /** Name plates drawn this frame (screen px), so the next one never lands on top of them. */
@@ -281,7 +284,7 @@ export class WarfareGame {
         return { id: g.id, ammo: g.ammo, def: WEAPONS[g.id], ...w, paper: this.paper(g.serial, nameOf) };
       }),
       wear: this.wear(),
-      skins: { owned: ['factory', ...(this.me.skins ?? [])], on: this.me.guns.map(g => gunRecord(this.world.armory, g.serial)?.skin ?? 'factory') as [string, string] },
+      skins: [skinView(this.world, this.me, 0), skinView(this.world, this.me, 1)],
       stats: st,
       victims: top(st.killsByVictim).slice(0, 3),
       nemesis: top(killers)[0] ?? null,
@@ -454,6 +457,7 @@ export class WarfareGame {
       this.social.onEvent(e);
       this.sound.event(e);
       if (e.type === 'ration' && e.victim === ME) this.rationUntil = this.world.time + 8;
+      if (e.type === 'skinReady' && e.victim === ME) this.skinReady = { gun: e.weapon, skin: e.name, until: this.world.time + 10 };
       if (e.type === 'death') this.view.addFallen(this.world, e.victim, e.by);
       if (e.type === 'shot') {
         if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.view.addTracer(e.x1, e.y1, e.x2, e.y2);
@@ -1170,6 +1174,7 @@ export class WarfareGame {
     }
     if (me.inSafe && me.input.fire) return { text: t('warfare.noFire'), tone: 'warn' };
     if (now < this.rationUntil) return { text: t('warfare.ration'), tone: 'info' };
+    if (this.skinReady && now < this.skinReady.until) return { text: t('warfare.skin.ready', { gun: t(`warfare.gun.${this.skinReady.gun}`), skin: t(`warfare.skin.${this.skinReady.skin}`) }), tone: 'info' };
     if (!this.net && this.guide.step) return { text: t(`warfare.guide.${this.guide.step}${this.host.touch ? 'Touch' : ''}`), tone: 'info' };
     if (now < me.shieldUntil) return { text: t('warfare.shield'), tone: 'warn' };
     const day = clockAt(now);
@@ -1480,6 +1485,8 @@ export class WarfareGame {
       swings: () => this.me.risen?.swings ?? 0,
       screenOf: (x: number, y: number) => this.view.toScreen(x, y),
       /** Put any catalogue item in your bag (offline playtests and screenshots). Returns what did not fit. */
+      /** Kills to spend on skins for the gun in hand (tests and screenshots). */
+      kills: (n: number) => { for (let i = 0; i < n; i++) skinKill(this.world, this.me, this.me.guns[this.me.active].serial); },
       give: (id: string, n = 1) => addToBag(this.me.inv, sizer(this.world), id, n),
       /** Wear these gear items (item ids) right now, straight from nowhere (model screenshots and playtests). */
       dress: (ids: string[]) => {
