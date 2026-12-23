@@ -8,6 +8,11 @@ Last updated: 2026-12-18
 
 Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]` later / blocked
 
+> **2026-12-22, trial only:** a private copy of the site runs on Vercel (project `xsantcastx-test`) from
+> `vercel.json`, which `node scripts/firebase-to-vercel.js` writes from the `hosting` block of `firebase.json`:
+> edit `firebase.json`, then rerun it. The live site, its domain and its deploys stay on Firebase until the
+> owner decides to switch.
+>
 > **2026-11-18, owner's decision:** the front door is now a projects store. `/` renders an app-store page
 > for Eclipse Realms, Decanter and Cronta (`src/app/store/`, catalogue in `projects.data.ts`), `/home` redirects
 > to it, and `/apps/<id>` are the detail pages. The game stays fully intact at `/play`; unknown URLs still land there.
@@ -136,6 +141,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > falls away from the shot and the body lies there 20 s. Every gun was held upside down (magazine up): fixed.
 > Killed zombies (Walker, Runner, Bloater, risen) now fall the same way and leave a body with its eyes gone dark,
 > instead of vanishing; one that only walks out of sight leaves none.
+>
+> **2026-12-23, one soldier when you join (owner: "I log in with like two different skins"):** the war zone showed a
+> built stand-in soldier (helmet, vest, pack) until the real models arrived. The "Dropping into Ashfall" cover now
+> stays until your own soldier, in their saved gear, and the city are in (`WarScene.ready`, 20 s at most).
+> `e2e/play-warfare-join.spec.ts` holds it.
 >
 > **2026-12-18, Forge models in the war zone:** soldiers and the undead in `/play/warfare` are the Forge's
 > rigged GLBs now (`client/models.ts`), not the code-built blockouts (those stay only until the models load).
