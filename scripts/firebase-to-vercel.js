@@ -29,6 +29,7 @@ function sources(glob) {
   if (glob === '**/!(*.*)') return ['/((?!__/)(?:.*/)?[^./]*)'];
   let m;
   if ((m = glob.match(/^\*\*\/\*\.@\(([\w.|]+)\)$/))) return [`/((?!__/).*\\.(?:${m[1].replace(/\./g, '\\.')}))`];
+  if ((m = glob.match(/^(\/[\w/-]+)\/\*\*\/\*\.@\(([\w|]+)\)$/))) return [`${m[1]}/(.*)\\.(${m[2]})`];
   if ((m = glob.match(/^\/@\(([\w.|-]+)\)$/))) return [`/(${m[1].replace(/\./g, '\\.')})`];
   if ((m = glob.match(/^(\/[\w/-]+)\{,\/\*\*\}$/))) return [`${m[1]}/:path*`];
   if ((m = glob.match(/^(\/[\w/-]+)\/\*\*$/))) return [`${m[1]}/:path*`];
