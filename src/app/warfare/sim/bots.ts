@@ -13,6 +13,7 @@
  * doors, medicine and bag. The only gift is endless rounds. Pure TypeScript; every roll is `w.rand`.
  */
 import { applyBagOp, bestMedicine, handStats } from './bag';
+import { botErrand, botHunt, botWants } from './bounty';
 import { equipped } from './inventory';
 import { itemDef } from './items';
 import { LOOT_REACH, nearestCrate, nearestPile, type Pile } from './loot';
@@ -265,7 +266,7 @@ function sense(w: World, s: Soldier, b: BotBrain, k: BotSkill, hooks: BotHooks):
       if (!o.risen && !mad && toSafeEdge(w, o.x, o.y) < GATE_TRUCE) continue;
       // Bots leave each other be in Heat 1: they are on their way out, and it keeps Haven's streets for beginners.
       if (o.bot && !o.risen && !mad && heatAt(o.x, o.y) < 2) continue;
-      consider(o.id, o.x, o.y, o.risen ? ZOMBIE_HEAD : STANCES[o.stance].head, !!o.risen, mad ? 0.5 : 1, () => hooks.canSeeSoldier(w, s, o));
+      consider(o.id, o.x, o.y, o.risen ? ZOMBIE_HEAD : STANCES[o.stance].head, !!o.risen, mad ? 0.5 : botWants(w, o.id) ? 0.75 : 1, () => hooks.canSeeSoldier(w, s, o));
     }
   }
   if (!id) {
@@ -460,6 +461,14 @@ function calm(w: World, s: Soldier, b: BotBrain, dt: number): void {
     turnTo(s, Math.atan2(b.alarm.y - s.y, b.alarm.x - s.x), k.turn, dt);
     if (b.alarm.go && toSafeEdge(w, b.alarm.x, b.alarm.y) > GATE_TRUCE) { go(w, s, b, b.alarm.x, b.alarm.y, dt, 0.8); return; }
   }
+  // A head to take, or to carry to the Judge.
+  const errand = botErrand(w, s);
+  if (errand && !(errand.take && s.inSafe)) {
+    b.goal = null;
+    if (errand.take) inp.use = true;
+    else if (go(w, s, b, errand.x, errand.y, dt, 1)) lookRound(w, s, b, dt);
+    return;
+  }
   if (w.time < b.waitUntil) { if (b.goal && !s.inSafe) inp.stance = 'crouch'; lookRound(w, s, b, dt); return; }
   if (!s.inSafe && w.time >= b.lootAt) { b.lootAt = w.time + 1.5; spotLoot(w, s, b); }
   b.goal ??= patrolGoal(w, b);
@@ -475,7 +484,9 @@ function calm(w: World, s: Soldier, b: BotBrain, dt: number): void {
     return;
   }
   b.waitUntil = w.time + g.hold;
-  b.goal = patrolGoal(w, b);
+  // Now and then, where somebody with a price on them was last seen.
+  const prey = botHunt(w, s);
+  b.goal = prey && toSafeEdge(w, prey.x, prey.y) > GATE_TRUCE ? { x: prey.x, y: prey.y, hold: 4 } : patrolGoal(w, b);
 }
 
 /** The player this bot follows, when a player leads its party. */
@@ -502,10 +513,10 @@ function patrolGoal(w: World, b: BotBrain): NonNullable<BotBrain['goal']> {
   return { x: MAP_PX / 2, y: MAP_PX / 2, hold: 5 };
 }
 
-/** A pile or a crate worth a detour. Never a player's own bag, and never a crate a player could be heading for. */
+/** A pile or a crate worth a detour. Never a player's own bag, never what is laid down inside a safe zone, and never a crate a player could be heading for. */
 function spotLoot(w: World, s: Soldier, b: BotBrain): void {
   if (b.goal && (b.goal.pile !== undefined || b.goal.crate !== undefined)) return;
-  const good = (p: Pile) => p.id !== b.skipPile && dist(p, s) < 7 * TILE && !(p.of && w.soldiers.get(p.of)?.bot === false)
+  const good = (p: Pile) => p.id !== b.skipPile && dist(p, s) < 7 * TILE && !(p.of && w.soldiers.get(p.of)?.bot === false) && toSafeEdge(w, p.x, p.y) > 0
     && line(w, s.x, s.y, STANCES.stand.eye, p.x, p.y, 0.7);
   const pile = w.loot.piles.find(good);
   if (pile) { b.goal = { x: pile.x, y: pile.y, hold: 0, pile: pile.id }; return; }

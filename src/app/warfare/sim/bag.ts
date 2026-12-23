@@ -20,6 +20,7 @@ import { sameParty } from './party';
 import { record } from './ledger';
 import { dropItem, LOOT_REACH, sizer, spill, takeFromPile } from './loot';
 import { buy, sell } from './shop';
+import { postBounty, turnIn } from './bounty';
 import { buySkin, paintGun } from './skins';
 import type { BagStateMsg, ItemView } from './protocol';
 import { SOLDIER_HP, type WeaponId } from './rules';
@@ -35,6 +36,8 @@ export type BagOp =
   | { op: 'use'; uid: number }
   | { op: 'buy'; id: string }
   | { op: 'sell'; uid: number }
+  | { op: 'post'; target: string; pay: number }
+  | { op: 'turnin' }
   | { op: 'buySkin'; id: string }
   | { op: 'paint'; hand: 0 | 1; id: string };
 
@@ -177,6 +180,8 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'use': ok = startUse(w, s, op.uid); break;
     case 'buy': ok = buy(w, s, op.id); break;
     case 'sell': ok = sell(w, s, op.uid); break;
+    case 'post': ok = postBounty(w, s, op.target, op.pay); break;
+    case 'turnin': ok = turnIn(w, s) > 0; break;
     case 'buySkin': ok = buySkin(w, s, op.id); break;
     case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
   }

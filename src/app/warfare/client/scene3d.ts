@@ -27,6 +27,9 @@ import { skinDef } from '../sim/skins';
 import { buildCity, type CityKit } from './city';
 import { buildHouseArt, planHouses, type HouseArt } from './houses3d';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
+import { carried } from '../sim/bounty';
+import { BountyBoard, mugshot } from './board3d';
+import type { Wanted } from './bounty-view';
 import { exitLanes, placeProps, safeZones } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
 import { bloodTexture, brickTexture, FLOOR_SPAN, floorTextures, glowTexture, stoneTopTexture, woodTexture } from './textures';
@@ -64,7 +67,7 @@ const EDGE = 2.5;
 /** Time (ms) a frame may spend sending textures to the GPU while new models wait to be shown. */
 const UPLOAD_MS = 6;
 
-const KEEPER_MODEL: Readonly<Record<KeeperId, string>> = { mags: 'trader', ivy: 'doc_ivy' };
+const KEEPER_MODEL: Readonly<Record<KeeperId, string>> = { mags: 'trader', ivy: 'doc_ivy', judge: 'bounty_keeper' };
 
 interface Fx { mesh: Object3D; age: number; life: number }
 
@@ -112,6 +115,9 @@ export class WarScene {
   private readonly risen = new Map<string, Group>();
   /** Mags and Doc Ivy at their posts (sim/rules.ts HAVEN_KEEPERS), once their models are in. */
   private readonly keepers: Group[] = [];
+  /** The Wanted board by the Judge, and every face photographed for it (null: their clothes are still loading). */
+  private board: BountyBoard | null = null;
+  private readonly faces = new Map<string, HTMLCanvasElement>();
   /** Soldiers and zombies who just died: the body falls where it stood, lies there a while, then sinks away. */
   private readonly fallen: { id: string; fig: Group; x: number; y: number; age: number }[] = [];
   /** Zombie kills whose zombie is still drawn: online it leaves the snapshots a moment after the news. */
@@ -193,6 +199,7 @@ export class WarScene {
       this.models = m;
       this.dropFigures();
       void this.addKeepers(m);
+      void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
     }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));
     this.rings = this.buildSafeZones(world.map);
@@ -389,7 +396,31 @@ export class WarScene {
       if (it && this.models?.wearable(it.id)) ids.push(it.id);
     }
     // Players start in the base body (undershirt and shorts); a bot with nothing on wears the scavenger kit.
-    return ids.length || !s.bot ? ids : OTHER_LOOK;
+    const look = ids.length || !s.bot ? ids : OTHER_LOOK;
+    return this.sacks.has(s.id) ? [...look, 'bounty_sack_worn'] : look;
+  }
+
+  /** Who carries a head right now: the sack hangs from their belt. */
+  private sacks = new Set<string>();
+
+  /** News for the board, about once a second: who is wanted, and who walks about with a head. */
+  bounties(world: World, list: readonly Wanted[], t: (key: string, vars?: Record<string, string | number>) => string): void {
+    this.sacks = new Set([...world.soldiers.values()].filter(s => s.alive && carried(world, s).length).map(s => s.id));
+    const c = MAP_PX / 2 / TILE;
+    if (Math.hypot(this.focus.x - c, this.focus.z - c) < 30) this.board?.show(list, t, id => this.face(world, id));
+  }
+
+  /** This soldier's mugshot for their poster, taken once; null while their models load. */
+  face(world: World, id: string): HTMLCanvasElement | null {
+    const have = this.faces.get(id), s = world.soldiers.get(id);
+    if (have || !s || !this.models) return have ?? null;
+    const look = this.worn(s).filter(p => p !== 'bounty_sack_worn'), ready = this.models.loaded(look);
+    if (ready.length < look.length) return null;
+    let turn = 0;
+    for (const ch of id + s.name) turn = (turn * 31 + ch.charCodeAt(0)) % 1000;
+    const cv = mugshot(this.renderer, this.models.soldier(ready), (turn / 1000 - 0.5) * 1.1);
+    if (cv) this.faces.set(id, cv);
+    return cv;
   }
 
   private walkerFigure(type: string): Group {

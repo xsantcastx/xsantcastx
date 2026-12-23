@@ -60,6 +60,15 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > death, a death screen, and the zombie minute can be given up. Cards `docs/warfare/design/haven-store.md` and
 > `first-steps.md`.
 >
+> **2026-12-22, Warfare bounties and Most Wanted (owner: "mark an enemy… bring in his head"; bots only):**
+> `sim/bounty.ts`. The Judge (third Haven keeper) keeps two contracts up, three kills in one life put a growing price
+> on you, and whoever holds an Elite gun or better is Most Wanted: one bot at a time carries such a named gun, and
+> killing it makes the gun, and the mark, yours. Hold E 2 s over the body for the head, carry it to Haven (everyone
+> sees the carrier; it drops on death), be paid by the Judge. Wanted posters cost banked Scrap plus a 10% fee that
+> leaves the game and stay up until claimed, over a reload too. The Bounties tab, Haven's live 3D board, the map
+> marks and the arrow all read `client/bounty-view.ts`. Card: `docs/warfare/design/bounties.md`. Waiting for real
+> players: the owner's 1,000 Scrap floor for posters (100 while solo) and offline targets.
+
 > **2026-12-22, Warfare supply drops and daily challenges (owner: "loop until its fully playable"):** every ten
 > minutes a plane drops a crate in Heat 4 or 5; three seconds on E (hold Use on a phone) opens it, then the opener is
 > marked for a minute and shut out of the safe zones, with three bots after them (`sim/supply.ts`,

@@ -238,6 +238,15 @@ export class WarModels {
     return fig;
   }
 
+  /** A piece of the camp by file (env/…): a copy that stands still. */
+  async prop(path: string): Promise<Group | null> {
+    const g = await this.file(path);
+    if (!g) return null;
+    const copy = g.scene.clone();
+    copy.traverse(o => { if ((o as Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    return copy as Group;
+  }
+
   /** Undead eyes glow brighter as the light goes: `night` 0 (day) to 1 (full night). */
   setEyeGlow(night: number): void {
     for (const m of this.eyeMats) m.emissiveIntensity = 0.8 + 2.2 * night;

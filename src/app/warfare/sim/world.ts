@@ -22,6 +22,7 @@ import { batter, blockingOpening, shatterAlong, soldierOpenings, zombieWaypoint,
 import { CLIMB_SPEED, PLANKS_CARRIED } from './houses';
 import { createParties, partyKill, sameParty, type Parties } from './party';
 import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo } from './bag';
+import { bountyDeath, type BountyState, bountyTick, createBounties, headStep } from './bounty';
 import { botAimOffset, type BotBrain, botHurt, botsHear, botStep, deployBot } from './bots';
 import { equipped, type Inventory } from './inventory';
 import { itemDef } from './items';
@@ -105,6 +106,8 @@ export interface Soldier {
   planks: number;
   usePressed: boolean;
   boarding: number;
+  /** Seconds into taking a head off a body (sim/bounty.ts). */
+  cutting?: number;
   /** Bitten and still alive: cured by Doc Ivy in Haven, or you turn when the clock runs out (sim/zombies.ts). */
   infection?: Infection | null;
   /** The bag and what is worn and held (sim/inventory.ts, sim/bag.ts). */
@@ -156,6 +159,9 @@ export type WarEvent =
   | { type: 'bitten'; victim: string; until: number }
   | { type: 'cured'; victim: string }
   | { type: 'blast'; x: number; y: number }
+  // Bounties (sim/bounty.ts): a price put up, a streak earned one, the wanted one is down, the head taken, paid for,
+  // back on the board, or its owner got it back. `posters` paid for it and hear who did the job.
+  | { type: 'bounty'; what: 'posted' | 'streak' | 'down' | 'taken' | 'paid' | 'back' | 'escaped'; target: string; name: string; by?: string; byName?: string; pay: number; posters?: string[] }
   // A supply drop (sim/supply.ts): who opened it or carries the mark, and the item ids that came out.
   | { type: 'supply'; what: SupplyNews; x: number; y: number; by?: string; byName?: string; got?: string[] }
   // A daily challenge done and paid (sim/challenges.ts).
@@ -182,6 +188,8 @@ export interface World {
   parties: Parties;
   /** Loot on the ground, crates searched, item ids (sim/loot.ts). */
   loot: LootState;
+  /** Who is wanted, the heads on the way to Haven, and where they were last seen (sim/bounty.ts). */
+  bounties: BountyState;
   /** The supply drop out there now, and who carries the last one home (sim/supply.ts). */
   supply: SupplyState;
   /** Last ledger row counted toward the daily challenges (sim/challenges.ts). */
@@ -213,6 +221,7 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     undead: createUndead(),
     parties: createParties(),
     loot: createLoot(),
+    bounties: createBounties(),
     supply: createSupply(startTime),
     dailySeq: 0,
   };
@@ -281,8 +290,10 @@ export function step(w: World, dt: number): void {
     if (s.risen) { risenStep(w, s, dt, undeadHooks); continue; }
     if (s.bot) botStep(w, s, dt, botHooks);
     moveSoldier(w, s, dt);
+    // One held key, one job: the crate, then a head, then what lies about.
     if (!pryCrate(w, s, dt)) {
       soldierLoot(w, s);
+      headStep(w, s, dt);
       soldierOpenings(w, s, dt);
     }
     useGun(w, s);
@@ -296,6 +307,7 @@ export function step(w: World, dt: number): void {
   }
   undeadTick(w);
   lootTick(w);
+  bountyTick(w);
   supplyTick(w);
   challengesTick(w);
 }
@@ -361,6 +373,7 @@ function respawn(w: World, s: Soldier): void {
   s.risen = null;
   s.planks = PLANKS_CARRIED;
   s.boarding = 0;
+  s.cutting = 0;
   s.infection = null;
   s.using = null;
   s.prying = 0;
@@ -591,11 +604,12 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
     record(w.ledger, { t: w.time, kind: 'kill', actor: by.id, target: s.id, x: s.x, y: s.y, dist, asZombie: true, zombieType: 'risen' });
     dropGun(w.armory, w.ledger, w.time, lost.serial, s);
   } else if (by) {
+    const wanted = bountyDeath(w, s, by);
     by.kills++;
     partyKill(w, by.id, false);
     w.events.push({ type: 'kill', killer: by.id, killerName: by.name, victim: s.id, victimName: s.name, weapon: weapon ?? 'ridgeback' });
     const used = by.guns[by.active].serial;
-    const kp = gunPlayerKill(w.armory, w.ledger, w.time, used, s, gunRecord(w.armory, lost.serial)?.tier ?? 0, dist);
+    const kp = gunPlayerKill(w.armory, w.ledger, w.time, used, s, gunRecord(w.armory, lost.serial)?.tier ?? 0, dist, wanted);
     record(w.ledger, { t: w.time, kind: 'kill', actor: by.id, target: s.id, weapon: weapon ?? undefined, serial: used, kp, x: s.x, y: s.y, dist });
     // The killer takes the gun from the victim's hands, record and attachments and all (sim/guns.ts).
     const slot = WEAPONS[lost.id].slot;

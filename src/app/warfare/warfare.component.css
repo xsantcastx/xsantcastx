@@ -253,7 +253,7 @@
 @media (max-height: 520px) {
   .wf-menu-btn { top: max(8px, env(safe-area-inset-top)); left: calc(max(8px, env(safe-area-inset-left)) + 100px); }
   :host ::ng-deep .wf-h-notes { top: max(8px, env(safe-area-inset-top)); bottom: auto; left: 212px; right: 212px; }
-  :host ::ng-deep .wf-h-chip { white-space: normal; text-wrap: balance; }
+  :host ::ng-deep .wf-h-chip, :host ::ng-deep .wf-h-kill { white-space: normal; text-wrap: balance; }
 }
 
 /* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */
@@ -935,6 +935,30 @@
 .wf-l-offer:disabled { cursor: default; opacity: 0.45; }
 .wf-l-price { color: var(--wf-coin); font-size: 15px; font-weight: 700; letter-spacing: 0.02em; text-transform: none; font-variant-numeric: tabular-nums; }
 .wf-l-price.gain { color: rgb(160 200 120); }
+/* The Judge's page: posters, his map, and the poster you can put up. */
+.wf-l-turnin { display: block; width: 100%; margin: 10px 0 4px; }
+.wf-l-onme { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0 0; padding: 10px 12px; font-size: 14px; border-left: 4px solid rgb(176 24 18); background: rgb(60 10 6 / 0.45); }
+.wf-l-onme b { color: rgb(255 170 140); }
+.wf-l-posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px 14px; align-items: start; }
+.wf-l-poster { display: flex; flex-direction: column; gap: 6px; height: 100%; }
+.wf-l-poster canvas { width: 100%; aspect-ratio: 384 / 510; box-shadow: 0 6px 14px rgb(0 0 0 / 0.7); transform: rotate(-0.8deg); }
+.wf-l-poster:nth-child(even) canvas { transform: rotate(0.9deg); }
+.wf-l-poster.on canvas { outline: 3px solid rgb(232 62 44); }
+.wf-l-poster p { flex: 1; display: flex; flex-direction: column; margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--wf-bone); }
+.wf-l-judge { display: grid; grid-template-columns: 220px 1fr; gap: 22px; margin-top: 18px; align-items: start; }
+.wf-l-judge figure { margin: 0; text-align: center; }
+.wf-l-map { width: 220px; height: 220px; }
+.wf-l-post { display: grid; gap: 10px; }
+.wf-l-post label { display: grid; gap: 4px; font-size: 13px; color: var(--wf-dim); }
+.wf-l-post select { min-height: 44px; padding: 0 10px; font: inherit; font-size: 16px; color: var(--wf-bone); background: rgb(10 8 7); border: 1px solid rgb(74 60 44); }
+.wf-l-post .wf-btn:disabled, .wf-l-turnin:disabled { opacity: 0.45; cursor: default; }
+.wf-l-amounts { display: flex; flex-wrap: wrap; gap: 8px; }
+.wf-l-amounts button { min-height: 44px; min-width: 64px; padding: 0 12px; font: inherit; font-variant-numeric: tabular-nums; color: var(--wf-bone); background: rgb(10 8 7); border: 1px solid rgb(74 60 44); cursor: pointer; }
+.wf-l-amounts button[aria-pressed='true'] { border-color: var(--wf-ember); color: var(--wf-ember); }
+@media (max-width: 640px) {
+  .wf-l-posters { grid-template-columns: 1fr 1fr; }
+  .wf-l-judge { grid-template-columns: 1fr; }
+}
 /* What you have and what she said stay in view while the shelves scroll. */
 .wf-l-counter { position: sticky; top: -1px; z-index: 1; margin: 0 -6px; padding: 8px 6px; background: linear-gradient(180deg, rgb(12 10 8) 80%, rgb(12 10 8 / 0)); }
 .wf-l-purse { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin: 0; color: var(--wf-dim); text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; }

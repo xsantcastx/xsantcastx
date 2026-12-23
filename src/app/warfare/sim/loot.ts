@@ -319,7 +319,7 @@ export function lootTick(w: World): void {
     if (!p || p.of) continue; // a dead soldier's bag is opened on purpose (use, or the Bag screen)
     for (const inst of [...p.items]) {
       const kind = itemDef(inst.id)?.kind;
-      if (kind && AUTO_PICKUP.has(kind)) takeFromPile(w, s, p, inst.uid);
+      if (kind && AUTO_PICKUP.has(kind) && inst.head === undefined) takeFromPile(w, s, p, inst.uid);
       if (!w.loot.piles.includes(p)) break;
     }
   }

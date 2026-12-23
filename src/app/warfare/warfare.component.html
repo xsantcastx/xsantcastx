@@ -146,6 +146,73 @@
             </section>
           }
 
+          @if (tab() === 'bounties') {
+            @let b = v.bounties;
+            <section class="wf-l-plate wf-l-wide" data-testid="wf-bounties">
+              <h2 class="wf-l-cart">{{ t('warfare.bounty.title') }}</h2>
+              <div class="wf-l-counter">
+                <p class="wf-l-purse"><span>{{ t('warfare.shop.scrap') }}</span> <b data-testid="wf-bounty-scrap">{{ b.scrap.toLocaleString() }}</b></p>
+                <p class="wf-l-note wf-l-says" role="status" data-testid="wf-judge-says" [class.bad]="judgeSays()?.bad">
+                  @if (judgeSays(); as s) { {{ t(s.key, s.vars) }} }
+                  @else if (b.heads.length) { {{ t(b.open ? 'warfare.bounty.hasHead' : 'warfare.bounty.bringHead') }} }
+                  @else { {{ t('warfare.bounty.hello') }} }
+                </p>
+              </div>
+              @if (b.heads.length) {
+                <button type="button" class="wf-btn primary wf-l-turnin" data-testid="wf-turnin" [disabled]="!b.open" (click)="turnIn(b.due)">
+                  {{ t('warfare.bounty.turnIn', { n: b.due.toLocaleString(), who: headNames(b.heads) }) }}
+                </button>
+              }
+              @if (b.onMe.pay) {
+                <p class="wf-l-onme" data-testid="wf-onme"><b>{{ t('warfare.bounty.onYou', { n: b.onMe.pay.toLocaleString() }) }}</b>
+                  @for (l of b.onMe.why; track $index) { <span>{{ t('warfare.bounty.why.' + l.from, { by: l.byName ?? '', n: l.pay.toLocaleString() }) }}</span> }
+                </p>
+              }
+
+              <h3>{{ t('warfare.bounty.wanted') }}</h3>
+              <div class="wf-l-posters">
+                @for (p of b.wanted; track p.id) {
+                  <article class="wf-l-poster" [class.on]="p.id === b.hunting" [attr.data-testid]="'wf-wanted-' + p.id">
+                    <canvas #poster role="img" [attr.aria-label]="t('warfare.bounty.posterOf', { name: p.name, n: p.pay.toLocaleString() })"></canvas>
+                    <p>
+                      @if (p.gun; as g) { <span>{{ t('warfare.bounty.carries', { gun: g.name ?? t('warfare.gun.' + g.weapon) }) }}</span> }
+                      @for (l of p.why; track $index) { @if (l.from !== 'gun') { <span>{{ t('warfare.bounty.why.' + l.from, { by: l.byName ?? '', n: l.pay.toLocaleString() }) }}</span> } }
+                      @if (p.sack) { <span>{{ t('warfare.bounty.hasSack', { name: p.sack }) }}</span> }
+                      <span class="dim">
+                        @if (p.body) { {{ t('warfare.bounty.dead') }} }
+                        @else if (p.seen) { {{ t('warfare.bounty.seen', { s: seconds(p.seen.ago) }) }} }
+                        @else { {{ t('warfare.bounty.unseen') }} }
+                      </span>
+                    </p>
+                    <button type="button" class="wf-btn" [attr.data-testid]="'wf-hunt-' + p.id" (click)="hunt(p.id, p.id !== b.hunting)">{{ t(p.id === b.hunting ? 'warfare.bounty.stop' : 'warfare.bounty.hunt') }}</button>
+                  </article>
+                } @empty { <p class="wf-l-note">{{ t('warfare.bounty.nobody') }}</p> }
+              </div>
+
+              <div class="wf-l-judge">
+                <figure><canvas #judgeMap class="wf-l-map"></canvas><figcaption class="wf-l-note">{{ t('warfare.bounty.map') }}</figcaption></figure>
+                <div class="wf-l-post">
+                  <h3>{{ t('warfare.bounty.post') }}</h3>
+                  @if (b.targets.length) {
+                    @let who = targetOf(b.targets);
+                    @let pay = payOf(b.scrap);
+                    <label>{{ t('warfare.bounty.on') }}
+                      <select data-testid="wf-post-who" [value]="who.id" (change)="target.set($any($event.target).value)">
+                        @for (s of b.targets; track s.id) { <option [value]="s.id" [selected]="s.id === who.id">{{ s.name }}@if (s.killedYou) { · {{ t('warfare.bounty.killedYou', { n: s.killedYou }) }} }</option> }
+                      </select>
+                    </label>
+                    <div class="wf-l-amounts" role="group" [attr.aria-label]="t('warfare.bounty.amount')">
+                      @for (n of amounts(b.scrap); track n) { <button type="button" [attr.aria-pressed]="n === pay" (click)="price.set(n)">{{ n.toLocaleString() }}</button> }
+                    </div>
+                    <button type="button" class="wf-btn" data-testid="wf-post" [disabled]="!b.open || b.scrap < pay + fee(pay)" (click)="post(who.id, who.name, pay)">{{ t('warfare.bounty.postFor', { name: who.name, n: (pay + fee(pay)).toLocaleString() }) }}</button>
+                    <p class="wf-l-note">{{ t(!b.open ? 'warfare.bounty.closed' : b.scrap < pay + fee(pay) ? 'warfare.bounty.short' : 'warfare.bounty.postNote', { fee: fee(pay).toLocaleString(), n: (pay + fee(pay)).toLocaleString() }) }}</p>
+                  }
+                </div>
+              </div>
+              <p class="wf-l-note">{{ t('warfare.bounty.note') }}</p>
+            </section>
+          }
+
           @if (tab() === 'skins') {
             <section class="wf-l-plate wf-l-wide">
               <h2 class="wf-l-cart">{{ t('warfare.locker.tab.skins') }}</h2>

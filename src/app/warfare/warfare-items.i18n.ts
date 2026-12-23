@@ -84,6 +84,7 @@ export const WARFARE_ITEMS_I18N: Readonly<Record<string, { en: string; es: strin
   'warfare.use.reload': { en: 'Reloads draw rounds from your bag', es: 'Al recargar se cogen balas de la mochila' },
   'warfare.use.heal': { en: 'Right-click to use', es: 'Clic derecho para usar' },
   'warfare.use.cure': { en: 'Right-click to cure a bite', es: 'Clic derecho para curar un mordisco' },
+  'warfare.use.bounty': { en: 'Take it to the Judge in Haven for the reward. Die and you drop it', es: 'Llévala al Juez en Haven y cobra la recompensa. Si mueres, la sueltas' },
   'warfare.use.bank': { en: 'Bank it in a safe zone for Scrap, or lose it when you die', es: 'Guárdalo en una zona segura por Chatarra, o piérdelo al morir' },
 
   'warfare.rarity.common': { en: 'Common', es: 'Común' },
