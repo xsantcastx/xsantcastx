@@ -11,14 +11,15 @@ import {
 } from '../sim/rules';
 import { SOLDIER_RADIUS, type Stance, STANCES, VISION_RANGE } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
-import { paintMap, WarHud, type ChipTone } from './hud-dom';
+import { crown, paintMap, WarHud, type ChipTone } from './hud-dom';
 import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 import { cleanName } from '../sim/protocol';
 import { FrontNet, frontServerUrl, goSolo, playingSolo } from './net';
 import { WarScene } from './scene3d';
 import { litByBolt, type Sky, skySight, WEATHER, weatherAt, weatherNow } from '../sim/weather';
 import { boltLight } from './weather3d';
-import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey } from '../sim/zombies';
+import { KING, kingBody, kingTick, newKing } from '../sim/king';
+import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey, type ZombieKind } from '../sim/zombies';
 import { BARRICADE_S, MAX_PLANKS } from '../sim/houses';
 import { canBoard, nearestOpening } from '../sim/openings';
 import { wearLevel } from './grime';
@@ -39,7 +40,7 @@ import { atCrate, nextSupplyIn, SUPPLY } from '../sim/supply';
 import { loadSoldier, saveSoldier } from '../sim/save';
 import { firstOnline, readHall, readProfile, writeHall, writeProfile } from './profile';
 import { readFame } from '../sim/fame';
-import { bannerOf, holdsIt, incomeOf, payOf, TERRITORIES, TERRITORY, territoryAt } from '../sim/territory';
+import { bannerOf, holdsIt, payOf, TERRITORIES, TERRITORY, territoryAt } from '../sim/territory';
 import { type WarView, warView } from './war-view';
 import { Guide, type GuideNews } from './guide';
 import { nearestKind } from './guide-targets';
@@ -633,10 +634,10 @@ export class WarfareGame {
     mx = move.x; my = move.y;
     if (this.aimStick) {
       const v = stickVector(this.aimStick);
-      const d = this.view.screenToWorldDir(v.x, v.y);
+      const d = this.view.screenToGroundDir(v.x, v.y); // at the enemy you see, not beside them
       if (v.len > 0.2) {
         aim = Math.atan2(d.y, d.x);
-        const foe = this.me.alive && !this.me.risen && !this.me.inSafe ? this.foeAhead(aim, handStats(this.world, this.me).range, THUMB_AIM) : null;
+        const foe = this.me.alive && !this.me.risen && !this.me.inSafe ? this.foeAhead(aim, handStats(this.world, this.me).range, THUMB_AIM, true) : null;
         if (foe) aim = Math.atan2(foe.y - this.me.y, foe.x - this.me.x);
       }
       fire = v.len > 0.35; // auto-fire while the aim stick is pushed
@@ -675,7 +676,7 @@ export class WarfareGame {
       const feet = this.view.toScreen(o.x, o.y), top = this.view.toScreen(o.x, o.y, tall), off = Math.abs(px - feet.x);
       if (off < near && py < feet.y + 6 && py > top.y - 4 && this.sees(o.x, o.y, head)) { best = o; near = off; }
     };
-    for (const z of this.world.zombies) look(z, 1.6);
+    for (const z of this.world.zombies) look(z, z.kind === 'king' ? 2.5 : 1.6);
     for (const s of this.world.soldiers.values()) if (s !== this.me && s.alive) look(s, s.stance === 'prone' ? 0.6 : s.stance === 'crouch' ? 1.1 : 1.6, headOf(s));
     return best;
   }
@@ -761,6 +762,8 @@ export class WarfareGame {
         this.bountyNews(e);
       } else if (e.type === 'supply') {
         this.supplyNews(e);
+      } else if (e.type === 'king') {
+        this.kingNews(e);
       } else if (e.type === 'challenge') {
         if (e.who === ME) { this.tell(this.host.t('warfare.today.done', { what: this.goal(e.id), n: e.pay })); this.save(); }
       } else if (e.type === 'territory') {
@@ -781,6 +784,8 @@ export class WarfareGame {
         if (victim) this.view.addBlood(victim.x, victim.y);
       }
     }
+    // The slam comes down: felt as well as seen.
+    if (this.kingLands && this.world.time >= this.kingLands.at) { this.quake(this.kingLands, 1); this.sound.slam(this.kingLands); this.kingLands = null; }
     this.sound.update();
   }
 
@@ -846,7 +851,7 @@ export class WarfareGame {
     const place = this.host.t(`warfare.point.${e.site}`), name = e.byName ?? '?', w = this.world;
     if (e.what === 'taken') {
       const mine = holdsIt(w, w.territory.holds[i], ME);
-      if (mine) this.say('warfare.point.yours', { place, n: payOf(TERRITORIES[i]), all: incomeOf(w, ME) });
+      if (mine) this.tell(this.host.t('warfare.point.yours', { place, n: payOf(TERRITORIES[i]) })); // the notice above says it too: not a third time in the chat
       if (this.going === e.site && mine) this.going = null;
     } else {
       this.say(`warfare.point.${e.what}`, { place, name });
@@ -862,6 +867,24 @@ export class WarfareGame {
       this.tell(mine ? t('warfare.supply.yours', { what: t(`warfare.item.${e.got?.[0]}`) }) : t('warfare.supply.opened', { name: e.byName ?? '?' }));
     } else if (e.what === 'lost' || e.what === 'kept') this.tell(t(`warfare.supply.${e.what}${mine ? 'You' : ''}`, { name: e.byName ?? '?' }));
     else if (e.what !== 'inbound') this.tell(t(`warfare.supply.${e.what}`)); // the notice counts it in
+  }
+
+  /** The Zombie King: up, down (and to whom), or gone with the night; his attacks go to the ground and shake it. */
+  private kingNews(e: Extract<WarEvent, { type: 'king' }>): void {
+    const t = this.host.t;
+    this.view.king.event(e);
+    if (e.what === 'slain') {
+      this.view.addBurst(e.x, e.y);
+      if (e.by === ME) this.say('warfare.king.yours', { what: t(`warfare.item.${e.got?.[0]}`) });
+      else if (e.by) this.say('warfare.king.slain', { name: e.byName ?? '?' });
+      else this.say('warfare.king.fell');
+    } else if (e.what === 'rose' || e.what === 'gone') this.say(`warfare.king.${e.what}`);
+    if (e.what === 'slam') this.kingLands = { at: e.lands!, x: e.x, y: e.y };
+    if (e.what === 'rose' || e.what === 'stun' || e.what === 'slain') this.quake(e, 0.7);
+  }
+  private kingLands: { at: number; x: number; y: number } | null = null;
+  private quake(at: { x: number; y: number }, k: number): void {
+    this.shake = Math.max(this.shake, SHAKE_PX * k * (1 - Math.hypot(at.x - this.me.x, at.y - this.me.y) / (14 * TILE)));
   }
 
   /** A new sky says once what it changes. */
@@ -1119,6 +1142,7 @@ export class WarfareGame {
   private drawTags(): void {
     const g = this.ctx;
     for (const z of this.world.zombies) {
+      if (z.kind === 'king') { this.kingBar(z); continue; }
       if (z.hp >= z.maxHp || !this.onScreen(z.x, z.y) || !this.sees(z.x, z.y)) continue;
       const p = this.view.toScreen(z.x, z.y, 1.45);
       this.bar(p.x, p.y, 26, z.hp / z.maxHp, '#7c9a5a');
@@ -1228,6 +1252,16 @@ export class WarfareGame {
     g.fillStyle = color;
     g.fillText(name, box.cx, ty);
     return box;
+  }
+
+  /** Over the King: his crown, and a health bar as wide as he is. */
+  private kingBar(z: Zombie): void {
+    if (!this.onScreen(z.x, z.y) || !this.sees(z.x, z.y)) return;
+    const g = this.ctx, p = this.view.toScreen(z.x, z.y, 2.5), w = this.w < 900 ? 78 : 110, k = Math.max(0, z.hp / z.maxHp);
+    crown(g, p.x, p.y - 12, 9);
+    g.fillStyle = '#0a0808'; g.fillRect(Math.round(p.x - w / 2) - 2, Math.round(p.y) - 1, w + 4, 9);
+    g.strokeStyle = '#b8862f'; g.lineWidth = 1; g.strokeRect(Math.round(p.x - w / 2) - 1.5, Math.round(p.y) - 0.5, w + 3, 8);
+    g.fillStyle = '#b3231b'; g.fillRect(Math.round(p.x - w / 2), Math.round(p.y) + 1, Math.round(w * k), 5);
   }
 
   private bar(x: number, y: number, w: number, frac: number, color: string): void {
@@ -1374,6 +1408,9 @@ export class WarfareGame {
     const now = now0;
     if (drop && m(drop.x, drop.y) > 3) out.push({ x: drop.x, y: drop.y, color: '255, 110, 80', label: now < drop.lands ? t('warfare.supply.wayIn', { m: m(drop.x, drop.y), time: clock(drop.lands - now) }) : t('warfare.supply.way', { m: m(drop.x, drop.y) }) });
     else if (mark && carrier) out.push({ x: carrier.x, y: carrier.y, color: '255, 110, 80', label: t('warfare.supply.wayMark', { name: carrier.name, m: m(carrier.x, carrier.y), time: clock(mark.until - now) }) });
+    // The King, roughly: only for whoever is out there with him, and only until they could see him for themselves.
+    const { king } = this.world.king;
+    if (king && !me.inSafe && Math.hypot(king.mark.x - me.x, king.mark.y - me.y) > KING.markGrid * 1.5) out.push({ ...king.mark, color: '255, 197, 69', label: t('warfare.king.way', { m: m(king.mark.x, king.mark.y) }) });
     // Scrap is only yours once it is banked: a small bare arrow home while you carry some.
     if (!out.length && !me.inSafe && me.inv.bag.some(p => me.inv.items.get(p.uid)?.id === 'scrap')) home('200, 160, 90', null);
     return out.slice(0, 2);
@@ -1732,6 +1769,8 @@ export class WarfareGame {
     if (now < me.shieldUntil) return { text: t('warfare.shield'), tone: 'warn' };
     const sky = weatherAt(now);
     if (sky.untilChange < WEATHER.warn && sky.next !== sky.sky) return { text: t(`warfare.sky.soon.${sky.next}`, { time: clock(sky.untilChange) }), tone: 'warn' };
+    const { king } = this.world.king;
+    if (king && now < king.rises) return { text: t('warfare.king.warn', { time: clock(king.rises - now) }), tone: 'alert' };
     if (drop && now < drop.lands) return { text: t('warfare.supply.inbound', { time: clock(drop.lands - now) }), tone: 'warn' };
     // In Haven the quiet line takes turns: what is left to do today, then the outposts.
     const left = me.inSafe && Math.floor(now / 8) % 2 ? this.todayView().goals.find(c => c.n < c.need) : undefined;
@@ -1739,6 +1778,7 @@ export class WarfareGame {
     if (me.inSafe && Math.floor(now / 8) % 4 === 2 && !bannerOf(me).caps) return { text: t('warfare.point.hint'), tone: 'info' };
     if (left) return { text: t('warfare.today.chip', { what: this.goal(left.id), n: left.n, need: left.need }), tone: 'info' };
     const day = clockAt(now);
+    if (king && !left) return { text: t('warfare.king.about', { time: clock(king.until - now) }), tone: 'warn' };
     if (day.night) return { text: t('warfare.night', { time: clock(day.untilChange) }), tone: 'info' };
     if (day.untilChange < NIGHT_WARN_S) return { text: t('warfare.nightFalls', { time: clock(day.untilChange) }), tone: 'warn' };
     return { text: t('warfare.outpost.safeNow', { name: t(`warfare.outpost.${o.id}`), time: clock(closesIn) }), tone: 'info' };
@@ -2020,7 +2060,7 @@ export class WarfareGame {
       /** Show the UI at a wear level 0–5 (null = from time alive). */
       setWear: (n: number | null) => { this.wearForce = n; },
       /** Raise a zombie of a kind at a point. */
-      addZombie: (kind: 'walker' | 'runner' | 'bloater', x: number, y: number) => {
+      addZombie: (kind: ZombieKind, x: number, y: number) => {
         this.world.zombies.push({ id: 800000 + this.world.zombies.length, x, y, hp: 60, maxHp: 60, heat: 3, targetId: null, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0, kind });
       },
       /** A door or window's state by tile index. */
@@ -2165,6 +2205,21 @@ export class WarfareGame {
         me.x = x; me.y = y; me.inSafe = false; me.shieldUntil = 0; this.camX = x; this.camY = y;
         w.supply.drop = { x: x + dx * TILE, y, lands: w.time + lands, until: w.time + lands + 300, solid: null, hunters: [] };
       },
+      /** The Zombie King `dx` tiles east of you on an open street, `up` = standing already; bots and the other dead away. `hp` = what he has left. */
+      stageKing: (dx = 6, up = true, hp?: number) => {
+        const w = this.world, me = this.me, x = MAP_PX / 2 + 640, y = MAP_PX / 2;
+        w.zombies.length = 0; w.spawnCheckAt = Infinity;
+        for (const s of w.soldiers.values()) if (s.bot) { s.alive = false; s.respawnAt = Infinity; }
+        me.x = x; me.y = y; me.inSafe = false; me.shieldUntil = 0; this.camX = x; this.camY = y;
+        w.king.night = Math.floor(w.time / DAY_CYCLE_S);
+        w.king.king = newKing({ x: x + dx * TILE, y }, w.time + (up ? 0 : KING.warn), w.time + 600);
+        if (up) kingTick(w);
+        const z = kingBody(w);
+        if (z && hp) z.hp = hp;
+      },
+      /** Make him roar at his next chance (screenshots). */
+      kingRoars: () => { const k = this.world.king.king; if (k) k.roarAt = k.nextAct = 0; },
+      king: () => { const k = this.world.king.king, z = kingBody(this.world); return k && { act: k.act?.move ?? null, lands: k.act?.lands ?? 0, up: !!z, hp: z?.hp ?? 0, x: z?.x ?? k.mark.x, y: z?.y ?? k.mark.y, horde: k.horde.length, stunned: k.stunnedUntil > this.world.time }; },
       supply: () => ({ drop: this.world.supply.drop && { ...this.world.supply.drop }, mark: this.world.supply.mark, prying: this.me.prying ?? 0 }),
       goals: () => this.todayView().goals,
       /** What your last hits show, and the prompts on screen. */

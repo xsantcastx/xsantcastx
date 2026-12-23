@@ -1,0 +1,44 @@
+{
+  "id": "crown",
+  "kind": "item",
+  "slot": "head",
+  "tier": 3,
+  "inv": {
+    "w": 2,
+    "h": 2,
+    "stack": 1
+  },
+  "note": "The Zombie King's crown, taken off his head (sim/king.ts): beaten gold, red stones, one point broken short. Original design.",
+  "texture": 512,
+  "game": {
+    "color": 256,
+    "normal": 256,
+    "rough": 128
+  },
+  "materials": {
+    "gold": {
+      "kind": "metal_painted",
+      "color": "#ffbe32",
+      "wear": 0.0,
+      "dirt": 0.12,
+      "rough": 0.3
+    },
+    "stone": {
+      "kind": "eyes_glow",
+      "color": "#d01010",
+      "emit": 0.7
+    }
+  },
+  "gear": [
+    {
+      "type": "crown",
+      "points": 9,
+      "size": 0.1,
+      "tilt": 4,
+      "bent": 3,
+      "brow": 24
+    }
+  ],
+  "variants": {},
+  "tris": 1800
+}

@@ -38,6 +38,7 @@ import {
 } from './rules';
 import type { Told } from './online';
 import { type SkinBook, skinKill, wearSkins } from './skins';
+import { createKing, KING, kingFalls, kingHurt, kingRoused, kingStep, kingTick, kingToll, type KingHooks, type KingNews, type KingState } from './king';
 import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
 import { type BannerState, claimForBots, createTerritory, type TerritoryNews, type TerritoryState, territoryTick } from './territory';
 import { createWeather, litByBolt, rainOf, type Sky, skyNoise, skySight, WEATHER, weatherNow, type WeatherState, weatherTick } from './weather';
@@ -200,6 +201,9 @@ export type WarEvent =
   | { type: 'bounty'; what: 'posted' | 'streak' | 'down' | 'taken' | 'paid' | 'back' | 'escaped'; target: string; name: string; by?: string; byName?: string; pay: number; posters?: string[] }
   // A supply drop (sim/supply.ts): who opened it or carries the mark, and the item ids that came out.
   | { type: 'supply'; what: SupplyNews; x: number; y: number; by?: string; byName?: string; got?: string[] }
+  // The Zombie King (sim/king.ts): called out, up, an attack winding up (`at` to `lands`, `a` = which way), stunned,
+  // slain (`by` landed the killing shot and `got` it) or gone with the dawn.
+  | { type: 'king'; what: KingNews; x: number; y: number; at?: number; lands?: number; a?: number; by?: string; byName?: string; got?: string[] }
   // A daily challenge done and paid (sim/challenges.ts).
   | { type: 'challenge'; who: string; id: string; pay: number }
   // Territories (sim/territory.ts): `site` changed hands or is under attack, `by` whom, and `who` held it; or pay day for `who`.
@@ -232,6 +236,8 @@ export interface World {
   bounties: BountyState;
   /** The supply drop out there now, and who carries the last one home (sim/supply.ts). */
   supply: SupplyState;
+  /** The Zombie King, once a night (sim/king.ts). */
+  king: KingState;
   /** Everything thrown and not yet spent (sim/arms.ts). */
   arms: ArmsState;
   /** Footprints in the ash and the last sky logged (sim/weather.ts); `sky` holds one sky for a staged test. */
@@ -277,6 +283,7 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     loot: createLoot(),
     bounties: createBounties(),
     supply: createSupply(startTime),
+    king: createKing(),
     arms: createArms(),
     weather: createWeather(startTime),
     dailySeq: 0,
@@ -372,6 +379,7 @@ export function step(w: World, dt: number): void {
   bountyTick(w);
   supplyTick(w);
   territoryTick(w, dt);
+  kingTick(w);
   weatherTick(w);
   challengesTick(w);
   fameTick(w);
@@ -576,7 +584,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   let hitS: Soldier | null = null;
   const bodies: { t: number; z?: Zombie; o?: Soldier; head: number }[] = [];
   for (const z of w.zombies) {
-    const t = rayCircle(ox, oy, dx, dy, z.x, z.y, ZOMBIE_RADIUS);
+    const t = rayCircle(ox, oy, dx, dy, z.x, z.y, kindOf(z) === 'king' ? KING.radius : ZOMBIE_RADIUS);
     if (t !== null && t < dist) bodies.push({ t, z, head: ZOMBIE_HEAD });
   }
   for (const o of w.soldiers.values()) {
@@ -599,6 +607,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   record(w.ledger, { t: w.time, kind: 'shot', actor: s.id, weapon: gun.id, serial: gun.serial, x: s.x, y: s.y, dist });
 
   if (hitZ) {
+    dmg = kingToll(hitZ, s, dmg);
     hitZ.hp -= dmg;
     gunHit(w.armory, gun.serial, dmg);
     hitZ.targetId = s.id;
@@ -607,6 +616,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
     const zombieType = kindOf(hitZ);
     record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: zid, weapon: gun.id, serial: gun.serial, x: x2, y: y2, dmg, hpAfter: Math.max(0, hitZ.hp), dist, zombieType });
     if (hitZ.hp <= 0) zombieDies(w, hitZ, s, dist, gun);
+    else kingHurt(w, hitZ, s);
   } else if (hitS) {
     if (canBeHurt(w, hitS)) {
       s.combatUntil = hitS.combatUntil = w.time + COMBAT_TAG_S;
@@ -629,10 +639,11 @@ function zombieDies(w: World, z: Zombie, by: Soldier | null, dist: number, gun?:
     partyKill(w, by.id, true);
   }
   w.events.push({ type: 'zombieKill', killer: by?.id ?? '', x: z.x, y: z.y });
-  const kp = gun ? gunZombieKill(w.armory, w.ledger, w.time, gun.serial, zombieType, dist, z) : undefined;
+  const kp = gun ? gunZombieKill(w.armory, w.ledger, w.time, gun.serial, zombieType === 'king' ? 'legendaryZombie' : zombieType, dist, z) : undefined;
   if (gun && by) skinKill(w, by, gun.serial);
   record(w.ledger, { t: w.time, kind: 'zombieKill', actor: by?.id ?? 'world', target: `z:${z.id}`, ...(gun ? { weapon: gun.id, serial: gun.serial, kp } : { name: tool }), x: z.x, y: z.y, dist, zombieType });
   zombieDrop(w, zombieType, z.x, z.y);
+  if (zombieType === 'king') kingFalls(w, z, by, gun);
   if (zombieType === 'bloater') bloaterBlast(w, z, (v, d) => damageSoldier(w, v, d, null, null, 0, z), v => canBeHurt(w, v));
 }
 
@@ -640,9 +651,11 @@ function zombieDies(w: World, z: Zombie, by: Soldier | null, dist: number, gun?:
 const armsHooks: ArmsHooks = {
   inSafeZone, canBeHurt,
   hurtZombie: (w, z, dmg, by, item, dist) => {
+    dmg = kingToll(z, by, dmg);
     z.hp -= dmg;
     record(w.ledger, { t: w.time, kind: 'hit', actor: by?.id ?? 'world', target: `z:${z.id}`, name: item, x: z.x, y: z.y, dmg, hpAfter: Math.max(0, z.hp), dist, zombieType: kindOf(z) });
     if (z.hp <= 0) zombieDies(w, z, by, dist, undefined, item);
+    else if (by) kingHurt(w, z, by);
   },
   hurtSoldier: (w, s, dmg, by, item, dist) => {
     record(w.ledger, { t: w.time, kind: 'hit', actor: by?.id ?? 'world', target: s.id, name: item, x: s.x, y: s.y, dmg, hpAfter: Math.max(0, s.hp - dmg), dist });
@@ -865,6 +878,12 @@ function spawnZombie(w: World, anywhere: boolean): void {
   }
 }
 
+const kingHooks: KingHooks = {
+  inSafeZone, canBeHurt,
+  hurt: (w, s, dmg, z) => damageSoldier(w, s, dmg, null, null, 0, z),
+  reaches: (w, z, s) => lineOfSight(w, z.x, z.y, s.x, s.y, ZOMBIE_HEAD, headOf(s)),
+};
+
 function moveZombie(w: World, z: Zombie, dt: number): void {
   // Closest soldier it can see, outside Haven (the dead never cross the Haven line).
   const type = ZOMBIE_TYPES[kindOf(z)];
@@ -879,6 +898,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
     }
     return;
   }
+  if (kingStep(w, z, dt, kingHooks)) return;
   if (w.time < (z.dazedUntil ?? 0)) return;
   let target: Soldier | null = null;
   // Fog blinds the dead too, and in the rain they miss whoever keeps low.
@@ -898,7 +918,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
     if (w.rand() < dt * 0.4) z.wander += (w.rand() - 0.5) * 2;
     gx = z.x + Math.cos(z.wander) * 50; gy = z.y + Math.sin(z.wander) * 50;
   }
-  const speed = zombieSpeed(z, w.time) * (target ? 1 : 0.45) * dt * climbing(w, z.x, z.y);
+  const speed = zombieSpeed(z, w.time) * (target || kingRoused(w, z) ? 1 : 0.45) * dt * climbing(w, z.x, z.y);
   const d = Math.hypot(gx - z.x, gy - z.y);
   // A goal inside a house: walk to its nearest way in first (sim/openings.ts).
   const hunting = !!target || w.time < z.noiseUntil;

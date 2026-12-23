@@ -16,6 +16,7 @@ import { type LedgerEntry, type LedgerKind, type SoldierStats, statsOf } from '.
 import { attachCover } from './map';
 import type { ItemView } from './protocol';
 import { TILE, VISION_RANGE, type WeaponId } from './rules';
+import { newKing } from './king';
 import { SUPPLY, type SupplyDrop } from './supply';
 import { createTerritory } from './territory';
 import { WEATHER } from './weather';
@@ -179,6 +180,20 @@ export const pointsNow = (w: World): PointsMsg => w.territory.holds.map(h => (h.
 export function applyPoints(w: World, m: PointsMsg): void {
   const bare = createTerritory(w.time).holds;
   w.territory.holds = bare.map((h, i) => { const p = m[i]; return p ? { ...h, by: p[0], name: p[1], banner: p[2], up: p[3] / 20, rising: p[4], halted: p[5] === 1 } : h; });
+}
+
+// ── The Zombie King ('king': the same for everyone, and only roughly where he is; seen, he is in the snapshot) ──
+
+/** [x, y, stands up at, gone at]. */
+export type KingMsg = [number, number, number, number] | null;
+
+export function kingNow(w: World): KingMsg {
+  const k = w.king.king;
+  return k && [k.mark.x, k.mark.y, k.rises, k.until];
+}
+
+export function applyKing(w: World, m: KingMsg): void {
+  w.king.king = m && newKing({ x: m[0], y: m[1] }, m[2], m[3]);
 }
 
 // ── Footprints in the ash ('tracks': each one once, when it is first in your sight; never whose it is) ──

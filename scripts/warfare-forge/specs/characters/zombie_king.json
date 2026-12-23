@@ -1,0 +1,261 @@
+{
+  "id": "zombie_king",
+  "kind": "character",
+  "clips": "brute",
+  "body": {
+    "plan": "brute",
+    "height": 2.7,
+    "bulk": 1.12,
+    "shoulders": 1.45,
+    "chest": 1.15,
+    "belly": 0.95,
+    "arm_len": 1.2,
+    "arm_bulk": 1.2,
+    "leg_bulk": 1.15,
+    "hand": 1.25,
+    "head": 1.12,
+    "neck": 1.6,
+    "hunch": 0.3,
+    "head_forward": 0.14,
+    "asym": 1.2,
+    "jaw": 1.4,
+    "rot": 0.85,
+    "jaw_open": 0.15,
+    "nose_gone": 0.6,
+    "brow": 1.2,
+    "underbite": 1.0,
+    "seed": 41
+  },
+  "tris": 7000,
+  "total_tris": 9800,
+  "texture": 1024,
+  "materials": {
+    "skin": {
+      "kind": "zombie_skin",
+      "color": "#3a3d38",
+      "wear": 0,
+      "dirt": 0.7,
+      "blood": 0.45,
+      "scale": 0.7
+    },
+    "pants": {
+      "kind": "cloth_torn",
+      "color": "#1b1a17",
+      "wear": 0.2,
+      "dirt": 1.0,
+      "blood": 0.5
+    },
+    "rags": {
+      "kind": "cloth_torn",
+      "color": "#231d18",
+      "wear": 0.2,
+      "dirt": 1.0,
+      "blood": 0.6
+    },
+    "bone": {
+      "kind": "bone",
+      "color": "#8a7c60",
+      "wear": 0.3,
+      "dirt": 0.7,
+      "blood": 0.6
+    },
+    "strap": {
+      "kind": "leather",
+      "color": "#1a120d",
+      "wear": 0.5,
+      "dirt": 0.8
+    },
+    "eyes": {
+      "kind": "eyes_glow",
+      "color": "#ffb01e",
+      "emit": 12.0
+    },
+    "teeth": {
+      "kind": "bone",
+      "color": "#8a7a58",
+      "wear": 0.2,
+      "dirt": 0.8,
+      "blood": 0.8
+    },
+    "gore": {
+      "kind": "flesh",
+      "color": "#4e0b08",
+      "wear": 0,
+      "dirt": 0.3,
+      "blood": 0.7
+    },
+    "iron": {
+      "kind": "iron",
+      "color": "#2b2826",
+      "wear": 0.4,
+      "dirt": 0.9
+    },
+    "scar": {
+      "kind": "flesh",
+      "color": "#3a1814",
+      "dirt": 0.4,
+      "blood": 0.4
+    },
+    "bandage": {
+      "kind": "cloth_torn",
+      "color": "#413c31",
+      "wear": 0.1,
+      "dirt": 1.0,
+      "blood": 0.7
+    },
+    "gold": {
+      "kind": "metal_painted",
+      "color": "#ffbe32",
+      "wear": 0.0,
+      "dirt": 0.12,
+      "rough": 0.3
+    },
+    "stone": {
+      "kind": "eyes_glow",
+      "color": "#d01010",
+      "emit": 0.7
+    },
+    "cape": {
+      "kind": "cloth_torn",
+      "color": "#8e0f12",
+      "wear": 0.2,
+      "dirt": 0.25,
+      "blood": 0.1
+    },
+    "lining": {
+      "kind": "fabric",
+      "color": "#3a080a",
+      "wear": 0.3,
+      "dirt": 0.6
+    },
+    "rivet": {
+      "kind": "metal_painted",
+      "color": "#ffbe32",
+      "wear": 0.0,
+      "dirt": 0.12,
+      "rough": 0.3
+    }
+  },
+  "outfit": {
+    "head": "skin",
+    "neck": "skin",
+    "torso": "skin",
+    "upper_arm": "skin",
+    "forearm": "skin",
+    "hand": "skin",
+    "hips": "pants",
+    "thigh": "pants",
+    "shin": "skin",
+    "foot": "skin"
+  },
+  "thickness": {
+    "pants": 0.012
+  },
+  "gear": [
+    {
+      "type": "eyes"
+    },
+    {
+      "type": "teeth",
+      "count": 8,
+      "seed": 5,
+      "size": 1.6,
+      "open": 1.0
+    },
+    {
+      "type": "rags",
+      "count": 5,
+      "seed": 9
+    },
+    {
+      "type": "tatters",
+      "at": "waist",
+      "count": 10,
+      "len": 0.2,
+      "mat": "rags",
+      "seed": 7
+    },
+    {
+      "type": "belt",
+      "pouches": [],
+      "holster": false,
+      "mat": "strap"
+    },
+    {
+      "type": "shackles",
+      "on": [
+        "forearm",
+        "shin"
+      ],
+      "links": 4,
+      "mat": "iron"
+    },
+    {
+      "type": "wound",
+      "at": "chest",
+      "ang": -110,
+      "dz": -0.1,
+      "size": 0.1,
+      "chunks": 4,
+      "drip": 0.15,
+      "seed": 6
+    },
+    {
+      "type": "ribs",
+      "count": 3,
+      "side": -1
+    },
+    {
+      "type": "crown",
+      "points": 9,
+      "size": 0.12,
+      "tilt": 7,
+      "bent": 3,
+      "brow": 31
+    },
+    {
+      "type": "robe",
+      "top": "shoulders",
+      "length": 1.75,
+      "gap": 190,
+      "hem": 1.75,
+      "folds": 11,
+      "seed": 3,
+      "mat": "cape",
+      "lining": "lining",
+      "rag": 0.7,
+      "weight": 1.6,
+      "thick": 0.01,
+      "sim": true,
+      "bending": 45,
+      "girth_x": 0.34,
+      "nu": 56,
+      "nv": 26
+    },
+    {
+      "type": "pauldron",
+      "sides": [
+        "L",
+        "R"
+      ],
+      "size": 1.5,
+      "size_R": 0.8,
+      "lames": 3,
+      "flat": 0.6,
+      "tilt": 36,
+      "flare": 0.25,
+      "dag": 10,
+      "mat": "iron",
+      "rim": "gold",
+      "crown": "iron",
+      "fringe": 0,
+      "rivet": "rivet"
+    }
+  ],
+  "note": "The Zombie King: a giant dead king in a slipped gold crown and a long torn red cape, iron on one shoulder. Rises at night in Heat 5 (sim/king.ts). Original design.",
+  "game": {
+    "color": 512,
+    "normal": 256,
+    "rough": 128
+  }
+}

@@ -326,9 +326,9 @@ function fight(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, wasFi
   if (s.active === 1 && s.reloadUntil && s.guns[0].ammo > 0) inp.swap = 0;
 
   if (foe.dead) {
-    // The dead only win up close: back off while shooting (a Bloater needs more room), and never stop to hide.
+    // The dead only win up close: back off while shooting (a Bloater needs more room, the King most of all), and never stop to hide.
     const z = w.zombies.find(q => `z:${q.id}` === foe.id);
-    const room = z && kindOf(z) === 'bloater' ? 5 * TILE : 3.5 * TILE;
+    const kind = z && kindOf(z), room = kind === 'king' ? 8 * TILE : kind === 'bloater' ? 5 * TILE : 3.5 * TILE;
     if (d < room || (hurt && d < 6 * TILE)) backOff(w, s, foe);
     trigger(w, s, b, k, def.auto, def.interval, wasFiring, d);
     return;

@@ -18,7 +18,7 @@ import type { Soldier, World, Zombie } from './world';
 
 // ── Roster ─────────────────────────────────────────────────────────────────
 
-export type ZombieKind = 'walker' | 'runner' | 'bloater';
+export type ZombieKind = 'walker' | 'runner' | 'bloater' | 'king';
 /** What can bite or kill you: a zombie type, or a soldier playing a zombie. */
 export type UndeadKind = ZombieKind | 'risen';
 
@@ -42,6 +42,8 @@ export const ZOMBIE_TYPES: Readonly<Record<ZombieKind, ZombieType>> = {
   walker: { hp: WALKER.hp, speed: WALKER.speed, bite: WALKER.bite, biteEvery: WALKER.biteEvery, sight: WALKER.sight, hearing: 1 },
   runner: { hp: 35, speed: 118, bite: 8, biteEvery: 0.55, sight: 420, hearing: 1.2 },
   bloater: { hp: 150, speed: 40, bite: 16, biteEvery: 1.2, sight: 280, hearing: 0.8 },
+  // One a night (sim/king.ts). His health is about four magazines of the start rifle; on foot anyone outruns him, which is what his charge is for.
+  king: { hp: 2400, speed: 80, bite: 25, biteEvery: 1, sight: 520, hearing: 0 },
 };
 
 /** A Bloater bursts when it dies: full damage at its feet, down to 40% at the edge, players and all. */
