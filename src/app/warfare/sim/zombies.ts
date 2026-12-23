@@ -284,6 +284,24 @@ export function rise(w: World, s: Soldier, by: string, byKind: UndeadKind): void
   record(w.ledger, { t: w.time, kind: 'infected', actor: s.id, target: by, zombieType: byKind, x: s.x, y: s.y });
 }
 
+/** The walking half of `risenStep`, on its own so the browser can predict it online. Returns the step it tries, for the lunge. */
+export function risenWalk(w: World, s: Soldier, dt: number, inSafeZone: UndeadHooks['inSafeZone']): (nx: number, ny: number) => void {
+  const inp = s.input;
+  s.aim = inp.aim;
+  let mx = inp.mx, my = inp.my;
+  const len = Math.hypot(mx, my);
+  if (len > 1) { mx /= len; my /= len; }
+  const speed = RISEN.speed * (clockAt(w.time).night ? NIGHT_SPEED : 1) * dt;
+  const tryMove = (nx: number, ny: number) => {
+    if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS) || inSafeZone(nx, ny, w.time)) return;
+    s.x = nx; s.y = ny;
+  };
+  if (mx) tryMove(s.x + mx * speed, s.y);
+  if (my) tryMove(s.x, s.y + my * speed);
+  s.inSafe = false;
+  return tryMove;
+}
+
 /** One step for a soldier playing a zombie: move (no safe zones), bite, and time out. */
 export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks): void {
   const r = s.risen!;
@@ -297,18 +315,7 @@ export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks):
   }
   if (s.bot) driveRisenBot(w, s);
   const inp = s.input;
-  s.aim = inp.aim;
-  let mx = inp.mx, my = inp.my;
-  const len = Math.hypot(mx, my);
-  if (len > 1) { mx /= len; my /= len; }
-  const speed = RISEN.speed * (clockAt(w.time).night ? NIGHT_SPEED : 1) * dt;
-  const tryMove = (nx: number, ny: number) => {
-    if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS) || hooks.inSafeZone(nx, ny, w.time)) return;
-    s.x = nx; s.y = ny;
-  };
-  if (mx) tryMove(s.x + mx * speed, s.y);
-  if (my) tryMove(s.x, s.y + my * speed);
-  s.inSafe = false;
+  const tryMove = risenWalk(w, s, dt, hooks.inSafeZone);
 
   // Fire is a swipe (one per press of the cooldown): it always plays, so the button never does nothing.
   // Living prey in reach, or in the cone up to a lunge away, gets leapt at and bitten; with nobody

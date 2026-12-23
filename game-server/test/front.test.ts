@@ -173,6 +173,7 @@ test('your own soldier is sent whole once, then only what changed', () => {
   const full: MeView = {
     x: 10, y: 20, aim: 0.5, hp: 100, alive: true, respawnAt: 0, guns: [['ridgeback', 30], ['warden', 12]], active: 0,
     nextShotAt: 0, reloadUntil: 0, combatUntil: 0, shieldUntil: 0, inSafe: true, kills: 0, zombieKills: 0, killedBy: null, infectedUntil: 0,
+    stance: 'stand', armour: 0, maxArmour: 0, planks: 0, risen: null, busy: null, daily: [0, 0, 0, 0],
   };
   assert.deepEqual(meDelta(null, full), full, 'the first snapshot is complete');
   const moved: MeView = { ...full, x: 11, guns: [['ridgeback', 29], ['warden', 12]] };

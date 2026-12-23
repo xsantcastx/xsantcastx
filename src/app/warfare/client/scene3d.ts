@@ -729,6 +729,8 @@ export class WarScene {
   }
 
   private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
+    // Online, players come and go.
+    for (const figs of [this.soldiers, this.risen]) for (const [id, fig] of figs) if (!world.soldiers.has(id)) { this.scene.remove(fig); figs.delete(id); }
     for (const s of world.soldiers.values()) {
       // Online the death arrives before the last drawn steps run out: the body already lies there.
       if (this.fallen.some(f => f.id === s.id && f.age < 1)) continue;

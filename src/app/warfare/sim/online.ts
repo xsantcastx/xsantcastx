@@ -1,0 +1,176 @@
+/**
+ * online.ts: what the server tells each player besides the snapshots, and how the browser puts it into its own world,
+ * so the screens read one World whether the war runs here or on the server.
+ *
+ * Every message is a whole answer sent only when it changed (the room compares), never a patch: one lost connection
+ * cannot leave a browser with half the truth. Nobody is sent more than the solo game would show them.
+ * Pure TypeScript, no DOM: builders run on the server, `apply…` in the browser.
+ */
+import { gunParts, itemFrom, itemView, learnGuns } from './bag';
+import { carried, type Head, type HeadOnBody, linesOn, type PriceLine } from './bounty';
+import { type GunRecord, gunRecord } from './guns';
+import { equipped } from './inventory';
+import { EQUIP_SLOTS, type EquipSlot } from './items';
+import { type LedgerEntry, type LedgerKind, type SoldierStats, statsOf } from './ledger';
+import { attachCover } from './map';
+import type { ItemView } from './protocol';
+import { TILE, type WeaponId } from './rules';
+import { SUPPLY, type SupplyDrop } from './supply';
+import { type Wanted, wantedList } from './wanted';
+import type { Soldier, World } from './world';
+
+const round = Math.round;
+
+// ── How the others look ('look': id → Look, the first time you see someone and when it changes) ──
+
+export interface Look {
+  guns: [WeaponId, WeaponId];
+  skins: [string, string];
+  /** Attachments on each gun: a torch is a light, a can is a quiet shot. */
+  parts: [string[], string[]];
+  worn: Partial<Record<EquipSlot, string>>;
+  bot?: 1;
+  /** Heads hanging from their belt. */
+  heads?: number[];
+}
+export type LookMsg = Record<string, Look>;
+
+const HAND_SLOTS: readonly EquipSlot[] = ['gun1', 'sidearm'];
+
+export function lookOf(w: World, s: Soldier): Look {
+  const rec = s.guns.map(g => gunRecord(w.armory, g.serial));
+  const worn: Look['worn'] = {};
+  for (const slot of EQUIP_SLOTS) { const it = equipped(s.inv, slot); if (it && !HAND_SLOTS.includes(slot)) worn[slot] = it.id; }
+  const heads = carried(w, s).map(h => h.id);
+  return {
+    guns: [s.guns[0].id, s.guns[1].id], skins: [rec[0]?.skin ?? '', rec[1]?.skin ?? ''],
+    parts: [rec[0]?.attachments.map(a => a.id) ?? [], rec[1]?.attachments.map(a => a.id) ?? []],
+    worn, ...(s.bot ? { bot: 1 as const } : {}), ...(heads.length ? { heads } : {}),
+  };
+}
+
+export function applyLook(w: World, s: Soldier, l: Look): void {
+  let uid = 1;
+  s.inv.items = new Map(); s.inv.bag = []; s.inv.equip = {};
+  s.bot = !!l.bot;
+  const guns: ItemView[] = l.guns.map((id, k) => [0, id, 1, `${s.id}/${k}`]);
+  learnGuns(w, { [`${s.id}/0`]: l.parts[0], [`${s.id}/1`]: l.parts[1] }, guns);
+  l.guns.forEach((id, k) => {
+    s.guns[k].id = id; s.guns[k].serial = `${s.id}/${k}`;
+    const rec = gunRecord(w.armory, s.guns[k].serial);
+    if (rec) { rec.weapon = id; rec.skin = l.skins[k] || undefined; }
+  });
+  for (const [slot, id] of Object.entries(l.worn)) { s.inv.items.set(uid, { uid, id, qty: 1 }); s.inv.equip[slot as EquipSlot] = uid++; }
+  for (const head of l.heads ?? []) { s.inv.items.set(uid, { uid, id: 'bounty_sack', qty: 1, head }); uid++; }
+}
+
+// ── What lies about ('ground': loot near you, your own dropped bag wherever it is, crates already searched) ──
+
+/** A little past the edge of the screen. */
+export const GROUND_RANGE = 22 * TILE;
+
+export interface GroundMsg {
+  /** [id, x, y, items, gone at, whose bag]. */
+  piles: [number, number, number, ItemView[], number, string?][];
+  parts: Record<string, string[]>;
+  /** Empty crates: [tile, full again at]. */
+  crates: [number, number][];
+}
+
+export function groundFor(w: World, me: Soldier): GroundMsg {
+  const near = (x: number, y: number) => Math.hypot(x - me.x, y - me.y) <= GROUND_RANGE;
+  const parts: GroundMsg['parts'] = {}, n = w.map.size;
+  const piles = w.loot.piles.filter(p => p.of === me.id || near(p.x, p.y)).map((p): GroundMsg['piles'][number] => {
+    gunParts(w, p.items, parts);
+    const v: [number, number, number, ItemView[], number] = [p.id, round(p.x), round(p.y), p.items.map(itemView), round(Math.min(p.until, w.time + 1e6))];
+    return p.of ? [...v, p.of] : v;
+  });
+  const crates = [...w.loot.crates].filter(([i, at]) => at > w.time && near((i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE)).map(([i, at]): [number, number] => [i, round(at)]);
+  return { piles, parts, crates };
+}
+
+export function applyGround(w: World, m: GroundMsg): void {
+  learnGuns(w, m.parts, m.piles.flatMap(p => p[3]));
+  w.loot.piles = m.piles.map(([id, x, y, items, until, of]) => ({ id, x, y, items: items.map(itemFrom), until, ...(of ? { of } : {}) }));
+  w.loot.crates = new Map(m.crates);
+  w.loot.rev++;
+}
+
+// ── Prices on heads ('board': public by nature, sums worked out for you) ──
+
+/** `w.told`: the server's last word, kept in the browser's world. */
+export interface Told { at: number; wanted: Wanted[]; onMe: PriceLine[] }
+export interface BoardMsg extends Told {
+  heads: Head[];
+  bodies: HeadOnBody[];
+  /** You are Most Wanted. */
+  hot: boolean;
+}
+
+export function boardFor(w: World, me: Soldier): BoardMsg {
+  const b = w.bounties;
+  return { at: w.time, wanted: wantedList(w, me), onMe: linesOn(w, me), heads: [...b.heads.values()], bodies: b.bodies.map(q => ({ ...q, x: round(q.x), y: round(q.y) })), hot: !!b.marks.get(me.id)?.gun };
+}
+
+/** The same board a moment later has the same key: times count from when things happened. */
+export const boardKey = (m: BoardMsg): string => JSON.stringify([
+  m.wanted.map(p => ({ ...p, body: p.body && [p.body.x, p.body.y], seen: p.seen && [p.seen.x, p.seen.y, round(m.at - p.seen.ago)] })), m.onMe, m.heads.map(h => [h.id, h.lines]), m.bodies, m.hot]);
+
+export function applyBoard(w: World, meId: string, m: BoardMsg): void {
+  w.told = { at: m.at, wanted: m.wanted, onMe: m.onMe };
+  w.bounties.heads = new Map(m.heads.map(h => [h.id, h]));
+  w.bounties.bodies = m.bodies;
+  w.bounties.marks = m.hot ? new Map([[meId, { x: 0, y: 0, at: m.at, head: false, gun: true }]]) : new Map();
+}
+
+// ── The supply drop ('supply': the same for everyone) ──
+
+export interface SupplyMsg {
+  /** [x, y, lands, until, 1 = on the ground]. */
+  drop: [number, number, number, number, 0 | 1] | null;
+  /** Who carries the last one off, and where they are: shown to everyone (sim/supply.ts). */
+  mark: [string, number, number, number] | null;
+}
+
+export function supplyNow(w: World): SupplyMsg {
+  const { drop: d, mark: m } = w.supply, s = m && w.soldiers.get(m.id);
+  return {
+    drop: d && [round(d.x), round(d.y), d.lands, d.until, d.solid ? 1 : 0],
+    mark: m && s ? [m.id, m.until, round(s.x), round(s.y)] : null,
+  };
+}
+
+export function applySupply(w: World, meId: string, m: SupplyMsg): void {
+  const was = w.supply.drop;
+  // The same crate stays the same object: the plane and its sound go by it.
+  const now: SupplyDrop | null = !m.drop ? null : was?.lands === m.drop[2] ? was : { x: m.drop[0], y: m.drop[1], lands: m.drop[2], until: m.drop[3], solid: null, hunters: [] };
+  if (was?.solid && was !== now) attachCover(w.map, (w.map.cover ?? []).filter(c => c !== was.solid));
+  if (now && m.drop![4] && !now.solid) {
+    now.solid = { x: now.x, y: now.y, r: SUPPLY.radius, h: SUPPLY.height };
+    attachCover(w.map, [...(w.map.cover ?? []), now.solid]);
+  }
+  w.supply.drop = now;
+  w.supply.mark = m.mark && { id: m.mark[0], until: m.mark[1], hunters: [] };
+  const s = m.mark && m.mark[0] !== meId ? w.soldiers.get(m.mark[0]) : undefined;
+  if (s && !s.alive) { s.x = m.mark![2]; s.y = m.mark![3]; } // out of sight: the last report
+}
+
+// ── Your own story ('news': your ledger rows as they happen; 'record': the Locker's totals, when it asks) ──
+
+/** The rows a player's screen speaks about: what they gained, killed and died of (client/game.ts readLedger). */
+const NEWS: ReadonlySet<LedgerKind> = new Set<LedgerKind>(['pickup', 'bank', 'kill', 'zombieKill', 'search', 'death']);
+export const isNews = (r: LedgerEntry): boolean => NEWS.has(r.kind);
+
+export interface RecordMsg { stats: SoldierStats; guns: GunRecord[]; names: Record<string, string> }
+
+export function recordOf(w: World, s: Soldier, names: ReadonlyMap<string, string>): RecordMsg {
+  const stats = statsOf(w.ledger, s.id);
+  const guns = s.guns.map(g => gunRecord(w.armory, g.serial)).filter(g => g !== undefined).map(g => ({ ...g, lastPaid: {} }));
+  const ids = [stats.killsByVictim, stats.deathsByKiller, ...guns.map(g => g.victims)].flatMap(r => Object.keys(r)).concat(guns.flatMap(g => g.owners.flatMap(o => o.fromOwner ?? [])));
+  return { stats, guns, names: Object.fromEntries(ids.filter(id => names.has(id)).map(id => [id, names.get(id)!])) };
+}
+
+export function applyRecord(w: World, s: Soldier, m: RecordMsg): void {
+  w.ledger.stats.set(s.id, m.stats);
+  for (const g of m.guns) w.armory.guns.set(g.serial, g);
+}
