@@ -22,6 +22,7 @@ test('a supply drop lands, is pried open with the use key, and marks you', async
   // A day whose hard challenge is the supply drop (sim/challenges.ts), at noon.
   await page.addInitScript(() => {
     localStorage.setItem('preferred-language', 'en');
+    localStorage.setItem('xw.guide', '7'); // first steps done: they own the notice until then
     const real = Date.now, shift = 20807 * 86_400_000 + 43_200_000 - real();
     Date.now = () => real() + shift;
   });
