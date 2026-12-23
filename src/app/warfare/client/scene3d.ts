@@ -839,6 +839,8 @@ export class WarScene {
         if (s.inv) this.models.loaded([equipped(s.inv, 'melee')?.id, equipped(s.inv, 'throwable')?.id].filter(i => i !== undefined));
         this.models.holdGun(fig, s.guns[s.active].id, skinDef(gunRecord(world.armory, s.guns[s.active].serial)?.skin)?.color);
         const pace = this.pace(fig, dt), turn = Math.atan2(s.input.my, s.input.mx) - s.aim;
+        // Dust off the boots, twice a stride.
+        if (moving && s.stance === 'stand' && (fig.userData['dust'] = (fig.userData['dust'] as number ?? 0) + pace * dt) > 1.1) { fig.userData['dust'] = 0; this.combat.step(fig.position.x, fig.position.z); }
         animateSoldierModel(fig, moving ? { speed: pace, turn: Math.atan2(Math.sin(turn), Math.cos(turn)) } : null, s.stance, t < s.reloadUntil, dt, this.models.acting(fig, dt));
         continue;
       }
@@ -1031,6 +1033,17 @@ export class WarScene {
     was.v += (v - was.v) * (1 - Math.exp(-dt * 10));
     was.x = x; was.z = z;
     return was.v;
+  }
+
+  /** Where every drawn body stands on the screen (its middle, half its width and height), and the flash of the moment. */
+  *lit(): Generator<{ x: number; y: number; w: number; h: number; k: number; from?: { x: number; y: number } }> {
+    for (const figs of [this.soldiers, this.risen, this.walkers]) for (const fig of figs.values()) {
+      if (!fig.visible) continue;
+      const tall = ((modelRig(fig)?.leg ?? 0.93) / 0.93) * fig.scale.x, p = this.toScreen(fig.position.x * TILE, fig.position.z * TILE, 0.72 * tall);
+      yield { x: p.x, y: p.y, w: this.ppu * 0.62 * tall, h: this.ppu * 0.92 * tall, k: 1 };
+    }
+    const hot = this.combat.flash;
+    if (hot) { const p = this.toScreen(hot.x * TILE, hot.z * TILE, hot.y * 0.6); yield { x: p.x, y: p.y, w: this.ppu * hot.reach * 0.6, h: this.ppu * hot.reach * 0.42, k: hot.k, from: { x: hot.x * TILE, y: hot.z * TILE } }; }
   }
 
   // ── Screen ↔ world ────────────────────────────────────────────────────────

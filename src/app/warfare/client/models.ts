@@ -19,7 +19,7 @@
  * that fails or takes too long. Pieces and guns put on later appear as their files arrive.
  */
 import {
-  AnimationClip, AnimationMixer, type AnimationAction, type Bone, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Material, type Mesh, type MeshStandardMaterial,
+  AnimationClip, AnimationMixer, type AnimationAction, type Bone, Color, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Material, type Mesh, type MeshStandardMaterial,
   type Object3D, Quaternion, Skeleton, type SkinnedMesh, Vector3,
 } from 'three';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -79,6 +79,10 @@ const UNDEAD_FILES: Record<UndeadKind, string[]> = {
   king: ['zombie_king', 'brute'],
   foreman: ['foreman', 'brute'],
 };
+/** Who else walks among the common dead, once their files are in: a horde of one man is not a horde. Looks only. */
+const CROWD = ['characters/walker', 'characters/ghoul', 'characters/soldier_zombie'];
+/** Dead a day, a week, drowned, burnt: the colour each body is stained. */
+const STAINS = [0xffffff, 0xaebccd, 0xd6bd8e, 0x9aa88c];
 /** Bosses few will see today: fetched when one is about (wake), not with the rest. */
 const LATE: readonly UndeadKind[] = ['king', 'foreman'];
 export type Boss = 'king' | 'foreman';
@@ -156,6 +160,7 @@ export class WarModels {
     if (!body) throw new Error('Warfare: the player body did not load');
     await Promise.all((Object.keys(UNDEAD_FILES) as UndeadKind[]).filter(k => !LATE.includes(k)).map(k => m.raise(k)));
     void m.fetch([...new Set(STRANGERS.flat())], []); // the others' clothes, before the first of them is met
+    for (const c of CROWD) void m.file(c).then(f => { if (f) m.noteEyes(f); });
     return m;
   }
 
@@ -164,13 +169,17 @@ export class WarModels {
     for (const id of UNDEAD_FILES[kind]) {
       const f = await this.file(`characters/${id}`);
       if (!f) continue;
-      f.scene.traverse(o => {
-        const mat = (o as Mesh).material as MeshStandardMaterial | undefined;
-        if (mat?.emissiveMap || (mat?.emissiveIntensity && mat.emissive?.getHex())) this.eyeMats.add(mat);
-      });
+      this.noteEyes(f);
       this.undeadFile.set(kind, `characters/${id}`);
       return;
     }
+  }
+
+  private noteEyes(f: GLTF): void {
+    f.scene.traverse(o => {
+      const mat = (o as Mesh).material as MeshStandardMaterial | undefined;
+      if (mat?.emissiveMap || (mat?.emissiveIntensity && mat.emissive?.getHex())) this.eyeMats.add(mat);
+    });
   }
 
   /** A boss is on his way: have his model ready. True once it is. */
@@ -365,16 +374,35 @@ export class WarModels {
     return mat;
   }
 
+  /** One of the dead's materials in another stain. One per material and colour. */
+  private stained(base: MeshStandardMaterial, stain: number): MeshStandardMaterial {
+    const key = `${base.uuid}:${stain}`;
+    let mat = this.paints.get(key);
+    if (!mat) {
+      mat = base.clone();
+      edgeLit(mat, 'undead');
+      mat.color.multiply(new Color(stain));
+      if (this.eyeMats.has(base)) this.eyeMats.add(mat);
+      this.paints.set(key, mat);
+    }
+    return mat;
+  }
+
   /** One of the undead (Walker, Runner, Bloater, a risen soldier); null if none of its files loaded. */
   undead(kind: UndeadKind): Group | null {
     const path = this.undeadFile.get(kind);
-    const file = path ? this.files.get(path) : undefined;
+    const crowd = kind === 'walker' ? CROWD.filter(c => this.files.has(c)) : [];
+    const file = path ? this.files.get(crowd[Math.floor(Math.random() * crowd.length)] ?? path) : undefined;
     if (!file) return null;
     const fig = this.wrap(cloneSkinned(file.scene), file.animations, false);
     // A crowd: each has a walk of its own, and no two are quite the same size.
     const walks = file.animations.map(c => c.name).filter(n => n.startsWith('walk'));
     fig.userData['walk'] = walks[Math.floor(Math.random() * walks.length)];
-    if (!LATE.includes(kind)) fig.scale.setScalar(0.95 + Math.random() * 0.12);
+    if (!LATE.includes(kind)) {
+      fig.scale.setScalar(0.95 + Math.random() * 0.12);
+      const stain = STAINS[Math.floor(Math.random() * STAINS.length)];
+      if (stain !== STAINS[0]) fig.traverse(o => { const m = o as Mesh; if (m.isMesh) m.material = this.stained(m.material as MeshStandardMaterial, stain); });
+    }
     playLegs(fig, kind === 'runner' ? 'run' : fig.userData['walk'] as string, 0);
     fig.userData['blood'] = kind === 'bloater' ? 'bile' : 'dead';
     return fig;

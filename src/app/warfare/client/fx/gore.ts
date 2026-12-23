@@ -53,7 +53,7 @@ export class Gore {
     this.marks.renderOrder = 1;
     this.marks.setColorAt(0, this.color.set(0xffffff));
     // Meat: a few faces, dark and wet.
-    this.chunks = new InstancedMesh(new IcosahedronGeometry(1, 0), new MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, flatShading: true }), CHUNKS);
+    this.chunks = new InstancedMesh(new IcosahedronGeometry(1, 0), new MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, flatShading: true }), CHUNKS);
     this.chunks.instanceMatrix.setUsage(DynamicDrawUsage);
     this.chunks.castShadow = true;
     this.chunks.setColorAt(0, this.color.set(0x3a0806));

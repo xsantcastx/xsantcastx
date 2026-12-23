@@ -1273,6 +1273,17 @@ export class WarfareGame {
     g.fill();
     const head = this.view.toScreen(this.me.x, this.me.y, 1.4);
     g.beginPath(); g.ellipse(head.x, head.y + 10, 26, 44, 0, 0, Math.PI * 2); g.fill();
+    // The cone is cut along the ground, which would leave whoever stands at its far edge without a head. A body that
+    // is drawn at all is in sight, so its whole outline comes out of the dark; so does what a shot lights up.
+    for (const b of this.view.lit()) {
+      if (b.from && !this.sees(b.from.x, b.from.y)) continue; // a flash you cannot see lights nothing for you
+      g.save();
+      g.translate(b.x, b.y); g.scale(b.w, b.h);
+      const soft = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      soft.addColorStop(0, `rgba(0,0,0,${b.k})`); soft.addColorStop(0.55, `rgba(0,0,0,${b.k * 0.85})`); soft.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = soft; g.fillRect(-1, -1, 2, 2);
+      g.restore();
+    }
     // Inside a safe zone there is no cone: the whole zone is open to you (owner, 2026-12-18).
     if (this.me.inSafe) {
       const inHavenNow = Math.hypot(this.me.x - MAP_PX / 2, this.me.y - MAP_PX / 2) < HAVEN_RADIUS;

@@ -172,11 +172,11 @@ export class CombatFx {
 
   /** A new rank: gold runs up round you. */
   glory(x: number, z: number): void {
-    const p = this.p, gold = 0xffc04a;
+    const p = this.p, gold = 0xff9a2c;
     p.add({ x, y: 0.04, z, life: 0.75, cell: Cell.ring, size: 0.5, grow: 4.6, flat: true, color: gold, bright: 2.4, glow: 1 });
     p.add({ x, y: 0.05, z, life: 1.3, cell: Cell.burst, size: 1.4, grow: 3.6, flat: true, rot: rnd(0, 6), spin: 0.5, color: gold, bright: 1.6, alpha: 0.8, glow: 1 });
-    p.add({ x, y: 1.4, z, life: 0.85, cell: Cell.streak, size: 1.5, grow: 0.4, long: 3.4, ax: 0, ay: 1, az: 0, color: 0xffd070, bright: 1.7, alpha: 0.75, glow: 1 });
-    p.add({ x, y: 0.9, z, life: 0.3, cell: Cell.dot, size: 3.2, color: gold, bright: 1.6, glow: 1 });
+    p.add({ x, y: 1.4, z, life: 0.85, cell: Cell.streak, size: 1.5, grow: 0.4, long: 3.4, ax: 0, ay: 1, az: 0, color: 0xffa83c, bright: 1.1, alpha: 0.5, glow: 1 });
+    p.add({ x, y: 0.9, z, life: 0.3, cell: Cell.dot, size: 2.6, color: gold, bright: 0.8, glow: 1 });
     for (let i = this.n(44); i > 0; i--) { const a = rnd(0, 6.28), d = rnd(0.25, 0.8), v = rnd(0.2, 1); p.add({ x: x + Math.cos(a) * d, y: rnd(0, 0.5), z: z + Math.sin(a) * d, vx: Math.cos(a) * v, vy: rnd(1.4, 4.6), vz: Math.sin(a) * v, fall: -1.5, drag: 0.9, wait: rnd(0, 0.35), life: rnd(0.6, 1.4), cell: Cell.streak, size: rnd(0.04, 0.08), long: 4, color: 0xffd27a, bright: 4, cool: 0xc05a10, glow: 1 }); }
     this.light(x, 1.4, z, 30, 9, 0.7, gold);
   }
@@ -211,6 +211,12 @@ export class CombatFx {
   }
 
   // ── Frame ─────────────────────────────────────────────────────────────────
+
+  /** The brightest flash of this moment (tiles), `k` 1 as it goes off … 0. */
+  get flash(): { x: number; y: number; z: number; reach: number; k: number } | null {
+    const h = this.hot;
+    return h && { x: h.x, y: h.y, z: h.z, reach: h.reach, k: 1 - h.age / h.life };
+  }
 
   clear(): void { this.p.clear(); this.gore.clear(); this.ends.length = 0; this.hot = null; }
 
