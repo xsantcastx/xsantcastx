@@ -117,6 +117,7 @@ describe('Warfare loot: crates, drops, death bags, Scrap', () => {
     const w = createWorld(3, 0);
     const me = addSoldier(w, 'me', 'Tester', false);
     me.inSafe = false;
+    me.scrap = 100; // not broke, so Mags fronts nothing (sim/shop.ts RATION)
     me.guns[0].ammo = 0;
     spend(me.inv, 'ammo_rifle', 1000);
     w.soldiers.get('me')!.input = idle({ reload: true });

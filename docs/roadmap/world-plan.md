@@ -73,15 +73,33 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > minutes a plane drops a crate in Heat 4 or 5; three seconds on E (hold Use on a phone) opens it, then the opener is
 > marked for a minute and shut out of the safe zones, with three bots after them (`sim/supply.ts`,
 > `client/supply3d.ts`, a CC0 An-2 from `scripts/warfare-forge/imports`). Three challenges a day, read from the war
-> ledger and paid in Scrap, in the Locker's new Today tab (`sim/challenges.ts`). The first gun finishes cost 750, was
-> 600, because drops are new income. Bot front only: the game server does not send either yet. Cards
+> ledger and paid in Scrap, in the Locker's new Today tab (`sim/challenges.ts`). Drops are new income, so the soft vest
+> costs 165 Scrap, was 150. Bot front only: the game server does not send either yet. Cards
 > `docs/warfare/design/supply-drops.md` and `daily-challenges.md`.
 >
 > **2026-12-22, Warfare playable loop, round 2:** items that did nothing now work. Nights cut bare eyes to two
 > thirds; a gun torch, night vision or thermal goggles give the view back, each at its own price; lasers draw a
 > line, scopes reach further (`sim/world.ts` `sightRange`, NIGHT_KIT). Seven gun finishes for Scrap in the Skins
-> tab, kept through death and shown on the gun (`sim/skins.ts`). Card `docs/warfare/design/night-kit.md`. Next:
-> replay the whole game as a new player. Supply drops and daily challenges have their own thread.
+> tab, kept through death and shown on the gun (`sim/skins.ts`). Card `docs/warfare/design/night-kit.md`. Supply
+> drops and daily challenges have their own thread.
+>
+> **2026-12-23, Warfare gun skins cost kills (owner):** every kill with a gun is one to spend on that gun's next skin
+> (25, 50, 100, 200, 400, 800, 1500), bought in order in the Locker. Kills and skins are kept per gun model and
+> survive death; Scrap no longer buys looks, only Mags' gear, and the economy gate checks both paces. Card:
+> `docs/warfare/design/gun-skins.md`.
+>
+> **2026-12-22, Warfare playable loop, first replay as a new player:** the studio can now play whole hours as a
+> clumsy newcomer (`npm run studio -- gameplay newcomer`). Found and fixed: a survivor with no rounds and no Scrap
+> was stuck (Mags fronts two magazines, `sim/shop.ts` RATION); one visit in four began in the dark (a front played
+> alone starts in the morning); on a phone on its side the Bag ran off the top of the screen, and the consent bar
+> took 40% of it; pickups said nothing; a full bag blocked the crate beside it. Gear picked up or bought goes on
+> by itself when its slot is empty (never replacing what you wear; a backpack even with a full bag), and item cards name the quick action (use, wear,
+> fit); on phones a tap now shows that card. With the new bots (PR 116) four simulated newcomers over 30 minutes
+> each died 5 to 9 times, first after 6 to 12 minutes; before, about every 30 s. Second replay: on a phone held
+> upright the buttons covered the death lines (hidden while dead now, long lines wrap) and arrow labels dropped under
+> the sticks (they slide beside the buttons now); bots no longer take loot in Haven or near a player. The combat
+> tag that shuts Haven for 10 s now comes only from a fight between soldiers, not from shooting Walkers or their bites.
+> Mags' vendor page on a phone shows only her goods and your bag, so both and the close button fit, and the first tap keeps its price card.
 >
 > **2026-12-22, Warfare smooth on phones (owner: "loop until its fully playable"):** the scene drew every wall, door
 > state and prop of the whole city in every pass. Now only what is near the camera is sent (`client/instance-field.ts`),

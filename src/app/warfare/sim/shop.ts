@@ -9,10 +9,11 @@
  */
 import { dropGun, transferGun } from './guns';
 import { addToBag, type ItemInst, inBag, placeInBag, release } from './inventory';
-import { itemDef, type Rarity } from './items';
+import { ammoFor, itemDef, type Rarity } from './items';
 import { record } from './ledger';
 import { materialise, sizer } from './loot';
-import { HAVEN_RADIUS, MAP_PX, TILE } from './rules';
+import { HAVEN_RADIUS, MAP_PX, TILE, WEAPONS } from './rules';
+import { reserveAmmo, wearIfBare } from './bag';
 import type { Soldier, World } from './world';
 
 export interface Offer { id: string; qty: number; price: number }
@@ -32,7 +33,7 @@ export const STOCK: readonly Offer[] = [
   { id: 'medkit', qty: 1, price: 50 },
   { id: 'antidote', qty: 1, price: 60 },
   { id: 'helmet_bump', qty: 1, price: 60 },
-  { id: 'vest_soft', qty: 1, price: 150 },
+  { id: 'vest_soft', qty: 1, price: 165 },
   { id: 'backpack_assault', qty: 1, price: 200 },
   { id: 'red_dot', qty: 1, price: 60 },
   { id: 'suppressor', qty: 1, price: 250 },
@@ -40,6 +41,12 @@ export const STOCK: readonly Offer[] = [
   { id: 'mule12', qty: 1, price: 350 },
   { id: 'heartbeat_sensor', qty: 1, price: 600 },
 ];
+
+/**
+ * Rations: with fewer than this many magazines for a gun in hand, and not enough Scrap for a box, Mags fronts you the
+ * rounds when you are home. Without it a survivor with no rounds and no Scrap could only get a kit back by dying.
+ */
+export const RATION = { magazines: 2, everyS: 120 } as const;
 
 /** What Mags pays by rarity: at most a quarter of what she charges for the same thing, so buying to sell always loses. */
 export const SELL_VALUE: Readonly<Record<Rarity, number>> = { common: 8, uncommon: 25, rare: 60, epic: 150, legendary: 500 };
@@ -73,11 +80,29 @@ export function buy(w: World, s: Soldier, id: string): boolean {
       const [gun] = materialise(w, [{ id, qty: 1 }], s);
       placeInBag(s.inv, sizer(w), gun);
       transferGun(w.armory, w.ledger, w.time, gun.serial!, s, 'found');
-    }
+    } else wearIfBare(w, s, probe.uid);
   }
   s.scrap = (s.scrap ?? 0) - o.price;
   record(w.ledger, { t: w.time, kind: 'buy', actor: s.id, name: id, n: o.price, x: s.x, y: s.y });
   return true;
+}
+
+/** In Haven: top a broke soldier's guns up to RATION.magazines. Returns the rounds handed over. */
+export function ration(w: World, s: Soldier): number {
+  if (s.bot || !canTrade(s) || w.time < (s.rationAt ?? 0)) return 0;
+  let n = 0;
+  for (const k of [0, 1] as const) {
+    const gun = s.guns[k], id = ammoFor(gun.id), box = STOCK.find(o => o.id === id);
+    const short = WEAPONS[gun.id].magazine * RATION.magazines - gun.ammo - reserveAmmo(s, k);
+    if (short <= 0 || (s.scrap ?? 0) >= (box?.price ?? Infinity)) continue;
+    n += short - addToBag(s.inv, sizer(w), id, short);
+  }
+  if (!n) return 0;
+  s.rationAt = w.time + RATION.everyS;
+  s.invRev = (s.invRev ?? 0) + 1;
+  record(w.ledger, { t: w.time, kind: 'ration', actor: s.id, n, x: s.x, y: s.y });
+  w.events.push({ type: 'ration', victim: s.id, n });
+  return n;
 }
 
 /** Sell one thing from the bag (never what you wear or hold). A sold gun keeps its record in the armory. */

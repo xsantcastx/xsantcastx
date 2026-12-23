@@ -9,6 +9,7 @@ interface Hooks {
   state(): { x: number; y: number; hp: number; scrap: number; alive: boolean; inSafe: boolean; risen: boolean };
   guide(): string | null;
   give(id: string, n?: number): number;
+  kills(n: number): void;
   hurt(n: number): void;
   teleport(x: number, y: number): void;
   stageZombie(): void;
@@ -61,25 +62,24 @@ test('earn, heal, trade with Mags, and keep it after a reload', async ({ page })
   expect(await call(page, h => h.bag().items.some(i => i.id === 'ammo_shell'))).toBe(true);
 });
 
-test('a gun finish is bought with Scrap, goes on the gun, and is still there after a reload', async ({ page }) => {
+test('a gun skin is bought with kills, goes on the gun, and is still there after a reload', async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
   await page.goto('/play/warfare');
   await ready(page);
-  await call(page, h => h.give('scrap', 850));
-  await expect.poll(() => call(page, h => h.state().scrap), slow).toBe(850); // banked: you start in Haven
+  await call(page, h => h.kills(60));
   await page.getByTestId('wf-menu').click();
   await page.getByTestId('wf-tab-skins').click();
-  await expect(page.getByTestId('wf-skin-bone')).toBeDisabled(); // too dear
-  await page.getByTestId('wf-skin-moss').click();
-  await expect(page.getByTestId('wf-skin-scrap')).toHaveText('100');
-  await expect(page.getByTestId('wf-skin-moss')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('wf-skin-moss')).toBeDisabled(); // Ash comes first
+  await page.getByTestId('wf-skin-ash').click();
+  await expect(page.getByTestId('wf-skin-kills')).toHaveText('35');
+  await expect(page.getByTestId('wf-skin-ash')).toHaveAttribute('aria-pressed', 'true');
 
   await page.reload();
   await ready(page);
   await page.getByTestId('wf-menu').click();
   await page.getByTestId('wf-tab-skins').click();
-  await expect(page.getByTestId('wf-skin-moss')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('wf-skin-ash')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a death leaves your bag behind, and the zombie minute can be given up', async ({ page }) => {
@@ -99,3 +99,31 @@ test('a death leaves your bag behind, and the zombie minute can be given up', as
   await expect.poll(() => call(page, h => h.state().risen), slow).toBe(false);
   await page.keyboard.up('KeyE');
 });
+
+test('on a phone held sideways the whole Bag fits the screen, close button included', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => localStorage.setItem('xsantcastx_consent', 'denied'));
+  await page.setViewportSize({ width: 750, height: 342 });
+  await page.goto('/play/warfare');
+  await ready(page);
+  await page.getByTestId('wf-bag-toggle').click();
+  const close = page.locator('.wf-b-close');
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.wf-b-slot-gun1')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.wf-b-main .wf-b-grid')).toBeInViewport({ ratio: 1 });
+  await close.click();
+  await expect(page.getByTestId('wf-bag')).toBeHidden();
+});
+
+for (const [how, width, height] of [['upright', 390, 664], ['sideways', 750, 342]] as const) {
+  test(`trading with Mags fits a phone held ${how}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.addInitScript(() => localStorage.setItem('xsantcastx_consent', 'denied'));
+    await page.setViewportSize({ width, height });
+    await page.goto('/play/warfare');
+    await ready(page);
+    await call(page, h => { const s = h.state(); h.teleport(s.x + 96, s.y + 96); });
+    await page.keyboard.press('KeyE');
+    for (const on of ['.wf-b-close', '.wf-b-vgrid', '.wf-b-main .wf-b-grid', '.wf-b-gold']) await expect(page.locator(on)).toBeInViewport({ ratio: 1 });
+  });
+}

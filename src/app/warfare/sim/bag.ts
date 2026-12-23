@@ -21,7 +21,7 @@ import { record } from './ledger';
 import { dropItem, LOOT_REACH, sizer, spill, takeFromPile } from './loot';
 import { buy, sell } from './shop';
 import { postBounty, turnIn } from './bounty';
-import { buySkin, paintGun } from './skins';
+import { buySkin, paintGun, wearSkins } from './skins';
 import type { BagStateMsg, ItemView } from './protocol';
 import { SOLDIER_HP, type WeaponId } from './rules';
 import type { Soldier, World } from './world';
@@ -38,7 +38,7 @@ export type BagOp =
   | { op: 'sell'; uid: number }
   | { op: 'post'; target: string; pay: number }
   | { op: 'turnin' }
-  | { op: 'buySkin'; id: string }
+  | { op: 'buySkin'; hand: 0 | 1; id: string }
   | { op: 'paint'; hand: 0 | 1; id: string };
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
@@ -88,6 +88,7 @@ function bagToHands(w: World, s: Soldier): void {
     s.guns[k] = { id: itemDef(inst.id)!.gun!.weapon, ammo: inst.ammo ?? 0, serial: inst.serial };
     if (s.active === k) { s.reloadUntil = 0; s.nextShotAt = Math.max(s.nextShotAt, w.time + 0.5); }
   });
+  wearSkins(w, s);
 }
 
 /** Armour, bag rows and goggles from what is worn. */
@@ -140,6 +141,22 @@ function gunItem(s: Soldier, uid: number): ItemInst | undefined {
   return inst?.serial ? inst : undefined;
 }
 
+/**
+ * Gear just put in the bag that fills an empty place goes straight on: a helmet on a bare head, a backpack on a
+ * bare back (the PUBG and Apex rule). A better find never replaces what you chose to wear. True if it went on.
+ */
+export function wearIfBare(w: World, s: Soldier, uid: number): boolean {
+  const slot = bareSlot(s, s.inv.items.get(uid)?.id ?? '');
+  return !!slot && applyBagOp(w, s, { op: 'equip', uid, slot });
+}
+
+/** The empty body slot this gear would fill, or null. */
+export function bareSlot(s: Soldier, id: string): EquipSlot | null {
+  const d = itemDef(id);
+  const slot = d?.gear ? d.slot as EquipSlot : null;
+  return slot && !equipped(s.inv, slot) ? slot : null;
+}
+
 /** Apply one action from the Bag screen. False (and nothing changed) when it is not allowed. */
 export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
   if (!s.alive || s.risen) return false;
@@ -182,7 +199,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'sell': ok = sell(w, s, op.uid); break;
     case 'post': ok = postBounty(w, s, op.target, op.pay); break;
     case 'turnin': ok = turnIn(w, s) > 0; break;
-    case 'buySkin': ok = buySkin(w, s, op.id); break;
+    case 'buySkin': ok = buySkin(w, s, op.hand, op.id); break;
     case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
   }
   if (ok) s.invRev = (s.invRev ?? 0) + 1;
@@ -324,7 +341,7 @@ export function bagState(w: World, s: Soldier): BagStateMsg {
     return { id: p.id, x: p.x, y: p.y, ...(p.of ? { of: p.of } : {}), items: p.items.map(itemView) };
   });
   return {
-    skins: s.skins ?? [], paint,
+    skins: s.skins ?? {}, paint,
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
     equip: { ...s.inv.equip }, atts, scrap: s.scrap ?? 0, piles, ...(s.using ? { using: [s.using.id, s.using.until] as [string, number] } : {}),
   };

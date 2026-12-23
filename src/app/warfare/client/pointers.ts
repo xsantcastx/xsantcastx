@@ -12,7 +12,8 @@ export interface Pointer {
   label: string;
 }
 
-const RADIUS = 78;
+/** How far out the arrow stands; closer in on a short screen (a phone held sideways), clear of the hint line. */
+const radius = (h: number) => Math.min(78, h * 0.17);
 
 /** Draws it; returns where its label belongs (screen px), or null when it needs none. */
 export function drawPointer(
@@ -21,13 +22,13 @@ export function drawPointer(
 ): { x: number; y: number } | null {
   const o = toScreen(me.x, me.y), q = toScreen(p.x, p.y);
   const pulse = 0.5 + 0.5 * Math.sin(time * 4);
-  const a = Math.atan2(q.y - o.y, q.x - o.x);
-  const x = o.x + Math.cos(a) * RADIUS, y = o.y + Math.sin(a) * RADIUS * 0.8;
+  const a = Math.atan2(q.y - o.y, q.x - o.x), R = radius(bounds.h);
+  const x = o.x + Math.cos(a) * R, y = o.y + Math.sin(a) * R * 0.8;
   if (q.x > 40 && q.y > 60 && q.x < bounds.w - 40 && q.y < bounds.h - 60) {
     // In view: a ring on the ground at the spot itself, and the arrow only while it is a walk away.
     g.strokeStyle = `rgba(${p.color},${0.55 + 0.4 * pulse})`; g.lineWidth = 2.5;
     g.beginPath(); g.ellipse(q.x, q.y, 20 + 3 * pulse, 10 + 1.5 * pulse, 0, 0, Math.PI * 2); g.stroke();
-    if (Math.hypot(q.x - o.x, q.y - o.y) > RADIUS + 30) chevron(g, x, y, a, p.color, 0.8);
+    if (Math.hypot(q.x - o.x, q.y - o.y) > R + 30) chevron(g, x, y, a, p.color, 0.8);
     return null;
   }
   chevron(g, x, y, a, p.color, p.label ? 0.8 + 0.2 * pulse : 0.5);

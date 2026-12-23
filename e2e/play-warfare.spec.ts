@@ -15,12 +15,14 @@ interface WarState {
 const state = (page: Page) => page.evaluate(() => (window as unknown as { __warfare: { state(): WarState } }).__warfare.state());
 
 test('the library drops you into Warfare, and a Walker kill counts', async ({ page }) => {
+  test.setTimeout(90_000); // the 3D world renders in software in CI browsers
   await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
   await page.goto('/play');
   await expect(page.getByRole('heading', { name: 'Games', level: 1 })).toBeVisible();
   await expect(page.getByTestId('play-realms')).toHaveAttribute('href', '/play/realms');
 
   await page.getByTestId('play-warfare').click();
+  await page.setViewportSize({ width: 640, height: 400 }); // small, so the war runs near real time there
   await expect(page).toHaveURL(/\/play\/warfare$/);
   await page.waitForFunction(() => 'state' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
 

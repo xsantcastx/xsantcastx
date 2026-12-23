@@ -63,8 +63,6 @@ export class WarfareComponent {
   readonly paperBg = signal('');
   readonly skins = SKINS;
   readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'bounties', 'skins', 'stats', 'front'];
-  /** The finish just bought. */
-  readonly skinSays = signal<string | null>(null);
   readonly metres = metres;
   private game: WarfareGame | null = null;
   private refresh = 0;
@@ -115,7 +113,6 @@ export class WarfareComponent {
     this.menuOpen.set(open);
     clearInterval(this.refresh);
     this.judgeSays.set(null);
-    this.skinSays.set(null);
     if (!open) return;
     // The fight goes on behind the Locker, so its numbers refresh once a second while it is open.
     this.paint();
@@ -213,15 +210,11 @@ export class WarfareComponent {
     this.view.set(this.game?.locker() ?? null);
   }
 
-  /** A finish in the Skins tab: put it on the picked gun, buying it first when it is not yours yet. */
+  /** A skin in the Skins tab: put it on the picked gun, buying it with that gun's kills when it is not yours yet. */
   skin(id: string): void {
     const g = this.game;
     if (!g) return;
-    this.skinSays.set(null);
-    const own = g.locker().skins.owned.includes(id);
-    if (!own && !g.trade({ op: 'buySkin', id })) return;
-    g.trade({ op: 'paint', hand: this.pick(), id });
-    if (!own) this.skinSays.set(id);
+    g.trade({ op: g.locker().skins[this.pick()].owned.includes(id) ? 'paint' : 'buySkin', hand: this.pick(), id });
     this.view.set(g.locker());
   }
 
