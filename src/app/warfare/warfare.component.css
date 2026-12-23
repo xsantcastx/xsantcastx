@@ -451,7 +451,7 @@
 .wf-l-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; }
 
 .wf-l-doll { width: 420px; flex: none; }
-.wf-l-who { font-size: 26px; margin-top: 4px; overflow-wrap: anywhere; }
+.wf-l-who { font-size: 26px; margin-top: 4px; width: 100%; min-height: 44px; padding: 0; border: 0; border-bottom: 1px dashed rgb(200 170 120 / 0.35); background: none; color: inherit; }
 .wf-l-slots { display: flex; flex-direction: column; gap: 14px; margin-top: 24px; }
 .wf-l-slot {
   display: grid;

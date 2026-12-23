@@ -24,7 +24,7 @@ import { buy, sell } from './shop';
 import { postBounty, turnIn } from './bounty';
 import { buySkin, paintGun, wearSkins } from './skins';
 import type { BagStateMsg, ItemView } from './protocol';
-import { SOLDIER_HP, type WeaponId } from './rules';
+import { SOLDIER_HP } from './rules';
 import type { Soldier, World } from './world';
 
 export type BagOp =
@@ -135,6 +135,7 @@ export function loadFromBag(w: World, s: Soldier, magazine: number): void {
     if (got === need) break;
   }
   g.ammo += got;
+  if (got) s.invRev = (s.invRev ?? 0) + 1;
 }
 
 /** Find the gun item a BagOp names (in hand or in the bag). */
@@ -337,52 +338,52 @@ export function heartbeat(w: World, s: Soldier): Blip[] {
 
 // ── On the wire (sim/protocol.ts BagStateMsg) ──────────────────────────────
 
-const itemView = (i: ItemInst): ItemView => (i.serial ? [i.uid, i.id, i.qty, i.serial, i.ammo ?? 0] : [i.uid, i.id, i.qty]);
+export const itemView = (i: ItemInst): ItemView => (i.serial ? [i.uid, i.id, i.qty, i.serial, i.ammo ?? 0] : i.head !== undefined ? [i.uid, i.id, i.qty, '', 0, i.head] : [i.uid, i.id, i.qty]);
+export const itemFrom = ([uid, id, qty, serial, ammo, head]: ItemView): ItemInst => ({ uid, id, qty, ...(serial ? { serial, ammo } : {}), ...(head !== undefined && head !== null ? { head } : {}) });
 
-/** The server's view of one soldier's bag for its owner (loot within reach included). */
+/** The attachments of every gun among these items, by serial. */
+export function gunParts(w: World, items: Iterable<ItemInst>, into: Record<string, string[]> = {}): Record<string, string[]> {
+  for (const i of items) if (i.serial) into[i.serial] = gunRecord(w.armory, i.serial)?.attachments.map(a => a.id) ?? [];
+  return into;
+}
+
+/** The client side of `gunParts`: a record for each gun it is told about, enough for sizes, cards and stats. */
+export function learnGuns(w: World, atts: Record<string, string[]>, items: readonly ItemView[]): void {
+  for (const [serial, ids] of Object.entries(atts)) {
+    const attachments = ids.map(id => ({ id, dmgPct: itemDef(id)?.attachment?.fx.dmgPct ?? 0 }));
+    const g = w.armory.guns.get(serial);
+    if (g) { g.attachments = attachments; continue; }
+    const weapon = itemDef(items.find(v => v[3] === serial)?.[1] ?? '')?.gun?.weapon;
+    if (weapon) w.armory.guns.set(serial, {
+      serial, weapon, createdAt: 0, name: null, namer: null, kp: 0, tier: 0, kills: {}, shots: 0, hits: 0, damage: 0, longestKill: 0,
+      victims: {}, trophies: [], attachments, owners: [], holder: null, lastPaid: {},
+    });
+  }
+}
+
+/** The server's view of one soldier's bag for its owner. */
 export function bagState(w: World, s: Soldier): BagStateMsg {
-  const atts: Record<string, string[]> = {};
-  for (const i of s.inv.items.values()) if (i.serial) atts[i.serial] = gunRecord(w.armory, i.serial)?.attachments.map(a => a.id) ?? [];
   const paint: Record<string, string> = {};
   for (const g of s.guns) { const skin = gunRecord(w.armory, g.serial)?.skin; if (skin) paint[g.serial] = skin; }
-  const piles = w.loot.piles.filter(p => Math.hypot(p.x - s.x, p.y - s.y) <= LOOT_REACH * 1.5).map(p => {
-    for (const i of p.items) if (i.serial) atts[i.serial] = gunRecord(w.armory, i.serial)?.attachments.map(a => a.id) ?? [];
-    return { id: p.id, x: p.x, y: p.y, ...(p.of ? { of: p.of } : {}), items: p.items.map(itemView) };
-  });
   return {
     skins: s.skins ?? {}, paint,
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
-    equip: { ...s.inv.equip }, atts, scrap: s.scrap ?? 0, piles, ...(s.using ? { using: [s.using.id, s.using.until] as [string, number] } : {}),
+    equip: { ...s.inv.equip }, atts: gunParts(w, s.inv.items.values()), scrap: s.scrap ?? 0, ...(s.using ? { using: [s.using.id, s.using.until] as [string, number] } : {}),
   };
 }
 
 /** The client side: put the server's bag into the local world (and the guns' attachments, for sizes and cards). */
 export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
-  const inst = ([uid, id, qty, serial, ammo]: ItemView): ItemInst => ({ uid, id, qty, ...(serial ? { serial, ammo } : {}) });
-  s.inv.items = new Map(m.items.map(v => [v[0], inst(v)]));
+  s.inv.items = new Map(m.items.map(v => [v[0], itemFrom(v)]));
   s.inv.bag = m.bag.map(([uid, x, y, rot]) => ({ uid, x, y, rot: rot === 1 }));
   s.inv.equip = { ...m.equip };
   s.scrap = m.scrap;
   s.using = m.using ? { id: m.using[0], until: m.using[1] } : null;
-  for (const [serial, ids] of Object.entries(m.atts)) {
-    const g = w.armory.guns.get(serial);
-    const list = ids.map(id => ({ id, dmgPct: itemDef(id)?.attachment?.fx.dmgPct ?? 0 }));
-    if (g) g.attachments = list;
-    else {
-      const weapon = (m.items.find(v => v[3] === serial)?.[1] ?? m.piles.flatMap(p => p.items).find(v => v[3] === serial)?.[1]) as WeaponId | undefined;
-      if (weapon) w.armory.guns.set(serial, {
-        serial, weapon, createdAt: 0, name: null, namer: null, kp: 0, tier: 0, kills: {}, shots: 0, hits: 0, damage: 0, longestKill: 0,
-        victims: {}, trophies: [], attachments: list, owners: [], holder: null, lastPaid: {},
-      });
-    }
-  }
+  learnGuns(w, m.atts, m.items);
+  // The guns in hand are the server's guns, not the start kit this browser handed itself.
+  HANDS.forEach((slot, k) => { const g = equipped(s.inv, slot); if (g?.serial) { s.guns[k].serial = g.serial; s.guns[k].id = itemDef(g.id)!.gun!.weapon; } });
   s.skins = m.skins;
   for (const g of s.guns) { const r = w.armory.guns.get(g.serial); if (r) r.skin = m.paint[g.serial]; }
-  // Loot within reach: replace the piles near you, keep the rest (they are out of reach anyway).
-  const ids = new Set(m.piles.map(p => p.id));
-  w.loot.piles = w.loot.piles.filter(p => !ids.has(p.id) && Math.hypot(p.x - s.x, p.y - s.y) > LOOT_REACH * 1.5)
-    .concat(m.piles.map(p => ({ id: p.id, x: p.x, y: p.y, items: p.items.map(inst), until: Infinity, ...(p.of ? { of: p.of } : {}) })));
-  w.loot.rev++;
   s.invRev = (s.invRev ?? 0) + 1;
   refreshGear(s);
 }

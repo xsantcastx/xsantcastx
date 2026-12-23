@@ -270,7 +270,7 @@ export function takeFromPile(w: World, s: Soldier, pile: Pile, uid?: number): nu
       moved++;
     }
   }
-  if (moved) w.loot.rev++;
+  if (moved) { w.loot.rev++; s.invRev = (s.invRev ?? 0) + 1; }
   if (!pile.items.length) w.loot.piles.splice(w.loot.piles.indexOf(pile), 1);
   return moved;
 }

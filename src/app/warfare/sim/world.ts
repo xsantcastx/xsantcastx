@@ -35,6 +35,7 @@ import {
   SWAP_S, TILE, WALKER, wayOut, activeOutpost, OUTPOST_RADIUS, OUTPOSTS, AWARENESS, VISION_FOV, VISION_RANGE, WeaponId, WEAPONS, ZOMBIE_RADIUS, ZOMBIE_SPAWN_MIN_DIST, ZOMBIE_TARGET, NIGHT_KIT,
   STANCES, ZOMBIE_HEAD, type Stance,
 } from './rules';
+import type { Told } from './online';
 import { type SkinBook, skinKill, wearSkins } from './skins';
 import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
 import {
@@ -176,6 +177,8 @@ export type WarEvent =
   // Your kills now pay for this gun's next skin (sim/skins.ts); `name` = the skin.
   | { type: 'skinReady'; victim: string; weapon: WeaponId; name: string }
   | { type: 'blast'; x: number; y: number }
+  // Online only: a shot out of your sight but within earshot, placed roughly (game-server visibility.ts).
+  | { type: 'heard'; weapon: WeaponId; silenced: boolean; x: number; y: number }
   // Thrown and swung (sim/arms.ts): the flight, what happened where it landed, and a swing.
   | { type: 'throw'; by: string; item: string; x0: number; y0: number; x: number; y: number; at: number; land: number; ends: number }
   | { type: 'burst'; item: string; x: number; y: number }
@@ -217,6 +220,8 @@ export interface World {
   arms: ArmsState;
   /** Last ledger row counted toward the daily challenges (sim/challenges.ts). */
   dailySeq: number;
+  /** Online only: what the server says about the prices on heads (sim/online.ts). */
+  told?: Told;
 }
 
 const CX = MAP_PX / 2;

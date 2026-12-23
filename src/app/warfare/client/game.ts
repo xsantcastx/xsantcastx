@@ -13,7 +13,8 @@ import { SOLDIER_RADIUS, type Stance, STANCES, VISION_RANGE } from '../sim/rules
 import { statsOf, type SoldierStats } from '../sim/ledger';
 import { paintMap, WarHud, type ChipTone } from './hud-dom';
 import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
-import { FrontNet, frontServerUrl } from './net';
+import { cleanName } from '../sim/protocol';
+import { FrontNet, frontServerUrl, goSolo, playingSolo } from './net';
 import { WarScene } from './scene3d';
 import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey } from '../sim/zombies';
 import { BARRICADE_S, MAX_PLANKS } from '../sim/houses';
@@ -34,7 +35,7 @@ import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/sho
 import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challenges';
 import { atCrate, nextSupplyIn, SUPPLY } from '../sim/supply';
 import { loadSoldier, saveSoldier } from '../sim/save';
-import { readProfile, writeProfile } from './profile';
+import { firstOnline, readProfile, writeProfile } from './profile';
 import { Guide, type GuideNews } from './guide';
 import { nearestKind } from './guide-targets';
 import { drawPointer, type Pointer } from './pointers';
@@ -285,6 +286,8 @@ export class WarfareGame {
     this.dom = new WarHud(host.hud);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
     this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
+    if (playingSolo()) this.social.sys('warfare.net.solo');
+    if (this.net && firstOnline()) this.social.sys('warfare.net.first');
     this.chat = new ChatPanel(host.chat, this.social, host.t, host.touch, typing => { if (typing) this.letGo(); });
     this.bag = new BagPanel(host.bag, {
       view: () => this.bagView(),
@@ -348,9 +351,10 @@ export class WarfareGame {
 
   /** The Locker's snapshot of your loadout and ledger totals. */
   locker(): LockerView {
+    this.net?.askRecord();
     const st = statsOf(this.world.ledger, ME);
     const nameOf = (id: string) => id === ME ? this.host.t('warfare.you')
-      : id.startsWith('z:') || id === 'zombie' ? this.host.t('warfare.feed.dead') : this.world.soldiers.get(id)?.name ?? id;
+      : id.startsWith('z:') || id === 'zombie' ? this.host.t('warfare.feed.dead') : this.world.soldiers.get(id)?.name ?? (this.net ? this.net.nameOf(id) ?? this.host.t('warfare.net.gone') : id);
     const top = (rec: Record<string, number>) => Object.entries(rec).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ name: nameOf(id), n }));
     // Deaths to the dead are folded into one line, whichever zombie did it.
     const killers: Record<string, number> = {};
@@ -374,7 +378,7 @@ export class WarfareGame {
       party: this.social.party(),
       shop: this.shop(),
       bounties: bountyView(this.world, this.me, this.hunting),
-      today: this.net ? null : this.todayView(),
+      today: this.todayView(),
       guiding: this.guide.step !== null,
     };
   }
@@ -401,6 +405,15 @@ export class WarfareGame {
     const ok = this.bagOp(op);
     if (ok) { this.news.traded ||= op.op === 'buy' || op.op === 'sell' || op.op === 'buySkin'; this.save(); }
     return ok;
+  }
+
+  /** The name others see you by, kept on this device. */
+  rename(raw: string): void {
+    const name = cleanName(raw);
+    if (!name) return;
+    this.me.name = name;
+    try { localStorage.setItem('xw.guest', name); } catch { /* storage blocked: until the page closes */ }
+    this.net?.rename(name);
   }
 
   /** From the board: go after this one (or stop, when it is the one you were after). */
@@ -501,6 +514,9 @@ export class WarfareGame {
 
   // ── Loop ─────────────────────────────────────────────────────────────────
 
+  /** The server did not answer: the page is starting again against the bots. */
+  private solo = false;
+
   private tick(dt: number): void {
     this.lastFrameDt = dt;
     this.acc += dt;
@@ -515,12 +531,13 @@ export class WarfareGame {
       this.consumeEvents();
     }
     this.ageEffects(dt);
-    if (!this.net) {
-      this.readLedger();
-      this.guide.update(this.world, this.me, this.news);
-      this.news = { killed: false, looted: false, traded: false };
-      if (this.world.time - this.savedAt >= SAVE_S || this.world.time < this.savedAt) this.save();
-    }
+    if (this.net?.loss === 'unreachable' && !this.solo) { this.solo = true; this.save(); goSolo(); }
+    if (this.net) { this.world.ledger.pending = this.net.takeNews(); this.seq = 0; }
+    this.readLedger();
+    if (this.net) this.world.ledger.pending = [];
+    this.guide.update(this.world, this.me, this.news);
+    this.news = { killed: false, looted: false, traded: false };
+    if (this.world.time - this.savedAt >= SAVE_S || this.world.time < this.savedAt) this.save();
     this.readBounties();
     this.social.update(this.world.time);
     this.chat.update();
@@ -649,6 +666,7 @@ export class WarfareGame {
     for (const e of drainEvents(this.world)) {
       this.social.onEvent(e);
       this.sound.event(e);
+      if (e.type === 'heard') continue; // only a sound
       if (e.type === 'ration' && e.victim === ME) this.rationUntil = this.world.time + 8;
       if (e.type === 'skinReady' && e.victim === ME) this.skinReady = { gun: e.weapon, skin: e.name, until: this.world.time + 10 };
       if (e.type === 'death') this.view.addFallen(this.world, e.victim, e.by);
@@ -785,7 +803,7 @@ export class WarfareGame {
         const by = r.target ? this.world.soldiers.get(r.target) : undefined;
         this.recap = {
           by: r.zombieType ? null : this.me.killedBy, weapon: r.zombieType ? null : r.weapon ?? r.name ?? null, own: r.target === ME,
-          distM: by ? metres(Math.hypot(by.x - r.x, by.y - r.y)) : 0, kills: this.me.kills, dead: this.me.zombieKills,
+          distM: r.dist ? metres(r.dist) : by ? metres(Math.hypot(by.x - r.x, by.y - r.y)) : 0, kills: this.me.kills, dead: this.me.zombieKills,
           livedS: r.t - this.lifeStart, dropped: this.myBag()?.items.length ?? 0, at: r.t,
         };
         this.save(); // a death stands, page closed or not
@@ -1219,7 +1237,7 @@ export class WarfareGame {
     const prey = this.wanted.find(p => p.id === this.hunting), live = prey && this.world.soldiers.get(prey.id);
     const spot = prey && (prey.body ?? (live?.alive && this.sees(live.x, live.y, headOf(live), torchLit(this.world, live)) ? live : prey.seen));
     if (prey && spot && out.length < 2) out.push({ x: spot.x, y: spot.y, color: MARK_COLOR[prey.body ? 'head' : prey.gun ? 'gun' : 'poster'], label: t(prey.body ? 'warfare.way.body' : 'warfare.way.prey', { name: prey.name, m: m(spot.x, spot.y) }) });
-    const step = this.net ? null : this.guide.target(this.world, me);
+    const step = this.guide.target(this.world, me);
     if (step && !out.length) out.push({ ...step, color: '255, 206, 96', label: `${m(step.x, step.y)} m` });
     const bag = this.myBag();
     if (bag && m(bag.x, bag.y) > 3) out.push({ x: bag.x, y: bag.y, color: '255, 170, 70', label: t('warfare.way.bag', { m: m(bag.x, bag.y), time: clock(bag.until - this.world.time) }) });
@@ -1461,7 +1479,7 @@ export class WarfareGame {
   /** What a pile is called: its best item, and how many more lie with it; a dead soldier's bag by its owner. */
   private pileName(p: World['loot']['piles'][number]): { label: string; color: string } {
     const t = this.host.t, rarity = bestRarity(p), color = RARITY_COLOR[rarity];
-    if (p.of) return { label: p.of === ME ? t('warfare.loot.yourBag') : t('warfare.loot.bagOf', { name: this.world.soldiers.get(p.of)?.name ?? '?' }), color };
+    if (p.of) return { label: p.of === ME ? t('warfare.loot.yourBag') : t('warfare.loot.bagOf', { name: this.world.soldiers.get(p.of)?.name ?? this.net?.nameOf(p.of) ?? '?' }), color };
     const best = p.items.find(i => (itemDef(i.id)?.rarity ?? 'common') === rarity) ?? p.items[0];
     return { label: this.itemName(best) + (p.items.length > 1 ? `  +${p.items.length - 1}` : ''), color };
   }
@@ -1537,6 +1555,7 @@ export class WarfareGame {
     const t = this.host.t;
     const me = this.me;
     const now = this.world.time;
+    if (this.net && this.net.status !== 'online') return { text: t(`warfare.net.${this.net.loss ?? this.net.status}`, { s: this.net.waited }), tone: 'warn' };
     if (me.risen) return { text: t(this.host.touch ? 'warfare.risenTouch' : 'warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), tone: 'alert' };
     const { drop, mark } = this.world.supply;
     if (mark?.id === ME) return { text: t('warfare.supply.marked', { time: clock(mark.until - now) }), tone: 'alert' };
@@ -1552,11 +1571,11 @@ export class WarfareGame {
     if (me.inSafe && me.input.fire) return { text: t('warfare.noFire'), tone: 'warn' };
     if (now < this.rationUntil) return { text: t('warfare.ration'), tone: 'info' };
     if (this.skinReady && now < this.skinReady.until) return { text: t('warfare.skin.ready', { gun: t(`warfare.gun.${this.skinReady.gun}`), skin: t(`warfare.skin.${this.skinReady.skin}`) }), tone: 'info' };
-    if (!this.net && this.guide.step) return { text: t(`warfare.guide.${this.guide.step}${this.host.touch ? 'Touch' : ''}`), tone: 'info' };
+    if (this.guide.step) return { text: t(`warfare.guide.${this.guide.step}${this.host.touch ? 'Touch' : ''}`), tone: 'info' };
     if (now < me.shieldUntil) return { text: t('warfare.shield'), tone: 'warn' };
     if (drop && now < drop.lands) return { text: t('warfare.supply.inbound', { time: clock(drop.lands - now) }), tone: 'warn' };
     // In Haven the quiet line takes turns: what is left to do today, then the outposts.
-    const left = me.inSafe && !this.net && Math.floor(now / 8) % 2 ? this.todayView().goals.find(c => c.n < c.need) : undefined;
+    const left = me.inSafe && Math.floor(now / 8) % 2 ? this.todayView().goals.find(c => c.n < c.need) : undefined;
     if (left) return { text: t('warfare.today.chip', { what: this.goal(left.id), n: left.n, need: left.need }), tone: 'info' };
     const day = clockAt(now);
     if (day.night) return { text: t('warfare.night', { time: clock(day.untilChange) }), tone: 'info' };
@@ -1712,6 +1731,7 @@ export class WarfareGame {
       // Esc closes the inventory first (owner, 2026-12-19); only with nothing open does it bring up the menu.
       if (e.code === 'Escape') { if (this.bag.isOpen) { e.preventDefault(); this.bag.setOpen(false); } else this.host.onMenu(); return; }
       if ((e.target as HTMLElement)?.closest?.('button, a, input, select')) return;
+      this.net?.comeBack();
       if (this.menu) return;
       if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); this.keys.clear(); this.chat.open(); return; }
       this.keys.add(e.code);
@@ -1739,6 +1759,7 @@ export class WarfareGame {
     const c = this.canvas;
     on(c, 'contextmenu', e => e.preventDefault());
     on(c, 'pointerdown', e => {
+      this.net?.comeBack();
       // In a safe zone, a click or tap on a soldier's name tag invites them to your party.
       const hit = this.tagHits.find(h => e.clientX >= h.x0 && e.clientX <= h.x1 && e.clientY >= h.y0 && e.clientY <= h.y1);
       if (hit && this.me.inSafe) { this.social.invite(hit.id); return; }

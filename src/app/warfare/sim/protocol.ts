@@ -13,9 +13,10 @@ import { STOCK } from './shop';
 import { type SkinBook, skinDef } from './skins';
 import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
+import type { ZombieKind } from './zombies';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). */
-export const PROTOCOL_VERSION = 9;
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. */
+export const PROTOCOL_VERSION = 10;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
 export const MAX_FRONT_PLAYERS = 100;
@@ -74,6 +75,13 @@ export interface MeView {
   inSafe: boolean; kills: number; zombieKills: number; killedBy: string | null;
   /** Bitten: when the infection turns you (0 = not infected). */
   infectedUntil: number;
+  stance: Stance; armour: number; maxArmour: number; planks: number;
+  /** Playing a zombie: [until, swipes, kills]. */
+  risen: [number, number, number] | null;
+  /** Seconds into a held job: [prying a crate, taking a head, nailing a plank]. */
+  busy: [number, number, number] | null;
+  /** Today's challenges: [day, and how far each of the three is]. */
+  daily: number[];
 }
 
 /** Your soldier's fields that changed since the last snapshot (see SnapshotMsg.me). */
@@ -82,6 +90,7 @@ export type MeDelta = Partial<MeView>;
 const ME_KEYS = [
   'x', 'y', 'aim', 'hp', 'alive', 'respawnAt', 'guns', 'active', 'nextShotAt', 'reloadUntil', 'combatUntil',
   'shieldUntil', 'inSafe', 'kills', 'zombieKills', 'killedBy', 'infectedUntil',
+  'stance', 'armour', 'maxArmour', 'planks', 'risen', 'busy', 'daily',
 ] as const satisfies readonly (keyof MeView)[];
 
 /** Server side: the fields of `next` that differ from `prev` (all of them when there is no `prev`). */
@@ -90,10 +99,7 @@ export function meDelta(prev: MeView | null, next: MeView): MeDelta {
   const d: Record<string, unknown> = {};
   for (const k of ME_KEYS) {
     const a = prev[k], b = next[k];
-    const same = k === 'guns'
-      ? prev.guns[0][0] === next.guns[0][0] && prev.guns[0][1] === next.guns[0][1] && prev.guns[1][0] === next.guns[1][0] && prev.guns[1][1] === next.guns[1][1]
-      : a === b;
-    if (!same) d[k] = b;
+    if (a !== b && (typeof b !== 'object' || JSON.stringify(a) !== JSON.stringify(b))) d[k] = b;
   }
   return d as MeDelta;
 }
@@ -104,10 +110,13 @@ export function applyMeDelta(prev: MeView | null, d: MeDelta): MeView | null {
   return ME_KEYS.every(k => k in d) ? (d as MeView) : null;
 }
 
-/** Another soldier you can see: [id, x, y, aim, hp, active gun, stance (left out when standing)]. Dead or unseen soldiers are left out. */
-export type SoldierView = [string, number, number, number, number, 0 | 1, Stance?];
-/** A Walker you can see: [id, x, y, hp, maxHp, heat]. */
-export type ZombieView = [number, number, number, number, number, number];
+/**
+ * Another soldier you can see: [id, x, y, aim, hp, active gun, stance, doing]. The last two are left out for one who
+ * stands and does nothing special; doing: 1 = reloading, 2 + swipes = playing a zombie. Dead or unseen soldiers are left out.
+ */
+export type SoldierView = [string, number, number, number, number, 0 | 1, Stance?, number?];
+/** One of the dead you can see: [id, x, y, hp, maxHp, heat, kind (left out for a Walker), 1 = after someone]. */
+export type ZombieView = [number, number, number, number, number, number, ZombieKind?, 1?];
 
 /** Server → each client at SNAPSHOT_HZ. */
 export interface SnapshotMsg {
@@ -146,6 +155,13 @@ export interface ReportMsg { id: string }
 /** A party member: [id, name, x, y, alive 1/0]. Position only, nothing else. */
 export type PartyMemberView = [string, string, number, number, 0 | 1];
 export interface PartyView { id: string; k: number; z: number; m: PartyMemberView[] }
+
+/** Joining: a soldier's name, and the secret this device keeps so the server knows them again. */
+export interface JoinOptions { name: string; token?: string }
+/** What a device's secret looks like: long and random. Anything else plays unsaved. */
+export const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
+/** Why the server hung up. After these the client does not come back by itself. (Colyseus keeps 4000 to 4010 for itself.) */
+export const LEAVE = { inputFlood: 4102, chatFlood: 4103, elsewhere: 4104, idle: 4105 } as const;
 
 const NAME_MAX = 16;
 /** Half of an emoji (a surrogate without its partner): shows as a box and some databases reject it. */
@@ -193,11 +209,11 @@ export function sanitizeInput(raw: unknown): InputMsg | null {
 /** Client → server: one Bag screen action, sanitized by `sanitizeBagOp`. */
 export type BagOpMsg = BagOp;
 
-/** One item: [uid, id, qty, serial, rounds loaded]. */
-export type ItemView = [number, string, number, string?, number?];
+/** One item: [uid, id, qty, serial, rounds loaded, head id (a bounty sack; its serial is '')]. */
+export type ItemView = [number, string, number, string?, number?, number?];
 /**
- * Server → its owner only, when the bag, the body or the loot within reach changed: the whole bag
- * (a few hundred bytes), the attachments on each gun by serial, banked Scrap, and the piles in reach.
+ * Server → its owner only, when the bag or the body changed: the whole bag (a few hundred bytes), the
+ * attachments on each gun by serial and banked Scrap. Loot on the ground has its own message (sim/online.ts).
  */
 export interface BagStateMsg {
   items: ItemView[];
@@ -208,7 +224,6 @@ export interface BagStateMsg {
   /** Kills to spend and skins bought per gun model, and the skins on the two guns in hand by serial (sim/skins.ts). */
   skins: SkinBook;
   paint: Record<string, string>;
-  piles: { id: number; x: number; y: number; of?: string; items: ItemView[] }[];
   /** Medicine being used: [item id, sim time it takes effect]. */
   using?: [string, number];
 }

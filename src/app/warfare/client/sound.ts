@@ -220,6 +220,7 @@ export class WarSound {
         if (Math.hypot(e.x2 - e.x1, e.y2 - e.y1) < WEAPONS[e.weapon].range * 0.95) this.play('hit_wall', { x: e.x2, y: e.y2 }, `w${e.by}`);
         break;
       }
+      case 'heard': this.play(shotSound(e.weapon, e.silenced), e, `h${e.x},${e.y}`); break;
       case 'hit':
         if (e.victim === me) this.play('hurt'); else this.play('hit_flesh', e, 'flesh');
         if (e.by === me && e.victim !== me) this.play(e.armour === 'broke' ? 'armour_break' : e.armour ? 'hit_armour' : 'hit_mark');

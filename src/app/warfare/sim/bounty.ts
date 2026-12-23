@@ -125,6 +125,38 @@ const ours = (w: World, s: Soldier, l: PriceLine) => l.by === s.id || (l.by !== 
 
 // ── Posting ────────────────────────────────────────────────────────────────
 
+/** A poster paid by a player who is on this front: it is theirs to keep (sim/save.ts), whoever it hangs on. */
+export const heldByPayer = (w: World, l: PriceLine): boolean => l.from === 'soldier' && l.by !== undefined && w.soldiers.get(l.by)?.bot === false;
+
+/** A poster whose payer has left the front (their head was in somebody's bag then): it is kept with the soldier it hangs on. */
+export const payerGone = (w: World, l: PriceLine): boolean => l.from === 'soldier' && l.by !== undefined && !w.soldiers.has(l.by);
+
+/** A soldier leaves this front: what they paid for goes with them, and on their own head only what others here paid stays up. */
+export function leaveBoard(w: World, id: string): void {
+  for (const [target, lines] of w.bounties.posted) {
+    const left = lines.filter(l => l.by !== id && (target !== id || heldByPayer(w, l)));
+    if (left.length) w.bounties.posted.set(target, left); else w.bounties.posted.delete(target);
+  }
+  // Their price on a head nobody has claimed goes too; a head worth nothing any more is gone.
+  for (const h of unclaimed(w)) {
+    const left = h.lines.filter(l => l.by !== id && !(h.target === id && payerGone(w, l)));
+    if (left.length === h.lines.length) continue;
+    h.lines = left;
+    if (h.lines.length) continue;
+    w.bounties.heads.delete(h.id);
+    w.bounties.bodies = w.bounties.bodies.filter(q => q.head !== h.id);
+    for (const p of w.loot.piles) p.items = p.items.filter(i => i.head !== h.id);
+    for (const s of w.soldiers.values()) for (const i of [...s.inv.items.values()]) if (i.head === h.id) release(s.inv, i.uid);
+    w.loot.rev++;
+  }
+}
+
+/** Heads on a body, on the ground or with a bot: until a player bags one, its price is still the payer's. */
+export function unclaimed(w: World): Head[] {
+  const bagged = new Set([...w.soldiers.values()].filter(o => !o.bot && o.alive && !o.risen).flatMap(o => carried(w, o)));
+  return [...w.bounties.heads.values()].filter(h => !bagged.has(h));
+}
+
 export function putUp(w: World, target: string, line: PriceLine): void {
   const lines = w.bounties.posted.get(target) ?? [];
   const same = lines.find(l => l.from === line.from && l.by === line.by);
@@ -268,7 +300,12 @@ export function bountyTick(w: World): void {
     } else b.streaks.delete(id);
     mark(w, s);
   }
-  for (const id of [...b.marks.keys(), ...b.posted.keys()]) if (!w.soldiers.has(id)) { b.marks.delete(id); b.posted.delete(id); }
+  for (const id of b.marks.keys()) if (!w.soldiers.has(id)) b.marks.delete(id);
+  // Somebody away: what soldiers paid waits for them, the rest ends.
+  for (const [id, lines] of b.posted) if (!w.soldiers.has(id)) {
+    const waits = lines.filter(l => l.from === 'soldier');
+    if (waits.length) b.posted.set(id, waits); else b.posted.delete(id);
+  }
 }
 
 function mark(w: World, s: Soldier): void {

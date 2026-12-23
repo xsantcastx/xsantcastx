@@ -8,7 +8,7 @@
  * Pure TypeScript, no DOM.
  */
 import { handsToBag, refreshGear } from './bag';
-import { headsAmong, type Head, POSTER_MAX, type PriceLine, putUp } from './bounty';
+import { headsAmong, type Head, heldByPayer, payerGone, POSTER_MAX, type PriceLine, putUp, unclaimed } from './bounty';
 import { type Daily, readDaily } from './challenges';
 import { GUN_TIERS, type GunRecord, gunRecord } from './guns';
 import { blockFree, findSpot, type ItemInst, type Placed, slotAccepts } from './inventory';
@@ -57,12 +57,14 @@ export function saveSoldier(w: World, s: Soldier): SoldierSave | FallenSave {
 
 function saveBounties(w: World, s: Soldier, items: readonly ItemInst[]): BountySave {
   const heads = headsAmong(w, items);
-  // A poster is out on the board, or on a head somebody else is carrying: either way it is still up when you come back.
+  // Every poster is written down once: with the player who paid while it hangs on the board, or on a head that no player
+  // carries; with the player who carries the head otherwise; and with its target only when whoever paid is not here.
   const mine = new Map<string, number>();
   const add = (target: string, lines: readonly PriceLine[]) => { for (const l of lines) if (l.by === s.id) mine.set(target, (mine.get(target) ?? 0) + l.pay); };
   for (const [target, lines] of w.bounties.posted) add(target, lines);
-  for (const h of w.bounties.heads.values()) if (!heads.includes(h)) add(h.target, h.lines);
-  return { mine: [...mine].map(([target, pay]) => ({ target, pay })), onMe: w.bounties.posted.get(s.id) ?? [], heads };
+  for (const h of unclaimed(w)) add(h.target, h.lines);
+  const orphans = unclaimed(w).filter(h => h.target === s.id).flatMap(h => h.lines.filter(l => payerGone(w, l)));
+  return { mine: [...mine].map(([target, pay]) => ({ target, pay })), onMe: [...(w.bounties.posted.get(s.id) ?? []).filter(l => !heldByPayer(w, l)), ...orphans], heads };
 }
 
 const line = (l: PriceLine): PriceLine | null => {
@@ -75,10 +77,10 @@ const line = (l: PriceLine): PriceLine | null => {
 function loadHeads(w: World, m: BountySave | undefined): Map<number, number> {
   const ids = new Map<number, number>();
   for (const h of Array.isArray(m?.heads) ? m.heads : []) {
-    const t = h && w.soldiers.get(h.target), lines = Array.isArray(h?.lines) ? h.lines.map(line).filter(l => l !== null) : [];
-    if (!t || !lines.length) continue;
+    const name = h && (w.soldiers.get(h.target)?.name ?? h.name), lines = Array.isArray(h?.lines) ? h.lines.map(line).filter(l => l !== null) : [];
+    if (typeof h?.target !== 'string' || typeof name !== 'string' || !lines.length) continue;
     const id = w.bounties.nextHead++;
-    w.bounties.heads.set(id, { id, target: t.id, name: t.name, lines });
+    w.bounties.heads.set(id, { id, target: h.target, name: name.slice(0, 24), lines });
     ids.set(h.id, id);
   }
   return ids;
@@ -169,7 +171,7 @@ function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: Sk
   const b = m.bounties;
   for (const p of Array.isArray(b?.mine) ? b.mine : []) {
     const pay = Math.min(POSTER_MAX, count(p?.pay));
-    if (pay && w.soldiers.has(p.target) && p.target !== s.id) putUp(w, p.target, { from: 'soldier', pay, by: s.id, byName: s.name });
+    if (pay && typeof p.target === 'string' && p.target !== s.id) putUp(w, p.target, { from: 'soldier', pay, by: s.id, byName: s.name });
   }
   for (const l of Array.isArray(b?.onMe) ? b.onMe : []) { const ok = line(l); if (ok) putUp(w, s.id, ok); }
 }

@@ -17,7 +17,8 @@ import { canSee, inSafeZone, lineOfSight, type World } from '../../src/app/warfa
 import { applyMeDelta, FRONT_ROOM, meDelta, sanitizeInput, type MeView, type SnapshotMsg } from '../../src/app/warfare/sim/protocol';
 
 const sink = new MemorySink();
-const port = 21000 + Math.floor(Math.random() * 20000);
+// Below the range the system hands to outgoing connections: a taken port makes the server wait for ever.
+const port = 21000 + Math.floor(Math.random() * 11000);
 let server: Server;
 let a: ClientRoom, b: ClientRoom, room: FrontRoom;
 const lastSnap = new Map<string, SnapshotMsg>();
@@ -69,6 +70,17 @@ function place(id: string, x: number, y: number): void {
   s.x = x; s.y = y;
 }
 
+/** At once after joining: the first snapshot has the whole soldier, the rest only what changed. */
+function listen(r: ClientRoom): void {
+  r.onMessage('snap', (m: SnapshotMsg) => {
+    // Like the real client: fold your soldier's delta into the full view (sim/protocol.ts).
+    meViews.set(r.sessionId, applyMeDelta(meViews.get(r.sessionId) ?? null, m.me)!);
+    lastSnap.set(r.sessionId, m);
+  });
+  r.onMessage('welcome', () => {});
+  r.onMessage('roster', () => {});
+}
+
 before(async () => {
   frontConfig.sink = sink;
   frontConfig.bots = 0;
@@ -77,17 +89,10 @@ before(async () => {
   const ca = new Client(`ws://127.0.0.1:${port}`);
   const cb = new Client(`ws://127.0.0.1:${port}`);
   a = await ca.joinOrCreate(FRONT_ROOM, { name: 'Alpha' });
+  listen(a);
   b = await cb.joinOrCreate(FRONT_ROOM, { name: 'Bravo' });
+  listen(b);
   assert.equal(a.roomId, b.roomId, 'both clients share one front');
-  for (const r of [a, b]) {
-    r.onMessage('snap', (m: SnapshotMsg) => {
-      // Like the real client: fold your soldier's delta into the full view (sim/protocol.ts).
-      meViews.set(r.sessionId, applyMeDelta(meViews.get(r.sessionId) ?? null, m.me)!);
-      lastSnap.set(r.sessionId, m);
-    });
-    r.onMessage('welcome', () => {});
-    r.onMessage('roster', () => {});
-  }
   room = matchMaker.getLocalRoomById(a.roomId) as unknown as FrontRoom;
   // A quiet front: no Walkers in the way.
   room.world.zombies.length = 0;
@@ -173,6 +178,7 @@ test('your own soldier is sent whole once, then only what changed', () => {
   const full: MeView = {
     x: 10, y: 20, aim: 0.5, hp: 100, alive: true, respawnAt: 0, guns: [['ridgeback', 30], ['warden', 12]], active: 0,
     nextShotAt: 0, reloadUntil: 0, combatUntil: 0, shieldUntil: 0, inSafe: true, kills: 0, zombieKills: 0, killedBy: null, infectedUntil: 0,
+    stance: 'stand', armour: 0, maxArmour: 0, planks: 0, risen: null, busy: null, daily: [0, 0, 0, 0],
   };
   assert.deepEqual(meDelta(null, full), full, 'the first snapshot is complete');
   const moved: MeView = { ...full, x: 11, guns: [['ridgeback', 29], ['warden', 12]] };

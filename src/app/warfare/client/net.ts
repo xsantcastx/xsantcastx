@@ -7,20 +7,30 @@
  *    server runs) and kept until the server acks it; every snapshot resets you to the server's word
  *    and replays the inputs it has not applied yet.
  *  - Everyone else is interpolated about 100 ms behind the newest snapshot, so they move smoothly
- *    between the 20 Hz snapshots.
+ *    between the 15 Hz snapshots.
  *  - The server only sends what your soldier can see; soldiers it stops sending are hidden.
+ *  - Everything slower than a snapshot (bags, loot, prices, the supply drop) comes as its own message and is put
+ *    into the local world by sim/online.ts, so the screens never know where the war runs.
+ *  - The server sleeps when nobody plays: the first to come waits while it wakes, and a dropped line is picked up
+ *    again by itself. A secret kept on this device tells the server whose soldier it is.
  * The Colyseus SDK is loaded with a dynamic import, so the offline game does not download it.
  */
 import type { FrontRoomConnection } from './colyseus-sdk';
-import { drainLedger } from '../sim/ledger';
+import { drainLedger, type LedgerEntry } from '../sim/ledger';
 import { applyOpeningState } from '../sim/houses';
 import {
-  applyMeDelta, FRONT_ROOM, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
+  applyMeDelta, FRONT_ROOM, type JoinOptions, LEAVE, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
   type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
   type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg,
 } from '../sim/protocol';
-import { applyBagState, type Blip } from '../sim/bag';
-import { addSoldier, moveSoldier, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
+import { applyBagState, type Blip, handStats } from '../sim/bag';
+import { gunRecord } from '../sim/guns';
+import {
+  applyBoard, applyGround, applyLook, applyRecord, applySupply, type BoardMsg, type GroundMsg, type LookMsg, type RecordMsg, type SupplyMsg,
+} from '../sim/online';
+import { TILE } from '../sim/rules';
+import { risenWalk } from '../sim/zombies';
+import { addSoldier, idleInput, inSafeZone, moveSoldier, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 
 /**
  * The front server for this build. Empty = offline with bots (the default until servers run).
@@ -28,8 +38,32 @@ import { addSoldier, moveSoldier, type Soldier, type SoldierInput, type WarEvent
  */
 export const WARFARE_SERVER_URL = '';
 
+const SOLO = 'xw.solo';
+let wentSolo = false;
+/** This visit plays the bots because the server could not be reached (true once, for the line in the chat). */
+export const playingSolo = (): boolean => { const was = wentSolo; wentSolo = false; return was; };
+/** Give up on the server and start again against the bots. */
+export function goSolo(): void {
+  try { sessionStorage.setItem(SOLO, '1'); } catch { return; } // without it the page would only try the same server again
+  location.reload();
+}
+
+/** This device's secret: whoever has it has the soldier. Made once, sent only to the game server. */
+function soldierToken(): string {
+  const KEY = 'xw.soldier';
+  const fresh = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
+  try {
+    const kept = localStorage.getItem(KEY);
+    if (kept) return kept;
+    localStorage.setItem(KEY, fresh);
+  } catch { /* storage blocked: known until the page closes */ }
+  return fresh;
+}
+
 export function frontServerUrl(): string | null {
   let url = WARFARE_SERVER_URL;
+  // The last visit could not reach the server: this one plays the bots, the next one tries again.
+  try { if (sessionStorage.getItem(SOLO)) { sessionStorage.removeItem(SOLO); wentSolo = true; return null; } } catch { /* storage blocked */ }
   try { url = localStorage.getItem('xw.server') || url; } catch { /* storage blocked */ }
   return /^wss?:\/\/[^\s]+$/.test(url) ? url : null;
 }
@@ -42,17 +76,59 @@ const SNAP_KEEP = 30;
 
 interface Frame { t: number; s: Map<string, SoldierView>; z: Map<number, ZombieView> }
 
-export type NetStatus = 'connecting' | 'online' | 'offline';
+/** 'connecting' the first time (the server may be waking up), 'back' after a dropped line, 'lost' until you ask to return. */
+export type NetStatus = 'connecting' | 'online' | 'back' | 'lost';
+/** Why it is lost: away too long, playing in another tab, thrown out, or the server does not answer (or is another version). */
+export type NetLoss = 'idle' | 'elsewhere' | 'kicked' | 'unreachable';
+/** Seconds between tries, and how long to go on trying before the server counts as unreachable. */
+const RETRY_S = [0.3, 1, 2, 3, 5] as const, GIVE_UP_S = 60;
+/** Seconds one try may take, from the call to the welcome, before the next. */
+const TRY_S = 20;
+const LOSS: Readonly<Record<number, NetLoss>> = { [LEAVE.idle]: 'idle', [LEAVE.elsewhere]: 'elsewhere', [LEAVE.inputFlood]: 'kicked', [LEAVE.chatFlood]: 'kicked' };
+/** Snapshots waiting after the tab slept: only this many still make noise. */
+const FRESH_SNAPS = 10;
+/** Seconds without a snapshot before we stop talking (what piles up in a stalled line arrives as a flood), and before we call again. */
+const QUIET_S = 0.5, DEAD_S = 8;
+/** A throw or a blow pressed longer ago than this is forgotten. */
+const STALE_S = 1;
 
 export class FrontNet {
   status: NetStatus = 'connecting';
+  loss: NetLoss | null = null;
+  private readonly token = soldierToken();
+  private closed = false;
+  private tries = 0;
+  /** performance.now()/1000 when the line was last good (or we began). */
+  private goodAt = performance.now() / 1000;
+  private retry = 0;
+  /** Counts tries, so an answer to one we gave up on is turned away; and the clock on the current one. */
+  private attempt = 0;
+  private patience = 0;
+  /** performance.now()/1000 of the last snapshot (or the welcome). */
+  private heardAt = 0;
   private room: FrontRoomConnection | null = null;
   private serverId: string | null = null;
   private seq = 0;
   private pending: InputMsg[] = [];
+  /** Presses made while the line was quiet, for the first message after it. */
+  private held: Pick<SoldierInput, 'reload' | 'swap' | 'toss' | 'strike'> = { reload: false, swap: null };
+  /** When the held throw or blow was pressed: a grenade nobody expects any more stays in the hand. */
+  private heldAt = 0;
   private inbox: SnapshotMsg[] = [];
-  /** The server's latest view of your bag (applied on the next step), and the last heartbeat pulse. */
+  /** The slower messages, newest only, put into the world on the next step; and the last heartbeat pulse. */
   private bagIn: BagStateMsg | null = null;
+  private groundIn: GroundMsg | null = null;
+  private boardIn: BoardMsg | null = null;
+  private supplyIn: SupplyMsg | null = null;
+  private recordIn: RecordMsg | null = null;
+  private lookIn: LookMsg = {};
+  private rosterIn = false;
+  /** A fresh connection: gun papers this browser numbered itself must not meet the server's. */
+  private fresh = false;
+  /** Your own ledger rows, for game.ts to read as if the war ran here. */
+  private news: LedgerEntry[] = [];
+  /** Names your record speaks of, some long gone from this front. */
+  private names: Record<string, string> = {};
   beat: Blip[] = [];
   /** Your soldier as the server last described it, rebuilt from the snapshot deltas. */
   private meView: MeView | null = null;
@@ -70,36 +146,123 @@ export class FrontNet {
   private doors: [number, number][] | null = null;
 
   /** `meId` is the local id game.ts uses for you; the server's id for you is mapped onto it. */
-  constructor(private readonly url: string, private readonly name: string, private readonly meId: string) {
+  constructor(private readonly url: string, private name: string, private readonly meId: string) {
     void this.connect();
   }
 
   private async connect(): Promise<void> {
+    const attempt = ++this.attempt;
+    clearTimeout(this.patience);
+    this.patience = window.setTimeout(() => {
+      if (attempt !== this.attempt || this.status === 'lost') return;
+      this.attempt++;
+      const room = this.room;
+      this.room = null;
+      void room?.leave();
+      this.again();
+    }, TRY_S * 1000);
     try {
       const { Client } = await import('./colyseus-sdk');
-      const room = await new Client(this.url).joinOrCreate(FRONT_ROOM, { name: this.name });
+      const opts = { name: this.name, token: this.token } satisfies JoinOptions;
+      const room = await new Client(this.url).joinOrCreate(FRONT_ROOM, opts);
+      if (this.closed || attempt !== this.attempt) { void room.leave(); return; }
+      room.reconnection.enabled = false; // the kit only retries the same seat; joining again also works on a front that restarted
       this.room = room;
-      room.onMessage<WelcomeMsg>('welcome', m => {
-        if (m.v !== PROTOCOL_VERSION) console.warn(`[warfare] server protocol ${m.v}, client ${PROTOCOL_VERSION}`);
+      const on = <T>(type: string, take: (m: T) => void) => room.onMessage<T>(type, m => { if (this.room === room) take(m); });
+      on<WelcomeMsg>('welcome', m => {
+        if (m.v !== PROTOCOL_VERSION) {
+          console.warn(`[warfare] server protocol ${m.v}, client ${PROTOCOL_VERSION}`);
+          this.lose('unreachable');
+          return;
+        }
         this.serverId = m.id;
         this.meView = null;
+        this.pending = []; this.inbox = []; this.frames = [];
         this.offset = m.time - performance.now() / 1000;
+        this.fresh = true;
+        this.heardAt = performance.now() / 1000;
+        this.held = { reload: false, swap: null };
         this.status = 'online';
+        clearTimeout(this.patience);
+        this.loss = null;
+        this.tries = 0;
         this.doors = m.doors ?? null;
       });
-      room.onMessage<RosterMsg>('roster', m => { this.roster = m; });
-      room.onMessage<SnapshotMsg>('snap', m => { this.inbox.push(m); });
-      room.onMessage<ChatLineMsg>('chat', m => this.social?.chat(m));
-      room.onMessage<SysMsg>('sys', m => this.social?.sys(m));
-      room.onMessage<InviteMsg>('invite', m => this.social?.invite(m));
-      room.onMessage<BagStateMsg>('bag', m => { this.bagIn = m; });
-      room.onMessage<BeatMsg>('beat', m => { this.beat = m.b.map(([x, y, d]) => ({ x, y, dead: d === 1 })); });
-      room.onLeave(() => { this.status = 'offline'; this.room = null; });
+      on<RosterMsg>('roster', m => { this.roster = m; this.rosterIn = true; });
+      on<SnapshotMsg>('snap', m => { this.inbox.push(m); this.heardAt = performance.now() / 1000; });
+      on<ChatLineMsg>('chat', m => this.social?.chat(m));
+      on<SysMsg>('sys', m => this.social?.sys(m));
+      on<InviteMsg>('invite', m => this.social?.invite(m));
+      on<BagStateMsg>('bag', m => { this.bagIn = m; });
+      on<BeatMsg>('beat', m => { this.beat = m.b.map(([x, y, d]) => ({ x, y, dead: d === 1 })); });
+      on<LookMsg>('look', m => { Object.assign(this.lookIn, m); });
+      on<GroundMsg>('ground', m => { this.groundIn = this.mine(m); });
+      on<BoardMsg>('board', m => { this.boardIn = this.mine(m); });
+      on<SupplyMsg>('supply', m => { this.supplyIn = this.mine(m); });
+      on<RecordMsg>('record', m => { this.recordIn = this.mine(m); });
+      on<LedgerEntry[]>('news', m => { this.news.push(...this.mine(m)); });
+      room.onLeave(code => {
+        if (this.room !== room) return;
+        this.room = null;
+        if (this.closed) return;
+        const why = LOSS[code];
+        if (why) { this.lose(why); return; }
+        this.dropped();
+      });
     } catch (err) {
+      if (attempt !== this.attempt) return;
+      this.attempt++;
       console.warn('[warfare] could not reach the front server', err);
-      this.status = 'offline';
+      this.again();
     }
   }
+
+  /** Whole seconds without a front so far. */
+  get waited(): number { return Math.max(0, Math.floor(performance.now() / 1000 - this.goodAt)); }
+
+  private dropped(): void {
+    if (this.status === 'online') { this.goodAt = performance.now() / 1000; this.status = 'back'; }
+    this.again();
+  }
+
+  /** Try again in a moment, or give up. */
+  private again(): void {
+    if (this.closed || this.status === 'lost') return;
+    if (performance.now() / 1000 - this.goodAt > GIVE_UP_S) { this.lose('unreachable'); return; }
+    const wait = RETRY_S[Math.min(this.tries++, RETRY_S.length - 1)];
+    this.retry = window.setTimeout(() => void this.connect(), wait * 1000 * (0.75 + Math.random() * 0.5));
+  }
+
+  private lose(why: NetLoss): void {
+    this.status = 'lost';
+    this.loss = why;
+    const room = this.room;
+    this.room = null;
+    void room?.leave();
+  }
+
+  /** The player is back at the keys after being let go. */
+  comeBack(): void {
+    if (this.status !== 'lost' || this.loss === 'unreachable' || this.closed) return;
+    this.loss = null;
+    this.status = 'back';
+    this.tries = 0;
+    this.goodAt = performance.now() / 1000;
+    void this.connect();
+  }
+
+  /** Your server id becomes game.ts's local id, wherever it stands in a message, so no screen needs to know there are two. */
+  private mine<T>(m: T): T {
+    return this.serverId ? JSON.parse(JSON.stringify(m).replaceAll(`"${this.serverId}"`, `"${this.meId}"`)) as T : m;
+  }
+
+  /** Your ledger rows since the last call. */
+  takeNews(): LedgerEntry[] { return this.news.splice(0); }
+  nameOf(id: string): string | null { return this.names[id] ?? this.roster[id] ?? null; }
+  /** A new name from the Locker (also the one we come back with). */
+  rename(name: string): void { this.name = name; this.room?.send('name', name); }
+  /** On joining and while the Locker is open: ask for the totals and the guns' papers. */
+  askRecord(): void { this.room?.send('record'); }
 
   /** Send a chat, party or report message (the server checks all of it). */
   send(type: 'chat' | 'party' | 'report' | 'bag', msg: object): void {
@@ -117,6 +280,9 @@ export class FrontNet {
   }
 
   close(): void {
+    this.closed = true;
+    clearTimeout(this.retry);
+    clearTimeout(this.patience);
     void this.room?.leave();
     this.room = null;
   }
@@ -124,30 +290,63 @@ export class FrontNet {
   /** Replaces setInput + step for one fixed step when online. */
   step(world: World, input: SoldierInput): void {
     const me = world.soldiers.get(this.meId);
-    for (const snap of this.inbox.splice(0)) this.applySnapshot(world, snap);
-    if (this.bagIn && me && this.serverId) { applyBagState(world, me, this.bagIn); this.bagIn = null; }
     if (this.offset !== null) world.time = performance.now() / 1000 + this.offset;
     if (!me) return;
+    // The first bag comes with the first snapshot: until then your guns have no papers here.
+    if (this.status !== 'online' || !this.room || (this.fresh && !this.bagIn)) { me.input = idleInput(); drainLedger(world.ledger); return; }
 
-    if (this.room && this.serverId) {
-      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: input.reload, swap: input.swap, stance: input.stance ?? null, use: !!input.use, barricade: !!input.barricade, toss: input.toss ?? 0, strike: !!input.strike };
-      this.room.send('input', msg);
-      this.pending.push(msg);
-      if (this.pending.length > SIM_HZ * 2) this.pending.shift();
-    }
+    this.takeIn(world, me);
+    const waiting = this.inbox.splice(0);
+    waiting.forEach((snap, i) => this.applySnapshot(world, snap, i >= waiting.length - FRESH_SNAPS));
     if (this.doors) {
       for (const [i, st] of this.doors) { const o = world.map.openings?.get(i); if (o) applyOpeningState(o, st); }
       for (const [i] of this.doors) world.events.push({ type: 'opening', i, s: 0, why: 'damage' });
       this.doors = null;
     }
+    const quiet = performance.now() / 1000 - this.heardAt;
+    if (quiet > DEAD_S) { const room = this.room; this.room = null; void room.leave(); this.dropped(); }
+    if (input.toss || input.strike) this.heldAt = performance.now() / 1000;
+    if (performance.now() / 1000 - this.heldAt > STALE_S) { this.held.toss = 0; this.held.strike = false; }
+    const { reload, swap, toss, strike } = this.held;
+    const press = { reload: reload || input.reload, swap: input.swap ?? swap, toss: input.toss || toss, strike: strike || input.strike };
+    if (quiet > QUIET_S || !this.room) { this.held = press; me.input = { ...idleInput(), aim: input.aim }; this.interpolate(world); drainLedger(world.ledger); return; }
+    if (this.meView) {
+      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: press.reload, swap: press.swap, stance: input.stance ?? null, use: !!input.use, barricade: !!input.barricade, toss: press.toss ?? 0, strike: !!press.strike };
+      this.held = { reload: false, swap: null };
+      this.room.send('input', msg);
+      this.pending.push(msg);
+      if (this.pending.length > SIM_HZ * 2) this.pending.shift();
+    }
     // Predict your own movement now; guns, hits and kills wait for the server.
     me.input = input;
-    if (me.alive) moveSoldier(world, me, STEP);
+    this.walk(world, me);
     this.interpolate(world);
-    drainLedger(world.ledger); // the server keeps the real ledger
+    drainLedger(world.ledger); // the server keeps the real ledger; your own rows come as news
   }
 
-  private applySnapshot(world: World, m: SnapshotMsg): void {
+  private walk(world: World, me: Soldier): void {
+    if (!me.alive) return;
+    if (me.risen) risenWalk(world, me, STEP, inSafeZone); else moveSoldier(world, me, STEP);
+  }
+
+  /** The slower messages that came in since the last step. */
+  private takeIn(world: World, me: Soldier): void {
+    if (this.fresh) { this.askRecord(); this.fresh = false; world.armory.guns.clear(); for (const id of [...world.soldiers.keys()]) if (id !== this.meId) world.soldiers.delete(id); }
+    if (this.rosterIn) {
+      this.rosterIn = false;
+      for (const [id, name] of Object.entries(this.roster)) if (id !== this.serverId) (world.soldiers.get(id) ?? this.addOther(world, id)).name = name;
+      for (const id of [...world.soldiers.keys()]) if (id !== this.meId && !(id in this.roster)) world.soldiers.delete(id);
+    }
+    for (const [id, look] of Object.entries(this.lookIn)) applyLook(world, world.soldiers.get(id) ?? this.addOther(world, id), look);
+    this.lookIn = {};
+    if (this.bagIn) { applyBagState(world, me, this.bagIn); this.bagIn = null; }
+    if (this.groundIn) { applyGround(world, this.groundIn); Object.assign(this.names, this.groundIn.names); this.groundIn = null; }
+    if (this.boardIn) { applyBoard(world, this.meId, this.boardIn); this.boardIn = null; }
+    if (this.supplyIn) { applySupply(world, this.meId, this.supplyIn); this.supplyIn = null; }
+    if (this.recordIn) { applyRecord(world, me, this.recordIn); Object.assign(this.names, this.recordIn.names); this.recordIn = null; }
+  }
+
+  private applySnapshot(world: World, m: SnapshotMsg, fresh: boolean): void {
     // Clock: nudge toward the newest server time (never jump back by more than a little).
     const est = m.t - performance.now() / 1000;
     this.offset = this.offset === null ? est : this.offset + (est - this.offset) * 0.1;
@@ -165,38 +364,45 @@ export class FrontNet {
       me.kills = v.kills; me.zombieKills = v.zombieKills; me.killedBy = v.killedBy;
       // Only the clock reaches the client: who bit you stays on the server's ledger.
       me.infection = v.infectedUntil ? { since: me.infection?.since ?? world.time, until: v.infectedUntil, by: me.infection?.by ?? '', byKind: me.infection?.byKind ?? 'walker' } : null;
+      me.stance = v.stance; me.armour = v.armour; me.maxArmour = v.maxArmour; me.planks = v.planks;
+      me.risen = v.risen ? risenState(v.risen[0], v.risen[1], v.risen[2]) : null;
+      me.prying = v.busy?.[0] ?? 0; me.cutting = v.busy?.[1] ?? 0; me.boarding = v.busy?.[2] ?? 0;
+      me.daily = { day: v.daily[0], n: v.daily.slice(1) };
       // Replay what the server has not applied yet.
       this.pending = this.pending.filter(p => p.seq > m.ack);
-      if (me.alive) {
-        for (const p of this.pending) {
-          me.input = { mx: p.mx, my: p.my, aim: p.aim, fire: p.fire, reload: false, swap: null };
-          moveSoldier(world, me, STEP);
-        }
+      for (const p of this.pending) {
+        me.input = { mx: p.mx, my: p.my, aim: p.aim, fire: p.fire, reload: false, swap: null, stance: p.stance };
+        this.walk(world, me);
       }
     }
 
     this.partyView = m.party ?? null;
+    world.parties.of = new Map((m.party?.m ?? []).map(p => [p[0] === this.serverId ? this.meId : p[0], m.party!.id]));
     this.frames.push({ t: m.t, s: new Map(m.s.map(v => [v[0], v])), z: new Map(m.z.map(v => [v[0], v])) });
     if (this.frames.length > SNAP_KEEP) this.frames.shift();
-    for (const e of m.e) {
+    for (const e of this.mine(m.e)) {
       // Doors and windows: the server's word is the map's state (sim/houses.ts).
       if (e.type === 'opening') { const o = world.map.openings?.get(e.i); if (o) applyOpeningState(o, e.s); }
-      world.events.push(this.localIds(e));
+      else if (!fresh && e.type !== 'death') continue; // the tab slept: no volley of old shots
+      if (e.type === 'bite') this.bitten(world, e);
+      if (me && (e.type === 'zombieKill' || (e.type === 'kill' && !e.tool && !e.asZombie)) && e.killer === this.meId) this.counted(world, me, e.type);
+      world.events.push(e);
     }
   }
 
-  /** Your server id becomes game.ts's local id in events, so the HUD code needs no change. */
-  private localIds(e: WarEvent): WarEvent {
-    const id = (x: string) => (x === this.serverId ? this.meId : x);
-    switch (e.type) {
-      case 'shot': return { ...e, by: id(e.by) };
-      case 'kill': return { ...e, killer: id(e.killer), victim: id(e.victim) };
-      case 'zombieKill': return { ...e, killer: id(e.killer) };
-      case 'death': return { ...e, victim: id(e.victim), by: id(e.by) };
-      case 'bite': return { ...e, target: id(e.target) };
-      case 'throw': case 'swing': return { ...e, by: id(e.by) };
-      default: return e;
-    }
+  /** Your gun's own count goes up at once; its whole paper follows and puts right what a grenade did. */
+  private counted(world: World, me: Soldier, type: 'kill' | 'zombieKill'): void {
+    const kills = gunRecord(world.armory, me.guns[me.active].serial)?.kills, of = type === 'kill' ? 'player' : 'walker';
+    if (kills) kills[of] = (kills[of] ?? 0) + 1;
+    this.askRecord();
+  }
+
+  /** Whoever stands nearest did the biting: they play it (the server does not say which of the dead it was). */
+  private bitten(world: World, e: Extract<WarEvent, { type: 'bite' }>): void {
+    const s = world.soldiers.get(e.target);
+    let best: Zombie | null = null, bd = TILE * 2.5;
+    if (s) for (const z of this.zombies.values()) { const d = Math.hypot(z.x - s.x, z.y - s.y); if (d < bd) { bd = d; best = z; } }
+    if (best) best.biteAt = world.time;
   }
 
   /** Others and Walkers drawn INTERP_DELAY_S behind the newest snapshot. */
@@ -220,7 +426,11 @@ export class FrontNet {
       const x = lerp(va[1], vb[1]), y = lerp(va[2], vb[2]);
       s.input.mx = x - s.x; s.input.my = y - s.y; // walking animation
       s.x = x; s.y = y; s.aim = lerpAngle(va[3], vb[3]); s.hp = vb[4]; s.active = vb[5]; s.stance = vb[6] ?? 'stand'; s.alive = true;
-      s.name = this.roster[id] ?? s.name;
+      s.inSafe = inSafeZone(x, y, world.time);
+      const doing = vb[7] ?? 0;
+      s.risen = doing >= 2 ? risenState(Infinity, doing - 2, 0) : null;
+      if (doing !== 1) s.reloadUntil = 0;
+      else if (s.reloadUntil <= world.time) s.reloadUntil = world.time + handStats(world, s).reloadS;
     }
 
     const seenZ = new Set<number>();
@@ -229,10 +439,10 @@ export class FrontNet {
       const va = a.z.get(id) ?? vb;
       let z = this.zombies.get(id);
       if (!z) {
-        z = { id, x: vb[1], y: vb[2], hp: vb[3], maxHp: vb[4], heat: vb[5], targetId: null, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0 };
+        z = { id, x: vb[1], y: vb[2], hp: vb[3], maxHp: vb[4], heat: vb[5], targetId: null, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0, ...(vb[6] ? { kind: vb[6] } : {}) };
         this.zombies.set(id, z);
       }
-      z.x = lerp(va[1], vb[1]); z.y = lerp(va[2], vb[2]); z.hp = vb[3]; z.maxHp = vb[4]; z.heat = vb[5];
+      z.x = lerp(va[1], vb[1]); z.y = lerp(va[2], vb[2]); z.hp = vb[3]; z.maxHp = vb[4]; z.heat = vb[5]; z.targetId = vb[7] ? 'someone' : null;
       world.zombies.push(z);
       seenZ.add(id);
     }
@@ -241,7 +451,11 @@ export class FrontNet {
 
   private addOther(world: World, id: string): Soldier {
     const s = addSoldier(world, id, this.roster[id] ?? '', false);
+    // The start kit this browser just numbered could carry the serial of a real gun on the server.
+    s.guns.forEach((g, k) => { world.armory.guns.delete(g.serial); g.serial = `${id}/${k}`; });
     s.alive = false;
     return s;
   }
 }
+
+const risenState = (until: number, swings: number, kills: number): NonNullable<Soldier['risen']> => ({ until, swings, kills, kind: 'walker', by: '', byKind: 'walker', bites: 0, damage: 0, biteAt: 0 });

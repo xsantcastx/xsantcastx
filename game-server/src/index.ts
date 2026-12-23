@@ -8,17 +8,23 @@
  *   WARFARE_BOTS=0       stand-in bots per front
  *   LEDGER_FLUSH_MS=3000 how often the ledger is drained to storage
  *   MODERATION_DIR=./moderation  chat words and player reports (JSON lines, apart from the ledger)
+ *   SOLDIERS_DIR=./soldiers      each player's soldier between visits, one file each
+ *   FIRESTORE_PROJECT=   keep all of the above in this Google project's Firestore instead of on disk (firestore.ts)
  */
-import { Server } from '@colyseus/core';
+import { matchMaker, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { FRONT_ROOM } from '../../src/app/warfare/sim/protocol';
+import { Firestore, FirestoreLedger, FirestoreModeration, FirestoreSoldiers } from './firestore';
 import { frontConfig, FrontRoom } from './front-room';
 import { JsonlFileSink } from './ledger-sink';
 import { JsonlModerationSink } from './moderation-sink';
+import { FileSoldiers, SoldierVault } from './soldier-store';
 
 export async function startServer(port: number, gracefullyShutdown = true): Promise<Server> {
   const server = new Server({ transport: new WebSocketTransport(), gracefullyShutdown });
   server.define(FRONT_ROOM, FrontRoom);
+  // Players are put on a front; nobody opens or picks one.
+  matchMaker.controller.exposedMethods = ['joinOrCreate'];
   await server.listen(port);
   return server;
 }
@@ -27,8 +33,17 @@ if (require.main === module) {
   frontConfig.region = process.env['REGION'] || 'local';
   frontConfig.bots = Math.max(0, Math.min(20, Number(process.env['WARFARE_BOTS'] ?? 0) || 0));
   frontConfig.ledgerFlushMs = Math.max(500, Number(process.env['LEDGER_FLUSH_MS'] ?? 3000) || 3000);
-  frontConfig.sink = new JsonlFileSink(process.env['LEDGER_DIR'] || './ledger');
-  frontConfig.moderation = new JsonlModerationSink(process.env['MODERATION_DIR'] || './moderation');
+  const project = process.env['FIRESTORE_PROJECT'];
+  if (project) {
+    const db = new Firestore(project);
+    frontConfig.sink = new FirestoreLedger(db);
+    frontConfig.moderation = new FirestoreModeration(db);
+    frontConfig.soldiers = new SoldierVault(new FirestoreSoldiers(db));
+  } else {
+    frontConfig.sink = new JsonlFileSink(process.env['LEDGER_DIR'] || './ledger');
+    frontConfig.moderation = new JsonlModerationSink(process.env['MODERATION_DIR'] || './moderation');
+    frontConfig.soldiers = new SoldierVault(new FileSoldiers(process.env['SOLDIERS_DIR'] || './soldiers'));
+  }
   const port = Number(process.env['PORT'] || 2567);
   void startServer(port).then(() => console.log(`[warfare] region ${frontConfig.region} listening on :${port}`));
 }

@@ -84,7 +84,8 @@
           @if (tab() === 'loadout') {
             <section class="wf-l-plate wf-l-doll">
               <div class="wf-l-small">{{ t('warfare.locker.soldier') }}</div>
-              <div class="wf-l-serif wf-l-who">{{ v.name }}</div>
+              <input class="wf-l-serif wf-l-who" data-testid="wf-name" type="text" maxlength="16" autocomplete="off" spellcheck="false" [value]="v.name" [attr.aria-label]="t('warfare.locker.name')" (change)="rename($any($event.target))" (keydown.enter)="$any($event.target).blur()">
+              <div class="wf-l-note">{{ t('warfare.locker.nameNote') }}</div>
               <div class="wf-l-slots">
                 @for (g of v.guns; track g.id; let i = $index) {
                   <button type="button" class="wf-l-slot" [class.on]="pick() === i" [attr.aria-pressed]="pick() === i" (click)="pick.set($any(i))">
