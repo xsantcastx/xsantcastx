@@ -95,6 +95,8 @@ const BLIND_FADE_S = 0.8;
 const BODY_PX = 15;
 /** Lines of a pile's contents shown when you stand over it. */
 const PILE_LINES = 5;
+/** How dark the veil over what you can't see is. */
+const VEIL = { night: 0.6, day: 0.24 } as const;
 /** The sight mask's pixels per CSS pixel. */
 const MASK_SCALE = 0.5;
 /** The keys that still do something in the pit. */
@@ -1243,11 +1245,11 @@ export class WarfareGame {
     g.setTransform(MASK_SCALE, 0, 0, MASK_SCALE, 0, 0);
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, this.w, this.h);
-    // Outside your sight: at night it is near black. By day the world stays lit and only a light ash veil
-    // marks where your eyes are not (owner, 2026-12-19: "everything lit up, I just can't see the enemies").
-    // What you can't see is still hidden by day: soldiers and the undead outside the cone are not drawn.
+    // Outside your sight the city is still there, dim and cold at night, under a light veil by day (owner,
+    // 2026-12-19: "everything lit up, I just can't see the enemies"). Who is there is what you can't see:
+    // soldiers and the undead outside the cone are not drawn, and online are not even sent.
     const day = clockAt(this.world.time).daylight;
-    g.fillStyle = `rgba(${Math.round(2 + 14 * day)},${Math.round(2 + 12 * day)},${Math.round(4 + 7 * day)},${0.97 - 0.75 * day})`;
+    g.fillStyle = `rgba(${Math.round(4 + 12 * day)},${Math.round(6 + 8 * day)},${Math.round(14 - 3 * day)},${VEIL.night + (VEIL.day - VEIL.night) * day})`;
     g.fillRect(0, 0, this.w, this.h);
     g.globalCompositeOperation = 'destination-out';
     g.fillStyle = '#000';
@@ -1300,7 +1302,7 @@ export class WarfareGame {
       if (s.width !== mw || s.height !== mh) { s.width = mw; s.height = mh; }
       const b = s.getContext('2d')!;
       b.globalCompositeOperation = 'copy';
-      b.filter = `blur(${5 * MASK_SCALE}px)`;
+      b.filter = `blur(${14 * MASK_SCALE}px)`;
       b.drawImage(m, 0, 0);
       hud.drawImage(s, 0, 0, this.w, this.h);
     }

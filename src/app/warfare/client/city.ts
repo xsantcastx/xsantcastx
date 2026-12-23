@@ -18,6 +18,7 @@ import type { Field, InstanceFields } from './instance-field';
 import { Tile, tileAt, type WarMap } from '../sim/map';
 import type { Placed, Props } from '../sim/props';
 import { inPit, TILE } from '../sim/rules';
+import { districtAt, type WallFamily } from './world/districts';
 
 const KIT = 'assets/warfare/models/env/';
 /** Metres to tiles. */
@@ -28,8 +29,7 @@ const STUMP = 0.15;
 /** One kit piece on the map: asset id, tile centre (x, z), turn about the vertical (radians), scale. */
 export interface KitPiece { asset: string; x: number; z: number; rot: number; s: number; tile?: number }
 
-type Family = 'brick' | 'plaster' | 'concrete';
-const WALLS: Record<Family, { straight: string[]; broken: string[]; post: string; postBroken: string; arm: string; armBroken: string }> = {
+const WALLS: Record<WallFamily, { straight: string[]; broken: string[]; post: string; postBroken: string; arm: string; armBroken: string }> = {
   brick: { straight: ['wall_brick', 'wall_brick_window', 'wall_brick_window'], broken: ['wall_brick_broken', 'wall_brick_window_broken'],
     post: 'wall_brick_post', postBroken: 'wall_brick_post_broken', arm: 'wall_brick_arm', armBroken: 'wall_brick_arm_broken' },
   plaster: { straight: ['wall_plaster', 'wall_plaster_window', 'wall_plaster_window'], broken: ['wall_plaster_broken'],
@@ -45,10 +45,10 @@ function hash(x: number, y: number, salt = 0): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** District look by location (the map preview): concrete at the Docks and the Military Base, brick or plaster by block elsewhere. */
-export function wallFamily(tx: number, ty: number): Family {
-  if ((tx >= 70 && ty >= 30 && ty < 66) || (tx < 26 && ty >= 48 && ty < 72)) return 'concrete';
-  return hash(Math.floor(tx / 12), Math.floor(ty / 12), 1) < 0.6 ? 'brick' : 'plaster';
+/** What a block's walls are: its district's own (client/world/districts.ts), with now and then the other of brick and plaster. */
+export function wallWallFamily(tx: number, ty: number): WallFamily {
+  const own = districtAt(Math.floor(tx / 12) * 12 + 7, Math.floor(ty / 12) * 12 + 7).wall;
+  return own !== 'concrete' && hash(Math.floor(tx / 12), Math.floor(ty / 12), 1) < 0.3 ? (own === 'brick' ? 'plaster' : 'brick') : own;
 }
 
 /**
@@ -61,7 +61,7 @@ export function wallPieces(map: WarMap, tx: number, ty: number): KitPiece[] {
   const wall = (x: number, y: number) => x >= 0 && y >= 0 && x < n && y < n && tileAt(map, x, y) === Tile.Wall;
   const e = wall(tx + 1, ty), w = wall(tx - 1, ty), no = wall(tx, ty - 1), so = wall(tx, ty + 1);
   const hole = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tileAt(map, tx + dx, ty + dy) === Tile.Rubble);
-  const f = WALLS[wallFamily(tx, ty)];
+  const f = WALLS[wallWallFamily(tx, ty)];
   const broken = hole || hash(tx, ty, 2) < 0.12;
   const x = tx + 0.5, z = ty + 0.5, tile = ty * n + tx;
   // The Arena is kept whole: no windows to shoot through, and a pillar as thick as the tile it stops bullets on.

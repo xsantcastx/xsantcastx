@@ -9,14 +9,13 @@
  * with the old built figures standing in until the models have loaded.
  */
 import {
-  ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry,
+  AdditiveBlending, AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry,
   Color, CylinderGeometry, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight,
   InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
   OrthographicCamera, PCFShadowMap, Plane, PlaneGeometry, PointLight, Raycaster, RingGeometry, Scene, SphereGeometry,
   Sprite, SpotLight, SpriteMaterial, SRGBColorSpace, type Texture, Vector2, Vector3, WebGLRenderer, type Material,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Tile, tileAt, type WarMap } from '../sim/map';
@@ -32,7 +31,10 @@ import { BountyBoard, mugshot } from './board3d';
 import type { Wanted } from './bounty-view';
 import { exitLanes, placeProps, safeZones } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
-import { bloodTexture, brickTexture, FLOOR_SPAN, floorTextures, glowTexture, stoneTopTexture, woodTexture } from './textures';
+import { bloodTexture, brickTexture, glowTexture, stoneTopTexture, woodTexture } from './textures';
+import { GradePass } from './world/grade';
+import { type Glow } from './world/light-map';
+import { WorldArt } from './world/world-art';
 import { clockAt, kindOf } from '../sim/zombies';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
 import { FrameGovernor } from './frame-governor';
@@ -47,7 +49,7 @@ import { KEEPER_REACH } from '../sim/shop';
 import { ArmsArt } from './arms3d';
 import { LootBeams } from './loot-beams';
 import { PetArt } from './pets3d';
-import { weatherNow } from '../sim/weather';
+import { rainOf, weatherNow } from '../sim/weather';
 import { boltLight, skyLight, WeatherArt } from './weather3d';
 import { KingArt } from './king3d';
 import { MeltArt } from './melt3d';
@@ -71,7 +73,7 @@ const GROUND_RIGHT = new Vector3(1, 0, -1).normalize(), GROUND_NEAR = new Vector
 /** How far a tile of height moves a point up the screen, counted in ground depth. */
 const HEIGHT_DEPTH = Math.hypot(CAM_DIR.x, CAM_DIR.z) / CAM_DIR.y;
 /** The tallest thing that shows a shadow on itself (roof ridges), in tiles. */
-const TALLEST = 3;
+const TALLEST = 3.4;
 /** Moon shadow sharpness (map texels per tile), and the largest map side; phones get a lighter one. */
 const SHADOW = { desk: { perTile: 36, max: 2048, torch: 1024 }, phone: { perTile: 26, max: 1024, torch: 512 } };
 /** Moon shadow bias, in tiles. */
@@ -94,6 +96,9 @@ export class WarScene {
   /** Render → bloom (fire, muzzle flashes, eyes glow into the dark) → tone map. */
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
+  /** Tone mapping and the district's colour cast (client/world/grade.ts). */
+  private readonly grade = new GradePass();
+  private exposure = 1;
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(-10, 10, 10, -10, 0.1, 200);
   private readonly moon = new DirectionalLight(0x9db4e6, 1.15);
@@ -159,6 +164,10 @@ export class WarScene {
   /** Automated browsers draw on the CPU: they would always end at the smallest picture, so they keep the full one. */
   private readonly governed = typeof navigator !== 'undefined' && !navigator.webdriver;
   private dressing: Dressing | null = null;
+  /** Ground, walls, baked lamplight and the districts' moods (client/world/), once loaded. */
+  private look3d: WorldArt | null = null;
+  /** The braziers at the gates and Haven's fire, for the baked light. */
+  private readonly fires: Glow[] = [];
   /** The city's walls, props and decals, packed to what the camera sees. */
   private readonly fields = new InstanceFields(this.scene);
   /** The Forge city kit once loaded: it replaces the box walls, crates and built-in props. */
@@ -197,8 +206,6 @@ export class WarScene {
     // No MSAA on the canvas: the scene is drawn into the composer's own targets, and only a flat copy lands here.
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
     // PCFSoftShadowMap is gone from Three.js (it fell back to this with a warning on every load).
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -207,7 +214,7 @@ export class WarScene {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.6, 0.55, 0.9);
     this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
+    this.composer.addPass(this.grade);
     // Draw-call budget check for playtests: counts every pass of the frame (shadows, bloom).
     this.renderer.info.autoReset = false;
     if (typeof navigator !== 'undefined' && navigator.webdriver) {
@@ -248,6 +255,7 @@ export class WarScene {
       if (me) await m.fetch(this.worn(me, m), me.guns.map(g => g.id));
       await this.upload(m.materials());
       this.models = m;
+      this.dressModels();
       this.dropFigures();
       void this.addKeepers(m);
       void this.pitArt.furnish(m);
@@ -270,51 +278,12 @@ export class WarScene {
   private buildMap(world: World): Promise<void> {
     const map = world.map;
     const n = map.size;
-    const floors = floorTextures();
     const m = new Matrix4();
-    // Floors: one merged mesh per kind, textured in world space (no per-tile seams), with a painted
-    // tone in the vertex colours: slow blotchy light/dark across the city and soot pooled at wall feet.
-    const quads = new Map<number, number[]>();
-    for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) {
-      const t = tileAt(map, tx, ty);
-      if (!quads.has(t)) quads.set(t, []);
-      quads.get(t)!.push(tx, ty);
-    }
-    const tone = (x: number, y: number) => {
-      const big = valueNoise(x / 9, y / 9, 1) * 0.6 + valueNoise(x / 3.3, y / 3.3, 2) * 0.4;
-      let k = 0.55 + big * 0.6;
-      // Ambient occlusion: darker beside walls.
-      let walls = 0;
-      for (const [dx, dy] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) if (tileAt(map, x + dx, y + dy) === Tile.Wall) walls++;
-      k *= 1 - walls * 0.16;
-      return k;
-    };
-    for (const [t, cells] of quads) {
-      if (t === Tile.Wall) continue;
-      const count = cells.length / 2;
-      const pos = new Float32Array(count * 18), uv = new Float32Array(count * 12), col = new Float32Array(count * 18), nor = new Float32Array(count * 18);
-      for (let i = 0; i < count; i++) {
-        const tx = cells[i * 2], ty = cells[i * 2 + 1];
-        const corners: [number, number][] = [[tx, ty], [tx, ty + 1], [tx + 1, ty], [tx + 1, ty], [tx, ty + 1], [tx + 1, ty + 1]];
-        corners.forEach(([x, y], j) => {
-          pos.set([x, 0, y], (i * 6 + j) * 3);
-          nor.set([0, 1, 0], (i * 6 + j) * 3);
-          uv.set([x / FLOOR_SPAN, -y / FLOOR_SPAN], (i * 6 + j) * 2);
-          const k = tone(x, y);
-          col.set([k, k * 0.97, k * 0.94], (i * 6 + j) * 3);
-        });
-      }
-      const geo = new BufferGeometry();
-      geo.setAttribute('position', new BufferAttribute(pos, 3));
-      geo.setAttribute('normal', new BufferAttribute(nor, 3));
-      geo.setAttribute('uv', new BufferAttribute(uv, 2));
-      geo.setAttribute('color', new BufferAttribute(col, 3));
-      const mat = new MeshStandardMaterial({ map: floors.get(t)!, vertexColors: true, roughness: t === Tile.Road || t === Tile.Plaza ? 0.62 : 0.95, metalness: 0 });
-      this.weather.floor(mat, t !== Tile.Floor);
-      const mesh = new Mesh(geo, mat);
-      mesh.receiveShadow = true;
-      this.scene.add(mesh);
-    }
+    // Bare earth until the scanned ground has loaded (or if it can't be).
+    const bare = new Mesh(new PlaneGeometry(n, n).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0x2a251f, roughness: 0.95 }));
+    bare.position.set(n / 2, -0.01, n / 2);
+    bare.receiveShadow = true;
+    this.scene.add(bare);
     // Walls and crates.
     const walls: [number, number][] = [], crates: [number, number][] = [];
     for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) {
@@ -348,13 +317,23 @@ export class WarScene {
     crateMesh.count = crates.length;
     crateMesh.castShadow = true; crateMesh.receiveShadow = true;
     this.scene.add(crateMesh);
-    this.dressing = buildDressing(this.scene, this.fields, map);
+    const props = placeProps(map, 7);
+    this.dressing = buildDressing(this.scene, this.fields, map, props);
+    const look = WorldArt.load(this.scene, map, [...this.fires, ...this.dressing.glows], this.phone).catch(err => { console.warn('Warfare ground did not load; keeping bare earth.', err); return null; });
     // The city kit streams in after the first frame; the boxes stand in until it has (or if it fails).
     return planHouses(map).then(async houses => {
-      const [city, art] = await Promise.all([
-        buildCity(this.fields, map, placeProps(map, 7), houses.statics),
+      const [city, art, dress] = await Promise.all([
+        buildCity(this.fields, map, props, houses.statics),
         buildHouseArt(this.scene, map, houses).catch(err => { console.warn('Warfare house art did not load.', err); return null; }),
+        look,
       ]);
+      if (dress) {
+        for (const f of this.fields.fields) dress.dress(f.mesh.material as Material, f.mesh.name.replace('city:', ''));
+        for (const mesh of art?.meshes() ?? []) dress.dress(mesh.material as Material, mesh.name, mesh.position.x, mesh.position.z);
+        this.look3d = dress;
+        this.dressModels();
+        bare.visible = false;
+      }
       await this.upload([...city.fields.map(f => f.mesh), ...(art?.meshes() ?? [])].map(mesh => mesh.material as Material));
       for (const f of city.fields) this.fields.show(f, true);
       art?.show();
@@ -366,6 +345,14 @@ export class WarScene {
       city.cut(this.cutaway);
       if (!this.governed) (window as unknown as Record<string, unknown>)['__warfareCity'] = true;
     }).catch(err => console.warn('Warfare city kit did not load; keeping the plain walls.', err));
+  }
+
+  /** Soldiers, the undead and what they carry take the street's light too. */
+  private dressModels(): void {
+    const look = this.look3d, models = this.models;
+    if (!look || !models) return;
+    for (const m of models.materials()) look.dress(m);
+    models.onMaterial = m => look.dress(m);
   }
 
   private buildSafeZones(map: WarMap): { haven: Mesh; outposts: Mesh[] } {
@@ -393,11 +380,13 @@ export class WarScene {
         const c = new Mesh(coal, ember); c.position.set(bx, 0.5, bz);
         const glow = new Sprite(glowMat); glow.position.set(bx, 0.8, bz); glow.scale.set(1.6, 1.6, 1);
         this.glows.push(glow);
+        this.fires.push({ x: bx, y: bz, h: 0.7, color: 0xff7a26, power: 9, reach: 5.5, fire: true });
         this.scene.add(b, c, glow);
       }
     }
     const c = MAP_PX / 2;
     this.havenFire.position.set(c / TILE + HAVEN_FIRE[0], 1.6, c / TILE + HAVEN_FIRE[1]);
+    this.fires.push({ x: c / TILE + HAVEN_FIRE[0], y: c / TILE + HAVEN_FIRE[1], h: 1.1, color: 0xff8a34, power: 13, reach: 11, fire: true });
     return { haven: ring(c, c, HAVEN_RADIUS), outposts: OUTPOSTS.map(o => ring(o.x, o.y, OUTPOST_RADIUS)) };
   }
 
@@ -499,7 +488,11 @@ export class WarScene {
   /** A figure in or out of the scene: out of it, its bones cost nothing. */
   private show(fig: Group, on: boolean): void {
     fig.visible = on;
-    if (on && !fig.parent) this.scene.add(fig);
+    if (on && !fig.parent) {
+      // Copies made for this figure (skins, eyes) are new materials: they need the light as well.
+      if (this.look3d) fig.traverse(o => { const mat = (o as Mesh).material; if (mat && !Array.isArray(mat)) this.look3d!.dress(mat); });
+      this.scene.add(fig);
+    }
     else if (!on && fig.parent) this.scene.remove(fig);
   }
 
@@ -706,7 +699,7 @@ export class WarScene {
 
   /** The key light from the ground it lights: a high moon, by day a low sun (long shadows, the D2R daylight ref). */
   private sunAt(out: Vector3): Vector3 {
-    return out.set(-14 - 8 * this.day, 26 - 10 * this.day, 8 + 4 * this.day);
+    return out.set(-9 - 3 * this.day, 26 - 9 * this.day, 17 + 3 * this.day);
   }
 
   /** A door or window changed (WarEvent 'opening'): redraw it. */
@@ -733,6 +726,7 @@ export class WarScene {
     if (this.pit) this.focus.set(PIT_MID.x, 0, PIT_MID.z).addScaledVector(GROUND_NEAR, -((this.pit.top + this.pit.bottom) / 2 + 0.45 * this.ppu - this.h / 2) / (this.ppu * CAM_DIR.y));
     this.camera.position.copy(this.focus).addScaledVector(CAM_DIR, 40);
     this.camera.lookAt(this.focus);
+    this.camera.updateMatrixWorld();
     // The shadow box moves in whole texels, so shadow edges hold still while you walk.
     this.fitMoon();
     const snap = (v: number) => Math.round(v / this.moonTexel) * this.moonTexel - v;
@@ -752,8 +746,8 @@ export class WarScene {
       this.torch.position.set(me.x / TILE + Math.cos(me.aim) * 0.3, 1.1, me.y / TILE + Math.sin(me.aim) * 0.3);
       this.torch.target.position.set(me.x / TILE + Math.cos(me.aim) * 6, 0, me.y / TILE + Math.sin(me.aim) * 6);
     }
-    this.lantern.intensity = 30 + Math.sin(t * 9) * 1.4 + Math.sin(t * 23) * 0.8;
-    this.havenFire.intensity = 55 + Math.sin(t * 7) * 4;
+    this.lantern.intensity = 17 + Math.sin(t * 9) * 0.8 + Math.sin(t * 23) * 0.5;
+    this.havenFire.intensity = 11 + Math.sin(t * 7) * 2;
     this.applyDaylight(t, !!me?.alive || !!this.pit);
     this.applyWeather(world);
     if (this.pit) this.lightPit();
@@ -785,8 +779,15 @@ export class WarScene {
     if (me) this.cutAway(me.x / TILE, me.y / TILE);
     this.fields.update(this.focus.x, this.focus.z, this.view.x, this.view.z);
     this.houses?.update(me && me.alive ? me.x : -1, me && me.alive ? me.y : -1, dt);
+    if (this.look3d) {
+      const others: number[] = [];
+      for (const pool of [this.soldiers, this.walkers, this.risen] as Map<unknown, Group>[]) for (const f of pool.values()) if (f.visible) others.push(f.position.x, f.position.z);
+      this.look3d.uncover(me ? me.x / TILE : -99, me ? me.y / TILE : -99, others, dt);
+    }
     const sky = weatherNow(world);
-    this.dressing?.update(t, dt, this.focus.x, this.focus.z, this.day, sky.sky === 'fog' ? sky.k : 0);
+    this.look3d?.update(t, this.focus.x, this.focus.z, this.day, this.camera, rainOf(sky), sky.sky === 'ash' ? sky.k : 0);
+    if (this.look3d) this.grade.set(this.look3d.mix, this.exposure, this.day, t);
+    this.dressing?.update(t, dt, this.focus.x, this.focus.z, this.day, sky.sky === 'fog' ? sky.k : 0, this.look3d);
     this.weather.update(world, sky, this.focus, this.day, seen, (x, y) => this.near(x, y));
     this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen, dt);
@@ -985,15 +986,15 @@ export class WarScene {
     const mix = (night: number, dayHex: number, out: Color) => out.setHex(night).lerp(new Color(dayHex), day);
     // Day (owner's D2R refs): a warm, low sun through the ash, golden on stone and sand, with dark
     // contrasting shadow. Not the flat grey dusk it was, which read as night.
-    mix(0x9db4e6, 0xffd9a6, this.moon.color);
-    this.moon.intensity = 1.15 + 5.8 * day;
-    mix(0x4a4660, 0x6e5f4c, this.ambient.color);
-    this.ambient.intensity = 0.9 + 0.5 * day;
+    mix(0x7ea2f2, 0xffcf98, this.moon.color);
+    this.moon.intensity = 2.3 + 4.9 * day;
+    mix(0x34406a, 0x6a6058, this.ambient.color);
+    this.ambient.intensity = 1 + 0.5 * day;
     mix(0x5a6688, 0xc8b08a, this.hemi.color);
     mix(0x1a120c, 0x3a2a1a, this.hemi.groundColor);
     this.hemi.intensity = 0.55 + 1.6 * day;
     mix(0x050507, 0x2a2219, this.scene.background as Color);
-    this.renderer.toneMappingExposure = 1.05 + 0.45 * day;
+    this.exposure = 1.05 + 0.45 * day;
     this.lantern.intensity *= 1 - 0.7 * day;
     // Out when you are dead, by brightness: hiding a light makes every material compile again.
     this.torch.intensity = alive ? 30 * (1 - 0.6 * day) : 0;
@@ -1080,6 +1081,7 @@ export class WarScene {
 
   dispose(): void {
     this.disposed = true;
+    this.look3d?.dispose();
     this.supply.dispose();
     this.territory.dispose();
     this.fame?.dispose();

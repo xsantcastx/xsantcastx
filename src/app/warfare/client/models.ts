@@ -151,6 +151,9 @@ export class WarModels {
     return `items/${id}`;
   }
 
+  /** Told of every material as its file arrives: the scene hangs the city's light on it. */
+  onMaterial: ((m: Material) => void) | null = null;
+
   /** The materials of everything loaded so far (to send their textures to the GPU ahead of time). */
   materials(): Material[] {
     const out: Material[] = [];
@@ -171,7 +174,7 @@ export class WarModels {
     if (!p) {
       const full = () => loadTwice(this.loader, `${ROOT}${path}.glb`);
       const lod = this.light && !path.startsWith('characters/'); // bodies carry the clips, and their LODs don't have them all
-      p = (lod ? this.loader.loadAsync(`${ROOT}${path}_lod1.glb`).catch(full) : full()).then(g => { this.files.set(path, g); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
+      p = (lod ? this.loader.loadAsync(`${ROOT}${path}_lod1.glb`).catch(full) : full()).then(g => { this.files.set(path, g); g.scene.traverse(o => { if ((o as Mesh).isMesh) this.onMaterial?.((o as Mesh).material as Material); }); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
       this.pending.set(path, p);
     }
     return p;
