@@ -24,6 +24,8 @@ import { wearIfBare } from './bag';
 import type { Soldier, World } from './world';
 
 export const EXCHANGE = {
+  /** The switch for trading between players: false shuts the Broker online, and all he holds waits. Solo is not touched. */
+  online: true as boolean,
   /** Offers one soldier can have up at once (the Grand Exchange gives 3 to 8). */
   slots: 6,
   /** Taken out of every sale and gone for good: the war's Scrap must leave somewhere. Under 50 Scrap it rounds to none. */
@@ -112,9 +114,10 @@ export const taxOn = (price: number): number => Math.floor(price * EXCHANGE.tax)
 
 // ── Offers ─────────────────────────────────────────────────────────────────
 
-/** Why the Broker will not deal with them: nowhere to keep their things, or too little service. Null = welcome. */
-export function barred(w: World, s: Soldier): 'guest' | 'service' | null {
+/** Why the Broker will not deal with them: switched off, nowhere to keep their things, or too little service. Null = welcome. */
+export function barred(w: World, s: Soldier): 'shut' | 'guest' | 'service' | null {
   if (!w.exchange.shared) return null;
+  if (!EXCHANGE.online) return 'shut';
   if (s.guest) return 'guest';
   const st = statsOf(w.ledger, s.id);
   return st.zombieKills >= EXCHANGE.service.dead || st.kills >= EXCHANGE.service.soldiers ? null : 'service';
@@ -269,7 +272,7 @@ export function exchangeTick(w: World): void {
     b.told = true;
     w.events.push({ type: 'market', who: b.to, what: b.why, id: b.id, n: b.scrap ?? b.price });
   }
-  if (w.time < x.botsAt) return;
+  if (w.time < x.botsAt || (x.shared && !EXCHANGE.online)) return;
   const first = !x.botsAt;
   x.botsAt = w.time + EXCHANGE.bots.every;
   for (const o of x.offers) if (o.by !== null && w.time - o.at > EXCHANGE.stay) giveBack(w, o);
@@ -314,7 +317,7 @@ export interface MarketOffer {
 export interface MarketMsg {
   offers: MarketOffer[];
   box: { n: number; why: BoxItem['why']; id: string; scrap?: number }[];
-  closed: 'guest' | 'service' | null;
+  closed: 'shut' | 'guest' | 'service' | null;
   /** Things whose guide price moved: id → how much. */
   trend: Record<string, number>;
   /** The last prices paid, oldest first, for the things on the stall. */
