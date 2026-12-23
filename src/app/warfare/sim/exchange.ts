@@ -39,8 +39,8 @@ export const EXCHANGE = {
   /** The whole book, so one message or file never grows out of hand. */
   most: 400, box: 12,
   /** Bot traders: things on their stall, seconds between looks, and the purse they buy with (Scrap at the start, per
-   *  minute, and at most): about one good find every quarter of an hour, so they never pay better than the war does. */
-  bots: { stall: 10, every: 20, purse: 400, perMinute: 12, most: 1500 },
+   *  minute, and at most): about one good find an hour, so they never pay better than the war does. */
+  bots: { stall: 10, every: 20, purse: 400, perMinute: 5, most: 1000 },
 } as const;
 
 /** One thing: an item or a pet, a gun with its own record, or a gun still to be made (a bot's) with these parts on it. */

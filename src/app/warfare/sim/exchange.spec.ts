@@ -213,6 +213,26 @@ describe('Warfare: the Exchange', () => {
     expect(saveSoldier(one.w, one.a).trade).toBeUndefined();
   });
 
+  it('two thousand random deals: every gun and every Scrap is in one place, less the tax', () => {
+    const { w, x, a, b } = hall(3), all = [a, b], pick = <T>(l: readonly T[]) => l[Math.floor(w.rand() * l.length)];
+    for (const s of all) { s.scrap = 200000; for (const id of ['vigil', 'hornet', 'suppressor']) give(w, s, id); givePet(w, s, 'crow', 'traded'); }
+    const count = () => [...ITEMS.values()].filter(d => tradeable(d.id)).reduce((n, d) => n + all.reduce((k, s) => k + [...s.inv.items.values()].filter(i => i.id === d.id).length, 0), 0)
+      + all.reduce((n, s) => n + petCount(s, 'crow'), 0) + x.offers.filter(o => o.side === 'sell').length + x.box.filter(q => q.goods).length;
+    const things = count(), scrap = scrapIn(w);
+    let deals = 0;
+    for (let i = 0; i < 2000; i++) {
+      const s = pick(all), bag = s.inv.bag.map(p => p.uid), n = pick(x.offers)?.n ?? 1, near = (id: string) => Math.round(worthOf({ id }) * (0.8 + w.rand() * 0.4)), sold = pick(['vigil', 'hornet', 'suppressor', 'crow']);
+      const uid = pick(bag) ?? 1, before = x.sales.length;
+      applyBagOp(w, s, pick([{ op: 'xsell', uid, price: near(s.inv.items.get(uid)?.id ?? 'vigil') }, { op: 'xsell', pet: 'crow', price: near('crow') }, { op: 'xbuy', n }, { op: 'xwish', id: sold, price: near(sold) }, { op: 'xback', n }, { op: 'xcollect' }] as const));
+      if (x.sales.length > before) deals++;
+      const serials = [...w.armory.guns.keys(), ...x.offers.flatMap(o => o.goods.gun ?? []).map(g => g.serial), ...x.box.flatMap(q => q.goods?.gun ?? []).map(g => g.serial)];
+      if (new Set(serials).size !== serials.length || count() !== things) return fail(`a thing was lost or doubled at deal ${i}`);
+    }
+    expect(deals).toBeGreaterThan(50);
+    const tax = w.ledger.pending.filter(r => r.kind === 'dealTax').reduce((n, r) => n + r.n!, 0);
+    expect(scrapIn(w) + tax).toBe(scrap);
+  });
+
   it('lets only whole, known requests through', () => {
     expect(sanitizeBagOp({ op: 'xsell', uid: 4, price: 10, extra: 1 })).toEqual({ op: 'xsell', uid: 4, price: 10 });
     expect(sanitizeBagOp({ op: 'xsell', pet: 'crow', price: 10 })).toEqual({ op: 'xsell', pet: 'crow', price: 10 });
