@@ -35,6 +35,7 @@ export const WARFARE_ITEMS_I18N: Readonly<Record<string, { en: string; es: strin
   'warfare.item.helmet_bump': { en: 'Bump helmet', es: 'Casco ligero' },
   'warfare.item.helmet_combat': { en: 'Combat helmet', es: 'Casco de combate' },
   'warfare.item.helmet_heavy': { en: 'Heavy visor helmet', es: 'Casco pesado con visera' },
+  'warfare.item.crown': { en: 'Crown of the Zombie King', es: 'Corona del Rey Zombi' },
   'warfare.item.cap_patrol': { en: 'Patrol cap', es: 'Gorra de patrulla' },
   'warfare.item.beanie': { en: 'Beanie', es: 'Gorro' },
   'warfare.item.goggles': { en: 'Goggles', es: 'Gafas' },
@@ -88,6 +89,7 @@ export const WARFARE_ITEMS_I18N: Readonly<Record<string, { en: string; es: strin
   'warfare.found.ammoBoxes': { en: 'Crates, zombies, the fallen', es: 'Cajas, zombis, los caídos' },
   'warfare.found.clinics': { en: 'Crates, Bloaters', es: 'Cajas, Hinchados' },
   'warfare.found.everywhere': { en: 'Everywhere', es: 'En todas partes' },
+  'warfare.found.king': { en: 'The Zombie King, killing shot', es: 'El Rey Zombi, tiro final' },
   'warfare.found.bounties': { en: 'Bounty kills', es: 'Bajas con recompensa' },
   // What it is for (sim/items.ts `use`)
   'warfare.use.gun': { en: 'Hold it: drag to Gun I, Gun II or Sidearm', es: 'Empúñala: arrástrala a Arma I, Arma II o Pistola' },

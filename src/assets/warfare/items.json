@@ -243,6 +243,20 @@
   "stack": 1,
   "w": 1
  },
+ "crown": {
+  "glb": "assets/warfare/models/items/crown.glb",
+  "glb_female": "assets/warfare/models/items/crown@base_female.glb",
+  "h": 2,
+  "icon": "assets/warfare/icons/crown.webp",
+  "lods": [
+   "assets/warfare/models/items/crown_lod1.glb",
+   "assets/warfare/models/items/crown_lod2.glb"
+  ],
+  "slot": "head",
+  "stack": 1,
+  "tier": 3,
+  "w": 2
+ },
  "dog_tags": {
   "glb": "assets/warfare/models/loot/dog_tags.glb",
   "glb_female": null,

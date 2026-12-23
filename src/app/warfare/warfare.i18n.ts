@@ -40,7 +40,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.paper.k.runner': { en: 'Runners', es: 'Corredores' },
   'warfare.paper.k.bloater': { en: 'Bloaters', es: 'Hinchados' },
   'warfare.paper.k.brute': { en: 'Brutes', es: 'Brutos' },
-  'warfare.paper.k.legendaryZombie': { en: 'Legendary dead', es: 'Muertos legendarios' },
+  'warfare.paper.k.legendaryZombie': { en: 'Zombie Kings', es: 'Reyes Zombis' },
   'warfare.paper.longest': { en: 'Longest kill', es: 'Baja más lejana' },
   'warfare.paper.victims': { en: 'Top victims', es: 'Víctimas favoritas' },
   'warfare.paper.times': { en: '{{n}} times', es: '{{n}} veces' },
@@ -396,5 +396,14 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.supply.wayIn': { en: 'Supply drop {{m}} m · {{time}}', es: 'Suministros {{m}} m · {{time}}' },
   'warfare.supply.way': { en: 'Supply crate {{m}} m', es: 'Caja {{m}} m' },
   'warfare.supply.wayMark': { en: '{{name}} has the haul · {{m}} m · {{time}}', es: '{{name}} lleva el botín · {{m}} m · {{time}}' },
+  // The Zombie King (sim/king.ts).
+  'warfare.king.warn': { en: 'The ground shakes: the Zombie King rises in {{time}}', es: 'La tierra tiembla: el Rey Zombi se alza en {{time}}' },
+  'warfare.king.rose': { en: 'The Zombie King walks. Kill him yourself and a Legendary is yours', es: 'El Rey Zombi camina. Mátalo tú y te llevas un Legendario' },
+  'warfare.king.about': { en: 'The Zombie King walks until dawn: {{time}}', es: 'El Rey Zombi camina hasta el amanecer: {{time}}' },
+  'warfare.king.way': { en: 'Zombie King, about {{m}} m', es: 'Rey Zombi, a unos {{m}} m' },
+  'warfare.king.yours': { en: 'You killed the Zombie King! {{what}} is yours', es: '¡Has matado al Rey Zombi! Tuyo: {{what}}' },
+  'warfare.king.slain': { en: '{{name}} killed the Zombie King', es: '{{name}} ha matado al Rey Zombi' },
+  'warfare.king.fell': { en: 'The Zombie King is dead. What he carried lies where he fell', es: 'El Rey Zombi ha muerto. Lo que llevaba está donde cayó' },
+  'warfare.king.gone': { en: 'Dawn. The Zombie King is gone until tonight', es: 'Amanece. El Rey Zombi se ha ido hasta esta noche' },
   'warfare.supply.pry': { en: 'Pry it open', es: 'Abrirla' },
 };

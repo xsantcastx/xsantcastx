@@ -195,6 +195,8 @@ const DEFS: ItemDef[] = [
   gear('helmet_bump', 'head', 'common', { armour: 10 }),
   gear('helmet_combat', 'head', 'uncommon', { armour: 25 }),
   gear('helmet_heavy', 'head', 'epic', { armour: 40 }),
+  // Off the Zombie King's head (sim/king.ts): the best helmet there is, and everyone sees who took it.
+  { ...gear('crown', 'head', 'legendary', { armour: 45 }), found: 'king' },
   gear('cap_patrol', 'head', 'common'),
   gear('beanie', 'head', 'common'),
   gear('goggles', 'eyes', 'common'),

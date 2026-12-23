@@ -16,6 +16,7 @@ import { type LedgerEntry, type LedgerKind, type SoldierStats, statsOf } from '.
 import { attachCover } from './map';
 import type { ItemView } from './protocol';
 import { TILE, VISION_RANGE, type WeaponId } from './rules';
+import { newKing } from './king';
 import { SUPPLY, type SupplyDrop } from './supply';
 import { WEATHER } from './weather';
 import { type Wanted, wantedList } from './wanted';
@@ -166,6 +167,20 @@ export function applySupply(w: World, meId: string, m: SupplyMsg): void {
   w.supply.mark = m.mark && { id: m.mark[0], until: m.mark[1], hunters: [] };
   const s = m.mark && m.mark[0] !== meId ? w.soldiers.get(m.mark[0]) : undefined;
   if (s && !s.alive) { s.x = m.mark![2]; s.y = m.mark![3]; } // out of sight: the last report
+}
+
+// ── The Zombie King ('king': the same for everyone, and only roughly where he is; seen, he is in the snapshot) ──
+
+/** [x, y, stands up at, gone at]. */
+export type KingMsg = [number, number, number, number] | null;
+
+export function kingNow(w: World): KingMsg {
+  const k = w.king.king;
+  return k && [k.mark.x, k.mark.y, k.rises, k.until];
+}
+
+export function applyKing(w: World, m: KingMsg): void {
+  w.king.king = m && newKing({ x: m[0], y: m[1] }, m[2], m[3]);
 }
 
 // ── Footprints in the ash ('tracks': each one once, when it is first in your sight; never whose it is) ──

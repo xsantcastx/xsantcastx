@@ -103,7 +103,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > **2026-12-23, Warfare weather (owner-approved idea):** a new sky every 20 minutes, the same for everyone, called out a
 > minute ahead: clear, rain (sneaking works), fog (8 tiles of sight, thermal sees through), thunderstorm (lightning shows
 > everyone for half a second) and ashfall (footprints for 30 s). `sim/weather.ts`, `client/weather3d.ts`, card
-> `docs/warfare/design/weather.md`. Next from the same list: the Zombie King.
+> `docs/warfare/design/weather.md`.
+>
+> **2026-12-23, the Zombie King (owner-approved idea):** once a night a giant in a gold crown and red cape rises in Heat 5
+> and roams until dawn with a horde. Everyone sees roughly where he is. His slam, charge and roar show on the ground
+> before they land. The killing shot takes a Legendary (his crown, or thermal goggles); bots wear him down but leave
+> the kill to players. `sim/king.ts`, `client/king3d.ts`, card `docs/warfare/design/zombie-king.md`. The protocol number
+> stays. Lore line waits for the owner's review.
 >
 > **2026-12-23, Warfare with friends (owner: "I'm dying to test this with my friends"):** the server now sends everything
 > the solo game shows: how others are dressed and armed, loot on the ground, prices on heads, the supply drop, your own

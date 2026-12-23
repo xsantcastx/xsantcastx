@@ -17,6 +17,7 @@ import { MemorySink } from '../src/ledger-sink';
 import { FileSoldiers, MemorySoldiers, soldierId, SoldierVault, type SoldierStore } from '../src/soldier-store';
 import { FRONT_ROOM, LEAVE, type RosterMsg, type SnapshotMsg, type WelcomeMsg } from '../../src/app/warfare/sim/protocol';
 import type { BoardMsg, GroundMsg, LookMsg, RecordMsg, SupplyMsg } from '../../src/app/warfare/sim/online';
+import { newKing } from '../../src/app/warfare/sim/king';
 import { carried, postBounty, total } from '../../src/app/warfare/sim/bounty';
 import { placeInBag } from '../../src/app/warfare/sim/inventory';
 import { sizer } from '../../src/app/warfare/sim/loot';
@@ -248,6 +249,21 @@ test('a poster on your head, loot at your feet and your own record arrive', asyn
   b.room.send('record');
   await until('the record', () => !!(b.got['record'] as RecordMsg));
   await until('the supply drop', () => 'drop' in ((b.got['supply'] as SupplyMsg) ?? {}));
+});
+
+test('the Zombie King: everyone learns roughly where, only whoever is near sees him strike', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+  const w = a.front.world, c = MAP_PX / 2;
+  w.zombies.length = 0; w.spawnCheckAt = Infinity;
+  a.me.x = c + 640; a.me.y = c; a.me.inSafe = false; a.me.hp = 1e6;
+  b.me.x = c; b.me.y = c;
+  w.king.king = newKing({ x: c + 700, y: c }, w.time, w.time + 300);
+  await until('his mark, for Ben', () => Array.isArray(b.got['king']));
+  await until('him, for Ana', () => a.events.some(e => e.type === 'king' && e.what === 'rose') && b.events.some(e => e.type === 'king' && e.what === 'rose'));
+  await until('an attack, for Ana', () => a.events.some(e => e.type === 'king' && e.lands !== undefined));
+  assert.ok(!b.events.some(e => e.type === 'king' && e.lands !== undefined));
+  w.king.king = null; w.zombies.length = 0;
+  await until('he is gone', () => b.got['king'] === null);
 });
 
 test('a new name reaches everyone, cleaned', async () => {

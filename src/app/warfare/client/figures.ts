@@ -310,6 +310,7 @@ const ZOMBIE_KINDS: Record<string, ZombieKind> = {
   runner: { scale: 0.95, width: 0.85, hunch: 1.05, skin: 0x74664f, rag: 0x4c4440, belly: 0, speed: 8 },
   brute: { scale: 1.35, width: 1.4, hunch: 0.6, skin: 0x6a7656, rag: 0x463f30, belly: 0, speed: 3 },
   bloater: { scale: 1.1, width: 1.2, hunch: 0.45, skin: 0x7a7c4c, rag: 0x5a4e3c, belly: 0.26, speed: 2.5 },
+  king: { scale: 1.6, width: 1.4, hunch: 0.3, skin: 0x5a5f56, rag: 0x8e0f12, belly: 0, speed: 3 },
   screamer: { scale: 0.92, width: 0.8, hunch: 0.35, skin: 0x948d80, rag: 0x40364a, belly: 0, speed: 5 },
 };
 function kindOf(type: string): ZombieKind {
