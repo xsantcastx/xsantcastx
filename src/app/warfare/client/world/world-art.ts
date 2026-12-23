@@ -28,12 +28,12 @@ export class WorldArt {
 
   static async load(scene: Scene, map: WarMap, glows: readonly Glow[], phone: boolean): Promise<WorldArt> {
     const surfaces = await loadSurfaces(phone);
-    const baked = bakeLight(map, glows);
+    const roofs = buildRoofs(map, surfaces);
+    const baked = bakeLight(map, [...glows, ...roofs.glows]);
     LIGHT.wlColor.value = baked.color;
     LIGHT.wlDir.value = baked.dir;
     LIGHT.wlK.value.z = map.size;
     const ground = buildGround(map, surfaces);
-    const roofs = buildRoofs(map, surfaces);
     scene.add(ground.mesh, roofs.mesh);
     return new WorldArt(surfaces, ground, roofs);
   }

@@ -11,7 +11,7 @@
  * Walls run west to east in the kit; corners, T-junctions and wall ends are a post on the tile centre
  * plus a half-wall arm turned toward each wall neighbour.
  */
-import { BufferGeometry, Matrix4, Mesh, Quaternion, type Material, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, type Material, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Field, InstanceFields } from './instance-field';
@@ -107,6 +107,22 @@ export interface CityKit {
   cut(tiles: Set<number>): void;
 }
 
+/**
+ * A mesh's shape with its own place in the file baked in. Forge pieces store positions as whole numbers that only reach
+ * 1, so they are opened up to real numbers first: baked as they were, every house wall was cut off a metre up.
+ */
+export function bakedGeometry(mesh: Mesh): BufferGeometry {
+  const geo = mesh.geometry.clone();
+  for (const name of ['position', 'normal', 'tangent']) {
+    const a = geo.getAttribute(name);
+    if (!a || (a.array instanceof Float32Array && !(a as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute)) continue;
+    const out = new BufferAttribute(new Float32Array(a.count * a.itemSize), a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out.setComponent(i, k, a.getComponent(i, k));
+    geo.setAttribute(name, out);
+  }
+  return geo.applyMatrix4(mesh.matrixWorld);
+}
+
 /** Load a model, asking once more if the first try fails: one lost file would cost the whole city. */
 export const loadTwice = (loader: GLTFLoader, url: string) => loader.loadAsync(url).catch(() => loader.loadAsync(url));
 
@@ -123,7 +139,7 @@ export async function buildCity(fields: InstanceFields, map: WarMap, props: Prop
     gltf.scene.traverse(o => { if (!found && (o as Mesh).isMesh) found = o as Mesh; });
     if (!found) throw new Error(`city kit: ${id} has no mesh`);
     const mesh = found as Mesh;
-    parts.set(id, { geo: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), mat: mesh.material as Material });
+    parts.set(id, { geo: bakedGeometry(mesh), mat: mesh.material as Material });
   }));
 
   const byAsset = new Map<string, KitPiece[]>();

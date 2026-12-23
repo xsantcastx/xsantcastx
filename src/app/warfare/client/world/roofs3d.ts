@@ -6,78 +6,52 @@
  * while you are in it, when it stands between you and the camera, and when somebody you can see is inside: a roof never
  * hides anything the plan of the building would have shown you. The sim knows nothing of roofs.
  */
-import { BufferAttribute, BufferGeometry, DataTexture, FloatType, Mesh, MeshStandardMaterial, NearestFilter, RedFormat } from 'three';
-import { Tile, tileAt, type WarMap } from '../../sim/map';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, FloatType, Group, Mesh, MeshStandardMaterial, NearestFilter, RedFormat } from 'three';
+import { Tile, type WarMap } from '../../sim/map';
 import { inPit, TILE } from '../../sim/rules';
 import { districtAt } from './districts';
+import { landmarks, streetLamps } from './landmarks';
+import type { Glow } from './light-map';
 import { lit } from './lit';
+import { GLOW, GLOWS, hash, PAINTS, Pile } from './pile';
 import { SURFACE, SURFACE_GLSL, type Surfaces } from './surfaces';
 
 /** Where the walls end (tiles up): the kit's 2.74 m at half a tile a metre. */
 const EAVES = 1.36;
+/** The mesh is cut into squares this many tiles wide. */
+const SQUARE = 12;
 /** The camera's slant: a point this many tiles up hides the ground 1.72 times as far behind it. */
 const SLANT = 1.72;
 
-interface Room { x0: number; y0: number; x1: number; y1: number; high: number }
+export interface Room { x0: number; y0: number; x1: number; y1: number; high: number }
 
-function hash(x: number, y: number, salt: number): number {
-  let h = Math.imul(x * 374761393 + y * 668265263 + salt * 2246822519, 3266489917) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-/** Every walled room of the ruins as a rectangle of tiles, walls included. Houses have their own roofs. */
-function rooms(map: WarMap): Room[] {
+/** Every ruined building as a rectangle of tiles, walls included. Houses have their own roofs. */
+function buildings(map: WarMap): Room[] {
   const n = map.size, done = new Uint8Array(n * n), out: Room[] = [];
-  const inside = (x: number, y: number) => { const t = tileAt(map, x, y); return (t === Tile.Floor || t === Tile.Crate) && !map.houseOf?.[y * n + x]; };
-  for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
-    if (done[y * n + x] || !inside(x, y) || tileAt(map, x - 1, y) !== Tile.Wall || tileAt(map, x, y - 1) !== Tile.Wall) continue;
-    // Grow the rectangle from its corner while it is all room: doors and holes are only one tile of its edge.
-    let w = 1, h = 1;
-    while (inside(x + w, y) || (tileAt(map, x + w, y) === Tile.Rubble && inside(x + w, y + 1))) w++;
-    while (inside(x, y + h) || (tileAt(map, x, y + h) === Tile.Rubble && inside(x + 1, y + h))) h++;
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) done[(y + j) * n + x + i] = 1;
-    // A run out through a door is not part of the room.
-    if (tileAt(map, x + w, y) !== Tile.Wall && w > 1) w--;
-    if (tileAt(map, x, y + h) !== Tile.Wall && h > 1) h--;
-    if (w * h < 3 || w > 10 || h > 10 || inPit((x + 0.5) * TILE, (y + 0.5) * TILE)) continue;
-    out.push({ x0: x - 1, y0: y - 1, x1: x + w, y1: y + h, high: EAVES });
+  const part = (i: number) => { const t = map.tiles[i]; return (t === Tile.Wall || t === Tile.Floor || t === Tile.Crate || t === Tile.Rubble) && !map.houseOf?.[i]; };
+  for (let i = 0; i < n * n; i++) {
+    if (done[i] || map.tiles[i] !== Tile.Wall || !part(i)) continue;
+    const r: Room = { x0: n, y0: n, x1: 0, y1: 0, high: EAVES }, open = [i];
+    let count = 0, floor = 0;
+    done[i] = 1;
+    while (open.length) {
+      const k = open.pop()!, x = k % n, y = (k - x) / n;
+      count++;
+      if (map.tiles[k] !== Tile.Wall) floor++;
+      r.x0 = Math.min(r.x0, x); r.x1 = Math.max(r.x1, x); r.y0 = Math.min(r.y0, y); r.y1 = Math.max(r.y1, y);
+      for (const j of [k - 1, k + 1, k - n, k + n]) if (j >= 0 && j < n * n && !done[j] && part(j)) { done[j] = 1; open.push(j); }
+    }
+    const w = r.x1 - r.x0 + 1, h = r.y1 - r.y0 + 1;
+    if (floor > 1 && Math.min(w, h) > 2 && Math.max(w, h) < 11 && count > 0.8 * w * h && !inPit((r.x0 + w / 2) * TILE, (r.y0 + h / 2) * TILE)) out.push(r);
   }
   return out;
-}
-
-/** Quads into one mesh: position, normal, which surface, which building. */
-class Pile {
-  readonly pos: number[] = []; readonly nor: number[] = []; readonly tag: number[] = []; room = 0;
-  quad(a: number[], b: number[], c: number[], d: number[], layer: number): void {
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
-    const k = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(k[0], k[1], k[2]) || 1;
-    for (const p of [a, b, c, a, c, d]) { this.pos.push(p[0], p[1], p[2]); this.nor.push(k[0] / l, k[1] / l, k[2] / l); this.tag.push(layer, this.room); }
-  }
-  /** A box along the ground axes; the underside is left out. */
-  box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, layer: number, cap = layer): void {
-    this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], cap);
-    this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], layer);
-    this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], layer);
-    this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], layer);
-    this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], layer);
-  }
-  /** A beam from a to b, `t` thick, any slant. */
-  beam(a: number[], b: number[], t: number, layer: number): void {
-    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], flat = Math.hypot(d[0], d[2]) || 1;
-    const sx = (-d[2] / flat) * t / 2, sz = (d[0] / flat) * t / 2;
-    const at = (p: number[], s: number, up: number) => [p[0] + sx * s, p[1] + up * t, p[2] + sz * s];
-    this.quad(at(a, 1, 1), at(b, 1, 1), at(b, -1, 1), at(a, -1, 1), layer);
-    this.quad(at(a, 1, 0), at(b, 1, 0), at(b, 1, 1), at(a, 1, 1), layer);
-    this.quad(at(b, -1, 0), at(a, -1, 0), at(a, -1, 1), at(b, -1, 1), layer);
-  }
 }
 
 /** A pitched roof along its longer side, with holes shelled in it. */
 function gable(p: Pile, r: Room, layer: number, seed: number): void {
   const longX = r.x1 - r.x0 >= r.y1 - r.y0;
   const u0 = (longX ? r.x0 : r.y0) + 0.18, u1 = (longX ? r.x1 : r.y1) + 0.82, v0 = (longX ? r.y0 : r.x0) + 0.12, v1 = (longX ? r.y1 : r.x1) + 0.88;
-  const mid = (v0 + v1) / 2, pitch = 0.62, rise = (mid - v0) * pitch, at = (u: number, v: number, lift = 0) => {
+  const mid = (v0 + v1) / 2, pitch = Math.min(0.62, 1.5 / (mid - v0)), rise = (mid - v0) * pitch, at = (u: number, v: number, lift = 0) => {
     const y = EAVES + rise - Math.abs(v - mid) * pitch + lift;
     return longX ? [u, y, v] : [v, y, u];
   };
@@ -117,7 +91,7 @@ function storey(p: Pile, r: Room, wall: number, floor: number, seed: number): vo
       const slab = (y0: number, y1: number) => { if (y1 - y0 > 0.02) alongX ? p.box(x0 + i * C, EAVES + y0, z0 - 0.1, x0 + (i + 1) * C, EAVES + y1, z0 + 0.1, wall) : p.box(x0 - 0.1, EAVES + y0, z0 + i * C, x0 + 0.1, EAVES + y1, z0 + (i + 1) * C, wall); };
       // A window every two tiles.
       const inWindow = i % 8 === 4 || i % 8 === 5;
-      if (inWindow) { slab(0, 0.34); slab(0.98, top); } else slab(0, top);
+      if (inWindow) { slab(0, 0.34); slab(0.98, top); if (top > 1.12 && hash(seed, i >> 3, alongX ? 57 : 58) < 0.45) alongX ? p.box(x0 + i * C, EAVES + 0.34, z0 - 0.09, x0 + (i + 1) * C, EAVES + 0.98, z0 - 0.02, GLOW.warm) : p.box(x0 - 0.09, EAVES + 0.34, z0 + i * C, x0 - 0.02, EAVES + 0.98, z0 + (i + 1) * C, GLOW.warm); } else slab(0, top);
     }
   }
   for (let u = 0.4; u < d; u += 0.8) p.beam([x0, EAVES - 0.1, z0 + u], [x0 + w * (0.5 + 0.5 * hash(seed, Math.round(u * 10), 55)), EAVES - 0.1 - 0.12 * hash(seed, Math.round(u * 10), 56), z0 + u], 0.09, SURFACE.planks);
@@ -137,13 +111,15 @@ function rafters(p: Pile, r: Room, seed: number): void {
 }
 
 export interface Roofs {
-  mesh: Mesh;
+  mesh: Group;
+  /** What shines up there, for the baked light. */
+  glows: Glow[];
   /** `px, py` you (tiles); `others`: x, y pairs (tiles) of everyone you can see. */
   update(px: number, py: number, others: readonly number[], dt: number): void;
 }
 
 export function buildRoofs(map: WarMap, sf: Surfaces): Roofs {
-  const list = rooms(map), p = new Pile();
+  const list = buildings(map), walkIn = list.length, p = new Pile(), glows: Glow[] = [];
   list.forEach((r, i) => {
     p.room = i;
     const d = districtAt((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2), k = hash(r.x0, r.y0, 31), seed = r.x0 * 101 + r.y0;
@@ -153,47 +129,64 @@ export function buildRoofs(map: WarMap, sf: Surfaces): Roofs {
     else if (k < (d.wall === 'concrete' ? 0.62 : 0.5)) storey(p, r, wall, floor, seed);
     else gable(p, r, SURFACE[d.roof], seed);
   });
-  const geo = new BufferGeometry();
-  geo.setAttribute('position', new BufferAttribute(new Float32Array(p.pos), 3));
-  geo.setAttribute('normal', new BufferAttribute(new Float32Array(p.nor), 3));
-  geo.setAttribute('tag', new BufferAttribute(new Uint16Array(p.tag), 2));
+  landmarks(map, list, p, glows);
+  streetLamps(map, list, p, glows);
   const left = new Float32Array(Math.max(1, list.length)).fill(1);
   const fade = new DataTexture(left, left.length, 1, RedFormat, FloatType);
   fade.minFilter = fade.magFilter = NearestFilter;
   fade.needsUpdate = true;
   const mat = new MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
   lit(mat, 'roof', s => {
-    Object.assign(s.uniforms, { sfColor: sf.color, sfForm: sf.form, sfNoise: sf.noise, rfFade: { value: fade } });
+    Object.assign(s.uniforms, { sfColor: sf.color, sfForm: sf.form, sfNoise: sf.noise, rfFade: { value: fade }, rfPaints: { value: PAINTS.map(c => new Color(c)) }, rfGlows: { value: GLOWS.map(c => new Color(c)) } });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 tag; uniform sampler2D rfFade; flat varying int rfLayer; flat varying float rfLeft;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nrfLayer = int(tag.x + 0.5); rfLeft = texelFetch(rfFade, ivec2(int(tag.y + 0.5), 0), 0).r;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 tag; uniform sampler2D rfFade; flat varying int rfLayer, rfPaint; flat varying float rfLeft;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nrfLayer = int(tag.x + 0.5); rfPaint = int(tag.z + 0.5); rfLeft = texelFetch(rfFade, ivec2(int(tag.y + 0.5), 0), 0).r;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nflat varying int rfLayer; flat varying float rfLeft; vec3 rfN; float rfRough;`)
+      .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nflat varying int rfLayer, rfPaint; flat varying float rfLeft; uniform vec3 rfPaints[${PAINTS.length}], rfGlows[${GLOWS.length}]; vec3 rfN; float rfRough;`)
       .replace('#include <map_fragment>', /* glsl */ `
         if (rfLeft < 0.99) {
           // A woven dither: what is left of the roof, evenly thin.
           float g = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
           if (g > rfLeft) discard;
         }
+        int rfId = rfLayer < 100 ? rfLayer : 0;
         vec3 at = wlWorld(), face = normalize((wlCam * vec4(normalize(vNormal), 0.0)).xyz);
-        vec3 T = abs(face.y) > 0.98 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), face)), B = cross(face, T);
+        // Painted by the flat of the face, so round things take whole bricks; lit by its curve.
+        vec3 side = normalize(cross(dFdx(at), dFdy(at)));
+        vec3 T = abs(side.y) > 0.98 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), side)), B = cross(side, T);
         vec2 p = vec2(dot(T, at), -dot(B, at));
-        float k = 1.0 / SF_SPAN[rfLayer]; vec3 uv = vec3(p * k, float(rfLayer)); vec2 ux = dFdx(p) * k, uy = dFdy(p) * k;
+        float k = 1.0 / SF_SPAN[rfId]; vec3 uv = vec3(p * k, float(rfId)); vec2 ux = dFdx(p) * k, uy = dFdy(p) * k;
         vec4 form = textureGrad(sfForm, uv, ux, uy), n1 = texture2D(sfNoise, at.xz / 13.0), n2 = texture2D(sfNoise, at.xz / 4.3);
         vec3 col = textureGrad(sfColor, uv, ux, uy).rgb * (0.6 + 0.75 * n1.g) * (0.75 + 0.35 * form.b);
         // Soot in patches, moss where the wet sits.
         col = mix(col, col * vec3(0.4, 0.37, 0.34), smoothstep(0.5, 0.75, n1.b * 0.6 + n2.r * 0.4));
-        col = mix(col, vec3(0.085, 0.105, 0.045) * (0.6 + n2.b), smoothstep(0.55, 0.72, n2.g * 0.5 + n1.r * 0.5) * smoothstep(0.4, 0.9, face.y) * 0.75);
+        col = mix(col, vec3(0.05, 0.062, 0.028) * (0.6 + n2.b), smoothstep(0.52, 0.85, n2.g * 0.5 + n1.r * 0.5) * smoothstep(0.4, 0.9, face.y) * 0.45);
+        col *= rfPaints[rfPaint];
         diffuseColor.rgb = col;
-        rfRough = SF_ROUGH[rfLayer];
-        vec2 slope = (form.rg * 2.0 - 1.0) * SF_RELIEF[rfLayer];
+        rfRough = SF_ROUGH[rfId];
+        vec2 slope = (form.rg * 2.0 - 1.0) * SF_RELIEF[rfId];
         rfN = normalize(face + T * slope.x + B * slope.y);`)
+      .replace('#include <emissivemap_fragment>', 'if (rfLayer >= 100) { totalEmissiveRadiance = rfGlows[rfLayer - 100] * (0.22 + 1.6 * wlK.y); diffuseColor.rgb = vec3(0.02); }')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rfRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(rfN, 0.0)).xyz);');
   });
-  const mesh = new Mesh(geo, mat);
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
+  // In squares of the map, so only the ones on screen are drawn.
+  const squares = new Map<number, number[]>(), mesh = new Group();
+  for (let k = 0; k < p.pos.length / 18; k++) {
+    const r = list[p.tag[k * 24 + 1]], key = Math.floor((r.x0 + r.x1 + 1) / 2 / SQUARE) * 100 + Math.floor((r.y0 + r.y1 + 1) / 2 / SQUARE);
+    if (!squares.has(key)) squares.set(key, []);
+    squares.get(key)!.push(k);
+  }
+  for (const faces of squares.values()) {
+    const pick = (from: number[], each: number) => { const out: number[] = []; for (const k of faces) for (let i = 0; i < each; i++) out.push(from[k * each + i]); return out; };
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(new Float32Array(pick(p.pos, 18)), 3));
+    geo.setAttribute('normal', new BufferAttribute(new Float32Array(pick(p.nor, 18)), 3));
+    geo.setAttribute('tag', new BufferAttribute(new Uint16Array(pick(p.tag, 24)), 4));
+    const part = new Mesh(geo, mat);
+    part.castShadow = part.receiveShadow = true;
+    mesh.add(part);
+  }
   mesh.name = 'ruin-roofs';
 
   /** Is a point (tiles) in this room, or hidden behind its top? The camera looks from +x, +y. */
@@ -204,13 +197,13 @@ export function buildRoofs(map: WarMap, sf: Surfaces): Roofs {
     return false;
   };
   return {
-    mesh,
+    mesh, glows,
     update(px, py, others, dt): void {
       let changed = false;
       list.forEach((r, i) => {
         let want = 1;
-        if (hides(r, px, py)) want = px > r.x0 && px < r.x1 + 1 && py > r.y0 && py < r.y1 + 1 ? 0 : 0.16;
-        else for (let k = 0; k < others.length; k += 2) if (hides(r, others[k], others[k + 1])) { want = 0.16; break; }
+        if (hides(r, px, py) || (i < walkIn && px > r.x0 - 1 && px < r.x1 + 2 && py > r.y0 - 1 && py < r.y1 + 2)) want = px > r.x0 && px < r.x1 + 1 && py > r.y0 && py < r.y1 + 1 ? 0 : 0.1;
+        else for (let k = 0; k < others.length; k += 2) if (hides(r, others[k], others[k + 1])) { want = 0.1; break; }
         if (left[i] === want) return;
         const step = dt * 4;
         left[i] = Math.abs(want - left[i]) <= step ? want : left[i] + Math.sign(want - left[i]) * step;

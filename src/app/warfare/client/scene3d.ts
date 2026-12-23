@@ -12,7 +12,7 @@ import {
   AdditiveBlending, AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry,
   Color, CylinderGeometry, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight,
   InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
-  OrthographicCamera, PCFShadowMap, Plane, PlaneGeometry, PointLight, Raycaster, RingGeometry, Scene, SphereGeometry,
+  OrthographicCamera, PCFShadowMap, Plane, PlaneGeometry, PointLight, Raycaster, Scene, SphereGeometry,
   Sprite, SpotLight, SpriteMaterial, SRGBColorSpace, type Texture, Vector2, Vector3, WebGLRenderer, type Material,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -34,7 +34,9 @@ import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombi
 import { bloodTexture, brickTexture, glowTexture, stoneTopTexture, woodTexture } from './textures';
 import { GradePass } from './world/grade';
 import { type Glow } from './world/light-map';
+import { growScenery } from './world/scenery';
 import { WorldArt } from './world/world-art';
+import { zoneRing } from './world/zone-ring';
 import { clockAt, kindOf } from '../sim/zombies';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
 import { FrameGovernor } from './frame-governor';
@@ -326,6 +328,7 @@ export class WarScene {
         buildCity(this.fields, map, props, houses.statics),
         buildHouseArt(this.scene, map, houses).catch(err => { console.warn('Warfare house art did not load.', err); return null; }),
         look,
+        growScenery(this.fields, map, props.exits, this.phone).catch(err => console.warn('Warfare plants did not load.', err)),
       ]);
       if (dress) {
         for (const f of this.fields.fields) dress.dress(f.mesh.material as Material, f.mesh.name.replace('city:', ''));
@@ -356,9 +359,8 @@ export class WarScene {
   }
 
   private buildSafeZones(map: WarMap): { haven: Mesh; outposts: Mesh[] } {
-    const ringMat = (color: number) => new MeshBasicMaterial({ color, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false });
     const ring = (x: number, y: number, r: number) => {
-      const mesh = new Mesh(new RingGeometry(r / TILE - 0.08, r / TILE, 96).rotateX(-Math.PI / 2), ringMat(0xd9a441));
+      const mesh = zoneRing(r / TILE, 'inlay', 0xd9a441);
       mesh.position.set(x / TILE, 0.02, y / TILE);
       this.scene.add(mesh);
       return mesh;
@@ -380,7 +382,7 @@ export class WarScene {
         const c = new Mesh(coal, ember); c.position.set(bx, 0.5, bz);
         const glow = new Sprite(glowMat); glow.position.set(bx, 0.8, bz); glow.scale.set(1.6, 1.6, 1);
         this.glows.push(glow);
-        this.fires.push({ x: bx, y: bz, h: 0.7, color: 0xff7a26, power: 9, reach: 5.5, fire: true });
+        this.fires.push({ x: bx, y: bz, h: 0.7, color: 0xff8f3c, power: 8, reach: 5.5, fire: true });
         this.scene.add(b, c, glow);
       }
     }
@@ -986,15 +988,15 @@ export class WarScene {
     const mix = (night: number, dayHex: number, out: Color) => out.setHex(night).lerp(new Color(dayHex), day);
     // Day (owner's D2R refs): a warm, low sun through the ash, golden on stone and sand, with dark
     // contrasting shadow. Not the flat grey dusk it was, which read as night.
-    mix(0x7ea2f2, 0xffcf98, this.moon.color);
-    this.moon.intensity = 2.3 + 4.9 * day;
-    mix(0x34406a, 0x6a6058, this.ambient.color);
-    this.ambient.intensity = 1 + 0.5 * day;
-    mix(0x5a6688, 0xc8b08a, this.hemi.color);
+    mix(0x7ea2f2, 0xffe0b4, this.moon.color);
+    this.moon.intensity = 3.4 + 3.8 * day;
+    mix(0x34406a, 0x5a6680, this.ambient.color);
+    this.ambient.intensity = 1.5;
+    mix(0x5a6688, 0xa9bcd6, this.hemi.color);
     mix(0x1a120c, 0x3a2a1a, this.hemi.groundColor);
-    this.hemi.intensity = 0.55 + 1.6 * day;
+    this.hemi.intensity = 1 + 1.15 * day;
     mix(0x050507, 0x2a2219, this.scene.background as Color);
-    this.exposure = 1.05 + 0.45 * day;
+    this.exposure = 1.2 + 0.3 * day;
     this.lantern.intensity *= 1 - 0.7 * day;
     // Out when you are dead, by brightness: hiding a light makes every material compile again.
     this.torch.intensity = alive ? 30 * (1 - 0.6 * day) : 0;

@@ -15,7 +15,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { DOOR_HP, type House, type Opening, WINDOW_HP } from '../sim/houses';
 import type { WarMap } from '../sim/map';
 import { TILE } from '../sim/rules';
-import { type KitPiece, loadTwice } from './city';
+import { bakedGeometry, type KitPiece, loadTwice } from './city';
 
 const KIT = 'assets/warfare/models/env/';
 const PREFABS = 'assets/warfare/prefabs/';
@@ -121,7 +121,7 @@ export async function buildHouseArt(scene: Scene, map: WarMap, plan: HousePlan):
     gltf.scene.traverse(o => { if (!found && (o as Mesh).isMesh) found = o as Mesh; });
     if (!found) throw new Error(`house kit: ${id} has no mesh`);
     const mesh = found as Mesh;
-    parts.set(id, { geo: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), mat: mesh.material as Material });
+    parts.set(id, { geo: bakedGeometry(mesh), mat: mesh.material as Material });
   }));
 
   // Openings: one InstancedMesh per state piece per house, holding only the openings in that state, so

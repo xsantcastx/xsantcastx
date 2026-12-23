@@ -16,12 +16,10 @@ import type { WarMap } from '../sim/map';
 import type { Placed, Props } from '../sim/props';
 import type { Glow } from './world/light-map';
 import { lampColor, type WorldArt } from './world/world-art';
-import { TILE } from '../sim/rules';
 import { bakeParts, type Part } from './figures';
 import type { Field, InstanceFields } from './instance-field';
 import { ashTexture, bloodTexture, flakeTexture, fogTexture, scorchTexture } from './textures';
 
-const BLOCK = 12, ROAD = 3;
 type V3 = [number, number, number];
 const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
 const cyl = (rt: number, rb: number, h: number, s = 6) => new CylinderGeometry(rt, rb, h, s);
@@ -271,6 +269,8 @@ export function buildDressing(scene: Scene, fields: InstanceFields, map: WarMap,
   fog.frustumCulled = false;
   fog.renderOrder = 2;
   const fogMat = fog.material as MeshLambertMaterial;
+  // A torch pointed through it must not turn it into a white wall.
+  fogMat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, diffuseColor.rgb * 0.55 + 0.02);\n#include <opaque_fragment>'); };
   scene.add(fog);
   const FOG_SPAN = 14;
   fogTex.repeat.set((BOXW * 1.6) / FOG_SPAN, (BOXW * 1.6) / FOG_SPAN);

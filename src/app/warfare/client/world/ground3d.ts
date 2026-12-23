@@ -111,7 +111,7 @@ export function buildGround(map: WarMap, sf: Surfaces): Ground {
         float wetness = texture2D(gdTone, gdP / wlK.z).a, deep = max(wetness, gdRain * out_);
         float pool = smoothstep(0.0, 0.16, (n1.g * 0.5 + n2.g * 0.5) - (0.78 - 0.3 * deep) - form.b * 0.12) * out_ * step(0.02, deep) * (1.0 - apron);
         float damp = clamp(deep * 0.45 * out_ + pool, 0.0, 1.0);
-        stone *= 1.0 - 0.5 * damp;
+        stone *= (1.0 - 0.5 * damp) * (1.0 - 0.35 * pool);
         gdWet = pool;
         gdRough = mix(mix(col.a, col.a * 0.62, damp), 0.07, pool);
         // Ash lies in drifts, and the stone still shows through.
@@ -122,7 +122,7 @@ export function buildGround(map: WarMap, sf: Surfaces): Ground {
         diffuseColor.rgb = stone * (1.0 - 0.55 * apron);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gdRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gdN, 0.0)).xyz);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += wlSky * (gdWet * 0.9 + 0.12 * (1.0 - gdRough));');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += wlSky * (gdWet * (0.2 + 0.45 * texture2D(sfNoise, wlWorld().xz / 5.0 + 0.6).g) + 0.1 * (1.0 - gdRough));');
   });
   const mesh = new Mesh(new PlaneGeometry(n + APRON * 2, n + APRON * 2).rotateX(-Math.PI / 2), mat);
   mesh.position.set(n / 2, 0, n / 2);

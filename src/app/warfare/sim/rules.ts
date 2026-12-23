@@ -170,7 +170,7 @@ export const ZOMBIE_SPAWN_MIN_DIST = 640;
 
 /**
  * Vision (owner, 2026-12-18, Project Zomboid style): you see only inside a cone where you face, out
- * to VISION_RANGE, and walls block it; everything else is pitch black. A small circle round you
+ * to VISION_RANGE, and walls block it; everything else is dim, and nobody in it is shown. A small circle round you
  * (AWARENESS) is always seen, so a Walker at your back still shows when it is on top of you.
  * The game server uses the same test to decide what each player is sent (no wallhacks).
  */

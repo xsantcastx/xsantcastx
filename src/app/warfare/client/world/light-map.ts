@@ -79,8 +79,8 @@ export function bakeLight(map: WarMap, glows: readonly Glow[]): LightMap {
   for (const r of [2, 3]) { spread(shade, w, r, 1); spread(shade, w, r, w); }
   const half = new Uint16Array(w * w * 4), bytes = new Uint8Array(w * w * 4);
   for (let i = 0; i < w * w * 4; i += 4) {
-    const s = dir[i + 3] || 1;
-    for (let k = 0; k < 3; k++) { half[i + k] = DataUtils.toHalfFloat(Math.min(rgb[i + k], 200)); bytes[i + k] = Math.round((dir[i + 3] ? dir[i + k] / s : k === 1 ? 1 : 0) * 127 + 128); }
+    const s = dir[i + 3] || 1, soft = 1 / (1 + s / 11); // where lamps crowd together it levels off, never white
+    for (let k = 0; k < 3; k++) { half[i + k] = DataUtils.toHalfFloat(rgb[i + k] * soft); bytes[i + k] = Math.round((dir[i + 3] ? dir[i + k] / s : k === 1 ? 1 : 0) * 127 + 128); }
     half[i + 3] = DataUtils.toHalfFloat(rgb[i + 3] / s);
     bytes[i + 3] = Math.round(255 * Math.min(1, shade[i / 4] * 1.9));
   }

@@ -1,0 +1,274 @@
+/**
+ * landmarks.ts: the thing you steer by in each district, up on its ruins: the harbour crane, the plant's cooling tower,
+ * the railway's water tower, the great dead tree, the watchtower, the steeple, the neon, the hospital's cross. Smaller
+ * signs of the same kind stand over its other crossings, and lamps hang on walls that face the street.
+ *
+ * Everything stands on wall tiles, above head height, so nothing solid is added that the sim does not know of.
+ */
+import { Tile, tileAt, type WarMap } from '../../sim/map';
+import { inPit, TILE } from '../../sim/rules';
+import { TERRITORIES } from '../../sim/territory';
+import { districtAt } from './districts';
+import type { Glow } from './light-map';
+import { GLOW, GLOWS, hash, PAINT, type Pile } from './pile';
+import type { Room } from './roofs3d';
+import { SURFACE } from './surfaces';
+
+/** Wall tops (tiles up). */
+const TOP = 1.36;
+const { tin, planks, brick, slate, wall_concrete: concrete } = SURFACE;
+
+/** Pixel letters five high, a row to a digit (4 left, 2 middle, 1 right); M is five wide, so its rows are written out. */
+const LETTERS: Readonly<Record<string, string>> = {
+  A: '25755', B: '65656', D: '65556', E: '74647', H: '55755', L: '44447', N: '65555', O: '75557', P: '75744', R: '65655',
+  T: '72222', '2': '71747', '4': '55711', '9': '75717', I: '72227',
+};
+
+/** Glowing letters on a dark board, standing at the pile's origin, facing its +z. `s`: the size of one dot. */
+function sign(p: Pile, text: string, glow: number, s: number, rim: number): void {
+  const rows = (c: string) => c === 'M' ? ['10001', '11011', '10101', '10001', '10001'] : [...(LETTERS[c] ?? '00000')].map(d => (+d).toString(2).padStart(3, '0'));
+  const dots = [...text].reduce((n, c) => n + rows(c)[0].length + 1, 1), w = dots * s, h = 7 * s;
+  p.paint = PAINT.iron;
+  p.box(-w / 2, 0, -0.05, w / 2, h, 0, tin);
+  for (const [x0, y0, x1, y1] of [[-w / 2, h - s * 0.35, w / 2, h], [-w / 2, 0, w / 2, s * 0.35], [-w / 2, 0, -w / 2 + s * 0.35, h], [w / 2 - s * 0.35, 0, w / 2, h]]) p.box(x0, y0, 0, x1, y1, 0.03, rim);
+  let at = 1;
+  for (const c of text) {
+    rows(c).forEach((row, y) => [...row].forEach((dot, x) => { if (dot === '1') p.box(-w / 2 + (at + x) * s, h - (y + 2) * s, 0, -w / 2 + (at + x + 1) * s, h - (y + 1) * s, 0.035, glow); }));
+    at += rows(c)[0].length + 1;
+  }
+}
+
+/** A mast of four posts with crossed braces, from y0 up. */
+function lattice(p: Pile, half: number, y0: number, y1: number, t: number, step: number): void {
+  const c = [[-half, -half], [half, -half], [half, half], [-half, half]];
+  for (const [x, z] of c) p.box(x - t / 2, y0, z - t / 2, x + t / 2, y1, z + t / 2, tin);
+  for (let y = y0, k = 0; y < y1 - 0.05; y += step, k++) for (let i = 0; i < 4; i++) {
+    const a = c[i], b = c[(i + 1) % 4], up = Math.min(y1, y + step);
+    p.beam([a[0], k % 2 ? y : up, a[1]], [b[0], k % 2 ? up : y, b[1]], t * 0.6, tin);
+    p.beam([a[0], up - t, a[1]], [b[0], up - t, b[1]], t * 0.6, tin);
+  }
+}
+
+function container(p: Pile, x: number, y: number, z: number, paint: number): void {
+  p.paint = paint;
+  p.box(x - 1.15, y, z - 0.48, x + 1.15, y + 1, z + 0.48, tin);
+  p.paint = PAINT.iron;
+  for (const s of [-1.15, 1.07]) for (const q of [-0.5, 0.44]) p.box(x + s, y - 0.01, z + q, x + s + 0.08, y + 1.02, z + q + 0.06, tin);
+}
+
+/** A bare tree: limbs that fork and droop. Returns the ends of its lower boughs. */
+function tree(p: Pile, seed: number, tall: number, thick: number): number[][] {
+  const ends: number[][] = [];
+  let k = 0;
+  const grow = (a: number[], dir: number[], len: number, r: number, left: number) => {
+    const b = a.map((v, i) => v + dir[i] * len);
+    p.limb(a, b, r, r * 0.68, planks, r > 0.12 ? 7 : 4);
+    if (!left) return;
+    const forks = left > 3 ? 3 : 2;
+    for (let i = 0; i < forks; i++) {
+      const turn = (i / forks) * Math.PI * 2 + hash(seed, ++k, 71) * 3, wide = 0.45 + 0.5 * hash(seed, k, 72);
+      const d = [dir[0] + Math.cos(turn) * wide, dir[1] * 0.8 + 0.12 - 0.35 * hash(seed, k, 73), dir[2] + Math.sin(turn) * wide], l = Math.hypot(d[0], d[1], d[2]);
+      if (left === 2 && b[1] > 1.2 && hash(seed, k, 74) < 0.4) ends.push(b);
+      grow(b, d.map(v => v / l), len * (0.62 + 0.2 * hash(seed, k, 75)), r * 0.66, left - 1);
+    }
+  };
+  p.paint = PAINT.bark;
+  grow([0, 0, 0], [0.08, 1, 0.05], tall * 0.36, thick, 4);
+  // Roots over the wall it broke.
+  for (let i = 0; i < 6; i++) { const t = i + hash(seed, i, 76); p.limb([0, 0.25, 0], [Math.cos(t) * thick * 3.2, -0.3 - 0.8 * hash(seed, i, 77), Math.sin(t) * thick * 3.2], thick * 0.5, thick * 0.12, planks, 5); }
+  return ends;
+}
+
+/** What stands over a crossing. `big` is the district's own landmark, else a lesser sign. Draws at the pile's origin, on the wall top; returns its height and lights (x, y, z, glow). */
+type Build = (p: Pile, big: boolean, seed: number) => { high: number; wide: number; lights: number[][] };
+
+const LANDMARKS: Readonly<Record<string, Build>> = {
+  docks: (p, big, seed) => {
+    if (!big) {
+      container(p, 0, 0, 0, [PAINT.red, PAINT.blue, PAINT.yellow][seed % 3]);
+      if (seed % 2) { container(p, 0.25, 1, 0.05, [PAINT.blue, PAINT.yellow, PAINT.red][seed % 3]); }
+      return { high: seed % 2 ? 2 : 1, wide: 1, lights: [] };
+    }
+    p.paint = PAINT.yellow;
+    lattice(p, 0.38, 0, 3.4, 0.09, 0.68);
+    // The jib over the street, with its counterweight behind.
+    for (const z of [-0.2, 0.2]) { p.beam([-2, 3.4, z], [4.6, 3.4, z], 0.08, tin); }
+    p.beam([-2, 3.85, 0], [4.6, 3.6, 0], 0.07, tin);
+    for (let x = -2; x < 4.4; x += 0.6) for (const z of [-0.2, 0.2]) p.beam([x, 3.42, z], [x + 0.3, 3.8 - x * 0.03, 0], 0.035, tin);
+    p.box(-0.35, 3.5, -0.35, 0.35, 4.5, 0.35, tin);
+    p.beam([0, 4.45, 0], [4.4, 3.65, 0], 0.03, tin); p.beam([0, 4.45, 0], [-1.9, 3.85, 0], 0.03, tin);
+    p.paint = PAINT.iron;
+    p.box(-2.1, 2.9, -0.35, -1.3, 3.4, 0.35, concrete);
+    for (const x of [2.5, 4.3]) p.box(x - 0.012, 1.9, -0.012, x + 0.012, 3.4, 0.012, tin);
+    p.box(3.38, 1.9, -0.012, 3.42, 3.4, 0.012, tin);
+    container(p, 3.4, 0.95, 0, PAINT.red);
+    p.box(4.55, 3.42, -0.06, 4.7, 3.56, 0.06, GLOW.red); p.box(-0.06, 4.5, -0.06, 0.06, 4.64, 0.06, GLOW.red);
+    p.box(0.42, 3.05, -0.14, 0.5, 3.25, 0.14, GLOW.sodium);
+    return { high: 4.4, wide: 1, lights: [[3, 1.6, 0.8, GLOW.sodium]] };
+  },
+  plant: (p, big) => {
+    p.paint = PAINT.none;
+    if (!big) {
+      p.turned([[-0.2, 0.42], [2.2, 0.34], [2.25, 0.4], [2.45, 0.4], [2.45, 0.28]], brick, 10);
+      p.turned([[2.44, 0.28], [2.45, 0.02]], GLOW.green, 10);
+      return { high: 2.5, wide: 0.5, lights: [[0.8, 0.8, 0.8, GLOW.green]] };
+    }
+    const wall: [number, number][] = [];
+    for (let i = 0; i <= 9; i++) { const t = i / 9; wall.push([t * 4.1 - 0.1, 0.92 + 0.62 * (t - 0.68) ** 2 / 0.46]); }
+    p.turned(wall, concrete, 20, true);
+    p.paint = PAINT.red;
+    p.turned([[3.35, 1.0], [3.75, 1.03]], concrete, 20);
+    p.turned([[3.1, 0.92], [3.1, 0.01]], GLOW.green, 20);
+    for (let i = 0; i < 6; i++) { const t = (i / 6) * Math.PI * 2; p.box(Math.cos(t) * 1.06 - 0.04, 4, Math.sin(t) * 1.06 - 0.04, Math.cos(t) * 1.06 + 0.04, 4.1, Math.sin(t) * 1.06 + 0.04, GLOW.red); }
+    return { high: 4.1, wide: 1.4, lights: [[1.6, 1, 1.6, GLOW.green]] };
+  },
+  rail: (p, big) => {
+    if (!big) { // a signal on its post
+      p.paint = PAINT.iron;
+      p.box(-0.05, 0, -0.05, 0.05, 1.7, 0.05, tin); p.box(-0.05, 1.5, -0.05, 1.3, 1.6, 0.05, tin);
+      for (const x of [0.55, 1.1]) { p.box(x - 0.13, 0.95, -0.02, x + 0.13, 1.6, 0.06, tin); p.box(x - 0.07, 1.36, 0.06, x + 0.07, 1.5, 0.09, GLOW.red); p.box(x - 0.07, 1.08, 0.06, x + 0.07, 1.2, 0.08, tin); }
+      return { high: 1.7, wide: 0.5, lights: [[1, 1.2, 0.4, GLOW.red]] };
+    }
+    p.paint = PAINT.none;
+    for (const [x, z] of [[-0.7, -0.7], [0.7, -0.7], [0.7, 0.7], [-0.7, 0.7]]) p.limb([x, -0.1, z], [x * 0.75, 1.9, z * 0.75], 0.07, 0.07, planks, 5);
+    for (const y of [0.5, 1.2]) for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) { const k = 0.7 - y * 0.09, q = 0.7 - (y + 0.6) * 0.09; p.beam([a[0] * k, y, a[1] * k], [b[0] * q, y + 0.6, b[1] * q], 0.06, planks); }
+    p.box(-0.85, 1.85, -0.85, 0.85, 1.95, 0.85, planks);
+    p.turned([[1.95, 0.88], [3.35, 0.82], [3.35, 0.98], [4.05, 0.05]], tin, 16);
+    p.paint = PAINT.iron;
+    for (const y of [2.15, 2.65, 3.15]) p.turned([[y, 0.9], [y + 0.07, 0.9]], tin, 16);
+    p.box(0.6, 1.2, 0.6, 0.72, 1.36, 0.72, GLOW.warm);
+    return { high: 4, wide: 1, lights: [[1.2, 1.2, 1.2, GLOW.warm]] };
+  },
+  woods: (p, big, seed) => {
+    const lights: number[][] = [], ends = tree(p, seed, big ? 4.2 : 2.6, big ? 0.36 : 0.2);
+    ends.slice(0, big ? 7 : 2).forEach((e, i) => {
+      p.paint = PAINT.iron;
+      const y = e[1] - 0.45 - 0.5 * hash(seed, i, 78), g = i % 3 === 1 ? GLOW.warm : GLOW.blue;
+      p.box(e[0] - 0.008, y + 0.16, e[2] - 0.008, e[0] + 0.008, e[1], e[2] + 0.008, tin);
+      p.box(e[0] - 0.09, y + 0.15, e[2] - 0.09, e[0] + 0.09, y + 0.19, e[2] + 0.09, tin);
+      p.box(e[0] - 0.06, y, e[2] - 0.06, e[0] + 0.06, y + 0.15, e[2] + 0.06, g);
+      if (i < 3) lights.push([e[0], y, e[2], g]);
+    });
+    return { high: big ? 4.6 : 2.6, wide: big ? 1.4 : 0.8, lights };
+  },
+  base: (p, big) => {
+    p.paint = PAINT.army;
+    const h = big ? 2.3 : 1.3;
+    lattice(p, big ? 0.55 : 0.18, 0, h, 0.08, big ? 0.77 : 0.43);
+    if (big) {
+      p.box(-0.85, h, -0.85, 0.85, h + 0.1, 0.85, planks);
+      for (const [x0, z0, x1, z1] of [[-0.85, 0.79, 0.85, 0.85], [0.79, -0.85, 0.85, 0.85], [-0.85, -0.85, 0.85, -0.79], [-0.85, -0.85, -0.79, 0.85]]) p.box(x0, h + 0.1, z0, x1, h + 0.5, z1, tin);
+      for (const [x, z] of [[-0.75, -0.75], [0.7, -0.75], [0.7, 0.7], [-0.75, 0.7]]) p.box(x, h, z, x + 0.06, h + 1.25, z + 0.06, planks);
+      const y = h + 1.25, e = 1.05;
+      p.quad([-e, y, e], [e, y, e], [0.1, y + 0.45, 0], [-0.1, y + 0.45, 0], tin); p.quad([e, y, e], [e, y, -e], [0.1, y + 0.45, 0], [0.1, y + 0.45, 0], tin);
+      p.quad([e, y, -e], [-e, y, -e], [-0.1, y + 0.45, 0], [0.1, y + 0.45, 0], tin); p.quad([-e, y, -e], [-e, y, e], [-0.1, y + 0.45, 0], [-0.1, y + 0.45, 0], tin);
+    }
+    // Floodlights over the street.
+    p.paint = PAINT.iron;
+    const y = big ? h + 0.55 : h;
+    for (const a of [-0.35, 0, 0.35]) { p.box(a - 0.15, y, big ? 0.86 : 0.1, a + 0.15, y + 0.26, big ? 1 : 0.24, tin); p.box(a - 0.12, y + 0.03, big ? 1 : 0.24, a + 0.12, y + 0.23, big ? 1.03 : 0.27, GLOW.white); }
+    return { high: big ? h + 1.7 : h + 0.3, wide: big ? 1 : 0.4, lights: [[0, 1.6, 2.2, GLOW.white]] };
+  },
+  suburbs: (p, big) => {
+    p.paint = PAINT.none;
+    if (!big) { // a chimney stack that still smokes
+      p.box(-0.3, 0, -0.22, 0.3, 1.25, 0.22, brick); p.box(-0.36, 1.25, -0.28, 0.36, 1.36, 0.28, concrete);
+      for (const x of [-0.14, 0.14]) p.shift(x, 1.36, () => p.turned([[0, 0.09], [0.25, 0.07]], brick, 7));
+      return { high: 1.6, wide: 0.4, lights: [] };
+    }
+    p.box(-0.8, -0.3, -0.8, 0.8, 2.2, 0.8, brick);
+    p.box(-0.88, 2.2, -0.88, 0.88, 2.32, 0.88, concrete); p.box(-0.88, 0.9, -0.88, 0.88, 0.98, 0.88, concrete);
+    for (const z of [0, 1]) { // belfry windows, still lit, on the two sides you see
+      const f = (x0: number, y0: number, x1: number, y1: number, d: number, l: number) => (z ? p.box(x0, y0, 0.79, x1, y1, 0.8 + d, l) : p.box(0.79, y0, x0, 0.8 + d, y1, x1, l));
+      f(-0.3, 1.15, 0.3, 1.95, 0.02, GLOW.warm);
+      for (let y = 1.2; y < 1.95; y += 0.16) f(-0.3, y, 0.3, y + 0.05, 0.06, planks);
+      f(-0.36, 1.1, -0.3, 2, 0.08, concrete); f(0.3, 1.1, 0.36, 2, 0.08, concrete); f(-0.03, 1.12, 0.03, 2, 0.07, concrete);
+      f(-0.14, 0.2, 0.14, 0.65, 0.02, GLOW.warm);
+    }
+    p.turned([[2.3, 1.12], [2.75, 0.72], [4.5, 0.03]], slate, 8);
+    p.paint = PAINT.iron;
+    p.box(-0.03, 4.4, -0.03, 0.03, 5.1, 0.03, tin); p.box(-0.18, 4.8, -0.03, 0.18, 4.86, 0.03, tin);
+    return { high: 5, wide: 1, lights: [[1.4, 0.9, 1.4, GLOW.warm]] };
+  },
+  mall: (p, big, seed) => {
+    p.paint = PAINT.iron;
+    const w = big ? 1.5 : 0.9;
+    for (const x of [-w * 0.8, 0, w * 0.8]) { p.box(x - 0.04, 0, -0.12, x + 0.04, big ? 1 : 0.6, -0.05, tin); p.beam([x, 0, -0.8], [x, big ? 1.6 : 0.8, -0.08], 0.05, tin); }
+    if (big) {
+      p.shift(0, 0.55, () => sign(p, 'MALL', GLOW.pink, 0.2, GLOW.cyan));
+      // An arrow of bulbs down to the door.
+      for (let i = 0; i < 9; i++) { const t = i / 8; p.box(1.85 + Math.sin(t * 2.4) * 0.5 - 0.05, 2 - t * 1.9, 0, 1.85 + Math.sin(t * 2.4) * 0.5 + 0.05, 2.1 - t * 1.9, 0.05, GLOW.warm); }
+      return { high: 2.1, wide: 1.3, lights: [[0, 0.7, 1.8, GLOW.pink], [1.4, 0.7, 1.4, GLOW.cyan]] };
+    }
+    const cyan = seed % 2;
+    p.shift(0, 0.35, () => sign(p, ['BAR', 'HOTEL', 'DINER', '24H'][seed % 4], cyan ? GLOW.cyan : GLOW.pink, 0.1, cyan ? GLOW.pink : GLOW.warm));
+    return { high: 1.1, wide: 0.7, lights: [[0, 0.5, 1.2, cyan ? GLOW.cyan : GLOW.pink]] };
+  },
+  hospital: (p, big) => {
+    const k = big ? 1 : 0.5;
+    p.paint = PAINT.iron;
+    for (const x of [-0.6 * k, 0.6 * k]) p.box(x - 0.05, 0, -0.14, x + 0.05, 1.2 * k, -0.06, tin);
+    p.paint = PAINT.white;
+    p.box(-0.95 * k, 0.5 * k, -0.06, 0.95 * k, 2.4 * k, 0, concrete);
+    p.box(-0.24 * k, 0.75 * k, 0, 0.24 * k, 2.15 * k, 0.05, GLOW.red); p.box(-0.7 * k, 1.21 * k, 0, 0.7 * k, 1.69 * k, 0.051, GLOW.red);
+    for (const [x0, y0, x1, y1] of [[-0.95, 2.34, 0.95, 2.4], [-0.95, 0.5, 0.95, 0.56], [-0.95, 0.5, -0.89, 2.4], [0.89, 0.5, 0.95, 2.4]]) p.box(x0 * k, y0 * k, 0, x1 * k, y1 * k, 0.04, GLOW.teal);
+    return { high: 2.4 * k, wide: k, lights: [[-0.6, 0.8, 1.5, GLOW.red], [1.2, 0.8, 1.3, GLOW.teal]] };
+  },
+};
+
+/** Signs face the camera's corner of the sky; the crane swings its jib over the street. */
+const TURN: Readonly<Record<string, number>> = { mall: Math.PI / 4, hospital: Math.PI / 4, base: Math.PI / 4 };
+
+/** White light looks far brighter than red of the same power: this evens them out. */
+const even = (c: number): number => Math.min(1, 0.75 / (0.35 + (0.3 * (c >> 16) + 0.59 * ((c >> 8) & 255) + 0.11 * (c & 255)) / 255));
+
+/** Something with its own place in the fade list. */
+function own(rooms: Room[], x: number, z: number, wide: number, high: number): void {
+  rooms.push({ x0: x - wide, y0: z - wide, x1: x + wide - 1, y1: z + wide - 1, high: TOP + high });
+}
+
+export function landmarks(map: WarMap, rooms: Room[], p: Pile, glows: Glow[]): void {
+  const ruin = (x: number, y: number) => tileAt(map, x, y) === Tile.Wall && !map.houseOf?.[y * map.size + x] && !inPit((x + 0.5) * TILE, (y + 0.5) * TILE);
+  const homes = TERRITORIES.map(t => [t.x / TILE, t.y / TILE] as const);
+  // The four corners of every crossing: right and left of it first, where something tall hides no street.
+  for (let by = 0; by < map.size; by += 12) for (let bx = 0; bx < map.size; bx += 12) {
+    const cx = bx + 1.5, cy = by + 1.5, d = districtAt(cx, cy), build = LANDMARKS[d.id], seed = Math.floor(hash(bx, by, 81) * 1000);
+    const big = homes.some(([x, y]) => Math.hypot(x - cx, y - cy) < 4);
+    if (!build || (!big && hash(bx, by, 82) > 0.6)) continue;
+    let spot: number[] | null = null;
+    for (const [sx, sy] of [[1, -1], [-1, 1], [-1, -1]]) {
+      for (let k = 0; k < 16 && !spot; k++) { const x = Math.floor(cx + sx * (3 + (k % 4))), y = Math.floor(cy + sy * (3 + Math.floor(k / 4))); if (ruin(x, y)) spot = [x + 0.5, y + 0.5, sx]; }
+      if (spot) break;
+    }
+    if (!spot) continue;
+    const turn = d.id === 'docks' ? (spot[2] > 0 ? Math.PI + 0.35 : 0.35 - Math.PI / 2 + Math.PI) : TURN[d.id] ?? 0;
+    p.room = rooms.length;
+    const { high, wide, lights } = build(p.from(spot[0], TOP, spot[1], turn), big, seed);
+    own(rooms, spot[0], spot[1], wide, high);
+    const c = Math.cos(turn), s = Math.sin(turn);
+    for (const [x, y, z, g] of lights) glows.push({ x: spot[0] + x * c + z * s, y: spot[1] - x * s + z * c, h: Math.max(0.6, TOP + y), color: GLOWS[g - 100], power: (big ? 26 : 16) * even(GLOWS[g - 100]), reach: big ? 9 : 6 });
+  }
+  p.from(0, 0, 0); p.paint = 0;
+}
+
+/** Lamps on walls that look to the street from the two sides the camera sees, in the district's colours. */
+export function streetLamps(map: WarMap, rooms: Room[], p: Pile, glows: Glow[]): void {
+  const n = map.size, hung: number[][] = [];
+  for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
+    if (tileAt(map, x, y) !== Tile.Wall || inPit((x + 0.5) * TILE, (y + 0.5) * TILE) || hash(x, y, 91) > 0.3) continue;
+    const south = tileAt(map, x, y + 1) === Tile.Ground, east = tileAt(map, x + 1, y) === Tile.Ground;
+    if ((!south && !east) || hung.some(([a, b]) => Math.hypot(a - x, b - y) < 5)) continue;
+    const d = districtAt(x, y), color = d.lamps[Math.floor(hash(x, y, 92) * d.lamps.length)];
+    // The nearest of the glows we have.
+    let g = 0, near = Infinity;
+    GLOWS.forEach((c, i) => { const off = Math.abs((c >> 16) - (color >> 16)) + Math.abs(((c >> 8) & 255) - ((color >> 8) & 255)) + Math.abs((c & 255) - (color & 255)); if (off < near) { near = off; g = 100 + i; } });
+    hung.push([x, y]);
+    const turn = south ? 0 : Math.PI / 2;
+    p.room = rooms.length;
+    p.from(x + 0.5, 0.98, y + 0.5, turn).paint = PAINT.iron;
+    p.box(-0.03, 0.1, 0.1, 0.03, 0.15, 0.4, tin); p.box(-0.1, 0.05, 0.27, 0.1, 0.1, 0.47, tin); p.box(-0.06, -0.12, 0.31, 0.06, 0.05, 0.43, g);
+    own(rooms, x + 0.5, y + 0.5, 0.4, -0.2);
+    glows.push({ x: x + 0.5 + (south ? 0 : 0.62), y: y + 0.5 + (south ? 0.62 : 0), h: 0.95, color, power: 18 * even(color), reach: 6 });
+  }
+  p.from(0, 0, 0); p.paint = 0;
+}

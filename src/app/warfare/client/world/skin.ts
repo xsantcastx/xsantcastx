@@ -42,7 +42,7 @@ export function skinWall(mat: MeshStandardMaterial, sf: Surfaces, wall: Surface,
         float run = smoothstep(0.52, 0.8, texture2D(sfNoise, vec2((p.x + 3.0) / 1.9, p.y / 14.0)).b) * smoothstep(0.3, 1.3, wsAt.y);
         col *= 1.0 - 0.45 * run;
         float up = smoothstep(0.5, 0.9, face.y);
-        col = mix(col, vec3(0.10, 0.12, 0.055) * (0.6 + n2.b), up * smoothstep(0.42, 0.62, n1.b * 0.6 + n2.r * 0.4) * 0.8);
+        col = mix(col, vec3(0.055, 0.066, 0.032) * (0.6 + n2.b), up * smoothstep(0.45, 0.8, n1.b * 0.6 + n2.r * 0.4) * 0.6);
         diffuseColor.rgb = col;
         wsRough = mix(SF_ROUGH[id], 0.55, foot * 0.4);
         vec2 slope = (form.rg * 2.0 - 1.0) * SF_RELIEF[id];

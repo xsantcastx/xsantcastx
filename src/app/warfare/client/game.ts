@@ -96,7 +96,7 @@ const BODY_PX = 15;
 /** Lines of a pile's contents shown when you stand over it. */
 const PILE_LINES = 5;
 /** How dark the veil over what you can't see is. */
-const VEIL = { night: 0.6, day: 0.24 } as const;
+const VEIL = { night: 0.42, day: 0.24 } as const;
 /** The sight mask's pixels per CSS pixel. */
 const MASK_SCALE = 0.5;
 /** The keys that still do something in the pit. */

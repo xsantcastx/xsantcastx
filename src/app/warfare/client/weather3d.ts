@@ -97,9 +97,6 @@ export class WeatherArt {
   private readonly known = new Set<number>();
   private readonly m = new Matrix4();
   private readonly s = new Vector3();
-  /** Shared with every floor's shader: how much ash lies on it. */
-  private readonly ashOn = { value: 0 };
-  private readonly floors: { mat: MeshStandardMaterial; rough: number; street: boolean }[] = [];
 
   constructor(scene: Scene, map: WarMap, phone: boolean) {
     const drops = DROPS[phone ? 'phone' : 'desk'], n = drops + RINGS[phone ? 'phone' : 'desk'];
@@ -147,23 +144,6 @@ export class WeatherArt {
     scene.add(this.fall, this.prints);
   }
 
-  /** A floor the weather lies on: it shines when wet and greys under ash. `street`: open ground, not a room. */
-  floor(mat: MeshStandardMaterial, street: boolean): void {
-    this.floors.push({ mat, rough: mat.roughness, street });
-    if (!street) return;
-    mat.onBeforeCompile = shader => {
-      shader.uniforms['ashOn'] = this.ashOn;
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float ashOn;').replace('#include <color_fragment>', `#include <color_fragment>
-        {
-          // Ash lies in drifts: thick here, thin there, and the stone still shows through.
-          vec2 q = vMapUv * 5.0;
-          float drift = 0.5 + 0.25 * sin(q.x * 1.7 + sin(q.y * 1.3) * 2.0) + 0.25 * sin(q.y * 2.3 + sin(q.x * 0.9) * 2.0);
-          float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.155, 0.152, 0.15) + lum * 0.45, ashOn * (0.55 + 0.35 * drift));
-        }`);
-    };
-  }
-
   /** `focus` = what the camera looks at (tiles), `day` 0 night … 1 day, `seen` = in your sight. */
   update(world: World, now: Weather, focus: Vector3, day: number, seen: (x: number, y: number, head?: number) => boolean, near: (x: number, y: number) => boolean): void {
     const ash = now.sky === 'ash', rain = rainOf(now), amount = ash ? now.k : rain * (now.sky === 'storm' ? 1 : 0.75);
@@ -177,12 +157,6 @@ export class WeatherArt {
       const flash = boltLight(world);
       (u['tint'].value as Color).setHex(ash ? 0x6f6b67 : 0xb4c3d2).multiplyScalar(0.45 + 0.55 * Math.max(day, flash));
       u['opacity'].value = ash ? 0.85 : 0.5 + 0.35 * flash;
-    }
-    this.ashOn.value = ash ? now.k : 0;
-    for (const f of this.floors) {
-      const wet = f.street ? rain : 0;
-      f.mat.roughness = f.rough + (0.46 - f.rough) * wet;
-      f.mat.color.setScalar(1 - 0.25 * wet);
     }
     this.trail(world, world.weather.tracks, seen, near);
   }

@@ -31,8 +31,8 @@ export interface District {
 }
 
 const HAVEN: District = {
-  id: 'haven', road: 'cobble', walk: 'flags', hole: 'rubble', room: 'planks', over: 'mud', creep: 0.42, tint: [1.08, 1, 0.9], wet: 0.25,
-  wall: 'brick', roof: 'clay', lamps: [0xffa24a], mist: 0x8a7a66, mistK: 0.3, dark: [0.9, 0.95, 1.12], bright: [1.08, 1, 0.88], sat: 1.05,
+  id: 'haven', road: 'cobble', walk: 'flags', hole: 'rubble', room: 'planks', over: 'mud', creep: 0.42, tint: [0.98, 1, 0.92], wet: 0.3,
+  wall: 'brick', roof: 'clay', lamps: [0xffa24a], mist: 0x8a7a66, mistK: 0.3, dark: [0.9, 0.95, 1.12], bright: [1.04, 1.01, 0.9], sat: 1.02,
 };
 
 const BY_ID: Readonly<Record<string, District>> = {
