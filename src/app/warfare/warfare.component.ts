@@ -27,7 +27,11 @@ import { WarfareWatchComponent } from './watch.component';
 import type { WatchView } from './client/watch';
 import type { PetView } from './client/market-view';
 import type { BagOp } from './sim/bag';
+import { SEASON_POINTS } from './sim/season';
 import { clock, metres, WarfareGame, type LockerView, type WarPage } from './client/game';
+import type { ArenaView } from './client/arena-view';
+import { WarfareArenaComponent } from './arena.component';
+import type { ArenaOp } from './sim/arena';
 import { paintBanner } from './client/war-art';
 
 export type LockerTab = 'loadout' | 'today' | 'war' | 'bounties' | 'skins' | 'pets' | 'stats' | 'front' | 'exchange';
@@ -45,7 +49,8 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareMarketComponent, WarfareWatchComponent],
+  imports: [RouterLink, WarfareArenaComponent, WarfareMarketComponent, WarfareWatchComponent],
+  host: { '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
   styleUrl: './warfare.component.css',
@@ -63,6 +68,9 @@ export class WarfareComponent {
   /** This browser gives us no 3D: say so instead of loading for ever. */
   readonly broken = signal(false);
   readonly menuOpen = signal(false);
+  /** Lucky's screen, while you are at the Arena. */
+  readonly arena = signal<ArenaView | null>(null);
+  readonly arenaOp = (op: ArenaOp): void => { this.game?.arena(op); };
   /** Standing at the war screen: what it shows. */
   readonly watch = signal<WatchView | null>(null);
   readonly touch = signal(false);
@@ -81,7 +89,7 @@ export class WarfareComponent {
   readonly openRow = signal<string | null>(null);
   /** War: the points, today's board, or the Hall of Fame. */
   readonly warPage = signal<WarPage>('points');
-  readonly warPages: readonly WarPage[] = ['points', 'today', 'hall'];
+  readonly warPages: readonly WarPage[] = ['points', 'today', 'season', 'hall'];
   /** Bounties: the posters, or the Judge's price form. */
   readonly posting = signal(false);
   readonly view = signal<LockerView | null>(null);
@@ -125,6 +133,7 @@ export class WarfareComponent {
             onThrowable: held => this.throwable.set(held),
             onStance: s => this.posture.set(s),
             onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
+            onArena: v => this.arena.set(v),
             onWar: page => setTimeout(() => this.zone.run(() => { this.tab.set('war'); this.warPage.set(page); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
             onBroker: () => setTimeout(() => this.zone.run(() => { this.tab.set('exchange'); this.marketTab.set('buy'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
             onWatch: v => this.zone.run(() => { if (v) this.paint(); this.watch.set(v); }),
@@ -260,13 +269,16 @@ export class WarfareComponent {
     const v = this.view()?.war, map = this.warMap();
     if (!v) return;
     if (map) this.game?.warMap(map.nativeElement);
-    this.flags().forEach((ref, i) => {
-      const cv = ref.nativeElement, id = v.banners[i]?.id;
+    this.flags().forEach(ref => {
+      const cv = ref.nativeElement, id = cv.dataset['banner'];
       if (!id || this.drawn.get(cv) === id) return;
       this.drawn.set(cv, id);
       paintBanner(cv, id);
     });
   });
+  /** What earns season points, dearest first. */
+  readonly deeds = Object.entries(SEASON_POINTS).sort((a, b) => b[1] - a[1]);
+  days(s: number): number { return Math.max(1, Math.ceil(s / 86400)); }
   setWarPage(p: WarPage): void { this.warPage.set(p); this.pickTab('war'); }
   /** Pick a point and get out there: the arrow leads the way. */
   goTo(id: string, on: boolean): void {

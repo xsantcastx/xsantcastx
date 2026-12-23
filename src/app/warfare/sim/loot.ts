@@ -21,7 +21,8 @@ import { dropGun, issueGun, transferGun } from './guns';
 import { findSpot, addToBag, allItems, equipped, type ItemInst, release, type UidSource, placeInBag } from './inventory';
 import { gunSize, type ItemDef, itemDef, type Rarity, RARITIES } from './items';
 import { record } from './ledger';
-import { Tile } from './map';
+import { holdsLoot } from './map';
+import { irradiated, MELTDOWN } from './meltdown';
 import { TILE, WEAPONS } from './rules';
 import type { Soldier, World } from './world';
 import { clockAt } from './zombies';
@@ -70,6 +71,9 @@ export const TABLES: Readonly<Record<string, LootTable>> = {
   /** The Zombie King (sim/king.ts): the killing shot takes one Legendary for sure; the rest falls where he did, for anybody. */
   kingPrize: { picks: 1, rolls: [it('crown', 1), it('thermal', 1)] },
   king: { picks: 2, rolls: [tc('attachEpic', 25), tc('gearEpic', 10), tc('guns', 25), tc('attachRare', 25), tc('gearGood', 15)] },
+  /** The Foreman of the melted plant (sim/meltdown.ts): a gun for the killing shot, and what he had on him for anybody. */
+  foremanPrize: { picks: 1, rolls: [tc('guns', 1)] },
+  foreman: { picks: 2, rolls: [tc('attachRare', 40), tc('gearGood', 30), tc('attachEpic', 10), it('cash_box', 20)] },
   /** Rare-or-better: what the pity counter guarantees. */
   rare: { picks: 1, rolls: [tc('attachRare', 50), tc('gearGood', 30), tc('guns', 12), tc('attachEpic', 6), tc('gearEpic', 2)] },
   crate: {
@@ -205,19 +209,19 @@ export function nearestCrate(w: World, x: number, y: number): number | null {
     const cx = tx + dx, cy = ty + dy;
     if (cx < 0 || cy < 0 || cx >= n || cy >= n) continue;
     const i = cy * n + cx;
-    if (w.map.tiles[i] !== Tile.Crate || (w.loot.crates.get(i) ?? 0) > w.time) continue;
+    if (!holdsLoot(w.map, i) || (w.loot.crates.get(i) ?? 0) > w.time) continue;
     const d = Math.hypot((cx + 0.5) * TILE - x, (cy + 0.5) * TILE - y);
     if (d < bd) { bd = d; best = i; }
   }
   return best;
 }
 
-/** Search a crate: its loot spills at its foot. Night rolls twice; the pity counter guarantees a rare. */
+/** Search a crate: its loot spills at its foot. Night rolls twice, the melted plant once more (sim/meltdown.ts); the pity counter guarantees a rare. */
 export function searchCrate(w: World, s: Soldier, tile: number): Pile | null {
   const n = w.map.size;
   const x = (tile % n + 0.5) * TILE, y = (Math.floor(tile / n) + 0.5) * TILE;
   w.loot.crates.set(tile, w.time + CRATE_RESTOCK_S);
-  const times = clockAt(w.time).night ? 2 : 1;
+  const times = (clockAt(w.time).night ? 2 : 1) + (irradiated(w.time, x, y) ? MELTDOWN.crates : 0);
   const roll = rollTable(w.rand, 'crate', times);
   let drops = roll.drops;
   s.pity = roll.rare ? 0 : (s.pity ?? 0) + 1;

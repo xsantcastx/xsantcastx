@@ -11,6 +11,7 @@
  * empty front closes after EMPTY_S and an idle player is let go after IDLE_S: that is what lets the server sleep.
  */
 import { CloseCode, Room, type Client } from '@colyseus/core';
+import { arenaGone, arenaNow, arenaVoid, bodyOf, inArena } from '../../src/app/warfare/sim/arena';
 import { heldByPayer, leaveBoard } from '../../src/app/warfare/sim/bounty';
 import { chatRecipients, cleanChat, createBucket, isChannel, maskProfanity, recordChat, takeToken, type ChatBucket } from '../../src/app/warfare/sim/chat';
 import { createFame, type Fame, fameView, readFame } from '../../src/app/warfare/sim/fame';
@@ -160,6 +161,7 @@ interface Player {
   board: string;
   supply: string;
   points: string;
+  arena: string;
   fame: string;
   fameAt: number;
   king: string;
@@ -174,7 +176,7 @@ interface Player {
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -296,13 +298,14 @@ export class FrontRoom extends Room {
    * leave. They come back within a second, to a server that must find the last word. */
   onBeforeShutdown(): void {
     this.closing = true;
+    arenaVoid(this.world); // bets back, and everybody's own guns in their hands
     for (const p of this.players.values()) this.save(p, true);
     this.saveFame();
     void Promise.all([this.flushLedger(), frontConfig.exchange.run(), frontConfig.soldiers.flush()]).finally(() => void this.disconnect(CloseCode.SERVER_SHUTDOWN));
   }
 
   async onDispose(): Promise<void> {
-    if (!this.closing) for (const p of this.players.values()) this.save(p, true);
+    if (!this.closing) { arenaVoid(this.world); for (const p of this.players.values()) this.save(p, true); }
     this.saveFame();
     this.closing = true;
     for (const id of this.players.keys()) if (live.get(id) === this) live.delete(id);
@@ -360,6 +363,7 @@ export class FrontRoom extends Room {
   private remove(p: Player): void {
     const w = this.world, s = w.soldiers.get(p.id);
     leaveTerritory(w, p.id);
+    arenaGone(w, p.id);
     this.leaveParty(p.id);
     this.save(p, true);
     this.players.delete(p.id);
@@ -388,7 +392,7 @@ export class FrontRoom extends Room {
     if (now - this.fameSavedAt > FAME_SAVE_S * 1000) this.saveFame();
     void frontConfig.exchange.run(); // the bot traders' own dealings
     for (const p of [...this.players.values()]) {
-      if (!p.client) { if (now - p.goneAt > GRACE_S * 1000 && !this.fighting(p)) this.remove(p); continue; }
+      if (!p.client) { if (now - p.goneAt > GRACE_S * 1000 && !this.fighting(p) && !inArena(this.world, p.id)) this.remove(p); continue; }
       if (now - p.activeAt > IDLE_S * 1000) p.client.leave(LEAVE.idle, 'idle');
       else if (now - p.savedAt > (p.hurry ? HURRY_S : SAVE_S) * 1000) this.save(p);
     }
@@ -516,6 +520,11 @@ export class FrontRoom extends Room {
         const ground = groundFor(this.world, me, this.names, p.piles), said = JSON.stringify(ground);
         if (said !== p.ground) { p.ground = said; client.send('ground', ground); }
       }
+      // The fight and the odds, while you are with Lucky or in it; at most five times a second.
+      if (this.world.arena.watching.has(p.id) || me.pit) {
+        const now = this.ticks % (STEPS_PER_SNAPSHOT * 3) ? null : arenaNow(this.world, me), said = now ? JSON.stringify(now) : p.arena;
+        if (now && said !== p.arena) { p.arena = said; client.send('arena', now); }
+      } else p.arena = '';
       this.sendScreen(p, me, client);
       if (p.news.length) { client.send('news', p.news); p.news = []; }
       if (slow) { const tracks = tracksInSight(this.world, me, p.tracks); if (tracks.length) client.send('tracks', tracks); }
@@ -703,7 +712,7 @@ export class FrontRoom extends Room {
       const news: LookMsg = {};
       for (const [id] of msg.s) {
         let l = looks.get(id);
-        if (!l) { const look = lookOf(this.world, this.world.soldiers.get(id)!); looks.set(id, l = { look, key: JSON.stringify(look) }); }
+        if (!l) { const look = lookOf(this.world, bodyOf(this.world, id)!); looks.set(id, l = { look, key: JSON.stringify(look) }); }
         if (p.looks.get(id) !== l.key) { p.looks.set(id, l.key); news[id] = l.look; }
       }
       if (Object.keys(news).length) client.send('look', news);

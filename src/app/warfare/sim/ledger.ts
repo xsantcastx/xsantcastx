@@ -63,7 +63,15 @@ export type LedgerKind =
   | 'pet'
   // The Exchange (sim/exchange.ts), name = item or pet id: an offer put up (`how` = sell or buy, n = price), a deal
   // (actor bought it from target for n), the part of it that left the game, and an offer taken back.
-  | 'offer' | 'deal' | 'dealTax' | 'offerBack';
+  | 'offer' | 'deal' | 'dealTax' | 'offerBack'
+  // The Arena (sim/arena.ts), n = Scrap: a bet put down, paid out or handed back; a fight begun and a round won (`n` =
+  // which fight); a soldier won one (`n` = the house's prize, 0 when it paid none).
+  | 'arenaBet' | 'arenaPaid' | 'arenaBack' | 'arenaFight' | 'arenaRound' | 'arenaWin'
+  // A new rank this season (sim/season.ts): name = which, `n` = the season.
+  | 'seasonRank'
+  // The melted Power Plant (sim/meltdown.ts): somebody walked into the glow; its Foreman (name = rose, vent or slain), and
+  // whoever landed the killing shot, with their gun.
+  | 'radiation' | 'foreman' | 'foremanSlain';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

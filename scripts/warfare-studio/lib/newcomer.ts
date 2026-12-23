@@ -7,7 +7,7 @@
  */
 import { drainLedger, type LedgerEntry } from '../../../src/app/warfare/sim/ledger';
 import { applyBagOp, bestMedicine, reserveAmmo } from '../../../src/app/warfare/sim/bag';
-import { circleFree, Tile } from '../../../src/app/warfare/sim/map';
+import { circleFree, holdsLoot } from '../../../src/app/warfare/sim/map';
 import { BOT_COUNT, HAVEN_KEEPERS, HAVEN_RADIUS, MAP_PX, SOLDIER_RADIUS, TILE, WEAPONS } from '../../../src/app/warfare/sim/rules';
 import { sellPrice, STOCK } from '../../../src/app/warfare/sim/shop';
 import { addSoldier, canSee, canSeeSoldier, createWorld, idleInput, setInput, step, type Soldier, type World } from '../../../src/app/warfare/sim/world';
@@ -39,7 +39,7 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
   const me = addSoldier(w, 'new', 'Newcomer', false);
   const r: NewcomerReport = { minutes: o.minutes, deaths: 0, killedBy: {}, lives: [], firstDeathS: null, kills: 0, zombieKills: 0, crates: 0, trips: 0, scrap: 0, scrapPerTrip: [], infections: 0, cured: 0, stuckS: 0, dryS: 0, spent: 0 };
   const crates: { x: number; y: number; i: number }[] = [];
-  w.map.tiles.forEach((t, i) => { if (t === Tile.Crate) crates.push({ x: (i % n + 0.5) * TILE, y: (Math.floor(i / n) + 0.5) * TILE, i }); });
+  w.map.tiles.forEach((_t, i) => { if (holdsLoot(w.map, i)) crates.push({ x: (i % n + 0.5) * TILE, y: (Math.floor(i / n) + 0.5) * TILE, i }); });
   const maps = new Map<string, Int32Array>();
   const to = (x: number, y: number) => { const k = `${Math.floor(x / TILE)},${Math.floor(y / TILE)}`; let f = maps.get(k); if (!f) { if (maps.size > 60) maps.clear(); maps.set(k, f = flow(w, x, y)); } return f; };
   const input = idleInput();

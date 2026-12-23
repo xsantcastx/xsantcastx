@@ -9,6 +9,8 @@
 import * as path from 'node:path';
 import { STOCK } from '../../../src/app/warfare/sim/shop';
 import { SKINS } from '../../../src/app/warfare/sim/skins';
+import { ARENA, ARENA_GUNS, ARENA_ODDS, GLADIATORS, PAIRS, winChance } from '../../../src/app/warfare/sim/arena';
+import { bestOf3, bestReturn, duel, emptyArena } from '../lib/arena';
 import { fail, fmt, num, pass, read, STUDIO, table, worst, type Department, type GateResult } from '../lib/kit';
 
 interface Faucet { id: string; scrap: number; doc: string }
@@ -92,6 +94,20 @@ export function checkModel(m: Model): GateResult {
   return worst(out);
 }
 
+/** The odds the crowd bets by must be the odds the fights have: one pair a gun is fought again, and no bet may pay on average. */
+export function checkArena(rounds = 700): GateResult {
+  const out: GateResult[] = [], w = emptyArena(5);
+  ARENA_GUNS.forEach((gun, i) => {
+    const [a, b] = PAIRS[(i * 4 + 1) % PAIRS.length], said = winChance(gun, a, b), r = duel(w, gun, a, b, rounds).won, real = bestOf3(r);
+    // Four times the spread this many rounds have, carried through the best of three.
+    const slack = 4 * 6 * r * (1 - r) * Math.sqrt((r * (1 - r)) / rounds), line = `${GLADIATORS[a].name} beats ${GLADIATORS[b].name} with the ${gun} in ${fmt(real * 100)}% of fights (the table says ${fmt(said * 100)}%)`;
+    out.push(Math.abs(real - said) <= slack ? pass(line) : fail(`${line}: measure again with "economy arena" and update ARENA_ODDS`));
+  });
+  const back = Math.max(...ARENA.chips.map(n => bestReturn(winChance, n)));
+  out.push(back < 1 ? pass(`the best bet at the Arena pays back ${fmt(back * 100)}% on average`) : fail(`a bet at the Arena pays back ${fmt(back * 100)}% on average`));
+  return worst(out);
+}
+
 export const economy: Department = {
   id: 'economy',
   title: 'Economy and market',
@@ -105,6 +121,18 @@ export const economy: Department = {
         for (const f of flows(m)) rows.push([f.id, fmt(f.incomePerHour, 0), fmt(f.incomePerDay, 0), fmt(f.sinkPerDay, 0), fmt(f.sinkShare * 100), fmt(f.hoursToStarterArmour), fmt(f.hoursToDearest), fmt(f.hoursToFirstSkin), fmt(f.hoursToAllSkins)]);
         console.log(table(rows));
         console.log(`\nWhole population: sinks remove ${fmt(populationSinkShare(m) * 100)}% of the Scrap made each day.`);
+      },
+    },
+    arena: {
+      help: 'Fight the Arena\'s house fighters against each other and print the odds table for sim/arena.ts ARENA_ODDS.',
+      usage: '[--rounds 2000] [--gun hornet]   (40000 rounds a pair is what the game ships with: about 10 minutes a gun)',
+      run(a) {
+        const rounds = num(a, 'rounds', 2000), only = a['gun'];
+        for (const gun of ARENA_GUNS) {
+          if (only && only !== gun) continue;
+          const w = emptyArena(11);
+          console.log(`${gun}: [${PAIRS.map(([x, y]) => bestOf3(duel(w, gun, x, y, rounds).won).toFixed(3)).join(', ')}]   now [${ARENA_ODDS[gun].join(', ')}]`);
+        }
       },
     },
     sim: {
@@ -125,5 +153,6 @@ export const economy: Department = {
       },
     },
   },
-  gates: [{ id: 'scrap-model', what: 'Scrap model: every faucet and sink has a source, time to gear and skins is fair, sinks keep up, Arena under 100%', run: () => checkModel(loadModel()) }],
+  gates: [{ id: 'scrap-model', what: 'Scrap model: every faucet and sink has a source, time to gear and skins is fair, sinks keep up, Arena under 100%', run: () => checkModel(loadModel()) },
+    { id: 'arena-odds', what: 'Arena: the odds shown are the odds the fights have, and no bet pays on average', run: () => checkArena() }],
 };

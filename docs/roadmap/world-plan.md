@@ -100,6 +100,17 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > round them; rounds lost when a long mag came off with a full bag; armour kept after taking the plate off; kills that
 > paid nothing after a reload; and a damaged save that locked its owner out.
 >
+> **2026-12-23, the Haven Arena (owner-approved idea):** a pit beside Haven, reached through Lucky: 1v1 or 2v2, best of
+> three, with guns and armour the house lends, so nothing you own is at risk. Bet up to 100 Scrap on a side; the pool goes
+> to the winners less 5%, and the best bet pays back about 94% (measured, gated by `studio economy arena`). `sim/arena.ts`,
+> `client/arena-view.ts`, `client/pit3d.ts`, `arena.component.ts`, card `docs/warfare/design/haven-arena.md`.
+>
+> **2026-12-23, seasons (owner-approved idea):** two months each, points for everything, six ranks, a banner at the third,
+> the champion's name on Haven's statue; guns, skins, Scrap and the Hall are never reset. Season 1, Meltdown: the Power
+> Plant glows and costs health, its crates hold more, the Foreman walks it and bursts steam. `sim/season.ts`,
+> `sim/meltdown.ts`, cards `seasons.md` and `meltdown.md`. Protocol 13. **Still to make before 1 February 2027:** Season 2's
+> map change and Legendary zombie; no new district opens in Season 1. New names wait for the owner's review.
+>
 > **2026-12-23, Warfare weather (owner-approved idea):** a new sky every 20 minutes, the same for everyone, called out a
 > minute ahead: clear, rain (sneaking works), fog (8 tiles of sight, thermal sees through), thunderstorm (lightning shows
 > everyone for half a second) and ashfall (footprints for 30 s). `sim/weather.ts`, `client/weather3d.ts`, card

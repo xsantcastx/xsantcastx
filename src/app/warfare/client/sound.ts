@@ -9,8 +9,10 @@
  * Each sound: file → loudness and distance → a low-pass (distance and walls) → left/right → the master volume.
  */
 import { audioHidden, guardAudioContext } from '../../shared/sound/audio-visibility';
+import { bodyOf, everybody } from '../sim/arena';
 import { handStats } from '../sim/bag';
-import { HAVEN_RADIUS, MAP_PX, TILE, WEAPONS } from '../sim/rules';
+import { irradiated, MELTDOWN } from '../sim/meltdown';
+import { HAVEN_RADIUS, inPit, MAP_PX, PIT, TILE, WEAPONS } from '../sim/rules';
 import { itemDef, type Rarity } from '../sim/items';
 import type { SupplyDrop } from '../sim/supply';
 import { inHaven, lineOfSight, type Soldier, type WarEvent, type World, type Zombie } from '../sim/world';
@@ -55,6 +57,9 @@ interface Take { buffer: AudioBuffer; /** Where the sound starts (MP3 files open
 /** What was last heard of a soldier, to notice what changed. */
 interface Ear { x: number; y: number; walked: number; reload: number; part: number; swings: number }
 interface Throat { x: number; y: number; walked: number; next: number; hunting: boolean }
+
+/** The rail over the pit: just off its middle, so shots have a side. */
+const PIT_EAR = { x: (PIT.x + PIT.size / 2 + 1) * TILE, y: (PIT.y + PIT.size / 2 + 1) * TILE };
 
 export class WarSound {
   settings = readSoundSettings();
@@ -183,9 +188,9 @@ export class WarSound {
     if (this.voices >= MAX_VOICES && !mine) return;
     let p = { gain: 1, pan: 0, cutoff: 0 };
     if (at && !mine) {
-      const dx = at.x - this.me.x, dy = at.y - this.me.y, range = (def.range ?? 600) * skyNoise(this.world, FEET.has(name) ? WEATHER.rainSteps : WEATHER.rainNoise);
+      const ear = this.ear, dx = at.x - ear.x, dy = at.y - ear.y, range = (def.range ?? 600) * skyNoise(this.world, FEET.has(name) ? WEATHER.rainSteps : WEATHER.rainNoise);
       if (dx * dx + dy * dy >= range * range) return; // most of the city, most of the time
-      const heard = place(dx, dy, range, this.right, !lineOfSight(this.world, this.me.x, this.me.y, at.x, at.y, 0.95, 0.95));
+      const heard = place(dx, dy, range, this.right, !lineOfSight(this.world, ear.x, ear.y, at.x, at.y, 0.95, 0.95));
       if (!heard || heard.gain * vol < 0.004) return;
       p = heard;
     }
@@ -218,11 +223,14 @@ export class WarSound {
     if (this.log.length > 200) this.log.shift();
   }
 
+  /** With Lucky you hear the pit from its rail, not from Haven. */
+  private get ear(): { x: number; y: number } { return this.world.arena.watching.has(this.me.id) && !inPit(this.me.x, this.me.y) ? PIT_EAR : this.me; }
+
   // ── What happened ────────────────────────────────────────────────────────
 
   event(e: WarEvent): void {
     if (!this.ctx) return;
-    const me = this.me.id, who = (id: string) => this.world.soldiers.get(id);
+    const me = this.me.id, who = (id: string) => bodyOf(this.world, id);
     switch (e.type) {
       case 'shot': {
         const s = who(e.by);
@@ -254,6 +262,7 @@ export class WarSound {
       }
       case 'bitten': if (e.victim === me) this.play('infected'); break;
       case 'cured': if (e.victim === me) this.play('cured'); break;
+      case 'arena': if (e.what === 'down') { const s = who(e.who); if (s) this.play('hurt', s, e.who); if (e.by === me) this.play('kill'); } else if (e.who === me) this.play('find_epic'); break;
       case 'supply':
         // The flare is struck as the plane is called, and again when its dye catches on whoever opened the crate.
         if (e.what === 'landed') this.play('crate_land', e, 'crate');
@@ -266,6 +275,10 @@ export class WarSound {
         if (e.what === 'rose') this.play('blast', e, 'king', 0.8, 0.7);
         if (e.what === 'stun') this.play('door_bang', e, 'king', 1.4, 0.7);
         if (e.what === 'slain') this.play('zombie_die', e, 'king', 2.6, 0.5);
+        break;
+      case 'foreman':
+        if (e.what === 'vent') this.play('gurgle', e, 'foreman', 2.4, 0.6);
+        if (e.what === 'slain') this.play('zombie_die', e, 'foreman', 2.4, 0.6);
         break;
       case 'blast': this.play('blast', e, 'blast'); break;
       case 'throw': case 'swing': this.play('swipe', e.type === 'throw' ? { x: e.x0, y: e.y0 } : e, e.by); break;
@@ -312,7 +325,8 @@ export class WarSound {
     this.thunder();
     this.flyover();
     this.calling();
-    for (const s of this.world.soldiers.values()) this.soldier(s);
+    this.geiger();
+    for (const s of everybody(this.world)) this.soldier(s);
     this.dead();
     this.myself();
   }
@@ -359,6 +373,24 @@ export class WarSound {
     tone.connect(gain).connect(this.bus);
     tone.start(now); tone.stop(now + seconds + 0.7);
   }
+
+  /** The Geiger counter: dry clicks at no steady beat, quicker the deeper you are in the glow. */
+  private clickAt = 0;
+  private geiger(): void {
+    const ctx = this.ctx!, me = this.me, now = ctx.currentTime;
+    if (!this.bus || !me.alive || me.risen || me.inSafe || now < this.clickAt || !irradiated(this.world.time, me.x, me.y)) return;
+    const deep = 1 - Math.hypot(me.x - MELTDOWN.x, me.y - MELTDOWN.y) / MELTDOWN.radius;
+    this.clickAt = now - Math.log(1 - Math.random()) * (0.22 - 0.15 * deep);
+    const click = ctx.createOscillator(), gain = ctx.createGain();
+    click.type = 'square'; click.frequency.value = 1700 + Math.random() * 900;
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.0004, now + 0.012);
+    click.connect(gain).connect(this.bus);
+    click.start(now); click.stop(now + 0.016);
+  }
+
+  /** The vent bursts (client/game.ts tells when). */
+  vent(at: { x: number; y: number }): void { this.play('flare', at, 'foreman', 1.8, 0.8); this.play('blast', at, 'foreman', 0.7, 0.8); }
 
   /** A noise lure bangs away once a second until it runs down. */
   private lure: { x: number; y: number; next: number; ends: number } | null = null;

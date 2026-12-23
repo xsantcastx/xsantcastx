@@ -12,6 +12,7 @@
  */
 import { drawPoints } from './war-art';
 import { KING } from '../sim/king';
+import { melted, MELTDOWN } from '../sim/meltdown';
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS } from '../sim/rules';
 import type { Soldier, World } from '../sim/world';
 import { drawMark, type MapMark } from './bounty-art';
@@ -385,6 +386,16 @@ export function crown(g: CanvasRenderingContext2D, x: number, y: number, r: numb
   g.stroke(); g.fill();
 }
 
+/** Radiation, on the map and over the Foreman's head: three blades round a dot, `r` = half its width. */
+export function trefoil(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  g.fillStyle = '#c6ff3d'; g.strokeStyle = '#0c1404'; g.lineWidth = 1.5;
+  for (let i = 0; i < 3; i++) {
+    const a = Math.PI / 2 + (i * Math.PI * 2) / 3;
+    g.beginPath(); g.arc(x, y, r, a - Math.PI / 6 + Math.PI / 3, a + Math.PI / 6 + Math.PI / 3); g.arc(x, y, r * 0.32, a + Math.PI / 6 + Math.PI / 3, a - Math.PI / 6 + Math.PI / 3, true); g.closePath(); g.stroke(); g.fill();
+  }
+  g.beginPath(); g.arc(x, y, r * 0.2, 0, Math.PI * 2); g.stroke(); g.fill();
+}
+
 /**
  * The round map: heat rings, Haven, the outposts (the safe one lit), prices on heads, you; every soldier too when
  * `everyone` (the heartbeat sensor's map; the Judge's own only shows who is wanted).
@@ -421,6 +432,12 @@ export function paintMap(cv: HTMLCanvasElement, world: World, me: Soldier, mates
   ring(c, c, HAVEN_RADIUS, '#7fb2ff', false);
   const { index } = activeOutpost(world.time);
   OUTPOSTS.forEach((o, i) => ring(o.x, o.y, OUTPOST_RADIUS, i === index ? '#7fb2ff' : 'rgba(154,140,120,0.5)', i !== index));
+  if (melted(world.time)) {
+    const x = MELTDOWN.x * k, y = MELTDOWN.y * k, r = MELTDOWN.radius * k;
+    g.fillStyle = 'rgba(140,230,40,0.22)'; g.strokeStyle = '#a4ea34'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+    trefoil(g, x, y - r, Math.max(6, r * 0.36));
+  }
   drawPoints(g, world, me.id, k);
   g.fillStyle = '#c0392b';
   const team = new Set(mates.map(m => m.id));

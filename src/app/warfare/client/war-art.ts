@@ -3,6 +3,7 @@
  * the Locker), the flags on the map, and the sheet on Haven's wall with today's best.
  */
 import { type FameView } from '../sim/fame';
+import type { Champion } from '../sim/season';
 import { ownsPoint } from './war-view';
 import { bannerDef, TERRITORIES } from '../sim/territory';
 import { MAP_PX } from '../sim/rules';
@@ -65,6 +66,19 @@ const loadPaper = () => (paper ??= new Promise((done, fail) => {
   img.onerror = fail;
   img.src = paperUrl();
 }));
+
+/** The brass plate on the statue's plinth: the last season's champion, or that nobody has been one yet. */
+export function drawPlate(cv: HTMLCanvasElement, c: Champion | undefined, t: Say): void {
+  const g = cv.getContext('2d')!, W = cv.width, H = cv.height;
+  const brass = g.createLinearGradient(0, 0, 0, H);
+  brass.addColorStop(0, '#a88544'); brass.addColorStop(0.5, '#7d5f2a'); brass.addColorStop(1, '#5b431b');
+  g.fillStyle = brass; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#2a1d0a'; g.lineWidth = 6; g.strokeRect(9, 9, W - 18, H - 18);
+  g.fillStyle = '#1c1206'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `800 ${c ? 38 : 54}px ${FACE}`;
+  g.fillText(c ? t('warfare.season.plate', { n: c.n }) : t('warfare.season.noChampion'), W / 2, c ? 50 : H / 2, W - 50);
+  if (c) { g.font = `900 62px ${FACE}`; g.fillText(c.top[0].name, W / 2, 108, W - 50); }
+}
 
 /** The sheet on Haven's wall: today's first five, big enough to read from the fire. */
 export async function drawLeaders(cv: HTMLCanvasElement, v: FameView, t: Say): Promise<void> {

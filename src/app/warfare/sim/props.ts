@@ -5,7 +5,7 @@
  * (owner's playtest: zombies walked through the cover he hid behind).
  */
 import { isSolid, rng, Tile, tileAt, type WarMap } from './map';
-import { DOOR_CLEAR, EXIT_MAX, EXIT_MIN_APART, EXIT_RUN, EXIT_WIDTH, HAVEN_BOARD, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, HAVEN_SCREEN, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, TILE } from './rules';
+import { DOOR_CLEAR, EXIT_MAX, EXIT_MIN_APART, EXIT_RUN, EXIT_WIDTH, HAVEN_BOARD, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, HAVEN_SCREEN, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, PIT, TILE } from './rules';
 
 const BLOCK = 12, ROAD = 3;
 
@@ -25,7 +25,8 @@ export interface Props {
   r: () => number;
 }
 
-export function placeProps(map: WarMap, seed = 7): Props {
+export function placeProps(dug: WarMap, seed = 7): Props {
+  const map: WarMap = dug.undug ? { ...dug, tiles: dug.undug } : dug;
   const r = rng(seed);
   const n = map.size;
   const at = (x: number, y: number) => tileAt(map, Math.floor(x), Math.floor(y));
@@ -85,7 +86,7 @@ export function placeProps(map: WarMap, seed = 7): Props {
   // zone (owner's playtest, 2026-12-19: the old ring of small gaps was hard to get through). Supplies are
   // stacked by the braziers.
   const camps: Placed[] = [];
-  const exits = exitLanes(map);
+  const exits = exitLanes(dug);
   const ring = (zone: number, cx: number, cz: number, rad: number) => {
     const gates = exits.filter(e => e.zone === zone);
     const count = Math.round((Math.PI * 2 * rad) / 1.7);
@@ -117,9 +118,11 @@ export function placeProps(map: WarMap, seed = 7): Props {
   for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) if (tileAt(map, tx, ty) === Tile.Door) doors.push({ x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE });
   const blocksExit = (c: Cover) => exits.some(e => laneDistance(e, c.x, c.y) < EXIT_WIDTH / 2 + c.r) || doors.some(d => Math.hypot(d.x - c.x, d.y - c.y) < DOOR_CLEAR + c.r);
   const keep = (kind: PropKind) => (q: Placed) => !circlesOf(kind, q).some(blocksExit);
+  // Nothing lies in the Arena's pit or leans on its wall.
+  const clear = (list: Placed[]) => (dug.undug ? list.filter(q => q.x < PIT.x - 0.3 || q.z < PIT.y - 0.3 || q.x > PIT.x + PIT.size + 0.3 || q.z > PIT.y + PIT.size + 0.3) : list);
   return {
-    debris, bones, cars: cars.filter(keep('car')), bags: bags.filter(keep('bags')), hogs: hogs.filter(keep('hog')), lamps: lamps.filter(keep('lamp')),
-    blood, puddles, scorch, ash, kerbs, camps: camps.filter(keep('camp')), tents: tents.filter(keep('tent')), pit, exits, r,
+    debris: clear(debris), bones: clear(bones), cars: cars.filter(keep('car')), bags: bags.filter(keep('bags')), hogs: hogs.filter(keep('hog')), lamps: clear(lamps.filter(keep('lamp'))),
+    blood: clear(blood), puddles, scorch: clear(scorch), ash: clear(ash), kerbs, camps: camps.filter(keep('camp')), tents: tents.filter(keep('tent')), pit, exits, r,
   };
 }
 
