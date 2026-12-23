@@ -23,6 +23,7 @@ import { dropItem, LOOT_REACH, materialise, sizer, spill, takeFromPile } from '.
 import { buy, sell } from './shop';
 import { postBounty, turnIn } from './bounty';
 import { buySkin, paintGun, wearSkins } from './skins';
+import { setBanner } from './territory';
 import type { BagStateMsg, ItemView } from './protocol';
 import { SOLDIER_HP } from './rules';
 import type { Soldier, World } from './world';
@@ -40,7 +41,8 @@ export type BagOp =
   | { op: 'post'; target: string; pay: number }
   | { op: 'turnin' }
   | { op: 'buySkin'; hand: 0 | 1; id: string }
-  | { op: 'paint'; hand: 0 | 1; id: string };
+  | { op: 'paint'; hand: 0 | 1; id: string }
+  | { op: 'banner'; id: string };
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
@@ -208,6 +210,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'turnin': ok = turnIn(w, s) > 0; break;
     case 'buySkin': ok = buySkin(w, s, op.hand, op.id); break;
     case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
+    case 'banner': ok = setBanner(w, s, op.id); break;
   }
   if (ok) s.invRev = (s.invRev ?? 0) + 1;
   return ok;
@@ -369,6 +372,7 @@ export function bagState(w: World, s: Soldier): BagStateMsg {
     skins: s.skins ?? {}, paint,
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
     equip: { ...s.inv.equip }, atts: gunParts(w, s.inv.items.values()), scrap: s.scrap ?? 0, ...(s.using ? { using: [s.using.id, s.using.until] as [string, number] } : {}),
+    ...(s.banner ? { banner: s.banner } : {}), ...(s.days?.length ? { days: s.days } : {}),
   };
 }
 
@@ -383,6 +387,8 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
   // The guns in hand are the server's guns, not the start kit this browser handed itself.
   HANDS.forEach((slot, k) => { const g = equipped(s.inv, slot); if (g?.serial) { s.guns[k].serial = g.serial; s.guns[k].id = itemDef(g.id)!.gun!.weapon; } });
   s.skins = m.skins;
+  s.banner = m.banner;
+  s.days = m.days;
   for (const g of s.guns) { const r = w.armory.guns.get(g.serial); if (r) r.skin = m.paint[g.serial]; }
   s.invRev = (s.invRev ?? 0) + 1;
   refreshGear(s);

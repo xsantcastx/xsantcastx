@@ -160,6 +160,15 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > stays until your own soldier, in their saved gear, and the city are in (`WarScene.ready`, 20 s at most).
 > `e2e/play-warfare-join.spec.ts` holds it.
 >
+> **2026-12-23, Warfare territories, war banners, daily board, Hall of Fame (owner: "then why did you stop?"):** eight
+> territories, one per district; stand in the circle and your banner goes up and pays Scrap to the account every minute
+> (`sim/territory.ts`). The day's best killers are on a wall in Haven and win that day's skin at midnight UTC; the Hall of
+> Fame beside it keeps all-time killers, famous guns with their owners, King slayers and first Legends (`sim/fame.ts`,
+> CC0 statue). One Locker tab, War, with three pages. Online: messages `points` and `fame`, protocol 11, the board is
+> shared by every front and saved beside the soldiers. Cards `docs/warfare/design/territories.md`, `war-banners.md`,
+> `daily-board.md`, `hall-of-fame.md`; held by `e2e/play-warfare-war.spec.ts` and the soak rule `points`. Waiting:
+> trading banners (Exchange), season champions (seasons).
+
 > **2026-12-23, Warfare answers what you do (owner: "Has to be like Fortnite. Has to be good, interactive, easy"):**
 > your hits show a running number, ticks at the crosshair and their own sound; a kill says the name, the gun and its
 > count; good loot stands in a beam of its colour and a pile says what is in it; the key sits on the crate, door or

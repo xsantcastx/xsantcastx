@@ -26,6 +26,7 @@ export const INVARIANTS: Invariant[] = [
   { id: 'guns-held', what: 'every living soldier holds guns the armory says are theirs' },
   { id: 'heads', what: 'every bounty head is in exactly one place (a body, a bag or a pile on the ground), and no price is below zero' },
   { id: 'bots-move', what: 'no bot that wants to walk stays on the same spot for 8 seconds' },
+  { id: 'points', what: 'every territory is held by someone on the front or by nobody, its banner between down and up, and nobody there twice on today\'s board' },
 ];
 
 class Broken extends Error {}
@@ -59,6 +60,10 @@ export function soak(seconds: number, seed: number, bots: number, startTime = 0)
       if (!(z.hp <= z.maxHp)) throw new Broken(`health: zombie ${z.id} hp ${z.hp} of ${z.maxHp} [${at(w)}]`);
     }
     if (stepNo % 60 === 0) {
+      w.territory.holds.forEach((h, i) => {
+        if (!(h.up >= 0 && h.up <= 1) || (h.by && !w.soldiers.has(h.by))) throw new Broken(`points: territory ${i} held by ${h.by}, banner at ${h.up} [${at(w)}]`);
+      });
+      if (new Set(w.fame.rows.map(r => r.id)).size !== w.fame.rows.length) throw new Broken(`points: a soldier is on today's board twice [${at(w)}]`);
       const seen = new Map<number, number>();
       const put = (id?: number) => { if (id !== undefined) seen.set(id, (seen.get(id) ?? 0) + 1); };
       for (const q of w.bounties.bodies) put(q.head);

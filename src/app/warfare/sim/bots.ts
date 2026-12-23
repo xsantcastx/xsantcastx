@@ -26,6 +26,7 @@ import {
   activeOutpost, HAVEN_RADIUS, heatAt, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, SOLDIER_RADIUS, SOLDIER_SPEED, STANCES, TILE, type WeaponId, WEAPONS, ZOMBIE_HEAD,
 } from './rules';
 import { supplyGoal } from './supply';
+import { TERRITORY, territoryGoal } from './territory';
 import type { Soldier, World } from './world';
 import { kindOf } from './zombies';
 
@@ -496,6 +497,13 @@ function calm(w: World, s: Soldier, b: BotBrain, dt: number): void {
     b.goal = null;
     if (errand.take) inp.use = true;
     else if (go(w, s, b, errand.x, errand.y, dt, 1)) lookRound(w, s, b, dt);
+    return;
+  }
+  // A point to take: into the circle, and stay until the banner is up.
+  const point = territoryGoal(w, s);
+  if (point) {
+    b.goal = null; b.waitUntil = 0;
+    if (dist(s, point) < TERRITORY.radius * 0.6 || go(w, s, b, point.x, point.y, dt, 1)) lookRound(w, s, b, dt);
     return;
   }
   if (w.time < b.waitUntil) { if (b.goal && !s.inSafe) inp.stance = 'crouch'; lookRound(w, s, b, dt); return; }

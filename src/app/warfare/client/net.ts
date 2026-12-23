@@ -17,6 +17,7 @@
  */
 import type { FrontRoomConnection } from './colyseus-sdk';
 import { drainLedger, type LedgerEntry } from '../sim/ledger';
+import type { FameView } from '../sim/fame';
 import { applyOpeningState } from '../sim/houses';
 import {
   applyMeDelta, FRONT_ROOM, type JoinOptions, LEAVE, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
@@ -26,7 +27,7 @@ import {
 import { applyBagState, type Blip, handStats } from '../sim/bag';
 import { gunRecord } from '../sim/guns';
 import {
-  applyBoard, applyGround, applyLook, applyRecord, applySupply, type BoardMsg, type GroundMsg, type LookMsg, type RecordMsg, type SupplyMsg,
+  applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg,
 } from '../sim/online';
 import { TILE } from '../sim/rules';
 import { risenWalk } from '../sim/zombies';
@@ -120,6 +121,8 @@ export class FrontNet {
   private groundIn: GroundMsg | null = null;
   private boardIn: BoardMsg | null = null;
   private supplyIn: SupplyMsg | null = null;
+  private pointsIn: PointsMsg | null = null;
+  private fameIn: FameView | null = null;
   private recordIn: RecordMsg | null = null;
   private lookIn: LookMsg = {};
   private rosterIn = false;
@@ -199,6 +202,8 @@ export class FrontNet {
       on<GroundMsg>('ground', m => { this.groundIn = this.mine(m); });
       on<BoardMsg>('board', m => { this.boardIn = this.mine(m); });
       on<SupplyMsg>('supply', m => { this.supplyIn = this.mine(m); });
+      on<PointsMsg>('points', m => { this.pointsIn = this.mine(m); });
+      on<FameView>('fame', m => { this.fameIn = this.mine(m); });
       on<RecordMsg>('record', m => { this.recordIn = this.mine(m); });
       on<LedgerEntry[]>('news', m => { this.news.push(...this.mine(m)); });
       room.onLeave(code => {
@@ -343,6 +348,8 @@ export class FrontNet {
     if (this.groundIn) { applyGround(world, this.groundIn); Object.assign(this.names, this.groundIn.names); this.groundIn = null; }
     if (this.boardIn) { applyBoard(world, this.meId, this.boardIn); this.boardIn = null; }
     if (this.supplyIn) { applySupply(world, this.meId, this.supplyIn); this.supplyIn = null; }
+    if (this.pointsIn) { applyPoints(world, this.pointsIn); this.pointsIn = null; }
+    if (this.fameIn) { world.fameTold = this.fameIn; this.fameIn = null; }
     if (this.recordIn) { applyRecord(world, me, this.recordIn); Object.assign(this.names, this.recordIn.names); this.recordIn = null; }
   }
 

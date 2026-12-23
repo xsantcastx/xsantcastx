@@ -22,9 +22,10 @@ import { WARFARE_ITEMS_I18N } from './warfare-items.i18n';
 import { posterAmounts } from './client/bounty-view';
 import { posterFee } from './sim/bounty';
 import { SKINS } from './sim/skins';
-import { metres, WarfareGame, type LockerView } from './client/game';
+import { clock, metres, WarfareGame, type LockerView, type WarPage } from './client/game';
+import { paintBanner } from './client/war-art';
 
-export type LockerTab = 'loadout' | 'today' | 'bounties' | 'skins' | 'stats' | 'front';
+export type LockerTab = 'loadout' | 'today' | 'war' | 'bounties' | 'skins' | 'stats' | 'front';
 
 /**
  * A browser only turns the first finger's tap into a click. With one thumb on the move stick, every button
@@ -71,6 +72,9 @@ export class WarfareComponent {
   readonly more = signal(false);
   /** Front: whose name was tapped (Mute and Report show for them). */
   readonly openRow = signal<string | null>(null);
+  /** War: the points, today's board, or the Hall of Fame. */
+  readonly warPage = signal<WarPage>('points');
+  readonly warPages: readonly WarPage[] = ['points', 'today', 'hall'];
   /** Bounties: the posters, or the Judge's price form. */
   readonly posting = signal(false);
   readonly view = signal<LockerView | null>(null);
@@ -79,7 +83,7 @@ export class WarfareComponent {
   /** The war paper's painted layers (client/grime.ts), made the first time the Locker opens. */
   readonly paperBg = signal('');
   readonly skins = SKINS;
-  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'bounties', 'skins', 'stats', 'front'];
+  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'war', 'bounties', 'skins', 'stats', 'front'];
   readonly metres = metres;
   private game: WarfareGame | null = null;
   private refresh = 0;
@@ -111,6 +115,7 @@ export class WarfareComponent {
             onThrowable: held => this.throwable.set(held),
             onStance: s => this.posture.set(s),
             onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
+            onWar: page => setTimeout(() => this.zone.run(() => { this.tab.set('war'); this.warPage.set(page); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
             hud: this.hud().nativeElement,
             chat: this.chat().nativeElement,
             bag: this.bagHost().nativeElement,
@@ -232,6 +237,30 @@ export class WarfareComponent {
     const map = this.judgeMap();
     if (map) game.bountyMap(map.nativeElement);
   });
+
+  // ── The war for the city ─────────────────────────────────────────────────
+  readonly clock = clock;
+  private readonly warMap = viewChild<ElementRef<HTMLCanvasElement>>('warMap');
+  private readonly flags = viewChildren<ElementRef<HTMLCanvasElement>>('flag');
+  private readonly paintWar = effect(() => {
+    const v = this.view()?.war, map = this.warMap();
+    if (!v) return;
+    if (map) this.game?.warMap(map.nativeElement);
+    this.flags().forEach((ref, i) => {
+      const cv = ref.nativeElement, id = v.banners[i]?.id;
+      if (!id || this.drawn.get(cv) === id) return;
+      this.drawn.set(cv, id);
+      paintBanner(cv, id);
+    });
+  });
+  setWarPage(p: WarPage): void { this.warPage.set(p); this.pickTab('war'); }
+  /** Pick a point and get out there: the arrow leads the way. */
+  goTo(id: string, on: boolean): void {
+    this.game?.goTo(id);
+    if (on) this.toggleMenu(); else this.view.set(this.game?.locker() ?? null);
+  }
+  fly(id: string): void { this.game?.fly(id); this.view.set(this.game?.locker() ?? null); }
+  wearDay(id: string): void { this.game?.wearDay(id); this.view.set(this.game?.locker() ?? null); }
 
   headNames(heads: readonly { name: string }[]): string { return heads.map(h => h.name).join(', '); }
   seconds(s: number): number { return Math.round(s); }

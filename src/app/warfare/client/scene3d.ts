@@ -45,6 +45,9 @@ import { KEEPER_REACH } from '../sim/shop';
 import { ArmsArt } from './arms3d';
 import { LootBeams } from './loot-beams';
 import { SupplyArt } from './supply3d';
+import { FameArt } from './fame3d';
+import { TerritoryArt } from './territory3d';
+import { fameFor } from './war-view';
 
 const WALL_H = 1.35;
 const CRATE_H = 0.6;
@@ -162,6 +165,9 @@ export class WarScene {
   private models: WarModels | null = null;
   /** The supply plane, its crate and the flare (client/supply3d.ts). */
   private readonly supply: SupplyArt;
+  /** The points' poles and banners, and Haven's wall of today's best with the Hall of Fame. */
+  private readonly territory: TerritoryArt;
+  private fame: FameArt | null = null;
   /** Grenades, fire and lures (client/arms3d.ts). */
   private readonly arms: ArmsArt;
   private readonly beams = new LootBeams(this.scene);
@@ -208,6 +214,7 @@ export class WarScene {
 
     const city = this.buildMap(world);
     this.supply = new SupplyArt(this.scene);
+    this.territory = new TerritoryArt(this.scene);
     this.arms = new ArmsArt(this.scene, id => this.models?.loose(id) ?? null);
     const soldiers = WarModels.load(phone).then(async m => {
       const me = world.soldiers.get(meId);
@@ -217,6 +224,7 @@ export class WarScene {
       this.dropFigures();
       void this.addKeepers(m);
       void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
+      void FameArt.load(m).then(f => { this.fame = f; this.scene.add(f.group); });
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
     }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));
     this.ready = Promise.race([Promise.all([city, soldiers]), new Promise(r => setTimeout(r, READY_MAX_MS))]).then(() => undefined);
@@ -431,7 +439,10 @@ export class WarScene {
   bounties(world: World, list: readonly Wanted[], t: (key: string, vars?: Record<string, string | number>) => string): void {
     this.sacks = new Set([...world.soldiers.values()].filter(s => s.alive && carried(world, s).length).map(s => s.id));
     const c = MAP_PX / 2 / TILE;
-    if (Math.hypot(this.focus.x - c, this.focus.z - c) < 30) this.board?.show(list, t, id => this.face(world, id));
+    if (Math.hypot(this.focus.x - c, this.focus.z - c) < 30) {
+      this.board?.show(list, t, id => this.face(world, id));
+      this.fame?.show(fameFor(world, this.meId), t);
+    }
   }
 
   /** This soldier's mugshot for their poster, taken once; null while their models load. */
@@ -721,6 +732,7 @@ export class WarScene {
     this.syncKeepers(me, dt);
     this.syncFallen(seen, dt);
     this.supply.update(world);
+    this.territory.update(world, this.meId);
     this.arms.update(t, seen);
     this.beams.update(world, (x, y) => this.near(x, y), seen);
 
@@ -950,6 +962,8 @@ export class WarScene {
   dispose(): void {
     this.disposed = true;
     this.supply.dispose();
+    this.territory.dispose();
+    this.fame?.dispose();
     this.arms.dispose();
     this.scene.traverse(o => {
       const mesh = o as Mesh;

@@ -5,7 +5,7 @@
  * (owner's playtest: zombies walked through the cover he hid behind).
  */
 import { isSolid, rng, Tile, tileAt, type WarMap } from './map';
-import { DOOR_CLEAR, EXIT_MAX, EXIT_MIN_APART, EXIT_RUN, EXIT_WIDTH, HAVEN_BOARD, HAVEN_KEEPERS, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, TILE } from './rules';
+import { DOOR_CLEAR, EXIT_MAX, EXIT_MIN_APART, EXIT_RUN, EXIT_WIDTH, HAVEN_BOARD, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, TILE } from './rules';
 
 const BLOCK = 12, ROAD = 3;
 
@@ -212,11 +212,12 @@ export function coverOf(p: Props): Cover[] {
   const add = (kind: PropKind, list: Placed[]) => { for (const q of list) out.push(...circlesOf(kind, q)); };
   add('car', p.cars); add('bags', p.bags); add('hog', p.hogs); add('lamp', p.lamps); add('tent', p.tents); add('camp', p.camps); add('pit', [p.pit]);
   add('keeper', HAVEN_KEEPERS.map(k => ({ x: MAP_PX / 2 / TILE + k.dx, z: MAP_PX / 2 / TILE + k.dy, rot: 0, s: 1 })));
-  add('board', [{ x: MAP_PX / 2 / TILE + HAVEN_BOARD.dx, z: MAP_PX / 2 / TILE + HAVEN_BOARD.dy, rot: HAVEN_BOARD.rot, s: 1 }]);
+  add('board', [HAVEN_BOARD, HAVEN_LEADERS].map(b => ({ x: MAP_PX / 2 / TILE + b.dx, z: MAP_PX / 2 / TILE + b.dy, rot: b.rot, s: 1 })));
+  add('statue', [{ x: MAP_PX / 2 / TILE + HAVEN_HALL.dx, z: MAP_PX / 2 / TILE + HAVEN_HALL.dy, rot: HAVEN_HALL.rot, s: 1 }]);
   return out;
 }
 
-type PropKind = 'car' | 'bags' | 'hog' | 'lamp' | 'tent' | 'camp' | 'pit' | 'keeper' | 'board';
+type PropKind = 'car' | 'bags' | 'hog' | 'lamp' | 'tent' | 'camp' | 'pit' | 'keeper' | 'board' | 'statue';
 
 /** One solid prop's circles, sized to what is drawn: a body bumps what it can see, never air beside it. */
 function circlesOf(kind: PropKind, q: Placed): Cover[] {
@@ -236,5 +237,6 @@ function circlesOf(kind: PropKind, q: Placed): Cover[] {
     case 'pit': return along([0], 0.5, 0.3);
     case 'keeper': return along([0], 0.3, 0.95);
     case 'board': return along([-0.75, -0.25, 0.25, 0.75], 0.22, 2);
+    case 'statue': return along([0], 0.65, 1.9);
   }
 }

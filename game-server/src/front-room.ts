@@ -13,6 +13,7 @@
 import { CloseCode, Room, type Client } from '@colyseus/core';
 import { heldByPayer, leaveBoard } from '../../src/app/warfare/sim/bounty';
 import { chatRecipients, cleanChat, createBucket, isChannel, maskProfanity, recordChat, takeToken, type ChatBucket } from '../../src/app/warfare/sim/chat';
+import { createFame, type Fame, fameView, readFame } from '../../src/app/warfare/sim/fame';
 import { drainLedger, type LedgerEntry } from '../../src/app/warfare/sim/ledger';
 import { accept, decline, invite, INVITE_TTL_S, leave, partyOf } from '../../src/app/warfare/sim/party';
 import {
@@ -22,8 +23,9 @@ import {
 import { openingState } from '../../src/app/warfare/sim/houses';
 import { applyBagOp, bagState, heartbeat } from '../../src/app/warfare/sim/bag';
 import { HEARTBEAT_PULSE_S } from '../../src/app/warfare/sim/items';
-import { boardFor, boardKey, groundFor, isNews, lookOf, recordOf, supplyNow, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
+import { boardFor, boardKey, groundFor, isNews, lookOf, pointsNow, recordOf, supplyNow, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
 import { loadSoldier, saveSoldier } from '../../src/app/warfare/sim/save';
+import { leaveTerritory } from '../../src/app/warfare/sim/territory';
 import { addSoldier, createWorld, drainEvents, setInput, step, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
 import { MemorySink, type LedgerSink } from './ledger-sink';
 import { MemoryModerationSink, type ModerationSink } from './moderation-sink';
@@ -57,6 +59,8 @@ const HURRY_S = 5;
 const SLOW_EVERY = Math.round(SNAPSHOT_HZ / 2);
 /** Seconds between looks at the ground when nothing seems to have changed (a crate is full again). */
 const GROUND_S = 5;
+/** Seconds between looks at the day's board for each player, and between writing it and the Hall of Fame down. */
+const FAME_S = 5, FAME_SAVE_S = 30;
 /** A client that sends this many over-limit messages in a row is dropped. */
 const ABUSE_KICK = 600;
 
@@ -81,6 +85,18 @@ const RECENT_LINES = 5;
 /** Over-limit chat or party messages in a row before a client is dropped. */
 const CHAT_ABUSE_KICK = 60;
 
+/** Where the day's board and the Hall of Fame are kept, beside the soldiers: no soldier's id looks like this. */
+const FAME_ID = 'front-fame';
+/** One for every front on this server. A store that cannot answer opens no front: an empty Hall must never be written over the real one. */
+const halls = new WeakMap<SoldierVault, Promise<Fame>>();
+function hall(vault: SoldierVault): Promise<Fame> {
+  let f = halls.get(vault);
+  if (!f) {
+    halls.set(vault, f = vault.load(FAME_ID).then(raw => readFame(raw) ?? createFame(Date.now() / 1000)));
+    f.catch(() => halls.delete(vault));
+  }
+  return f;
+}
 /** Which front has each saved soldier, across the whole server. */
 const live = new Map<string, FrontRoom>();
 
@@ -133,12 +149,15 @@ interface Player {
   ground: string;
   board: string;
   supply: string;
+  points: string;
+  fame: string;
+  fameAt: number;
   news: LedgerEntry[];
   recordAt: number;
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', news: [] as LedgerEntry[], recordAt: 0, queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', points: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -170,16 +189,22 @@ export class FrontRoom extends Room {
   private flushing: Promise<void> | null = null;
   /** Last ledger row looked at for the players' own news. */
   private newsSeq = 0;
+  /** The board and the Hall as last written down, and when. */
+  private fameRev = 0;
+  private fameSavedAt = 0;
   private emptySince = Date.now();
   private closing = false;
   /** Everyone who has been on this front, for the names in old records. */
   private readonly names = new Map<string, string>();
 
-  onCreate(): void {
+  async onCreate(): Promise<void> {
+    const fame = await hall(frontConfig.soldiers);
     this.seatReservationTimeout = 60; // a slow phone is still loading the city
     this.autoDispose = false; // closed by hand, EMPTY_S after the last player
     this.patchRate = null; // no Schema state: every client gets its own snapshot message
     this.world = createWorld(FRONT_SEED, frontConfig.bots, Date.now() / 1000);
+    this.world.fame = fame;
+    this.fameRev = fame.rev;
     this.onMessage('input', (client: Client, raw: unknown) => this.onInput(client, raw));
     this.onMessage('chat', (client: Client, raw: unknown) => this.onChat(client, raw));
     this.onMessage('party', (client: Client, raw: unknown) => this.onParty(client, raw));
@@ -251,11 +276,13 @@ export class FrontRoom extends Room {
   onBeforeShutdown(): void {
     this.closing = true;
     for (const p of this.players.values()) this.save(p, true);
+    this.saveFame();
     void Promise.all([this.flushLedger(), frontConfig.soldiers.flush()]).finally(() => void this.disconnect(CloseCode.SERVER_SHUTDOWN));
   }
 
   async onDispose(): Promise<void> {
     if (!this.closing) for (const p of this.players.values()) this.save(p, true);
+    this.saveFame();
     this.closing = true;
     for (const id of this.players.keys()) if (live.get(id) === this) live.delete(id);
     await Promise.all([this.flushLedger(), frontConfig.soldiers.flush()]);
@@ -310,6 +337,7 @@ export class FrontRoom extends Room {
   /** Take a soldier off the front, with everything that is theirs: it comes back with them, so none of it may stay behind. */
   private remove(p: Player): void {
     const w = this.world, s = w.soldiers.get(p.id);
+    leaveTerritory(w, p.id);
     this.leaveParty(p.id);
     this.save(p, true);
     this.players.delete(p.id);
@@ -325,8 +353,17 @@ export class FrontRoom extends Room {
     this.broadcastRoster();
   }
 
+  private saveFame(): void {
+    const f = this.world?.fame;
+    this.fameSavedAt = Date.now();
+    if (!f || f.rev === this.fameRev) return;
+    this.fameRev = f.rev;
+    void frontConfig.soldiers.save(FAME_ID, 'Hall of Fame', JSON.stringify(f));
+  }
+
   /** Twice a second: soldiers whose player did not come back, idle players, and saves that are due. */
   private housekeeping(now: number): void {
+    if (now - this.fameSavedAt > FAME_SAVE_S * 1000) this.saveFame();
     for (const p of [...this.players.values()]) {
       if (!p.client) { if (now - p.goneAt > GRACE_S * 1000 && !this.fighting(p)) this.remove(p); continue; }
       if (now - p.activeAt > IDLE_S * 1000) p.client.leave(LEAVE.idle, 'idle');
@@ -409,6 +446,7 @@ export class FrontRoom extends Room {
     const t = this.world.time;
     const slow = this.ticks % (STEPS_PER_SNAPSHOT * SLOW_EVERY) === 0;
     const supply = slow ? supplyNow(this.world) : null, supplyKey = JSON.stringify(supply);
+    const points = slow ? pointsNow(this.world) : null, pointsKey = JSON.stringify(points);
     for (const p of this.players.values()) {
       const me = this.world.soldiers.get(p.id), client = p.client;
       if (!me || !client) continue;
@@ -423,8 +461,14 @@ export class FrontRoom extends Room {
       if (p.news.length) { client.send('news', p.news); p.news = []; }
       if (slow || !p.supply) {
         if (supplyKey !== p.supply && supply) { p.supply = supplyKey; client.send('supply', supply); }
+        if (pointsKey !== p.points && points) { p.points = pointsKey; client.send('points', points); }
         const board = boardFor(this.world, me), said = boardKey(board);
         if (said !== p.board) { p.board = said; client.send('board', board); }
+      }
+      if (t - p.fameAt >= FAME_S) {
+        p.fameAt = t;
+        const fame = fameView(this.world, me.id), said = JSON.stringify(fame);
+        if (said !== p.fame) { p.fame = said; client.send('fame', fame); }
       }
       if (t - p.beatAt >= HEARTBEAT_PULSE_S) {
         p.beatAt = t;

@@ -46,7 +46,12 @@ export type LedgerKind =
   // Thrown and swung (sim/arms.ts), name = item id: a throw (`dist` = how far), what it did when it went off, a swing.
   | 'throw' | 'burst' | 'swing'
   // A daily challenge finished (sim/challenges.ts): name = its id, n = Scrap paid.
-  | 'challenge';
+  | 'challenge'
+  // Territories (sim/territory.ts): name = taken, lost or left and which point; Scrap banked for the points held this
+  // minute (`n`); another banner put up.
+  | 'territory' | 'territoryPay' | 'banner'
+  // A day at the top of the board (sim/fame.ts): name = the skin won, `n` = the place. And a Zombie King brought down.
+  | 'dayPrize' | 'kingSlain';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

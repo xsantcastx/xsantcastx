@@ -9,7 +9,8 @@
  */
 import { handsToBag, refreshGear } from './bag';
 import { headsAmong, type Head, heldByPayer, payerGone, POSTER_MAX, type PriceLine, putUp, unclaimed } from './bounty';
-import { type Daily, readDaily } from './challenges';
+import { type Daily, dayOf, readDaily } from './challenges';
+import { readDays } from './fame';
 import { GUN_TIERS, type GunRecord, gunRecord } from './guns';
 import { blockFree, findSpot, type ItemInst, type Placed, slotAccepts } from './inventory';
 import { EQUIP_SLOTS, type EquipSlot, itemDef } from './items';
@@ -17,6 +18,7 @@ import { emptyStats, type SoldierStats } from './ledger';
 import { sizer, spill } from './loot';
 import { WEAPONS, type WeaponId } from './rules';
 import { readSkins, type SkinBook, wearSkins } from './skins';
+import { type BannerState, readBanner } from './territory';
 import type { GunState, Soldier, World } from './world';
 
 export const SAVE_VERSION = 1;
@@ -35,23 +37,25 @@ export interface SoldierSave {
   stats: SoldierStats;
   bounties?: BountySave;
   daily?: Daily;
+  banner?: BannerState;
+  days?: number[];
 }
 
 /** What stays up while you are away: what you paid to have others hunted, what others paid for you, and the heads in your bag. */
 export interface BountySave { mine: { target: string; pay: number }[]; onMe: PriceLine[]; heads: Head[] }
 
-/** What outlives a death: banked Scrap, gun skins and the kills to buy them, the luck counter, the totals and today's challenges. Written while dead, so closing the page never undoes one. */
-export interface FallenSave { v: number; dead: true; scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily }
+/** What outlives a death: banked Scrap, gun skins and the kills to buy them, the luck counter, the totals, today's challenges, the banner and the days won. Written while dead, so closing the page never undoes one. */
+export interface FallenSave { v: number; dead: true; scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[] }
 
 /** Everything, while alive; only what outlives a death otherwise. */
 export function saveSoldier(w: World, s: Soldier): SoldierSave | FallenSave {
-  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, []), daily: s.daily };
+  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, []), daily: s.daily, banner: s.banner, days: s.days };
   handsToBag(w, s); // the rounds in the magazine
   const items = [...s.inv.items.values()];
   const serials = new Set([...items.map(i => i.serial), ...s.guns.map(g => g.serial)]);
   return {
     v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active,
-    records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, items), daily: s.daily,
+    records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, items), daily: s.daily, banner: s.banner, days: s.days,
   };
 }
 
@@ -90,8 +94,8 @@ const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 
 /** Put a save (parsed JSON, untrusted) onto a freshly spawned soldier. False, and nothing changed, when it is unusable. */
 export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
-  const { inv, guns, active, scrap, pity, skins, daily } = s, kit = guns.map(g => gunRecord(w.armory, g.serial));
-  const was = { inv: { ...inv }, guns, active, scrap, pity, skins, daily }, stats = w.ledger.stats.get(s.id);
+  const { inv, guns, active, scrap, pity, skins, daily, banner, days } = s, kit = guns.map(g => gunRecord(w.armory, g.serial));
+  const was = { inv: { ...inv }, guns, active, scrap, pity, skins, daily, banner, days }, stats = w.ledger.stats.get(s.id);
   try { return load(w, s, raw); } catch (err) {
     // A damaged save must never lock its owner out: they start again with the fresh kit.
     console.warn('[warfare] this save could not be read', err);
@@ -161,10 +165,12 @@ function load(w: World, s: Soldier, raw: unknown): boolean {
   return true;
 }
 
-function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily }): void {
+function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[] }): void {
   s.scrap = count(m.scrap);
   s.pity = count(m.pity);
-  s.skins = readSkins(m.skins);
+  s.days = readDays(m.days, dayOf(w.time));
+  s.banner = readBanner(m.banner, s.days);
+  s.skins = readSkins(m.skins, s.days);
   wearSkins(w, s);
   s.daily = readDaily(w, m.daily);
   w.ledger.stats.set(s.id, { ...emptyStats(), ...(m.stats ?? {}) });

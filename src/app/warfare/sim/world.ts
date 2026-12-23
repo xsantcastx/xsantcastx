@@ -25,6 +25,7 @@ import { createParties, partyKill, sameParty, type Parties } from './party';
 import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo } from './bag';
 import { bountyDeath, type BountyState, bountyTick, createBounties, headStep } from './bounty';
 import { botAimOffset, type BotBrain, botHurt, botsHear, botStep, deployBot } from './bots';
+import { createFame, createFameReader, type Fame, type FameReader, fameTick, type FameView } from './fame';
 import { equipped, type Inventory } from './inventory';
 import { itemDef } from './items';
 import { challengesTick, type Daily } from './challenges';
@@ -38,6 +39,7 @@ import {
 import type { Told } from './online';
 import { type SkinBook, skinKill, wearSkins } from './skins';
 import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
+import { type BannerState, claimForBots, createTerritory, type TerritoryNews, type TerritoryState, territoryTick } from './territory';
 import {
   bloaterBlast, createUndead, docIvyCures, infect, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, RISEN, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
   type Infection, type RisenState, type UndeadKind, type UndeadState, type ZombieKind, clockAt,
@@ -140,6 +142,9 @@ export interface Soldier {
   prying?: number;
   /** Today's challenges so far (sim/challenges.ts); players only. */
   daily?: Daily;
+  /** The banner they fly and the points they ever took (sim/territory.ts), and the days they won (sim/fame.ts): theirs for good. */
+  banner?: BannerState;
+  days?: number[];
 }
 
 export interface Zombie {
@@ -190,6 +195,10 @@ export type WarEvent =
   | { type: 'supply'; what: SupplyNews; x: number; y: number; by?: string; byName?: string; got?: string[] }
   // A daily challenge done and paid (sim/challenges.ts).
   | { type: 'challenge'; who: string; id: string; pay: number }
+  // Territories (sim/territory.ts): `site` changed hands or is under attack, `by` whom, and `who` held it; or pay day for `who`.
+  | { type: 'territory'; what: TerritoryNews; site: string; by?: string; byName?: string; who?: string; n?: number }
+  // Among the best of a day gone by (sim/fame.ts): the day's skin is yours.
+  | { type: 'dayPrize'; who: string; day: number; place: number }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
 
@@ -220,6 +229,13 @@ export interface World {
   arms: ArmsState;
   /** Last ledger row counted toward the daily challenges (sim/challenges.ts). */
   dailySeq: number;
+  /** The eight points and whose banner flies there (sim/territory.ts). */
+  territory: TerritoryState;
+  /** Today's board and the Hall of Fame (sim/fame.ts); a server's fronts share one. */
+  fame: Fame;
+  fameReader: FameReader;
+  /** Online only: what the server says the board shows this player. */
+  fameTold?: FameView;
   /** Online only: what the server says about the prices on heads (sim/online.ts). */
   told?: Told;
 }
@@ -253,8 +269,12 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     supply: createSupply(startTime),
     arms: createArms(),
     dailySeq: 0,
+    territory: createTerritory(startTime),
+    fame: createFame(startTime),
+    fameReader: createFameReader(),
   };
   for (let i = 0; i < bots; i++) deployBot(w, addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true), true);
+  claimForBots(w);
   for (let i = 0; i < ZOMBIE_TARGET; i++) spawnZombie(w, true);
   return w;
 }
@@ -340,7 +360,9 @@ export function step(w: World, dt: number): void {
   lootTick(w);
   bountyTick(w);
   supplyTick(w);
+  territoryTick(w, dt);
   challengesTick(w);
+  fameTick(w);
 }
 
 /**

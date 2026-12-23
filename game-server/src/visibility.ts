@@ -9,7 +9,7 @@ import { dailyOf } from '../../src/app/warfare/sim/challenges';
 import { itemDef } from '../../src/app/warfare/sim/items';
 import { TILE } from '../../src/app/warfare/sim/rules';
 import { GUN_NOISE } from '../../src/app/warfare/sim/zombies';
-import { partyOf } from '../../src/app/warfare/sim/party';
+import { partyOf, sameParty } from '../../src/app/warfare/sim/party';
 import { meDelta, type MeView, type PartyView, type SnapshotMsg, type SoldierView, type ZombieView } from '../../src/app/warfare/sim/protocol';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -78,6 +78,9 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       case 'challenge': if (e.who === me.id) out.push(e); break;
       // Called out to the whole front, like the prices: a race needs everyone to know (sim/supply.ts).
       case 'supply': out.push(e); break;
+      // Everyone hears whose banner goes up; that a point is under attack or lost is for the side that held it.
+      case 'territory': if (e.what === 'taken' || e.who === me.id || (e.what !== 'pay' && e.who && sameParty(w, me.id, e.who))) out.push(e); break;
+      case 'dayPrize': if (e.who === me.id) out.push(e); break;
       case 'hit': {
         const { fromX, fromY, by, dmg, armour, ...hit } = e;
         // Your own hit: how much it did, even on somebody you no longer see. Nobody else learns who fired or how hard.
