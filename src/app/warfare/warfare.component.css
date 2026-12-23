@@ -227,6 +227,8 @@
 :host ::ng-deep .wf-h-infect { text-align: center; text-shadow: 0 1px 2px rgb(0 0 0), 0 0 10px rgb(0 0 0); }
 :host ::ng-deep .wf-h-infect-t { font-family: var(--wf-serif); font-size: 26px; letter-spacing: 0.06em; color: rgb(150 255 90); text-shadow: 0 0 12px rgb(90 220 40 / 0.7), 0 1px 2px rgb(0 0 0); font-variant-numeric: tabular-nums; }
 :host ::ng-deep .wf-h-infect-s { font-family: var(--wf-serif); font-size: 15px; color: rgb(232 226 205); margin-top: 4px; }
+:host ::ng-deep .wf-h-infect.quiet .wf-h-infect-t { font-size: 15px; }
+:host ::ng-deep .wf-h-infect.quiet .wf-h-infect-s { display: none; }
 @media (prefers-reduced-motion: reduce) { :host ::ng-deep .wf-h-rot { animation: none; } }
 
 /* The map, only with a compass (M). */

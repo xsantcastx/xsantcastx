@@ -29,7 +29,7 @@ export interface HudFrame {
   /** Playing a zombie: the health orb turns green. */
   risen: boolean;
   /** Bitten: the screen rots green and this countdown banner shows (client/grime.ts). */
-  infected: { title: string; sub: string } | null;
+  infected: { title: string; sub: string; loud: boolean } | null;
   /** UI wear, 0 (fresh) … 5 (ten days alive): rust, grime, scratches and blood on the orb cages. */
   wear: number;
   armour: number;
@@ -356,6 +356,7 @@ export class WarHud {
     if (inf) {
       this.set(this.infectTitle, inf.title);
       this.set(this.infectSub, inf.sub);
+      this.prop(this.infect, 'loud', String(inf.loud), () => { this.infect.classList.toggle('quiet', !inf.loud); });
       // Painted once per screen size (the rot is static; CSS makes it breathe).
       const w = this.root.clientWidth, h = this.root.clientHeight, size = `${w}x${h}`;
       if (w && h && size !== this.rotSize) { this.rotSize = size; paintRot(this.rot, w, h); }
