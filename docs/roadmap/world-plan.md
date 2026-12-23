@@ -90,6 +90,7 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > upright the buttons covered the death lines (hidden while dead now, long lines wrap) and arrow labels dropped under
 > the sticks (they slide beside the buttons now); bots no longer take loot in Haven or near a player. The combat
 > tag that shuts Haven for 10 s now comes only from a fight between soldiers, not from shooting Walkers or their bites.
+> Mags' vendor page on a phone shows only her goods and your bag, so both and the close button fit, and the first tap keeps its price card.
 >
 > **2026-12-22, Warfare smooth on phones (owner: "loop until its fully playable"):** the scene drew every wall, door
 > state and prop of the whole city in every pass. Now only what is near the camera is sent (`client/instance-field.ts`),

@@ -41,13 +41,20 @@ test('earn, heal, trade with Mags, and keep it after a reload', async ({ page })
   await page.keyboard.press('KeyH');
   await expect.poll(() => call(page, h => h.bag().items.some(i => i.id === 'medkit')), slow).toBe(false);
 
+  // Mags' goods open beside the Bag (D2's vendor screen): drag yours onto her page to sell, click hers to buy.
   await page.keyboard.press('KeyE');
   await expect(page.getByTestId('wf-shop')).toBeVisible();
-  await page.getByTestId('wf-sell-suppressor').click();
+  const sup = page.locator('.wf-b-grid .wf-b-item[data-id="suppressor"]');
+  const a = (await sup.boundingBox())!, m = (await page.getByTestId('wf-shop').boundingBox())!;
+  await page.mouse.move(a.x + 8, a.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 40, a.y + 40, { steps: 2 });
+  await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2, { steps: 3 });
+  await page.mouse.up();
   await expect(page.getByTestId('wf-scrap')).toHaveText('100');
   await page.getByTestId('wf-buy-ammo_shell').click();
   await expect(page.getByTestId('wf-scrap')).toHaveText('80');
-  await expect(page.getByTestId('wf-buy-hornet')).toBeDisabled();
+  await expect(page.getByTestId('wf-buy-hornet')).toHaveAttribute('aria-disabled', 'true');
 
   await page.reload();
   await ready(page);
@@ -103,7 +110,20 @@ test('on a phone held sideways the whole Bag fits the screen, close button inclu
   const close = page.locator('.wf-b-close');
   await expect(close).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.wf-b-slot-gun1')).toBeInViewport({ ratio: 1 });
-  await expect(page.locator('.wf-b-grid')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.wf-b-main .wf-b-grid')).toBeInViewport({ ratio: 1 });
   await close.click();
   await expect(page.getByTestId('wf-bag')).toBeHidden();
 });
+
+for (const [how, width, height] of [['upright', 390, 664], ['sideways', 750, 342]] as const) {
+  test(`trading with Mags fits a phone held ${how}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.addInitScript(() => localStorage.setItem('xsantcastx_consent', 'denied'));
+    await page.setViewportSize({ width, height });
+    await page.goto('/play/warfare');
+    await ready(page);
+    await call(page, h => { const s = h.state(); h.teleport(s.x + 96, s.y + 96); });
+    await page.keyboard.press('KeyE');
+    for (const on of ['.wf-b-close', '.wf-b-vgrid', '.wf-b-main .wf-b-grid', '.wf-b-gold']) await expect(page.locator(on)).toBeInViewport({ ratio: 1 });
+  });
+}

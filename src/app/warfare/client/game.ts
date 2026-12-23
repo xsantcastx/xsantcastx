@@ -65,7 +65,6 @@ export interface GameHost {
   touch: boolean;
   onMenu: () => void;
   /** You spoke to Mags: open the Locker on her store. */
-  onShop: () => void;
   /** Where the DOM HUD plates go (hud-dom.ts). */
   hud: HTMLElement;
   /** Where the chat window and invite chip go (chat-ui.ts). */
@@ -247,6 +246,8 @@ export class WarfareGame {
       rev: () => this.bagRev(),
       armour: () => ({ n: this.me.armour, max: this.me.maxArmour ?? 0 }),
       op: (o: BagOp) => this.bagOp(o),
+      shop: () => this.shop(),
+      trade: (o: BagOp) => this.trade(o),
     }, host.t, host.touch);
   }
 
@@ -356,7 +357,9 @@ export class WarfareGame {
   private talk(): void {
     this.keys.clear();
     this.news.traded = true;
-    this.host.onShop();
+    // Mags' goods open beside your Bag (D2's vendor screen). On a phone the tap that talked would also land
+    // on what opens under it, so it opens a beat later.
+    if (this.host.touch) setTimeout(() => this.bag.openTrade(), 300); else this.bag.openTrade();
   }
 
   /** The heal key: start the right medicine from the bag (sim/bag.ts bestMedicine). */
@@ -1013,6 +1016,7 @@ export class WarfareGame {
   /** Beside Mags: what the use key does. */
   private drawTalkHint(): boolean {
     if (!this.atMags()) return false;
+    if (this.bag.isTrading) return true; // already at her counter
     text(this.ctx, this.host.t(this.host.touch ? 'warfare.shop.tap' : 'warfare.shop.talk'), this.w / 2, this.hintY(), 14, '#f0d6a0', 'center');
     return true;
   }
