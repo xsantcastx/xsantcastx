@@ -48,8 +48,8 @@ export function edgeLit(mat: MeshStandardMaterial, cast: Cast): void {
 export function setEdgeLight(day: number): void {
   for (const cast of Object.keys(LOOKS) as Cast[]) {
     const l = LOOKS[cast];
-    l.rim.value.setHex(NIGHT[cast]).lerp(tmp.setHex(DAY[cast]), day).multiplyScalar(cast === 'boss' ? 1.7 : 1.9 - 0.4 * day);
-    l.lift.value = cast === 'soldier' ? 0.22 + 0.12 * day : 0.42;
+    l.rim.value.setHex(NIGHT[cast]).lerp(tmp.setHex(DAY[cast]), day).multiplyScalar(cast === 'boss' ? 1.7 : cast === 'undead' ? 2.8 - 1.3 * day : 1.9 - 0.4 * day);
+    l.lift.value = cast === 'soldier' ? 0.22 + 0.12 * day : 0.65 - 0.2 * day;
     l.gain.value = cast === 'undead' ? 1.6 : 1.25;
   }
 }
