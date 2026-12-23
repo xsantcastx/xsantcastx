@@ -210,6 +210,7 @@ export class WarfareGame {
   private readonly view: WarScene;
   /** Set when a front server URL is configured (net.ts); null = offline with bots, the default. */
   private readonly net: FrontNet | null;
+  private breather = false;
   private raf = 0;
   private last = 0;
   private acc = 0;
@@ -352,6 +353,7 @@ export class WarfareGame {
       if (!this.running) return;
       // Asked for first, so one bad frame is one bad frame and not the end of the war.
       this.raf = requestAnimationFrame(frame);
+      if (this.net?.behind && (this.breather = !this.breather)) return; // every other frame off, so the server's messages get in
       const dt = Math.min(0.25, (now - this.last) / 1000);
       this.last = now;
       this.tick(dt);

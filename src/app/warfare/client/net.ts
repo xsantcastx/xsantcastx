@@ -106,6 +106,8 @@ const FRESH_SNAPS = 10;
 const QUIET_S = 0.5, DEAD_S = 8;
 /** A throw or a blow pressed longer ago than this is forgotten. */
 const STALE_S = 1;
+/** Lines kept while the line is quiet: what the server takes in one burst (sim/chat.ts). */
+const UNSAID = 3;
 
 export class FrontNet {
   status: NetStatus = 'connecting';
@@ -125,6 +127,7 @@ export class FrontNet {
   private serverId: string | null = null;
   private seq = 0;
   private pending: InputMsg[] = [];
+  private readonly unsaid: [type: string, msg: object][] = [];
   /** Presses made while the line was quiet, for the first message after it. */
   private held: Pick<SoldierInput, 'reload' | 'swap' | 'toss' | 'strike'> = { reload: false, swap: null };
   /** When the held throw or blow was pressed: a grenade nobody expects any more stays in the hand. */
@@ -294,10 +297,18 @@ export class FrontNet {
   /** On joining and while the Locker is open: ask for the totals and the guns' papers. */
   askRecord(): void { this.room?.send('record'); }
 
-  /** Send a chat, party or report message (the server checks all of it). */
+  /** Send a chat, party or report message (the server checks all of it). Words said while the line is quiet go out once it is back; a Bag move does not. */
   send(type: 'chat' | 'party' | 'report' | 'bag', msg: object): void {
-    this.room?.send(type, msg);
+    if (type === 'bag' || (this.room && !this.silent)) this.room?.send(type, msg);
+    else if (this.unsaid.length < UNSAID) this.unsaid.push([type, msg]);
   }
+
+  private get silent(): boolean { return performance.now() / 1000 - this.heardAt > QUIET_S; }
+  /**
+   * On a front, but nothing heard for a moment. On a device busy drawing, the browser can hold the server's messages back
+   * for seconds while you type: the frame loop then leaves it room to hand them over, or we would hang up on a good line.
+   */
+  get behind(): boolean { return this.status === 'online' && this.silent; }
 
   get myServerId(): string | null { return this.serverId; }
 
@@ -347,6 +358,7 @@ export class FrontNet {
       this.pending.push(msg);
       if (this.pending.length > SIM_HZ * 2) this.pending.shift();
     }
+    for (const [type, msg] of this.unsaid.splice(0)) this.room.send(type, msg);
     // Predict your own movement now; guns, hits and kills wait for the server.
     me.input = input;
     this.walk(world, me);
