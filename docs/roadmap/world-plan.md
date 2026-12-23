@@ -60,6 +60,14 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > death, a death screen, and the zombie minute can be given up. Cards `docs/warfare/design/haven-store.md` and
 > `first-steps.md`.
 >
+> **2026-12-22, Warfare supply drops and daily challenges (owner: "loop until its fully playable"):** every ten
+> minutes a plane drops a crate in Heat 4 or 5; three seconds on E (hold Use on a phone) opens it, then the opener is
+> marked for a minute and shut out of the safe zones, with three bots after them (`sim/supply.ts`,
+> `client/supply3d.ts`, a CC0 An-2 from `scripts/warfare-forge/imports`). Three challenges a day, read from the war
+> ledger and paid in Scrap, in the Locker's new Today tab (`sim/challenges.ts`). Drops are new income, so the soft vest
+> costs 165 Scrap, was 150. Bot front only: the game server does not send either yet. Cards
+> `docs/warfare/design/supply-drops.md` and `daily-challenges.md`.
+>
 > **2026-12-22, Warfare playable loop, round 2:** items that did nothing now work. Nights cut bare eyes to two
 > thirds; a gun torch, night vision or thermal goggles give the view back, each at its own price; lasers draw a
 > line, scopes reach further (`sim/world.ts` `sightRange`, NIGHT_KIT). Seven gun finishes for Scrap in the Skins

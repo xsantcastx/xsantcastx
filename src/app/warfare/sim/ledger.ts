@@ -37,7 +37,11 @@ export type LedgerKind =
   // Gun skins (sim/skins.ts): one bought (`name`, `n` kills spent, the gun), one put on a gun.
   | 'buySkin' | 'paint'
   // Rounds Mags fronted a soldier with none and no Scrap (sim/shop.ts RATION); `n` = rounds.
-  | 'ration';
+  | 'ration'
+  // Supply drops (sim/supply.ts): name = inbound, landed, opened, gone, or how the marked minute ended (kept, lost).
+  | 'supplyDrop'
+  // A daily challenge finished (sim/challenges.ts): name = its id, n = Scrap paid.
+  | 'challenge';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

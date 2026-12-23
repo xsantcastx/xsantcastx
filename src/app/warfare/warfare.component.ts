@@ -19,7 +19,7 @@ import { WARFARE_ITEMS_I18N } from './warfare-items.i18n';
 import { SKINS } from './sim/skins';
 import { metres, WarfareGame, type LockerView } from './client/game';
 
-export type LockerTab = 'loadout' | 'shop' | 'skins' | 'stats' | 'front';
+export type LockerTab = 'loadout' | 'today' | 'shop' | 'skins' | 'stats' | 'front';
 
 @Component({
   selector: 'app-warfare',
@@ -50,7 +50,7 @@ export class WarfareComponent {
   /** The war paper's painted layers (client/grime.ts), made the first time the Locker opens. */
   readonly paperBg = signal('');
   readonly skins = SKINS;
-  readonly tabs: readonly LockerTab[] = ['loadout', 'shop', 'skins', 'stats', 'front'];
+  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'shop', 'skins', 'stats', 'front'];
   /** What Mags last said: the i18n key and the item it is about. */
   /** The finish just bought. */
   readonly shopSays = signal<{ key: string; id: string; bad: boolean } | null>(null);

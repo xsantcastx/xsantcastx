@@ -57,6 +57,11 @@ export const SOUNDS = {
   pickup: { takes: 2, gain: 0.66 },
   bandage: { takes: 1, gain: 1 },
   scrap: { takes: 1, gain: 0.86 },
+  // A supply drop: the plane is heard across the front, the crate by whoever is near enough to run for it.
+  plane: { takes: 1, gain: 0.9, range: 2400 },
+  crate_land: { takes: 1, gain: 0.9, range: 1200 },
+  crate_open: { takes: 2, gain: 0.7, range: 700 },
+  flare: { takes: 1, gain: 0.4, range: 600 },
   cured: { takes: 1, gain: 0.4 },
   infected: { takes: 1, gain: 0.55 },
   heart: { takes: 1, gain: 0.5 },

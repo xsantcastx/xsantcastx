@@ -18,13 +18,14 @@ import {
 import { createLedger, record, type Ledger } from './ledger';
 import { coverOf, placeProps } from './props';
 import { attachCover, buildAshfall, circleFree, rayToWall, rng, Tile, tileAt, type WarMap } from './map';
-import { batter, blockingOpening, shatterAlong, soldierOpenings, toggleDoor, zombieWaypoint, nearestOpening } from './openings';
+import { batter, blockingOpening, shatterAlong, soldierOpenings, zombieWaypoint, nearestOpening } from './openings';
 import { CLIMB_SPEED, PLANKS_CARRIED } from './houses';
 import { createParties, partyKill, sameParty, type Parties } from './party';
 import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo } from './bag';
 import { botAimOffset, type BotBrain, botHurt, botsHear, botStep, deployBot } from './bots';
 import { equipped, type Inventory } from './inventory';
 import { itemDef } from './items';
+import { challengesTick, type Daily } from './challenges';
 import { createLoot, deathDrop, lootTick, hasRoomFor, nearestCrate, nearestPile, searchCrate, takeFromPile, zombieDrop, type LootState } from './loot';
 import {
   BOT_COUNT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
@@ -33,6 +34,7 @@ import {
   STANCES, ZOMBIE_HEAD, type Stance,
 } from './rules';
 import { type SkinBook, skinKill, wearSkins } from './skins';
+import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
 import {
   bloaterBlast, createUndead, docIvyCures, infect, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, RISEN, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
   type Infection, type RisenState, type UndeadKind, type UndeadState, type ZombieKind, clockAt,
@@ -120,6 +122,10 @@ export interface Soldier {
   pity?: number;
   /** Medicine being used: item id and when it takes effect (sim/bag.ts). */
   using?: { id: string; until: number } | null;
+  /** Seconds into prying a supply crate open (sim/supply.ts). */
+  prying?: number;
+  /** Today's challenges so far (sim/challenges.ts); players only. */
+  daily?: Daily;
 }
 
 export interface Zombie {
@@ -156,6 +162,10 @@ export type WarEvent =
   // Your kills now pay for this gun's next skin (sim/skins.ts); `name` = the skin.
   | { type: 'skinReady'; victim: string; weapon: WeaponId; name: string }
   | { type: 'blast'; x: number; y: number }
+  // A supply drop (sim/supply.ts): who opened it or carries the mark, and the item ids that came out.
+  | { type: 'supply'; what: SupplyNews; x: number; y: number; by?: string; byName?: string; got?: string[] }
+  // A daily challenge done and paid (sim/challenges.ts).
+  | { type: 'challenge'; who: string; id: string; pay: number }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
 
@@ -178,6 +188,10 @@ export interface World {
   parties: Parties;
   /** Loot on the ground, crates searched, item ids (sim/loot.ts). */
   loot: LootState;
+  /** The supply drop out there now, and who carries the last one home (sim/supply.ts). */
+  supply: SupplyState;
+  /** Last ledger row counted toward the daily challenges (sim/challenges.ts). */
+  dailySeq: number;
 }
 
 const CX = MAP_PX / 2;
@@ -205,6 +219,8 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     undead: createUndead(),
     parties: createParties(),
     loot: createLoot(),
+    supply: createSupply(startTime),
+    dailySeq: 0,
   };
   for (let i = 0; i < bots; i++) deployBot(w, addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true), true);
   for (let i = 0; i < ZOMBIE_TARGET; i++) spawnZombie(w, true);
@@ -271,8 +287,10 @@ export function step(w: World, dt: number): void {
     if (s.risen) { risenStep(w, s, dt, undeadHooks); continue; }
     if (s.bot) botStep(w, s, dt, botHooks);
     moveSoldier(w, s, dt);
-    soldierLoot(w, s);
-    soldierOpenings(w, s, dt);
+    if (!pryCrate(w, s, dt)) {
+      soldierLoot(w, s);
+      soldierOpenings(w, s, dt);
+    }
     useGun(w, s);
     bagTick(w, s);
     if (s.infection && !docIvyCures(w, s) && w.time >= s.infection.until) turn(w, s);
@@ -284,6 +302,8 @@ export function step(w: World, dt: number): void {
   }
   undeadTick(w);
   lootTick(w);
+  supplyTick(w);
+  challengesTick(w);
 }
 
 /**
@@ -350,6 +370,7 @@ function respawn(w: World, s: Soldier): void {
   s.boarding = 0;
   s.infection = null;
   s.using = null;
+  s.prying = 0;
   s.brain = null;
   placeInHaven(w, s);
   if (s.bot) deployBot(w, s);
