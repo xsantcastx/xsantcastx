@@ -1,0 +1,29 @@
+{
+  "kind": "loot",
+  "id": "pet_crow_wing",
+  "piece": "pet_crow_wing",
+  "category": "pets",
+  "about": "Pet: the crow's right wing, spread; the game mirrors and beats it.",
+  "tags": [
+    "pet",
+    "crow",
+    "wing"
+  ],
+  "materials": {
+    "main": {
+      "kind": "fabric",
+      "color": "#15161b",
+      "wear": 0.25,
+      "dirt": 0.3
+    },
+    "sheen": {
+      "kind": "fabric",
+      "color": "#23283a",
+      "wear": 0.35,
+      "dirt": 0.25
+    }
+  },
+  "tris": 900,
+  "texture": 256,
+  "seed": 4
+}

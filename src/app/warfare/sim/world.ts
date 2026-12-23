@@ -28,6 +28,8 @@ import { botAimOffset, type BotBrain, botHurt, botsHear, botStep, deployBot } fr
 import { equipped, type Inventory } from './inventory';
 import { itemDef } from './items';
 import { challengesTick, type Daily } from './challenges';
+import { createExchange, type Exchange, exchangeTick, type MarketMsg } from './exchange';
+import { botPets, type PetBook, type PetId, petsTick } from './pets';
 import { createLoot, deathDrop, lootTick, hasRoomFor, nearestCrate, nearestPile, searchCrate, takeFromPile, zombieDrop, type LootState } from './loot';
 import {
   BOT_COUNT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
@@ -140,6 +142,10 @@ export interface Soldier {
   prying?: number;
   /** Today's challenges so far (sim/challenges.ts); players only. */
   daily?: Daily;
+  /** The pets they own and the one that follows them (sim/pets.ts): looks only, kept through death. */
+  pets?: PetBook;
+  /** Online, a player who is not saved between visits: they cannot trade (sim/exchange.ts). */
+  guest?: boolean;
 }
 
 export interface Zombie {
@@ -190,6 +196,10 @@ export type WarEvent =
   | { type: 'supply'; what: SupplyNews; x: number; y: number; by?: string; byName?: string; got?: string[] }
   // A daily challenge done and paid (sim/challenges.ts).
   | { type: 'challenge'; who: string; id: string; pay: number }
+  // A pet found (sim/pets.ts); `first` = their first of that kind.
+  | { type: 'pet'; who: string; id: PetId; first: boolean }
+  // Something came into your box at the Exchange (sim/exchange.ts): `n` Scrap for a sale, or what you paid.
+  | { type: 'market'; who: string; what: 'sold' | 'bought' | 'back'; id: string; n: number }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
 
@@ -220,6 +230,12 @@ export interface World {
   arms: ArmsState;
   /** Last ledger row counted toward the daily challenges (sim/challenges.ts). */
   dailySeq: number;
+  /** Last ledger row that was looked at for pets (sim/pets.ts). */
+  petSeq: number;
+  /** The Broker's book (sim/exchange.ts); on a server all fronts share one. */
+  exchange: Exchange;
+  /** Online only: the Exchange as the server last told it. */
+  market?: MarketMsg;
   /** Online only: what the server says about the prices on heads (sim/online.ts). */
   told?: Told;
 }
@@ -253,6 +269,8 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     supply: createSupply(startTime),
     arms: createArms(),
     dailySeq: 0,
+    petSeq: 0,
+    exchange: createExchange(seed),
   };
   for (let i = 0; i < bots; i++) deployBot(w, addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true), true);
   for (let i = 0; i < ZOMBIE_TARGET; i++) spawnZombie(w, true);
@@ -284,6 +302,7 @@ export function addSoldier(w: World, id: string, name: string, bot: boolean): So
     kills: 0, zombieKills: 0, killedBy: null, input: idleInput(), firePressed: false,
     planks: PLANKS_CARRIED, usePressed: false, boarding: 0,
     inv: null as unknown as Inventory,
+    ...(bot ? { pets: botPets(id) } : {}),
   };
   placeInHaven(w, s);
   w.soldiers.set(id, s);
@@ -341,6 +360,8 @@ export function step(w: World, dt: number): void {
   bountyTick(w);
   supplyTick(w);
   challengesTick(w);
+  petsTick(w);
+  exchangeTick(w);
 }
 
 /**

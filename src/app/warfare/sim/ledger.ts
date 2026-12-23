@@ -46,7 +46,12 @@ export type LedgerKind =
   // Thrown and swung (sim/arms.ts), name = item id: a throw (`dist` = how far), what it did when it went off, a swing.
   | 'throw' | 'burst' | 'swing'
   // A daily challenge finished (sim/challenges.ts): name = its id, n = Scrap paid.
-  | 'challenge';
+  | 'challenge'
+  // A pet found (sim/pets.ts): name = which.
+  | 'pet'
+  // The Exchange (sim/exchange.ts), name = item or pet id: an offer put up (`how` = sell or buy, n = price), a deal
+  // (actor bought it from target for n), the part of it that left the game, and an offer taken back.
+  | 'offer' | 'deal' | 'dealTax' | 'offerBack';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

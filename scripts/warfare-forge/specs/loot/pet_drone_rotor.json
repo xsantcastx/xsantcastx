@@ -1,0 +1,35 @@
+{
+  "kind": "loot",
+  "id": "pet_drone_rotor",
+  "piece": "pet_drone_rotor",
+  "category": "pets",
+  "about": "Pet: one drone rotor, its hub at the origin; the game spins four of them.",
+  "tags": [
+    "pet",
+    "drone",
+    "rotor"
+  ],
+  "materials": {
+    "dark": {
+      "kind": "metal_painted",
+      "color": "#2b2c2e",
+      "wear": 0.4,
+      "dirt": 0.4
+    },
+    "tape": {
+      "kind": "fabric",
+      "color": "#c9962e",
+      "wear": 0.4,
+      "dirt": 0.4
+    },
+    "main": {
+      "kind": "metal_painted",
+      "color": "#2b2c2e",
+      "wear": 0.4,
+      "dirt": 0.4
+    }
+  },
+  "tris": 200,
+  "texture": 128,
+  "seed": 4
+}

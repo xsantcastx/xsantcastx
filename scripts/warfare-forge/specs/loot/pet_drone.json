@@ -1,0 +1,52 @@
+{
+  "kind": "loot",
+  "id": "pet_drone",
+  "piece": "pet_drone",
+  "category": "pets",
+  "about": "Pet: a scavenged scout quadcopter with a taped battery and a lit chin camera (rotors are pet_drone_rotor).",
+  "tags": [
+    "pet",
+    "drone"
+  ],
+  "materials": {
+    "main": {
+      "kind": "metal_painted",
+      "color": "#5d6242",
+      "wear": 0.55,
+      "dirt": 0.45
+    },
+    "dark": {
+      "kind": "metal_painted",
+      "color": "#2b2c2e",
+      "wear": 0.4,
+      "dirt": 0.4
+    },
+    "steel": {
+      "kind": "metal_painted",
+      "color": "#7c7e80",
+      "wear": 0.3,
+      "dirt": 0.4,
+      "metal": 1.0,
+      "rough": 0.4
+    },
+    "tape": {
+      "kind": "fabric",
+      "color": "#c9962e",
+      "wear": 0.4,
+      "dirt": 0.4
+    },
+    "glow": {
+      "kind": "glow",
+      "color": "#5ad7ff",
+      "emit": 5.0
+    },
+    "light": {
+      "kind": "glow",
+      "color": "#ff2a1a",
+      "emit": 5.0
+    }
+  },
+  "tris": 2600,
+  "texture": 512,
+  "seed": 4
+}

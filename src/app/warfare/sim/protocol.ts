@@ -9,7 +9,9 @@ import type { ChatChannel } from './chat';
 import type { WarEvent } from './world';
 import type { Stance, WeaponId } from './rules';
 import type { BagOp } from './bag';
+import { tradeables } from './exchange';
 import { STOCK } from './shop';
+import { type PetBook, petDef, type PetId } from './pets';
 import { type SkinBook, skinDef } from './skins';
 import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
@@ -224,6 +226,8 @@ export interface BagStateMsg {
   /** Kills to spend and skins bought per gun model, and the skins on the two guns in hand by serial (sim/skins.ts). */
   skins: SkinBook;
   paint: Record<string, string>;
+  /** Their pets (sim/pets.ts). */
+  pets?: PetBook;
   /** Medicine being used: [item id, sim time it takes effect]. */
   using?: [string, number];
 }
@@ -264,6 +268,22 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       return pay !== null && typeof target === 'string' && /^[\w-]{1,64}$/.test(target) ? { op: 'post', target, pay } : null;
     }
     case 'turnin': return { op: 'turnin' };
+    case 'pet': return r['id'] === null ? { op: 'pet', id: null } : petDef(r['id']) ? { op: 'pet', id: r['id'] as PetId } : null;
+    case 'xsell': {
+      const price = int(r['price'], 1, 1e9);
+      if (price === null) return null;
+      if (r['pet'] !== undefined) return petDef(r['pet']) ? { op: 'xsell', pet: r['pet'] as PetId, price } : null;
+      return uid !== null ? { op: 'xsell', uid, price } : null;
+    }
+    case 'xwish': {
+      const price = int(r['price'], 1, 1e9), id = r['id'];
+      return price !== null && typeof id === 'string' && tradeables().includes(id) ? { op: 'xwish', id, price } : null;
+    }
+    case 'xbuy': case 'xback': {
+      const n = int(r['n'], 1, 1e15);
+      return n !== null ? { op: r['op'], n } : null;
+    }
+    case 'xcollect': return { op: 'xcollect' };
     case 'take': {
       const pile = int(r['pile'], 1, 1e9);
       if (pile === null) return null;

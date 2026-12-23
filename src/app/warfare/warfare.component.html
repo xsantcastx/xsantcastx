@@ -73,9 +73,16 @@
       <h2 class="wf-l-plaque">{{ t('warfare.locker.tab.' + tab()) }}</h2>
       <button type="button" class="wf-l-x" [attr.aria-label]="t(touch() ? 'warfare.locker.backTouch' : 'warfare.locker.back')" (click)="toggleMenu()"></button>
       <div class="wf-l-tabs" role="tablist">
+        @if (tab() === 'exchange') {
+          @for (k of marketTabs; track k) {
+            <button type="button" role="tab" class="wf-l-tab" [class.on]="marketTab() === k" [attr.aria-selected]="marketTab() === k"
+              [attr.data-testid]="'wf-market-tab-' + k" (click)="marketTab.set(k)">{{ t('warfare.market.tab.' + k) }}</button>
+          }
+        } @else {
         @for (k of tabs; track k) {
           <button type="button" role="tab" class="wf-l-tab" [class.on]="tab() === k" [attr.aria-selected]="tab() === k"
             [attr.data-testid]="'wf-tab-' + k" (click)="pickTab(k)">{{ t('warfare.locker.tab.' + k) }}</button>
+        }
         }
       </div>
 
@@ -135,6 +142,7 @@
                       <li [class.you]="o.you"><b>{{ o.name }}</b>
                         <span>@switch (o.how) {
                           @case ('taken') { {{ t('warfare.paper.how.taken', { name: o.from ?? '?' }) }} }
+                          @case ('bought') { {{ t('warfare.paper.how.bought') }} }
                           @case ('found') { {{ t('warfare.paper.how.found') }} }
                           @default { {{ t('warfare.paper.how.start') }} }
                         } · {{ t('warfare.paper.ownerKills', { n: o.kills }) }}</span></li>
@@ -229,6 +237,26 @@
                     }
                   </div>
                 </div>
+              }
+            </section>
+          }
+
+          @if (tab() === 'exchange') {
+            @if (v.market; as m) { <app-warfare-market [view]="m" [tab]="marketTab()" [act]="deal" /> }
+            @else { <p class="wf-l-note">{{ t('warfare.market.wait') }}</p> }
+          }
+
+          @if (tab() === 'pets') {
+            <section class="wf-l-pets" data-testid="wf-pets">
+              @for (p of v.pets; track p.id) {
+                <button type="button" class="wf-l-pet" [class.on]="p.on" [class.none]="!p.n" [disabled]="!p.n" [attr.aria-pressed]="p.on" [attr.data-testid]="'wf-pet-' + p.id" (click)="pet(p)">
+                  <img [src]="p.pic" alt="" decoding="async">
+                  <b>{{ t('warfare.pet.' + p.id) }}@if (p.n > 1) {<i>&nbsp;× {{ p.n }}</i>}</b>
+                  <span>{{ t('warfare.pet.' + p.id + '.from') }}</span>
+                  <span class="dim">{{ t(p.met ? 'warfare.pet.again' : 'warfare.pet.odds', { n: p.odds, sure: p.sure }) }}</span>
+                  @if (p.n) { <em>{{ t(p.on ? 'warfare.pet.on' : 'warfare.pet.call') }}</em> }
+                  @else if (!p.met) { <progress [value]="p.tries" [max]="p.sure" [attr.aria-label]="t('warfare.pet.' + p.id + '.from')"></progress><em class="dim">{{ p.tries }} / {{ p.sure }}</em> }
+                </button>
               }
             </section>
           }

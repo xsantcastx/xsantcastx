@@ -16,6 +16,7 @@ import { type LedgerEntry, type LedgerKind, type SoldierStats, statsOf } from '.
 import { attachCover } from './map';
 import type { ItemView } from './protocol';
 import { TILE, type WeaponId } from './rules';
+import { noPets, type PetId } from './pets';
 import { SUPPLY, type SupplyDrop } from './supply';
 import { type Wanted, wantedList } from './wanted';
 import { canSee, type Soldier, type World } from './world';
@@ -33,6 +34,8 @@ export interface Look {
   bot?: 1;
   /** Heads hanging from their belt. */
   heads?: number[];
+  /** The pet that follows them. */
+  pet?: PetId;
 }
 export type LookMsg = Record<string, Look>;
 
@@ -46,7 +49,7 @@ export function lookOf(w: World, s: Soldier): Look {
   return {
     guns: [s.guns[0].id, s.guns[1].id], skins: [rec[0]?.skin ?? '', rec[1]?.skin ?? ''],
     parts: [rec[0]?.attachments.map(a => a.id) ?? [], rec[1]?.attachments.map(a => a.id) ?? []],
-    worn, ...(s.bot ? { bot: 1 as const } : {}), ...(heads.length ? { heads } : {}),
+    worn, ...(s.bot ? { bot: 1 as const } : {}), ...(heads.length ? { heads } : {}), ...(s.pets?.on ? { pet: s.pets.on } : {}),
   };
 }
 
@@ -54,6 +57,7 @@ export function applyLook(w: World, s: Soldier, l: Look): void {
   let uid = 1;
   s.inv.items = new Map(); s.inv.bag = []; s.inv.equip = {};
   s.bot = !!l.bot;
+  s.pets = l.pet && { ...noPets(), on: l.pet };
   const guns: ItemView[] = l.guns.map((id, k) => [0, id, 1, `${s.id}/${k}`]);
   learnGuns(w, { [`${s.id}/0`]: l.parts[0], [`${s.id}/1`]: l.parts[1] }, guns);
   l.guns.forEach((id, k) => {
