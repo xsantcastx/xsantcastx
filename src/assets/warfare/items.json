@@ -350,6 +350,16 @@
   "stack": 1,
   "w": 2
  },
+ "flashbang": {
+  "glb": "assets/warfare/models/loot/flashbang.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/flashbang.webp",
+  "lods": [],
+  "slot": "throwable",
+  "stack": 3,
+  "w": 1
+ },
  "foregrip": {
   "fits": [
    "assault_rifle",
@@ -1143,6 +1153,16 @@
   "stack": 1,
   "tier": 2,
   "w": 2
+ },
+ "smoke": {
+  "glb": "assets/warfare/models/loot/smoke.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/smoke.webp",
+  "lods": [],
+  "slot": "throwable",
+  "stack": 3,
+  "w": 1
  },
  "spiked_bat": {
   "glb": "assets/warfare/models/loot/spiked_bat.glb",

@@ -43,6 +43,8 @@ export const KING = {
   charge: { near: 5 * TILE, far: 14 * TILE, wind: 0.9, speed: 420, length: 11 * TILE, damage: 45, stun: 1.8 },
   /** Roar: a few more dead climb out round him, and every dead thing near turns to him. */
   roar: { every: 14, wind: 0.8, raise: 4, noise: 700 },
+  /** A flash grenade holds him this long: less than half of what it does to the other dead. */
+  dazed: 1,
   /** Shot from further than he can see, he comes for whoever did it at a run, this long. */
   rouse: 8,
   /**
@@ -139,6 +141,14 @@ export function kingTick(w: World): void {
 export function kingStep(w: World, z: Zombie, dt: number, hooks: KingHooks): boolean {
   const k = w.king.king;
   if (!k || k.id !== z.id) return false;
+  // A flash breaks off whatever he was about to do, and holds him for a moment only.
+  if (w.time < (z.dazedUntil ?? 0)) {
+    z.dazedUntil = 0;
+    k.act = null;
+    k.stunnedUntil = w.time + KING.dazed;
+    k.nextAct = k.stunnedUntil + KING.gap;
+    tell(w, 'stun', z);
+  }
   if (k.act) { strike(w, k, z, dt, hooks); return true; }
   if (w.time < k.stunnedUntil) return true;
 

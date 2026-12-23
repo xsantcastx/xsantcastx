@@ -26,6 +26,7 @@ and every dead thing round him follows. Everyone can see roughly where he is. Th
    - **Charge:** a red lane fills in front of him, then he runs down it faster than anyone. Step aside. If he meets a
      wall he stands stunned: that is the time to empty a magazine.
    - **Roar:** four more dead climb out round him, up to ten.
+   A flash grenade breaks off any of them and holds him for a second.
 4. Shot from further than he sees, he comes for whoever did it.
 5. Whoever lands the killing shot takes one Legendary, straight into the bag: his crown or thermal goggles. A second
    pile falls where he did, for anybody. Everyone reads who did it.

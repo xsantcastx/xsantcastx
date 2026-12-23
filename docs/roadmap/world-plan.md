@@ -124,6 +124,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > soldier takes no orders behind the Locker (`WarfareGame.setMenu`) and takes them again once it shuts; Haven's posters
 > no longer come up blank; no 3D in the browser says so instead of loading for ever; a lost model file is asked for twice.
 >
+> **2026-12-23, Warfare smoke and flash grenades (owner: "then why did you stop?"):** a smoke hides you from players, bots
+> and the dead for twelve seconds; a flash blinds whoever looks at it, you too, and dazes the dead. T, or a small button
+> on phones, changes what you throw. Found in crates, sold by Mags; a Heat 4 bot carries smoke. Protocol 11. Card:
+> `docs/warfare/design/grenades-and-melee.md`.
+>
 > **2026-12-23, Warfare grenades and melee (owner: "we need it ready for tomorrow"):** frags, fire bottles and noise
 > lures are thrown with G, blades and the rifle butt hit with V, both on phone buttons; real throw and swing motion;
 > two new slots in the Bag; found in crates, some at Mags. Phone buttons are signs now, half the size, so more of the

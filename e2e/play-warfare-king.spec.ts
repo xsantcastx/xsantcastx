@@ -12,6 +12,8 @@ test.use({ viewport: { width: 640, height: 400 } });
 test('the King is called out, rises, shows his attacks and pays his killer a Legendary', async ({ page }) => {
   test.setTimeout(150_000);
   const errors: string[] = [];
+  let model = false; // his own model is fetched only when he is called out
+  page.on('response', r => { if (r.url().includes('zombie_king') && r.ok()) model = true; });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (/shader|THREE\./i.test(m.text()) && m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript(() => {
@@ -27,7 +29,7 @@ test('the King is called out, rises, shows his attacks and pays his killer a Leg
   await expect(page.locator('body')).toContainText('The Zombie King walks', { timeout: 30_000 });
   expect((await call(page, h => h.king(), null))!.horde).toBeGreaterThan(3);
   await expect.poll(() => call(page, h => h.king()?.act ?? null, null), { timeout: 60_000, intervals: [50] }).not.toBeNull();
-  await page.waitForFunction(() => (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).some(r => r.name.includes('zombie_king')), null, { timeout: 30_000 });
+  await expect.poll(() => model, { timeout: 30_000 }).toBe(true);
   const gl = await page.evaluate(() => (window as unknown as { __warfareGl(): { calls: number; triangles: number } }).__warfareGl());
   expect(gl.calls).toBeLessThan(400);
   expect(gl.triangles).toBeLessThan(1_500_000);

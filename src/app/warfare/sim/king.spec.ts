@@ -118,6 +118,18 @@ describe('Zombie King', () => {
     expect(b.w.king.king!.stunnedUntil).toBeGreaterThan(b.w.time - 1.2);
   });
 
+  it('a flash breaks off his wind-up and holds him for a moment', () => {
+    const { w, me, z } = duel(2);
+    me.hp = 100;
+    run(w, 0.3);
+    expect(w.king.king!.act?.move).toBe('slam');
+    z.dazedUntil = w.time + 5;
+    run(w, KING.slam.wind);
+    expect(me.hp).toBeGreaterThan(100 - KING.slam.damage);
+    expect(w.king.king!.act).toBeNull();
+    expect(w.king.king!.stunnedUntil).toBeLessThan(w.time + KING.dazed);
+  });
+
   it('roars up more dead, never past his most', () => {
     const { w } = duel(6);
     for (let i = 0; i < 5; i++) { w.king.king!.act = { move: 'roar', at: w.time, lands: w.time, x: 0, y: 0, a: 0, hit: [] }; step(w, DT); }

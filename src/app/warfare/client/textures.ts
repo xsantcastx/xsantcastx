@@ -405,6 +405,20 @@ export function flakeTexture(): Texture {
   }, false);
 }
 
+/** One billow of smoke: lumps lit from above, frayed at the edge. */
+export function puffTexture(): Texture {
+  return paint(97, 128, (g, r) => {
+    for (let i = 0; i < 46; i++) {
+      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 38, x = 64 + Math.cos(a) * d, y = 64 + Math.sin(a) * d, size = 12 + r() * 14;
+      const tone = Math.round(120 + 110 * (1 - y / 128) + (r() - 0.5) * 50);
+      const blob = g.createRadialGradient(x, y, 0, x, y, size);
+      blob.addColorStop(0, `rgba(${tone},${tone},${tone},0.5)`);
+      blob.addColorStop(1, `rgba(${tone},${tone},${tone},0)`);
+      g.fillStyle = blob; g.fillRect(0, 0, 128, 128);
+    }
+  }, false);
+}
+
 /** Low-lying fog: big soft wisps, seamless, scrolled slowly by the renderer. */
 export function fogTexture(): Texture {
   return paint(94, 256, (g, r, s) => {

@@ -12,7 +12,7 @@
  * what it is, its numbers, where it is found and what it is for.
  * The sim decides everything (sim/bag.ts applyBagOp); this only draws and sends BagOps.
  */
-import { BURN_EVERY_S } from '../sim/arms';
+import { BLIND_S, BURN_EVERY_S } from '../sim/arms';
 import type { BagOp } from '../sim/bag';
 import type { Inventory } from '../sim/inventory';
 import { type EquipSlot, type GunClass, gunStats, type ItemDef, itemDef, ITEMS, type Mount, MOUNTS, type Rarity } from '../sim/items';
@@ -817,6 +817,8 @@ export function statLines(d: ItemDef, t: Translate, cell?: BagCell): string[] {
     if (does === 'blast') out.push(t('warfare.istat.damage', { v: damage }));
     if (does === 'fire') out.push(t('warfare.istat.burn', { v: damage / BURN_EVERY_S, s: lasts }));
     if (does === 'noise') out.push(t('warfare.istat.calls', { s: lasts }));
+    if (does === 'smoke') out.push(t('warfare.istat.hides', { s: lasts }));
+    if (does === 'flash') out.push(t('warfare.istat.blinds', { s: BLIND_S }));
     out.push(t('warfare.istat.around', { v: Math.round(radius / 16) }));
     out.push(t('warfare.istat.range', { v: Math.round(range / 16) }));
   }

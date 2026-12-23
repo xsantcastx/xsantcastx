@@ -273,9 +273,12 @@ export class WarSound {
         const does = itemDef(e.item)?.throwable?.does;
         if (does === 'blast') { this.play('blast', e, 'frag', 1.3); this.play('splinter', e, 'frag', 0.6); }
         else if (does === 'fire') { this.play('glass', e, 'fire', 1.4); this.play('flare', e, 'fire', 1.5); }
+        else if (does === 'smoke') this.play('flare', e, 'smoke', 1.2);
+        else if (does === 'flash') this.play('blast', e, 'flash', 0.7);
         else this.lure = { x: e.x, y: e.y, next: this.world.time, ends: this.world.time + itemDef(e.item)!.throwable!.lasts };
         break;
       }
+      case 'blinded': if (e.victim === me) this.ringing(e.until - this.world.time); break;
       case 'bounty': {
         const by = e.by ? who(e.by) : undefined;
         if (e.what === 'taken' && by) this.play('hit_flesh', by, 'head');
@@ -343,6 +346,18 @@ export class WarSound {
     if (!d || d === this.flown || t < d.lands - FALL_S - PLANE_NEAR_S) return;
     this.flown = d;
     if (t < d.lands - FALL_S) this.play('plane', d, 'plane');
+  }
+
+  /** Ears ringing after a flash: one thin tone that dies away with the blindness. */
+  private ringing(seconds: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.bus || seconds <= 0) return;
+    const tone = ctx.createOscillator(), gain = ctx.createGain(), now = ctx.currentTime;
+    tone.frequency.value = 3400;
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + seconds + 0.6);
+    tone.connect(gain).connect(this.bus);
+    tone.start(now); tone.stop(now + seconds + 0.7);
   }
 
   /** A noise lure bangs away once a second until it runs down. */

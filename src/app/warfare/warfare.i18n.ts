@@ -260,6 +260,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.shop.nothing': { en: 'Nothing in your bag she wants. She buys guns, attachments and gear, not what you are wearing.', es: 'No llevas nada que le interese. Compra armas, accesorios y equipo, no lo que llevas puesto.' },
   'warfare.shop.note': { en: 'Scrap comes only from the war: crates, the dead and other soldiers. It is never sold for real money.', es: 'La chatarra solo sale de la guerra: cajas, muertos y otros soldados. Nunca se vende por dinero real.' },
   'warfare.btn.throw': { en: 'Throw: {{what}} ({{n}})', es: 'Lanzar: {{what}} ({{n}})' },
+  'warfare.btn.nextThrow': { en: 'Switch to: {{what}}', es: 'Cambiar a: {{what}}' },
   'warfare.btn.hit': { en: 'Hit', es: 'Golpe' },
   'warfare.btn.heal': { en: 'Heal', es: 'Curar' },
   'warfare.heal.hint': { en: 'H  Use {{what}}', es: 'H  Usar {{what}}' },
