@@ -135,6 +135,7 @@ export function loadFromBag(w: World, s: Soldier, magazine: number): void {
     if (got === need) break;
   }
   g.ammo += got;
+  if (got) s.invRev = (s.invRev ?? 0) + 1;
 }
 
 /** Find the gun item a BagOp names (in hand or in the bag). */

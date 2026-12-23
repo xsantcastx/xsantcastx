@@ -10,7 +10,8 @@
  * GRACE_S where it stands when the connection drops, and is picked up again by whoever comes back with the secret. An
  * empty front closes after EMPTY_S and an idle player is let go after IDLE_S: that is what lets the server sleep.
  */
-import { Room, type Client } from '@colyseus/core';
+import { CloseCode, Room, type Client } from '@colyseus/core';
+import { leaveBoard } from '../../src/app/warfare/sim/bounty';
 import { chatRecipients, cleanChat, createBucket, isChannel, maskProfanity, recordChat, takeToken, type ChatBucket } from '../../src/app/warfare/sim/chat';
 import { drainLedger, type LedgerEntry } from '../../src/app/warfare/sim/ledger';
 import { accept, decline, invite, INVITE_TTL_S, leave, partyOf } from '../../src/app/warfare/sim/party';
@@ -35,6 +36,8 @@ const STEPS_PER_SNAPSHOT = Math.round(SIM_HZ / SNAPSHOT_HZ);
 const MAX_CATCHUP_STEPS = 6;
 /** Inputs a client may queue; older ones are merged away so lag cannot build up. */
 const INPUT_QUEUE_MAX = 8;
+/** Steps over which the queue is watched: what never drains in that time is only delay, and is merged away. */
+const LAG_STEPS = 30;
 /** Token bucket per client: 60 inputs/s is normal; bursts up to 30 above that are tolerated. */
 const INPUT_RATE = 75;
 const INPUT_BURST = 30;
@@ -48,6 +51,8 @@ const IDLE_S = 10 * 60;
 const EMPTY_S = 60;
 /** Seconds between saves of each soldier while they play. */
 const SAVE_S = 60;
+/** The same after a trade, a pick-up or a death. */
+const HURRY_S = 5;
 /** Snapshots between looks at what changes slowly (prices, the supply drop, who is idle): twice a second. */
 const SLOW_EVERY = Math.round(SNAPSHOT_HZ / 2);
 /** Seconds between looks at the ground when nothing seems to have changed (a crate is full again). */
@@ -76,6 +81,9 @@ const RECENT_LINES = 5;
 /** Over-limit chat or party messages in a row before a client is dropped. */
 const CHAT_ABUSE_KICK = 60;
 
+/** Which front has each saved soldier, across the whole server. */
+const live = new Map<string, FrontRoom>();
+
 interface Player {
   /** Their soldier's id: a hash of their secret, or the session's for somebody without one (played unsaved). */
   id: string;
@@ -86,9 +94,15 @@ interface Player {
   /** Wall clock (ms) of the last sign of life, and of the last save with what it said. */
   activeAt: number;
   savedAt: number;
+  /** Something changed hands: save soon, or a crash would leave it with both. */
+  hurry: boolean;
   saved: string;
   silent: number;
   queue: InputMsg[];
+  /** The shortest the queue has been since `lagFrom` (a tick), and how many inputs are still to be merged away. */
+  low: number;
+  lagFrom: number;
+  excess: number;
   /** Highest seq received; older or repeated seqs are ignored. */
   lastSeq: number;
   /** Seq of the last input applied to the sim (acked in snapshots). */
@@ -112,6 +126,8 @@ interface Player {
   /** What this client was last told, so only changes are sent (sim/online.ts). */
   looks: Map<string, string>;
   thrown: Set<number>;
+  /** Loot on the ground they have seen. */
+  piles: Set<number>;
   groundAt: number;
   groundKey: string;
   ground: string;
@@ -122,7 +138,7 @@ interface Player {
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', news: [] as LedgerEntry[], recordAt: 0, queue: [] as InputMsg[], lastSeq: 0, ack: 0, silent: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', news: [] as LedgerEntry[], recordAt: 0, queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -145,6 +161,7 @@ export class FrontRoom extends Room {
   /** Last ledger row looked at for the players' own news. */
   private newsSeq = 0;
   private emptySince = Date.now();
+  private closing = false;
   /** Everyone who has been on this front, for the names in old records. */
   private readonly names = new Map<string, string>();
 
@@ -161,15 +178,24 @@ export class FrontRoom extends Room {
     this.onMessage('record', (client: Client, raw: unknown) => this.onRecord(client, raw));
     this.onMessage('*', () => { /* unknown types are ignored */ });
     this.setSimulationInterval(() => this.update(), 1000 / SIM_HZ);
-    this.clock.setInterval(() => void this.flushLedger(), frontConfig.ledgerFlushMs);
+    this.clock.setInterval(() => { void this.flushLedger(); void frontConfig.soldiers.flush(); }, frontConfig.ledgerFlushMs);
   }
 
   /** Throwing here refuses the join and the client tries again: better than a stranger's blank soldier over a saved one. */
   async onJoin(client: Client, options?: { name?: unknown; token?: unknown }): Promise<void> {
     const name = maskProfanity(cleanName(options?.name) ?? '') || `Guest ${1000 + Math.floor(Math.random() * 9000)}`;
     const known = soldierId(options?.token), id = known ?? client.sessionId;
-    const saved = known && !this.players.has(id) ? await frontConfig.soldiers.load(id) : null;
-    if (!this.clients.includes(client)) return; // gone while we looked
+    // One soldier, one place: another front that still has them writes them down and lets go first.
+    const other = live.get(id);
+    if (other && other !== this) other.release(id);
+    if (known) live.set(id, this);
+    let saved: unknown = null;
+    try { if (known && !this.players.has(id)) saved = await frontConfig.soldiers.load(id); } catch (err) {
+      if (live.get(id) === this && !this.players.has(id)) live.delete(id);
+      throw err;
+    }
+    if (known && live.get(id) !== this) throw new Error('joined another front meanwhile');
+    if (!this.clients.includes(client)) { if (known && !this.players.has(id)) live.delete(id); return; } // gone while we looked
 
     const now = Date.now();
     let p = this.players.get(id);
@@ -184,7 +210,7 @@ export class FrontRoom extends Room {
       const s = addSoldier(this.world, id, name, false);
       if (saved) this.restore(s, saved);
       p = {
-        ...untold(), id, client, goneAt: 0, keep: !!known, activeAt: now, savedAt: now, saved: '', last: IDLE_INPUT, tokens: INPUT_BURST, refillAt: now, overLimit: 0,
+        ...untold(), id, client, goneAt: 0, keep: !!known, activeAt: now, savedAt: now, hurry: false, saved: '', last: IDLE_INPUT, tokens: INPUT_BURST, refillAt: now, overLimit: 0,
         chat: createBucket(now / 1000), chatOver: 0, recent: [], bagTokens: BAG_OPS_PER_S, bagRefillAt: now, beatAt: 0,
       };
       this.players.set(id, p);
@@ -203,13 +229,24 @@ export class FrontRoom extends Room {
     p.queue = [];
     p.last = { ...IDLE_INPUT, aim: p.last.aim };
     // Without a secret nobody can come back for this soldier.
+    if (this.closing) return; // already written, and the last word
     if (!p.keep) { this.remove(p); return; }
     // Written down now: once the last player is gone the machine may be put to sleep at any moment.
     this.save(p);
   }
 
-  async onDispose(): Promise<void> {
+  /** The server is going to sleep or a newer one takes over: the war stops, everything is written, and only then do players
+   * leave. They come back within a second, to a server that must find the last word. */
+  onBeforeShutdown(): void {
+    this.closing = true;
     for (const p of this.players.values()) this.save(p, true);
+    void Promise.all([this.flushLedger(), frontConfig.soldiers.flush()]).finally(() => void this.disconnect(CloseCode.SERVER_SHUTDOWN));
+  }
+
+  async onDispose(): Promise<void> {
+    if (!this.closing) for (const p of this.players.values()) this.save(p, true);
+    this.closing = true;
+    for (const id of this.players.keys()) if (live.get(id) === this) live.delete(id);
     await Promise.all([this.flushLedger(), frontConfig.soldiers.flush()]);
     if (this.unsaved.length) console.error(`[front ${this.roomId}] ${this.unsaved.length} ledger rows could not be stored at shutdown`);
   }
@@ -235,10 +272,11 @@ export class FrontRoom extends Room {
   /** Write the soldier down when something changed. `closing`: this front ends, so posters riding on heads are written too. */
   private save(p: Player, closing = false): void {
     p.savedAt = Date.now();
+    p.hurry = false;
     const s = p.keep && this.world.soldiers.get(p.id);
     if (!s) return;
     const save = saveSoldier(this.world, s);
-    // While the front lives, a poster on a head somebody carries stays with the head: written down as well, it would be paid twice.
+    // While the front lives, a poster on a head stays with the head, wherever it lies: written down as well, it would be paid twice.
     if (!closing && save.bounties) {
       save.bounties = { ...save.bounties, mine: [...this.world.bounties.posted].flatMap(([target, lines]) => { const pay = lines.reduce((n, l) => n + (l.by === s.id ? l.pay : 0), 0); return pay ? [{ target, pay }] : []; }) };
     }
@@ -248,14 +286,26 @@ export class FrontRoom extends Room {
     void frontConfig.soldiers.save(p.id, s.name, json);
   }
 
+  /** Another front takes this soldier over. */
+  private release(id: string): void {
+    const p = this.players.get(id);
+    if (!p) return;
+    const old = p.client;
+    p.client = null;
+    old?.leave(LEAVE.elsewhere, 'opened elsewhere');
+    this.remove(p);
+  }
+
   /** Take a soldier off the front, with everything that is theirs: it comes back with them, so none of it may stay behind. */
   private remove(p: Player): void {
     const w = this.world, s = w.soldiers.get(p.id);
     this.leaveParty(p.id);
     this.save(p);
     this.players.delete(p.id);
+    for (const o of this.players.values()) o.looks.delete(p.id); // their browsers forget them too
+    if (live.get(p.id) === this) live.delete(p.id);
     if (s) {
-      if (p.keep) for (const [id, lines] of w.bounties.posted) w.bounties.posted.set(id, lines.filter(l => l.by !== s.id));
+      if (p.keep) leaveBoard(w, s.id);
       for (const i of s.inv.items.values()) if (i.head !== undefined) w.bounties.heads.delete(i.head);
       for (const g of [...w.armory.guns.values()]) if (g.holder === s.id || [...s.inv.items.values()].some(i => i.serial === g.serial)) w.armory.guns.delete(g.serial);
       w.arms.live = w.arms.live.filter(t => t.by !== s.id);
@@ -267,10 +317,16 @@ export class FrontRoom extends Room {
   /** Twice a second: soldiers whose player did not come back, idle players, and saves that are due. */
   private housekeeping(now: number): void {
     for (const p of [...this.players.values()]) {
-      if (!p.client) { if (now - p.goneAt > GRACE_S * 1000) this.remove(p); continue; }
+      if (!p.client) { if (now - p.goneAt > GRACE_S * 1000 && !this.fighting(p)) this.remove(p); continue; }
       if (now - p.activeAt > IDLE_S * 1000) p.client.leave(LEAVE.idle, 'idle');
-      else if (now - p.savedAt > SAVE_S * 1000) this.save(p);
+      else if (now - p.savedAt > (p.hurry ? HURRY_S : SAVE_S) * 1000) this.save(p);
     }
+  }
+
+  /** Closing the page does not get anybody out of a fight. */
+  private fighting(p: Player): boolean {
+    const s = this.world.soldiers.get(p.id);
+    return !!s?.alive && this.world.time < s.combatUntil;
   }
 
   onUncaughtException(err: Error, method: string): void {
@@ -298,10 +354,14 @@ export class FrontRoom extends Room {
     if (input.mx || input.my || input.fire || input.use || Math.abs(input.aim - was.aim) > 0.01) p.activeAt = now;
     p.lastSeq = input.seq;
     p.queue.push(input);
-    // Too far behind: fold the oldest into the next one, keeping one-shot presses (reload, swap, throw, hit, use).
-    while (p.queue.length > INPUT_QUEUE_MAX) {
-      const old = p.queue.shift()!;
-      const next = p.queue[0];
+    while (p.queue.length > INPUT_QUEUE_MAX) this.fold(p);
+  }
+
+  /** Merge the oldest input into the next one, keeping a tap on the trigger and one-shot presses (reload, swap, throw, hit, use). */
+  private fold(p: Player): void {
+    const old = p.queue.shift(), next = p.queue[0];
+    if (old && next) {
+      next.fire ||= old.fire;
       next.reload ||= old.reload;
       if (next.swap === null) next.swap = old.swap;
       if (!next.stance) next.stance = old.stance;
@@ -326,7 +386,7 @@ export class FrontRoom extends Room {
     const op = sanitizeBagOp(raw);
     if (!op) return;
     p.activeAt = now;
-    applyBagOp(this.world, me, op);
+    if (applyBagOp(this.world, me, op)) p.hurry = true;
   }
 
   /** The Locker is open: your totals and your guns' papers. At most twice a second. */
@@ -351,10 +411,10 @@ export class FrontRoom extends Room {
       if (!me || !client) continue;
       const key = `${me.invRev ?? 0}:${me.scrap ?? 0}:${me.guns[0].serial}:${me.guns[1].serial}`;
       if (key !== p.bagSent) { p.bagSent = key; client.send('bag', bagState(this.world, me)); }
-      const groundKey = `${this.world.loot.rev}:${me.invRev ?? 0}:${Math.round(me.x / 64)}:${Math.round(me.y / 64)}`;
+      const groundKey = `${this.world.loot.rev}:${me.invRev ?? 0}:${Math.round(me.x / 64)}:${Math.round(me.y / 64)}:${Math.round(me.aim * 3)}`;
       if (groundKey !== p.groundKey || t - p.groundAt > GROUND_S) {
         p.groundKey = groundKey; p.groundAt = t;
-        const ground = groundFor(this.world, me, this.names), said = JSON.stringify(ground);
+        const ground = groundFor(this.world, me, this.names, p.piles), said = JSON.stringify(ground);
         if (said !== p.ground) { p.ground = said; client.send('ground', ground); }
       }
       if (p.news.length) { client.send('news', p.news); p.news = []; }
@@ -483,6 +543,7 @@ export class FrontRoom extends Room {
     const now = performance.now();
     const dt = this.lastTick ? (now - this.lastTick) / 1000 : STEP;
     this.lastTick = now;
+    if (this.closing) return;
     // Nobody here: the war stands still, and closes if it stays that way.
     if (!this.players.size) {
       if (Date.now() - this.emptySince > EMPTY_S * 1000) void this.disconnect();
@@ -499,7 +560,10 @@ export class FrontRoom extends Room {
   /** One fixed step: apply one queued input per soldier, step the sim, send snapshots every STEPS_PER_SNAPSHOT. */
   stepOnce(): void {
     for (const [id, p] of this.players) {
+      if (p.excess > 0 && p.queue.length > 1) { p.excess--; this.fold(p); }
       const next = p.queue.shift();
+      p.low = Math.min(p.low, p.queue.length);
+      if (this.ticks - p.lagFrom >= LAG_STEPS) { p.excess = p.low; p.low = Infinity; p.lagFrom = this.ticks; }
       if (next) { p.last = next; p.ack = next.seq; p.silent = 0; }
       // Not a word for a while (a hidden tab, a bad line): the soldier stops instead of running on.
       else if (++p.silent === SILENT_STEPS) p.last = { ...IDLE_INPUT, aim: p.last.aim };
@@ -545,6 +609,7 @@ export class FrontRoom extends Room {
       const r = rows[i];
       this.newsSeq = r.seq;
       const p = this.players.get(r.actor);
+      if (p && r.kind === 'death') p.hurry = true;
       if (!p?.client || !isNews(r)) continue;
       // How far off your killer stood: the browser may never have seen them.
       const by = r.kind === 'death' && r.target ? this.world.soldiers.get(r.target) : undefined;

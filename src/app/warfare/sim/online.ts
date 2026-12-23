@@ -7,6 +7,7 @@
  * Pure TypeScript, no DOM: builders run on the server, `apply…` in the browser.
  */
 import { gunParts, itemFrom, itemView, learnGuns } from './bag';
+import { LOOT_REACH } from './loot';
 import { carried, type Head, type HeadOnBody, linesOn, type PriceLine } from './bounty';
 import { type GunRecord, gunRecord } from './guns';
 import { equipped } from './inventory';
@@ -17,7 +18,7 @@ import type { ItemView } from './protocol';
 import { TILE, type WeaponId } from './rules';
 import { SUPPLY, type SupplyDrop } from './supply';
 import { type Wanted, wantedList } from './wanted';
-import type { Soldier, World } from './world';
+import { canSee, type Soldier, type World } from './world';
 
 const round = Math.round;
 
@@ -79,10 +80,18 @@ export interface GroundMsg {
   crates: [number, number][];
 }
 
-export function groundFor(w: World, me: Soldier, names?: ReadonlyMap<string, string>): GroundMsg {
+/** `seen` remembers what this player has laid eyes on: it stays on their ground until it is gone or far behind. */
+export function groundFor(w: World, me: Soldier, names?: ReadonlyMap<string, string>, seen = new Set<number>()): GroundMsg {
   const near = (x: number, y: number) => Math.hypot(x - me.x, y - me.y) <= GROUND_RANGE;
   const parts: GroundMsg['parts'] = {}, n = w.map.size;
-  const piles = w.loot.piles.filter(p => p.of === me.id || near(p.x, p.y)).map((p): GroundMsg['piles'][number] => {
+  for (const id of seen) if (!w.loot.piles.some(p => p.id === id && near(p.x, p.y))) seen.delete(id);
+  const known = (p: World['loot']['piles'][number]) => {
+    if (p.of === me.id || seen.has(p.id)) return true;
+    if (!near(p.x, p.y) || (Math.hypot(p.x - me.x, p.y - me.y) > LOOT_REACH && !canSee(w, me, p.x, p.y))) return false;
+    seen.add(p.id);
+    return true;
+  };
+  const piles = w.loot.piles.filter(known).map((p): GroundMsg['piles'][number] => {
     gunParts(w, p.items, parts);
     const v: [number, number, number, ItemView[], number] = [p.id, round(p.x), round(p.y), p.items.map(itemView), round(Math.min(p.until, w.time + 1e6))];
     return p.of ? [...v, p.of] : v;

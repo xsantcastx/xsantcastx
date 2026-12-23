@@ -1,5 +1,5 @@
 import { applyBagOp } from './bag';
-import {
+import { leaveBoard,
   bodyInReach, BODY_S, bountyDeath, bountyTick, carried, GRUDGE_KILLS, GRUDGE_PAY, gunPay, HEAD_S, JUDGE_CONTRACTS, JUDGE_EVERY_S, linesOn, MARK_S,
   payFor, postBounty, POSTER_FEE, POSTER_MIN, STREAK_KILLS, STREAK_PAY, streakPay, total, turnIn, VETERAN_EVERY_S,
 } from './bounty';
@@ -252,6 +252,18 @@ describe('Warfare: bounties kept, sent and placed', () => {
     expect(loadSoldier(third.w, third.me, raw)).toBeTrue();
     expect(third.w.bounties.posted.size).toBe(0);
     expect(third.w.bounties.heads.size).toBe(0);
+  });
+
+  it('a player\'s poster is written down once: with who paid, never with the target too', () => {
+    const { w, me, vex } = front();
+    home(me); me.scrap = 1000; postBounty(w, me, 'vex', 300);
+    w.bounties.posted.get('vex')!.push({ from: 'soldier', pay: 40, by: 'long-gone', byName: 'x' });
+    expect(total(saveSoldier(w, vex).bounties!.onMe)).toBe(40);
+    expect(saveSoldier(w, me).bounties!.mine).toEqual([{ target: 'vex', pay: 300 }]);
+    leaveBoard(w, 'vex');
+    expect(total(w.bounties.posted.get('vex')!)).toBe(300);
+    leaveBoard(w, 'me');
+    expect(w.bounties.posted.has('vex')).toBeFalse();
   });
 
   it('only sane posters pass the wire', () => {

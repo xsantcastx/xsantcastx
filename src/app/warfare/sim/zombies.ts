@@ -317,6 +317,7 @@ export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks):
   }
   if (s.bot) driveRisenBot(w, s);
   const inp = s.input;
+  const inside = hooks.inSafeZone(s.x, s.y, w.time);
   const tryMove = risenWalk(w, s, dt, hooks.inSafeZone);
 
   // Fire is a swipe (one per press of the cooldown): it always plays, so the button never does nothing.

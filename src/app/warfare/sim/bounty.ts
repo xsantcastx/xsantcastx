@@ -125,6 +125,17 @@ const ours = (w: World, s: Soldier, l: PriceLine) => l.by === s.id || (l.by !== 
 
 // ── Posting ────────────────────────────────────────────────────────────────
 
+/** A poster paid by a player who is on this front: it is theirs to keep (sim/save.ts), whoever it hangs on. */
+export const heldByPayer = (w: World, l: PriceLine): boolean => l.from === 'soldier' && l.by !== undefined && w.soldiers.get(l.by)?.bot === false;
+
+/** A soldier leaves this front: what they paid for goes with them, and on their own head only what others here paid stays up. */
+export function leaveBoard(w: World, id: string): void {
+  for (const [target, lines] of w.bounties.posted) {
+    const left = lines.filter(l => l.by !== id && (target !== id || heldByPayer(w, l)));
+    if (left.length) w.bounties.posted.set(target, left); else w.bounties.posted.delete(target);
+  }
+}
+
 export function putUp(w: World, target: string, line: PriceLine): void {
   const lines = w.bounties.posted.get(target) ?? [];
   const same = lines.find(l => l.from === line.from && l.by === line.by);
@@ -268,7 +279,12 @@ export function bountyTick(w: World): void {
     } else b.streaks.delete(id);
     mark(w, s);
   }
-  for (const id of [...b.marks.keys(), ...b.posted.keys()]) if (!w.soldiers.has(id)) { b.marks.delete(id); b.posted.delete(id); }
+  for (const id of b.marks.keys()) if (!w.soldiers.has(id)) b.marks.delete(id);
+  // Somebody away: what soldiers paid waits for them, the rest ends.
+  for (const [id, lines] of b.posted) if (!w.soldiers.has(id)) {
+    const waits = lines.filter(l => l.from === 'soldier');
+    if (waits.length) b.posted.set(id, waits); else b.posted.delete(id);
+  }
 }
 
 function mark(w: World, s: Soldier): void {

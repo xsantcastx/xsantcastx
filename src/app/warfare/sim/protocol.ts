@@ -160,8 +160,8 @@ export interface PartyView { id: string; k: number; z: number; m: PartyMemberVie
 export interface JoinOptions { name: string; token?: string }
 /** What a device's secret looks like: long and random. Anything else plays unsaved. */
 export const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
-/** Why the server hung up. After these the client does not come back by itself. */
-export const LEAVE = { inputFlood: 4002, chatFlood: 4003, elsewhere: 4004, idle: 4005 } as const;
+/** Why the server hung up. After these the client does not come back by itself. (Colyseus keeps 4000 to 4010 for itself.) */
+export const LEAVE = { inputFlood: 4102, chatFlood: 4103, elsewhere: 4104, idle: 4105 } as const;
 
 const NAME_MAX = 16;
 /** Half of an emoji (a surrogate without its partner): shows as a box and some databases reject it. */

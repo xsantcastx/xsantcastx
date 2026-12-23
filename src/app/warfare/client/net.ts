@@ -84,6 +84,8 @@ const RETRY_S = [0.3, 1, 2, 3, 5] as const, GIVE_UP_S = 60;
 const LOSS: Readonly<Record<number, NetLoss>> = { [LEAVE.idle]: 'idle', [LEAVE.elsewhere]: 'elsewhere', [LEAVE.inputFlood]: 'kicked', [LEAVE.chatFlood]: 'kicked' };
 /** Snapshots waiting after the tab slept: only this many still make noise. */
 const FRESH_SNAPS = 10;
+/** Seconds without a snapshot before we stop talking (what piles up in a stalled line arrives as a flood), and before we call again. */
+const QUIET_S = 0.5, DEAD_S = 8;
 
 export class FrontNet {
   status: NetStatus = 'connecting';
@@ -94,6 +96,8 @@ export class FrontNet {
   /** performance.now()/1000 when the line was last good (or we began). */
   private goodAt = performance.now() / 1000;
   private retry = 0;
+  /** performance.now()/1000 of the last snapshot (or the welcome). */
+  private heardAt = 0;
   private room: FrontRoomConnection | null = null;
   private serverId: string | null = null;
   private seq = 0;
@@ -154,13 +158,14 @@ export class FrontNet {
         this.pending = []; this.inbox = []; this.frames = [];
         this.offset = m.time - performance.now() / 1000;
         this.fresh = true;
+        this.heardAt = performance.now() / 1000;
         this.status = 'online';
         this.loss = null;
         this.tries = 0;
         this.doors = m.doors ?? null;
       });
       on<RosterMsg>('roster', m => { this.roster = m; this.rosterIn = true; });
-      on<SnapshotMsg>('snap', m => { this.inbox.push(m); });
+      on<SnapshotMsg>('snap', m => { this.inbox.push(m); this.heardAt = performance.now() / 1000; });
       on<ChatLineMsg>('chat', m => this.social?.chat(m));
       on<SysMsg>('sys', m => this.social?.sys(m));
       on<InviteMsg>('invite', m => this.social?.invite(m));
@@ -178,13 +183,17 @@ export class FrontNet {
         if (this.closed) return;
         const why = LOSS[code];
         if (why) { this.lose(why); return; }
-        if (this.status === 'online') { this.goodAt = performance.now() / 1000; this.status = 'back'; }
-        this.again();
+        this.dropped();
       });
     } catch (err) {
       console.warn('[warfare] could not reach the front server', err);
       this.again();
     }
+  }
+
+  private dropped(): void {
+    if (this.status === 'online') { this.goodAt = performance.now() / 1000; this.status = 'back'; }
+    this.again();
   }
 
   /** Try again in a moment, or give up. */
@@ -264,6 +273,9 @@ export class FrontNet {
       for (const [i] of this.doors) world.events.push({ type: 'opening', i, s: 0, why: 'damage' });
       this.doors = null;
     }
+    const quiet = performance.now() / 1000 - this.heardAt;
+    if (quiet > DEAD_S) { const room = this.room; this.room = null; void room.leave(); this.dropped(); }
+    if (quiet > QUIET_S || !this.room) { me.input = { ...idleInput(), aim: input.aim }; this.interpolate(world); drainLedger(world.ledger); return; }
     if (this.meView) {
       const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: input.reload, swap: input.swap, stance: input.stance ?? null, use: !!input.use, barricade: !!input.barricade, toss: input.toss ?? 0, strike: !!input.strike };
       this.room.send('input', msg);

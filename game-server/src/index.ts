@@ -11,7 +11,7 @@
  *   SOLDIERS_DIR=./soldiers      each player's soldier between visits, one file each
  *   FIRESTORE_PROJECT=   keep all of the above in this Google project's Firestore instead of on disk (firestore.ts)
  */
-import { Server } from '@colyseus/core';
+import { matchMaker, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { FRONT_ROOM } from '../../src/app/warfare/sim/protocol';
 import { Firestore, FirestoreLedger, FirestoreModeration, FirestoreSoldiers } from './firestore';
@@ -23,6 +23,8 @@ import { FileSoldiers, SoldierVault } from './soldier-store';
 export async function startServer(port: number, gracefullyShutdown = true): Promise<Server> {
   const server = new Server({ transport: new WebSocketTransport(), gracefullyShutdown });
   server.define(FRONT_ROOM, FrontRoom);
+  // Players are put on a front; nobody opens or picks one.
+  matchMaker.controller.exposedMethods = ['joinOrCreate'];
   await server.listen(port);
   return server;
 }

@@ -17,7 +17,9 @@ import { MemorySink } from '../src/ledger-sink';
 import { FileSoldiers, MemorySoldiers, soldierId, SoldierVault, type SoldierStore } from '../src/soldier-store';
 import { FRONT_ROOM, LEAVE, type RosterMsg, type SnapshotMsg, type WelcomeMsg } from '../../src/app/warfare/sim/protocol';
 import type { BoardMsg, GroundMsg, LookMsg, RecordMsg, SupplyMsg } from '../../src/app/warfare/sim/online';
-import { postBounty } from '../../src/app/warfare/sim/bounty';
+import { carried, postBounty, total } from '../../src/app/warfare/sim/bounty';
+import { placeInBag } from '../../src/app/warfare/sim/inventory';
+import { sizer } from '../../src/app/warfare/sim/loot';
 import { record } from '../../src/app/warfare/sim/ledger';
 import { circleFree } from '../../src/app/warfare/sim/map';
 import { MAP_PX, TILE } from '../../src/app/warfare/sim/rules';
@@ -239,7 +241,7 @@ test('a poster on your head, loot at your feet and your own record arrive', asyn
   assert.ok(postBounty(a.front.world, a.me, b.id, 500));
   await until('the price on Ben', () => (b.got['board'] as BoardMsg)?.onMe.some(l => l.pay === 500));
   await until('Ben wanted, for Ana', () => (a.got['board'] as BoardMsg)?.wanted.some(p => p.id === b.id));
-  a.front.world.loot.piles.push({ id: 77, x: b.me.x + TILE * 6, y: b.me.y, until: a.front.world.time + 100, items: [{ uid: 9100, id: 'bandage', qty: 3 }] });
+  a.front.world.loot.piles.push({ id: 77, x: b.me.x - Math.sign(b.me.x - MAP_PX / 2 || 1) * TILE * 3, y: b.me.y, until: a.front.world.time + 100, items: [{ uid: 9100, id: 'bandage', qty: 3 }] });
   a.front.world.loot.rev++;
   await until('the loot', () => (b.got['ground'] as GroundMsg)?.piles.some(p => p[0] === 77));
   b.room.send('record');
@@ -264,6 +266,154 @@ test('your own news and nobody else\'s', async () => {
   assert.equal(a.got['news'][0].actor, a.id);
   await sleep(100);
   assert.ok(!(b.got['news'] ?? []).some((r: { actor: string }) => r.actor === a.id));
+});
+
+/** Close the front the way a deploy does, and open the next one for these players, in this order. */
+async function restart(tabs: Tab[], order: [string, string][]): Promise<Tab[]> {
+  const front = tabs[0].front;
+  front.onBeforeShutdown();
+  await until('everyone leaving', () => tabs.every(t => t.left !== null));
+  await until('the front closing', () => !matchMaker.getLocalRoomById(front.roomId));
+  const back: Tab[] = [];
+  for (const [n, c] of order) back.push(await Tab.join(n, secret(c)));
+  return back;
+}
+const priceOn = (t: Tab, id: string) => total(t.front.world.bounties.posted.get(id) ?? []);
+
+test('a poster is worth the same after a restart, whoever comes back first', async () => {
+  for (const order of [[['Ben', 'b'], ['Ana', 'a']], [['Ana', 'a'], ['Ben', 'b']]] as [string, string][][]) {
+    const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+    a.front.world.bounties.posted.clear();
+    a.me.scrap = 1000;
+    assert.ok(postBounty(a.front.world, a.me, b.id, 500));
+    const [x] = await restart([a, b], order);
+    await sleep(600); // the board's own sweep
+    assert.equal(priceOn(x, b.id), 500);
+    for (const t of Tab.all) if (t.left === null) await t.room.leave();
+    await x.front?.disconnect();
+  }
+});
+
+test('a poster waits while its target is away, and leaves with who paid', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b')), front = a.front;
+  a.me.scrap = 1000;
+  postBounty(front.world, a.me, b.id, 500);
+  await b.room.leave();
+  front.players.get(b.id)!.goneAt = 0;
+  await until('Ben leaving', () => !front.world.soldiers.has(b.id));
+  await sleep(1100);
+  assert.equal(priceOn(a, b.id), 500, 'still up');
+  const back = await Tab.join('Ben', secret('b'));
+  assert.equal(priceOn(back, b.id), 500, 'and not doubled');
+  await a.room.leave();
+  front.players.get(a.id)!.goneAt = 0;
+  await until('Ana leaving', () => !front.world.soldiers.has(a.id));
+  assert.equal(priceOn(back, b.id), 0);
+  await Tab.join('Ana', secret('a'));
+  assert.equal(priceOn(back, b.id), 500);
+});
+
+test('a head in the bag survives a restart once, before or after its target is back', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b')), w = a.front.world;
+  w.bounties.heads.set(50, { id: 50, target: 'p-away', name: 'Dan', lines: [{ from: 'soldier', pay: 500, by: a.id, byName: 'Ana' }] });
+  assert.ok(placeInBag(b.me.inv, sizer(w), { uid: 9200, id: 'bounty_sack', qty: 1, head: 50 }));
+  const [ben] = await restart([a, b], [['Ben', 'b'], ['Ana', 'a']]);
+  await sleep(600);
+  assert.deepEqual(carried(ben.front.world, ben.me).map(h => [h.name, total(h.lines)]), [['Dan', 500]]);
+  assert.equal(priceOn(ben, 'p-away'), 0, 'not on the board as well');
+});
+
+test('nobody can open a second front to copy a soldier', async () => {
+  const a = await Tab.join('Ana', secret('a'));
+  const client = new Client(`ws://127.0.0.1:${port}`);
+  await assert.rejects(client.create(FRONT_ROOM, { name: 'Ana', token: secret('a') }));
+  await assert.rejects(client.joinById(a.room.roomId, { name: 'Eve', token: secret('e') }));
+  // Two fronts can exist when one is full: the soldier is let go by the first, with the latest Scrap.
+  a.me.scrap = 444;
+  const first = a.front;
+  await first.lock();
+  const two = await Tab.join('Ana', secret('a'));
+  assert.notEqual(two.room.roomId, a.room.roomId);
+  assert.ok(!first.world.soldiers.has(a.id));
+  assert.equal(two.me.scrap, 444);
+  await until('the first being told', () => a.left === LEAVE.elsewhere);
+});
+
+test('a slow store: nobody is sent away before their soldier is written', async () => {
+  const slow: SoldierStore = { load: id => store.load(id), save: async (id, n, j) => { await sleep(400); await store.save(id, n, j); } };
+  frontConfig.soldiers = new SoldierVault(slow);
+  const a = await Tab.join('Ana', secret('a'));
+  a.me.scrap = 9000;
+  let atLeave = 0;
+  a.room.onLeave(() => { atLeave = (JSON.parse(store.saves.get(a.id) ?? '{}') as { scrap: number }).scrap; });
+  a.front.onBeforeShutdown();
+  await until('leaving', () => a.left !== null);
+  assert.equal(atLeave, 9000);
+});
+
+test('a reload and picking up rounds show in the browser\'s bag', async () => {
+  const a = await Tab.join('Ana', secret('a')), rounds = (items: { id: string; qty: number }[]) => items.reduce((n, i) => n + (i.id.startsWith('ammo') ? i.qty : 0), 0);
+  const ours = () => rounds([...a.me.inv.items.values()]);
+  const before = ours();
+  assert.ok(before > 0);
+  a.me.guns[a.me.active].ammo = 0;
+  a.send({ reload: true });
+  await until('the reload', () => ours() < before);
+  await sleep(200);
+  assert.equal(rounds((a.got['bag'].items as [number, string, number][]).map(([, id, qty]) => ({ id, qty }))), ours());
+});
+
+test('a hiccup on the line: nobody is thrown out and the delay goes away again', async () => {
+  const a = await Tab.join('Ana', secret('a')), p = a.front.players.get(a.id)!;
+  a.stop();
+  await sleep(200);
+  for (let i = 0; i < 12; i++) a.send();
+  const pump = setInterval(() => a.send(), 1000 / 60);
+  await sleep(2500);
+  let sum = 0;
+  for (let i = 0; i < 40; i++) { sum += p.queue.length; await sleep(15); }
+  clearInterval(pump);
+  assert.equal(a.left, null);
+  assert.ok(sum / 40 < 2.5, `still ${sum / 40} inputs behind`);
+});
+
+test('a friend who left and came back is described again', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+  faceOff(a, b);
+  await until('Ben seen', () => !!a.looks[b.id]);
+  await b.room.leave();
+  a.front.players.get(b.id)!.goneAt = 0;
+  await until('Ben gone', () => !a.front.players.has(b.id));
+  delete a.looks[b.id];
+  faceOff(a, await Tab.join('Ben', secret('b')));
+  await until('Ben seen again', () => !!a.looks[b.id]);
+});
+
+test('closing the page in a fight leaves the soldier standing in it', async () => {
+  const a = await Tab.join('Ana', secret('a')), front = a.front;
+  faceOff(a, await Tab.join('Ben', secret('b')));
+  a.me.combatUntil = front.world.time + 2;
+  await a.room.leave();
+  front.players.get(a.id)!.goneAt = 0;
+  await sleep(1200);
+  assert.ok(front.world.soldiers.has(a.id));
+  await until('the fight being over', () => !front.world.soldiers.has(a.id));
+});
+
+test('loot behind a wall is not sent until you have seen it', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b')), w = a.front.world;
+  faceOff(a, b);
+  a.me.inSafe = false;
+  let spot: { x: number; y: number } | null = null;
+  for (let k = 0; k < 400 && !spot; k++) { const x = a.me.x + Math.cos(k) * 500, y = a.me.y + Math.sin(k) * 500; if (!lineOfSight(w, a.me.x, a.me.y, x, y)) spot = { x, y }; }
+  w.loot.piles.push({ id: 80, ...spot!, until: w.time + 100, items: [{ uid: 9300, id: 'bandage', qty: 1 }] }, { id: 81, x: a.me.x + TILE * 3, y: a.me.y, until: w.time + 100, items: [{ uid: 9301, id: 'bandage', qty: 1 }] });
+  w.loot.rev++;
+  const ids = () => ((a.got['ground'] as GroundMsg)?.piles ?? []).map(p => p[0]);
+  await until('the pile in front', () => ids().includes(81));
+  assert.ok(!ids().includes(80));
+  a.input.aim = Math.PI;
+  await sleep(300);
+  assert.ok(ids().includes(81), 'looking away does not make it vanish');
 });
 
 test('the vault keeps a soldier it could not write, hands it back, and writes it later', async () => {
