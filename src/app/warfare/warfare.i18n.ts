@@ -117,6 +117,8 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.locker.victims': { en: 'Top victims', es: 'Víctimas principales' },
   'warfare.locker.nemesis': { en: 'Killed you most', es: 'Quien más te mató' },
   'warfare.locker.none': { en: 'Nobody yet', es: 'Nadie todavía' },
+  'warfare.locker.more': { en: 'More', es: 'Más' },
+  'warfare.locker.less': { en: 'Back', es: 'Volver' },
   'warfare.locker.statsNote': { en: 'Every shot, hit, kill and death on this front is in the war ledger. These totals are kept on this device until accounts open.', es: 'Cada disparo, impacto, baja y muerte de este frente queda en el registro de guerra. Estos totales se guardan en este dispositivo hasta que abran las cuentas.' },
 
   'warfare.skin.kills': { en: 'Kills to spend', es: 'Bajas para gastar' },
@@ -284,6 +286,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.bounty.seen': { en: 'Seen {{s}} s ago', es: 'Visto hace {{s}} s' },
   'warfare.bounty.unseen': { en: 'Not seen yet', es: 'Aún sin ver' },
   'warfare.bounty.hunt': { en: 'Hunt', es: 'Cazar' },
+  'warfare.bounty.back': { en: 'Back to the posters', es: 'Volver a los carteles' },
   'warfare.bounty.stop': { en: 'Stop the hunt', es: 'Dejar la caza' },
   'warfare.bounty.nobody': { en: 'Nobody is wanted right now. The Judge puts up a new face every few minutes.', es: 'Ahora no se busca a nadie. El Juez cuelga una cara nueva cada pocos minutos.' },
   'warfare.bounty.map': { en: 'Where they were last seen', es: 'Dónde se les vio por última vez' },

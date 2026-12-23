@@ -1120,20 +1120,12 @@
   .wf-locker > .wf-l-foot > .wf-l-note { display: none; }
   .wf-locker > .wf-l-foot .wf-btn { min-height: 36px; }
 }
-/* Bounties on one screen: wanted posters on the left, the Judge's map and price form in a column on the right. */
-.wf-l-page [data-testid='wf-bounties'] { display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: 24px; align-content: start; }
-.wf-l-page [data-testid='wf-bounties'] > * { grid-column: 1; }
-.wf-l-page [data-testid='wf-bounties'] > .wf-l-judge { grid-column: 2; grid-row: 1 / span 8; grid-template-columns: 1fr; margin-top: 0; gap: 10px; }
-.wf-l-page .wf-l-judge .wf-l-map { width: 180px; height: 180px; }
-.wf-l-page .wf-l-posters { grid-template-columns: repeat(auto-fill, minmax(130px, 160px)); }
 /* A phone on its side: the Locker reads across like a desktop (not stacked), and its foot is one short row. */
 @media (max-height: 520px) {
   .wf-l-page .wf-l-body { flex-direction: row; gap: 10px; }
   .wf-l-page .wf-l-doll { width: 240px; flex: none; }
   .wf-locker > .wf-l-foot { flex-direction: row; align-items: center; gap: 8px; }
   .wf-locker > .wf-l-foot .wf-btn { padding: 0 12px; font-size: 12px; }
-  .wf-l-page [data-testid='wf-bounties'] { grid-template-columns: minmax(0, 1fr) 260px; }
-  .wf-l-page .wf-l-posters { grid-template-columns: repeat(auto-fill, minmax(110px, 130px)); }
 }
 /* A phone on its side has ~390 px: the tabs name the page (no plaque), the close stone sits in the tab row,
    and the frame is thin, so the tab body keeps as much height as it can. */
@@ -1151,4 +1143,156 @@
   .wf-l-page .wf-l-plate h3 { margin: 6px 0 4px; }
   .wf-l-page .wf-l-plate td, .wf-l-page .wf-l-plate .wf-l-rows td { padding: 3px 6px; }
   .wf-l-page .wf-l-note { margin-top: 6px; }
+}
+
+/* Each Locker tab has a layout of its own that fits at full size (thread "Make Warfare feel like Fortnite",
+   2026-12-23): content is cut before anything shrinks. Text floor 13 px on desktop, 12 px on a phone; 44 px targets. */
+.wf-l-page .wf-l-body > .wf-l-wide { align-self: stretch; display: flex; flex-direction: column; min-height: 0; }
+.wf-l-swap { align-self: center; margin-top: 10px; min-height: 44px; }
+.wf-l-counter .wf-l-swap { margin: 0 0 0 auto; align-self: center; }
+
+/* Bounties: the posters are the page; "Put a price on someone" swaps it for the Judge's form. */
+.wf-l-page [data-testid='wf-bounties'] .wf-l-counter { position: static; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin: 0 0 8px; padding: 0; background: none; }
+.wf-l-page [data-testid='wf-bounties'] .wf-l-counter p { margin: 0; font-size: 14px; }
+.wf-l-page [data-testid='wf-bounties'] .wf-l-turnin { margin: 0 0 8px; }
+.wf-l-page [data-testid='wf-bounties'] .wf-l-onme { margin: 0 0 8px; padding: 6px 10px; }
+.wf-l-page .wf-l-posters { flex: 1 1 0; min-height: 0; display: flex; gap: 18px; justify-content: center; align-items: stretch; }
+.wf-l-page .wf-l-poster { flex: 0 1 260px; min-width: 0; height: auto; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.wf-l-page .wf-l-poster canvas,
+.wf-l-page .wf-l-poster:nth-child(even) canvas { flex: 1 1 0; min-height: 0; width: 100%; aspect-ratio: auto; object-fit: contain; transform: none; box-shadow: none; outline: 0; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.7)); }
+.wf-l-page .wf-l-poster.on canvas { filter: drop-shadow(0 0 2px rgb(232 62 44)) drop-shadow(0 0 2px rgb(232 62 44)) drop-shadow(0 6px 10px rgb(0 0 0 / 0.7)); }
+.wf-l-page .wf-l-poster p { flex: none; margin: 0; font-size: 13px; text-align: center; }
+.wf-l-page .wf-l-poster .wf-btn { min-height: 44px; font-size: 13px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wf-l-page .wf-l-judge { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 440px); justify-content: center; align-items: center; gap: 28px; margin: 0; }
+.wf-l-page .wf-l-judge .wf-l-map { width: min(300px, 42vh); height: min(300px, 42vh); }
+.wf-l-page .wf-l-post .wf-l-note { font-size: 13px; }
+
+/* Stats: the six numbers that matter and the gun table; the rest behind More. */
+.wf-l-page .wf-l-big { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.wf-l-page .wf-l-big span { font-size: 13px; }
+.wf-l-page .wf-l-big b { font-size: 34px; }
+.wf-l-page .wf-l-small-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wf-l-page .wf-l-small-tiles span { font-size: 13px; }
+.wf-l-page .wf-l-small-tiles b { font-size: 22px; }
+.wf-l-page .wf-l-guntable { margin-top: 14px; font-size: 15px; }
+.wf-l-page [data-testid='wf-stats'] .wf-l-cols { margin-top: 14px; }
+.wf-l-page .wf-l-more { margin-top: auto; }
+
+/* Front: a card per soldier; Invite on the card, Mute and Report after a tap on the name. */
+.wf-l-page .wf-l-front { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; width: 100%; }
+.wf-l-soldier { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border: 1px solid rgb(42 34 25); background: rgb(13 11 9); }
+.wf-l-soldier.open { border-color: rgb(120 92 56); }
+.wf-l-name { flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; text-align: left; font: inherit; font-size: 15px; color: var(--wf-bone); background: none; border: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-l-soldier .wf-btn { min-height: 44px; padding: 0 12px; font-size: 13px; }
+
+@media (max-height: 520px) {
+  .wf-l-page [data-testid='wf-bounties'] .wf-l-counter p { font-size: 12px; }
+  .wf-l-page .wf-l-posters { gap: 12px; }
+  .wf-l-page .wf-l-poster p, .wf-l-page .wf-l-poster .wf-btn { font-size: 12px; }
+  .wf-l-page .wf-l-poster p { display: none; }
+  .wf-l-page .wf-l-judge { gap: 16px; }
+  .wf-l-page .wf-l-judge .wf-l-map { width: 170px; height: 170px; }
+  .wf-l-page .wf-l-post { gap: 6px; }
+  .wf-l-page .wf-l-post .wf-l-note { font-size: 12px; margin: 0; }
+  .wf-l-swap { margin-top: 6px; }
+  .wf-l-page .wf-l-big b { font-size: 24px; }
+  .wf-l-page .wf-l-big span, .wf-l-page .wf-l-small-tiles span { font-size: 12px; }
+  .wf-l-page .wf-l-small-tiles b { font-size: 18px; }
+  .wf-l-page .wf-l-guntable { margin-top: 8px; font-size: 13px; }
+  .wf-l-name { font-size: 13px; }
+  .wf-l-soldier .wf-btn { font-size: 12px; }
+}
+
+/* Loadout on screens up to 800 px tall: the guns are big tiles on the left, the war paper fills the rest in two
+   columns (kills, top victims, main specs); the paper's header, lineage and stamp are cut. */
+@media (max-height: 800px) {
+  .wf-l-page .wf-l-body:has(.wf-paper) { align-items: stretch; }
+  .wf-l-page .wf-l-doll { width: 300px; display: flex; flex-direction: column; }
+  .wf-l-page .wf-l-doll .wf-l-small { display: none; }
+  .wf-l-page .wf-l-doll .wf-l-who { font-size: 20px; margin: 0; }
+  .wf-l-page .wf-l-slots { flex: 1 1 0; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+  .wf-l-page .wf-l-slot { min-height: 0; height: auto; }
+  .wf-l-page .wf-paper { flex: 1 1 0; min-width: 0; max-width: none; margin: 0; padding: 16px 24px; transform: none; }
+  .wf-l-page .wf-paper-head, .wf-l-page .wf-paper > h3, .wf-l-page .wf-paper-line, .wf-l-page .wf-paper-stamp { display: none; }
+  .wf-l-page .wf-paper-name { margin: 0 0 2px; font-size: 28px; }
+  .wf-l-page .wf-paper-cols { grid-template-columns: 1fr 1fr; gap: 28px; }
+  .wf-l-page .wf-paper h3 { margin: 10px 0 2px; }
+  .wf-l-page .wf-paper-row { line-height: 1.55; font-size: 15px; }
+}
+@media (max-height: 520px) {
+  .wf-l-page .wf-l-doll { width: 200px; }
+  .wf-l-page .wf-l-doll .wf-l-who { font-size: 15px; }
+  .wf-l-page .wf-l-slots { flex-direction: column; gap: 6px; margin-top: 6px; }
+  .wf-l-page .wf-l-slot { display: grid; grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 4px; gap: 0; }
+  .wf-l-page .wf-l-slot-art { width: 100%; height: auto; min-height: 0; flex: 1; }
+  .wf-l-page .wf-l-slot-art img { max-height: 40px; }
+  .wf-l-page .wf-l-slot b { font-size: 13px; }
+  .wf-l-page .wf-l-slot span:last-child { font-size: 12px; letter-spacing: 0.04em; }
+  .wf-l-page .wf-paper { padding: 8px 14px; }
+  .wf-l-page .wf-paper-name { font-size: 18px; }
+  .wf-l-page .wf-paper-sub { font-size: 12px; padding-bottom: 4px; }
+  .wf-l-page .wf-paper-cols { gap: 16px; }
+  .wf-l-page .wf-paper h3 { margin: 4px 0 0; font-size: 12px; }
+  .wf-l-page .wf-paper-row { font-size: 13px; line-height: 1.3; }
+}
+/* Today: tighter rows on short screens, nothing under the text floor. */
+@media (max-height: 800px) {
+  .wf-l-page .wf-l-goals li { padding: 8px 12px; gap: 4px 16px; }
+  .wf-l-page [data-testid='wf-today'] h3 { margin: 10px 0 6px; font-size: 13px; }
+  .wf-l-page [data-testid='wf-today'] .wf-l-note { font-size: 13px; }
+}
+@media (max-height: 520px) {
+  .wf-l-page .wf-l-goals li { padding: 4px 10px; gap: 2px 12px; }
+  .wf-l-page .wf-l-goals b { font-size: 14px; }
+  .wf-l-page .wf-l-goals .wf-l-price, .wf-l-page .wf-l-goals .wf-l-count { font-size: 12px; }
+  .wf-l-page .wf-l-goals .wf-l-count { min-width: 56px; }
+  .wf-l-page [data-testid='wf-today'] h3 { margin: 4px 0 2px; font-size: 12px; }
+  .wf-l-page [data-testid='wf-today'] .wf-l-note, .wf-l-page [data-testid='wf-today'] .wf-l-drop { font-size: 12px; margin: 4px 0 0; }
+}
+/* Text and targets on the floor: slot labels, table heads, the skins' gun picker and purse. */
+.wf-l-page .wf-l-slot span:last-child { font-size: 13px; }
+.wf-l-page .wf-l-rows tr.head td { font-size: 13px; }
+.wf-l-page .wf-l-purse span { font-size: 13px; }
+.wf-l-page .wf-l-hands .wf-btn { min-height: 44px; font-size: 13px; }
+.wf-l-page .wf-l-post label { font-size: 13px; }
+@media (max-height: 800px) {
+  /* Today: each challenge is one row (name, bar, count, pay). */
+  .wf-l-page .wf-l-goals li { grid-template-columns: minmax(0, 1fr) minmax(80px, 200px) auto auto; grid-template-areas: 'b bar n pay'; }
+  .wf-l-page .wf-l-goals li > b { grid-area: b; }
+  .wf-l-page .wf-l-goals li > progress { grid-area: bar; }
+  .wf-l-page .wf-l-goals li > .wf-l-count { grid-area: n; min-width: 0; }
+  .wf-l-page .wf-l-goals li > .wf-l-price { grid-area: pay; }
+  /* Skins: the whole ladder on one row. */
+  .wf-l-page .wf-l-ladder { grid-template-columns: repeat(8, minmax(0, 1fr)); max-width: none; }
+  .wf-l-page .wf-l-judge .wf-l-map { width: min(260px, 36vh); height: min(260px, 36vh); }
+}
+@media (max-height: 520px) {
+  .wf-l-page .wf-l-slot span:last-child, .wf-l-page .wf-l-rows tr.head td, .wf-l-page .wf-l-purse span,
+  .wf-l-page .wf-l-hands .wf-btn, .wf-l-page .wf-l-post label { font-size: 12px; }
+  .wf-l-page .wf-l-skin-art { height: 48px; }
+  .wf-l-page .wf-l-skin { padding: 6px 4px; gap: 4px; }
+  .wf-l-page .wf-l-skin b { font-size: 12px; letter-spacing: 0.02em; }
+  .wf-l-page .wf-l-ladder { gap: 6px; margin-top: 8px; }
+  .wf-l-page .wf-l-judge .wf-l-map { width: 140px; height: 140px; }
+  .wf-l-page .wf-l-post h3 { display: none; }
+  /* 44 px targets on a phone too: the tabs, the close stone and the foot. */
+  .wf-l-page .wf-l-tab { min-height: 44px; }
+  .wf-l-x { height: 44px; width: 44px; }
+  .wf-locker > .wf-l-foot .wf-btn { min-height: 44px; }
+}
+.wf-l-page [data-testid='wf-stats'] .wf-l-cols { grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-height: 520px) {
+  .wf-l-page [data-testid='wf-stats'] .wf-l-cols { margin-top: 0; gap: 16px; }
+  .wf-l-page [data-testid='wf-stats'] .wf-l-cols h3 { margin: 0 0 2px; font-size: 12px; }
+  .wf-l-page .wf-l-small-tiles div { padding: 4px 6px; }
+}
+@media (max-height: 520px) {
+  .wf-l-page .wf-l-small-tiles span { padding: 2px 4px 0; }
+  .wf-l-page .wf-l-small-tiles b { padding: 2px 4px; }
+  .wf-l-page .wf-l-small-tiles { gap: 4px; }
+}
+.wf-l-page .wf-l-more { align-self: center; min-width: 200px; }
+@media (max-height: 520px) {
+  .wf-l-page .wf-l-post .wf-l-on { display: none; }
+  .wf-l-page [data-testid='wf-bounties'] .wf-l-counter { margin-bottom: 4px; }
 }
