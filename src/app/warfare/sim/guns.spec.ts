@@ -5,6 +5,7 @@ import {
   createArmory, damageBonusPct, fitAttachment, gunDamage, gunPlayerKill, gunRecord, gunSummary, gunZombieKill,
   issueGun, nameGun, playerKillKp, settleKillLoot, tierFor, type Holder,
 } from './guns';
+import { applyBagOp } from './bag';
 import { createLedger } from './ledger';
 import { activeGunSummary, addSoldier, createWorld, step, type SoldierInput } from './world';
 
@@ -37,6 +38,10 @@ describe('Warfare guns: serials, records and lineage', () => {
     gunZombieKill(a, l, 1, g.serial, 'walker', 120, { x: 0, y: 0 });
     expect(gunPlayerKill(a, l, 2, g.serial, who('a', 10), 0, 300)).toBe(12);
     expect(gunPlayerKill(a, l, 3, g.serial, who('a', 10), 0, 50)).toBe(0); // same victim inside 10 minutes
+    // A page reloaded into an earlier hour: the old payment is no reason to refuse this one.
+    const early = issueGun(a, l, 0, 'ridgeback', who('me'));
+    early.lastPaid['a'] = 5000;
+    expect(gunPlayerKill(a, l, 3, early.serial, who('a', 10), 0, 50)).toBe(12);
     gunPlayerKill(a, l, 4, g.serial, who('b', 50), 0, 40);
     gunPlayerKill(a, l, 5, g.serial, who('c', 1), 3, 40);
     gunPlayerKill(a, l, 6, g.serial, who('d', 1), 0, 40);
@@ -86,7 +91,7 @@ describe('Warfare guns: serials, records and lineage', () => {
     expect(kinds).toContain('gunDropped');
   });
 
-  it('in the sim: a player kill hands the victim\'s veteran rifle to the killer; the victim respawns with a fresh one', () => {
+  it('in the sim: a player\'s hands keep their gun; the victim\'s veteran rifle waits in their bag and is taken on purpose', () => {
     const w = createWorld(1, 0);
     const k = addSoldier(w, 'k', 'Killer', false);
     const v = addSoldier(w, 'v', 'Victim', false);
@@ -101,11 +106,15 @@ describe('Warfare guns: serials, records and lineage', () => {
     k.input = input({ fire: true, aim: 0 });
     for (let i = 0; i < 120 && v.alive; i++) step(w, 1 / 60);
     expect(v.alive).toBeFalse();
+    expect(k.guns[0].serial).toBe(mySerial);
+    const pile = w.loot.piles.find(p => p.of === 'v')!, inst = pile.items.find(i => i.serial === vetSerial)!;
+    k.x = pile.x; k.y = pile.y;
+    expect(applyBagOp(w, k, { op: 'take', pile: pile.id, uid: inst.uid })).toBeTrue();
+    expect(applyBagOp(w, k, { op: 'equip', uid: inst.uid, slot: 'gun1' })).toBeTrue();
     expect(k.guns[0].serial).toBe(vetSerial);
     const rec = gunRecord(w.armory, vetSerial)!;
-    expect(rec.owners.map(o => o.id)).toEqual(['v', 'k']);
+    expect(rec.owners.map(o => [o.id, o.how])).toEqual([['v', 'start'], ['k', 'taken']]);
     expect(gunRecord(w.armory, mySerial)!.kills.player).toBe(1);
-    expect(gunRecord(w.armory, mySerial)!.holder).toBeNull();
     expect(activeGunSummary(w, 'k')!.serial).toBe(vetSerial);
     // Respawn: a new serial in the lost slot, the other slot unchanged.
     const pistol = v.guns[1].serial;

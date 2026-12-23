@@ -47,6 +47,7 @@ export function skinKill(w: World, s: Soldier, serial: string): void {
   if (!g || s.bot) return;
   const b = bookOf(s, g.weapon), next = SKINS[b.bought + 1];
   s.skins = { ...s.skins, [g.weapon]: { ...b, kills: b.kills + 1 } };
+  s.invRev = (s.invRev ?? 0) + 1; // the count goes to its owner with the bag
   if (next && b.kills + 1 === next.kills) w.events.push({ type: 'skinReady', victim: s.id, weapon: g.weapon, name: next.id });
 }
 

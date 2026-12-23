@@ -100,6 +100,7 @@ export class WarfareComponent {
             t: (key, vars) => this.t(key, vars),
             touch: this.touch(),
             onMenu: () => this.zone.run(() => this.toggleMenu()),
+            onReady: () => this.zone.run(() => this.started.set(true)),
             // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
             onThrowable: held => this.throwable.set(held),
             onStance: s => this.posture.set(s),
@@ -116,7 +117,6 @@ export class WarfareComponent {
       });
       (this.el.nativeElement as HTMLElement).addEventListener('pointerup', secondThumb);
       this.showSound();
-      this.started.set(true);
     });
     destroyRef.onDestroy(() => {
       this.game?.stop();

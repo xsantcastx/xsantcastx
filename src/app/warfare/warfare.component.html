@@ -31,7 +31,7 @@
       <p>{{ t('warfare.no3d') }} <a routerLink="/play">{{ t('warfare.menu.library') }}</a></p>
     </div>
   } @else if (!started()) {
-    <p class="wf-loading">{{ t('warfare.loading') }}</p>
+    <p class="wf-loading" role="status" data-testid="wf-loading">{{ t('warfare.loading') }}</p>
   }
 
   <button type="button" class="wf-btn wf-menu-btn" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">

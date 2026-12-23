@@ -66,6 +66,8 @@ const SHADOW = { desk: { perTile: 36, max: 2048, torch: 1024 }, phone: { perTile
 const SHADOW_BIAS = 0.12;
 /** Figures this far (tiles) past the edge of the screen are still drawn, for the shadows they throw in. */
 const EDGE = 2.5;
+/** The loading cover lifts by now (ms), whatever is still on its way: then the built stand-ins show. */
+const READY_MAX_MS = 20_000;
 /** Time (ms) a frame may spend sending textures to the GPU while new models wait to be shown. */
 const UPLOAD_MS = 6;
 
@@ -149,6 +151,12 @@ export class WarScene {
   private city: CityKit | null = null;
   /** Doors, windows and roofs of the enterable houses (client/houses3d.ts) once loaded. */
   private houses: HouseArt | null = null;
+  /**
+   * Your soldier, in everything they wear, and the city are in: only now is the world worth showing. Shown
+   * earlier, you saw a stand-in soldier in kit you don't own turn into your own (owner, 2026-12-23: "two
+   * different skins"). Never rejects; a failed or slow download gives the stand-ins instead.
+   */
+  readonly ready: Promise<void>;
   /** The Forge's soldier and undead models once loaded (client/models.ts); built figures until then. */
   private models: WarModels | null = null;
   /** The supply plane, its crate and the flare (client/supply3d.ts). */
@@ -196,10 +204,12 @@ export class WarScene {
       spark: new BoxGeometry(0.05, 0.05, 0.05),
     };
 
-    this.buildMap(world);
+    const city = this.buildMap(world);
     this.supply = new SupplyArt(this.scene);
     this.arms = new ArmsArt(this.scene, id => this.models?.loose(id) ?? null);
-    WarModels.load(phone).then(async m => {
+    const soldiers = WarModels.load(phone).then(async m => {
+      const me = world.soldiers.get(meId);
+      if (me) await m.fetch(this.worn(me, m), me.guns.map(g => g.id));
       await this.upload(m.materials());
       this.models = m;
       this.dropFigures();
@@ -207,6 +217,7 @@ export class WarScene {
       void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
     }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));
+    this.ready = Promise.race([Promise.all([city, soldiers]), new Promise(r => setTimeout(r, READY_MAX_MS))]).then(() => undefined);
     this.rings = this.buildSafeZones(world.map);
 
     // Tracers: one pooled line set, additive so they glow in the dark.
@@ -219,7 +230,7 @@ export class WarScene {
 
   // ── Static world ──────────────────────────────────────────────────────────
 
-  private buildMap(world: World): void {
+  private buildMap(world: World): Promise<void> {
     const map = world.map;
     const n = map.size;
     const floors = floorTextures();
@@ -301,7 +312,7 @@ export class WarScene {
     this.scene.add(crateMesh);
     this.dressing = buildDressing(this.scene, this.fields, map);
     // The city kit streams in after the first frame; the boxes stand in until it has (or if it fails).
-    planHouses(map).then(async houses => {
+    return planHouses(map).then(async houses => {
       const [city, art] = await Promise.all([
         buildCity(this.fields, map, placeProps(map, 7), houses.statics),
         buildHouseArt(this.scene, map, houses).catch(err => { console.warn('Warfare house art did not load.', err); return null; }),
@@ -393,16 +404,22 @@ export class WarScene {
   }
 
   /** The Forge pieces a soldier is drawn in: what they wear, or a scavenger's kit when their body isn't sent to us. */
-  private worn(s: Soldier): string[] {
+  private worn(s: Soldier, models = this.models): string[] {
     if (!s.inv?.equip) return OTHER_LOOK;
     const ids: string[] = [];
     for (const slot of GEAR_SLOTS) {
       const it = equipped(s.inv, slot);
-      if (it && this.models?.wearable(it.id)) ids.push(it.id);
+      if (it && models?.wearable(it.id)) ids.push(it.id);
     }
     // Players start in the base body (undershirt and shorts); a bot with nothing on wears the scavenger kit.
     const look = ids.length || !s.bot ? ids : OTHER_LOOK;
     return this.sacks.has(s.id) ? [...look, 'bounty_sack_worn'] : look;
+  }
+
+  /** What your figure is drawn in right now: item ids, or null for the built stand-in (tests). */
+  look(): string[] | null {
+    const fig = this.soldiers.get(this.meId), rig = fig && modelRig(fig);
+    return rig ? rig.sig.split(',').filter(Boolean) : null;
   }
 
   /** Who carries a head right now: the sack hangs from their belt. */

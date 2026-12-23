@@ -262,7 +262,9 @@ export function takeFromPile(w: World, s: Soldier, pile: Pile, uid?: number): nu
       const placed = placeInBag(s.inv, sizer(w), inst);
       if (!placed && !wearIfBare(w, s, inst.uid)) { s.inv.items.delete(inst.uid); continue; }
       pile.items.splice(pile.items.indexOf(inst), 1);
-      if (inst.serial) transferGun(w.armory, w.ledger, w.time, inst.serial, s, 'found');
+      delete inst.leftBy;
+      // Out of a dead soldier's bag it was taken, and its record says from whom.
+      if (inst.serial) transferGun(w.armory, w.ledger, w.time, inst.serial, s, pile.of && pile.of !== s.id ? 'taken' : 'found');
       record(w.ledger, { t: w.time, kind: 'pickup', actor: s.id, name: inst.id, n: 1, serial: inst.serial, x: s.x, y: s.y });
       if (placed) wearIfBare(w, s, inst.uid);
       moved++;
@@ -279,6 +281,7 @@ export function dropItem(w: World, s: Soldier, uid: number): boolean {
   if (!inst) return false;
   if (inst.serial) dropGun(w.armory, w.ledger, w.time, inst.serial, s);
   record(w.ledger, { t: w.time, kind: 'drop', actor: s.id, name: inst.id, n: inst.qty, serial: inst.serial, x: s.x, y: s.y });
+  inst.leftBy = s.id;
   const here = nearestPile(w, s.x, s.y, TILE * 0.6);
   if (here) { here.items.push(inst); here.until = Math.max(here.until, w.time + PILE_S); w.loot.rev++; }
   else spill(w, s.x, s.y, [inst]);
@@ -289,7 +292,7 @@ export function dropItem(w: World, s: Soldier, uid: number): boolean {
  * A soldier died: everything in the bag and on the body except the two guns in hand (those follow the
  * kill rules in sim/guns.ts) falls in a drop bag where they fell. Bank it or lose it.
  */
-export function deathDrop(w: World, s: Soldier): Pile | null {
+export function deathDrop(w: World, s: Soldier, own = false): Pile | null {
   // Guns still in their hands stay with them; one that fell from their hands (holder none) joins the bag.
   const held = (slot: 'gun1' | 'sidearm') => {
     const inst = equipped(s.inv, slot);
@@ -305,7 +308,8 @@ export function deathDrop(w: World, s: Soldier): Pile | null {
     if (rec && rec.holder !== null) continue; // taken by the killer: it is in their hands now
     items.push(inst);
   }
-  items.push(...materialise(w, [{ id: 'scrap', qty: SOLDIER_PAY }], s));
+  // Nobody is paid for a soldier who blew themselves up, or it would be a way to print Scrap.
+  if (!own) items.push(...materialise(w, [{ id: 'scrap', qty: SOLDIER_PAY }], s));
   return spill(w, s.x, s.y, items, DEATH_BAG_S, s.id);
 }
 
@@ -336,7 +340,7 @@ export function lootTick(w: World): void {
     if (!p || p.of) continue; // a dead soldier's bag is opened on purpose (use, or the Bag screen)
     for (const inst of [...p.items]) {
       const kind = itemDef(inst.id)?.kind;
-      if (kind && AUTO_PICKUP.has(kind) && inst.head === undefined) takeFromPile(w, s, p, inst.uid);
+      if (kind && AUTO_PICKUP.has(kind) && inst.head === undefined && inst.leftBy !== s.id) takeFromPile(w, s, p, inst.uid);
       if (!w.loot.piles.includes(p)) break;
     }
   }
