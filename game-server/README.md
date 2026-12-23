@@ -1,7 +1,7 @@
 # Warfare front server
 
-The server-authoritative game server for XsantcastX Warfare (`/play/warfare`). **Not deployed.**
-The site stays offline-with-bots until `WARFARE_SERVER_URL` in `src/app/warfare/client/net.ts` is set.
+The server-authoritative game server for XsantcastX Warfare (`/play/warfare`). **It runs on Vercel
+and sleeps when nobody plays: [DEPLOY.md](DEPLOY.md).** Only the live site uses it; everywhere else the game plays the bots.
 
 - **Colyseus 0.18** (`@colyseus/core` + `@colyseus/ws-transport`), Node 24, TypeScript.
 - **One room = one front** of up to 100 soldiers on Ashfall (room name `front`; `joinOrCreate` fills a
@@ -44,6 +44,7 @@ The site stays offline-with-bots until `WARFARE_SERVER_URL` in `src/app/warfare/
 
 | File | What it does |
 | --- | --- |
+| `api/front.ts` | The starter (a Vercel Function): wakes the server, and puts it to sleep. |
 | `src/index.ts` | Boot: env config, `Server` + WebSocket transport, defines the `front` room. |
 | `src/front-room.ts` | The room: input queue, rate limit, fixed 60 Hz step, 15 Hz snapshots, who is who, saves, ledger flush. |
 | `src/visibility.ts` | Per-client snapshot: `canSee` filter for soldiers, Walkers and events. |
@@ -79,12 +80,12 @@ Point one browser at it (dev server, `npx ng serve`): in the console on the site
 | `LEDGER_FLUSH_MS` | 3000 | Ledger drain interval (min 500). |
 | `MODERATION_DIR` | ./moderation | Chat words and player reports (JSON lines; moderators only). |
 | `SOLDIERS_DIR` | ./soldiers | One file per player's soldier. |
+| `STARTER_URL` | (none) | The starter to ask every minute whether to stay awake. |
 | `FIRESTORE_PROJECT` | (none) | Keep all three in this project's Firestore instead of on disk. |
 
-## Deploying (instructions only; nothing has been created)
+## Deploying to an always-on machine (not in use)
 
-**Recommended: Google Cloud Run, which sleeps when nobody plays: [DEPLOY.md](DEPLOY.md).** An always-on machine
-(about $20 a month) is the alternative:
+**The live server is on Vercel: [DEPLOY.md](DEPLOY.md).** An always-on machine (about $20 a month) is the alternative:
 
 One small VM per region, one process per VM. A front of 100 at 60 Hz is light (the sim is a few hundred
 soldiers and Walkers); a 2 vCPU / 2 GB VM holds several fronts. Suggested: EU (e.g. Frankfurt) and US

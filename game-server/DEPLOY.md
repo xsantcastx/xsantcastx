@@ -1,10 +1,43 @@
-# Switching the Warfare server on (Google Cloud Run)
+# Where the Warfare server runs (Vercel)
 
-**Not done yet: it can cost money, so the owner says when.** Everything below is ready to run.
+**On since 2026-12-23.** The owner approved about $4 to $6 a month plus a little for data. Ask before going past that.
 
-The server sleeps when nobody plays. The first player's browser wakes it (a few seconds); it closes by itself about a
-minute after the last one leaves (`EMPTY_S`), and a forgotten tab is let go after 10 minutes (`IDLE_S`). Google charges
-only while somebody is connected.
+Vercel project `warfare-front` (root directory `game-server`). Two parts:
+
+- **The starter**, `api/front.ts`, a Vercel Function at `https://warfare-front.vercel.app/api/front`. The live site asks
+  it where to play (`WARFARE_SERVER_URL` in `src/app/warfare/client/net.ts`).
+- **The server**, one Vercel Sandbox named `warfare-front`: a small machine in Paris that keeps its disk while it sleeps.
+  The starter wakes it with the newest `bundle/server.js`. While it runs, it asks the starter every minute whether to go
+  on: yes while there is a front, sleep when there is none.
+
+| Setting (`api/front.ts`) | Why |
+| --- | --- |
+| `LEASE_MS` 5 min | If the server crashes, the machine stops by itself. |
+| `HOURS_A_MONTH` 200 | The ceiling on the bill: about 7 cents an hour (2026-12 prices), so about $14. After it, everybody plays the bots until the 1st. |
+| `keepLastSnapshots` 3, never expiring | The disk holds the soldiers. |
+
+**A new version** ships by itself: merging to `main` a change to `game-server/` or `src/app/warfare/sim/` deploys the
+project, and the next wake runs it. A front that is being played keeps the old version until everybody has left. A browser
+that meets another `PROTOCOL_VERSION` plays with bots until then.
+
+**Off:** empty `WARFARE_SERVER_URL` and merge.
+
+**Never delete the sandbox:** it holds every soldier and the war record, and its address
+(`sb-5yp6zio3xa0e.vercel.run`) is in `connect-src` in `firebase.json`. If it is ever made again, put the new address there,
+then run `node scripts/firebase-to-vercel.js` and `node scripts/verify-csp-hashes.js`. Localhost does not show a missing
+address.
+
+**Look inside:** `/vercel/front/` on the machine has `server.log`, `last.log` (the run before), `soldiers/`, `ledger/` and
+`moderation/`. The starter's own errors are in the project's runtime logs.
+
+**What is stored:** one file per soldier, named by a hash of a secret kept in the player's browser, so clearing the
+browser's data loses the soldier. The war record, chat lines and player reports are JSON lines.
+
+---
+
+# The other way: Google Cloud Run (not in use)
+
+Tested in Docker, never on Google. It costs money, so the owner says when.
 
 | Setting | Why |
 | --- | --- |
