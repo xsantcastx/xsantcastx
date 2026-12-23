@@ -425,6 +425,15 @@ test('a price on a head nobody took is not lost when everyone goes home', async 
   assert.equal(priceOn(back, b.id), 300);
 });
 
+test('a price outlives its payer leaving and the carrier dying', async () => {
+  const b = await Tab.join('Ben', secret('b')), front = b.front, w = front.world;
+  w.bounties.posted.clear();
+  w.bounties.heads.set(61, { id: 61, target: b.id, name: 'Ben', lines: [{ from: 'soldier', pay: 300, by: 'gone', byName: 'Ana' }] });
+  w.bounties.bodies.push({ head: 61, x: 0, y: 0, until: w.time + 100 });
+  const [again] = await restart([b], [['Ben', 'b']]);
+  assert.equal(priceOn(again, b.id), 300);
+});
+
 test('a press at the end of a stall still counts', async () => {
   const a = await Tab.join('Ana', secret('a'));
   a.stop();

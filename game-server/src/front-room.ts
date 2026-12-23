@@ -11,7 +11,7 @@
  * empty front closes after EMPTY_S and an idle player is let go after IDLE_S: that is what lets the server sleep.
  */
 import { CloseCode, Room, type Client } from '@colyseus/core';
-import { leaveBoard } from '../../src/app/warfare/sim/bounty';
+import { heldByPayer, leaveBoard } from '../../src/app/warfare/sim/bounty';
 import { chatRecipients, cleanChat, createBucket, isChannel, maskProfanity, recordChat, takeToken, type ChatBucket } from '../../src/app/warfare/sim/chat';
 import { drainLedger, type LedgerEntry } from '../../src/app/warfare/sim/ledger';
 import { accept, decline, invite, INVITE_TTL_S, leave, partyOf } from '../../src/app/warfare/sim/party';
@@ -288,7 +288,7 @@ export class FrontRoom extends Room {
     const save = saveSoldier(this.world, s);
     // While the front lives, a poster on a head stays with the head, wherever it lies: written down as well, it would be paid twice.
     if (!leaving && save.bounties) {
-      save.bounties = { ...save.bounties, mine: [...this.world.bounties.posted].flatMap(([target, lines]) => { const pay = lines.reduce((n, l) => n + (l.by === s.id ? l.pay : 0), 0); return pay ? [{ target, pay }] : []; }) };
+      save.bounties = { ...save.bounties, onMe: (this.world.bounties.posted.get(s.id) ?? []).filter(l => !heldByPayer(this.world, l)), mine: [...this.world.bounties.posted].flatMap(([target, lines]) => { const pay = lines.reduce((n, l) => n + (l.by === s.id ? l.pay : 0), 0); return pay ? [{ target, pay }] : []; }) };
     }
     const json = JSON.stringify({ ...save, names: recordOf(this.world, s, this.names).names });
     if (json === p.saved) return;

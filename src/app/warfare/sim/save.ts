@@ -8,7 +8,7 @@
  * Pure TypeScript, no DOM.
  */
 import { handsToBag, refreshGear } from './bag';
-import { headsAmong, type Head, heldByPayer, POSTER_MAX, type PriceLine, putUp, unclaimed } from './bounty';
+import { headsAmong, type Head, heldByPayer, payerGone, POSTER_MAX, type PriceLine, putUp, unclaimed } from './bounty';
 import { type Daily, readDaily } from './challenges';
 import { GUN_TIERS, type GunRecord, gunRecord } from './guns';
 import { blockFree, findSpot, type ItemInst, type Placed, slotAccepts } from './inventory';
@@ -58,12 +58,13 @@ export function saveSoldier(w: World, s: Soldier): SoldierSave | FallenSave {
 function saveBounties(w: World, s: Soldier, items: readonly ItemInst[]): BountySave {
   const heads = headsAmong(w, items);
   // Every poster is written down once: with the player who paid while it hangs on the board, or on a head that no player
-  // carries; with the player who carries the head otherwise; and with its target only when nobody here paid for it.
+  // carries; with the player who carries the head otherwise; and with its target only when whoever paid is not here.
   const mine = new Map<string, number>();
   const add = (target: string, lines: readonly PriceLine[]) => { for (const l of lines) if (l.by === s.id) mine.set(target, (mine.get(target) ?? 0) + l.pay); };
   for (const [target, lines] of w.bounties.posted) add(target, lines);
   for (const h of unclaimed(w)) add(h.target, h.lines);
-  return { mine: [...mine].map(([target, pay]) => ({ target, pay })), onMe: (w.bounties.posted.get(s.id) ?? []).filter(l => !heldByPayer(w, l)), heads };
+  const orphans = unclaimed(w).filter(h => h.target === s.id).flatMap(h => h.lines.filter(l => payerGone(w, l)));
+  return { mine: [...mine].map(([target, pay]) => ({ target, pay })), onMe: [...(w.bounties.posted.get(s.id) ?? []).filter(l => !heldByPayer(w, l)), ...orphans], heads };
 }
 
 const line = (l: PriceLine): PriceLine | null => {

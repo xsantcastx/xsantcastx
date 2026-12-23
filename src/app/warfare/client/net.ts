@@ -87,6 +87,8 @@ const LOSS: Readonly<Record<number, NetLoss>> = { [LEAVE.idle]: 'idle', [LEAVE.e
 const FRESH_SNAPS = 10;
 /** Seconds without a snapshot before we stop talking (what piles up in a stalled line arrives as a flood), and before we call again. */
 const QUIET_S = 0.5, DEAD_S = 8;
+/** A throw or a blow pressed longer ago than this is forgotten. */
+const STALE_S = 1;
 
 export class FrontNet {
   status: NetStatus = 'connecting';
@@ -105,6 +107,8 @@ export class FrontNet {
   private pending: InputMsg[] = [];
   /** Presses made while the line was quiet, for the first message after it. */
   private held: Pick<SoldierInput, 'reload' | 'swap' | 'toss' | 'strike'> = { reload: false, swap: null };
+  /** When the held throw or blow was pressed: a grenade nobody expects any more stays in the hand. */
+  private heldAt = 0;
   private inbox: SnapshotMsg[] = [];
   /** The slower messages, newest only, put into the world on the next step; and the last heartbeat pulse. */
   private bagIn: BagStateMsg | null = null;
@@ -162,6 +166,7 @@ export class FrontNet {
         this.offset = m.time - performance.now() / 1000;
         this.fresh = true;
         this.heardAt = performance.now() / 1000;
+        this.held = { reload: false, swap: null };
         this.status = 'online';
         this.loss = null;
         this.tries = 0;
@@ -278,6 +283,8 @@ export class FrontNet {
     }
     const quiet = performance.now() / 1000 - this.heardAt;
     if (quiet > DEAD_S) { const room = this.room; this.room = null; void room.leave(); this.dropped(); }
+    if (input.toss || input.strike) this.heldAt = performance.now() / 1000;
+    if (performance.now() / 1000 - this.heldAt > STALE_S) { this.held.toss = 0; this.held.strike = false; }
     const { reload, swap, toss, strike } = this.held;
     const press = { reload: reload || input.reload, swap: input.swap ?? swap, toss: input.toss || toss, strike: strike || input.strike };
     if (quiet > QUIET_S || !this.room) { this.held = press; me.input = { ...idleInput(), aim: input.aim }; this.interpolate(world); drainLedger(world.ledger); return; }

@@ -128,6 +128,9 @@ const ours = (w: World, s: Soldier, l: PriceLine) => l.by === s.id || (l.by !== 
 /** A poster paid by a player who is on this front: it is theirs to keep (sim/save.ts), whoever it hangs on. */
 export const heldByPayer = (w: World, l: PriceLine): boolean => l.from === 'soldier' && l.by !== undefined && w.soldiers.get(l.by)?.bot === false;
 
+/** A poster whose payer has left the front (their head was in somebody's bag then): it is kept with the soldier it hangs on. */
+export const payerGone = (w: World, l: PriceLine): boolean => l.from === 'soldier' && l.by !== undefined && !w.soldiers.has(l.by);
+
 /** A soldier leaves this front: what they paid for goes with them, and on their own head only what others here paid stays up. */
 export function leaveBoard(w: World, id: string): void {
   for (const [target, lines] of w.bounties.posted) {
@@ -136,8 +139,9 @@ export function leaveBoard(w: World, id: string): void {
   }
   // Their price on a head nobody has claimed goes too; a head worth nothing any more is gone.
   for (const h of unclaimed(w)) {
-    if (!h.lines.some(l => l.by === id)) continue;
-    h.lines = h.lines.filter(l => l.by !== id);
+    const left = h.lines.filter(l => l.by !== id && !(h.target === id && payerGone(w, l)));
+    if (left.length === h.lines.length) continue;
+    h.lines = left;
     if (h.lines.length) continue;
     w.bounties.heads.delete(h.id);
     w.bounties.bodies = w.bounties.bodies.filter(q => q.head !== h.id);
