@@ -33,11 +33,12 @@ import { risenWalk } from '../sim/zombies';
 import { addSoldier, idleInput, inSafeZone, moveSoldier, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 
 /**
- * Where this build finds its front server. Empty = offline with bots. An https address is the starter
+ * Where the live site finds its front server; empty = offline with bots. Everywhere else (your own machine, tests,
+ * previews) the game plays the bots, so nothing but a player wakes the paid server. An https address is the starter
  * (game-server/api/front.ts): it wakes the server and answers where it is. A ws or wss address is a server itself:
  * a tester can point one browser at one with localStorage `xw.server` = `ws://localhost:2567`.
  */
-export const WARFARE_SERVER_URL = '';
+export const WARFARE_SERVER_URL = 'https://warfare-front.vercel.app/api/front';
 
 const SOLO = 'xw.solo';
 let wentSolo = false;
@@ -62,7 +63,7 @@ function soldierToken(): string {
 }
 
 export function frontServerUrl(): string | null {
-  let url = WARFARE_SERVER_URL;
+  let url = /^(www\.)?xsantcastx\.com$/.test(location.hostname) ? WARFARE_SERVER_URL : '';
   // The last visit could not reach the server: this one plays the bots, the next one tries again.
   try { if (sessionStorage.getItem(SOLO)) { sessionStorage.removeItem(SOLO); wentSolo = true; return null; } } catch { /* storage blocked */ }
   try { url = localStorage.getItem('xw.server') || url; } catch { /* storage blocked */ }
