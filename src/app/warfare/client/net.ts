@@ -33,10 +33,12 @@ import { risenWalk } from '../sim/zombies';
 import { addSoldier, idleInput, inSafeZone, moveSoldier, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 
 /**
- * The front server for this build. Empty = offline with bots (the default until servers run).
- * A tester can point one browser at a server with localStorage `xw.server` = `ws://localhost:2567`.
+ * Where the live site finds its front server; empty = offline with bots. Everywhere else (your own machine, tests,
+ * previews) the game plays the bots, so nothing but a player wakes the paid server. An https address is the starter
+ * (game-server/api/front.ts): it wakes the server and answers where it is. A ws or wss address is a server itself:
+ * a tester can point one browser at one with localStorage `xw.server` = `ws://localhost:2567`.
  */
-export const WARFARE_SERVER_URL = '';
+export const WARFARE_SERVER_URL = 'https://warfare-front.vercel.app/api/front';
 
 const SOLO = 'xw.solo';
 let wentSolo = false;
@@ -61,11 +63,20 @@ function soldierToken(): string {
 }
 
 export function frontServerUrl(): string | null {
-  let url = WARFARE_SERVER_URL;
+  let url = /^(www\.)?xsantcastx\.com$/.test(location.hostname) ? WARFARE_SERVER_URL : '';
   // The last visit could not reach the server: this one plays the bots, the next one tries again.
   try { if (sessionStorage.getItem(SOLO)) { sessionStorage.removeItem(SOLO); wentSolo = true; return null; } } catch { /* storage blocked */ }
   try { url = localStorage.getItem('xw.server') || url; } catch { /* storage blocked */ }
-  return /^wss?:\/\/[^\s]+$/.test(url) ? url : null;
+  return /^(wss?|https):\/\/[^\s]+$/.test(url) ? url : null;
+}
+
+/** The server's own address. The starter answers once the server is up; 503 is its monthly limit: no server today. */
+async function serverAddress(url: string): Promise<string | null> {
+  if (!url.startsWith('https:')) return url;
+  const res = await fetch(url, { cache: 'no-store' });
+  if (res.status === 503) return null;
+  if (!res.ok) throw new Error(`the starter answered ${res.status}`);
+  return (await res.json() as { url: string }).url;
 }
 
 /** How far behind the newest snapshot others are drawn (two snapshot gaps, rides out one lost packet). */
@@ -162,9 +173,11 @@ export class FrontNet {
       this.again();
     }, TRY_S * 1000);
     try {
-      const { Client } = await import('./colyseus-sdk');
+      const [address, { Client }] = await Promise.all([serverAddress(this.url), import('./colyseus-sdk')]);
+      if (this.closed || attempt !== this.attempt) return;
+      if (!address) { this.lose('unreachable'); return; }
       const opts = { name: this.name, token: this.token } satisfies JoinOptions;
-      const room = await new Client(this.url).joinOrCreate(FRONT_ROOM, opts);
+      const room = await new Client(address).joinOrCreate(FRONT_ROOM, opts);
       if (this.closed || attempt !== this.attempt) { void room.leave(); return; }
       room.reconnection.enabled = false; // the kit only retries the same seat; joining again also works on a front that restarted
       this.room = room;
