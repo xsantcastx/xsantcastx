@@ -48,12 +48,15 @@
   @if (menuOpen()) {
     <div class="wf-locker" role="dialog" aria-modal="false" [attr.aria-label]="t('warfare.locker.title')" data-testid="wf-menu-panel">
       <div class="wf-l-dim"></div>
+      <!-- One stone page in an iron frame, like Mags' store and the Bag (D2's stash): title plaque, tabs, close. -->
+      <div class="wf-l-page">
+      <h2 class="wf-l-plaque">{{ t('warfare.locker.tab.' + tab()) }}</h2>
+      <button type="button" class="wf-l-x" [attr.aria-label]="t(touch() ? 'warfare.locker.backTouch' : 'warfare.locker.back')" (click)="toggleMenu()"></button>
       <div class="wf-l-tabs" role="tablist">
         @for (k of tabs; track k) {
           <button type="button" role="tab" class="wf-l-tab" [class.on]="tab() === k" [attr.aria-selected]="tab() === k"
             [attr.data-testid]="'wf-tab-' + k" (click)="tab.set(k)">{{ t('warfare.locker.tab.' + k) }}</button>
         }
-        <button type="button" class="wf-l-tab wf-l-back" (click)="toggleMenu()">{{ t(touch() ? 'warfare.locker.backTouch' : 'warfare.locker.back') }}</button>
       </div>
 
       @if (view(); as v) {
@@ -209,7 +212,6 @@
                   }
                 </div>
               </div>
-              <p class="wf-l-note">{{ t('warfare.bounty.note') }}</p>
             </section>
           }
 
@@ -330,6 +332,7 @@
           }
         </div>
       }
+      </div>
 
       <div class="wf-l-foot">
         <p class="wf-l-note">{{ touch() ? t('warfare.menu.touch') : t('warfare.menu.keys') }} · {{ t('warfare.menu.running') }}</p>

@@ -8,6 +8,7 @@
  * Esc (or the Locker button) opens the Locker: loadout, skins and your ledger stats, with the war zone still
  * running behind it. The Locker and the phone buttons are plain DOM so they are real, focusable, ≥ 44 px buttons.
  */
+import { bagArtVars, loadStonePhoto } from './client/bag-art';
 import { cornerUrl, ironUrl, paperBloodUrl, paperUrl, wearUrl } from './client/grime';
 import {
   afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, effect, ElementRef, inject, NgZone, signal, viewChild, viewChildren,
@@ -82,6 +83,9 @@ export class WarfareComponent {
       // The HUD canvas draws in Cinzel and Alegreya: fetch both now so its first labels are not drawn in a fallback face.
       void document.fonts?.load('700 11px Cinzel');
       void document.fonts?.load('600 13px Alegreya');
+      // The Locker wears the Bag's stone, iron frame and plaque (one look for every page).
+      const host = this.el.nativeElement as HTMLElement;
+      void loadStonePhoto().then(() => { for (const [k, v] of Object.entries(bagArtVars())) host.style.setProperty(k, v); });
       this.zone.runOutsideAngular(() => {
         this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
           t: (key, vars) => this.t(key, vars),
