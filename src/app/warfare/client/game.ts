@@ -66,6 +66,10 @@ const SAVE_S = 5;
 const HURT_HP = 40;
 /** A thumb is this rough (radians): aim within it of someone you can see and the shot goes to them. */
 const THUMB_AIM = 0.16;
+/** A gun is held this high (tiles): the mouse aims at the point above the ground there, where the shot is seen to pass. */
+const GUN_H = 1;
+/** Half the width of a body on screen (px): the crosshair is on them inside it. */
+const BODY_PX = 15;
 /** Lines of a pile's contents shown when you stand over it. */
 const PILE_LINES = 5;
 /** The sight mask's pixels per CSS pixel. */
@@ -544,7 +548,7 @@ export class WarfareGame {
       }
       fire = v.len > 0.35; // auto-fire while the aim stick is pushed
     } else if (!this.host.touch) {
-      const p = this.view.groundPoint(this.mouseX, this.mouseY);
+      const p = this.foeUnder(this.mouseX, this.mouseY) ?? this.view.groundPoint(this.mouseX, this.mouseY, GUN_H);
       if (p) aim = Math.atan2(p.y - this.me.y, p.x - this.me.x);
     } else if (mx || my) {
       aim = Math.atan2(my, mx); // no aim stick: face where you walk
@@ -557,7 +561,7 @@ export class WarfareGame {
       const far = itemDef(inHand(this.me)?.id ?? '')?.throwable?.range ?? 0;
       const foe = this.host.touch ? this.foeAhead(aim, far, 0.6) : null;
       const p = this.host.touch ? foe : this.view.groundPoint(this.mouseX, this.mouseY);
-      if (foe) aim = Math.atan2(foe.y - this.me.y, foe.x - this.me.x);
+      if (p) aim = Math.atan2(p.y - this.me.y, p.x - this.me.x); // it lands on the ground you point at
       toss = p ? Math.max(1, Math.hypot(p.x - this.me.x, p.y - this.me.y)) : PHONE_TOSS;
     } else if (strike && this.host.touch) {
       const foe = this.foeAhead(aim, (itemDef(blade(this.me)?.id ?? '')?.melee ?? BUTT).reach + 12, Math.PI);
@@ -567,6 +571,21 @@ export class WarfareGame {
     const over = this.holdBarricade && !!headHere(this.world, this.me);
     return { mx, my, aim, fire, reload: this.pressedReload || this.keys.has('KeyR'), swap: this.pressedSwap, stance: this.pressedStance,
       use: this.pressedUse || this.keys.has('KeyE') || over, barricade: (this.holdBarricade && !over) || this.keys.has('KeyF'), toss, strike };
+  }
+
+  /**
+   * The body you can see under the crosshair, head to feet. The camera looks down at a slant, so the ground behind
+   * someone's chest is a step past them: without this a shot at the chest flies by (D2 picks the body too).
+   */
+  private foeUnder(px: number, py: number): { x: number; y: number } | null {
+    let best: { x: number; y: number } | null = null, near = BODY_PX;
+    const look = (o: { x: number; y: number }, tall: number, head?: number) => {
+      const feet = this.view.toScreen(o.x, o.y), top = this.view.toScreen(o.x, o.y, tall), off = Math.abs(px - feet.x);
+      if (off < near && py < feet.y + 6 && py > top.y - 4 && this.sees(o.x, o.y, head)) { best = o; near = off; }
+    };
+    for (const z of this.world.zombies) look(z, 1.6);
+    for (const s of this.world.soldiers.values()) if (s !== this.me && s.alive) look(s, s.stance === 'prone' ? 0.6 : s.stance === 'crouch' ? 1.1 : 1.6, headOf(s));
+    return best;
   }
 
   /** The nearest body you can see and hurt within `reach` and `half` radians of `aim`, or null. */

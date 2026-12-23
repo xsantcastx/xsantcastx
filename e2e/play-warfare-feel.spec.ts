@@ -12,6 +12,8 @@ interface Hooks {
   stageZombie(): void;
   giveKit(): void;
   shootAt(id: string): boolean;
+  soldierPos(id: string): { x: number; y: number; alive: boolean } | null;
+  screenOf(x: number, y: number): { x: number; y: number };
 }
 const call = <T, A>(page: Page, fn: (h: Hooks, a: A) => T, arg?: A) =>
   page.evaluate(`(${fn.toString()})(window.__warfare, ${JSON.stringify(arg)})`) as Promise<T>;
@@ -31,6 +33,21 @@ test.describe('desktop', () => {
     expect(await call(page, (h, who) => h.shootAt(who!), id)).toBe(true);
     await expect.poll(() => call(page, h => h.feedback().banner), { timeout: 20_000, intervals: [50] }).toMatch(/^You killed \w+/);
     expect((await call(page, h => h.feedback())).numbers.some(n => n.tone === 'kill' && n.n > 0)).toBe(true);
+  });
+
+  test('a shot at the chest hits the body, not the ground behind it', async ({ page }) => {
+    test.setTimeout(120_000);
+    await enter(page);
+    const id = await call(page, h => h.stageBounty(60));
+    // The camera leans toward the crosshair, so follow the body until it settles.
+    for (let i = 0; i < 4; i++) {
+      const p = await call(page, (h, who) => { const s = h.soldierPos(who!)!; return h.screenOf(s.x, s.y); }, id);
+      await page.mouse.move(p.x, p.y - 24);
+      await page.waitForTimeout(500);
+    }
+    await page.mouse.down();
+    await expect.poll(() => call(page, (h, who) => h.soldierPos(who!)!.alive, id), { timeout: 30_000 }).toBe(false);
+    await page.mouse.up();
   });
 });
 

@@ -26,7 +26,8 @@ look stays dark Diablo 2.)
 3. Uncommon loot and better stands in a beam of its rarity colour, by day and night. A pile names its best item, and
    beside you it lists what is in it. A rare find has its own chime.
 4. The key and one or two words sit on the crate, pile, door or trader itself. On a phone that plate is the button.
-5. A thumb aiming close to an enemy in sight is nudged onto them. A mouse never is.
+5. A thumb aiming close to an enemy in sight is nudged onto them. A mouse never is, but it means what it points
+   at: a crosshair on someone's chest shoots them, not the ground behind them.
 
 ## Rules and numbers
 
@@ -36,6 +37,7 @@ look stays dark Diablo 2.)
 | NUMBER_S, BANNER_S | 0.95 s, 2 s | Nothing stays on screen (owner: minimal HUD). |
 | STREAK_S | 6 s | Time to turn and shoot the next one. |
 | THUMB_AIM | 0.16 rad | About 9 degrees: forgives a thumb, never finds an enemy for you. |
+| GUN_H, BODY_PX | 1 tile, 15 px | The height a gun is held, and half a body's width on screen. |
 | PILE_LINES | 5 | Fits a phone on its side; the rest is "+n". |
 
 ## Meaning
@@ -59,7 +61,7 @@ None new.
 ## Tests
 
 - `client/feedback.spec.ts`, `sim/arms.spec.ts`.
-- `e2e/play-warfare-feel.spec.ts`: a shot shows its number and the kill; tapping the plate on a phone takes the loot.
+- `e2e/play-warfare-feel.spec.ts`: a shot shows its number and the kill; a shot at the chest hits; tapping the plate on a phone takes the loot.
 
 ## Open questions
 

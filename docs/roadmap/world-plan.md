@@ -150,7 +150,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > **2026-12-23, Warfare answers what you do (owner: "Has to be like Fortnite. Has to be good, interactive, easy"):**
 > your hits show a running number, ticks at the crosshair and their own sound; a kill says the name, the gun and its
 > count; good loot stands in a beam of its colour and a pile says what is in it; the key sits on the crate, door or
-> trader itself and is the button on a phone; a thumb gets a little aim help. Card
+> trader itself and is the button on a phone; a thumb gets a little aim help. The mouse now hits
+> the body under the crosshair (a shot at the chest used to pass behind them at a slant). Card
 > `docs/warfare/design/hit-feedback.md`, held by `e2e/play-warfare-feel.spec.ts`. Online, the server must send a hit's
 > `by`, `dmg` and `armour` only to whoever fired.
 

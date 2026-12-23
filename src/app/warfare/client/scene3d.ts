@@ -923,10 +923,11 @@ export class WarScene {
   // ── Screen ↔ world ────────────────────────────────────────────────────────
 
   /** CSS-pixel position on the canvas → sim world point on the ground. */
-  groundPoint(cssX: number, cssY: number): { x: number; y: number } | null {
+  groundPoint(cssX: number, cssY: number, height = 0): { x: number; y: number } | null {
     const ndc = new Vector2((cssX / this.w) * 2 - 1, -(cssY / this.h) * 2 + 1);
     this.ray.setFromCamera(ndc, this.camera);
     const hit = new Vector3();
+    this.ground.constant = -height;
     if (!this.ray.ray.intersectPlane(this.ground, hit)) return null;
     return { x: hit.x * TILE, y: hit.z * TILE };
   }
