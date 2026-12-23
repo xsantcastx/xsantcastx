@@ -550,3 +550,18 @@ test('a territory, its banner and the day\'s board reach a friend, and the board
   const back = await Tab.join('Ana', secret('a'));
   await until('the board again', () => (back.got['fame']?.top ?? []).some((r: unknown[]) => r[1] === back.id), 8000);
 });
+
+test('ranks and hordes: your own rank, choice and horde are yours alone, and a power asked for is taken', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+  const w = a.front.world;
+  a.me.growth = { points: 9, perks: [], offer: ['legs', 'hide', 'burst'] };
+  await until('the offer', () => JSON.stringify(a.got).includes('"offer":["legs","hide","burst"]'));
+  assert.ok(!JSON.stringify(b.got).includes('"offer"'), 'nobody else is told');
+  a.room.send('bag', { op: 'perk', id: 'leech' });
+  a.room.send('bag', { op: 'perk', id: 'hide' });
+  await until('the power', () => a.me.growth!.perks.includes('hide'));
+  assert.deepEqual(a.me.growth!.perks, ['hide']);
+  w.events.push({ type: 'rank', who: a.id, n: 3, x: a.me.x, y: a.me.y }, { type: 'horde', what: 'coming', who: a.id, n: 6, x: a.me.x + 400, y: a.me.y });
+  await until('the news', () => a.events.some(e => e.type === 'horde') && a.events.some(e => e.type === 'rank'));
+  assert.ok(!b.events.some(e => e.type === 'rank'), 'another soldier\'s rank is not told');
+});

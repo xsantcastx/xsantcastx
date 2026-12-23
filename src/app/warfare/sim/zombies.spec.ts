@@ -82,6 +82,7 @@ describe('Warfare zombies', () => {
     expect(heatAt(p.x, p.y)).toBeGreaterThan(1);
     const me = outside(w, 'me', p.x, p.y);
     w.zombies.push(zombie(1, p.x + 2000, p.y), zombie(2, p.x - 1500, p.y + 900));
+    w.hordes.clocks.set('me', { open: 0, need: Infinity }); // no horde in this one
     for (let t = 0; t < CAMP_S - 2; t += 0.5) step(w, 0.5);
     expect(w.zombies.every(z => z.noiseUntil <= w.time)).toBeTrue();
     for (let t = 0; t < 4; t += 0.5) step(w, 0.5);
@@ -128,6 +129,11 @@ describe('Warfare zombies', () => {
     const me = outside(w, 'me', p.x, p.y);
     const z = zombie(5, p.x + 20, p.y);
     w.zombies.push(z);
+    // Healthy, the first bite is only a wound.
+    for (let i = 0; i < 120 && me.hp === 100; i++) step(w, 1 / 60);
+    expect(me.hp).toBeLessThan(100);
+    expect(me.infection).toBeFalsy();
+    me.hp = INFECTION.below + 5;
     for (let i = 0; i < 120 && !me.infection; i++) step(w, 1 / 60);
     expect(me.alive).toBeTrue();
     expect(me.infection).toBeTruthy();
@@ -155,6 +161,7 @@ describe('Warfare zombies', () => {
     const w = quiet();
     const p = clearSpot(w);
     const me = outside(w, 'me', p.x, p.y);
+    me.hp = INFECTION.below + 5;
     w.zombies.push(zombie(6, p.x + 20, p.y, 'runner', 35));
     for (let i = 0; i < 120 && !me.infection; i++) step(w, 1 / 60);
     expect(me.infection).toBeTruthy();

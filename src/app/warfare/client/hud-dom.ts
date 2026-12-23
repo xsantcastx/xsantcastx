@@ -32,6 +32,8 @@ export interface HudFrame {
   infected: { title: string; sub: string; loud: boolean } | null;
   /** UI wear, 0 (fresh) … 5 (ten days alive): rust, grime, scratches and blood on the orb cages. */
   wear: number;
+  /** This life's rank and how far to the next, 0 to 1 (sim/ranks.ts): a gold ring round the health orb. Null for a zombie. */
+  rank: { n: number; k: number } | null;
   armour: number;
   armourMax: number;
   /** The minimap, only with a compass and M pressed. */
@@ -121,6 +123,8 @@ export function ironTexture(): HTMLCanvasElement {
 
 /** Design space: a 220-unit box, the glass radius 62, spikes out to 98. Scaled to the canvas. */
 const BOX = 220, C = BOX / 2, R = 62;
+/** Where the rank's ring runs: down the middle of the stone. */
+const RING = R + 7;
 
 class Orb {
   private readonly cv: HTMLCanvasElement;
@@ -292,6 +296,9 @@ export class WarHud {
   private readonly infectTitle: HTMLElement;
   private readonly infectSub: HTMLElement;
   private rotSize = '';
+  private readonly rank: SVGSVGElement;
+  private readonly rankArc: SVGCircleElement;
+  private readonly rankN: SVGTextElement;
 
   constructor(private readonly root: HTMLElement) {
     root.replaceChildren();
@@ -311,8 +318,23 @@ export class WarHud {
     this.map = el('canvas', 'wf-h-map', root);
     this.map.style.display = 'none';
     this.health = new Orb(root, 'wf-h-orb-hp', true, 3);
+    const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent?: SVGElement): SVGElementTagNameMap[K] => {
+      const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+      parent?.appendChild(e);
+      return e;
+    };
+    this.rank = svg('svg', { viewBox: `0 0 ${BOX} ${BOX}`, class: 'wf-h-orb wf-h-orb-hp wf-h-rank' });
+    svg('circle', { cx: C, cy: C, r: RING, class: 'wf-h-rank-bed' }, this.rank);
+    this.rankArc = svg('circle', { cx: C, cy: C, r: RING, class: 'wf-h-rank-arc', pathLength: 100, transform: `rotate(-90 ${C} ${C})` }, this.rank);
+    svg('path', { d: `M${C} ${C - RING - 21}l23 21-23 21-23-21z`, class: 'wf-h-rank-plate' }, this.rank);
+    this.rankN = svg('text', { x: C, y: C - RING + 8, 'text-anchor': 'middle' }, this.rank);
+    root.appendChild(this.rank);
     this.armour = new Orb(root, 'wf-h-orb-ar', false, 8);
   }
+
+  private rankWas = '';
+  private arcWas = 'x';
 
   /** Write a string only when it changed (no DOM work on a quiet frame). */
   private set(e: HTMLElement, v: string): void {
@@ -361,6 +383,13 @@ export class WarHud {
       const w = this.root.clientWidth, h = this.root.clientHeight, size = `${w}x${h}`;
       if (w && h && size !== this.rotSize) { this.rotSize = size; paintRot(this.rot, w, h); }
     }
+    const r = f.rank && alive ? f.rank : null, arc = r ? `${(r.k * 100).toFixed(1)} 100` : '', n = r ? String(r.n) : '';
+    if (r && n !== this.rankWas) {
+      // One flash of the whole ring as the number turns.
+      if (Number(n) > Number(this.rankWas) && this.rankWas) this.rank.animate?.([{ filter: 'brightness(3)' }, { filter: 'brightness(1)' }], { duration: 900, easing: 'ease-out' });
+      this.rankWas = this.rankN.textContent = n;
+    }
+    if (arc !== this.arcWas) { this.arcWas = arc; this.rank.style.display = r ? '' : 'none'; this.rankArc.setAttribute('stroke-dasharray', arc); }
     const wear = String(f.wear);
     this.prop(this.root, 'wear', wear, () => { this.root.dataset['wear'] = wear; });
 

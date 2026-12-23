@@ -13,6 +13,7 @@
  */
 import { record } from './ledger';
 import { circleFree } from './map';
+import { has } from './ranks';
 import { HAVEN_RADIUS, heatAt, MAP_PX, SOLDIER_RADIUS, SOLDIER_SPEED, TILE, WALKER, wayOut, type WeaponId } from './rules';
 import type { Soldier, World, Zombie } from './world';
 
@@ -193,6 +194,8 @@ export const RISEN = {
   /** A shamble next to a soldier, still faster than a Walker so the minute is fun. */
   speed: SOLDIER_SPEED * 0.75,
   bite: 30,
+  /** A risen bot's bite on a player, times this: at full strength they were a newcomer's first cause of death. */
+  botBite: 0.5,
   /** One swipe per press, never faster than this (seconds). */
   biteEvery: 0.7,
   reach: SOLDIER_RADIUS * 2 + 12,
@@ -235,7 +238,14 @@ export interface RisenState {
  * Reach Doc Ivy in Haven to be cured (an antidote item comes with the inventory). If the clock runs
  * out you die where you stand and rise as a zombie for a minute, like any other death to the dead.
  */
-export const INFECTION = { seconds: 180 } as const;
+export const INFECTION = {
+  seconds: 180,
+  /**
+   * The dead infect you only once their bites have you under this much health. A bite at full health is a bite: when
+   * every one infected, a newcomer was sent home to Doc Ivy once a minute (studio `gameplay newcomer`).
+   */
+  below: 50,
+} as const;
 
 export interface Infection {
   since: number;
@@ -247,7 +257,7 @@ export interface Infection {
 
 /** A bite you lived through. Already infected, risen or dead: nothing changes. */
 export function infect(w: World, s: Soldier, by: string, byKind: UndeadKind): void {
-  if (!s.alive || s.risen || s.infection) return;
+  if (!s.alive || s.risen || s.infection || has(s, 'clean')) return;
   s.infection = { since: w.time, until: w.time + INFECTION.seconds, by, byKind };
   w.events.push({ type: 'bitten', victim: s.id, until: s.infection.until });
   record(w.ledger, { t: w.time, kind: 'bitten', actor: s.id, target: by, zombieType: byKind, x: s.x, y: s.y });
@@ -345,8 +355,9 @@ export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks):
   }
   if (Math.hypot(prey.x - s.x, prey.y - s.y) > RISEN.reach) return;
   r.bites++;
-  r.damage += Math.min(prey.hp, RISEN.bite);
-  hooks.bite(w, prey, RISEN.bite, s);
+  const dmg = RISEN.bite * (s.bot && !prey.bot ? RISEN.botBite : 1);
+  r.damage += Math.min(prey.hp, dmg);
+  hooks.bite(w, prey, dmg, s);
 }
 
 /** Who a risen soldier's swipe goes for: the closest living soldier in reach, or in the lunge cone. */

@@ -63,6 +63,7 @@ export class WarfareComponent {
   private readonly hud = viewChild.required<ElementRef<HTMLElement>>('hud');
   private readonly chat = viewChild.required<ElementRef<HTMLElement>>('chat');
   private readonly bagHost = viewChild.required<ElementRef<HTMLElement>>('bag');
+  private readonly rankHost = viewChild.required<ElementRef<HTMLElement>>('rank');
 
   readonly started = signal(false);
   /** This browser gives us no 3D: say so instead of loading for ever. */
@@ -140,6 +141,7 @@ export class WarfareComponent {
             hud: this.hud().nativeElement,
             chat: this.chat().nativeElement,
             bag: this.bagHost().nativeElement,
+        rank: this.rankHost().nativeElement,
           });
           this.game.start();
         } catch (err) {

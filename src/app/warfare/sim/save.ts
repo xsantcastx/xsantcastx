@@ -20,6 +20,7 @@ import { sizer, spill } from './loot';
 import { WEAPONS, type WeaponId } from './rules';
 import { type BoxItem, EXCHANGE, type Goods, type Offer, tradeable, tradeOf, type TradeSave } from './exchange';
 import { type PetBook, readPets } from './pets';
+import { type Growth, readGrowth } from './ranks';
 import { readSeason, type SeasonBook } from './season';
 import { readSkins, type SkinBook, wearSkins } from './skins';
 import { type BannerState, readBanner } from './territory';
@@ -37,6 +38,8 @@ export interface SoldierSave {
   equip: Partial<Record<EquipSlot, number>>;
   guns: [GunState, GunState];
   active: 0 | 1;
+  /** This life's rank and powers (sim/ranks.ts). */
+  growth?: Growth;
   records: GunRecord[];
   stats: SoldierStats;
   bounties?: BountySave;
@@ -64,7 +67,7 @@ export function saveSoldier(w: World, now: Soldier): SoldierSave | FallenSave {
   const items = [...s.inv.items.values()];
   const serials = new Set([...items.map(i => i.serial), ...s.guns.map(g => g.serial)]);
   return {
-    v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active,
+    v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active, growth: s.growth,
     records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, items), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s), pitDay: s.pitDay, season: s.season,
   };
 }
@@ -199,6 +202,7 @@ function load(w: World, s: Soldier, raw: unknown): boolean {
   settle(w, s);
   s.guns = m.guns.map(g => ({ id: g.id, ammo: Math.min(count(g.ammo), 999), serial: serial.get(g.serial)! })) as [GunState, GunState];
   s.active = m.active === 1 ? 1 : 0;
+  s.growth = readGrowth(m.growth);
   handsToBag(w, s);
   refreshGear(s);
   s.armour = s.maxArmour;

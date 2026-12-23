@@ -34,7 +34,7 @@ export function meView(w: World, s: Soldier): MeView {
     infectedUntil: s.infection ? r2(s.infection.until) : 0,
     stance: s.stance, armour: r1(s.armour), maxArmour: s.maxArmour, planks: s.planks,
     risen: s.risen ? [r2(s.risen.until), s.risen.swings ?? 0, s.risen.kills] : null,
-    busy: busy.some(n => n > 0) ? busy : null, daily: [daily.day, ...daily.n],
+    busy: busy.some(n => n > 0) ? busy : null, daily: [daily.day, ...daily.n], growth: s.growth ? structuredClone(s.growth) : null,
   };
 }
 
@@ -82,6 +82,10 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       case 'supply': out.push(e); break;
       // Everyone hears whose banner goes up; that a point is under attack or lost is for the side that held it.
       case 'territory': if (e.what === 'taken' || e.who === me.id || (e.what !== 'pay' && e.who && sameParty(w, me.id, e.who))) out.push(e); break;
+      case 'rank': if (e.who === me.id) out.push(e); break;
+      // Friends share a horde (sim/horde.ts), and one that is coming is heard by whoever stands near.
+      case 'horde': if (e.who === me.id || Math.hypot(e.x - me.x, e.y - me.y) < KING_NEAR) out.push(e); break;
+      case 'pop': if (canSee(w, me, e.x, e.y)) out.push(e); break;
       // Who went down in the pit is for those who see it; a payout for whoever it is paid to.
       case 'arena': if (e.what === 'down' ? seesPit(w, me) : e.who === me.id) out.push(e); break;
       case 'dayPrize': case 'season': if (e.who === me.id) out.push(e); break;

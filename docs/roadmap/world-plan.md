@@ -255,6 +255,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > by killing the dead, killing soldiers and opening supply crates (looks only, odds shown). The Broker in Haven runs the
 > Exchange: buy, sell and place orders with other soldiers for Scrap, 2% tax, one book for all fronts; alone, the other
 > traders are bots. Cards `docs/warfare/design/pets.md` and `exchange.md`. Not built: the outposts' terminal.
+>
+> **2026-12-23, Warfare: ranks, powers and hordes (owner: "now make it fun!"):** kills raise your rank during a life
+> (1 to 10) and every new rank offers one of three powers, all lost on death (`sim/ranks.ts`, `client/rank-ui.ts`, keys
+> 4, 5, 6). Out in the streets a horde comes for you every couple of minutes and leaves loot when it is beaten
+> (`sim/horde.ts`). A bite infects only below 50 health. Cards `docs/warfare/design/ranks-and-powers.md`, `hordes.md`.
+> Watch: how often real players beat a horde; only simulated newcomers are measured.
 
 ---
 

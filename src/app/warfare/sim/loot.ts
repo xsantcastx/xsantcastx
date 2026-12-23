@@ -68,6 +68,9 @@ export const TABLES: Readonly<Record<string, LootTable>> = {
   /** Supply drops (sim/supply.ts): the sure prize, a gun or a top attachment, and a fat purse. */
   supplyPrize: { picks: 1, rolls: [tc('guns', 55), tc('attachEpic', 30), tc('gearEpic', 15)] },
   supplyScrap: { picks: 1, rolls: [it('scrap', 1, [30, 60])] },
+  /** What the last of a horde leaves (sim/horde.ts): always Scrap and one useful find; about one in six is something rare. */
+  hordeFind: { picks: 1, rolls: [tc('meds', 25), tc('ammo', 20), tc('throwables', 20), tc('attachCommon', 10), tc('gearCommon', 8), tc('rare', 17)] },
+  hordeScrap: { picks: 1, rolls: [it('scrap', 1, [12, 25])] },
   /** The Zombie King (sim/king.ts): the killing shot takes one Legendary for sure; the rest falls where he did, for anybody. */
   kingPrize: { picks: 1, rolls: [it('crown', 1), it('thermal', 1)] },
   king: { picks: 2, rolls: [tc('attachEpic', 25), tc('gearEpic', 10), tc('guns', 25), tc('attachRare', 25), tc('gearGood', 15)] },
@@ -233,9 +236,9 @@ export function searchCrate(w: World, s: Soldier, tile: number): Pile | null {
 }
 
 /** A zombie died: maybe a drop where it fell (double at night). */
-export function zombieDrop(w: World, kind: string, x: number, y: number): Pile | null {
+export function zombieDrop(w: World, kind: string, x: number, y: number, luck = 1): Pile | null {
   const table = TABLES[kind] ? kind : 'walker';
-  const { drops } = rollTable(w.rand, table, clockAt(w.time).night ? 2 : 1);
+  const { drops } = rollTable(w.rand, table, luck * (clockAt(w.time).night ? 2 : 1));
   return spill(w, x, y, materialise(w, drops, { x, y }));
 }
 
