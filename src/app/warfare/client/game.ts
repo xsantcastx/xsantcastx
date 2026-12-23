@@ -1319,7 +1319,8 @@ export class WarfareGame {
       hp: me.hp,
       hpMax: me.risen ? RISEN.hp : SOLDIER_HP,
       risen: !!me.risen,
-      infected: inf ? { title: this.host.t('warfare.infected.title', { time: clock(Math.max(0, inf.until - now)) }), sub: this.host.t('warfare.infected.sub') } : null,
+      // Loud when it happens and when time runs out; one small line in between, or it stands in front of the fight for three minutes.
+      infected: inf ? { title: this.host.t('warfare.infected.title', { time: clock(Math.max(0, inf.until - now)) }), sub: this.host.t('warfare.infected.sub'), loud: now - inf.since < 5 || inf.until - now < 30 } : null,
       wear: this.wear(),
       armour: me.armour,
       armourMax: me.maxArmour,
