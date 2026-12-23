@@ -24,6 +24,7 @@ import {
   type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg,
 } from '../sim/protocol';
 import { applyBagState, type Blip, handStats } from '../sim/bag';
+import { gunRecord } from '../sim/guns';
 import {
   applyBoard, applyGround, applyLook, applyRecord, applySupply, type BoardMsg, type GroundMsg, type LookMsg, type RecordMsg, type SupplyMsg,
 } from '../sim/online';
@@ -355,8 +356,16 @@ export class FrontNet {
       if (e.type === 'opening') { const o = world.map.openings?.get(e.i); if (o) applyOpeningState(o, e.s); }
       else if (!fresh && e.type !== 'death') continue; // the tab slept: no volley of old shots
       if (e.type === 'bite') this.bitten(world, e);
+      if (me && (e.type === 'zombieKill' || (e.type === 'kill' && !e.tool && !e.asZombie)) && e.killer === this.meId) this.counted(world, me, e.type);
       world.events.push(e);
     }
+  }
+
+  /** Your gun's own count goes up at once; its whole paper follows and puts right what a grenade did. */
+  private counted(world: World, me: Soldier, type: 'kill' | 'zombieKill'): void {
+    const kills = gunRecord(world.armory, me.guns[me.active].serial)?.kills, of = type === 'kill' ? 'player' : 'walker';
+    if (kills) kills[of] = (kills[of] ?? 0) + 1;
+    this.askRecord();
   }
 
   /** Whoever stands nearest did the biting: they play it (the server does not say which of the dead it was). */

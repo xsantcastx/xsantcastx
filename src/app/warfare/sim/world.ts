@@ -11,7 +11,7 @@
  *   step(w, 1 / 60);             // fixed steps
  *   w.events                     // shots, hits and kills since the last drain
  */
-import { type ArmsHooks, type ArmsState, armsTick, createArms, useArms } from './arms';
+import { type ArmsHooks, type ArmsState, armsTick, createArms, dealt, useArms } from './arms';
 import {
   createArmory, dropGun, gunDamage, gunHit, gunPlayerKill, gunRecord, gunShot, gunSummary, gunZombieKill, issueGun,
   nameGun, settleKillLoot, type Armory, type GunSummary,
@@ -566,7 +566,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
     hitZ.hp -= dmg;
     gunHit(w.armory, gun.serial, dmg);
     hitZ.targetId = s.id;
-    w.events.push({ type: 'hit', x: x2, y: y2, zombie: true });
+    w.events.push({ type: 'hit', x: x2, y: y2, zombie: true, ...dealt(s.id, dmg) });
     const zid = `z:${hitZ.id}`;
     const zombieType = kindOf(hitZ);
     record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: zid, weapon: gun.id, serial: gun.serial, x: x2, y: y2, dmg, hpAfter: Math.max(0, hitZ.hp), dist, zombieType });
@@ -574,7 +574,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   } else if (hitS) {
     if (canBeHurt(w, hitS)) {
       s.combatUntil = hitS.combatUntil = w.time + COMBAT_TAG_S;
-      w.events.push({ type: 'hit', x: x2, y: y2, zombie: false, victim: hitS.id, fromX: s.x, fromY: s.y, silenced });
+      w.events.push({ type: 'hit', x: x2, y: y2, zombie: false, victim: hitS.id, fromX: s.x, fromY: s.y, silenced, ...dealt(s.id, dmg, hitS) });
       record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: hitS.id, weapon: gun.id, serial: gun.serial, x: x2, y: y2, dmg, hpAfter: Math.max(0, hitS.hp - dmg), dist });
       gunHit(w.armory, gun.serial, dmg);
       botHurt(w, hitS, s, silenced);

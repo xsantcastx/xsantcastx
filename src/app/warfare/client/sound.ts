@@ -11,7 +11,7 @@
 import { audioHidden, guardAudioContext } from '../../shared/sound/audio-visibility';
 import { handStats } from '../sim/bag';
 import { HAVEN_RADIUS, MAP_PX, TILE, WEAPONS } from '../sim/rules';
-import { itemDef } from '../sim/items';
+import { itemDef, type Rarity } from '../sim/items';
 import type { SupplyDrop } from '../sim/supply';
 import { inHaven, lineOfSight, type Soldier, type WarEvent, type World, type Zombie } from '../sim/world';
 import { clockAt, kindOf } from '../sim/zombies';
@@ -223,6 +223,7 @@ export class WarSound {
       case 'heard': this.play(shotSound(e.weapon, e.silenced), e, `h${e.x},${e.y}`); break;
       case 'hit':
         if (e.victim === me) this.play('hurt'); else this.play('hit_flesh', e, 'flesh');
+        if (e.by === me && e.victim !== me) this.play(e.armour === 'broke' ? 'armour_break' : e.armour ? 'hit_armour' : 'hit_mark');
         break;
       case 'zombieKill':
         this.play('zombie_die', e, 'dead');
@@ -272,6 +273,11 @@ export class WarSound {
         break;
       }
     }
+  }
+
+  /** You picked something up that not every crate holds. */
+  find(rarity: Rarity): void {
+    if (rarity === 'rare') this.play('find_rare'); else if (rarity === 'epic' || rarity === 'legendary') this.play('find_epic');
   }
 
   // ── What is going on ─────────────────────────────────────────────────────
