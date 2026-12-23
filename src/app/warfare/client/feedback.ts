@@ -28,7 +28,7 @@ interface Num { x: number; y: number; n: number; age: number; tone: HitTone; who
 export class HitFeedback {
   private nums: Num[] = [];
   private mark: { age: number; life: number; tone: HitTone; x: number; y: number } | null = null;
-  private banner: { text: string; sub: string; age: number; run: number } | null = null;
+  private banner: { text: string; sub: string; age: number; run: number; gold?: boolean } | null = null;
   private lastKill = -99;
   private run = 0;
   private flip = 1;
@@ -62,6 +62,12 @@ export class HitFeedback {
     this.lastKill = now;
     this.banner = { text, sub, age: 0, run: this.run };
   }
+
+  /** An upright phone has the power cards where the banner goes: say it under the soldier. */
+  low = false;
+
+  /** Something won: a new rank, a horde beaten. Said in gold. */
+  won(text: string, sub: string): void { this.banner = { text, sub, age: 0, run: 0, gold: true }; }
 
   /** Something smaller worth a line in the same place (one more kill on the gun). Never over a soldier's name. */
   note(text: string): void {
@@ -119,7 +125,7 @@ export class HitFeedback {
     }
     this.box = null;
     if (this.banner) {
-      const b = this.banner, small = Math.min(w, h) < 480, y = h * (w < h ? 0.34 : small ? 0.72 : 0.7); // an upright phone keeps its notices and buttons low
+      const b = this.banner, small = Math.min(w, h) < 480, y = h * (w < h ? (this.low ? 0.56 : 0.34) : small ? 0.72 : 0.7); // an upright phone keeps its notices and buttons low
       const slam = 1 + 0.35 * Math.max(0, 1 - b.age / 0.14);
       g.globalAlpha = Math.min(1, (BANNER_S - b.age) / 0.4);
       const line = (s: string, px: number, dy: number, color: string) => {
@@ -127,7 +133,7 @@ export class HitFeedback {
         g.lineWidth = 5; g.strokeStyle = 'rgba(8,4,3,0.85)';
         g.strokeText(s, w / 2, y + dy); g.fillStyle = color; g.fillText(s, w / 2, y + dy);
       };
-      if (b.text) line(b.run > 1 ? `${b.text}  ×${b.run}` : b.text, (small ? 20 : 27) * slam, 0, '#e8402c');
+      if (b.text) line(b.run > 1 ? `${b.text}  ×${b.run}` : b.text, (small ? 20 : 27) * slam, 0, b.gold ? '#ffcf5a' : '#e8402c');
       let half = b.text ? g.measureText(b.text).width / 2 + 20 : 0;
       if (b.sub) { line(b.sub, small ? 12 : 14, small ? 18 : 23, '#e0c38a'); half = Math.max(half, g.measureText(b.sub).width / 2 + 6); }
       this.box = { x0: w / 2 - half, y0: b.text ? y - (small ? 20 : 27) : y + 4, x1: w / 2 + half, y1: y + (small ? 24 : 30) };

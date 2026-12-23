@@ -63,7 +63,11 @@ export type LedgerKind =
   | 'pet'
   // The Exchange (sim/exchange.ts), name = item or pet id: an offer put up (`how` = sell or buy, n = price), a deal
   // (actor bought it from target for n), the part of it that left the game, and an offer taken back.
-  | 'offer' | 'deal' | 'dealTax' | 'offerBack';
+  | 'offer' | 'deal' | 'dealTax' | 'offerBack'
+  // A new rank this life (`n`), and the power taken for it (name) (sim/ranks.ts).
+  | 'rank' | 'perk'
+  // A horde on its way or beaten (sim/horde.ts): name = which, `n` = how many of the dead.
+  | 'horde';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

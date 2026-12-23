@@ -538,8 +538,8 @@ export class WarScene {
   }
 
   /** The supply crate broken open: planks fly. */
-  addBurst(x: number, y: number): void {
-    const mat = new MeshBasicMaterial({ color: 0x6a4a2a });
+  addBurst(x: number, y: number, color = 0x6a4a2a): void {
+    const mat = new MeshBasicMaterial({ color });
     for (let i = 0; i < 16; i++) {
       const s = new Mesh(this.geos['spark'], mat);
       s.scale.set(5, 1, 1.6);

@@ -268,6 +268,13 @@ export class WarSound {
         if (e.what === 'slain') this.play('zombie_die', e, 'king', 2.6, 0.5);
         break;
       case 'blast': this.play('blast', e, 'blast'); break;
+      case 'pop': this.play('hit_flesh', e, 'pop', 1.6, 0.6); break;
+      case 'rank': if (e.who === me) this.play('find_epic', undefined, '', 1.2); break;
+      // Many throats at once, from where they rose.
+      case 'horde':
+        if (e.what === 'beaten') { if (e.who === me) this.play('find_rare'); break; }
+        this.play('screech', e, 'horde', 3); this.play('hunt', e, 'horde', 3, 0.8); this.play('groan', e, 'horde', 2.5, 0.7);
+        break;
       case 'throw': case 'swing': this.play('swipe', e.type === 'throw' ? { x: e.x0, y: e.y0 } : e, e.by); break;
       case 'burst': {
         const does = itemDef(e.item)?.throwable?.does;

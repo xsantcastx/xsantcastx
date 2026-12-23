@@ -24,6 +24,7 @@ import { buy, sell } from './shop';
 import { postBounty, turnIn } from './bounty';
 import { buyOffer, cancelOffer, collectBox, offerBuy, offerSell } from './exchange';
 import { callPet, type PetId } from './pets';
+import { type PerkId, POWER, has, takePerk } from './ranks';
 import { buySkin, paintGun, wearSkins } from './skins';
 import { setBanner } from './territory';
 import type { BagStateMsg, ItemView } from './protocol';
@@ -42,6 +43,8 @@ export type BagOp =
   | { op: 'sell'; uid: number }
   | { op: 'post'; target: string; pay: number }
   | { op: 'turnin' }
+  // The power taken for a new rank (sim/ranks.ts).
+  | { op: 'perk'; id: PerkId }
   | { op: 'buySkin'; hand: 0 | 1; id: string }
   | { op: 'paint'; hand: 0 | 1; id: string }
   | { op: 'banner'; id: string }
@@ -119,7 +122,9 @@ export function refreshGear(s: Soldier): void {
 export function handStats(w: World, s: Soldier, k: 0 | 1 = s.active): GunStats {
   const g = s.guns[k];
   const rec = gunRecord(w.armory, g.serial);
-  return gunStats(g.id, rec ? rec.attachments.map(a => a.id) : []);
+  const st = gunStats(g.id, rec ? rec.attachments.map(a => a.id) : []);
+  if (!s.growth?.perks.length) return st;
+  return { ...st, reloadS: st.reloadS * (has(s, 'hands') ? POWER.hands : 1), spread: st.spread * (has(s, 'steady') ? POWER.steady : 1), magazine: Math.round(st.magazine * (has(s, 'drum') ? POWER.drum : 1)) };
 }
 
 /** Rounds of this gun's calibre in the bag (bots carry endless rounds). */
@@ -217,6 +222,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'sell': ok = sell(w, s, op.uid); break;
     case 'post': ok = postBounty(w, s, op.target, op.pay); break;
     case 'turnin': ok = turnIn(w, s) > 0; break;
+    case 'perk': return takePerk(w, s, op.id);
     case 'buySkin': ok = buySkin(w, s, op.hand, op.id); break;
     case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
     case 'banner': ok = setBanner(w, s, op.id); break;

@@ -26,6 +26,9 @@
   <!-- The Bag screen and its phone button, built and updated by client/bag-ui.ts outside Angular. -->
   <div #bag class="wf-bag" [class.wf-h-off]="menuOpen()"></div>
 
+  <!-- The powers a new rank offers, built and updated by client/rank-ui.ts outside Angular. -->
+  <div #rank class="wf-rank" role="group" [class.wf-h-off]="menuOpen()" [attr.aria-label]="t('warfare.rank.title')" data-testid="wf-rank" hidden></div>
+
   @if (broken()) {
     <div class="wf-loading wf-no3d" role="alert" data-testid="wf-no3d">
       <p>{{ t('warfare.no3d') }} <a routerLink="/play">{{ t('warfare.menu.library') }}</a></p>

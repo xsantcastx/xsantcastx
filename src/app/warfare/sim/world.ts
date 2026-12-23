@@ -39,6 +39,8 @@ import {
   STANCES, ZOMBIE_HEAD, type Stance,
 } from './rules';
 import type { Told } from './online';
+import { createHordes, hordeFalls, type HordeHooks, type HordeNews, hordeSpeed, type HordeState, hordeTick } from './horde';
+import { type Growth, grow, has, POINTS, POWER } from './ranks';
 import { type SkinBook, skinKill, wearSkins } from './skins';
 import { createKing, KING, kingFalls, kingHurt, kingRoused, kingStep, kingTick, kingToll, type KingHooks, type KingNews, type KingState } from './king';
 import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
@@ -46,7 +48,7 @@ import { type BannerState, claimForBots, createTerritory, type TerritoryNews, ty
 import { createWeather, litByBolt, rainOf, type Sky, skyNoise, skySight, WEATHER, weatherNow, type WeatherState, weatherTick } from './weather';
 import {
   bloaterBlast, createUndead, docIvyCures, infect, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, RISEN, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
-  type Infection, type RisenState, type UndeadKind, type UndeadState, type ZombieKind, clockAt,
+  INFECTION, type Infection, type RisenState, type UndeadKind, type UndeadState, type ZombieKind, clockAt,
 } from './zombies';
 
 export interface SoldierInput {
@@ -108,6 +110,8 @@ export interface Soldier {
   /** Kills this life: players and zombies. Reset on death. */
   kills: number;
   zombieKills: number;
+  /** Rank and powers this life (sim/ranks.ts); gone on death. Players only. */
+  growth?: Growth;
   killedBy: string | null;
   input: SoldierInput;
   firePressed: boolean;
@@ -186,6 +190,9 @@ export type WarEvent =
   | { type: 'kill'; killer: string; killerName: string; victim: string; victimName: string; weapon: WeaponId; /** What did it when it was not the gun (sim/arms.ts). */ tool?: string; asZombie?: boolean }
   | { type: 'zombieKill'; killer: string; x: number; y: number }
   | { type: 'death'; victim: string; by: string }
+  // A new rank (sim/ranks.ts), and a horde on its way or beaten (sim/horde.ts): `n` = the rank, or how many they were.
+  | { type: 'rank'; who: string; n: number; x: number; y: number }
+  | { type: 'horde'; what: HordeNews; who: string; x: number; y: number; n: number }
   | { type: 'bite'; target: string }
   | { type: 'infected'; victim: string; by: UndeadKind }
   | { type: 'bitten'; victim: string; until: number }
@@ -194,6 +201,8 @@ export type WarEvent =
   // Your kills now pay for this gun's next skin (sim/skins.ts); `name` = the skin.
   | { type: 'skinReady'; victim: string; weapon: WeaponId; name: string }
   | { type: 'blast'; x: number; y: number }
+  // One of the dead burst over the others (sim/ranks.ts).
+  | { type: 'pop'; x: number; y: number }
   // Online only: a shot out of your sight but within earshot, placed roughly (game-server visibility.ts).
   | { type: 'heard'; weapon: WeaponId; silenced: boolean; x: number; y: number }
   // Thrown and swung (sim/arms.ts): the flight, what happened where it landed, and a swing.
@@ -248,6 +257,8 @@ export interface World {
   supply: SupplyState;
   /** The Zombie King, once a night (sim/king.ts). */
   king: KingState;
+  /** The packs that come for players, and when the next is due (sim/horde.ts). */
+  hordes: HordeState;
   /** Everything thrown and not yet spent (sim/arms.ts). */
   arms: ArmsState;
   /** Footprints in the ash and the last sky logged (sim/weather.ts); `sky` holds one sky for a staged test. */
@@ -300,6 +311,7 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     bounties: createBounties(),
     supply: createSupply(startTime),
     king: createKing(),
+    hordes: createHordes(),
     arms: createArms(),
     weather: createWeather(startTime),
     dailySeq: 0,
@@ -399,6 +411,7 @@ export function step(w: World, dt: number): void {
   supplyTick(w);
   territoryTick(w, dt);
   kingTick(w);
+  hordeTick(w, dt, hordeHooks);
   weatherTick(w);
   challengesTick(w);
   fameTick(w);
@@ -463,6 +476,7 @@ function respawn(w: World, s: Soldier): void {
   s.combatUntil = 0;
   s.kills = 0;
   s.zombieKills = 0;
+  s.growth = undefined;
   s.killedBy = null;
   s.inSafe = true;
   s.risen = null;
@@ -514,7 +528,7 @@ export function moveSoldier(w: World, s: Soldier, dt: number): void {
     s.stance = want;
     record(w.ledger, { t: w.time, kind: 'stance', actor: s.id, x: s.x, y: s.y, name: want });
   }
-  const speed = SOLDIER_SPEED * dt * (s.risen ? 1 : STANCES[s.stance].speed) * climbing(w, s.x, s.y);
+  const speed = SOLDIER_SPEED * dt * (s.risen ? 1 : STANCES[s.stance].speed * (has(s, 'legs') ? POWER.legs : 1)) * climbing(w, s.x, s.y);
   const tagged = w.time < s.combatUntil;
   const tryMove = (nx: number, ny: number) => {
     if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS)) return false;
@@ -577,7 +591,7 @@ function useGun(w: World, s: Soldier): void {
   if (gun.ammo <= 0) { if (canReload) s.reloadUntil = w.time + st.reloadS; return; }
 
   gun.ammo--;
-  s.nextShotAt = w.time + def.interval;
+  s.nextShotAt = w.time + def.interval * (has(s, 'trigger') ? POWER.trigger : 1);
   s.shieldUntil = 0;
   if (gun.ammo === 0 && reserveAmmo(s) > 0) s.reloadUntil = w.time + st.reloadS;
   gunShot(w.armory, gun.serial);
@@ -601,8 +615,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   let dist = rayToWall(w.map, ox, oy, dx, dy, range, eye);
 
   // Bodies on the line, nearest first: a zombie or another soldier who can be hurt.
-  let hitZ: Zombie | null = null;
-  let hitS: Soldier | null = null;
+  const met: { t: number; z?: Zombie; o?: Soldier }[] = [];
   const bodies: { t: number; z?: Zombie; o?: Soldier; head: number }[] = [];
   for (const z of w.zombies) {
     const t = rayCircle(ox, oy, dx, dy, z.x, z.y, kindOf(z) === 'king' ? KING.radius : ZOMBIE_RADIUS);
@@ -618,8 +631,10 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
     // Low behind a crate: the shot meets the crate first.
     const cover = rayToWall(w.map, ox, oy, dx, dy, b.t, eye, b.head);
     if (cover < b.t) { dist = cover; break; }
+    met.push(b);
+    // Through the dead and on, with that power (sim/ranks.ts).
+    if (b.z && has(s, 'pierce') && met.length <= POWER.pierce) continue;
     dist = b.t;
-    if (b.z) hitZ = b.z; else hitS = b.o!;
     break;
   }
   const x2 = ox + dx * dist, y2 = oy + dy * dist;
@@ -627,8 +642,14 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   w.events.push({ type: 'shot', by: s.id, weapon: gun.id, x1: ox, y1: oy, x2, y2 });
   record(w.ledger, { t: w.time, kind: 'shot', actor: s.id, weapon: gun.id, serial: gun.serial, x: s.x, y: s.y, dist });
 
+  for (const b of met) strike(w, s, gun, dmg, b, ox + dx * b.t, oy + dy * b.t, silenced);
+}
+
+/** The bullet meets one body at (x2, y2), `dist` along its way. */
+function strike(w: World, s: Soldier, gun: GunState, dmg: number, { t: dist, z: hitZ, o: hitS }: { t: number; z?: Zombie; o?: Soldier }, x2: number, y2: number, silenced: boolean): void {
   if (hitZ) {
-    dmg = kingToll(hitZ, s, dmg);
+    if (!w.zombies.includes(hitZ)) return; // the one before it burst and took it along
+    dmg = kingToll(hitZ, s, dmg * (has(s, 'hollow') ? POWER.hollow : 1));
     hitZ.hp -= dmg;
     gunHit(w.armory, gun.serial, dmg);
     hitZ.targetId = s.id;
@@ -654,6 +675,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
 function zombieDies(w: World, z: Zombie, by: Soldier | null, dist: number, gun?: GunState, tool?: string): void {
   if (!w.zombies.includes(z)) return;
   w.zombies.splice(w.zombies.indexOf(z), 1);
+  hordeFalls(w, z.id, z.x, z.y, by);
   const zombieType = kindOf(z);
   if (by) {
     by.zombieKills++;
@@ -663,9 +685,29 @@ function zombieDies(w: World, z: Zombie, by: Soldier | null, dist: number, gun?:
   const kp = gun ? gunZombieKill(w.armory, w.ledger, w.time, gun.serial, zombieType === 'king' ? 'legendaryZombie' : zombieType, dist, z) : undefined;
   if (gun && by) skinKill(w, by, gun.serial);
   record(w.ledger, { t: w.time, kind: 'zombieKill', actor: by?.id ?? 'world', target: `z:${z.id}`, ...(gun ? { weapon: gun.id, serial: gun.serial, kp } : { name: tool }), x: z.x, y: z.y, dist, zombieType });
-  zombieDrop(w, zombieType, z.x, z.y);
+  zombieDrop(w, zombieType, z.x, z.y, by && has(by, 'pockets') ? POWER.pockets : 1);
+  if (by && !by.risen) {
+    if (has(by, 'leech') && by.alive) by.hp = Math.min(SOLDIER_HP, by.hp + POWER.leech);
+    ranked(w, by, POINTS[zombieType]);
+    if (gun && has(by, 'burst')) burstDead(w, z, by);
+  }
   if (zombieType === 'king') kingFalls(w, z, by, gun);
   if (zombieType === 'bloater') bloaterBlast(w, z, (v, d) => damageSoldier(w, v, d, null, null, 0, z), v => canBeHurt(w, v));
+}
+
+/** Points for a kill; a new rank fills the gun in your hands (sim/ranks.ts). */
+function ranked(w: World, s: Soldier, points: number): void {
+  if (!grow(w, s, points)) return;
+  s.guns[s.active].ammo = Math.max(s.guns[s.active].ammo, handStats(w, s).magazine);
+  s.reloadUntil = 0;
+}
+
+/** That power (sim/ranks.ts): one of the dead you shot bursts over the others round it. Living people only get wet. */
+function burstDead(w: World, z: Zombie, by: Soldier): void {
+  w.events.push({ type: 'pop', x: z.x, y: z.y });
+  for (const o of [...w.zombies]) {
+    if (Math.hypot(o.x - z.x, o.y - z.y) < POWER.burstReach * TILE) armsHooks.hurtZombie(w, o, POWER.burst, by, 'burst', 0);
+  }
 }
 
 /** What sim/arms.ts needs of the world: the same damage paths a bullet takes, with the item's name instead of a gun. */
@@ -700,6 +742,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   // Dead flesh: a risen soldier takes half damage, so the minute is a fight and not a one-second
   // execution by the nearest rifle (owner playtest, 2026-12-19).
   if (s.risen) dmg *= RISEN.hurt;
+  else if (!turned && has(s, 'hide')) dmg *= POWER.hide;
   // Worn armour (helmet, plate carrier: sim/items.ts) soaks hits before health; it refills in safe zones.
   const soak = turned ? 0 : Math.min(s.armour, dmg);
   s.armour -= soak;
@@ -718,6 +761,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   const lost = s.guns[s.active];
   if (by && wasRisen) {
     by.zombieKills++;
+    ranked(w, by, POINTS.risen);
     partyKill(w, by.id, true);
     w.events.push({ type: 'zombieKill', killer: by.id, x: s.x, y: s.y });
     const used = by.guns[by.active].serial;
@@ -733,6 +777,8 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   } else if (by) {
     const wanted = bountyDeath(w, s, by);
     by.kills++;
+    if (has(by, 'leech') && by.alive) by.hp = Math.min(SOLDIER_HP, by.hp + POWER.leechSoldier);
+    ranked(w, by, POINTS.soldier);
     partyKill(w, by.id, false);
     w.events.push({ type: 'kill', killer: by.id, killerName: by.name, victim: s.id, victimName: s.name, weapon: weapon ?? 'ridgeback', ...(tool ? { tool } : {}) });
     const used = by.guns[by.active].serial;
@@ -899,6 +945,8 @@ function spawnZombie(w: World, anywhere: boolean): void {
   }
 }
 
+const hordeHooks: HordeHooks = { inSafeZone, sees: (w, s, x, y) => canSee(w, s, x, y) };
+
 const kingHooks: KingHooks = {
   inSafeZone, canBeHurt,
   hurt: (w, s, dmg, z) => damageSoldier(w, s, dmg, null, null, 0, z),
@@ -939,7 +987,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
     if (w.rand() < dt * 0.4) z.wander += (w.rand() - 0.5) * 2;
     gx = z.x + Math.cos(z.wander) * 50; gy = z.y + Math.sin(z.wander) * 50;
   }
-  const speed = zombieSpeed(z, w.time) * (target || kingRoused(w, z) ? 1 : 0.45) * dt * climbing(w, z.x, z.y);
+  const speed = hordeSpeed(w, z.id, zombieSpeed(z, w.time)) * (target || kingRoused(w, z) ? 1 : 0.45) * dt * climbing(w, z.x, z.y);
   const d = Math.hypot(gx - z.x, gy - z.y);
   // A goal inside a house: walk to its nearest way in first (sim/openings.ts).
   const hunting = !!target || w.time < z.noiseUntil;
@@ -951,7 +999,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
         w.events.push({ type: 'bite', target: target.id });
         record(w.ledger, { t: w.time, kind: 'bite', actor: target.id, target: `z:${z.id}`, x: target.x, y: target.y, dmg: type.bite, hpAfter: Math.max(0, target.hp - type.bite), zombieType: kindOf(z) });
         damageSoldier(w, target, type.bite, null, null, 0, z);
-        infect(w, target, `z:${z.id}`, kindOf(z));
+        if (target.hp < INFECTION.below) infect(w, target, `z:${z.id}`, kindOf(z));
       }
     }
     return;

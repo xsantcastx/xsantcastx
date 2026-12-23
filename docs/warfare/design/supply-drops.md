@@ -43,7 +43,7 @@ anything on the ground. The mark is the owner's.
 | noise | 600 px | As loud as a Bloater's burst: the dead come too. |
 | bots | 3 | Company at the crate, not the whole front. Measured: they open it 25 to 120 s after it lands. |
 | Loot | prize, rare attachment, good gear, medicine, rounds, 30 to 60 Scrap | About 125 Scrap of value (measured over 4,000 crates). |
-| Soft vest at Mags | 165 Scrap, was 150 | Drops are new income: first armour still takes a veteran 0.3 hours. Gun skins cost kills, so drops do not touch them. |
+| Soft vest at Mags | 165 Scrap, was 150 (240 since hordes pay too) | Drops are new income: first armour still takes a veteran 0.3 hours. Gun skins cost kills, so drops do not touch them. |
 
 ## Meaning
 

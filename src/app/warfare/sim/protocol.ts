@@ -11,6 +11,7 @@ import type { Stance, WeaponId } from './rules';
 import type { BagOp } from './bag';
 import { tradeables } from './exchange';
 import { STOCK } from './shop';
+import { type Growth, type PerkId, PERKS } from './ranks';
 import { type PetBook, petDef, type PetId } from './pets';
 import { type SkinBook, skinDef } from './skins';
 import { type BannerState, BANNERS } from './territory';
@@ -18,7 +19,7 @@ import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 import type { ZombieKind } from './zombies';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. */
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. The same for ranks and hordes (MeView.growth, the perk op, the rank, horde and pop events). */
 export const PROTOCOL_VERSION = 12;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
@@ -85,6 +86,8 @@ export interface MeView {
   busy: [number, number, number] | null;
   /** Today's challenges: [day, and how far each of the three is]. */
   daily: number[];
+  /** Rank points, powers and the ones on offer (sim/ranks.ts); null before the first kill, missing from an older server. */
+  growth?: Growth | null;
 }
 
 /** Your soldier's fields that changed since the last snapshot (see SnapshotMsg.me). */
@@ -104,6 +107,7 @@ export function meDelta(prev: MeView | null, next: MeView): MeDelta {
     const a = prev[k], b = next[k];
     if (a !== b && (typeof b !== 'object' || JSON.stringify(a) !== JSON.stringify(b))) d[k] = b;
   }
+  if (JSON.stringify(prev.growth ?? null) !== JSON.stringify(next.growth ?? null)) d['growth'] = next.growth ?? null;
   return d as MeDelta;
 }
 
@@ -273,6 +277,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       return pay !== null && typeof target === 'string' && /^[\w-]{1,64}$/.test(target) ? { op: 'post', target, pay } : null;
     }
     case 'turnin': return { op: 'turnin' };
+    case 'perk': return (PERKS as readonly unknown[]).includes(r['id']) ? { op: 'perk', id: r['id'] as PerkId } : null;
     case 'pet': return r['id'] === null ? { op: 'pet', id: null } : petDef(r['id']) ? { op: 'pet', id: r['id'] as PetId } : null;
     case 'xsell': {
       const price = int(r['price'], 1, 1e9);

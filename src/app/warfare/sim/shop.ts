@@ -40,13 +40,13 @@ export const STOCK: readonly Offer[] = [
   { id: 'flashbang', qty: 1, price: 30 },
   { id: 'knife', qty: 1, price: 40 },
   { id: 'helmet_bump', qty: 1, price: 60 },
-  { id: 'vest_soft', qty: 1, price: 165 },
+  { id: 'vest_soft', qty: 1, price: 240 },
   { id: 'backpack_assault', qty: 1, price: 200 },
   { id: 'red_dot', qty: 1, price: 60 },
   { id: 'suppressor', qty: 1, price: 250 },
   { id: 'hornet', qty: 1, price: 300 },
   { id: 'mule12', qty: 1, price: 350 },
-  { id: 'heartbeat_sensor', qty: 1, price: 600 },
+  { id: 'heartbeat_sensor', qty: 1, price: 780 },
 ];
 
 /**
