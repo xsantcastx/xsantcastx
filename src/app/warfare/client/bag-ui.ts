@@ -24,6 +24,8 @@ export interface BagCell {
   uid: number; id: string; qty: number; x: number; y: number; w: number; h: number; rot: boolean;
   /** Guns: serial, rounds loaded, fitted attachments by mount. */
   serial?: string; ammo?: number; atts?: Partial<Record<Mount, string>>;
+  /** Guns: every kill this gun has made (its war record). */
+  kills?: number;
 }
 export interface BagPile { pile: number; of?: string; items: BagCell[] }
 export interface BagView {
@@ -44,6 +46,8 @@ export interface BagHost {
   shop?(): VendorView;
   /** Buy or sell with Mags: the same ops as `op`, counted as trade (news, save). */
   trade?(op: BagOp): boolean;
+  /** The I / II tabs: take that gun in hand (D2's weapon swap). */
+  hand?(i: 0 | 1): void;
 }
 
 /** What the vendor panel shows: her stock, your Scrap and what she pays for each thing in your bag. */
@@ -201,6 +205,14 @@ export class BagPanel {
     close.addEventListener('click', () => this.setOpen(false));
     const inner = el('div', 'wf-b-inner', this.panel);
     this.doll = el('div', 'wf-b-doll', inner);
+    this.doll.addEventListener('pointerdown', e => {
+      const tab = (e.target as HTMLElement).closest<HTMLElement>('[data-hand]');
+      if (!tab) return;
+      e.preventDefault();
+      this.host.hand?.(Number(tab.dataset['hand']) as 0 | 1);
+      this.drawn = '';
+      window.setTimeout(() => this.update(), 120);
+    });
     this.grid = el('div', 'wf-b-grid', inner);
     this.grid.dataset['zone'] = 'grid';
     this.foot = el('div', 'wf-b-foot', this.panel);
@@ -214,13 +226,14 @@ export class BagPanel {
     }
     window.addEventListener('pointermove', this.moveFn);
     window.addEventListener('pointerup', this.upFn);
-    window.addEventListener('pointercancel', this.upFn);
+    window.addEventListener('pointercancel', this.cancelFn);
     this.setOpen(false);
   }
 
   get isOpen(): boolean { return this.opened; }
 
   setOpen(on: boolean): void {
+    if (!on) { clearTimeout(this.press); this.cancelDrag(); } // closing mid-drag puts nothing down
     // The painted stone, iron and leather are made the first time the inventory opens, not at load.
     if (on && !this.painted) {
       this.painted = true;
@@ -276,7 +289,8 @@ export class BagPanel {
   dispose(): void {
     window.removeEventListener('pointermove', this.moveFn);
     window.removeEventListener('pointerup', this.upFn);
-    window.removeEventListener('pointercancel', this.upFn);
+    window.removeEventListener('pointercancel', this.cancelFn);
+    this.cancelDrag();
   }
 
   // ── Drawing ────────────────────────────────────────────────────────────
@@ -307,8 +321,13 @@ export class BagPanel {
     for (const [slot, x] of [['gun1', 0], ['gun2', 8]] as const) {
       const tabs = el('div', 'wf-b-tabs', this.doll);
       tabs.style.left = `calc(var(--cell) * ${x})`;
-      el('span', `wf-b-tab${slot === 'gun1' ? ' on' : ''}${slot === 'gun1' && (v.hand ?? 0) === 0 ? ' wf-b-inhand' : ''}`, tabs, 'I');
-      el('span', `wf-b-tab${slot === 'gun2' ? ' on' : ''}`, tabs, 'II');
+      const inHand = v.hand === 1 ? 1 : 0;
+      for (const [i, label] of [[0, 'I'], [1, 'II']] as const) {
+        const tab = el('span', `wf-b-tab${inHand === i ? ' on' : ''}${inHand === i && slot === (i ? 'gun2' : 'gun1') ? ' wf-b-inhand' : ''}`, tabs, label);
+        tab.dataset['hand'] = String(i);
+        tab.setAttribute('role', 'button');
+        tab.setAttribute('aria-pressed', String(inHand === i));
+      }
     }
 
     this.grid.replaceChildren();
@@ -530,6 +549,7 @@ export class BagPanel {
     el('div', 'wf-b-c-rar', this.card, `${t(`warfare.rarity.${d.rarity}`)} · ${t('warfare.bag.size', { w: d.w, h: d.h })}`);
     const lines = el('ul', 'wf-b-c-lines', this.card);
     const line = (s: string, cls = '') => el('li', cls, lines, s);
+    if (cell?.kills !== undefined) line(t('warfare.istat.kills', { v: cell.kills.toLocaleString() }), 'wf-b-c-kills');
     for (const s of statLines(d, t, cell)) line(s);
     el('div', 'wf-b-c-found', this.card, t('warfare.bag.found', { v: t(`warfare.found.${d.found}`) }));
     el('div', 'wf-b-c-use', this.card, t(`warfare.use.${d.use}`));
@@ -551,7 +571,7 @@ export class BagPanel {
     if (!cell || from !== 'bag') return;
     const price = v.sells.find(x => x.uid === cell.uid)?.price ?? 0;
     el('div', `wf-b-c-cost${price ? '' : ' wf-b-c-poor'}`, this.card, price ? t('warfare.shop.value', { n: price }) : t('warfare.shop.noSale'));
-    if (price) el('div', 'wf-b-c-act', this.card, t('warfare.shop.dragSell'));
+    if (price) el('div', 'wf-b-c-act', this.card, t(this.touch ? 'warfare.shop.tapSell' : 'warfare.shop.clickSell'));
   }
 
   private find(uid: number): BagCell | undefined {
@@ -563,6 +583,7 @@ export class BagPanel {
   // ── Dragging ───────────────────────────────────────────────────────────
 
   private down(e: PointerEvent): void {
+    if (this.drag) return; // a second finger while one is dragging
     const tgt = (e.target as HTMLElement).closest<HTMLElement>('[data-uid], [data-att]');
     if (!tgt) return;
     e.preventDefault();
@@ -580,6 +601,8 @@ export class BagPanel {
     }
     if (!cell) return;
     if (e.button === 2) { this.quick(cell, from, tgt); return; }
+    // Ctrl + click: drop it at your feet (quick drop).
+    if (e.ctrlKey && from === 'bag' && !this.trading) { this.host.op({ op: 'drop', uid: cell.uid }); this.drawn = ''; this.update(); return; }
     const r = tgt.getBoundingClientRect();
     // The ghost lives on <body> (outside the component's styles), so it carries its own.
     const ghost = el('div', 'wf-b-ghost', document.body);
@@ -621,12 +644,41 @@ export class BagPanel {
     this.placeGhost(e.clientX, e.clientY);
   };
 
+  /** The browser took the pointer (a scroll, a call): the item goes back where it was. */
+  private readonly cancelFn = (e: PointerEvent) => {
+    if (!this.drag || e.pointerId !== this.drag.pointer) return;
+    clearTimeout(this.press);
+    this.cancelDrag();
+  };
+
   private readonly upFn = (e: PointerEvent) => {
     const d = this.drag;
     if (!d || e.pointerId !== d.pointer) return;
     clearTimeout(this.press);
     this.cancelDrag();
-    if (!d.moved) { if (this.touch && d.tgt.isConnected) this.showCard(d.tgt); return; }
+    if (!d.moved) {
+      // At Mags' counter one click sells it (a phone taps twice: the first shows what she pays).
+      if (this.trading && d.from === 'bag' && this.host.trade) {
+        const key = `sell:${d.cell.uid}`;
+        if (this.touch && this.armed !== key) { this.armed = key; if (d.tgt.isConnected) this.showCard(d.tgt); return; }
+        this.armed = '';
+        this.card.classList.remove('wf-b-card-on');
+        if (!this.host.trade({ op: 'sell', uid: d.cell.uid })) d.tgt.classList.add('wf-b-shake');
+        this.drawn = '';
+        this.update();
+        return;
+      }
+      // Quick loot: one click (or tap) on something on the ground puts it in your bag.
+      if (d.from === 'ground' && d.pile !== undefined) {
+        this.host.op({ op: 'take', pile: d.pile, uid: d.cell.uid });
+        this.card.classList.remove('wf-b-card-on');
+        this.drawn = '';
+        this.update();
+        return;
+      }
+      if (this.touch && d.tgt.isConnected) this.showCard(d.tgt);
+      return;
+    }
     const under = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
     this.dropAt(d, under, e.clientX, e.clientY);
     this.drawn = '';

@@ -133,7 +133,26 @@ export class WarfareComponent {
     const read = () => { this.view.set(this.game?.locker() ?? null); this.paintWear(); };
     read();
     this.pick.set(this.view()?.active ?? 0);
-    this.refresh = this.zone.runOutsideAngular(() => window.setInterval(() => this.zone.run(read), 1000));
+    this.refresh = this.zone.runOutsideAngular(() => window.setInterval(() => { this.zone.run(read); this.fitLocker(); }, 1000));
+    this.zone.runOutsideAngular(() => { requestAnimationFrame(() => this.fitLocker()); setTimeout(() => this.fitLocker(), 250); });
+  }
+
+  /**
+   * No screen scrolls (owner, 2026-12-23): the Locker's page is as tall as the window, and whatever a tab holds is
+   * scaled down to fit inside it, like a game's UI scale, never pushed below the fold.
+   */
+  fitLocker(): void {
+    const body = (this.el.nativeElement as HTMLElement).querySelector<HTMLElement>('.wf-l-body');
+    if (!body) return;
+    body.style.removeProperty('zoom');
+    const z = Math.min(1, body.clientHeight / Math.max(1, body.scrollHeight), body.clientWidth / Math.max(1, body.scrollWidth));
+    if (z < 0.999) body.style.setProperty('zoom', z.toFixed(3));
+  }
+
+  /** A tab changed: fit its page once it has drawn. */
+  pickTab(k: LockerTab): void {
+    this.tab.set(k);
+    this.zone.runOutsideAngular(() => { requestAnimationFrame(() => this.fitLocker()); setTimeout(() => this.fitLocker(), 250); });
   }
 
   /** Iron, thorned corners and war paper: painted once in the browser, handed to CSS as images. */
