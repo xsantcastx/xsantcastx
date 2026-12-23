@@ -40,7 +40,8 @@ was closed. Here only Scrap goes in, 100 of it at most a fight, and Scrap cannot
 | Beating the house | 25 Scrap, three times a day | A reason to fight, not a wage. |
 | Round | 40 s, then whoever has more left | Nobody waits on a hider. |
 
-A fighter cannot bet on the other side. A fight that cannot finish hands every bet back.
+A fighter cannot bet on the other side. When nobody bets against you, or the fighters change, the bet comes back and the
+screen says so. While a party friend is seated with a place free, Fight 2v2 becomes Join and puts you beside them.
 
 ## Meaning
 

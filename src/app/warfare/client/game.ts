@@ -14,7 +14,7 @@ import { statsOf, type SoldierStats } from '../sim/ledger';
 import { crown, paintMap, trefoil, WarHud, type ChipTone } from './hud-dom';
 import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 import { ARENA, type ArenaOp, bodyOf, everybody, seatOf } from '../sim/arena';
-import { arenaView, type ArenaView } from './arena-view';
+import { arenaView, type ArenaView, type Returned } from './arena-view';
 import { cleanName } from '../sim/protocol';
 import { FrontNet, frontServerUrl, goSolo, playingSolo } from './net';
 import { WarScene } from './scene3d';
@@ -535,15 +535,18 @@ export class WarfareGame {
   private arenaAt = 0;
   private arenaSaid = '';
   private arenaGot = 0;
+  private arenaBack: (Returned & { at: number }) | null = null;
   /** Ten times a second, and at once after a press: what Lucky's screen says, sent on when it changed. */
   private showArena(): void {
     const pit = this.pit, now = performance.now();
     // The line dropped, or you were carried off: Lucky's screen goes with it.
     if (pit === 'watch' && (!canTrade(this.me) || (this.net && this.net.status !== 'online'))) { this.world.arena.watching.delete(ME); return; }
     if (this.world.arena.phase === 'bets') this.arenaGot = 0;
+    // Said for as long as it matters: a changed fight for a few seconds, a bet nobody met until the next betting (online that word can come a moment before the fight's own).
+    if (this.arenaBack && now - this.arenaBack.at > (this.arenaBack.moved ? 4000 : 1500) && (this.arenaBack.moved || this.world.arena.phase === 'bets')) this.arenaBack = null;
     if (now < this.arenaAt) return;
     this.arenaAt = now + 100;
-    const v = pit ? arenaView(this.world, this.me, this.arenaGot, this.host.t('warfare.you')) : null, said = JSON.stringify(v);
+    const back = this.arenaBack, v = pit ? arenaView(this.world, this.me, this.arenaGot, this.host.t('warfare.you'), back && { n: back.n, side: back.side, moved: back.moved }) : null, said = JSON.stringify(v);
     if (said === this.arenaSaid) return;
     this.arenaSaid = said;
     this.host.onArena(v);
@@ -558,7 +561,13 @@ export class WarfareGame {
 
   /** What happened in the pit: who went down, and what came your way. */
   private arenaNews(e: Extract<WarEvent, { type: 'arena' }>): void {
-    if (e.what !== 'down') { if (e.who === ME) { this.arenaGot += e.n; this.gain('scrap', e.n, true); this.save(); } return; }
+    if (e.what !== 'down') {
+      if (e.who !== ME) return;
+      if (e.what === 'back') this.arenaBack = { n: e.n, side: e.side, moved: e.moved, at: performance.now() };
+      else if (e.n) { this.arenaGot += e.n; this.gain('scrap', e.n, true); }
+      this.save();
+      return;
+    }
     const s = bodyOf(this.world, e.who);
     this.view.addFallen(this.world, e.who, e.by);
     if (s) this.view.addBlood(s.x, s.y);

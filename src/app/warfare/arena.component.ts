@@ -50,7 +50,7 @@ import { ARENA, type ArenaOp, type Side } from './sim/arena';
             <p data-testid="wf-arena-next">{{ t(v.seated ? 'warfare.arena.seated' : 'warfare.arena.queued') }}</p>
           } @else {
             <button type="button" class="a-go" data-testid="wf-arena-fight-1" (click)="act()({ op: 'arena', do: 'fight', size: 1 })"><b>{{ t('warfare.arena.fight1') }}</b><span>{{ v.prize ? t('warfare.arena.prize', { n: v.prize }) : t('warfare.arena.lent') }}</span></button>
-            <button type="button" class="a-go" data-testid="wf-arena-fight-2" (click)="act()({ op: 'arena', do: 'fight', size: 2 })"><b>{{ t('warfare.arena.fight2') }}</b><span>{{ t('warfare.arena.party') }}</span></button>
+            <button type="button" class="a-go" data-testid="wf-arena-fight-2" (click)="act()({ op: 'arena', do: 'fight', size: 2 })"><b>{{ v.join ? t('warfare.arena.join', { name: v.join }) : t('warfare.arena.fight2') }}</b><span>{{ t(v.join ? 'warfare.arena.fight2' : 'warfare.arena.party') }}</span></button>
           }
         </div>
         <button type="button" class="a-leave" data-testid="wf-arena-leave" (click)="act()({ op: 'arena', do: 'leave' })">{{ t('warfare.arena.leave') }}</button>
@@ -73,8 +73,9 @@ export class WarfareArenaComponent {
   /** The word in the middle of the pit: who took the round, who took the fight, and what it brought you. */
   readonly shout = computed(() => {
     const v = this.view(), k = v.winner;
-    if (k === null) return '';
-    const said = this.t(v.over ? 'warfare.arena.wins' : 'warfare.arena.round', { name: v.sides[k].names.join(' + ') });
+    if (k === null) return v.returned?.moved && v.phase === 'bets' ? this.t('warfare.arena.moved', { n: v.returned.n }) : '';
+    const s = v.sides[k], who = s.mine ? 'You' : s.names.length > 1 ? 'Both' : '';
+    const said = this.t((v.over ? 'warfare.arena.wins' : 'warfare.arena.round') + who, { name: s.names.join(' + ') });
     return v.over && v.got ? `${said} · ${this.t('warfare.arena.got', { n: v.got })}` : said;
   });
 
@@ -85,6 +86,7 @@ export class WarfareArenaComponent {
   under(k: Side): string {
     const v = this.view(), s = v.sides[k], next = s.chips[this.chip()], n = ARENA.chips[this.chip()];
     if (next) return this.t(s.stake ? 'warfare.arena.more' : 'warfare.arena.pays', { n, back: next });
+    if (v.phase === 'fight' && v.returned && !v.returned.moved && v.returned.side === k) return this.t('warfare.arena.alone', { n: v.returned.n });
     if (v.phase !== 'bets') return this.t(v.phase === 'idle' ? 'warfare.arena.soon' : 'warfare.arena.closed');
     if (s.stake + n > ARENA.cap) return this.t('warfare.arena.most', { n: ARENA.cap });
     return this.t(v.scrap < n ? 'warfare.arena.poor' : 'warfare.arena.otherSide');

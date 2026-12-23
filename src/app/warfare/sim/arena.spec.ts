@@ -1,11 +1,11 @@
-import { ARENA, arenaGone, ARENA_ODDS, arenaVoid, everybody, GLADIATORS, inArena, mayBet, PAIRS, pays, poolOf, winChance } from './arena';
+import { ARENA, arenaGone, ARENA_ODDS, arenaVoid, everybody, GLADIATORS, inArena, joins, mayBet, PAIRS, pays, poolOf, winChance } from './arena';
 import { applyBagOp, handStats, reserveAmmo } from './bag';
 import { circleFree, rayToWall, Tile, tileAt } from './map';
 import { accept, invite } from './party';
 import { sanitizeBagOp } from './protocol';
 import { inPit, MAP_PX, PIT, SOLDIER_RADIUS, TILE, WEAPONS } from './rules';
 import { loadSoldier, saveSoldier } from './save';
-import { addSoldier, canSee, createWorld, idleInput, step, type Soldier, type World } from './world';
+import { addSoldier, canSee, createWorld, drainEvents, idleInput, step, type Soldier, type World } from './world';
 
 const DT = 1 / 30;
 const run = (w: World, seconds: number, each?: () => void) => { for (let t = 0; t < seconds; t += DT) { step(w, DT); each?.(); } };
@@ -60,6 +60,7 @@ describe('Haven Arena', () => {
     winFor(w, 0);
     expect(ana.scrap).toBe(400 + Math.floor(100 * all * (1 - ARENA.keep) / mine));
     expect(rows(w, 'arenaPaid').length).toBe(1);
+    expect(drainEvents(w).find(e => e.type === 'arena' && e.what === 'paid')).withContext('what it won, not the stake again').toEqual({ type: 'arena', what: 'paid', who: 'Ana', n: ana.scrap! - 500 });
   });
 
   it('keeps a lost bet', () => {
@@ -129,6 +130,21 @@ describe('Haven Arena', () => {
     bet(w, ben, 0, 100);
     until(w, () => w.arena.phase === 'fight');
     expect(ben.scrap).toBe(500);
+    expect(drainEvents(w).filter(e => e.type === 'arena')).withContext('both are told why').toEqual([
+      { type: 'arena', what: 'back', who: 'Cid', n: 50, side: 0, moved: true }, { type: 'arena', what: 'back', who: 'Ben', n: 100, side: 0, moved: false },
+    ]);
+  });
+
+  it('names the friend a press of 2v2 puts you beside, and nobody once the place is gone', () => {
+    const { w, s: [ana, ben, cid] } = lucky('Ana', 'Ben', 'Cid');
+    invite(w, 'Ana', 'Ben'); accept(w, 'Ben');
+    expect(joins(w, 'Ben')).toBeNull();
+    fight(w, ana, 2);
+    expect([joins(w, 'Ben'), joins(w, 'Cid'), joins(w, 'Ana')]).toEqual(['Ana', null, null]);
+    fight(w, cid, 2);
+    fight(w, ben, 2);
+    expect(w.arena.sides[0].map(q => q.id)).toEqual(['Ana', 'Ben']);
+    expect(joins(w, 'Ben')).toBeNull();
   });
 
   it('shares a pool between players without making or losing Scrap but for the cut', () => {

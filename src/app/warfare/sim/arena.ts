@@ -164,8 +164,12 @@ function give(w: World, b: Bet, n: number, kind: 'arenaPaid' | 'arenaBack'): voi
   s.scrap = (s.scrap ?? 0) + n;
   record(w.ledger, { t: w.time, kind, actor: s.id, n, x: s.x, y: s.y });
 }
-function handBack(w: World): void {
-  for (const b of w.arena.bets.splice(0)) give(w, b, b.n, 'arenaBack');
+/** Every bet back, and whoever made one is told why: `moved` = the fighters changed, else nobody bet against them. */
+function handBack(w: World, moved = true): void {
+  for (const b of w.arena.bets.splice(0)) {
+    give(w, b, b.n, 'arenaBack');
+    w.events.push({ type: 'arena', what: 'back', who: b.id, n: b.n, side: b.side, moved });
+  }
 }
 
 /** Scrap this soldier could still take back: a save writes it down as theirs. Once the fight is on it is at stake. */
@@ -196,6 +200,19 @@ function crowdIn(w: World): void {
   a.crowd = [red, all - red];
 }
 
+/** Somebody of this soldier's party who has a place in the two-a-side fight being set up. */
+function mateIn(w: World, id: string): { side: Side; name: string } | null {
+  const a = w.arena, mates = partyOf(w, id)?.members ?? [];
+  if (a.phase !== 'bets' || a.sides[0].length !== 2) return null;
+  for (const side of [0, 1] as const) { const q = a.sides[side].find(m => m.id !== id && mates.includes(m.id)); if (q) return { side, name: q.name }; }
+  return null;
+}
+/** Whose side a press of 2v2 would put this soldier on, while there is a place beside them. */
+export function joins(w: World, id: string): string | null {
+  const mate = seatOf(w.arena, id) === null ? mateIn(w, id) : null;
+  return mate && w.arena.sides[mate.side].some(q => q.house !== undefined) ? mate.name : null;
+}
+
 /** Give this soldier a place in the fight being set up. Everybody gets their bet back: it is another fight now. */
 function seat(w: World, id: string, size: 1 | 2): boolean {
   const a = w.arena, s = w.soldiers.get(id);
@@ -209,9 +226,8 @@ function seat(w: World, id: string, size: 1 | 2): boolean {
   } else {
     if (a.sides[0].length !== size) return false;
     // Alone against alone faces you; two a side puts your party beside you first.
-    const mates = partyOf(w, id)?.members ?? [], free = (k: Side) => a.sides[k].findIndex(q => q.house !== undefined);
-    const order: Side[] = size === 2 && a.sides[0].some(q => mates.includes(q.id)) ? [0, 1] : [1, 0];
-    const side = order.find(k => free(k) >= 0);
+    const free = (k: Side) => a.sides[k].findIndex(q => q.house !== undefined), mate = mateIn(w, id);
+    const side = mate && free(mate.side) >= 0 ? mate.side : ([1, 0] as const).find(k => free(k) >= 0);
     if (side === undefined) return false;
     a.sides[side][free(side)] = { id, name: s.name };
   }
@@ -310,7 +326,7 @@ function begin(w: World): void {
   // Whoever walked off, or cannot fight any more, gives up the place first.
   for (const q of humans(a)) { const s = w.soldiers.get(q.id); if (!s || !canTrade(s) || s.infection) { stepOut(w, q.id); return; } }
   // A pool with one side to it pays nobody.
-  if (!poolOf(a, 0) || !poolOf(a, 1)) handBack(w);
+  if (!poolOf(a, 0) || !poolOf(a, 1)) handBack(w, false);
   a.phase = 'fight';
   a.brains.clear();
   a.sides.forEach((list, side) => list.forEach((q, at) => {
@@ -402,7 +418,7 @@ function settle(w: World, side: Side): void {
   for (const b of a.bets) if (b.side === side) {
     const n = pays(a, side, b.n);
     give(w, b, n, 'arenaPaid');
-    w.events.push({ type: 'arena', what: 'paid', who: b.id, n });
+    w.events.push({ type: 'arena', what: 'paid', who: b.id, n: n - b.n });
   }
   for (const q of a.sides[side]) {
     const s = q.house === undefined ? w.soldiers.get(q.id) : undefined;

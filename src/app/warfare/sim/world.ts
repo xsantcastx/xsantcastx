@@ -234,9 +234,11 @@ export type WarEvent =
   | { type: 'pet'; who: string; id: PetId; first: boolean }
   // Something came into your box at the Exchange (sim/exchange.ts): `n` Scrap for a sale, or what you paid.
   | { type: 'market'; who: string; what: 'sold' | 'bought' | 'back'; id: string; n: number }
-  // The Arena (sim/arena.ts): somebody in the pit went down, a bet paid, or beating the house did.
+  // The Arena (sim/arena.ts): somebody in the pit went down; a bet paid (`n` = what it won, on top of the stake) or
+  // beating the house did; a bet came back, for want of one against it or because the fighters changed (`moved`).
   | { type: 'arena'; what: 'down'; who: string; name: string; by: string; byName: string }
   | { type: 'arena'; what: 'paid' | 'prize'; who: string; n: number }
+  | { type: 'arena'; what: 'back'; who: string; n: number; side: 0 | 1; moved: boolean }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
 
