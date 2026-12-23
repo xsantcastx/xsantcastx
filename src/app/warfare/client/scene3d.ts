@@ -200,8 +200,8 @@ export class WarScene {
     // PCFSoftShadowMap is gone from Three.js (it fell back to this with a warning on every load).
     this.renderer.shadowMap.type = PCFShadowMap;
     this.scene.background = new Color(0x050507);
-    // Smooth edges: thin guns and limbs against the street crawl with steps otherwise.
-    this.composer = new EffectComposer(this.renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: phone ? 2 : 4 }));
+    // Drawn with smooth edges (resize): thin guns and limbs against the street crawl with steps otherwise.
+    this.composer = new EffectComposer(this.renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.6, 0.55, 0.9);
     this.composer.addPass(this.bloom);
@@ -643,6 +643,9 @@ export class WarScene {
     const ratio = Math.min(dpr, 2) * this.governor.scale;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
+    // The first thing a struggling device gives up is the smoothing of edges, which costs more than it shows there.
+    const samples = this.governor.scale < 1 ? 0 : this.phone ? 2 : 4;
+    for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== samples) { t.samples = samples; t.dispose(); }
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(w, h);
     this.bloom.resolution.set(w / 2, h / 2);

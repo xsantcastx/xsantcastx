@@ -5,8 +5,8 @@ steps are the older hand-made ones.
 
     /tmp/bpyenv/bin/python scripts/warfare-forge/clips.py [player walker ...] [--keep /tmp/dir]
 
-Each body gets clips fitted to its own proportions. LODs are left alone: they share the skeleton, and the
-game plays the full model's clips."""
+Each body gets clips fitted to its own proportions. The common dead's LOD1 files get theirs too, because phones
+play those whole; the soldiers' and bosses' LODs are left alone (the game plays the full model's clips)."""
 import os
 import subprocess
 import sys
@@ -52,8 +52,9 @@ def bake(name, tmp):
     for a in list(bpy.data.actions):
         bpy.data.actions.remove(a)
     rig.animation_data_clear()
-    if name in UNDEAD:
-        anim.bake_clips(rig, anim.undead_falls(UNDEAD[name]) + anim.undead_moves(name), False)
+    kind = name.removesuffix('_lod1')
+    if kind in UNDEAD:
+        anim.bake_clips(rig, anim.undead_falls(UNDEAD[kind]) + anim.undead_moves(kind), False)
     elif name in BOSSES:
         anim.bake_clips(rig, anim.undead_moves(name), False)
     else:
@@ -70,7 +71,7 @@ def bake(name, tmp):
 
 def main(argv):
     keep = argv[argv.index('--keep') + 1] if '--keep' in argv else None
-    names = [a for a in argv if not a.startswith('--') and a != keep] or ['player', 'player_female', *UNDEAD, *BOSSES]
+    names = [a for a in argv if not a.startswith('--') and a != keep] or ['player', 'player_female', *UNDEAD, *(u + '_lod1' for u in UNDEAD), *BOSSES]
     with tempfile.TemporaryDirectory() as tmp:
         for name in names:
             clips = bake(name, keep or tmp)

@@ -8,8 +8,9 @@
  * picture is no faster (a phone in low-power mode caps every page at 30), it goes back to the sharp one.
  */
 
-/** Share of the full pixel ratio at each step. Below about 0.55 the soldiers stop reading as soldiers. */
-export const SCALES = [1, 0.85, 0.7, 0.55] as const;
+/** Share of the full pixel ratio at each step. Below about 0.5 the soldiers stop reading as soldiers. The first step down
+ * also gives up smooth edges (scene3d.ts resize). */
+export const SCALES = [1, 0.82, 0.65, 0.5] as const;
 /** Frames in one window. */
 const WINDOW = 45;
 /** A window slower than this on average (s) is too slow: under 48 frames a second. */

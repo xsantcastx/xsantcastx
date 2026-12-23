@@ -83,6 +83,8 @@ const UNDEAD_FILES: Record<UndeadKind, string[]> = {
 const CROWD = ['characters/walker', 'characters/ghoul', 'characters/soldier_zombie'];
 /** Dead a day, a week, drowned, burnt: the colour each body is stained. */
 const STAINS = [0xffffff, 0xaebccd, 0xd6bd8e, 0x9aa88c];
+/** The dead whose LOD1 files carry every clip (scripts/warfare-forge/clips.py). */
+const LIGHT_BODIES = /\/(walker|runner|ghoul|soldier_zombie|bloated|brute)$/;
 /** Bosses few will see today: fetched when one is about (wake), not with the rest. */
 const LATE: readonly UndeadKind[] = ['king', 'foreman'];
 export type Boss = 'king' | 'foreman';
@@ -148,7 +150,7 @@ export class WarModels {
 
   /**
    * Loads the body, the undead and the catalogue; resolves once they are in. Gear and guns follow lazily.
-   * `light` (phones): worn pieces and guns come from their LOD1 files, half the triangles and a quarter of
+   * `light` (phones): worn pieces, guns and the common dead come from their LOD1 files, half the triangles and a quarter of
    * the texture memory, on a figure about a centimetre tall.
    */
   static async load(light = false): Promise<WarModels> {
@@ -215,7 +217,7 @@ export class WarModels {
     let p = this.pending.get(path);
     if (!p) {
       const full = () => loadTwice(this.loader, `${ROOT}${path}.glb`);
-      const lod = this.light && !path.startsWith('characters/'); // bodies carry the clips, and their LODs don't have them all
+      const lod = this.light && (!path.startsWith('characters/') || LIGHT_BODIES.test(path)); // other bodies' LODs don't have all the clips
       p = (lod ? this.loader.loadAsync(`${ROOT}${path}_lod1.glb`).catch(full) : full()).then(g => { this.light3d(path, g); this.files.set(path, g); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
       this.pending.set(path, p);
     }
