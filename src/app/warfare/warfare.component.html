@@ -122,6 +122,31 @@
             }
           }
 
+          @if (tab() === 'today') {
+            <section class="wf-l-plate wf-l-wide" data-testid="wf-today">
+              <h2 class="wf-l-cart">{{ t('warfare.today.title') }}</h2>
+              @if (v.today; as d) {
+                <h3>{{ t('warfare.today.challenges') }}</h3>
+                <ul class="wf-l-goals">
+                  @for (g of d.goals; track g.id) {
+                    <li [class.done]="g.n >= g.need" [attr.data-testid]="'wf-goal-' + g.id">
+                      <b>{{ t('warfare.today.goal.' + g.id, { n: g.need }) }}</b>
+                      <span class="wf-l-price" [class.gain]="g.n >= g.need">{{ t(g.n >= g.need ? 'warfare.today.paid' : 'warfare.shop.price', { n: g.pay }) }}</span>
+                      <progress [value]="g.n" [max]="g.need" [attr.aria-label]="t('warfare.today.goal.' + g.id, { n: g.need })"></progress>
+                      <span class="wf-l-count">{{ g.n }} / {{ g.need }}</span>
+                    </li>
+                  }
+                </ul>
+                <p class="wf-l-note">{{ t('warfare.today.note', { time: d.renews }) }}</p>
+                <h3>{{ t('warfare.supply.title') }}</h3>
+                <p class="wf-l-drop" data-testid="wf-next-supply">{{ t(d.supply.key, { time: d.supply.time }) }}</p>
+                <p class="wf-l-note">{{ t('warfare.supply.how') }}</p>
+              } @else {
+                <p class="wf-l-note">{{ t('warfare.today.online') }}</p>
+              }
+            </section>
+          }
+
           @if (tab() === 'shop') {
             <section class="wf-l-plate wf-l-wide" data-testid="wf-shop">
               <h2 class="wf-l-cart">{{ t('warfare.shop.title') }}</h2>

@@ -24,6 +24,7 @@ import { partyOf, sameParty } from './party';
 import {
   activeOutpost, HAVEN_RADIUS, heatAt, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, SOLDIER_RADIUS, SOLDIER_SPEED, STANCES, TILE, type WeaponId, WEAPONS, ZOMBIE_HEAD,
 } from './rules';
+import { supplyGoal } from './supply';
 import type { Soldier, World } from './world';
 import { kindOf } from './zombies';
 
@@ -260,7 +261,8 @@ function sense(w: World, s: Soldier, b: BotBrain, k: BotSkill, hooks: BotHooks):
     for (const z of w.zombies) consider(`z:${z.id}`, z.x, z.y, ZOMBIE_HEAD, true, dist(z, s) < 150 ? 0.6 : 1.5, () => hooks.canSee(w, s, z.x, z.y));
     for (const o of w.soldiers.values()) {
       if (o === s || !o.alive || o.inSafe || w.time < o.shieldUntil || sameParty(w, s.id, o.id)) continue;
-      const mad = b.hurtBy === o.id && w.time - b.hurtAt < 10;
+      // Whoever carries the supply drop is fair game to all, at the gates too.
+      const mad = (b.hurtBy === o.id && w.time - b.hurtAt < 10) || w.supply.mark?.id === o.id;
       if (!o.risen && !mad && toSafeEdge(w, o.x, o.y) < GATE_TRUCE) continue;
       // Bots leave each other be in Heat 1: they are on their way out, and it keeps Haven's streets for beginners.
       if (o.bot && !o.risen && !mad && heatAt(o.x, o.y) < 2) continue;
@@ -446,6 +448,14 @@ function calm(w: World, s: Soldier, b: BotBrain, dt: number): void {
     if (patchUp(s, w)) return;
     // Bitten with no antidote, or badly hurt with no bandage: home.
     if (ill || s.hp < HURT) { b.goal = null; b.waitUntil = w.time + 3; if (go(w, s, b, MAP_PX / 2, MAP_PX / 2, dt, 1)) lookRound(w, s, b, dt); return; }
+  }
+  // A supply drop, or whoever carries it, comes before a noise or a stroll.
+  const prize = supplyGoal(w, s);
+  if (prize) {
+    b.goal = null; b.waitUntil = 0;
+    if (prize.pry) { inp.use = true; lookRound(w, s, b, dt); }
+    else if (go(w, s, b, prize.x, prize.y, dt, 1)) lookRound(w, s, b, dt);
+    return;
   }
   if (b.alarm && !s.inSafe) {
     turnTo(s, Math.atan2(b.alarm.y - s.y, b.alarm.x - s.x), k.turn, dt);

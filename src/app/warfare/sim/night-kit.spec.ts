@@ -86,7 +86,7 @@ describe('Warfare: the night kit', () => {
 describe('Warfare: gun finishes', () => {
   it('buys a finish once, in Haven, with Scrap, and paints only with finishes you own', () => {
     const { w, me } = front(DAY);
-    me.scrap = 700;
+    me.scrap = 850;
     expect(applyBagOp(w, me, { op: 'buySkin', id: 'ash' })).toBeFalse(); // out in the city
     me.x = C; me.y = C; me.inSafe = true;
     expect(applyBagOp(w, me, { op: 'paint', hand: 0, id: 'ash' })).toBeFalse();
@@ -118,6 +118,6 @@ describe('Warfare: gun finishes', () => {
     expect(sanitizeBagOp({ op: 'paint', hand: 2, id: 'ash' })).toBeNull();
     expect(sanitizeBagOp({ op: 'buySkin', id: '__proto__' })).toBeNull();
     expect(sanitizeBagOp({ op: 'paint', hand: 1, id: 'ash' })).toEqual({ op: 'paint', hand: 1, id: 'ash' });
-    expect(SKINS.filter(s => s.price > 0).every(s => s.price >= 600)).toBeTrue();
+    expect(SKINS.filter(s => s.price > 0).every(s => s.price >= 750)).toBeTrue();
   });
 });

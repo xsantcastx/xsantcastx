@@ -21,7 +21,7 @@ import { posterFee } from './sim/bounty';
 import { SKINS } from './sim/skins';
 import { metres, WarfareGame, type LockerView } from './client/game';
 
-export type LockerTab = 'loadout' | 'shop' | 'bounties' | 'skins' | 'stats' | 'front';
+export type LockerTab = 'loadout' | 'today' | 'shop' | 'bounties' | 'skins' | 'stats' | 'front';
 
 @Component({
   selector: 'app-warfare',
@@ -52,7 +52,7 @@ export class WarfareComponent {
   /** The war paper's painted layers (client/grime.ts), made the first time the Locker opens. */
   readonly paperBg = signal('');
   readonly skins = SKINS;
-  readonly tabs: readonly LockerTab[] = ['loadout', 'shop', 'bounties', 'skins', 'stats', 'front'];
+  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'shop', 'bounties', 'skins', 'stats', 'front'];
   /** The finish just bought. */
   readonly skinSays = signal<string | null>(null);
   /** What Mags last said: the i18n key and the item it is about. */

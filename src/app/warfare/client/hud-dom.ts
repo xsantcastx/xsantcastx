@@ -414,6 +414,13 @@ export function paintMap(cv: HTMLCanvasElement, world: World, me: Soldier, mates
     if (!s.alive || s.id === me.id || team.has(s.id)) continue;
     g.beginPath(); g.arc(s.x * k, s.y * k, 2, 0, Math.PI * 2); g.fill();
   }
+  // The supply drop, or whoever carries it off: a red diamond nobody misses.
+  const hot = everyone ? world.supply.drop ?? (world.supply.mark ? world.soldiers.get(world.supply.mark.id) : null) : null;
+  if (hot) {
+    const r = 5 + Math.sin(world.time * 5);
+    g.fillStyle = '#ff5a36'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(hot.x * k, hot.y * k - r); g.lineTo(hot.x * k + r, hot.y * k); g.lineTo(hot.x * k, hot.y * k + r); g.lineTo(hot.x * k - r, hot.y * k); g.closePath(); g.fill(); g.stroke();
+  }
   g.fillStyle = '#5fd4c4'; g.strokeStyle = '#000'; g.lineWidth = 1;
   for (const m of mates) {
     g.beginPath(); g.arc(m.x * k, m.y * k, 3.5, 0, Math.PI * 2); g.fill(); g.stroke();
