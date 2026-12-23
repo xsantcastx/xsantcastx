@@ -114,6 +114,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > it on is in `game-server/DEPLOY.md`. Two independent reviews are answered. Known and left: door events go to the whole
 > front, there is no limit on connections per address, and closing the page outside a fight carries your loot home.
 >
+> **2026-12-23, Warfare online played live by three browsers:** parties, handing over items, a player killing a player, the
+> victim's bag, Mags' store and a poster on a friend all work on the live server. Fixed: a phone's aim stick now counts the
+> camera's slant (`WarScene.screenToGroundDir`); before, a thumb pointed down a street shot 18 degrees past the enemy.
+>
 > **2026-12-23, Warfare controls audit (owner: "make sure it's playable"):** a gun let go over a panel stops firing; the
 > soldier takes no orders behind the Locker (`WarfareGame.setMenu`) and takes them again once it shuts; Haven's posters
 > no longer come up blank; no 3D in the browser says so instead of loading for ever; a lost model file is asked for twice.

@@ -972,6 +972,11 @@ export class WarScene {
     return { x: sx * k - sy * -k, y: -sx * k - sy * -k };
   }
 
+  /** Where a thumb points on the screen → sim world direction to what is drawn there: the slant of the camera squeezes the ground's height. */
+  screenToGroundDir(sx: number, sy: number): { x: number; y: number } {
+    return this.screenToWorldDir(sx, sy / CAM_DIR.y);
+  }
+
   dispose(): void {
     this.disposed = true;
     this.supply.dispose();
