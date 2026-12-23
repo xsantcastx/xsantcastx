@@ -49,6 +49,7 @@ export const CHALLENGES: readonly [readonly Challenge[], readonly Challenge[], r
     goal('soldier', 3, soldier),
     goal('supply', 1, r => (r.kind === 'supplyDrop' && r.name === 'opened' ? 1 : 0)),
     goal('horde', 40, undead),
+    goal('bounty', 1, r => (r.kind === 'bountyPaid' ? 1 : 0)),
   ],
 ];
 
@@ -59,8 +60,8 @@ export const nextDayIn = (t: number): number => (dayOf(t) + 1) * DAY_S - t;
 
 /** Today's three, easy to hard. Each list just takes turns, so no goal comes back the next day. */
 export function challengesOn(day: number): Challenge[] {
-  // The hard list also shifts by one each time round, or its three would always land with the same medium one.
-  const at = [day, day, day + Math.floor(day / 3)];
+  // The hard list also shifts by one each time round, or each would always land with the same easy one.
+  const at = [day, day, day + Math.floor(day / 4)];
   return CHALLENGES.map((list, i) => list[at[i] % list.length]);
 }
 

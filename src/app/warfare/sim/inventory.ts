@@ -25,6 +25,8 @@ export interface ItemInst {
   serial?: string;
   /** Guns only: rounds in the magazine. */
   ammo?: number;
+  /** Bounty sacks only: whose head is in it (sim/bounty.ts heads). */
+  head?: number;
 }
 
 export interface Placed { uid: number; x: number; y: number; rot: boolean }

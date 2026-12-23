@@ -32,7 +32,7 @@ play another way.
 | Pay | 30, 45, 75 Scrap | 150 a day, the economy model's number: about one trip home. |
 | Easy | 15 zombies, 6 crates, 3 sales, 60 Scrap banked | About five minutes. |
 | Medium | 8 runners, 10 Warden kills, 8 kills from 20 m | About ten, and another way to play. |
-| Hard | 3 soldiers, a supply drop, 40 zombies | About fifteen. |
+| Hard | 3 soldiers, a supply drop, 40 zombies, a head turned in to the Judge | About fifteen. |
 
 The design doc also pays XP. Warfare has no player level yet, so it is Scrap only.
 

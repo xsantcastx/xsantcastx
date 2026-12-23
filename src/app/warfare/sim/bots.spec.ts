@@ -127,6 +127,15 @@ describe('Warfare bots', () => {
     }
   });
 
+  it('never come into Haven for what somebody laid down there', () => {
+    const { w, bot, me } = street();
+    me.x = me.y = MAP_PX / 2; me.inSafe = true;
+    bot.x = MAP_PX / 2 + HAVEN_RADIUS + TILE; bot.y = MAP_PX / 2;
+    spill(w, MAP_PX / 2 + HAVEN_RADIUS - 2 * TILE, MAP_PX / 2, [{ uid: w.loot.uids.n++, id: 'medkit', qty: 1 }], 600);
+    run(w, 10);
+    expect(w.loot.piles.length).toBe(1);
+  });
+
   it('find a way from Haven to every tile they patrol, and never stand still against a wall', () => {
     const w = createWorld(1, 7);
     const from = tileOf(w.map, MAP_PX / 2 + TILE * 2, MAP_PX / 2 + TILE * 2);

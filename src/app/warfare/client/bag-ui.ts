@@ -290,7 +290,7 @@ export class BagPanel {
     this.root.classList.toggle('wf-b-upright', upright);
     const fit = small ? Math.floor(upright ? (high - 230) / (VENDOR_ROWS + v.rows) : (high - 130) / Math.max(VENDOR_ROWS, v.rows))
       : short ? Math.floor((high - 150) / (Math.max(DOLL_H, v.rows) + 0.7)) : Math.floor((high - 300) / (DOLL_H + 0.6 + v.rows));
-    const across = upright ? Math.floor((innerWidth - 50) / 10.5) : small ? Math.floor((innerWidth - 130) / 21)
+    const across = upright ? Math.floor((innerWidth - 66) / 10.5) : small ? Math.floor((innerWidth - 130) / 21)
       : this.trading ? Math.floor((innerWidth - (innerWidth > 900 ? 560 : 92)) / 20.8) : Math.floor((innerWidth - (short ? 70 : 40)) / (short ? 21.2 : 10.6));
     this.cell = Math.max(this.trading ? 20 : short ? 18 : this.touch ? 26 : 30, Math.min(58, fit, across));
     this.root.style.setProperty('--cell', `${this.cell}px`);

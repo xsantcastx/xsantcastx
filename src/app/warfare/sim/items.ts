@@ -191,7 +191,8 @@ const DEFS: ItemDef[] = [
   // ── Valuables: carried until banked in a safe zone, lost on death (bank it or lose it) ──
   { id: 'scrap', kind: 'valuable', w: 1, h: 1, stack: 500, rarity: 'common', scrap: 1, found: 'everywhere', use: 'bank' },
   { id: 'cash_box', kind: 'valuable', w: 1, h: 2, stack: 1, rarity: 'rare', scrap: 150, found: 'houses', use: 'bank' },
-  { id: 'bounty_sack', kind: 'valuable', w: 2, h: 2, stack: 1, rarity: 'epic', scrap: 400, found: 'bounties', use: 'bank' },
+  // A head, worth whatever was on it: only the Judge in Haven pays for one (sim/bounty.ts).
+  { id: 'bounty_sack', kind: 'valuable', w: 2, h: 2, stack: 1, rarity: 'epic', found: 'bounties', use: 'bounty' },
 ];
 
 export const ITEMS: ReadonlyMap<string, ItemDef> = new Map(DEFS.map(d => [d.id, d]));
