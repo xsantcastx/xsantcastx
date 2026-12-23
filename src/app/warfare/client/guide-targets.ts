@@ -1,5 +1,5 @@
 /** guide-targets.ts — the nearest gate out of Haven, dead body walking, or thing to search, for the guide's arrow. */
-import { Tile } from '../sim/map';
+import { holdsLoot } from '../sim/map';
 import { exitLanes, type Lane } from '../sim/props';
 import { TILE } from '../sim/rules';
 import type { Soldier, World } from '../sim/world';
@@ -26,7 +26,7 @@ export function nearestKind(w: World, me: Soldier, kind: 'gate' | 'dead' | 'loot
   }
   if (crates?.map !== w.map) {
     const at: Point[] = [], n = w.map.size;
-    for (let i = 0; i < w.map.tiles.length; i++) if (w.map.tiles[i] === Tile.Crate) at.push({ x: (i % n + 0.5) * TILE, y: (Math.floor(i / n) + 0.5) * TILE });
+    for (let i = 0; i < w.map.tiles.length; i++) if (holdsLoot(w.map, i)) at.push({ x: (i % n + 0.5) * TILE, y: (Math.floor(i / n) + 0.5) * TILE });
     crates = { map: w.map, at };
   }
   const n = w.map.size;

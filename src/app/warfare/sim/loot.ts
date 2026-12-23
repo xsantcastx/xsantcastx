@@ -21,7 +21,7 @@ import { dropGun, issueGun, transferGun } from './guns';
 import { findSpot, addToBag, allItems, equipped, type ItemInst, release, type UidSource, placeInBag } from './inventory';
 import { gunSize, type ItemDef, itemDef, type Rarity, RARITIES } from './items';
 import { record } from './ledger';
-import { Tile } from './map';
+import { holdsLoot } from './map';
 import { irradiated, MELTDOWN } from './meltdown';
 import { TILE, WEAPONS } from './rules';
 import type { Soldier, World } from './world';
@@ -209,7 +209,7 @@ export function nearestCrate(w: World, x: number, y: number): number | null {
     const cx = tx + dx, cy = ty + dy;
     if (cx < 0 || cy < 0 || cx >= n || cy >= n) continue;
     const i = cy * n + cx;
-    if (w.map.tiles[i] !== Tile.Crate || (w.loot.crates.get(i) ?? 0) > w.time) continue;
+    if (!holdsLoot(w.map, i) || (w.loot.crates.get(i) ?? 0) > w.time) continue;
     const d = Math.hypot((cx + 0.5) * TILE - x, (cy + 0.5) * TILE - y);
     if (d < bd) { bd = d; best = i; }
   }

@@ -7,7 +7,7 @@
  */
 import type { Cover } from './props';
 import { openingBlocksMove, openingBlocksSight, stampHouses, type HouseData } from './houses';
-import { CRATE_HEIGHT, HAVEN_RADIUS, MAP_PX, MAP_TILES, OUTPOST_RADIUS, OUTPOSTS, PIT, TILE } from './rules';
+import { CRATE_HEIGHT, HAVEN_RADIUS, inPit, MAP_PX, MAP_TILES, OUTPOST_RADIUS, OUTPOSTS, PIT, TILE } from './rules';
 
 export const Tile = {
   Ground: 0,
@@ -191,6 +191,10 @@ function digPit(n: number, tiles: Uint8Array, houses: HouseData): void {
     houses.furniture.delete(i);
   }));
 }
+
+/** A crate somebody can search: the Arena's are cover, behind a wall with no door. */
+export const holdsLoot = (map: WarMap, i: number): boolean =>
+  map.tiles[i] === Tile.Crate && !inPit((i % map.size + 0.5) * TILE, (Math.floor(i / map.size) + 0.5) * TILE);
 
 export function tileAt(map: WarMap, tx: number, ty: number): Tile {
   if (tx < 0 || ty < 0 || tx >= map.size || ty >= map.size) return Tile.Wall;

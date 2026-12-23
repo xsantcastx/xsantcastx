@@ -1,5 +1,7 @@
 import { ARENA, arenaGone, ARENA_ODDS, arenaVoid, everybody, GLADIATORS, inArena, joins, mayBet, PAIRS, pays, poolOf, winChance } from './arena';
 import { applyBagOp, handStats, reserveAmmo } from './bag';
+import { nearestKind } from '../client/guide-targets';
+import { nearestCrate } from './loot';
 import { circleFree, rayToWall, Tile, tileAt } from './map';
 import { accept, invite } from './party';
 import { sanitizeBagOp } from './protocol';
@@ -35,6 +37,21 @@ describe('Haven Arena', () => {
     const t = (x: number, y: number) => tileAt(w.map, PIT.x + x, PIT.y + y);
     for (let i = 0; i < PIT.size; i++) for (const [x, y] of [[i, 0], [i, PIT.size - 1], [0, i], [PIT.size - 1, i]]) expect(t(x, y)).toBe(Tile.Wall);
     for (let y = 0; y < PIT.size; y++) for (let x = 0; x < PIT.size; x++) expect(t(x, y)).toBe(t(PIT.size - 1 - x, PIT.size - 1 - y));
+  });
+
+  // The first-steps arrow and the studio's newcomer once walked to these: new players stood at the pit's wall and were shot.
+  it('has cover that is not a crate to search, for the first-steps arrow either', () => {
+    const { w, s: [ana] } = lucky('Ana');
+    let seen = 0;
+    for (let y = PIT.y; y < PIT.y + PIT.size; y++) for (let x = PIT.x; x < PIT.x + PIT.size; x++) {
+      if (tileAt(w.map, x, y) !== Tile.Crate) continue;
+      seen++;
+      expect(nearestCrate(w, (x + 0.5) * TILE, (y + 1.5) * TILE)).toBeNull();
+      Object.assign(ana, { x: (x + 0.5) * TILE, y: (y + 1.5) * TILE });
+      const to = nearestKind(w, ana, 'loot')!;
+      expect(inPit(to.x, to.y)).toBeFalse();
+    }
+    expect(seen).toBe(3);
   });
 
   it('stands still until somebody is with Lucky, and again when they go', () => {
