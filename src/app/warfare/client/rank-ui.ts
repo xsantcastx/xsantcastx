@@ -1,6 +1,6 @@
 /**
  * rank-ui.ts — the three powers a new rank offers (sim/ranks.ts), as three iron cards out of the way of the fight:
- * at the foot of the screen with their keys, or under the notice on a phone, whose foot is all buttons. The war goes on
+ * at the foot of the screen with their keys, or over the buttons on a phone on its side, under Locker and Bag upright. The war goes on
  * behind them, so each says what it does in a few words, and they wait until you have a moment.
  */
 import type { PerkId } from '../sim/ranks';
