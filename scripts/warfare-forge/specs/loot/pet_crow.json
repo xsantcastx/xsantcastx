@@ -1,0 +1,48 @@
+{
+  "kind": "loot",
+  "id": "pet_crow",
+  "piece": "pet_crow",
+  "category": "pets",
+  "about": "Pet: a crow with a brass messenger ring, standing (the wings are pet_crow_wing).",
+  "tags": [
+    "pet",
+    "crow",
+    "bird"
+  ],
+  "materials": {
+    "main": {
+      "kind": "fabric",
+      "color": "#15161b",
+      "wear": 0.25,
+      "dirt": 0.3
+    },
+    "sheen": {
+      "kind": "fabric",
+      "color": "#23283a",
+      "wear": 0.35,
+      "dirt": 0.25
+    },
+    "horn": {
+      "kind": "leather",
+      "color": "#2a2622",
+      "wear": 0.4,
+      "dirt": 0.3
+    },
+    "brass": {
+      "kind": "metal_painted",
+      "color": "#c08a34",
+      "wear": 0.3,
+      "dirt": 0.2,
+      "metal": 1.0,
+      "rough": 0.35
+    },
+    "eye": {
+      "kind": "glow",
+      "color": "#ffd27a",
+      "emit": 2.2
+    }
+  },
+  "tris": 2600,
+  "texture": 512,
+  "seed": 4
+}

@@ -1299,6 +1299,42 @@
   .wf-l-page .wf-l-post .wf-l-on { display: none; }
   .wf-l-page [data-testid='wf-bounties'] .wf-l-counter { margin-bottom: 4px; }
 }
+
+/* Pets: three big D2 cells, like the skins: gold rim = following you, dark = not found yet. One click calls it or sends it home. */
+.wf-l-pets { flex: 1; align-self: stretch; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.wf-l-pet {
+  display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0; gap: 6px; padding: 10px 14px 14px; cursor: pointer;
+  border: 1px solid rgb(0 0 0); background: radial-gradient(ellipse at 50% 36%, rgb(120 84 40 / 0.4), transparent 62%), rgb(6 6 8 / 0.85);
+  box-shadow: inset 0 0 0 1px rgb(60 58 54 / 0.7), inset 0 0 22px rgb(0 0 0 / 0.9);
+  color: var(--wf-bone); font: 500 16px var(--wf-serif); text-align: center;
+}
+.wf-l-pet.on { box-shadow: inset 0 0 0 2px rgb(200 160 90), inset 0 0 22px rgb(0 0 0 / 0.9); }
+.wf-l-pet:focus-visible { outline: 3px solid var(--wf-ember); }
+.wf-l-pet:disabled { cursor: default; }
+.wf-l-pet img { flex: 1 1 0; min-height: 0; max-width: 100%; object-fit: contain; filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.8)); }
+.wf-l-pet.none img { filter: brightness(0.16) drop-shadow(0 0 1px rgb(200 160 90 / 0.7)); }
+.wf-l-pet b { font: 700 20px var(--wf-display); letter-spacing: 0.05em; color: rgb(240 214 160); }
+.wf-l-pet b i { font-style: normal; font-size: 15px; color: var(--wf-coin); }
+.wf-l-pet .dim { color: rgb(170 158 134); }
+.wf-l-pet em { font: 700 15px var(--wf-display); letter-spacing: 0.06em; text-transform: uppercase; color: rgb(214 192 150); min-height: 1.4em; }
+.wf-l-pet.on em { color: var(--wf-ember); }
+.wf-l-pet em.dim { font: 500 15px var(--wf-serif); letter-spacing: 0; }
+.wf-l-pet progress { appearance: none; width: 80%; height: 8px; border: 0; background: rgb(0 0 0 / 0.8); box-shadow: 0 0 0 1px rgb(74 60 44 / 0.8); }
+.wf-l-pet progress::-webkit-progress-bar { background: transparent; }
+.wf-l-pet progress::-webkit-progress-value { background: linear-gradient(180deg, rgb(240 150 70), rgb(150 60 20)); }
+.wf-l-pet progress::-moz-progress-bar { background: linear-gradient(180deg, rgb(240 150 70), rgb(150 60 20)); }
+@media (max-height: 520px), (max-width: 600px) {
+  .wf-l-pets { gap: 6px; }
+  .wf-l-pet { padding: 6px 6px 8px; gap: 2px; font-size: 13px; }
+  .wf-l-pet b { font-size: 15px; }
+  .wf-l-pet em, .wf-l-pet em.dim { font-size: 13px; }
+}
+/* Seven tabs and more to come: one row in either language, never two. */
+.wf-l-page .wf-l-tab { padding: 0 20px; white-space: nowrap; }
+@media (max-height: 520px) {
+  .wf-l-page .wf-l-tabs { flex-wrap: nowrap; gap: 2px; }
+  .wf-l-page .wf-l-tab { padding: 0 9px; font-size: 12px; letter-spacing: 0; }
+}
 /* A real phone on its side (Safari leaves an iPhone 13 about 750x342): the rename hint and the Judge's line go,
    gun tiles put a small picture left of the name, and each poster stands beside its Hunt button at full height. */
 @media (max-height: 520px) {
@@ -1417,10 +1453,9 @@
   .wf-w-banner canvas { width: 48px; height: 70px; }
   .wf-w-hall p { padding: 2px 0; }
 }
-/* A phone on its side: the tabs stay on one row in every language. */
-@media (max-height: 520px) and (min-width: 601px) {
-  .wf-l-page .wf-l-tabs { flex-wrap: nowrap; }
-  .wf-l-page .wf-l-tab { flex: 0 1 auto; padding: 0 9px; font-size: 12px; letter-spacing: 0.02em; white-space: nowrap; }
+/* Eight tabs in Spanish on a 750 px phone: narrower sides, still 44 px each. */
+@media (max-height: 520px) and (max-width: 800px) and (min-width: 601px) {
+  .wf-l-page .wf-l-tab { padding: 0 5px; min-width: 44px; }
 }
 
 @media (max-height: 520px) {

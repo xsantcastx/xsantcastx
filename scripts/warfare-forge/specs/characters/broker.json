@@ -1,0 +1,209 @@
+{
+ "id": "broker",
+ "kind": "character",
+ "clips": "npc",
+ "note": "Haven NPC: the Broker, who runs the Exchange. A smooth talker in the last clean suit in Ashfall: charcoal jacket, oxblood tie, slicked grey hair, trimmed beard, camel overcoat hung from the shoulders, a price book on his hip.",
+ "body": {
+  "height": 1.82,
+  "bulk": 1.0,
+  "shoulders": 1.02,
+  "face_gaunt": 0.35,
+  "eyes_deep": 0.55,
+  "brow": 0.45,
+  "frown": 0.15,
+  "scars": 0,
+  "age": 0.6,
+  "beard": "trim",
+  "hair": "slick",
+  "hair_len": 0.4,
+  "grey": 0.6,
+  "iris": "#5a4a2c",
+  "mh": {
+   "muscle": 0.5,
+   "weight": 0.5,
+   "race": {
+    "caucasian": 0.55,
+    "asian": 0.15,
+    "african": 0.3
+   }
+  },
+  "mh_targets": {
+   "head/head-oval": 0.5,
+   "chin/chin-prominent-incr": 0.3,
+   "nose/nose-hump-incr": 0.4,
+   "cheek/l-cheek-bones-incr": 0.4,
+   "cheek/r-cheek-bones-incr": 0.4
+  }
+ },
+ "tris": 6500,
+ "total_tris": 11000,
+ "texture": 1024,
+ "materials": {
+  "skin": {
+   "kind": "skin",
+   "color": "skin_mid",
+   "wear": 0,
+   "dirt": 0.6
+  },
+  "hair": {
+   "kind": "fabric",
+   "color": "#3a3632",
+   "wear": 0,
+   "dirt": 0.3,
+   "scale": 3.0
+  },
+  "boots": {
+   "kind": "leather",
+   "color": "#1c120c",
+   "wear": 0.3,
+   "dirt": 0.4
+  },
+  "sole": {
+   "kind": "rubber",
+   "color": "black",
+   "dirt": 1.0
+  },
+  "laces": {
+   "kind": "fabric",
+   "color": "#141312",
+   "wear": 0.2,
+   "dirt": 0.8
+  },
+  "metal": {
+   "kind": "gunmetal",
+   "color": "#b08a3a",
+   "wear": 0.3,
+   "dirt": 0.3
+  },
+  "paper": {
+   "kind": "fabric",
+   "color": "#8a7c5c",
+   "wear": 0.5,
+   "dirt": 0.8
+  },
+  "strap": {
+   "kind": "leather",
+   "color": "#4a1a16",
+   "wear": 0.7,
+   "dirt": 0.4
+  },
+  "coat": {
+   "kind": "fabric",
+   "color": "#2a2d34",
+   "wear": 0.25,
+   "dirt": 0.35
+  },
+  "trousers": {
+   "kind": "fabric",
+   "color": "#26282e",
+   "wear": 0.25,
+   "dirt": 0.5
+  },
+  "shirt": {
+   "kind": "fabric",
+   "color": "#cfc6b2",
+   "wear": 0.2,
+   "dirt": 0.35
+  },
+  "tie": {
+   "kind": "fabric",
+   "color": "#7a1a1a",
+   "wear": 0.15,
+   "dirt": 0.2
+  },
+  "cloak": {
+   "kind": "fabric",
+   "color": "#8a6a3e",
+   "wear": 0.4,
+   "dirt": 0.45
+  },
+  "lining": {
+   "kind": "fabric",
+   "color": "#4a1a16",
+   "wear": 0.2,
+   "dirt": 0.3
+  }
+ },
+ "outfit": {
+  "torso": "coat",
+  "upper_arm": "coat",
+  "forearm": "coat",
+  "hand": "skin",
+  "hips": "trousers",
+  "thigh": "trousers",
+  "shin": "trousers",
+  "foot": "boots"
+ },
+ "thickness": {
+  "coat": 0.016,
+  "trousers": 0.012,
+  "boots": 0.014
+ },
+ "gear": [
+  {
+   "type": "hair",
+   "style": "slick",
+   "recede": 0.3,
+   "locks": 22,
+   "strands": 4,
+   "loose": 0,
+   "rows": 5
+  },
+  {
+   "type": "eyes_human"
+  },
+  {
+   "type": "boots",
+   "sole": "sole",
+   "lugs": false,
+   "laces": "laces",
+   "toe_cap": "boots",
+   "shaft": "trousers"
+  },
+  {
+   "type": "cuffs",
+   "trouser": null,
+   "sleeve": "shirt"
+  },
+  {
+   "type": "suit",
+   "mat": "coat",
+   "lapel": "coat",
+   "shirt": "shirt",
+   "tie": "tie",
+   "square": "tie",
+   "button": "metal"
+  },
+  {
+   "type": "robe",
+   "mat": "coat",
+   "length": 0.3,
+   "hem": 1.22,
+   "folds": 5,
+   "gap": 26,
+   "rag": 0,
+   "seed": 3,
+   "nv": 12,
+   "nu": 60
+  },
+  {
+   "type": "robe",
+   "mat": "cloak",
+   "top": "shoulders",
+   "length": 1.05,
+   "hem": 1.25,
+   "folds": 9,
+   "gap": 160,
+   "girth_x": 0.25,
+   "rag": 0,
+   "lining": "lining",
+   "trim": "cloak",
+   "seed": 9
+  },
+  {
+   "type": "ledger",
+   "side": "R",
+   "posters": 0
+  }
+ ]
+}

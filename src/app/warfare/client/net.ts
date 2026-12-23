@@ -26,6 +26,7 @@ import {
   type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg,
 } from '../sim/protocol';
 import { applyBagState, type Blip, handStats } from '../sim/bag';
+import type { MarketMsg } from '../sim/exchange';
 import { gunRecord } from '../sim/guns';
 import {
   applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, applyKing, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg, type KingMsg, type TracksMsg,
@@ -135,6 +136,7 @@ export class FrontNet {
   private supplyIn: SupplyMsg | null = null;
   private pointsIn: PointsMsg | null = null;
   private fameIn: FameView | null = null;
+  private marketIn: MarketMsg | null = null;
   /** Undefined = no news; null = he is not about. */
   private kingIn: KingMsg | undefined;
   private readonly tracksIn: TracksMsg = [];
@@ -221,6 +223,7 @@ export class FrontNet {
       on<SupplyMsg>('supply', m => { this.supplyIn = this.mine(m); });
       on<PointsMsg>('points', m => { this.pointsIn = this.mine(m); });
       on<FameView>('fame', m => { this.fameIn = this.mine(m); });
+      on<MarketMsg>('market', m => { this.marketIn = m; });
       on<KingMsg>('king', m => { this.kingIn = m; });
       on<TracksMsg>('tracks', m => { this.tracksIn.push(...m); });
       on<RecordMsg>('record', m => { this.recordIn = this.mine(m); });
@@ -370,6 +373,7 @@ export class FrontNet {
     if (this.supplyIn) { applySupply(world, this.meId, this.supplyIn); this.supplyIn = null; }
     if (this.pointsIn) { applyPoints(world, this.pointsIn); this.pointsIn = null; }
     if (this.fameIn) { world.fameTold = this.fameIn; this.fameIn = null; }
+    if (this.marketIn) { world.market = this.marketIn; this.marketIn = null; }
     if (this.kingIn !== undefined) { applyKing(world, this.kingIn); this.kingIn = undefined; }
     if (this.recordIn) { applyRecord(world, me, this.recordIn); Object.assign(this.names, this.recordIn.names); this.recordIn = null; }
   }

@@ -475,6 +475,37 @@
   "strap",
   "tubes"
  ],
+ "pet_crow": [
+  "back",
+  "beak",
+  "body",
+  "eyes",
+  "head",
+  "legs",
+  "ring",
+  "tail"
+ ],
+ "pet_crow_wing": [
+  "arm",
+  "coverts",
+  "primaries"
+ ],
+ "pet_drone": [
+  "aerial",
+  "arms",
+  "battery",
+  "body",
+  "camera",
+  "lens",
+  "light",
+  "motors",
+  "skids"
+ ],
+ "pet_drone_rotor": [
+  "blades",
+  "hub",
+  "tips"
+ ],
  "roof_cottage": [
   "chimney",
   "eaves",

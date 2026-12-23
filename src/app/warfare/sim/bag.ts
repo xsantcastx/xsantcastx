@@ -22,6 +22,8 @@ import { record } from './ledger';
 import { dropItem, LOOT_REACH, materialise, sizer, spill, takeFromPile } from './loot';
 import { buy, sell } from './shop';
 import { postBounty, turnIn } from './bounty';
+import { buyOffer, cancelOffer, collectBox, offerBuy, offerSell } from './exchange';
+import { callPet, type PetId } from './pets';
 import { buySkin, paintGun, wearSkins } from './skins';
 import { setBanner } from './territory';
 import type { BagStateMsg, ItemView } from './protocol';
@@ -42,7 +44,14 @@ export type BagOp =
   | { op: 'turnin' }
   | { op: 'buySkin'; hand: 0 | 1; id: string }
   | { op: 'paint'; hand: 0 | 1; id: string }
-  | { op: 'banner'; id: string };
+  | { op: 'banner'; id: string }
+  | { op: 'pet'; id: PetId | null }
+  // The Exchange (sim/exchange.ts): sell this, buy that offer, wish for one, take an offer back, empty the box.
+  | { op: 'xsell'; uid?: number; pet?: PetId; price: number }
+  | { op: 'xbuy'; n: number }
+  | { op: 'xwish'; id: string; price: number }
+  | { op: 'xback'; n: number }
+  | { op: 'xcollect' };
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
@@ -211,6 +220,12 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'buySkin': ok = buySkin(w, s, op.hand, op.id); break;
     case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
     case 'banner': ok = setBanner(w, s, op.id); break;
+    case 'pet': ok = callPet(s, op.id); break;
+    case 'xsell': ok = offerSell(w, s, op, op.price); break;
+    case 'xbuy': ok = buyOffer(w, s, op.n); break;
+    case 'xwish': ok = offerBuy(w, s, op.id, op.price); break;
+    case 'xback': ok = cancelOffer(w, s, op.n); break;
+    case 'xcollect': ok = collectBox(w, s); break;
   }
   if (ok) s.invRev = (s.invRev ?? 0) + 1;
   return ok;
@@ -369,7 +384,7 @@ export function bagState(w: World, s: Soldier): BagStateMsg {
   const paint: Record<string, string> = {};
   for (const g of s.guns) { const skin = gunRecord(w.armory, g.serial)?.skin; if (skin) paint[g.serial] = skin; }
   return {
-    skins: s.skins ?? {}, paint,
+    skins: s.skins ?? {}, paint, ...(s.pets ? { pets: s.pets } : {}),
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
     equip: { ...s.inv.equip }, atts: gunParts(w, s.inv.items.values()), scrap: s.scrap ?? 0, ...(s.using ? { using: [s.using.id, s.using.until] as [string, number] } : {}),
     ...(s.banner ? { banner: s.banner } : {}), ...(s.days?.length ? { days: s.days } : {}),
@@ -389,6 +404,7 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
   s.skins = m.skins;
   s.banner = m.banner;
   s.days = m.days;
+  s.pets = m.pets;
   for (const g of s.guns) { const r = w.armory.guns.get(g.serial); if (r) r.skin = m.paint[g.serial]; }
   s.invRev = (s.invRev ?? 0) + 1;
   refreshGear(s);

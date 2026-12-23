@@ -38,7 +38,7 @@ stand in the zone, neutralise before you capture, contested means nothing moves,
 | Turn | 5 s down, 5 s up, half as fast again per friend | Long enough to be caught at, short enough to do. |
 | Pay | 2 a minute, 3 in the hard districts | The design doc's x1.5 for the outer ones. |
 | Points that pay | the best 3 | At most 540 an hour, under what a veteran earns by playing. |
-| Bot raids | one about every 45 s, never on a point taken in the last minute | Holding is something you do, not something you did. |
+| Bot raids | one about every 45 s, never on a point taken in the last seven minutes | Measured with eight bots: walk away and it stays yours about 8 minutes, some 20 Scrap. With one minute of quiet it was gone after 2, not worth the trip. |
 
 ## Meaning
 
@@ -53,7 +53,7 @@ stand in the zone, neutralise before you capture, contested means nothing moves,
 
 ## Departments touched
 
-- Gameplay: `sim/territory.ts`, `sim/bots.ts`. Economy: faucet `territoryPay` (hours held are an estimate).
+- Gameplay: `sim/territory.ts`, `sim/bots.ts`. Economy: faucet `territoryPay` (how often people take one is an estimate).
 - Netcode: message `points`, at most twice a second and only when something changed. QA: soak rule `points`.
 - Client: `client/territory3d.ts`, `client/war-art.ts`, `client/war-view.ts`.
 

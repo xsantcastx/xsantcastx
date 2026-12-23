@@ -14,6 +14,7 @@ import { CloseCode, Room, type Client } from '@colyseus/core';
 import { heldByPayer, leaveBoard } from '../../src/app/warfare/sim/bounty';
 import { chatRecipients, cleanChat, createBucket, isChannel, maskProfanity, recordChat, takeToken, type ChatBucket } from '../../src/app/warfare/sim/chat';
 import { createFame, type Fame, fameView, readFame } from '../../src/app/warfare/sim/fame';
+import { barred, marketFor } from '../../src/app/warfare/sim/exchange';
 import { drainLedger, type LedgerEntry } from '../../src/app/warfare/sim/ledger';
 import { accept, decline, invite, INVITE_TTL_S, leave, partyOf } from '../../src/app/warfare/sim/party';
 import {
@@ -23,12 +24,14 @@ import {
 import { openingState } from '../../src/app/warfare/sim/houses';
 import { applyBagOp, bagState, heartbeat } from '../../src/app/warfare/sim/bag';
 import { HEARTBEAT_PULSE_S } from '../../src/app/warfare/sim/items';
+import { canTrade } from '../../src/app/warfare/sim/shop';
 import { boardFor, boardKey, groundFor, isNews, lookOf, pointsNow, recordOf, kingNow, supplyNow, tracksInSight, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
 import { loadSoldier, saveSoldier } from '../../src/app/warfare/sim/save';
 import { leaveTerritory } from '../../src/app/warfare/sim/territory';
 import { addSoldier, createWorld, drainEvents, setInput, step, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
 import { MemorySink, type LedgerSink } from './ledger-sink';
 import { MemoryModerationSink, type ModerationSink } from './moderation-sink';
+import { ExchangeKeeper } from './exchange-store';
 import { MemorySoldiers, soldierId, SoldierVault } from './soldier-store';
 import { snapshotFor, throwsInSight } from './visibility';
 
@@ -76,10 +79,13 @@ export interface FrontConfig {
   moderation: ModerationSink;
   /** Where soldiers are kept between visits. */
   soldiers: SoldierVault;
+  /** The Broker's book, one for all fronts (exchange-store.ts). */
+  exchange: ExchangeKeeper;
 }
 
 /** Set once at boot (index.ts) or by tests before rooms are created. */
-export const frontConfig: FrontConfig = { sink: new MemorySink(), bots: 0, region: 'local', ledgerFlushMs: 3000, moderation: new MemoryModerationSink(), soldiers: new SoldierVault(new MemorySoldiers()) };
+const vault = new SoldierVault(new MemorySoldiers());
+export const frontConfig: FrontConfig = { sink: new MemorySink(), bots: 0, region: 'local', ledgerFlushMs: 3000, moderation: new MemoryModerationSink(), soldiers: vault, exchange: new ExchangeKeeper(vault.store, vault) };
 /** Lines per soldier kept for a report's context. */
 const RECENT_LINES = 5;
 /** Over-limit chat or party messages in a row before a client is dropped. */
@@ -157,10 +163,11 @@ interface Player {
   king: string;
   news: LedgerEntry[];
   recordAt: number;
+  market: string;
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -208,6 +215,7 @@ export class FrontRoom extends Room {
     this.world = createWorld(FRONT_SEED, frontConfig.bots, Date.now() / 1000);
     this.world.fame = fame;
     this.fameRev = fame.rev;
+    this.world.exchange = frontConfig.exchange.book;
     this.onMessage('input', (client: Client, raw: unknown) => this.onInput(client, raw));
     this.onMessage('chat', (client: Client, raw: unknown) => this.onChat(client, raw));
     this.onMessage('party', (client: Client, raw: unknown) => this.onParty(client, raw));
@@ -229,7 +237,7 @@ export class FrontRoom extends Room {
     if (other && other !== this) other.release(id);
     if (known) live.set(id, this);
     let saved: unknown = null;
-    try { if (known && !this.players.has(id)) saved = await frontConfig.soldiers.load(id); } catch (err) {
+    try { if (known && !this.players.has(id)) saved = frontConfig.exchange.waiting(id) ?? await frontConfig.soldiers.load(id); } catch (err) {
       if (live.get(id) === this && !this.players.has(id)) live.delete(id);
       throw err;
     }
@@ -247,7 +255,9 @@ export class FrontRoom extends Room {
       this.world.soldiers.get(id)!.name = name;
     } else {
       const s = addSoldier(this.world, id, name, false);
+      s.guest = !known;
       if (saved) this.restore(s, saved);
+      for (const b of this.world.exchange.box) if (b.to === id) b.told = false; // what waits at the Broker is news again
       p = {
         ...untold(), id, client, goneAt: 0, keep: !!known, activeAt: now, savedAt: now, hurry: false, saved: '', last: IDLE_INPUT, tokens: INPUT_BURST, refillAt: now, overLimit: 0,
         chat: createBucket(now / 1000), chatOver: 0, recent: [], bagTokens: BAG_OPS_PER_S, bagRefillAt: now, beatAt: 0,
@@ -280,7 +290,7 @@ export class FrontRoom extends Room {
     this.closing = true;
     for (const p of this.players.values()) this.save(p, true);
     this.saveFame();
-    void Promise.all([this.flushLedger(), frontConfig.soldiers.flush()]).finally(() => void this.disconnect(CloseCode.SERVER_SHUTDOWN));
+    void Promise.all([this.flushLedger(), frontConfig.exchange.run(), frontConfig.soldiers.flush()]).finally(() => void this.disconnect(CloseCode.SERVER_SHUTDOWN));
   }
 
   async onDispose(): Promise<void> {
@@ -288,7 +298,7 @@ export class FrontRoom extends Room {
     this.saveFame();
     this.closing = true;
     for (const id of this.players.keys()) if (live.get(id) === this) live.delete(id);
-    await Promise.all([this.flushLedger(), frontConfig.soldiers.flush()]);
+    await Promise.all([this.flushLedger(), frontConfig.exchange.run(), frontConfig.soldiers.flush()]);
     if (this.unsaved.length) console.error(`[front ${this.roomId}] ${this.unsaved.length} ledger rows could not be stored at shutdown`);
   }
 
@@ -310,8 +320,8 @@ export class FrontRoom extends Room {
     if (names && typeof names === 'object') for (const [id, n] of Object.entries(names)) { const ok = cleanName(n); if (ok && !this.names.has(id)) this.names.set(id, ok); }
   }
 
-  /** Write the soldier down when something changed. `leaving`: they or the front go, so what they paid for heads nobody has claimed is written too. */
-  private save(p: Player, leaving = false): void {
+  /** Write the soldier down when something changed. `leaving`: they or the front go, so what they paid for heads nobody has claimed is written too. `deal`: with the Broker's book. */
+  private save(p: Player, leaving = false, deal = false): void {
     p.savedAt = Date.now();
     p.hurry = false;
     const s = p.keep && this.world.soldiers.get(p.id);
@@ -322,9 +332,10 @@ export class FrontRoom extends Room {
       save.bounties = { ...save.bounties, onMe: (this.world.bounties.posted.get(s.id) ?? []).filter(l => !heldByPayer(this.world, l)), mine: [...this.world.bounties.posted].flatMap(([target, lines]) => { const pay = lines.reduce((n, l) => n + (l.by === s.id ? l.pay : 0), 0); return pay ? [{ target, pay }] : []; }) };
     }
     const json = JSON.stringify({ ...save, names: recordOf(this.world, s, this.names).names });
-    if (json === p.saved) return;
+    if (json === p.saved && !deal) return;
     p.saved = json;
-    void frontConfig.soldiers.save(p.id, s.name, json);
+    if (deal) frontConfig.exchange.deal(p.id, s.name, json);
+    else if (!frontConfig.exchange.takes(p.id, s.name, json)) void frontConfig.soldiers.save(p.id, s.name, json);
   }
 
   /** Another front takes this soldier over. */
@@ -367,6 +378,7 @@ export class FrontRoom extends Room {
   /** Twice a second: soldiers whose player did not come back, idle players, and saves that are due. */
   private housekeeping(now: number): void {
     if (now - this.fameSavedAt > FAME_SAVE_S * 1000) this.saveFame();
+    void frontConfig.exchange.run(); // the bot traders' own dealings
     for (const p of [...this.players.values()]) {
       if (!p.client) { if (now - p.goneAt > GRACE_S * 1000 && !this.fighting(p)) this.remove(p); continue; }
       if (now - p.activeAt > IDLE_S * 1000) p.client.leave(LEAVE.idle, 'idle');
@@ -429,7 +441,10 @@ export class FrontRoom extends Room {
     const op = sanitizeBagOp(raw);
     if (!op) return;
     p.activeAt = now;
-    if (applyBagOp(this.world, me, op)) p.hurry = true;
+    const rev = this.world.exchange.rev;
+    if (!applyBagOp(this.world, me, op)) return;
+    p.hurry = true;
+    if (this.world.exchange.rev !== rev) this.save(p, false, true); // a gun or Scrap crossed the counter
   }
 
   /** The Locker is open: your totals and your guns' papers. At most twice a second. */
@@ -474,6 +489,11 @@ export class FrontRoom extends Room {
         p.fameAt = t;
         const fame = fameView(this.world, me.id), said = JSON.stringify(fame);
         if (said !== p.fame) { p.fame = said; client.send('fame', fame); }
+      }
+      // The Broker's book, to whoever is in Haven to read it: at once when it changed.
+      if (canTrade(me)) {
+        const key = `${this.world.exchange.rev}:${barred(this.world, me)}`;
+        if (key !== p.market) { p.market = key; client.send('market', marketFor(this.world, me)); }
       }
       if (t - p.beatAt >= HEARTBEAT_PULSE_S) {
         p.beatAt = t;
@@ -661,7 +681,7 @@ export class FrontRoom extends Room {
       const r = rows[i];
       this.newsSeq = r.seq;
       const p = this.players.get(r.actor);
-      if (p && (r.kind === 'death' || r.kind === 'pickup')) p.hurry = true;
+      if (p && (r.kind === 'death' || r.kind === 'pickup' || r.kind === 'pet')) p.hurry = true;
       // A price changes hands between whoever paid, whoever carries the head and whoever it hung on.
       if (r.kind === 'headTaken' || r.kind === 'bountyPaid') for (const o of this.players.values()) o.hurry = true;
       if (!p?.client || !isNews(r)) continue;

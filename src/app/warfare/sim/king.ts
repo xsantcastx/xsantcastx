@@ -16,6 +16,7 @@ import { circleFree, Tile, tileAt } from './map';
 import { centreOf, clearWalk, findPath, tileOf } from './nav';
 import { HEAT_HP_STEP, heatAt, OUTPOST_RADIUS, OUTPOSTS, TILE, ZOMBIE_RADIUS } from './rules';
 import { TERRITORIES, TERRITORY } from './territory';
+import { givePet } from './pets';
 import type { GunState, Soldier, World, Zombie } from './world';
 import { clockAt, DAY_CYCLE_S, makeNoise, zombieHp, type ZombieKind } from './zombies';
 
@@ -55,6 +56,8 @@ export const KING = {
    * Measured with 10 bots at full damage: they killed him every night, in 90 seconds to 8 minutes.
    */
   botHit: 0.4, botLeaves: 0.2,
+  /** One killing shot in five also wins the shooter a stray: a pet from the night's boss, with odds the Pets page shows. */
+  stray: 0.2,
   /** The mark on everyone's map: moved this often, and only this exact ("roughly where he is"). */
   markEvery: 5, markGrid: 8 * TILE,
 } as const;
@@ -198,7 +201,7 @@ export function kingFalls(w: World, z: Zombie, by: Soldier | null, gun?: GunStat
   const at = by?.alive && !by.risen ? by : z;
   const pile = spill(w, at.x, at.y, prize);
   if (pile && by && at === by) { takeFromPile(w, by, pile); by.invRev = (by.invRev ?? 0) + 1; }
-  // Pets (sim/pets.ts, once it is on main): one kill in five also gives `by` a stray dog, here.
+  if (by && !by.bot && w.rand() < KING.stray) givePet(w, by, 'stray');
   tell(w, 'slain', z, by ?? undefined, got);
   // The Hall of Fame reads these rows (sim/ledger.ts).
   if (by) record(w.ledger, { t: w.time, kind: 'kingSlain', actor: by.id, x: z.x, y: z.y, ...(gun ? { weapon: gun.id, serial: gun.serial } : {}) });

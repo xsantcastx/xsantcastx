@@ -58,7 +58,12 @@ export type LedgerKind =
   // minute (`n`); another banner put up.
   | 'territory' | 'territoryPay' | 'banner'
   // A day at the top of the board (sim/fame.ts): name = the skin won, `n` = the place.
-  | 'dayPrize';
+  | 'dayPrize'
+  // A pet found (sim/pets.ts): name = which.
+  | 'pet'
+  // The Exchange (sim/exchange.ts), name = item or pet id: an offer put up (`how` = sell or buy, n = price), a deal
+  // (actor bought it from target for n), the part of it that left the game, and an offer taken back.
+  | 'offer' | 'deal' | 'dealTax' | 'offerBack';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

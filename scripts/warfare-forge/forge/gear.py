@@ -866,6 +866,38 @@ def g_collar(ctx, p):
     return [(torus(c, r + 0.018, 0.016, ctx.mat(p.get('mat', 'jacket')), scale=(1.1, 1.05, 1.6), rot=(-10, 0, 0), name='collar'), 'neck')]
 
 
+def g_suit(ctx, p):
+    """What makes a jacket a suit: a white shirt front in a deep V, a tie, wide lapels rolled over the chest, a
+    folded square in the breast pocket and two buttons at the waist. Put a short "robe" under it for the skirt."""
+    J, k = ctx.J, ctx.k
+    top, low = J['neck'].z - 0.02 * k, J['hips'].z + 0.16 * k
+    m, shirt, tie = ctx.mat(p.get('mat', 'coat')), ctx.mat(p.get('shirt', 'shirt')), ctx.mat(p.get('tie', 'tie'))
+
+    def line(a0, a1, z0, z1, out, n=8, bow=0.0):
+        pts, nor = [], []
+        for i in range(n + 1):
+            t = i / n
+            q, u = _torso_pt(ctx, z0 + (z1 - z0) * t, a0 + (a1 - a0) * t + bow * math.sin(math.pi * t), out=out)
+            pts.append(q); nor.append(u)
+        return pts, nor
+
+    parts = []
+    for i in range(-3, 4):                          # the shirt: strips that close to a point at the button
+        parts.append(_band(*line(i * 8.0, i * 1.6, top, low + 0.02 * k, 0.012 * k), 0.042 * k, 0.004, shirt, name='shirt', w2=0.012 * k))
+    parts.append(_band(*line(0, 0, top - 0.02 * k, low + 0.05 * k, 0.019 * k), 0.034 * k, 0.007, tie, name='tie', w2=0.058 * k))
+    q, u = _torso_pt(ctx, top - 0.015 * k, 0, out=0.024 * k)
+    parts.append(box(q, (0.045 * k, 0.022 * k, 0.034 * k), tie, bevel=0.006, taper=(1.25, 1.1), name='knot'))
+    for s in (-1, 1):
+        parts.append(_band(*line(s * 36, s * 5, top + 0.015 * k, low, 0.02 * k, bow=s * 6), 0.046 * k, 0.012, ctx.mat(p.get('lapel', p.get('mat', 'coat'))), name='lapel', w2=0.024 * k))
+        parts.append(_band(*line(s * 9, s * 15, top + 0.02 * k, top - 0.025 * k, 0.022 * k, n=3), 0.03 * k, 0.007, shirt, name='shirt_collar', w2=0.012 * k))
+    q, u = _torso_pt(ctx, top - 0.13 * k, 40, out=0.012 * k)
+    parts.append(box(q, (0.05 * k, 0.014 * k, 0.03 * k), ctx.mat(p.get('square', 'tie')), bevel=0.003, rot=(0, 0, 40), name='square'))
+    for i in range(2):
+        q, u = _torso_pt(ctx, low - 0.02 * k - i * 0.065 * k, 4, out=0.018 * k)
+        parts.append(sphere(q, 0.012 * k, ctx.mat(p.get('button', 'metal')), scale=(1, 0.5, 1), segs=8, rings=6, name='button'))
+    return [(o, 'chest') for o in parts]
+
+
 def g_thigh_pockets(ctx, p):
     """Cargo pockets on the outside of both thighs."""
     out = []

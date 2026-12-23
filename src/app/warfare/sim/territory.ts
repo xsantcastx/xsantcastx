@@ -30,8 +30,8 @@ export const TERRITORY = {
   /** Only a side's best three points pay, 9 a minute at most: running flags all hour (540) must not beat playing the whole game (about 650). */
   paid: 3,
   payEvery: 60,
-  /** Seconds between the bots' tries, how long one bot keeps at it, and the quiet a fresh banner gets first. */
-  raidEvery: 45, raidFor: 60, calm: 60,
+  /** Seconds between the bots' tries, how long one bot keeps at it, and the quiet a fresh banner gets first: walked away from, it pays for about 8 minutes (measured; with 60 s of quiet it was 2, not worth the trip). */
+  raidEvery: 45, raidFor: 60, calm: 420,
   /** The holder hears about the same point under attack at most this often. */
   warnEvery: 20,
 } as const;

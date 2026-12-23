@@ -8,7 +8,7 @@
  *   WARFARE_BOTS=0       stand-in bots per front
  *   LEDGER_FLUSH_MS=3000 how often the ledger is drained to storage
  *   MODERATION_DIR=./moderation  chat words and player reports (JSON lines, apart from the ledger)
- *   SOLDIERS_DIR=./soldiers      each player's soldier between visits, one file each
+ *   SOLDIERS_DIR=./soldiers      each player's soldier between visits, one file each, and the Broker's book (exchange.json)
  *   STARTER_URL=         the address that woke this machine (api/front.ts): asked every minute to keep it awake or put it to sleep
  *   FIRESTORE_PROJECT=   keep all of the above in this Google project's Firestore instead of on disk (firestore.ts)
  */
@@ -16,12 +16,14 @@ import { matchMaker, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { FRONT_ROOM, PROTOCOL_VERSION } from '../../src/app/warfare/sim/protocol';
 import { Firestore, FirestoreLedger, FirestoreModeration, FirestoreSoldiers } from './firestore';
+import { ExchangeKeeper } from './exchange-store';
 import { frontConfig, FrontRoom } from './front-room';
 import { JsonlFileSink } from './ledger-sink';
 import { JsonlModerationSink } from './moderation-sink';
 import { FileSoldiers, SoldierVault } from './soldier-store';
 
 export async function startServer(port: number, gracefullyShutdown = true): Promise<Server> {
+  await frontConfig.exchange.open();
   const server = new Server({
     transport: new WebSocketTransport(), gracefullyShutdown,
     // What the starter reads to know whether this machine is up, and whether it may sleep.
@@ -49,6 +51,7 @@ if (require.main === module) {
     frontConfig.moderation = new JsonlModerationSink(process.env['MODERATION_DIR'] || './moderation');
     frontConfig.soldiers = new SoldierVault(new FileSoldiers(process.env['SOLDIERS_DIR'] || './soldiers'));
   }
+  frontConfig.exchange = new ExchangeKeeper(frontConfig.soldiers.store, frontConfig.soldiers);
   const port = Number(process.env['PORT'] || 2567);
   void startServer(port).then(() => console.log(`[warfare] region ${frontConfig.region} listening on :${port}`));
   const starter = process.env['STARTER_URL'];

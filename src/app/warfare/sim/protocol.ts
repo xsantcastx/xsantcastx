@@ -9,14 +9,16 @@ import type { ChatChannel } from './chat';
 import type { WarEvent } from './world';
 import type { Stance, WeaponId } from './rules';
 import type { BagOp } from './bag';
+import { tradeables } from './exchange';
 import { STOCK } from './shop';
+import { type PetBook, petDef, type PetId } from './pets';
 import { type SkinBook, skinDef } from './skins';
 import { type BannerState, BANNERS } from './territory';
 import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 import type { ZombieKind } from './zombies';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. */
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. */
 export const PROTOCOL_VERSION = 12;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
@@ -225,6 +227,8 @@ export interface BagStateMsg {
   /** Kills to spend and skins bought per gun model, and the skins on the two guns in hand by serial (sim/skins.ts). */
   skins: SkinBook;
   paint: Record<string, string>;
+  /** Their pets (sim/pets.ts). */
+  pets?: PetBook;
   /** Medicine being used: [item id, sim time it takes effect]. */
   using?: [string, number];
   /** The banner flown and points taken (sim/territory.ts), and the days won (sim/fame.ts). */
@@ -269,6 +273,22 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       return pay !== null && typeof target === 'string' && /^[\w-]{1,64}$/.test(target) ? { op: 'post', target, pay } : null;
     }
     case 'turnin': return { op: 'turnin' };
+    case 'pet': return r['id'] === null ? { op: 'pet', id: null } : petDef(r['id']) ? { op: 'pet', id: r['id'] as PetId } : null;
+    case 'xsell': {
+      const price = int(r['price'], 1, 1e9);
+      if (price === null) return null;
+      if (r['pet'] !== undefined) return petDef(r['pet']) ? { op: 'xsell', pet: r['pet'] as PetId, price } : null;
+      return uid !== null ? { op: 'xsell', uid, price } : null;
+    }
+    case 'xwish': {
+      const price = int(r['price'], 1, 1e9), id = r['id'];
+      return price !== null && typeof id === 'string' && tradeables().includes(id) ? { op: 'xwish', id, price } : null;
+    }
+    case 'xbuy': case 'xback': {
+      const n = int(r['n'], 1, 1e15);
+      return n !== null ? { op: r['op'], n } : null;
+    }
+    case 'xcollect': return { op: 'xcollect' };
     case 'take': {
       const pile = int(r['pile'], 1, 1e9);
       if (pile === null) return null;

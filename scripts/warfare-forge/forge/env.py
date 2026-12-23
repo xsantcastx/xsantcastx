@@ -1016,8 +1016,8 @@ def make_parts(spec):
                 weather(mats[k], seed=spec.get('seed', 0), **w)
     ctx = Ctx(mats, spec.get('seed', 0))
     piece = spec['piece']
-    from . import loot                 # loot pickups and drops (forge/loot.py) use the same contract
-    pieces = {**PIECES, **{n[2:]: f for n, f in vars(loot).items() if n.startswith('p_') and callable(f)}}
+    from . import loot, pets           # loot pickups and drops (forge/loot.py) and pets (forge/pets.py) use the same contract
+    pieces = {**PIECES, **{n[2:]: f for m in (loot, pets) for n, f in vars(m).items() if n.startswith('p_') and callable(f)}}
     if piece not in pieces:
         raise SystemExit(f"unknown env piece '{piece}' (have: {', '.join(sorted(pieces))})")
     parts = pieces[piece](ctx, dict(spec.get('params', {})))

@@ -29,6 +29,8 @@ import { createFame, createFameReader, type Fame, type FameReader, fameTick, typ
 import { equipped, type Inventory } from './inventory';
 import { itemDef } from './items';
 import { challengesTick, type Daily } from './challenges';
+import { createExchange, type Exchange, exchangeTick, type MarketMsg } from './exchange';
+import { botPets, type PetBook, type PetId, petsTick } from './pets';
 import { createLoot, deathDrop, lootTick, hasRoomFor, nearestCrate, nearestPile, searchCrate, takeFromPile, zombieDrop, type LootState } from './loot';
 import {
   BOT_COUNT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
@@ -149,6 +151,10 @@ export interface Soldier {
   /** The banner they fly and the points they ever took (sim/territory.ts), and the days they won (sim/fame.ts): theirs for good. */
   banner?: BannerState;
   days?: number[];
+  /** The pets they own and the one that follows them (sim/pets.ts): looks only, kept through death. */
+  pets?: PetBook;
+  /** Online, a player who is not saved between visits: they cannot trade (sim/exchange.ts). */
+  guest?: boolean;
 }
 
 export interface Zombie {
@@ -210,6 +216,10 @@ export type WarEvent =
   | { type: 'territory'; what: TerritoryNews; site: string; by?: string; byName?: string; who?: string; n?: number }
   // Among the best of a day gone by (sim/fame.ts): the day's skin is yours.
   | { type: 'dayPrize'; who: string; day: number; place: number }
+  // A pet found (sim/pets.ts); `first` = their first of that kind.
+  | { type: 'pet'; who: string; id: PetId; first: boolean }
+  // Something came into your box at the Exchange (sim/exchange.ts): `n` Scrap for a sale, or what you paid.
+  | { type: 'market'; who: string; what: 'sold' | 'bought' | 'back'; id: string; n: number }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
 
@@ -252,6 +262,12 @@ export interface World {
   fameReader: FameReader;
   /** Online only: what the server says the board shows this player. */
   fameTold?: FameView;
+  /** Last ledger row that was looked at for pets (sim/pets.ts). */
+  petSeq: number;
+  /** The Broker's book (sim/exchange.ts); on a server all fronts share one. */
+  exchange: Exchange;
+  /** Online only: the Exchange as the server last told it. */
+  market?: MarketMsg;
   /** Online only: what the server says about the prices on heads (sim/online.ts). */
   told?: Told;
 }
@@ -290,6 +306,8 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     territory: createTerritory(startTime),
     fame: createFame(startTime),
     fameReader: createFameReader(),
+    petSeq: 0,
+    exchange: createExchange(seed),
   };
   for (let i = 0; i < bots; i++) deployBot(w, addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true), true);
   claimForBots(w);
@@ -322,6 +340,7 @@ export function addSoldier(w: World, id: string, name: string, bot: boolean): So
     kills: 0, zombieKills: 0, killedBy: null, input: idleInput(), firePressed: false,
     planks: PLANKS_CARRIED, usePressed: false, boarding: 0,
     inv: null as unknown as Inventory,
+    ...(bot ? { pets: botPets(id) } : {}),
   };
   placeInHaven(w, s);
   w.soldiers.set(id, s);
@@ -383,6 +402,8 @@ export function step(w: World, dt: number): void {
   weatherTick(w);
   challengesTick(w);
   fameTick(w);
+  petsTick(w);
+  exchangeTick(w);
 }
 
 /**

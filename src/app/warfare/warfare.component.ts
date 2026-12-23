@@ -22,10 +22,13 @@ import { WARFARE_ITEMS_I18N } from './warfare-items.i18n';
 import { posterAmounts } from './client/bounty-view';
 import { posterFee } from './sim/bounty';
 import { SKINS } from './sim/skins';
+import { MARKET_TABS, type MarketTab, WarfareMarketComponent } from './market.component';
+import type { PetView } from './client/market-view';
+import type { BagOp } from './sim/bag';
 import { clock, metres, WarfareGame, type LockerView, type WarPage } from './client/game';
 import { paintBanner } from './client/war-art';
 
-export type LockerTab = 'loadout' | 'today' | 'war' | 'bounties' | 'skins' | 'stats' | 'front';
+export type LockerTab = 'loadout' | 'today' | 'war' | 'bounties' | 'skins' | 'pets' | 'stats' | 'front' | 'exchange';
 
 /**
  * A browser only turns the first finger's tap into a click. With one thumb on the move stick, every button
@@ -40,7 +43,7 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, WarfareMarketComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
   styleUrl: './warfare.component.css',
@@ -83,7 +86,10 @@ export class WarfareComponent {
   /** The war paper's painted layers (client/grime.ts), made the first time the Locker opens. */
   readonly paperBg = signal('');
   readonly skins = SKINS;
-  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'war', 'bounties', 'skins', 'stats', 'front'];
+  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'war', 'bounties', 'skins', 'pets', 'stats', 'front'];
+  /** At the Broker the tabs are his: Buy, Sell, My offers. */
+  readonly marketTabs = MARKET_TABS;
+  readonly marketTab = signal<MarketTab>('buy');
   readonly metres = metres;
   private game: WarfareGame | null = null;
   private refresh = 0;
@@ -116,6 +122,7 @@ export class WarfareComponent {
             onStance: s => this.posture.set(s),
             onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
             onWar: page => setTimeout(() => this.zone.run(() => { this.tab.set('war'); this.warPage.set(page); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
+            onBroker: () => setTimeout(() => this.zone.run(() => { this.tab.set('exchange'); this.marketTab.set('buy'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
             hud: this.hud().nativeElement,
             chat: this.chat().nativeElement,
             bag: this.bagHost().nativeElement,
@@ -142,6 +149,8 @@ export class WarfareComponent {
 
   toggleMenu(): void {
     const open = !this.menuOpen();
+    // His page is only open while you stand with him: Esc and the Locker button lead to your own.
+    if (!open && this.tab() === 'exchange') setTimeout(() => this.tab.set('loadout'));
     this.menuOpen.set(open);
     this.game?.setMenu(open);
     clearInterval(this.refresh);
@@ -299,6 +308,19 @@ export class WarfareComponent {
     g.trade({ op: g.locker().skins[this.pick()].owned.includes(id) ? 'paint' : 'buySkin', hand: this.pick(), id });
     this.view.set(g.locker());
   }
+
+  /** Pets: call this one, or send it home. */
+  pet(p: PetView): void {
+    this.game?.bagOp({ op: 'pet', id: p.on ? null : p.id });
+    this.view.set(this.game?.locker() ?? null);
+  }
+
+  /** A deal at the Broker's. */
+  readonly deal = (op: BagOp): boolean => {
+    const ok = this.game?.trade(op) ?? false;
+    this.view.set(this.game?.locker() ?? null);
+    return ok;
+  };
 
   /** Skip the first-steps guide, or start it again (and go and see it). */
   guide(on: boolean): void {

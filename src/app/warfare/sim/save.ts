@@ -17,6 +17,8 @@ import { EQUIP_SLOTS, type EquipSlot, itemDef } from './items';
 import { emptyStats, type SoldierStats } from './ledger';
 import { sizer, spill } from './loot';
 import { WEAPONS, type WeaponId } from './rules';
+import { type BoxItem, EXCHANGE, type Goods, type Offer, tradeable, tradeOf, type TradeSave } from './exchange';
+import { type PetBook, readPets } from './pets';
 import { readSkins, type SkinBook, wearSkins } from './skins';
 import { type BannerState, readBanner } from './territory';
 import type { GunState, Soldier, World } from './world';
@@ -39,23 +41,25 @@ export interface SoldierSave {
   daily?: Daily;
   banner?: BannerState;
   days?: number[];
+  pets?: PetBook;
+  trade?: TradeSave;
 }
 
 /** What stays up while you are away: what you paid to have others hunted, what others paid for you, and the heads in your bag. */
 export interface BountySave { mine: { target: string; pay: number }[]; onMe: PriceLine[]; heads: Head[] }
 
 /** What outlives a death: banked Scrap, gun skins and the kills to buy them, the luck counter, the totals, today's challenges, the banner and the days won. Written while dead, so closing the page never undoes one. */
-export interface FallenSave { v: number; dead: true; scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[] }
+export interface FallenSave { v: number; dead: true; scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave }
 
 /** Everything, while alive; only what outlives a death otherwise. */
 export function saveSoldier(w: World, s: Soldier): SoldierSave | FallenSave {
-  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, []), daily: s.daily, banner: s.banner, days: s.days };
+  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, []), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s) };
   handsToBag(w, s); // the rounds in the magazine
   const items = [...s.inv.items.values()];
   const serials = new Set([...items.map(i => i.serial), ...s.guns.map(g => g.serial)]);
   return {
     v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active,
-    records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, items), daily: s.daily, banner: s.banner, days: s.days,
+    records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, items), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s),
   };
 }
 
@@ -94,8 +98,8 @@ const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 
 /** Put a save (parsed JSON, untrusted) onto a freshly spawned soldier. False, and nothing changed, when it is unusable. */
 export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
-  const { inv, guns, active, scrap, pity, skins, daily, banner, days } = s, kit = guns.map(g => gunRecord(w.armory, g.serial));
-  const was = { inv: { ...inv }, guns, active, scrap, pity, skins, daily, banner, days }, stats = w.ledger.stats.get(s.id);
+  const { inv, guns, active, scrap, pity, skins, daily, banner, days, pets } = s, kit = guns.map(g => gunRecord(w.armory, g.serial));
+  const was = { inv: { ...inv }, guns, active, scrap, pity, skins, daily, banner, days, pets }, stats = w.ledger.stats.get(s.id);
   try { return load(w, s, raw); } catch (err) {
     // A damaged save must never lock its owner out: they start again with the fresh kit.
     console.warn('[warfare] this save could not be read', err);
@@ -105,6 +109,44 @@ export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
     refreshGear(s);
     return false;
   }
+}
+
+/** A gun's record as saved (untrusted): whole numbers, lists that are lists, parts that exist and at least one owner. */
+export function cleanGun(g: GunRecord, now: number, owner: { id: string; name: string }): GunRecord {
+  const obj = <T>(v: T): T => (v && typeof v === 'object' && !Array.isArray(v) ? v : {} as T), rows = <T>(v: T[]): T[] => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
+  return {
+    ...g, kp: count(g.kp), tier: Math.min(GUN_TIERS.length - 1, count(g.tier)), shots: count(g.shots), hits: count(g.hits), damage: count(g.damage), longestKill: count(g.longestKill),
+    kills: obj(g.kills), victims: obj(g.victims), lastPaid: obj(g.lastPaid), trophies: rows(g.trophies),
+    attachments: rows(g.attachments).filter(a => itemDef(a.id)?.attachment),
+    owners: rows(g.owners).length ? rows(g.owners) : [{ id: owner.id, name: owner.name, from: now, to: null, kills: 0, kp: 0, how: 'found' }],
+  };
+}
+
+const isGun = (g: GunRecord | undefined): g is GunRecord => !!g && !!WEAPONS[g.weapon] && typeof g.serial === 'string';
+
+/** Something on or from the Exchange (untrusted), or null when it is nothing we know. */
+function readGoods(w: World, s: Soldier, g: Goods | undefined): Goods | null {
+  if (!g || typeof g.id !== 'string' || !tradeable(g.id)) return null;
+  const weapon = itemDef(g.id)?.gun?.weapon;
+  if (!weapon) return { id: g.id };
+  return isGun(g.gun) && g.gun.weapon === weapon ? { id: g.id, gun: cleanGun(g.gun, w.time, s), ammo: Math.min(count(g.ammo), 999) } : { id: g.id, ammo: Math.min(count(g.ammo), 999) };
+}
+
+/** Their offers and their box go back on this front's own book. A shared book keeps its own, so there is nothing to read. */
+function readTrade(w: World, s: Soldier, m: TradeSave | undefined): void {
+  const x = w.exchange;
+  if (x.shared || !m || typeof m !== 'object') return;
+  x.offers = x.offers.filter(o => o.by !== s.id);
+  x.box = x.box.filter(b => b.to !== s.id);
+  for (const o of (Array.isArray(m.offers) ? m.offers : []) as (Offer | null)[]) {
+    const goods = readGoods(w, s, o?.goods), price = count(o?.price);
+    if (goods && price && (o!.side === 'sell' || o!.side === 'buy')) x.offers.push({ n: x.next++, side: o!.side, by: s.id, name: s.name, goods: o!.side === 'buy' ? { id: goods.id } : goods, price, at: Math.min(w.time, count(o!.at)) });
+  }
+  for (const b of (Array.isArray(m.box) ? m.box : []) as (BoxItem | null)[]) {
+    const goods = readGoods(w, s, b?.goods), scrap = count(b?.scrap);
+    if (b && typeof b.id === 'string' && tradeable(b.id) && ['sold', 'bought', 'back'].includes(b.why) && (goods || scrap)) x.box.push({ n: x.next++, to: s.id, why: b.why, id: b.id, price: count(b.price), ...(scrap ? { scrap } : {}), ...(goods ? { goods } : {}) });
+  }
+  x.purse = Math.min(EXCHANGE.bots.most, count(m.purse));
 }
 
 function load(w: World, s: Soldier, raw: unknown): boolean {
@@ -121,13 +163,7 @@ function load(w: World, s: Soldier, raw: unknown): boolean {
   for (const g of records.values()) {
     const next = `${g.serial.split('-')[0]}-${String(w.armory.nextSerial++).padStart(6, '0')}`;
     serial.set(g.serial, next);
-    const obj = <T>(v: T): T => (v && typeof v === 'object' && !Array.isArray(v) ? v : {} as T), rows = <T>(v: T[]): T[] => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
-    w.armory.guns.set(next, {
-      ...g, serial: next, holder: s.id, kp: count(g.kp), tier: Math.min(GUN_TIERS.length - 1, count(g.tier)), shots: count(g.shots), hits: count(g.hits), damage: count(g.damage), longestKill: count(g.longestKill),
-      kills: obj(g.kills), victims: obj(g.victims), lastPaid: obj(g.lastPaid), trophies: rows(g.trophies),
-      attachments: rows(g.attachments).filter(a => itemDef(a.id)?.attachment),
-      owners: rows(g.owners).length ? rows(g.owners) : [{ id: s.id, name: s.name, from: w.time, to: null, kills: 0, kp: 0, how: 'found' }],
-    });
+    w.armory.guns.set(next, { ...cleanGun(g, w.time, s), serial: next, holder: s.id });
   }
   for (const g of s.guns) w.armory.guns.delete(g.serial); // the start kit handed out a moment ago
 
@@ -165,7 +201,7 @@ function load(w: World, s: Soldier, raw: unknown): boolean {
   return true;
 }
 
-function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[] }): void {
+function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave }): void {
   s.scrap = count(m.scrap);
   s.pity = count(m.pity);
   s.days = readDays(m.days, dayOf(w.time));
@@ -173,6 +209,8 @@ function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: Sk
   s.skins = readSkins(m.skins, s.days);
   wearSkins(w, s);
   s.daily = readDaily(w, m.daily);
+  s.pets = readPets(m.pets);
+  readTrade(w, s, m.trade);
   w.ledger.stats.set(s.id, { ...emptyStats(), ...(m.stats ?? {}) });
   const b = m.bounties;
   for (const p of Array.isArray(b?.mine) ? b.mine : []) {

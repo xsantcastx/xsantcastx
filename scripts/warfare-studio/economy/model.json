@@ -1,5 +1,5 @@
 {
-  "note": "The Scrap economy model. In the sim today: Scrap in crates and on the dead (sim/loot.ts), a soldier's pay (SOLDIER_PAY), selling loot to Mags and buying supplies from her (sim/shop.ts STOCK, SELL_VALUE), daily challenges (sim/challenges.ts), supply drops (sim/supply.ts), territories (sim/territory.ts), bounties (sim/bounty.ts: the Judge's contracts, streaks and feared guns pay in, the poster fee takes out), and Scrap lost on death. Still proposed: the Exchange and Arena. What each player type does per hour is an estimate until real play is measured.",
+  "note": "The Scrap economy model. In the sim today: Scrap in crates and on the dead (sim/loot.ts), a soldier's pay (SOLDIER_PAY), selling loot to Mags and buying supplies from her (sim/shop.ts STOCK, SELL_VALUE), daily challenges (sim/challenges.ts), supply drops (sim/supply.ts), territories (sim/territory.ts), bounties (sim/bounty.ts: the Judge's contracts, streaks and feared guns pay in, the poster fee takes out), and Scrap lost on death. The Exchange (sim/exchange.ts) moves Scrap between soldiers less 2%, and its bot traders pay a little in. Still proposed: the Arena. What each player type does per hour is an estimate until real play is measured.",
   "currency": "Scrap",
   "faucets": [
     { "id": "zombieKill", "scrap": 2, "doc": "Design doc: Scrap from kills (zombies worth far less than players)" },
@@ -10,21 +10,22 @@
     { "id": "bountyHead", "scrap": 100, "doc": "sim/bounty.ts: a head turned in to the Judge. JUDGE_PAY 40-160, streaks from 75, feared guns from 150. One hunt and the trip home take about 10 minutes (estimate), so the other rates of each player type are lowered by that share of the hour. Posters by players are not here: that Scrap only changes hands" },
     { "id": "dailyChallenge", "scrap": 150, "doc": "sim/challenges.ts CHALLENGE_PAY: three a day, 30 + 45 + 75" },
     { "id": "supplyDrop", "scrap": 125, "doc": "sim/supply.ts SUPPLY_LOOT, measured over 4,000 crates: 45 Scrap inside, and 159 for the rest if all of it were sold (half assumed)" },
-    { "id": "territoryPay", "scrap": 2, "doc": "sim/territory.ts: a held territory pays 2 a minute (3 in the hard districts), the best three only, straight to the account. Counted in territory-minutes an hour (estimate: a casual player keeps one for ten minutes, a veteran one for 45), and walking back to raise the banner again takes 3 to 10% of the hour, so the other rates are lowered by that; the ceiling is 540 an hour with the three hardest never lost" }
+    { "id": "territoryPay", "scrap": 2, "doc": "sim/territory.ts: a held territory pays 2 a minute (3 in the hard districts), the best three only, straight to the account. Counted in territory-minutes an hour: measured with 8 bots, one you walk away from stays yours about 8 minutes, so one, two or three and a half taken an hour (that part is an estimate). Walking back to raise the banner again takes 3 to 10% of the hour, so the other rates are lowered by that; the ceiling is 540 an hour with the three hardest never lost" },
+    { "id": "botTrader", "scrap": 200, "doc": "sim/exchange.ts EXCHANGE.bots: a bot buys an uncommon or rare find at about its usual price (130 to 350). Their purse is one for the whole server, 5 a minute, so together players never get more than 300 an hour out of it; most sales are to each other and only move Scrap" }
   ],
   "sinks": [
     { "id": "magsSupplies", "kind": "spend", "doc": "sim/shop.ts STOCK: rounds, medicine, light armour, attachments and guns bought from Mags for the next trip out. The one thing Scrap buys since skins cost kills (owner, 2026-12-23), and all of it is lost on death" },
-    { "id": "exchangeTax", "kind": "fee", "rate": 0.02, "doc": "Design doc: Exchange 2% tax" },
+    { "id": "exchangeTax", "kind": "fee", "rate": 0.02, "doc": "sim/exchange.ts EXCHANGE.tax: 2% of every sale between soldiers" },
     { "id": "arenaRake", "kind": "fee", "rate": 0.05, "doc": "Owner: Haven Arena pool betting, 5% sink, odds shown" },
     { "id": "posterFee", "kind": "fee", "rate": 0.10, "doc": "Owner: wanted posters, +10% fee" },
     { "id": "lostOnDeath", "kind": "fee", "rate": 0.25, "doc": "Bank-it-or-lose-it: unbanked Scrap a killer does not pick up is lost (share of carried Scrap)" }
   ],
   "players": [
-    { "id": "casual", "share": 0.6, "hoursPerDay": 0.5, "perHour": { "zombieKill": 28.1, "playerKill": 0.48, "scrapPile": 5.6, "cashBox": 0.48, "soldLoot": 7.5, "bountyHead": 0.19, "supplyDrop": 0.19, "territoryPay": 10 }, "dailyChallenge": 0.5,
+    { "id": "casual", "share": 0.6, "hoursPerDay": 0.5, "perHour": { "zombieKill": 28.1, "playerKill": 0.48, "scrapPile": 5.6, "cashBox": 0.48, "soldLoot": 7.5, "bountyHead": 0.19, "supplyDrop": 0.19, "territoryPay": 8, "botTrader": 0.1 }, "dailyChallenge": 0.5,
       "spendShare": { "magsSupplies": 0.6, "exchangeTax": 0.1, "arenaRake": 0.1, "posterFee": 0.0, "lostOnDeath": 0.4 } },
-    { "id": "regular", "share": 0.3, "hoursPerDay": 1.5, "perHour": { "zombieKill": 37.6, "playerKill": 1.7, "scrapPile": 6.8, "cashBox": 0.85, "soldLoot": 10.2, "bountyHead": 0.56, "supplyDrop": 0.47, "territoryPay": 25 }, "dailyChallenge": 1,
+    { "id": "regular", "share": 0.3, "hoursPerDay": 1.5, "perHour": { "zombieKill": 37.6, "playerKill": 1.7, "scrapPile": 6.8, "cashBox": 0.85, "soldLoot": 10.2, "bountyHead": 0.56, "supplyDrop": 0.47, "territoryPay": 16, "botTrader": 0.15 }, "dailyChallenge": 1,
       "spendShare": { "magsSupplies": 0.6, "exchangeTax": 0.3, "arenaRake": 0.2, "posterFee": 0.05, "lostOnDeath": 0.3 } },
-    { "id": "veteran", "share": 0.1, "hoursPerDay": 3, "perHour": { "zombieKill": 46.8, "playerKill": 3.9, "scrapPile": 6.2, "cashBox": 1.2, "soldLoot": 10.9, "bountyHead": 0.72, "supplyDrop": 0.81, "territoryPay": 45 }, "dailyChallenge": 1,
+    { "id": "veteran", "share": 0.1, "hoursPerDay": 3, "perHour": { "zombieKill": 46.8, "playerKill": 3.9, "scrapPile": 6.2, "cashBox": 1.2, "soldLoot": 10.9, "bountyHead": 0.72, "supplyDrop": 0.81, "territoryPay": 28, "botTrader": 0.2 }, "dailyChallenge": 1,
       "spendShare": { "magsSupplies": 0.6, "exchangeTax": 0.6, "arenaRake": 0.3, "posterFee": 0.15, "lostOnDeath": 0.2 } }
   ],
   "targets": {

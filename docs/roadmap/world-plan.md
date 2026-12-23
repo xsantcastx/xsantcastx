@@ -187,7 +187,7 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > CC0 statue). One Locker tab, War, with three pages. Online: messages `points` and `fame`, protocol 12, the board is
 > shared by every front and saved beside the soldiers. Cards `docs/warfare/design/territories.md`, `war-banners.md`,
 > `daily-board.md`, `hall-of-fame.md`; held by `e2e/play-warfare-war.spec.ts` and the soak rule `points`. Waiting:
-> trading banners (Exchange), season champions (seasons).
+> trading banners on the Exchange, season champions (seasons).
 
 > **2026-12-23, Warfare answers what you do (owner: "Has to be like Fortnite. Has to be good, interactive, easy"):**
 > your hits show a running number, ticks at the crosshair and their own sound; a kill says the name, the gun and its
@@ -220,6 +220,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > when possible"):** the live site plays on a real server. It runs on Vercel, sleeps when nobody plays, and is woken by the
 > first player (`game-server/api/front.ts`; how it works, its limits and how to switch it off: `game-server/DEPLOY.md`).
 > When it cannot be reached the game plays the bots. Localhost, tests and previews always play the bots.
+>
+> **2026-12-23, Warfare pets and the Exchange (approved on the ideas board):** a Stray, a Crow and a Drone follow you, found
+> by killing the dead, killing soldiers and opening supply crates (looks only, odds shown). The Broker in Haven runs the
+> Exchange: buy, sell and place orders with other soldiers for Scrap, 2% tax, one book for all fronts; alone, the other
+> traders are bots. Cards `docs/warfare/design/pets.md` and `exchange.md`. Not built: the outposts' terminal.
 
 ---
 

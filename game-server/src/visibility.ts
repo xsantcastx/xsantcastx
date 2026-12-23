@@ -76,7 +76,7 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       case 'bite': if (e.target === me.id || sees(w, me, e.target)) out.push(e); break;
       case 'infected': if (e.victim === me.id || sees(w, me, e.victim)) out.push(e); break;
       case 'bitten': case 'cured': if (e.victim === me.id) out.push(e); break;
-      case 'challenge': if (e.who === me.id) out.push(e); break;
+      case 'challenge': case 'pet': case 'market': if (e.who === me.id) out.push(e); break;
       // Called out to the whole front, like the prices: a race needs everyone to know (sim/supply.ts).
       case 'supply': out.push(e); break;
       // Everyone hears whose banner goes up; that a point is under attack or lost is for the side that held it.

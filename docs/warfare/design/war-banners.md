@@ -46,4 +46,4 @@ first evening; sixty is weeks.
 
 ## Open questions
 
-Trading banners waits for the Exchange.
+Trading banners on the Exchange (`sim/exchange.ts`) is not built yet.
