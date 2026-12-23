@@ -153,14 +153,14 @@ test('phone buttons: none covers another, all fit a thumb, and Hit turns to the 
   for (const size of [{ width: 390, height: 664 }, { width: 568, height: 320 }]) {
     const ctx = await browser.newContext({ viewport: size, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();
-    await page.addInitScript(() => localStorage.setItem('xw.guide', '7'));
     await page.goto('/play/warfare');
     await ready(page);
     await expect(page.getByTestId('wf-throw')).toBeVisible(slow);
     const boxes = await Promise.all((await page.locator('.wf-touch-btns button, [data-testid="wf-menu"]').all()).map(async b => (await b.boundingBox())!));
     expect(boxes).toHaveLength(8);
+    boxes.push((await page.locator('.wf-h-chip').first().boundingBox())!); // the first steps, beside them
     for (const [i, b] of boxes.entries()) {
-      expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+      if (i < 8) expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
       expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= size.width && b.y + b.height <= size.height).toBe(true);
       for (const o of boxes.slice(i + 1)) expect(b.x < o.x + o.width && o.x < b.x + b.width && b.y < o.y + o.height && o.y < b.y + b.height).toBe(false);
     }

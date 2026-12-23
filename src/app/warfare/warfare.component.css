@@ -243,7 +243,7 @@
     top: auto;
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 138px);
     left: max(8px, env(safe-area-inset-left));
-    right: 104px;
+    right: calc(max(12px, env(safe-area-inset-right)) + 106px);
     transform: none;
     max-width: none;
   }
