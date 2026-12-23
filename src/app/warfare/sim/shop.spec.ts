@@ -1,5 +1,5 @@
 import { applyBagOp, bestMedicine, reserveAmmo } from './bag';
-import { gunRecord } from './guns';
+import { gunRecord, gunSummary } from './guns';
 import { addToBag, count, equipped } from './inventory';
 import { itemDef } from './items';
 import { statsOf } from './ledger';
@@ -170,6 +170,28 @@ describe('Warfare: a soldier saved and brought back', () => {
     raw.bag.push({ uid: 9999, x: 0, y: 3, rot: false });
     expect(loadSoldier(w, me, raw)).toBeTrue();
     expect([...me.inv.items.values()].some(i => i.id === 'moon_gun')).toBeFalse();
+  });
+
+  it('reads past damage in a save, and starts you fresh when it cannot, instead of failing on every visit', () => {
+    const { w, me } = front();
+    const good = () => JSON.parse(JSON.stringify(saveSoldier(w, me)));
+    const torn = good();
+    torn.bag[0] = null; torn.items.push(null); torn.bounties = { heads: 5, mine: [null] };
+    for (const g of torn.records) { g.attachments = [null, { id: 'gone' }]; g.owners = [null]; delete g.trophies; }
+    const one = front();
+    expect(loadSoldier(one.w, one.me, torn)).toBeTrue();
+    step(one.w, 1 / 60);
+    expect(gunSummary(one.w.armory, one.me.guns[0].serial)?.attachments).toEqual([]);
+
+    const broken = good();
+    Object.defineProperty(broken, 'stats', { get: () => { throw new Error('unreadable'); } });
+    spyOn(console, 'warn');
+    const two = front(), serial = two.me.guns[0].serial;
+    expect(loadSoldier(two.w, two.me, broken)).toBeFalse();
+    expect(two.me.guns[0].serial).toBe(serial);
+    expect(gunRecord(two.w.armory, serial)).toBeDefined();
+    step(two.w, 1 / 60);
+    expect(two.me.inv.bag.length).toBeGreaterThan(0);
   });
 
   it('dying is saved too: the banked Scrap and totals stay, the gear does not come back', () => {

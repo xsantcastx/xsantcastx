@@ -27,6 +27,8 @@ export interface ItemInst {
   ammo?: number;
   /** Bounty sacks only: whose head is in it (sim/bounty.ts heads). */
   head?: number;
+  /** On the ground only: who laid it there on purpose, so it does not jump back into their bag (sim/loot.ts). */
+  leftBy?: string;
 }
 
 export interface Placed { uid: number; x: number; y: number; rot: boolean }
@@ -224,6 +226,8 @@ export function equip(inv: Inventory, size: Sizer, uid: number, slot: EquipSlot)
   const from = inBag(inv, uid);
   const fromSlot = slotOf(inv, uid);
   const old = equipped(inv, slot);
+  // A hand is never left empty (the soldier would be handed a second copy of the gun): its gun only swaps with another.
+  if ((fromSlot === 'gun1' || fromSlot === 'sidearm') && !(old && slotAccepts(fromSlot, old.id))) return false;
   const before = { bag: inv.bag.map(p => ({ ...p })), equip: { ...inv.equip } };
   inv.bag = inv.bag.filter(p => p.uid !== uid);
   if (fromSlot) delete inv.equip[fromSlot];
