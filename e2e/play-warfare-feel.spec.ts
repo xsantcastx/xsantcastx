@@ -5,6 +5,7 @@
 import { devices, expect, type Page, test } from '@playwright/test';
 
 interface Hooks {
+  state(): { x: number; y: number };
   feedback(): { numbers: { n: number; tone: string }[]; banner: string | null };
   prompts(): { x0: number; y0: number; x1: number; y1: number }[];
   piles(): unknown[];
@@ -54,6 +55,23 @@ test.describe('desktop', () => {
 test.describe('phone', () => {
   const { defaultBrowserType: _, ...phone } = devices['iPhone 13 landscape'];
   test.use({ ...phone, deviceScaleFactor: 1 });
+  test('a thumb pointed at an enemy hits them, on the slant of the street too', async ({ page }) => {
+    test.setTimeout(120_000);
+    await enter(page);
+    // Three tiles east: down and to the right on the screen, where the camera's slant bends the ground the most.
+    const id = await call(page, h => h.stageBounty());
+    const to = await call(page, (h, who) => {
+      const s = h.soldierPos(who!)!, him = h.screenOf(s.x, s.y), me = h.screenOf(h.state().x, h.state().y), d = Math.hypot(him.x - me.x, him.y - me.y);
+      return { x: (him.x - me.x) / d, y: (him.y - me.y) / d };
+    }, id);
+    const { width, height } = page.viewportSize()!, stick = { x: width - 200, y: height / 2, id: 1 };
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [stick] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...stick, x: stick.x + to.x * 50, y: stick.y + to.y * 50 }] });
+    await expect.poll(() => call(page, (h, who) => h.soldierPos(who!)!.alive, id), { timeout: 30_000 }).toBe(false);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  });
+
   test('tapping the plate on the loot takes it', async ({ page }) => {
     test.setTimeout(120_000);
     await enter(page);

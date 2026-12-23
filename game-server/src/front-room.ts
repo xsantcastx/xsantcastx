@@ -24,7 +24,7 @@ import { openingState } from '../../src/app/warfare/sim/houses';
 import { applyBagOp, bagState, heartbeat } from '../../src/app/warfare/sim/bag';
 import { HEARTBEAT_PULSE_S } from '../../src/app/warfare/sim/items';
 import { canTrade } from '../../src/app/warfare/sim/shop';
-import { boardFor, boardKey, groundFor, isNews, lookOf, recordOf, supplyNow, tracksInSight, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
+import { boardFor, boardKey, groundFor, isNews, lookOf, recordOf, kingNow, supplyNow, tracksInSight, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
 import { loadSoldier, saveSoldier } from '../../src/app/warfare/sim/save';
 import { addSoldier, createWorld, drainEvents, setInput, step, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
 import { MemorySink, type LedgerSink } from './ledger-sink';
@@ -141,13 +141,14 @@ interface Player {
   ground: string;
   board: string;
   supply: string;
+  king: string;
   news: LedgerEntry[];
   recordAt: number;
   market: string;
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -425,7 +426,7 @@ export class FrontRoom extends Room {
   private sendBags(): void {
     const t = this.world.time;
     const slow = this.ticks % (STEPS_PER_SNAPSHOT * SLOW_EVERY) === 0;
-    const supply = slow ? supplyNow(this.world) : null, supplyKey = JSON.stringify(supply);
+    const supply = slow ? supplyNow(this.world) : null, supplyKey = JSON.stringify(supply), king = kingNow(this.world), kingKey = JSON.stringify(king);
     for (const p of this.players.values()) {
       const me = this.world.soldiers.get(p.id), client = p.client;
       if (!me || !client) continue;
@@ -441,6 +442,7 @@ export class FrontRoom extends Room {
       if (slow) { const tracks = tracksInSight(this.world, me, p.tracks); if (tracks.length) client.send('tracks', tracks); }
       if (slow || !p.supply) {
         if (supplyKey !== p.supply && supply) { p.supply = supplyKey; client.send('supply', supply); }
+        if (kingKey !== p.king) { p.king = kingKey; client.send('king', king); }
         const board = boardFor(this.world, me), said = boardKey(board);
         if (said !== p.board) { p.board = said; client.send('board', board); }
       }

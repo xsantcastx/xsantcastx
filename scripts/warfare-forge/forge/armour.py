@@ -1367,4 +1367,40 @@ def g_necro_helm(ctx, p):
     return out
 
 
+def g_crown(ctx, p):
+    """A king's crown: a broad beaten-gold band round the brow, open at the top, with tall points
+    (tallest in front) that end in a ball, a rolled rim, and a stone under every other point.
+    p: mat (gold key), stone (gem key), points (9), size (point height, 0.09), brow (band elevation,
+    26), tilt (degrees it has slipped to one side), bent (index of a point that is broken short, -1 = none)."""
+    hc, hs = ctx.head_c, ctx.hs
+    m, st = ctx.mat(p.get('mat', 'gold')), ctx.mat(p.get('stone', 'stone'))
+    c = hc + Vector((0, 0.01 * hs, 0.012 * hs))
+    R = (0.134 * hs, 0.146 * hs, 0.14 * hs)
+    lo = p.get('brow', 26)
+    M = _frame(c, (0, p.get('tilt', 0), 0))
+    rot = (0, p.get('tilt', 0), 0)
+    out = [(shell(c, R, (-180, 180), (lo, lo + 24), m, rot=rot, nu=36, nv=3, thick=0.007 * hs, flare=0.06, name='crown_band'), 'head')]
+    out.append((shell_rim(c, (R[0] * 1.05, R[1] * 1.05, R[2]), (-180, 180), lo, m, rot=rot, r=0.0075 * hs, step=10), 'head'))
+    n, bent = p.get('points', 9), p.get('bent', -1)
+    top = math.radians(lo + 20)
+    for i in range(n):
+        a = -90 + i * 360 / n
+        w = 0.5 + 0.5 * math.cos(math.radians(a + 90))          # 1 in front, 0 behind
+        L = p.get('size', 0.09) * hs * (0.65 + 0.5 * w) * (0.4 if i == bent else 1)
+        base = shell_point(R, math.radians(a), top)
+        out_ = Vector((base.x, base.y, 0)).normalized()
+        base += out_ * 0.004 * hs
+        tip = base + (Vector((0, 0, 1)) + out_ * 0.22).normalized() * L
+        # a flat, wide blade reads as a crown's point from above where a thin spike is lost
+        spike = _rod(base, tip, 0.025 * hs, m, r2=0.004 * hs, segs=6, name='crown_point')
+        out.append((spike, 'head'))
+        spike.data.transform(M)
+        if i != bent:
+            out.append((sphere(M @ tip, 0.0125 * hs, m, segs=8, rings=5, name='crown_ball'), 'head'))
+        if i % 2 == 0:
+            q = shell_point((R[0] * 1.05, R[1] * 1.05, R[2]), math.radians(a), math.radians(lo + 10))
+            out.append((sphere(M @ q, 0.017 * hs, st, segs=8, rings=5, name='crown_stone'), 'head'))
+    return out
+
+
 PIECES = {k[2:]: v for k, v in dict(globals()).items() if k.startswith('g_') and callable(v)}

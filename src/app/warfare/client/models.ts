@@ -53,7 +53,10 @@ const UNDEAD_FILES: Record<UndeadKind, string[]> = {
   runner: ['runner', 'ghoul'],
   bloater: ['bloated', 'brute'],
   risen: ['soldier_zombie', 'walker'],
+  king: ['zombie_king', 'brute'],
 };
+/** Seen once a night at most: fetched when he is called out (wake), not with the rest. */
+const LATE: UndeadKind = 'king';
 
 /** Bones the upper-body layer owns (aim, reload); the rest (root, hips, legs) belong to the legs layer.
  * Names as three.js keeps them: the loader drops the dots (Blender's `thigh.L` is `thighL`). */
@@ -114,18 +117,29 @@ export class WarModels {
     // The start kit's guns and the stand-in kit come with the body, so the first figures are whole.
     const [body] = await Promise.all([m.file('characters/player'), ...START_GUNS.map(g => m.file(`guns/${g}`)), ...OTHER_LOOK.map(id => m.file(m.pathFor(id)))]);
     if (!body) throw new Error('Warfare: the player body did not load');
-    await Promise.all((Object.keys(UNDEAD_FILES) as UndeadKind[]).map(async kind => {
-      for (const id of UNDEAD_FILES[kind]) {
-        if (await m.file(`characters/${id}`)) { m.undeadFile.set(kind, `characters/${id}`); return; }
-      }
-    }));
-    for (const f of new Set(m.undeadFile.values())) {
-      m.files.get(f)!.scene.traverse(o => {
-        const mat = (o as Mesh).material as MeshStandardMaterial | undefined;
-        if (mat?.emissiveMap || (mat?.emissiveIntensity && mat.emissive?.getHex())) m.eyeMats.add(mat);
-      });
-    }
+    await Promise.all((Object.keys(UNDEAD_FILES) as UndeadKind[]).filter(k => k !== LATE).map(k => m.raise(k)));
     return m;
+  }
+
+  /** Fetch the best model there is for one kind of the dead, and note its glowing eyes. */
+  private async raise(kind: UndeadKind): Promise<void> {
+    for (const id of UNDEAD_FILES[kind]) {
+      const f = await this.file(`characters/${id}`);
+      if (!f) continue;
+      f.scene.traverse(o => {
+        const mat = (o as Mesh).material as MeshStandardMaterial | undefined;
+        if (mat?.emissiveMap || (mat?.emissiveIntensity && mat.emissive?.getHex())) this.eyeMats.add(mat);
+      });
+      this.undeadFile.set(kind, `characters/${id}`);
+      return;
+    }
+  }
+
+  /** The Zombie King is on his way: have his model ready. True once it is. */
+  private woken = false;
+  wake(): boolean {
+    if (!this.woken) { this.woken = true; void this.raise(LATE); }
+    return this.undeadFile.has(LATE);
   }
 
   /** The file for a catalogue item id (worn gear, guns), or a Forge item file by name (skins like `tshirt_olive`). */

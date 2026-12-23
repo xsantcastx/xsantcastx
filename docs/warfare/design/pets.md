@@ -60,4 +60,4 @@ The odds are on the Pets page. The "sure by" count is the loot tables' pity rule
 
 ## Open questions
 
-The Zombie King's own pet drop (1 in 5) goes in with the Zombie King.
+None. The Zombie King's killing shot also wins a stray 1 time in 5 (`KING.stray`, `sim/king.ts`), told on the Pets page.
