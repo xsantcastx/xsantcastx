@@ -18,8 +18,10 @@ import type { World } from '../sim/world';
 import { flakeTexture, glowTexture } from './textures';
 
 const ROOT = '/assets/warfare/models/loot/';
-/** Seconds the crate hangs under its canopy, how high it leaves the plane (tiles: low enough that plane and place fit one screen), and the plane's speed (tiles/s). */
-const FALL_S = 6, DROP_H = 4, PLANE_SPEED = 9;
+/** Seconds the crate hangs under its canopy: the plane is overhead this long before it lands. */
+export const FALL_S = 6;
+/** How high it leaves the plane (tiles: low enough that plane and place fit one screen), and the plane's speed (tiles/s). */
+const DROP_H = 4, PLANE_SPEED = 9;
 /** Seconds before and after the release that the plane is in the air. */
 const PLANE_IN_S = 9, PLANE_OUT_S = 7;
 /** The An-2 is 18 m across; at a third of that it fills the screen without hiding it. */

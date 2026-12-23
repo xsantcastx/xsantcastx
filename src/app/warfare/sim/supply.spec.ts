@@ -132,6 +132,9 @@ describe('Warfare: supply drops', () => {
     me.x = me.y = MAP_PX / 2;
     expect(drop.hunters.length).toBe(SUPPLY.bots);
     const bot = w.soldiers.get(drop.hunters[0])!;
+    // Alone with it: the others would rather shoot each other first (sim/bots.ts).
+    for (const o of w.soldiers.values()) if (o !== bot) o.x = o.y = MAP_PX / 2;
+    bot.hp = 100; bot.brain = null;
     beside(bot, drop);
     run(w, SUPPLY.open + 1);
     expect(w.supply.mark?.id).toBe(bot.id);

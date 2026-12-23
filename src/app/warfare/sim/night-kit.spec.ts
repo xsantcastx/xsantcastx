@@ -86,7 +86,7 @@ describe('Warfare: the night kit', () => {
 describe('Warfare: gun finishes', () => {
   it('buys a finish once, in Haven, with Scrap, and paints only with finishes you own', () => {
     const { w, me } = front(DAY);
-    me.scrap = 700;
+    me.scrap = 850;
     expect(applyBagOp(w, me, { op: 'buySkin', id: 'ash' })).toBeFalse(); // out in the city
     me.x = C; me.y = C; me.inSafe = true;
     expect(applyBagOp(w, me, { op: 'paint', hand: 0, id: 'ash' })).toBeFalse();
