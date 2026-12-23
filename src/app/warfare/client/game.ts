@@ -1546,7 +1546,7 @@ export class WarfareGame {
     this.living = living;
     const inf = living && me.infection ? me.infection : null;
     this.dom.update({
-      chip: me.alive && !inf && !this.pit ? this.notice() : null,
+      chip: me.alive && !inf && !this.pit && !this.justRose() ? this.notice() : null,
       killLine: kl ? { text: kl.text, alpha: Math.min(1, (kl.life - kl.age) / 0.4) } : null,
       hp: me.hp,
       hpMax: me.risen ? RISEN.hp : SOLDIER_HP,
@@ -1599,16 +1599,20 @@ export class WarfareGame {
       g.fillStyle = 'rgba(10,10,10,0.55)';
       g.fillRect(0, 0, this.w, this.h);
       this.drawRecap(me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t(this.recap?.weapon === 'radiation' ? 'warfare.dead.radiation' : this.recap?.own ? 'warfare.dead.self' : 'warfare.dead.zombie'), t('warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }));
-    } else if (me.risen && this.recap && now - this.recap.at < ROSE_LINE_S) {
+    } else if (this.justRose()) {
       this.drawRecap(this.host.t('warfare.dead.zombie'), this.host.t(this.host.touch ? 'warfare.dead.riseTouch' : 'warfare.dead.rise'));
     }
   }
+
+  /** The seconds the lines about rising are up; the notice would only say the same over them. */
+  private justRose(): boolean { return !!(this.me.alive && this.me.risen && this.recap && this.world.time - this.recap.at < ROSE_LINE_S); }
 
   /** The death screen: who and how, what this life came to, and that your things are still out there (the Path of Exile recap). */
   private drawRecap(title: string, foot: string): void {
     const g = this.ctx, t = this.host.t, r = this.recap;
     const small = this.h < 480, x = this.w / 2, line = small ? 19 : 24;
-    let y = this.h * (small ? 0.3 : 0.34);
+    // On a phone held upright, clear of the Chat button.
+    let y = this.host.touch && !small ? Math.max(232, this.h * 0.34) : this.h * (small ? 0.3 : 0.34);
     g.textAlign = 'center';
     let size = small ? 24 : 38;
     do g.font = `700 ${size}px Cinzel, Georgia, "Times New Roman", serif`; while (g.measureText(title).width > this.w - 40 && --size > 14);
