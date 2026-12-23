@@ -35,6 +35,7 @@ their offers say so.
 | Usual price | from rarity and Mags' prices; a gun's tier raises it up to 60 times; follows the last day's sales after 3 of them | Bots' deals never move it. |
 | Offers | 6 each | The Grand Exchange gives 3 to 8. |
 | Service, online | 50 dead or 3 soldiers | A throwaway soldier is no use to a cheat. Takes the place of the design doc's career level 10: there are no levels. |
+| Switch | `EXCHANGE.online`, on | Ideas board: "behind a switch". Set it to false and merge: the Broker shuts online once the front has emptied, and what he holds waits. Solo is not touched. |
 | Stale offers | home after 14 days | The book stays short. |
 | Bot traders | 10 things on the stall; a purse of 400, 5 a minute more, 1,000 at most | They keep the stall from being empty, buy about one good find an hour, and never pay better than the war (`economy check`). |
 

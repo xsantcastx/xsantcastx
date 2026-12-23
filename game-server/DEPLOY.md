@@ -20,7 +20,8 @@ Vercel project `warfare-front` (root directory `game-server`). Two parts:
 project, and the next wake runs it. A front that is being played keeps the old version until everybody has left. A browser
 that meets another `PROTOCOL_VERSION` plays with bots until then.
 
-**Off:** empty `WARFARE_SERVER_URL` and merge.
+**Off:** empty `WARFARE_SERVER_URL` and merge. Only trading between players: set `EXCHANGE.online` to false
+(`src/app/warfare/sim/exchange.ts`) and merge.
 
 **Never delete the sandbox:** it holds every soldier and the war record, and its address
 (`sb-5yp6zio3xa0e.vercel.run`) is in `connect-src` in `firebase.json`. If it is ever made again, put the new address there,

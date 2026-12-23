@@ -461,6 +461,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.market.collect': { en: 'Collect ({{n}})', es: 'Recoger ({{n}})' },
   'warfare.market.full': { en: 'All six offers are up. Take one back first.', es: 'Tienes las seis ofertas puestas. Retira una primero.' },
   'warfare.market.wait': { en: 'The Broker is opening the book…', es: 'El Corredor está abriendo el libro…' },
+  'warfare.market.closed.shut': { en: 'The Broker is shut for now. What he holds for you is safe with him.', es: 'El Corredor ha cerrado por ahora. Lo que te guarda está a salvo con él.' },
   'warfare.market.closed.guest': { en: 'The Broker only deals with soldiers this front remembers. Your browser is not keeping yours.', es: 'El Corredor solo trata con soldados que este frente recuerda. Tu navegador no guarda el tuyo.' },
   'warfare.market.closed.service': { en: 'The Broker deals with proven soldiers: kill 50 of the dead or 3 soldiers first.', es: 'El Corredor trata con soldados probados: mata antes a 50 muertos o a 3 soldados.' },
   'warfare.market.says.no': { en: 'The Broker shakes his head. The offer may be gone, or you lack Scrap or room.', es: 'El Corredor niega con la cabeza. Quizá la oferta voló, o te falta chatarra o sitio.' },

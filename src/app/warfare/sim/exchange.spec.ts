@@ -4,6 +4,7 @@ import { gunRecord } from './guns';
 import { addToBag, inBag, placeInBag } from './inventory';
 import { ITEMS, itemDef } from './items';
 import { materialise, sizer } from './loot';
+import { statsOf } from './ledger';
 import { givePet, petCount } from './pets';
 import { sanitizeBagOp } from './protocol';
 import { MAP_PX } from './rules';
@@ -211,6 +212,25 @@ describe('Warfare: the Exchange', () => {
     step(two.w, 0.01); step(one.w, 0.01);
     expect(drainEvents(one.w).some(e => e.type === 'market' && e.who === 'a')).toBeTrue();
     expect(saveSoldier(one.w, one.a).trade).toBeUndefined();
+  });
+
+  it('switched off, the shared book is shut and keeps what it holds; a front of its own trades on', () => {
+    const { w, a, x } = hall(4), uid = give(w, a, 'mule12'), late = give(w, a, 'vigil');
+    x.shared = true;
+    w.ledger.stats.set('a', { ...statsOf(w.ledger, 'a'), zombieKills: EXCHANGE.service.dead });
+    expect(offerSell(w, a, { uid }, 280)).toBeTrue();
+    const flip = EXCHANGE as { online: boolean };
+    flip.online = false;
+    try {
+      expect(marketFor(w, a).closed).toBe('shut');
+      expect(offerSell(w, a, { uid: late }, 700)).toBeFalse();
+      w.time += EXCHANGE.stay * 2; x.botsAt = 0;
+      const held = JSON.stringify([x.offers, x.box]);
+      step(w, 0.01);
+      expect(JSON.stringify([x.offers, x.box])).toBe(held);
+      x.shared = false;
+      expect(marketFor(w, a).closed).toBeNull();
+    } finally { flip.online = true; }
   });
 
   it('two thousand random deals: every gun and every Scrap is in one place, less the tax', () => {
