@@ -14,6 +14,11 @@ export const SOURCES = {
   'cc2/': 'https://opengameart.org/content/100-cc0-sfx-2',
   'reload/': 'https://opengameart.org/content/gun-reload-sounds',
   'guns/': 'https://opengameart.org/content/the-free-firearm-sound-library',
+  'plane.mp3': 'https://freesound.org/people/itinerantmonk108/sounds/648720/',
+  'landA.mp3': 'https://freesound.org/people/DeltaCode/sounds/667655/',
+  'openA.mp3': 'https://freesound.org/people/DeltaCode/sounds/667652/',
+  'openB.mp3': 'https://freesound.org/people/DeltaCode/sounds/667653/',
+  'flare.mp3': 'https://freesound.org/people/frankelmedico/sounds/348766/',
 };
 
 /**
@@ -47,4 +52,8 @@ export const CUTS = {
   pickup: [whole('rpg/cloth1.ogg', { fade: 0.1 }), whole('rpg/clothBelt.ogg', { fade: 0.1 })],
   bandage: [whole('rpg/clothBelt2.ogg', { rate: 0.8 })],
   scrap: [whole('rpg/handleCoins.ogg')],
+  plane: [['plane.mp3', 0, 11.5, { fade: 4 }]], // overhead at about 4.5 s (client/sound.ts PLANE_NEAR_S)
+  crate_land: [['landA.mp3', 0, 1, { rate: 0.8, fade: 0.1 }]],
+  crate_open: [['openA.mp3', 0, 2, { fade: 0.2 }], ['openB.mp3', 0, 2, { fade: 0.1 }]],
+  flare: [['flare.mp3', 0, 2.8, { hp: 200, drive: 5, fade: 1.2 }]],
 };

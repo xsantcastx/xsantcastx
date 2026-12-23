@@ -31,6 +31,12 @@ export function checkAssets(): GateResult {
     if (kind === 'items') itemIds.push(spec.id);
   }
   const built = new Set([...ids.keys()].map(k => k.split('/')[1]));
+  // Free CC0 models brought in whole (scripts/warfare-forge/imports): each names its source, licence and script.
+  const imports: Record<string, { source?: string; author?: string; licence?: string; script?: string }> = JSON.parse(read(path.join(FORGE, 'imports', 'imports.json'))).models;
+  for (const [id, m] of Object.entries(imports)) {
+    if (m.licence !== 'CC0' || !m.author || !m.source?.startsWith('https://') || !m.script || !fs.existsSync(path.join(FORGE, 'imports', m.script))) out.push(fail(`imports.json ${id}: needs a CC0 licence, an author, an https source and its script`));
+    built.add(id);
+  }
   // Attachments are built from code (forge/guns.py ATTACHMENTS), not from spec files.
   const orphans = listFiles(MODELS, n => n.endsWith('.glb'))
     .filter(f => !f.includes(`${path.sep}attachments${path.sep}`))
@@ -40,7 +46,7 @@ export function checkAssets(): GateResult {
       return !built.has(name) && !itemIds.some(id => name.startsWith(id + '_'));
     });
   if (orphans.length) out.push(fail(`models with no Forge spec (every model must be rebuildable): ${orphans.map(rel).join(', ')}`));
-  out.push(pass(`${ids.size} Forge specs; every shipped model (${listFiles(MODELS, n => n.endsWith('.glb')).length}) traces to a spec or the attachment list`));
+  out.push(pass(`${ids.size} Forge specs; every shipped model (${listFiles(MODELS, n => n.endsWith('.glb')).length}) traces to a spec, the attachment list or a CC0 import`));
   return worst(out);
 }
 

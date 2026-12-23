@@ -38,7 +38,7 @@ already be found, but did nothing. Rule: every item needs a meaning.)
 | bareEyes | 0.65 | About ten tiles: some two seconds of warning from a Runner. |
 | thermal | 1.15 | The legendary find beats daylight, but not by a whole screen. |
 | torchSeenByDead | 1.3 | A real price for light, small enough that a torch is still worth it. |
-| Finishes | 600, 600, 1200, 2500, 2500, 6000, 15000 Scrap | The economy model's three price points: 1 to 4 hours for the first. |
+| Finishes | 750, 750, 1200, 2500, 2500, 6000, 15000 Scrap | The economy model's three price points: 1 to 4 hours for the first. |
 
 ## Meaning
 

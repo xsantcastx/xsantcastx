@@ -58,6 +58,9 @@ export const TABLES: Readonly<Record<string, LootTable>> = {
   },
   gearEpic: { picks: 1, rolls: [it('nvg', 10), it('helmet_heavy', 6), it('plate_heavy', 5), it('thermal', 1)] },
   guns: { picks: 1, rolls: [it('hornet', 30), it('mule12', 25), it('stag', 20), it('vigil', 10), it('gravedigger', 7), it('longreach', 8)] },
+  /** Supply drops (sim/supply.ts): the sure prize, a gun or a top attachment, and a fat purse. */
+  supplyPrize: { picks: 1, rolls: [tc('guns', 55), tc('attachEpic', 30), tc('gearEpic', 15)] },
+  supplyScrap: { picks: 1, rolls: [it('scrap', 1, [30, 60])] },
   /** Rare-or-better: what the pity counter guarantees. */
   rare: { picks: 1, rolls: [tc('attachRare', 50), tc('gearGood', 30), tc('guns', 12), tc('attachEpic', 6), tc('gearEpic', 2)] },
   crate: {

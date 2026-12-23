@@ -38,6 +38,7 @@ import { animateSoldierModel, animateUndeadModel, fallModel, modelRig, OTHER_LOO
 import { GEAR_SLOTS } from '../sim/items';
 import { equipped } from '../sim/inventory';
 import { KEEPER_REACH } from '../sim/shop';
+import { SupplyArt } from './supply3d';
 
 const WALL_H = 1.35;
 const CRATE_H = 0.6;
@@ -142,6 +143,8 @@ export class WarScene {
   private houses: HouseArt | null = null;
   /** The Forge's soldier and undead models once loaded (client/models.ts); built figures until then. */
   private models: WarModels | null = null;
+  /** The supply plane, its crate and the flare (client/supply3d.ts). */
+  private readonly supply: SupplyArt;
 
   /** `phone`: lighter shadow maps, each redrawn every other frame, and the smaller model files. */
   constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string, private readonly phone = false) {
@@ -184,6 +187,7 @@ export class WarScene {
     };
 
     this.buildMap(world);
+    this.supply = new SupplyArt(this.scene);
     WarModels.load(phone).then(async m => {
       await this.upload(m.materials());
       this.models = m;
@@ -452,6 +456,20 @@ export class WarScene {
     }
   }
 
+  /** The supply crate broken open: planks fly. */
+  addBurst(x: number, y: number): void {
+    const mat = new MeshBasicMaterial({ color: 0x6a4a2a });
+    for (let i = 0; i < 16; i++) {
+      const s = new Mesh(this.geos['spark'], mat);
+      s.scale.set(5, 1, 1.6);
+      s.rotation.set(Math.random() * 3, Math.random() * 6, Math.random() * 3);
+      s.position.set(x / TILE, 0.4, y / TILE);
+      s.userData['v'] = new Vector3((Math.random() - 0.5) * 5, 2 + Math.random() * 2.5, (Math.random() - 0.5) * 5);
+      this.scene.add(s);
+      this.fx.push({ mesh: s, age: 0, life: 0.7 });
+    }
+  }
+
   addBlood(x: number, y: number): void {
     const d = new Mesh(this.geos['blood'], this.mats['blood']);
     d.rotation.y = Math.random() * Math.PI * 2;
@@ -631,6 +649,7 @@ export class WarScene {
     this.syncRisen(world, t, seen, dt);
     this.syncKeepers(me, dt);
     this.syncFallen(seen, dt);
+    this.supply.update(world);
 
     // Effects.
     for (let i = 0; i < 64; i++) {
@@ -852,6 +871,7 @@ export class WarScene {
 
   dispose(): void {
     this.disposed = true;
+    this.supply.dispose();
     this.scene.traverse(o => {
       const mesh = o as Mesh;
       mesh.geometry?.dispose();
