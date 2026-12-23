@@ -1073,3 +1073,19 @@
   .wf-l-page .wf-l-tabs { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
   .wf-l-page .wf-l-tab { flex: none; padding: 0 10px; font-size: 12px; letter-spacing: 0.04em; }
 }
+
+/* Skins as D2 vendor cells: black sockets in a row, the gun inside each. Red = not yet (D2's "can't use"),
+   blue = your kills can buy it now, gold rim = worn. No glow, no rounded cards. */
+.wf-l-page .wf-l-ladder { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 4px; }
+.wf-l-page .wf-l-ladder .wf-l-skin {
+  border: 1px solid rgb(0 0 0); border-radius: 0; padding: 6px 6px 8px; gap: 4px;
+  background: rgb(0 0 0 / 0.7); box-shadow: inset 0 0 0 1px rgb(60 58 54 / 0.6), inset 0 0 14px rgb(0 0 0 / 0.9);
+}
+.wf-l-page .wf-l-ladder .wf-l-skin-art { background: rgb(6 6 8); }
+.wf-l-page .wf-l-ladder .wf-l-skin.ready .wf-l-skin-art { background: rgb(40 48 150 / 0.55); }
+.wf-l-page .wf-l-ladder .wf-l-skin.ready { box-shadow: inset 0 0 0 1px rgb(90 100 200 / 0.6), inset 0 0 14px rgb(0 0 0 / 0.9); }
+.wf-l-page .wf-l-ladder .wf-l-skin.locked .wf-l-skin-art { background: rgb(120 20 16 / 0.55); }
+.wf-l-page .wf-l-ladder .wf-l-skin.locked b, .wf-l-page .wf-l-ladder .wf-l-skin.locked .wf-l-price { color: rgb(200 70 60); }
+.wf-l-page .wf-l-ladder .wf-l-skin.on { box-shadow: inset 0 0 0 2px rgb(200 160 90), inset 0 0 14px rgb(0 0 0 / 0.9); }
+.wf-l-page .wf-l-ladder .wf-l-skin.on .wf-l-skin-art { box-shadow: none; }
+.wf-l-page .wf-l-ladder .wf-l-skin:not(:disabled):hover { filter: brightness(1.25) !important; }
