@@ -65,6 +65,7 @@ export const HAVEN_KEEPERS = [
   { id: 'ivy', dx: -2.9, dy: 1.75 },
   { id: 'judge', dx: 2.35, dy: -2.65 },
   { id: 'broker', dx: -2.6, dy: 4.2 },
+  { id: 'lucky', dx: 0.5, dy: 1.6 },
 ] as const;
 export type KeeperId = (typeof HAVEN_KEEPERS)[number]['id'];
 /** The Wanted board, in tiles from Haven's centre: across the camp from the gates' lanes, its face to the camera. */
@@ -75,6 +76,14 @@ export const HAVEN_LEADERS = { dx: -5.2, dy: -3.6, rot: Math.PI / 4 } as const;
 export const HAVEN_HALL = { dx: -3.3, dy: -5.6, rot: Math.PI / 4 } as const;
 /** The war screen (sim/warscreen.ts), south of Mags: clear of every gate's lane, and in front of nobody you talk to. */
 export const HAVEN_SCREEN = { dx: 4.25, dy: 4.5, rot: Math.PI / 4 } as const;
+
+/**
+ * The Arena's pit (sim/arena.ts): one walled block across the street from Haven, in tiles, its wall included. No door leads
+ * in: Lucky puts you there and takes you out, so nobody in it can meet the war outside, or the war them.
+ */
+export const PIT = { x: 63, y: 39, size: 9 } as const;
+export const inPit = (x: number, y: number): boolean =>
+  x >= PIT.x * TILE && y >= PIT.y * TILE && x < (PIT.x + PIT.size) * TILE && y < (PIT.y + PIT.size) * TILE;
 
 /**
  * A fight between soldiers (a hit given or taken, or a risen player's bite) tags both: the Haven border blocks you

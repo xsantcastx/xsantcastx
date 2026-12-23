@@ -18,6 +18,7 @@
 import type { FrontRoomConnection } from './colyseus-sdk';
 import { itemDef } from '../sim/items';
 import { drainLedger, type LedgerEntry } from '../sim/ledger';
+import { applyArena, type ArenaMsg } from '../sim/arena';
 import type { FameView } from '../sim/fame';
 import { applyOpeningState } from '../sim/houses';
 import {
@@ -142,6 +143,7 @@ export class FrontNet {
   private pointsIn: PointsMsg | null = null;
   private fameIn: FameView | null = null;
   private marketIn: MarketMsg | null = null;
+  private arenaIn: ArenaMsg | null = null;
   /** Undefined = no news; null = he is not about. */
   private kingIn: KingMsg | undefined;
   private readonly tracksIn: TracksMsg = [];
@@ -230,6 +232,7 @@ export class FrontNet {
       on<BoardMsg>('board', m => { this.boardIn = this.mine(m); });
       on<SupplyMsg>('supply', m => { this.supplyIn = this.mine(m); });
       on<PointsMsg>('points', m => { this.pointsIn = this.mine(m); });
+      on<ArenaMsg>('arena', m => { this.arenaIn = this.mine(m); });
       on<FameView>('fame', m => { this.fameIn = this.mine(m); });
       on<MarketMsg>('market', m => { this.marketIn = m; });
       on<CamMsg>('cam', m => { this.cam.push(this.mine(m)); if (this.cam.length > 40) this.cam.shift(); });
@@ -384,7 +387,7 @@ export class FrontNet {
     if (this.rosterIn) {
       this.rosterIn = false;
       for (const [id, name] of Object.entries(this.roster)) if (id !== this.serverId) (world.soldiers.get(id) ?? this.addOther(world, id)).name = name;
-      for (const id of [...world.soldiers.keys()]) if (id !== this.meId && !(id in this.roster)) world.soldiers.delete(id);
+      for (const id of [...world.soldiers.keys()]) if (id !== this.meId && !id.startsWith('pit-') && !(id in this.roster)) world.soldiers.delete(id);
     }
     for (const [id, look] of Object.entries(this.lookIn)) applyLook(world, world.soldiers.get(id) ?? this.addOther(world, id), look);
     this.lookIn = {};
@@ -394,8 +397,13 @@ export class FrontNet {
     if (this.tracksIn.length) applyTracks(world, this.tracksIn.splice(0));
     if (this.supplyIn) { applySupply(world, this.meId, this.supplyIn); this.supplyIn = null; }
     if (this.pointsIn) { applyPoints(world, this.pointsIn); this.pointsIn = null; }
-    if (this.fameIn) { world.fameTold = this.fameIn; this.fameIn = null; }
+    if (this.fameIn) { world.fameTold = this.fameIn; me.season = this.fameIn.season.mine; this.fameIn = null; }
     if (this.marketIn) { world.market = this.marketIn; this.marketIn = null; }
+    if (this.arenaIn) {
+      applyArena(world, me, this.arenaIn);
+      for (const q of this.arenaIn.sides.flat()) if (q.house !== undefined) (world.soldiers.get(q.id) ?? this.addOther(world, q.id)).name = q.name;
+      this.arenaIn = null;
+    }
     if (this.kingIn !== undefined) { applyKing(world, this.kingIn); this.kingIn = undefined; }
     if (this.recordIn) { applyRecord(world, me, this.recordIn); Object.assign(this.names, this.recordIn.names); this.recordIn = null; }
   }

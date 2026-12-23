@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { FameView } from '../sim/fame';
 import { HAVEN_HALL, HAVEN_LEADERS, MAP_PX, TILE } from '../sim/rules';
 import { MODEL_SCALE, type WarModels } from './models';
-import { drawLeaders, SHEET_H, SHEET_W } from './war-art';
+import { drawLeaders, drawPlate, SHEET_H, SHEET_W } from './war-art';
 
 const C = MAP_PX / 2 / TILE;
 /** The plinth (tiles): the statue's feet are at a soldier's chest, so it stands over the camp. */
@@ -19,6 +19,9 @@ export class FameArt {
   private readonly cv = document.createElement('canvas');
   private readonly tex: CanvasTexture;
   private sig = '';
+  private readonly plate = document.createElement('canvas');
+  private readonly plateTex: CanvasTexture;
+  private plateSig = '';
 
   private constructor(readonly group: Group, board: Group | null, statue: Group | null) {
     this.cv.width = SHEET_W; this.cv.height = SHEET_H; // its final size before the first upload
@@ -45,6 +48,13 @@ export class FameArt {
     hall.position.set(C + HAVEN_HALL.dx, 0, C + HAVEN_HALL.dy);
     hall.rotation.y = HAVEN_HALL.rot;
     hall.add(base);
+    // The champion's name, cut into the plinth's face.
+    this.plate.width = 512; this.plate.height = 160;
+    this.plateTex = new CanvasTexture(this.plate);
+    this.plateTex.colorSpace = SRGBColorSpace; this.plateTex.anisotropy = 4;
+    const plate = new Mesh(new PlaneGeometry(1.0, 0.3125), new MeshStandardMaterial({ map: this.plateTex, roughness: 0.6, transparent: true }));
+    plate.position.set(0, 0.33, 0.546);
+    hall.add(plate);
     if (statue) {
       const box = new Box3().setFromObject(statue), k = MODEL_SCALE * 1.1;
       statue.scale.setScalar(k);
@@ -62,11 +72,13 @@ export class FameArt {
   }
 
   show(v: FameView, t: (key: string, vars?: Record<string, string | number>) => string): void {
+    const best = v.season.champions[0], cut = JSON.stringify(best ?? null);
+    if (cut !== this.plateSig) { this.plateSig = cut; drawPlate(this.plate, best, t); this.plateTex.needsUpdate = true; }
     const sig = JSON.stringify([v.day, v.top.slice(0, 5)]);
     if (sig === this.sig) return;
     this.sig = sig;
     void drawLeaders(this.cv, v, t).then(() => { if (this.sig === sig) this.tex.needsUpdate = true; });
   }
 
-  dispose(): void { this.tex.dispose(); }
+  dispose(): void { this.tex.dispose(); this.plateTex.dispose(); }
 }

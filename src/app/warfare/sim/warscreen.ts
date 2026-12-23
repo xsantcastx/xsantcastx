@@ -65,7 +65,7 @@ function subjects(w: World): Subject[] {
   const out: Subject[] = [], k = kingBody(w);
   if (k) out.push({ kind: 'king', id: `z:${k.id}`, name: '', pay: 0, x: Math.round(k.x), y: Math.round(k.y) });
   for (const s of w.soldiers.values()) {
-    if (!s.alive || s.risen || s.inSafe) continue;
+    if (!s.alive || s.risen || s.inSafe || s.pit) continue; // the Arena is Lucky's to show
     const pay = total(linesOn(w, s)), runs = w.supply.mark?.id === s.id;
     if (!pay && !runs) continue;
     out.push({ kind: pay && w.time < s.combatUntil ? 'chase' : runs ? 'supply' : 'wanted', id: s.id, name: s.name, pay, x: Math.round(s.x), y: Math.round(s.y) });
@@ -97,7 +97,7 @@ export function screenTick(w: World): void {
   const on = subjects(w);
   tape.pics.push({
     t: w.time, on, e: tape.e,
-    s: [...w.soldiers.values()].map((s): TapeSoldier => [s.id, r1(s.x), r1(s.y), Math.round(s.aim * 100) / 100, Math.round(s.hp), s.active, STANCE_IDS.indexOf(s.stance),
+    s: [...w.soldiers.values()].filter(s => !s.pit).map((s): TapeSoldier => [s.id, r1(s.x), r1(s.y), Math.round(s.aim * 100) / 100, Math.round(s.hp), s.active, STANCE_IDS.indexOf(s.stance),
       (s.input.mx || s.input.my ? DOING.walks : 0) + (w.time < s.reloadUntil ? DOING.reloads : 0) + (s.risen ? DOING.risen : 0) + (s.alive ? 0 : DOING.down) + (s.inSafe ? DOING.safe : 0)]),
     z: w.zombies.filter(z => on.some(o => near(o, z.x, z.y, SCREEN.reach))).map((z): TapeDead => [z.id, r1(z.x), r1(z.y), kindOf(z), Math.round((z.hp / z.maxHp) * 100) / 100]),
   });

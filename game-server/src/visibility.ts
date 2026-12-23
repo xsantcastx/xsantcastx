@@ -4,6 +4,7 @@
  * they are simply never sent.
  */
 import { canSee, canSeeSoldier, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
+import { bodyOf, everybody, seesPit } from '../../src/app/warfare/sim/arena';
 import { handStats } from '../../src/app/warfare/sim/bag';
 import { dailyOf } from '../../src/app/warfare/sim/challenges';
 import { itemDef } from '../../src/app/warfare/sim/items';
@@ -40,7 +41,7 @@ export function meView(w: World, s: Soldier): MeView {
 /** Soldiers (alive, not `me`) and Walkers that `me` can see right now. */
 export function visibleTo(w: World, me: Soldier): { s: SoldierView[]; z: ZombieView[] } {
   const s: SoldierView[] = [];
-  for (const o of w.soldiers.values()) {
+  for (const o of everybody(w)) {
     if (o === me || !o.alive || !canSeeSoldier(w, me, o)) continue;
     // Standing and doing nothing is the default (the client reads it so when left out): bytes saved per soldier.
     const v: SoldierView = [o.id, r1(o.x), r1(o.y), r3(o.aim), Math.ceil(o.hp), o.active];
@@ -85,9 +86,11 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       // Friends share a horde (sim/horde.ts), and one that is coming is heard by whoever stands near.
       case 'horde': if (e.who === me.id || Math.hypot(e.x - me.x, e.y - me.y) < KING_NEAR) out.push(e); break;
       case 'pop': if (canSee(w, me, e.x, e.y)) out.push(e); break;
-      case 'dayPrize': if (e.who === me.id) out.push(e); break;
-      // The King's comings and goings are for everyone; his attacks for whoever sees him or stands where they land.
-      case 'king':
+      // Who went down in the pit is for those who see it; a payout for whoever it is paid to.
+      case 'arena': if (e.what === 'down' ? seesPit(w, me) : e.who === me.id) out.push(e); break;
+      case 'dayPrize': case 'season': if (e.who === me.id) out.push(e); break;
+      // The King's and the Foreman's comings and goings are for everyone; their attacks for whoever sees him or stands where they land.
+      case 'king': case 'foreman':
         if (e.lands === undefined && e.what !== 'stun') out.push(e);
         else if (Math.hypot(e.x - me.x, e.y - me.y) < KING_NEAR || canSee(w, me, e.x, e.y)) out.push(e);
         break;
@@ -151,11 +154,11 @@ const BLAST_HEARD = 50 * TILE, HEARD_GRID = 4 * TILE;
 /** A shot carries to a listener this many times further than it draws the dead. */
 const EARS = 2;
 
-const sees = (w: World, me: Soldier, id: string): boolean => { const o = w.soldiers.get(id); return !!o && canSeeSoldier(w, me, o); };
+const sees = (w: World, me: Soldier, id: string): boolean => { const o = bodyOf(w, id); return !!o && canSeeSoldier(w, me, o); };
 
 /** A shot from out of sight, if the gun is loud enough to be heard from here: which gun, and roughly where. */
 function heard(w: World, me: Soldier, e: Extract<WarEvent, { type: 'shot' }>): WarEvent | null {
-  const s = w.soldiers.get(e.by), gun = s ? handStats(w, s) : null;
+  const s = bodyOf(w, e.by), gun = s ? handStats(w, s) : null;
   if (Math.hypot(e.x1 - me.x, e.y1 - me.y) > GUN_NOISE[e.weapon] * (gun?.noiseMul ?? 1) * skyNoise(w) * EARS) return null;
   const rough = (v: number) => (Math.floor(v / HEARD_GRID) + 0.5) * HEARD_GRID;
   return { type: 'heard', weapon: e.weapon, silenced: !!gun?.silenced, x: rough(e.x1), y: rough(e.y1) };

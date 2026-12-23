@@ -1,0 +1,232 @@
+{
+ "id": "lucky",
+ "kind": "character",
+ "clips": "npc",
+ "note": "Haven NPC: Lucky, who runs the Arena. A wiry old bookmaker with a silver moustached stubble and one torn ear's worth of luck: ox-blood coat over a mustard scarf, a flat cap, a gold band on the arm that takes the bets, the odds in the ledger at the hip.",
+ "body": {
+  "height": 1.72,
+  "bulk": 0.92,
+  "shoulders": 0.96,
+  "face_gaunt": 0.55,
+  "eyes_deep": 0.6,
+  "brow": 0.45,
+  "frown": 0.1,
+  "scars": 1,
+  "age": 0.75,
+  "beard": "stubble",
+  "hair": "buzz",
+  "hair_len": 0.5,
+  "grey": 0.8,
+  "iris": "#5a4a2c",
+  "mh": {
+   "muscle": 0.45,
+   "weight": 0.45,
+   "race": {
+    "caucasian": 0.35,
+    "asian": 0.15,
+    "african": 0.5
+   }
+  },
+  "mh_targets": {
+   "head/head-oval": 0.5,
+   "nose/nose-scale-horiz-incr": 0.4,
+   "cheek/l-cheek-bones-incr": 0.5,
+   "cheek/r-cheek-bones-incr": 0.5,
+   "mouth/mouth-angles-up": 0.7
+  }
+ },
+ "tris": 6500,
+ "total_tris": 11000,
+ "texture": 1024,
+ "materials": {
+  "skin": {
+   "kind": "skin",
+   "color": "skin_mid",
+   "wear": 0,
+   "dirt": 0.6
+  },
+  "hair": {
+   "kind": "fabric",
+   "color": "#8f8b84",
+   "wear": 0,
+   "dirt": 0.3,
+   "scale": 3.0
+  },
+  "coat": {
+   "kind": "fabric",
+   "color": "#4e1a18",
+   "wear": 0.6,
+   "dirt": 0.7,
+   "blood": 0.0
+  },
+  "cloak": {
+   "kind": "fabric",
+   "color": "#4e1a18",
+   "wear": 0.6,
+   "dirt": 0.7,
+   "blood": 0.0
+  },
+  "shirt": {
+   "kind": "fabric",
+   "color": "#2c2c28",
+   "wear": 0.5,
+   "dirt": 0.8
+  },
+  "trousers": {
+   "kind": "fabric",
+   "color": "#2a2720",
+   "wear": 0.6,
+   "dirt": 1.0
+  },
+  "glove": {
+   "kind": "leather",
+   "color": "#17110d",
+   "wear": 0.6,
+   "dirt": 0.8
+  },
+  "strap": {
+   "kind": "leather",
+   "color": "#1a120d",
+   "wear": 0.7,
+   "dirt": 0.8
+  },
+  "pouch": {
+   "kind": "leather",
+   "color": "#2a1d14",
+   "wear": 0.7,
+   "dirt": 0.8
+  },
+  "scarf": {
+   "kind": "fabric",
+   "color": "#8a6a22",
+   "wear": 0.6,
+   "dirt": 0.5
+  },
+  "metal": {
+   "kind": "gunmetal",
+   "color": "gunmetal"
+  },
+  "boots": {
+   "kind": "leather",
+   "color": "#2a1f17",
+   "wear": 0.6,
+   "dirt": 1.0
+  },
+  "sole": {
+   "kind": "rubber",
+   "color": "black",
+   "dirt": 1.0
+  },
+  "laces": {
+   "kind": "fabric",
+   "color": "#141312",
+   "wear": 0.2,
+   "dirt": 0.8
+  },
+  "paper": {
+   "kind": "fabric",
+   "color": "#8a7c5c",
+   "wear": 0.5,
+   "dirt": 0.8
+  },
+  "hood": {
+   "kind": "fabric",
+   "color": "#231b16",
+   "wear": 0.7,
+   "dirt": 0.9
+  },
+  "rope": {
+   "kind": "fabric",
+   "color": "#6a5a3c",
+   "wear": 0.5,
+   "dirt": 0.8
+  },
+  "cap": {
+   "kind": "fabric",
+   "color": "#2e2a22",
+   "wear": 0.6,
+   "dirt": 0.7
+  },
+  "gold": {
+   "kind": "fabric",
+   "color": "#a87c24",
+   "wear": 0.4,
+   "dirt": 0.4
+  }
+ },
+ "outfit": {
+  "torso": "coat",
+  "upper_arm": "coat",
+  "forearm": "coat",
+  "hand": "glove",
+  "hips": "trousers",
+  "thigh": "trousers",
+  "shin": "trousers",
+  "foot": "boots"
+ },
+ "thickness": {
+  "coat": 0.018,
+  "trousers": 0.012,
+  "glove": 0.004,
+  "boots": 0.02
+ },
+ "gear": [
+  {
+   "type": "hair",
+   "style": "crop"
+  },
+  {
+   "type": "eyes_human"
+  },
+  {
+   "type": "boots",
+   "sole": "sole",
+   "lugs": true,
+   "laces": "laces",
+   "toe_cap": "sole",
+   "shaft": "boots"
+  },
+  {
+   "type": "cuffs",
+   "trouser": "trousers",
+   "boot": "boots",
+   "sleeve": "coat"
+  },
+  {
+   "type": "belt",
+   "pouches": [
+    150,
+    210
+   ],
+   "holster": true,
+   "mat": "strap",
+   "pouch_mat": "pouch"
+  },
+  {
+   "type": "robe",
+   "mat": "cloak",
+   "rag": 0.15,
+   "trim": "strap",
+   "seed": 9
+  },
+  {
+   "type": "scarf",
+   "mat": "scarf"
+  },
+  {
+   "type": "helmet",
+   "style": "cap",
+   "mat": "cap"
+  },
+  {
+   "type": "armband",
+   "side": "L",
+   "mat": "gold"
+  },
+  {
+   "type": "ledger",
+   "side": "R",
+   "posters": 1
+  }
+ ]
+}

@@ -47,7 +47,7 @@ export const payOf = (d: TerritoryDef): number => (heatAt(d.x, d.y) >= TERRITORY
 
 // ── Banners ────────────────────────────────────────────────────────────────
 
-export interface Banner { id: string; cloth: string; mark: string; /** Points taken before it is yours. */ caps: number; /** Or: a day won on the leaderboard. */ day?: true }
+export interface Banner { id: string; cloth: string; mark: string; /** Points taken before it is yours. */ caps: number; /** Or: a day won on the leaderboard. */ day?: true; /** Or: far enough in this season (sim/season.ts). */ season?: number }
 /** Earned by taking points, never bought. The first is everyone's; the skull takes a few weeks of evenings; the crown is a day at the top of the board. */
 export const BANNERS: readonly Banner[] = [
   { id: 'plain', cloth: '#6b5a3c', mark: '#d8c49a', caps: 0 },
@@ -56,12 +56,13 @@ export const BANNERS: readonly Banner[] = [
   { id: 'swords', cloth: '#26394f', mark: '#b9cfe6', caps: 25 },
   { id: 'skull', cloth: '#1d1a1a', mark: '#d9d2c4', caps: 60 },
   { id: 'crown', cloth: '#5c1420', mark: '#f0c95a', caps: 0, day: true },
+  { id: 'atom', cloth: '#22331a', mark: '#b9f25a', caps: 0, season: 1 },
 ];
 /** A soldier's banner: the one they fly and how many points they ever took. */
 export interface BannerState { on: string; caps: number }
 export const bannerDef = (id: string | undefined): Banner => BANNERS.find(b => b.id === id) ?? BANNERS[0];
 export const bannerOf = (s: Soldier): BannerState => s.banner ?? { on: 'plain', caps: 0 };
-export const hasBanner = (s: Soldier, b: Banner): boolean => (b.day ? !!s.days?.length : bannerOf(s).caps >= b.caps);
+export const hasBanner = (s: Soldier, b: Banner): boolean => (b.season ? !!s.season?.won.includes(b.season) : b.day ? !!s.days?.length : bannerOf(s).caps >= b.caps);
 
 /** Fly another banner you have earned; the points you planted change with it. */
 export function setBanner(w: World, s: Soldier, id: string): boolean {
@@ -74,12 +75,12 @@ export function setBanner(w: World, s: Soldier, id: string): boolean {
 }
 
 /** A saved banner (untrusted): known, earned, and a whole count. */
-export function readBanner(raw: unknown, days: readonly number[]): BannerState | undefined {
+export function readBanner(raw: unknown, days: readonly number[], won: readonly number[] = []): BannerState | undefined {
   const b = raw as Partial<BannerState> | null | undefined;
   if (!b || typeof b !== 'object') return undefined;
   const caps = typeof b.caps === 'number' && Number.isFinite(b.caps) && b.caps > 0 ? Math.floor(b.caps) : 0;
   const def = BANNERS.find(k => k.id === b.on);
-  return { caps, on: def && (def.day ? days.length > 0 : caps >= def.caps) ? def.id : 'plain' };
+  return { caps, on: def && (def.season ? won.includes(def.season) : def.day ? days.length > 0 : caps >= def.caps) ? def.id : 'plain' };
 }
 
 // ── The points ─────────────────────────────────────────────────────────────

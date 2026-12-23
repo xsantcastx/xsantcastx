@@ -54,9 +54,11 @@ const UNDEAD_FILES: Record<UndeadKind, string[]> = {
   bloater: ['bloated', 'brute'],
   risen: ['soldier_zombie', 'walker'],
   king: ['zombie_king', 'brute'],
+  foreman: ['foreman', 'brute'],
 };
-/** Seen once a night at most: fetched when he is called out (wake), not with the rest. */
-const LATE: UndeadKind = 'king';
+/** Bosses few will see today: fetched when one is about (wake), not with the rest. */
+const LATE: readonly UndeadKind[] = ['king', 'foreman'];
+export type Boss = 'king' | 'foreman';
 
 /** Bones the upper-body layer owns (aim, reload); the rest (root, hips, legs) belong to the legs layer.
  * Names as three.js keeps them: the loader drops the dots (Blender's `thigh.L` is `thighL`). */
@@ -117,7 +119,7 @@ export class WarModels {
     // The start kit's guns and the stand-in kit come with the body, so the first figures are whole.
     const [body] = await Promise.all([m.file('characters/player'), ...START_GUNS.map(g => m.file(`guns/${g}`)), ...OTHER_LOOK.map(id => m.file(m.pathFor(id)))]);
     if (!body) throw new Error('Warfare: the player body did not load');
-    await Promise.all((Object.keys(UNDEAD_FILES) as UndeadKind[]).filter(k => k !== LATE).map(k => m.raise(k)));
+    await Promise.all((Object.keys(UNDEAD_FILES) as UndeadKind[]).filter(k => !LATE.includes(k)).map(k => m.raise(k)));
     return m;
   }
 
@@ -135,11 +137,11 @@ export class WarModels {
     }
   }
 
-  /** The Zombie King is on his way: have his model ready. True once it is. */
-  private woken = false;
-  wake(): boolean {
-    if (!this.woken) { this.woken = true; void this.raise(LATE); }
-    return this.undeadFile.has(LATE);
+  /** A boss is on his way: have his model ready. True once it is. */
+  private readonly woken = new Set<Boss>();
+  wake(boss: Boss): boolean {
+    if (!this.woken.has(boss)) { this.woken.add(boss); void this.raise(boss); }
+    return this.undeadFile.has(boss);
   }
 
   /** The file for a catalogue item id (worn gear, guns), or a Forge item file by name (skins like `tshirt_olive`). */

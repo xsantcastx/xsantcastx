@@ -1,6 +1,7 @@
+import { applyBagOp } from './bag';
 import { accept, invite } from './party';
 import { sanitizeWatch } from './protocol';
-import { HAVEN_RADIUS, HAVEN_SCREEN, MAP_PX, SOLDIER_HP, TILE } from './rules';
+import { HAVEN_RADIUS, HAVEN_SCREEN, inPit, MAP_PX, PIT, SOLDIER_HP, TILE } from './rules';
 import { STREAK_KILLS } from './bounty';
 import { camFor, type CamPicture, DOING, newViewer, SCREEN, type Viewer } from './warscreen';
 import { addSoldier, createWorld, idleInput, type Soldier, step, type World } from './world';
@@ -45,6 +46,22 @@ describe('Warfare: the war screen', () => {
     const got = watch(w, me, view, 2);
     expect(got.length).toBeGreaterThan(0);
     expect(got.every(p => !p.on && !p.s.length && !p.z.length)).toBeTrue();
+  });
+
+  it('leaves whoever fights in the Arena alone, even with somebody wanted across the street', () => {
+    const { w, vex, rook } = front();
+    // Clear of the pit's wall, and near enough for the camera's edge to reach over it.
+    put(rook, (PIT.x + PIT.size + 4) * TILE, (PIT.y + 4) * TILE);
+    put(vex, C, C, true);
+    expect(applyBagOp(w, vex, { op: 'arena', do: 'watch' })).toBeTrue();
+    step(w, 1 / 60);
+    applyBagOp(w, vex, { op: 'arena', do: 'fight', size: 1 });
+    w.arena.until = w.time;
+    for (let i = 0; i < 600; i++) { vex.input = { ...idleInput(), fire: i % 20 < 10 }; step(w, 1 / 60); }
+    expect(vex.pit && inPit(vex.x, vex.y)).toBeTruthy();
+    const pics = w.tape.pics.filter(p => p.t > w.time - 9);
+    expect(pics.length).toBeGreaterThan(30);
+    expect(pics.every(p => p.on.some(o => o.id === 'rook') && !p.on.some(o => o.id === 'vex') && !p.s.some(s => s[0] === 'vex'))).toBeTrue();
   });
 
   it('never shows the ground your own party is on, or was on in that minute', () => {

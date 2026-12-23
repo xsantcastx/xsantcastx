@@ -42,8 +42,8 @@ export const POWER = {
   pockets: 2,
 } as const;
 
-/** Points a kill is worth: a soldier is six of the dead; the King is most of a life's work. */
-export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, risen: 2, king: 25, soldier: 6 };
+/** Points a kill is worth: a soldier is six of the dead; the King and the Foreman are most of a life's work. */
+export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, risen: 2, king: 25, foreman: 25, soldier: 6 };
 /**
  * Points to reach each rank, from Rank 1. A newcomer makes about eight a minute (studio `gameplay newcomer`), so the first
  * power comes in half a minute, the fifth rank in four, and the tenth takes about a quarter of an hour alive.
@@ -64,11 +64,12 @@ export function toNext(s: Soldier): number {
   const r = rankOf(s), from = RANKS[r - 1], to = RANKS[r];
   return to === undefined ? 1 : ((s.growth?.points ?? 0) - from) / (to - from);
 }
-export const has = (s: Soldier, p: PerkId): boolean => !!s.growth?.perks.includes(p);
+/** Not in the Arena's pit: the odds there are for two equal fighters (sim/arena.ts). */
+export const has = (s: Soldier, p: PerkId): boolean => !s.pit && !!s.growth?.perks.includes(p);
 
 /** `s` killed something worth `points`. True when it was a new rank. */
 export function grow(w: World, s: Soldier, points: number): boolean {
-  if (s.bot || !s.alive || s.risen) return false;
+  if (s.bot || !s.alive || s.risen || s.pit) return false;
   const g = s.growth ??= { points: 0, perks: [], offer: [] }, was = rankAt(g.points);
   g.points += points;
   const rank = rankAt(g.points);

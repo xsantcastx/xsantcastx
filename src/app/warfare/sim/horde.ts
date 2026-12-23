@@ -62,7 +62,7 @@ export function hordeTick(w: World, dt: number, hooks: HordeHooks): void {
   const st = w.hordes;
   for (const id of st.clocks.keys()) if (!w.soldiers.has(id)) st.clocks.delete(id);
   for (const s of w.soldiers.values()) {
-    if (s.bot) continue;
+    if (s.bot || s.pit) continue;
     if (!s.alive || s.risen) { st.clocks.delete(s.id); continue; }
     let c = st.clocks.get(s.id);
     if (!c) st.clocks.set(s.id, c = { open: 0, need: HORDE.first });
@@ -112,7 +112,7 @@ function raise(w: World, s: Soldier, hooks: HordeHooks): boolean {
 function lead(w: World, p: Pack): boolean {
   const s = w.soldiers.get(p.of), left = w.zombies.filter(z => p.ids.includes(z.id));
   p.ids = left.map(z => z.id);
-  if (!left.length || !s?.alive || s.risen || s.inSafe || w.time - p.since > HORDE.lasts) return false;
+  if (!left.length || !s?.alive || s.risen || s.inSafe || s.pit || w.time - p.since > HORDE.lasts) return false;
   // One way for all of them, from whoever is last: the rest are somewhere along it.
   if (w.time >= p.pathAt) {
     p.pathAt = w.time + 1.5;

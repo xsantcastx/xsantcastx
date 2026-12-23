@@ -73,6 +73,15 @@ describe('Warfare: ranks', () => {
     expect(rankOf(me)).toBe(1);
   });
 
+  it('nothing of it counts in the Arena: no points, no powers', () => {
+    const { w, me } = street('legs', 'hide');
+    me.pit = {} as Soldier['pit'];
+    expect(has(me, 'legs')).toBeFalse();
+    expect(grow(w, me, 50)).toBeFalse();
+    me.pit = null;
+    expect(has(me, 'legs')).toBeTrue();
+  });
+
   it('gun powers: quicker reload, bigger magazine, tighter spread, faster fire', () => {
     const a = street(), b = street('hands', 'drum', 'steady', 'trigger');
     const p = handStats(a.w, a.me), q = handStats(b.w, b.me);

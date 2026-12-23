@@ -8,6 +8,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { gunRecord } from '../../../src/app/warfare/sim/guns';
 import type { LedgerEntry } from '../../../src/app/warfare/sim/ledger';
+import { FOREMAN, MELTDOWN } from '../../../src/app/warfare/sim/meltdown';
 import { MAP_PX, SOLDIER_HP, TILE } from '../../../src/app/warfare/sim/rules';
 import { RISEN } from '../../../src/app/warfare/sim/zombies';
 import type { World } from '../../../src/app/warfare/sim/world';
@@ -27,6 +28,7 @@ export const INVARIANTS: Invariant[] = [
   { id: 'heads', what: 'every bounty head is in exactly one place (a body, a bag or a pile on the ground), and no price is below zero' },
   { id: 'bots-move', what: 'no bot that wants to walk stays on the same spot for 8 seconds' },
   { id: 'points', what: 'every territory is held by someone on the front or by nobody, its banner between down and up, and nobody there twice on today\'s board' },
+  { id: 'foreman', what: 'there is never more than one Foreman, and he never leaves the glow; before Season 1 there is none' },
 ];
 
 class Broken extends Error {}
@@ -55,8 +57,10 @@ export function soak(seconds: number, seed: number, bots: number, startTime = 0)
         if (!rec || rec.holder !== s.id) throw new Broken(`guns-held: ${s.id} holds ${g.serial} but the armory says ${rec ? `holder ${rec.holder}` : 'no such gun'} [${at(w)}]`);
       }
     }
+    let foremen = 0;
     for (const z of w.zombies) {
       if (!Number.isFinite(z.x) || !Number.isFinite(z.y) || z.x < 0 || z.y < 0 || z.x > MAP_PX || z.y > MAP_PX) throw new Broken(`positions: zombie ${z.id} at (${z.x}, ${z.y}) [${at(w)}]`);
+      if (z.kind === 'foreman' && (++foremen > 1 || w.time < MELTDOWN.from || Math.hypot(z.x - MELTDOWN.x, z.y - MELTDOWN.y) > FOREMAN.leash + TILE)) throw new Broken(`foreman: ${foremen} up, one at (${fmt(z.x)}, ${fmt(z.y)}) [${at(w)}]`);
       if (!(z.hp <= z.maxHp)) throw new Broken(`health: zombie ${z.id} hp ${z.hp} of ${z.maxHp} [${at(w)}]`);
     }
     if (stepNo % 60 === 0) {
@@ -87,7 +91,7 @@ export function soak(seconds: number, seed: number, bots: number, startTime = 0)
     const { report } = runMatch({ seconds, seed, bots, startTime, onStep: check });
     return { ...pass(`seed ${seed}: ${fmt(seconds / 60)} min, ${bots} bots, ${report.steps} steps, ${report.rows} rows, ${report.playerKills + report.zombieKills} kills, all ${INVARIANTS.length} rules held (${fmt(report.ms / 1000)} s)`), ms: report.ms, steps: report.steps };
   } catch (e) {
-    if (e instanceof Broken) return { ...fail(`BROKEN ${e.message}`, `reproduce: npm run studio -- qa soak --seed ${seed} --bots ${bots} --minutes ${seconds / 60}${startTime ? ' --night' : ''}`), ms: Date.now() - t0, steps: stepNo };
+    if (e instanceof Broken) return { ...fail(`BROKEN ${e.message}`, `reproduce: npm run studio -- qa soak --seed ${seed} --bots ${bots} --minutes ${seconds / 60}${startTime >= MELTDOWN.from ? ' --season' : startTime ? ' --night' : ''}`), ms: Date.now() - t0, steps: stepNo };
     throw e;
   }
 }
@@ -105,9 +109,9 @@ export const qa: Department = {
   commands: {
     soak: {
       help: 'Play a long headless front and stop at the first broken rule (see `qa rules`).',
-      usage: '[--minutes 30] [--bots 16] [--seed 1] [--night]',
+      usage: '[--minutes 30] [--bots 16] [--seed 1] [--night | --season]',
       run(a) {
-        const r = soak(num(a, 'minutes', 30) * 60, num(a, 'seed', 1), num(a, 'bots', 16), a['night'] ? 31 * 60 : 0);
+        const r = soak(num(a, 'minutes', 30) * 60, num(a, 'seed', 1), num(a, 'bots', 16), a['season'] ? MELTDOWN.from : a['night'] ? 31 * 60 : 0);
         r.lines.forEach(l => console.log(l));
         if (r.level === 'fail') process.exitCode = 1;
       },
@@ -132,8 +136,8 @@ export const qa: Department = {
   gates: [
     {
       id: 'soak',
-      what: 'Ten minutes of day and five of night on two seeds: every soak rule holds',
-      run: () => worst([soak(600, 1, 16), soak(300, 2, 16, 31 * 60)]),
+      what: 'Ten minutes of day, five of night and five of Season 1 on three seeds: every soak rule holds',
+      run: () => worst([soak(600, 1, 16), soak(300, 2, 16, 31 * 60), soak(300, 3, 16, MELTDOWN.from)]),
     },
   ],
 };

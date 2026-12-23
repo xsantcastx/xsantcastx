@@ -202,7 +202,7 @@ const DEFS: ItemDef[] = [
   gear('goggles', 'eyes', 'common'),
   gear('nvg', 'eyes', 'epic', { nightVision: true }),
   gear('thermal', 'eyes', 'legendary', { thermal: true }),
-  gear('mask_shemagh', 'face', 'common'),
+  { ...gear('mask_shemagh', 'face', 'common'), use: 'mask' }, // sim/meltdown.ts
   gear('tshirt', 'torso', 'common'),
   gear('jacket_field', 'torso', 'common', { armour: 5 }),
   gear('smock_padded', 'torso', 'uncommon', { armour: 10 }),

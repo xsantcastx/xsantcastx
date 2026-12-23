@@ -159,6 +159,9 @@
 .wf-h { position: absolute; inset: 0; pointer-events: none; font-family: var(--wf-sans); }
 /* The Locker covers the war zone; the HUD steps aside while it is open. */
 .wf-h.wf-h-off, .wf-bag.wf-h-off, .wf-menu-btn.wf-h-off { visibility: hidden; }
+/* At the Arena: Lucky's plates take the screen. In the pit you keep your orbs and the thumb buttons that work there. */
+:host(.wf-pit) .wf-chat, :host(.wf-pit) .wf-bag, :host(.wf-pit) .wf-menu-btn, :host(.wf-rail) .wf-h, :host(.wf-rail) .wf-touch-btns { visibility: hidden; }
+:host(.wf-pit) .wf-touch-btns [data-war], :host(.wf-pit) .wf-touch-btns .wf-throw { display: none; }
 /* The HUD canvas draws its own crosshair at the mouse. */
 .wf-hud { cursor: none; }
 :host ::ng-deep .wf-h-plate {
@@ -1035,7 +1038,7 @@
 }
 /* What you have and what she said stay in view while the shelves scroll. */
 .wf-l-counter { position: sticky; top: -1px; z-index: 1; margin: 0 -6px; padding: 8px 6px; background: linear-gradient(180deg, rgb(12 10 8) 80%, rgb(12 10 8 / 0)); }
-.wf-l-purse { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin: 0; color: var(--wf-dim); text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; }
+.wf-l-purse { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin: 0; color: var(--wf-dim); text-transform: uppercase; letter-spacing: 0.1em; font-size: 13px; }
 .wf-l-purse b { font-size: 26px; color: rgb(240 214 160); font-variant-numeric: tabular-nums; }
 .wf-l-says { margin: 6px 0 0; text-align: center; font-size: 15px; color: var(--wf-bone); min-height: 1.45em; }
 .wf-l-says.bad { color: rgb(255 170 140); }
@@ -1429,6 +1432,9 @@
 /* War: three pages on one tab. The switch and the one number that matters share the first row. */
 .wf-l-page .wf-w-pages { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 10px; }
 .wf-l-page .wf-w-pages .wf-btn { padding: 0 16px; white-space: nowrap; }
+/* A full page under it must not squeeze these under a thumb's 44 px. */
+.wf-l-page .wf-w-pages { flex: none; }
+.wf-l-page .wf-w-pages .wf-btn { min-height: 44px; }
 .wf-l-page .wf-w-pages .wf-l-purse { margin: 0 0 0 auto; white-space: nowrap; }
 .wf-l-page [data-testid='wf-war'] h3 { margin: 0 0 6px; font-size: 13px; }
 .wf-l-page [data-testid='wf-war'] .wf-l-note { margin: 8px 0 0; font-size: 13px; }
@@ -1477,6 +1483,16 @@
 .wf-w-hall em { font-style: normal; font-weight: 700; color: rgb(226 190 120); }
 .wf-w-hall span { grid-column: 1 / -1; font-size: 13px; color: rgb(176 162 140); }
 .wf-w-hall .you b { color: var(--wf-mine); }
+/* The season: your rank and its banner, the board, and what earns points (or who won the last ones). */
+.wf-w-season { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.1fr); gap: 28px; align-items: start; }
+.wf-w-rank strong { display: block; font: 700 34px/1.1 var(--wf-display); color: rgb(226 190 120); }
+.wf-w-rank p { margin: 6px 0 12px; font-size: 15px; }
+.wf-w-bar { display: block; height: 14px; margin-top: 8px; background: rgb(0 0 0 / 0.65); box-shadow: inset 0 0 0 1px rgb(90 78 58 / 0.7); }
+.wf-w-bar i { display: block; height: 100%; background: linear-gradient(rgb(222 170 80), rgb(140 88 30)); }
+.wf-l-page .wf-w-rank .wf-w-banner { width: 100%; min-height: 96px; flex-direction: row; justify-content: flex-start; gap: 14px; padding: 6px 12px; }
+.wf-w-rank .wf-w-banner span { font-size: 15px; text-align: left; }
+.wf-w-season .wf-w-top { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; }
+.wf-w-season .wf-w-hall { display: block; }
 .wf-w-hall .dim { display: block; font-size: 14px; }
 
 /* Small laptops: the key list gets two or three lines, not seven (Spanish is longer), and the page the rest. */
@@ -1491,6 +1507,8 @@
   .wf-l-page .wf-w-point { min-height: 50px; }
   .wf-w-banner canvas { width: 48px; height: 70px; }
   .wf-w-hall p { padding: 2px 0; }
+  .wf-w-season + .wf-l-note { display: none; }
+  .wf-w-season .wf-w-top li { min-height: 40px; }
 }
 /* Eight tabs in Spanish on a 750 px phone: narrower sides, still 44 px each. */
 @media (max-height: 520px) and (max-width: 800px) and (min-width: 601px) {
@@ -1504,6 +1522,16 @@
   .wf-l-page [data-testid='wf-war'] h3 { margin: 0 0 2px; font-size: 12px; }
   .wf-l-page [data-testid='wf-war'] .wf-l-note { margin: 4px 0 0; font-size: 12px; }
   .wf-w-points { gap: 10px; }
+  .wf-w-season { gap: 14px; }
+  .wf-w-rank strong { font-size: 22px; }
+  .wf-w-bar { height: 10px; margin-top: 4px; }
+  .wf-w-rank p { margin: 3px 0 6px; font-size: 13px; }
+  .wf-l-page .wf-w-rank .wf-w-banner { min-height: 60px; padding: 2px 8px; gap: 8px; }
+  .wf-w-rank .wf-w-banner canvas { width: 38px; height: 55px; }
+  .wf-w-rank .wf-w-banner span { font-size: 12px; }
+  .wf-w-season .wf-w-top { gap: 2px; }
+  .wf-w-season .wf-w-top li { min-height: 23px; }
+  .wf-w-season .wf-w-hall p:nth-of-type(n) { display: grid; padding: 0; line-height: 1.2; }
   .wf-l-page .wf-w-points .wf-l-map { width: 160px; height: 160px; }
   .wf-w-list { gap: 4px; }
   .wf-l-page .wf-w-point { min-height: 44px; padding: 0 8px; }
@@ -1544,6 +1572,8 @@
   .wf-w-top b, .wf-w-top em { font-size: 13px; line-height: 1.1; }
   .wf-l-page .wf-w-prize .wf-l-skin-art { height: 40px; }
   .wf-w-hall p:nth-of-type(n + 5) { display: none; }
+  .wf-w-season .wf-w-hall p:nth-of-type(n) { line-height: 1.05; }
+  .wf-l-page .wf-w-season h3 { margin: 0; line-height: 1; }
 }
 /* The Locker's foot ends inside the screen in Spanish too. */
 @media (max-height: 520px) and (min-width: 601px) {
