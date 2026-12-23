@@ -29,6 +29,16 @@ CLIPS = {
     'die_back': ('death-d', 0, None, False),
     'die_front': ('death-a', 1.15, None, False),
     'throw': ('overhandthrow', 0.16, 0.95, False),
+    'stand': ('rifle-idle', 0, None, True),
+    'walk': ('rifle-walk', 0, None, True),
+    'run': ('rifle-run', 0, None, True),
+    'boss_walk': ('walk-large', 0, None, True),
+    'dead_idle': ('zombie-idle-2', 0, None, True),
+    'dead_walk': ('zombie-walk', 0, None, True),
+    'dead_walk2': ('zombie-walk-2', 0, None, True),
+    'dead_walk3': ('zombie-walk-3', 0, None, True),
+    'dead_run': ('zombie-run', 0, None, True),
+    'dead_claw': ('zombie-scratch', 0, None, False),
     'swing': ('one-hand-slash-combo', 0.18, 0.74, False),
 }
 # Forge bone -> source bone, and the source child that gives a limb its direction

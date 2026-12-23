@@ -1,6 +1,7 @@
 """Bake the real-motion clips straight into the shipped bodies, without rebuilding their meshes or
-textures (a full forge.py build bakes them too): stances and deaths for the soldiers
-(forge/anim.stance_clips), the two falls for the undead (forge/anim.undead_falls).
+textures: stances, steps and deaths for the soldiers (forge/anim.stance_clips), falls and steps for the
+undead (forge/anim.undead_falls, undead_moves). Run it after any full build of an undead body, whose own
+steps are the older hand-made ones.
 
     /tmp/bpyenv/bin/python scripts/warfare-forge/clips.py [player walker ...] [--keep /tmp/dir]
 
@@ -19,6 +20,8 @@ TOOL = os.path.join(HERE, 'glb_clips.mjs')
 
 # The undead that stand (Crawlers die lying down, with their own clip), and how slowly they fall.
 UNDEAD = {'walker': 1.0, 'runner': 0.8, 'ghoul': 1.0, 'soldier_zombie': 1.0, 'bloated': 1.5, 'brute': 1.35}
+# Bosses keep their own hand-made blows and falls (specs/undead); only the way they walk and run is recorded.
+BOSSES = ('zombie_king', 'foreman')
 
 
 def controls(rig):
@@ -50,7 +53,9 @@ def bake(name, tmp):
         bpy.data.actions.remove(a)
     rig.animation_data_clear()
     if name in UNDEAD:
-        anim.bake_clips(rig, anim.undead_falls(UNDEAD[name]), False)
+        anim.bake_clips(rig, anim.undead_falls(UNDEAD[name]) + anim.undead_moves(name), False)
+    elif name in BOSSES:
+        anim.bake_clips(rig, anim.undead_moves(name), False)
     else:
         controls(rig)
         anim.bake_clips(rig, anim.stance_clips(), True)
@@ -65,7 +70,7 @@ def bake(name, tmp):
 
 def main(argv):
     keep = argv[argv.index('--keep') + 1] if '--keep' in argv else None
-    names = [a for a in argv if not a.startswith('--') and a != keep] or ['player', 'player_female', *UNDEAD]
+    names = [a for a in argv if not a.startswith('--') and a != keep] or ['player', 'player_female', *UNDEAD, *BOSSES]
     with tempfile.TemporaryDirectory() as tmp:
         for name in names:
             clips = bake(name, keep or tmp)

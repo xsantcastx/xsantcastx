@@ -1,13 +1,13 @@
 /**
  * arms3d.ts — grenades, fire and noise lures you can see (sim/arms.ts): the thing itself tumbling through the air
- * and lying where it fell, a red ring round a live frag, the burst, flames for as long as they burn, and the lure's
+ * and lying where it fell, a red ring round a live frag, flames for as long as they burn, and the lure's
  * rings of sound.
  *
  * It is told of each throw and burst by the sim's own events and works everything out from their times, so it looks
  * the same online. No light is added: an extra lamp costs every frame of the game (the scene lends its muzzle flash).
  */
 import {
-  AdditiveBlending, CircleGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, type Object3D, RingGeometry, type Scene, Sprite, SpriteMaterial, type Texture, type Vector3,
+  AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial, type Object3D, RingGeometry, type Scene, Sprite, SpriteMaterial, type Texture, type Vector3,
 } from 'three';
 import { smokeRadius } from '../sim/arms';
 import { itemDef } from '../sim/items';
@@ -25,17 +25,14 @@ const ARC_H = 1.5, HAND_H = 1.1;
 /** Grenades are drawn larger than life, or nobody would see them from up here. */
 const DRAWN = 1.8;
 const CLOUD = 26;
-const FLAMES = 14, PUFFS = 9, BURST_S = 1.3;
+const FLAMES = 14;
 
 interface Live { e: Toss; body: Group; ring: Mesh | null; fire: Sprite[]; lit: boolean }
-interface Burst { at: number; x: number; z: number; r: number; puffs: Sprite[]; core: Sprite; mark: Mesh | null }
 
 export class ArmsArt {
   private live: Live[] = [];
-  private bursts: Burst[] = [];
   private readonly textures: Texture[] = [flakeTexture(), glowTexture(), scorchTexture(), puffTexture()];
   private readonly ringGeo = new RingGeometry(0.97, 1, 48).rotateX(-Math.PI / 2);
-  private readonly discGeo = new CircleGeometry(1, 24).rotateX(-Math.PI / 2);
 
   /** `prop` gives a loose copy of an item's model in real size, or null while its file loads. */
   constructor(private readonly scene: Scene, private readonly toCamera: Vector3, private readonly prop: (id: string) => Object3D | null) {}
@@ -46,21 +43,6 @@ export class ArmsArt {
     this.live.push({ e, body, ring: null, fire: [], lit: false });
   }
 
-  burst(item: string, x: number, y: number, now: number): void {
-    const does = itemDef(item)?.throwable?.does;
-    if (does === 'flash') { this.bursts.push({ at: now, x: x / TILE, z: y / TILE, r: 3, puffs: [], core: this.sprite(1, 0xffffff, true), mark: null }); return; }
-    if (does !== 'blast') return;
-    const r = itemDef(item)!.throwable!.radius / TILE, at = { x: x / TILE, z: y / TILE };
-    const puffs = Array.from({ length: PUFFS }, () => this.sprite(0, 0x2a2420, false));
-    const core = this.sprite(1, 0xffb060, true);
-    const mark = new Mesh(this.discGeo, new MeshBasicMaterial({ map: this.textures[2], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-    mark.position.set(at.x, 0.02, at.z);
-    mark.rotation.y = x;
-    mark.scale.setScalar(r * 0.55);
-    this.scene.add(mark);
-    this.bursts.push({ at: now, ...at, r, puffs, core, mark });
-  }
-
   /** `seen` hides what lies out of your sight, as with bodies. */
   update(now: number, seen: (x: number, y: number) => boolean): void {
     this.live = this.live.filter(l => {
@@ -69,32 +51,6 @@ export class ArmsArt {
       return false;
     });
     for (const l of this.live) this.fly(l, now, seen);
-    this.bursts = this.bursts.filter(b => {
-      const k = Math.max(0, (now - b.at) / BURST_S); // online the clock may step back a hair
-      if (now - b.at > MARK_S) { this.drop(...(b.mark ? [b.mark] : []), b.core, ...b.puffs); return false; }
-      const see = seen(b.x * TILE, b.z * TILE), on = see && k < 1;
-      if (b.mark) b.mark.visible = see;
-      b.core.visible = on && k < 0.22;
-      b.core.position.set(b.x, 0.7, b.z);
-      b.core.scale.setScalar(b.r * (1 + k * 5));
-      (b.core.material as SpriteMaterial).opacity = Math.max(0, 1 - k / 0.22);
-      b.puffs.forEach((p, i) => {
-        const a = i * 2.4, out = (1 - (1 - Math.min(1, k)) ** 3) * b.r * (0.25 + (i % 3) * 0.16);
-        p.visible = on;
-        p.position.set(b.x + Math.cos(a) * out, 0.3 + k * (0.8 + (i % 4) * 0.35), b.z + Math.sin(a) * out);
-        p.scale.setScalar(0.7 + k * 1.9);
-        // It starts as fire and cools to smoke.
-        const m = p.material as SpriteMaterial;
-        m.color.setRGB(0.16 + Math.max(0, 0.84 - k * 3.6), 0.13 + Math.max(0, 0.42 - k * 2.4), 0.11 + Math.max(0, 0.08 - k));
-        m.opacity = 0.85 * (1 - k) ** 0.8;
-      });
-      return true;
-    });
-  }
-
-  /** Forget the bursts and their marks (the picture jumps to another time). */
-  clear(): void {
-    for (const b of this.bursts.splice(0)) this.drop(...(b.mark ? [b.mark] : []), b.core, ...b.puffs);
   }
 
   private fly(l: Live, now: number, seen: (x: number, y: number) => boolean): void {
@@ -175,9 +131,7 @@ export class ArmsArt {
 
   dispose(): void {
     for (const t of this.textures) t.dispose();
-    this.ringGeo.dispose(); this.discGeo.dispose();
+    this.ringGeo.dispose();
   }
 }
 
-/** Scorch marks stay this long. */
-const MARK_S = 25;
