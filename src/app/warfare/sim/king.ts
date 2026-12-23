@@ -195,6 +195,7 @@ export function kingFalls(w: World, z: Zombie, by: Soldier | null, gun?: GunStat
   const at = by?.alive && !by.risen ? by : z;
   const pile = spill(w, at.x, at.y, prize);
   if (pile && by && at === by) { takeFromPile(w, by, pile); by.invRev = (by.invRev ?? 0) + 1; }
+  // Pets (sim/pets.ts, once it is on main): one kill in five also gives `by` a stray dog, here.
   tell(w, 'slain', z, by ?? undefined, got);
   // The Hall of Fame reads these rows (sim/ledger.ts).
   if (by) record(w.ledger, { t: w.time, kind: 'kingSlain', actor: by.id, x: z.x, y: z.y, ...(gun ? { weapon: gun.id, serial: gun.serial } : {}) });
