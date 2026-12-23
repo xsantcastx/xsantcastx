@@ -88,10 +88,19 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > survive death; Scrap no longer buys looks, only Mags' gear, and the economy gate checks both paces. Card:
 > `docs/warfare/design/gun-skins.md`.
 >
+> **2026-12-23, Warfare rules audit (owner: "send an agent to audit the agent"):** a second agent attacked the rules and
+> nine holes are shut: dragging the main gun to the spare place copied it (endless Scrap); a player's gun was swapped for
+> their victim's in the middle of a fight (it now lies in the bag they drop, yours to take; bots still swap); ammo laid
+> down for a friend jumped back; dropping a full pack lost what was in it; the dead stuck inside an Outpost that opened
+> round them; rounds lost when a long mag came off with a full bag; armour kept after taking the plate off; kills that
+> paid nothing after a reload; and a damaged save that locked its owner out.
+>
 > **2026-12-23, Warfare grenades and melee (owner: "we need it ready for tomorrow"):** frags, fire bottles and noise
 > lures are thrown with G, blades and the rifle butt hit with V, both on phone buttons; real throw and swing motion;
 > two new slots in the Bag; found in crates, some at Mags. Phone buttons are signs now, half the size, so more of the
-> world shows and none covers another. Card: `docs/warfare/design/grenades-and-melee.md`. Next: bots that throw.
+> world shows and none covers another. Card: `docs/warfare/design/grenades-and-melee.md`. Same day, second pass: bots
+> throw their frag at a player who sits out of sight (Heat 3 and up), and a throw or hit pressed in the middle of a burst
+> is no longer lost.
 >
 > **2026-12-22, Warfare playable loop, first replay as a new player:** the studio can now play whole hours as a
 > clumsy newcomer (`npm run studio -- gameplay newcomer`). Found and fixed: a survivor with no rounds and no Scrap

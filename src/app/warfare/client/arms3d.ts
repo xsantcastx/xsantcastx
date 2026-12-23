@@ -65,8 +65,8 @@ export class ArmsArt {
     });
     for (const l of this.live) this.fly(l, now, seen);
     this.bursts = this.bursts.filter(b => {
-      const k = (now - b.at) / BURST_S;
-      if (now - b.at > MARK_S || k < 0) { this.drop(b.mark, b.core, ...b.puffs); return false; }
+      const k = Math.max(0, (now - b.at) / BURST_S); // online the clock may step back a hair
+      if (now - b.at > MARK_S) { this.drop(b.mark, b.core, ...b.puffs); return false; }
       const see = seen(b.x * TILE, b.z * TILE), on = see && k < 1;
       b.mark.visible = see;
       b.core.visible = on && k < 0.22;

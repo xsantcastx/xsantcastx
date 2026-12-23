@@ -32,7 +32,7 @@ import { createLoot, deathDrop, lootTick, hasRoomFor, nearestCrate, nearestPile,
 import {
   BOT_COUNT, COMBAT_TAG_S, HAVEN_RADIUS, HAVEN_REGEN_PER_S,
   HEAT_HP_STEP, heatAt, MAP_PX, RESPAWN_S, SOLDIER_HP, SOLDIER_RADIUS, SOLDIER_SPEED, SPAWN_SHIELD_S,
-  SWAP_S, TILE, WALKER, activeOutpost, OUTPOST_RADIUS, OUTPOSTS, AWARENESS, VISION_FOV, VISION_RANGE, WeaponId, WEAPONS, ZOMBIE_RADIUS, ZOMBIE_SPAWN_MIN_DIST, ZOMBIE_TARGET, NIGHT_KIT,
+  SWAP_S, TILE, WALKER, wayOut, activeOutpost, OUTPOST_RADIUS, OUTPOSTS, AWARENESS, VISION_FOV, VISION_RANGE, WeaponId, WEAPONS, ZOMBIE_RADIUS, ZOMBIE_SPAWN_MIN_DIST, ZOMBIE_TARGET, NIGHT_KIT,
   STANCES, ZOMBIE_HEAD, type Stance,
 } from './rules';
 import { type SkinBook, skinKill, wearSkins } from './skins';
@@ -115,6 +115,8 @@ export interface Soldier {
   /** The throw and hit keys last step (sim/arms.ts). */
   tossPressed?: boolean;
   strikePressed?: boolean;
+  /** A throw (px) or a swing (0) waiting for the hands to be free (sim/arms.ts PRESS_S). */
+  armsNext?: { toss: number; aim: number; until: number } | null;
   /** Seconds into taking a head off a body (sim/bounty.ts). */
   cutting?: number;
   /** Bitten and still alive: cured by Doc Ivy in Haven, or you turn when the clock runs out (sim/zombies.ts). */
@@ -402,6 +404,7 @@ function respawn(w: World, s: Soldier): void {
   s.using = null;
   s.prying = 0;
   s.brain = null;
+  s.armsNext = null;
   placeInHaven(w, s);
   if (s.bot) deployBot(w, s);
   freshBag(w, s);
@@ -660,19 +663,20 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
     const kp = tool ? 0 : gunPlayerKill(w.armory, w.ledger, w.time, used, s, gunRecord(w.armory, lost.serial)?.tier ?? 0, dist, wanted);
     if (kp > 0) skinKill(w, by, used); // the same victim again within 10 minutes pays nothing, as with Kill Points
     record(w.ledger, { t: w.time, kind: 'kill', actor: by.id, target: s.id, ...(tool ? { name: tool } : { weapon: weapon ?? undefined, serial: used, kp }), x: s.x, y: s.y, dist });
-    // The killer takes the gun from the victim's hands, record and attachments and all (sim/guns.ts).
-    if (by.alive && !by.risen) {
+    // A player's hands are their own: the victim's gun, record and attachments and all, lies in the bag they drop, to be
+    // taken on purpose. A bot keeps the better of the two (sim/guns.ts), so a gun with a past finds new owners.
+    if (by.bot && by.alive && !by.risen) {
       const slot = WEAPONS[lost.id].slot;
       const kept = settleKillLoot(w.armory, w.ledger, w.time, by.guns[slot].serial, lost.serial, by);
       if (kept === lost.serial) by.guns[slot] = { id: lost.id, ammo: lost.ammo, serial: lost.serial };
       wearSkins(w, by);
       handsToBag(w, by); // the gun the killer let go lands at their feet
-    } else dropGun(w.armory, w.ledger, w.time, lost.serial, s); // a grenade outlived whoever threw it
+    } else dropGun(w.armory, w.ledger, w.time, lost.serial, s);
   } else {
     dropGun(w.armory, w.ledger, w.time, lost.serial, s);
   }
   // Bank it or lose it: the bag and worn gear fall in a drop bag here, with a gun that left their hands.
-  deathDrop(w, s);
+  deathDrop(w, s, !by && !!tool);
   const killer = by ? by.id : turned ? turned.by : tool ? s.id : `z:${zombie?.id ?? 0}`; // no one else and a tool: their own grenade
   record(w.ledger, { t: w.time, kind: 'death', actor: s.id, target: killer, weapon: weapon ?? undefined, ...(tool ? { name: tool } : {}), x: s.x, y: s.y, ...(undead ? { zombieType: undead } : {}) });
   w.events.push({ type: 'death', victim: s.id, by: by && (tool || !by.risen) ? by.id : tool ? s.id : 'zombie' });
@@ -815,6 +819,17 @@ function spawnZombie(w: World, anywhere: boolean): void {
 function moveZombie(w: World, z: Zombie, dt: number): void {
   // Closest soldier it can see, outside Haven (the dead never cross the Haven line).
   const type = ZOMBIE_TYPES[kindOf(z)];
+  // An Outpost opened round it: straight out again, biting nobody.
+  const out = wayOut(z.x, z.y, w.time);
+  if (out !== null) {
+    const step = zombieSpeed(z, w.time) * dt;
+    z.targetId = null;
+    for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+      const nx = z.x + Math.cos(out + off) * step, ny = z.y + Math.sin(out + off) * step;
+      if (circleFree(w.map, nx, ny, ZOMBIE_RADIUS)) { z.x = nx; z.y = ny; return; }
+    }
+    return;
+  }
   let target: Soldier | null = null;
   let best = type.sight;
   for (const s of w.soldiers.values()) {

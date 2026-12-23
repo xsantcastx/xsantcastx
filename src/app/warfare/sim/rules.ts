@@ -35,6 +35,13 @@ export function activeOutpost(t: number): { index: number; closesIn: number } {
   return { index: n % OUTPOSTS.length, closesIn: (n + 1) * OUTPOST_ROTATE_S - t };
 }
 
+/** Inside a safe zone: the way straight out of it (radians). Null outside. */
+export function wayOut(x: number, y: number, t: number): number | null {
+  const o = OUTPOSTS[activeOutpost(t).index];
+  for (const [zx, zy, r] of [[MAP_PX / 2, MAP_PX / 2, HAVEN_RADIUS], [o.x, o.y, OUTPOST_RADIUS]]) if (Math.hypot(x - zx, y - zy) < r) return Math.atan2(y - zy, x - zx);
+  return null;
+}
+
 /**
  * Exits (owner's playtest, 2026-12-19: "too many things in the outer circle, I can't get out"). Standard for
  * every safe-zone gate and every door: a gate is a gap in the sandbag ring EXIT_WIDTH wide, set where a street

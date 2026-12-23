@@ -113,6 +113,32 @@ describe('Warfare: grenades', () => {
     expect(seen).toContain(jasmine.objectContaining({ type: 'death', victim: 'me', by: 'me' }));
   });
 
+  it('leaves no Scrap behind when you do, or dying would print it', () => {
+    const { w, me } = front();
+    toss(w, me, 1);
+    run(w, 2.4);
+    expect(w.loot.piles.flatMap(p => p.items).some(i => i.id === 'scrap')).toBeFalse();
+  });
+
+  it('hurts no soldier once whoever threw it is safe inside', () => {
+    const { w, me } = front();
+    const foe = soldier(w, 'foe', 8);
+    toss(w, me, 8);
+    me.x = C; me.y = C; me.inSafe = true;
+    run(w, 2.5);
+    expect(foe.hp).toBe(100);
+  });
+
+  it('waits for the hands: pressed in the middle of a burst, it still leaves where it was aimed', () => {
+    const { w, me } = front();
+    me.nextShotAt = w.time + 1;
+    toss(w, me, 6);
+    me.input = { ...idleInput(), aim: 2 };
+    const t = run(w, 1.2).find(e => e.type === 'throw') as Extract<WarEvent, { type: 'throw' }>;
+    expect(t.y).toBeCloseTo(me.y, 0);
+    expect(t.x).toBeGreaterThan(me.x);
+  });
+
   it('spares your party, as bullets do', () => {
     const { w, me } = front();
     const mate = soldier(w, 'mate', 8);

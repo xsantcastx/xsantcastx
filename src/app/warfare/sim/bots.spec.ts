@@ -51,6 +51,22 @@ describe('Warfare bots', () => {
     expect(run(w, 15, () => me.hp < 100)).toBeTrue();
   });
 
+  it('throw their frag at a player who sits out of sight, but not in the gentle Heats', () => {
+    const { w, bot, me } = street(34);
+    w.ledger.stats.set('me', { ...w.ledger.stats.get('me')!, kills: 50 });
+    me.hp = 1e6;
+    expect(BOT_SKILL[1].lob).toBe(0);
+    expect(BOT_SKILL[2].lob).toBe(0);
+    expect(heatAt(bot.x, bot.y)).toBeGreaterThan(2);
+    expect(run(w, 8, () => !!bot.brain?.foe?.seen)).toBeTrue();
+    // Down flat behind the crate: bullets and eyes pass over.
+    me.x = 35.4 * TILE; me.input = { ...me.input, stance: 'prone' };
+    const got: string[] = [];
+    run(w, 12, () => { for (const e of drainEvents(w)) if (e.type === 'throw') got.push(`${e.by} ${e.item} ${Math.round(Math.hypot(e.x - me.x, e.y - me.y) / TILE)}`); return got.length > 0; });
+    expect(got).toEqual([jasmine.stringMatching(/^bot-0 frag [012]$/)] as unknown as string[]);
+    expect(bot.alive).toBeTrue();
+  });
+
   it('turn round on whoever shoots them in the back', () => {
     const { w, bot, me } = street();
     Object.assign(bot, { aim: Math.PI });

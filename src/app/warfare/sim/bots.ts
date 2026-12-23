@@ -12,7 +12,7 @@
  * They play by the players' rules: they see with the same cone, walk with the same input, and use the same
  * doors, medicine and bag. The only gift is endless rounds. Pure TypeScript; every roll is `w.rand`.
  */
-import { dangerNear } from './arms';
+import { dangerNear, inHand, OVER_COVER } from './arms';
 import { applyBagOp, bestMedicine, handStats } from './bag';
 import { botErrand, botHunt, botWants } from './bounty';
 import { equipped } from './inventory';
@@ -51,6 +51,8 @@ export interface BotSkill {
   shooters: number;
   /** Do they fight from behind cover, or stand in the open? */
   cover: boolean;
+  /** Seconds you may sit out of sight before they throw their frag or fire at the place (0: they keep it). */
+  lob: number;
 }
 
 /**
@@ -70,6 +72,7 @@ export const BOT_SKILL: readonly BotSkill[] = [1, 1, 2, 3, 4, 5].map(h => ({
   hunt: [0, 2, 4, 6, 8, 10][h],
   shooters: [0, 1, 1, 2, 2, 3][h],
   cover: h >= 2,
+  lob: [0, 0, 0, 3, 2.2, 1.5][h],
 }));
 
 /** Which Heat ring each bot calls home, by its number: most of them in the middle, one far out. */
@@ -82,6 +85,8 @@ export const NEW_KILLS = 5;
 const HURT = 40;
 /** How far they look for a better place to stand, in tiles. */
 const SPOT_REACH = 5;
+/** One player gets one of their grenades in this long, however many bots are on them. */
+const LOB_EVERY_S = 20;
 /** Range each gun fights best at (px). */
 const BEST_RANGE: Readonly<Record<WeaponId, number>> = {
   ridgeback: 260, warden: 180, hornet: 170, mule12: 100, longreach: 420, vigil: 360, stag: 400, gravedigger: 280,
@@ -119,6 +124,8 @@ export interface BotBrain {
   warned: string | null;
   hurtBy: string | null;
   hurtAt: number;
+  /** Last throw at the foe. */
+  lobbedAt: number;
   /** Where to stand in this fight; `low` is cover to crouch behind. */
   spot: { x: number; y: number; low: boolean; hide: boolean; until: number } | null;
   /** Where they are walking when nothing is wrong, and how long they stay. */
@@ -156,7 +163,7 @@ function skillAgainst(w: World, s: Soldier, id: string | undefined): BotSkill {
 function brainOf(w: World, s: Soldier): BotBrain {
   return s.brain ??= {
     beat: BEATS[(Number(/\d+$/.exec(s.id)?.[0]) || 0) % BEATS.length],
-    foe: null, senseAt: 0, readyAt: 0, burstEnds: 0, shootingUntil: 0, alarm: null, warned: null, hurtBy: null, hurtAt: -99, spot: null, goal: null,
+    foe: null, senseAt: 0, readyAt: 0, burstEnds: 0, shootingUntil: 0, alarm: null, warned: null, hurtBy: null, hurtAt: -99, lobbedAt: -99, spot: null, goal: null,
     waitUntil: w.time + 1 + w.rand() * 5, lootAt: 0, crateAt: w.time + w.rand() * CRATE_EVERY_S, skipPile: 0,
     path: [], pathTo: -1, pathAt: 0, markX: s.x, markY: s.y, markAt: w.time, nudgeUntil: 0, nudge: 0, look: s.aim, lookAt: 0,
   };
@@ -239,7 +246,7 @@ export function botsHear(w: World, by: Soldier, radius: number): void {
 export function botStep(w: World, s: Soldier, dt: number, hooks: BotHooks): void {
   const b = brainOf(w, s), k = skillAgainst(w, s, b.foe?.id), inp = s.input;
   const wasFiring = inp.fire;
-  inp.reload = false; inp.swap = null; inp.use = false; inp.fire = false; inp.mx = 0; inp.my = 0; inp.stance = 'stand';
+  inp.reload = false; inp.swap = null; inp.use = false; inp.fire = false; inp.mx = 0; inp.my = 0; inp.toss = 0; inp.stance = 'stand';
   if (w.time >= b.senseAt) { b.senseAt = w.time + 0.1; sense(w, s, b, k, hooks); }
   if (b.alarm && w.time > b.alarm.until) b.alarm = null;
 
@@ -320,6 +327,7 @@ function fight(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, wasFi
   const hide = hurt || reloading || crowded;
   if (hurt && (!foe.seen || w.time - foe.seenAt > 0.5)) patchUp(s, w);
 
+  if (!foe.seen && lob(w, s, b, k, d)) return;
   if (!foe.seen && !hide) {
     // Slipped out of sight: go to where they were last, gun up; `sense` gives up after a while.
     if (go(w, s, b, foe.x, foe.y, dt, 0.8)) lookRound(w, s, b, dt);
@@ -359,6 +367,23 @@ function trigger(w: World, s: Soldier, b: BotBrain, k: BotSkill, auto: boolean, 
   b.warned = foe.id;
   // One-shot guns wait for the bolt or a steady finger; the dead get no long rests.
   b.readyAt = w.time + (auto ? k.rest * (0.7 + w.rand() * 0.6) : Math.max(interval, k.rest * 0.45)) * (foe.dead ? 0.4 : 1);
+}
+
+/** Someone sat down behind cover: a frag or a fire where they were last seen moves them. True while waiting to see if they come out, and on the throw. */
+function lob(w: World, s: Soldier, b: BotBrain, k: BotSkill, d: number): boolean {
+  const foe = b.foe!, def = itemDef(inHand(s)?.id ?? '')?.throwable;
+  if (!k.lob || !def || def.does === 'noise' ) return false;
+  // Far enough to be safe from it, near enough to reach, over cover but not through a wall.
+  if (d > def.range || d < def.radius + TILE || !line(w, s.x, s.y, OVER_COVER, foe.x, foe.y, OVER_COVER)) return false;
+  if (toSafeEdge(w, foe.x, foe.y) < GATE_TRUCE ) return false;
+  for (const o of w.soldiers.values()) {
+    if (o.brain?.foe?.id === foe.id && w.time - o.brain.lobbedAt < LOB_EVERY_S) return false;
+    if (o !== s && sameParty(w, s.id, o.id) && dist(o, foe) < def.radius + TILE) return false;
+  }
+  if (w.time - foe.seenAt < k.lob || w.time < s.nextShotAt || Math.abs(angle(Math.atan2(foe.y - s.y, foe.x - s.x) - s.input.aim)) > 0.05) return true;
+  b.lobbedAt = w.time;
+  s.input.toss = d;
+  return true;
 }
 
 /** How many other bots are shooting at this soldier right now. */
