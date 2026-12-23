@@ -79,14 +79,14 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       // Called out to the whole front, like the prices: a race needs everyone to know (sim/supply.ts).
       case 'supply': out.push(e); break;
       case 'hit': {
+        const { fromX, fromY, by, dmg, armour, ...hit } = e;
+        // Your own hit: how much it did, even on somebody you no longer see. Nobody else learns who fired or how hard.
+        if (by === me.id && e.victim !== me.id) { out.push({ ...hit, by, dmg: r1(dmg ?? 0), ...(armour ? { armour } : {}) }); break; }
         if (!canSee(w, me, e.x, e.y)) break;
-        if (e.victim === me.id) {
-          // Hit-direction arc: the exact source for a loud gun; a silenced one gives only a rough bearing.
-          if (!e.silenced) out.push(e);
-          else { const { fromX, fromY, ...rest } = e; out.push({ ...rest, ...roughFrom(me, fromX ?? me.x, fromY ?? me.y) }); }
-        } else {
-          const { fromX: _x, fromY: _y, ...rest } = e; out.push(rest);
-        }
+        if (e.victim !== me.id) out.push(hit);
+        // Hit-direction arc: the exact source for a loud gun; a silenced one gives only a rough bearing.
+        else if (!e.silenced) out.push({ ...hit, fromX, fromY });
+        else out.push({ ...hit, ...roughFrom(me, fromX ?? me.x, fromY ?? me.y) });
         break;
       }
       case 'zombieKill': if (e.killer === me.id || canSee(w, me, e.x, e.y)) out.push(e); break;

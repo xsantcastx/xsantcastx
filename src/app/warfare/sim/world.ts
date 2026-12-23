@@ -164,7 +164,8 @@ export type WarEvent =
   | { type: 'shot'; by: string; weapon: WeaponId; x1: number; y1: number; x2: number; y2: number }
   // For a soldier hit: who was hit, and where the shot came from (fromX/fromY are left out for a silenced gun
   // once the server filters it, so the victim only gets a rough direction).
-  | { type: 'hit'; x: number; y: number; zombie: boolean; victim?: string; fromX?: number; fromY?: number; silenced?: boolean }
+  // `by`, `dmg` and `armour` are for the shooter's own hit marker (client/feedback.ts); a server sends them to nobody else.
+  | { type: 'hit'; x: number; y: number; zombie: boolean; victim?: string; fromX?: number; fromY?: number; silenced?: boolean; by?: string; dmg?: number; armour?: 'soak' | 'broke' }
   | { type: 'kill'; killer: string; killerName: string; victim: string; victimName: string; weapon: WeaponId; /** What did it when it was not the gun (sim/arms.ts). */ tool?: string; asZombie?: boolean }
   | { type: 'zombieKill'; killer: string; x: number; y: number }
   | { type: 'death'; victim: string; by: string }

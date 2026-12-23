@@ -100,6 +100,15 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > round them; rounds lost when a long mag came off with a full bag; armour kept after taking the plate off; kills that
 > paid nothing after a reload; and a damaged save that locked its owner out.
 >
+> **2026-12-23, Warfare with friends (owner: "I'm dying to test this with my friends"):** the server now sends everything
+> the solo game shows: how others are dressed and armed, loot on the ground, prices on heads, the supply drop, your own
+> news and gun papers. A player is a secret their device keeps, so their soldier is saved between visits, waits 20 s
+> when the line drops (longer in a fight) and is picked up again by itself. Name yourself in the Locker. A front closes
+> a minute after the last player, idle players are let go after ten, so the server can sleep. **Not switched on:**
+> `WARFARE_SERVER_URL` is empty and the live game plays the bots until the owner says yes to paid hosting. How to switch
+> it on is in `game-server/DEPLOY.md`. Two independent reviews are answered. Known and left: door events go to the whole
+> front, there is no limit on connections per address, and closing the page outside a fight carries your loot home.
+>
 > **2026-12-23, Warfare grenades and melee (owner: "we need it ready for tomorrow"):** frags, fire bottles and noise
 > lures are thrown with G, blades and the rifle butt hit with V, both on phone buttons; real throw and swing motion;
 > two new slots in the Bag; found in crates, some at Mags. Phone buttons are signs now, half the size, so more of the

@@ -400,6 +400,18 @@ test('closing the page in a fight leaves the soldier standing in it', async () =
   await until('the fight being over', () => !front.world.soldiers.has(a.id));
 });
 
+test('only the shooter learns who hit and how hard', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b')), w = a.front.world;
+  faceOff(a, b);
+  await sleep(200);
+  w.events.push({ type: 'hit', x: b.me.x, y: b.me.y, zombie: false, victim: b.id, fromX: a.me.x, fromY: a.me.y, silenced: true, by: a.id, dmg: 21, armour: 'soak' });
+  const hit = (t: Tab) => t.events.find(e => e.type === 'hit') as Extract<WarEvent, { type: 'hit' }> | undefined;
+  await until('both being told', () => !!hit(a) && !!hit(b));
+  assert.deepEqual([hit(a)!.by, hit(a)!.dmg, hit(a)!.armour], [a.id, 21, 'soak']);
+  assert.ok(!('by' in hit(b)!) && !('dmg' in hit(b)!) && !('armour' in hit(b)!));
+  assert.notEqual(hit(b)!.fromX, a.me.x, 'only roughly where from');
+});
+
 test('loot behind a wall is not sent until you have seen it', async () => {
   const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b')), w = a.front.world;
   faceOff(a, b);
