@@ -24,10 +24,12 @@ import { applyOpeningState } from '../sim/houses';
 import {
   applyMeDelta, FRONT_ROOM, type JoinOptions, LEAVE, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
   type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
-  type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg,
+  type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg, type WatchMsg,
 } from '../sim/protocol';
 import { applyBagState, type Blip, handStats } from '../sim/bag';
 import type { MarketMsg } from '../sim/exchange';
+import type { RecapView } from '../sim/recap';
+import type { CamMsg } from '../sim/warscreen';
 import { gunRecord } from '../sim/guns';
 import {
   applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, applyKing, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg, type KingMsg, type TracksMsg,
@@ -155,6 +157,9 @@ export class FrontNet {
   /** Names your record speaks of, some long gone from this front. */
   private names: Record<string, string> = {};
   beat: Blip[] = [];
+  /** At the war screen: pictures not played yet, and the last hour. */
+  private cam: CamMsg[] = [];
+  recap: RecapView | null = null;
   /** Your soldier as the server last described it, rebuilt from the snapshot deltas. */
   private meView: MeView | null = null;
   private frames: Frame[] = [];
@@ -230,6 +235,8 @@ export class FrontNet {
       on<ArenaMsg>('arena', m => { this.arenaIn = this.mine(m); });
       on<FameView>('fame', m => { this.fameIn = this.mine(m); });
       on<MarketMsg>('market', m => { this.marketIn = m; });
+      on<CamMsg>('cam', m => { this.cam.push(this.mine(m)); if (this.cam.length > 40) this.cam.shift(); });
+      on<RecapView>('recap', m => { this.recap = this.mine(m); });
       on<KingMsg>('king', m => { this.kingIn = m; });
       on<TracksMsg>('tracks', m => { this.tracksIn.push(...m); });
       on<RecordMsg>('record', m => { this.recordIn = this.mine(m); });
@@ -296,6 +303,9 @@ export class FrontNet {
   rename(name: string): void { this.name = name; this.room?.send('name', name); }
   /** On joining and while the Locker is open: ask for the totals and the guns' papers. */
   askRecord(): void { this.room?.send('record'); }
+  /** Sat down at the war screen or got up; `next`: somebody else, please. */
+  watch(on: boolean, next = false): void { if (!on) { this.cam = []; this.recap = null; } this.room?.send('watch', { on, next } satisfies WatchMsg); }
+  takeCam(): CamMsg[] { return this.cam.splice(0); }
 
   /** Send a chat, party or report message (the server checks all of it). Words said while the line is quiet go out once it is back; a Bag move does not. */
   send(type: 'chat' | 'party' | 'report' | 'bag', msg: object): void {

@@ -199,6 +199,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > stays until your own soldier, in their saved gear, and the city are in (`WarScene.ready`, 20 s at most).
 > `e2e/play-warfare-join.spec.ts` holds it.
 >
+> **2026-12-23, Warfare's war screen and war recap:** an iron screen in Haven, south of Mags, shows the war as it was one
+> minute ago with the camera on whoever matters most (the Zombie King, a wanted soldier in a fight, a supply carrier),
+> and never your own party's ground (`sim/warscreen.ts`). Its second page is the last hour, built from the ledger
+> (`sim/recap.ts`). Online the server cuts each viewer's picture; messages `watch`, `cam`, `recap`, no new protocol
+> number. Cards `docs/warfare/design/war-screen.md`, `war-recap.md`; held by `e2e/play-warfare-screen.spec.ts` and
+> `game-server/test/screen.test.ts`.
+>
 > **2026-12-23, Warfare territories, war banners, daily board, Hall of Fame (owner: "then why did you stop?"):** eight
 > territories, one per district; stand in the circle and your banner goes up and pays Scrap to the account every minute
 > (`sim/territory.ts`). The day's best killers are on a wall in Haven and win that day's skin at midnight UTC; the Hall of

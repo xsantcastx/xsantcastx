@@ -20,11 +20,11 @@
   <canvas #gl class="wf-canvas" [attr.aria-label]="t('warfare.canvasLabel')"></canvas>
   <canvas #cv class="wf-canvas wf-hud" aria-hidden="true"></canvas>
   <!-- HUD plates, built and updated by client/hud-dom.ts outside Angular. -->
-  <div #hud class="wf-h" [class.wf-h-off]="menuOpen()" aria-hidden="true"></div>
+  <div #hud class="wf-h" [class.wf-h-off]="menuOpen() || watch()" aria-hidden="true"></div>
   <!-- Chat window and party invite chip, built and updated by client/chat-ui.ts outside Angular. -->
-  <div #chat class="wf-chat" [class.wf-h-off]="menuOpen()"></div>
+  <div #chat class="wf-chat" [class.wf-h-off]="menuOpen() || watch()"></div>
   <!-- The Bag screen and its phone button, built and updated by client/bag-ui.ts outside Angular. -->
-  <div #bag class="wf-bag" [class.wf-h-off]="menuOpen()"></div>
+  <div #bag class="wf-bag" [class.wf-h-off]="menuOpen() || watch()"></div>
 
   @if (broken()) {
     <div class="wf-loading wf-no3d" role="alert" data-testid="wf-no3d">
@@ -34,11 +34,15 @@
     <p class="wf-loading" role="status" data-testid="wf-loading">{{ t('warfare.loading') }}</p>
   }
 
-  <button type="button" class="wf-btn wf-menu-btn" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
+  @if (watch(); as v) {
+    <app-warfare-watch [view]="v" [touch]="touch()" [sheet]="paperBg()" (next)="nextWatch()" (leave)="stopWatch()" />
+  }
+
+  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch()" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
     {{ t('warfare.btn.menu') }}
   </button>
 
-  @if (touch()) {
+  @if (touch() && !watch()) {
     <!-- Nearest the aim thumb last: Use and Reload are pressed most. Use keeps its word: the guide and the notices say it. -->
     <div class="wf-touch-btns">
       @if (throwable(); as g) {

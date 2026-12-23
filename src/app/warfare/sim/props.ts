@@ -5,7 +5,7 @@
  * (owner's playtest: zombies walked through the cover he hid behind).
  */
 import { isSolid, rng, Tile, tileAt, type WarMap } from './map';
-import { DOOR_CLEAR, EXIT_MAX, EXIT_MIN_APART, EXIT_RUN, EXIT_WIDTH, HAVEN_BOARD, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, PIT, TILE } from './rules';
+import { DOOR_CLEAR, EXIT_MAX, EXIT_MIN_APART, EXIT_RUN, EXIT_WIDTH, HAVEN_BOARD, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, HAVEN_SCREEN, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, PIT, TILE } from './rules';
 
 const BLOCK = 12, ROAD = 3;
 
@@ -215,7 +215,7 @@ export function coverOf(p: Props): Cover[] {
   const add = (kind: PropKind, list: Placed[]) => { for (const q of list) out.push(...circlesOf(kind, q)); };
   add('car', p.cars); add('bags', p.bags); add('hog', p.hogs); add('lamp', p.lamps); add('tent', p.tents); add('camp', p.camps); add('pit', [p.pit]);
   add('keeper', HAVEN_KEEPERS.map(k => ({ x: MAP_PX / 2 / TILE + k.dx, z: MAP_PX / 2 / TILE + k.dy, rot: 0, s: 1 })));
-  add('board', [HAVEN_BOARD, HAVEN_LEADERS].map(b => ({ x: MAP_PX / 2 / TILE + b.dx, z: MAP_PX / 2 / TILE + b.dy, rot: b.rot, s: 1 })));
+  add('board', [HAVEN_BOARD, HAVEN_LEADERS, HAVEN_SCREEN].map(b => ({ x: MAP_PX / 2 / TILE + b.dx, z: MAP_PX / 2 / TILE + b.dy, rot: b.rot, s: 1 })));
   add('statue', [{ x: MAP_PX / 2 / TILE + HAVEN_HALL.dx, z: MAP_PX / 2 / TILE + HAVEN_HALL.dy, rot: HAVEN_HALL.rot, s: 1 }]);
   return out;
 }

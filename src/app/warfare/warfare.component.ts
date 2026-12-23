@@ -23,6 +23,8 @@ import { posterAmounts } from './client/bounty-view';
 import { posterFee } from './sim/bounty';
 import { SKINS } from './sim/skins';
 import { MARKET_TABS, type MarketTab, WarfareMarketComponent } from './market.component';
+import { WarfareWatchComponent } from './watch.component';
+import type { WatchView } from './client/watch';
 import type { PetView } from './client/market-view';
 import type { BagOp } from './sim/bag';
 import { SEASON_POINTS } from './sim/season';
@@ -47,7 +49,7 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareArenaComponent, WarfareMarketComponent],
+  imports: [RouterLink, WarfareArenaComponent, WarfareMarketComponent, WarfareWatchComponent],
   host: { '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
@@ -69,6 +71,8 @@ export class WarfareComponent {
   /** Lucky's screen, while you are at the Arena. */
   readonly arena = signal<ArenaView | null>(null);
   readonly arenaOp = (op: ArenaOp): void => { this.game?.arena(op); };
+  /** Standing at the war screen: what it shows. */
+  readonly watch = signal<WatchView | null>(null);
   readonly touch = signal(false);
   /** What the phone's throw button throws; null hides it. */
   readonly throwable = signal<{ id: string; qty: number; next?: string } | null>(null);
@@ -132,6 +136,7 @@ export class WarfareComponent {
             onArena: v => this.arena.set(v),
             onWar: page => setTimeout(() => this.zone.run(() => { this.tab.set('war'); this.warPage.set(page); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
             onBroker: () => setTimeout(() => this.zone.run(() => { this.tab.set('exchange'); this.marketTab.set('buy'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
+            onWatch: v => this.zone.run(() => { if (v) this.paint(); this.watch.set(v); }),
             hud: this.hud().nativeElement,
             chat: this.chat().nativeElement,
             bag: this.bagHost().nativeElement,
@@ -363,6 +368,9 @@ export class WarfareComponent {
   swap(): void {
     this.game?.press('swap');
   }
+
+  nextWatch(): void { this.game?.nextWatch(); }
+  stopWatch(): void { this.game?.stopWatch(); }
 
   toss(): void { this.game?.press('throw'); }
   nextThrow(): void { this.game?.press('nextThrow'); }

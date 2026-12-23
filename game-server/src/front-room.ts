@@ -19,7 +19,7 @@ import { barred, marketFor } from '../../src/app/warfare/sim/exchange';
 import { drainLedger, type LedgerEntry } from '../../src/app/warfare/sim/ledger';
 import { accept, decline, invite, INVITE_TTL_S, leave, partyOf } from '../../src/app/warfare/sim/party';
 import {
-  cleanName, FRONT_SEED, LEAVE, MAX_FRONT_PLAYERS, PROTOCOL_VERSION, sanitizeBagOp, sanitizeInput, SIM_HZ, SNAPSHOT_HZ,
+  cleanName, FRONT_SEED, LEAVE, MAX_FRONT_PLAYERS, PROTOCOL_VERSION, sanitizeBagOp, sanitizeInput, sanitizeWatch, SIM_HZ, SNAPSHOT_HZ,
   type BeatMsg, type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type RosterMsg, type SysMsg, type WelcomeMsg,
 } from '../../src/app/warfare/sim/protocol';
 import { openingState } from '../../src/app/warfare/sim/houses';
@@ -30,6 +30,8 @@ import { boardFor, boardKey, groundFor, isNews, lookOf, pointsNow, recordOf, kin
 import { loadSoldier, saveSoldier } from '../../src/app/warfare/sim/save';
 import { leaveTerritory } from '../../src/app/warfare/sim/territory';
 import { addSoldier, createWorld, drainEvents, setInput, step, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
+import { recapView } from '../../src/app/warfare/sim/recap';
+import { camFor, newViewer, SCREEN, type Viewer } from '../../src/app/warfare/sim/warscreen';
 import { MemorySink, type LedgerSink } from './ledger-sink';
 import { MemoryModerationSink, type ModerationSink } from './moderation-sink';
 import { ExchangeKeeper } from './exchange-store';
@@ -64,7 +66,7 @@ const SLOW_EVERY = Math.round(SNAPSHOT_HZ / 2);
 /** Seconds between looks at the ground when nothing seems to have changed (a crate is full again). */
 const GROUND_S = 5;
 /** Seconds between looks at the day's board for each player, and between writing it and the Hall of Fame down. */
-const FAME_S = 5, FAME_SAVE_S = 30;
+const RECAP_S = 5, FAME_S = 5, FAME_SAVE_S = 30;
 /** A client that sends this many over-limit messages in a row is dropped. */
 const ABUSE_KICK = 600;
 
@@ -166,10 +168,15 @@ interface Player {
   news: LedgerEntry[];
   recordAt: number;
   market: string;
+  /** At the war screen (sim/warscreen.ts): where their camera is; when pictures and the last hour last went out; and their presses' allowance. */
+  watch: Viewer | null;
+  camAt: number;
+  recapAt: number;
+  watchTokens: ChatBucket;
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -224,6 +231,7 @@ export class FrontRoom extends Room {
     this.onMessage('report', (client: Client, raw: unknown) => this.onReport(client, raw));
     this.onMessage('bag', (client: Client, raw: unknown) => this.onBag(client, raw));
     this.onMessage('name', (client: Client, raw: unknown) => this.onName(client, raw));
+    this.onMessage('watch', (client: Client, raw: unknown) => this.onWatch(client, raw));
     this.onMessage('record', (client: Client, raw: unknown) => this.onRecord(client, raw));
     this.onMessage('*', () => { /* unknown types are ignored */ });
     this.setSimulationInterval(() => this.update(), 1000 / SIM_HZ);
@@ -262,7 +270,7 @@ export class FrontRoom extends Room {
       for (const b of this.world.exchange.box) if (b.to === id) b.told = false; // what waits at the Broker is news again
       p = {
         ...untold(), id, client, goneAt: 0, keep: !!known, activeAt: now, savedAt: now, hurry: false, saved: '', last: IDLE_INPUT, tokens: INPUT_BURST, refillAt: now, overLimit: 0,
-        chat: createBucket(now / 1000), chatOver: 0, recent: [], bagTokens: BAG_OPS_PER_S, bagRefillAt: now, beatAt: 0,
+        chat: createBucket(now / 1000), chatOver: 0, recent: [], bagTokens: BAG_OPS_PER_S, bagRefillAt: now, beatAt: 0, watchTokens: createBucket(now / 1000),
       };
       this.players.set(id, p);
     }
@@ -463,6 +471,38 @@ export class FrontRoom extends Room {
     client.send('record', msg);
   }
 
+  /** Sat down at Haven's war screen, got up, or wants to see somebody else. */
+  private onWatch(client: Client, raw: unknown): void {
+    const p = this.playerOf(client), msg = sanitizeWatch(raw);
+    if (!p || !msg) return;
+    if (!msg.on) { p.watch = null; return; } // getting up is always heard
+    if (!takeToken(p.watchTokens, Date.now() / 1000)) return;
+    p.activeAt = Date.now();
+    if (!p.watch) { p.watch = newViewer(); p.camAt = p.recapAt = 0; }
+    if (msg.next) p.watch.next = true;
+  }
+
+  /** The war of a minute ago, cut for this viewer: only while they are safe in Haven, so it helps nobody in a fight. */
+  private sendScreen(p: Player, me: Soldier, client: Client): void {
+    const t = this.world.time;
+    if (!p.watch || !canTrade(me)) return;
+    if (t - p.recapAt >= RECAP_S) { p.recapAt = t; client.send('recap', recapView(this.world, me.id)); }
+    if (t - p.camAt < SCREEN.every) return;
+    p.camAt = t;
+    const cam = camFor(this.world, me, p.watch), news: LookMsg = {};
+    // How they are dressed and armed goes ahead of the first picture they are in.
+    for (const [id] of cam.pics.flatMap(q => q.s)) this.tellLook(p, id, news);
+    if (Object.keys(news).length) client.send('look', news);
+    client.send('cam', cam);
+  }
+
+  private tellLook(p: Player, id: string, news: LookMsg): void {
+    const s = this.world.soldiers.get(id);
+    if (!s || id in news) return;
+    const look = lookOf(this.world, s), key = JSON.stringify(look);
+    if (p.looks.get(id) !== key) { p.looks.set(id, key); news[id] = look; }
+  }
+
   /** With the snapshots: the bag to its owner when it changed, and each heartbeat-sensor pulse. */
   private sendBags(): void {
     const t = this.world.time;
@@ -485,6 +525,7 @@ export class FrontRoom extends Room {
         const now = this.ticks % (STEPS_PER_SNAPSHOT * 3) ? null : arenaNow(this.world, me), said = now ? JSON.stringify(now) : p.arena;
         if (now && said !== p.arena) { p.arena = said; client.send('arena', now); }
       } else p.arena = '';
+      this.sendScreen(p, me, client);
       if (p.news.length) { client.send('news', p.news); p.news = []; }
       if (slow) { const tracks = tracksInSight(this.world, me, p.tracks); if (tracks.length) client.send('tracks', tracks); }
       if (slow || !p.supply) {

@@ -17,6 +17,8 @@ import {
   createArmory, dropGun, gunDamage, gunHit, gunPlayerKill, gunRecord, gunShot, gunSummary, gunZombieKill, issueGun,
   nameGun, settleKillLoot, type Armory, type GunSummary,
 } from './guns';
+import { createRecap, type Recap, recapTick } from './recap';
+import { createTape, screenTick, type Tape } from './warscreen';
 import { createLedger, record, type Ledger } from './ledger';
 import { coverOf, placeProps } from './props';
 import { attachCover, buildAshfall, circleFree, rayToWall, rng, Tile, tileAt, type WarMap } from './map';
@@ -291,6 +293,9 @@ export interface World {
   exchange: Exchange;
   /** Online only: the Exchange as the server last told it. */
   market?: MarketMsg;
+  /** The last minute on tape for Haven's war screen, and the last hour's stories (sim/warscreen.ts, sim/recap.ts). */
+  tape: Tape;
+  recap: Recap;
   /** Online only: what the server says about the prices on heads (sim/online.ts). */
   told?: Told;
 }
@@ -332,6 +337,8 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     fameReader: createFameReader(),
     petSeq: 0,
     exchange: createExchange(seed),
+    tape: createTape(),
+    recap: createRecap(startTime),
   };
   for (let i = 0; i < bots; i++) deployBot(w, addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true), true);
   claimForBots(w);
@@ -433,6 +440,8 @@ export function step(w: World, dt: number): void {
   fameTick(w);
   petsTick(w);
   exchangeTick(w);
+  recapTick(w);
+  screenTick(w);
 }
 
 /**
