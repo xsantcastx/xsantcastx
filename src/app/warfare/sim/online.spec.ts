@@ -2,7 +2,7 @@
 import { applyBagState, bagState } from './bag';
 import { postBounty } from './bounty';
 import { gunRecord } from './guns';
-import { applyBoard, applyGround, applyLook, applyRecord, applySupply, boardFor, boardKey, groundFor, lookOf, recordOf, supplyNow } from './online';
+import { applyBoard, applyGround, applyLook, applyRecord, applySupply, applyTracks, boardFor, boardKey, groundFor, lookOf, recordOf, supplyNow, tracksInSight } from './online';
 import { TILE } from './rules';
 import { wantedList } from './wanted';
 import { addSoldier, createWorld } from './world';
@@ -54,6 +54,22 @@ describe('Warfare online messages', () => {
     expect(wantedList(browser, me).map(p => p.id)).toEqual(wantedList(server, a).map(p => p.id));
     server.time += 0.5;
     expect(boardKey(boardFor(server, a))).toBe(boardKey(m));
+  });
+
+  it('tells each footprint in sight once, and never whose it is', () => {
+    const { server, a, browser } = pair();
+    server.map.tiles.fill(0);
+    Object.assign(a, { x: 1600, y: 1600, aim: 0, inSafe: false });
+    const at = (id: number, x: number) => ({ id, x, y: 1600, a: 0, at: server.time, left: id % 2 === 1 });
+    server.weather.tracks = [at(1, 1700), at(2, 1400)]; // one ahead, one behind
+    const told = new Set<number>(), m = tracksInSight(server, a, told);
+    expect(m.map(t => t[0])).toEqual([1]);
+    applyTracks(browser, over(m));
+    applyTracks(browser, over(m)); // told again after a dropped line
+    expect(browser.weather.tracks).toEqual([at(1, 1700)]);
+    expect(tracksInSight(server, a, told)).toEqual([]);
+    a.aim = Math.PI;
+    expect(tracksInSight(server, a, told).map(t => t[0])).toEqual([2]);
   });
 
   it('shows the supply drop where it lands', () => {

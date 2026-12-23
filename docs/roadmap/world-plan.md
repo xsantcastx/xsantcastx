@@ -100,6 +100,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > round them; rounds lost when a long mag came off with a full bag; armour kept after taking the plate off; kills that
 > paid nothing after a reload; and a damaged save that locked its owner out.
 >
+> **2026-12-23, Warfare weather (owner-approved idea):** a new sky every 20 minutes, the same for everyone, called out a
+> minute ahead: clear, rain (sneaking works), fog (8 tiles of sight, thermal sees through), thunderstorm (lightning shows
+> everyone for half a second) and ashfall (footprints for 30 s). `sim/weather.ts`, `client/weather3d.ts`, card
+> `docs/warfare/design/weather.md`. Next from the same list: the Zombie King.
+>
 > **2026-12-23, Warfare with friends (owner: "I'm dying to test this with my friends"):** the server now sends everything
 > the solo game shows: how others are dressed and armed, loot on the ground, prices on heads, the supply drop, your own
 > news and gun papers. A player is a secret their device keeps, so their soldier is saved between visits, waits 20 s

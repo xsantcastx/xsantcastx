@@ -26,7 +26,7 @@ import {
 import { applyBagState, type Blip, handStats } from '../sim/bag';
 import { gunRecord } from '../sim/guns';
 import {
-  applyBoard, applyGround, applyLook, applyRecord, applySupply, type BoardMsg, type GroundMsg, type LookMsg, type RecordMsg, type SupplyMsg,
+  applyBoard, applyGround, applyLook, applyRecord, applySupply, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type RecordMsg, type SupplyMsg, type TracksMsg,
 } from '../sim/online';
 import { TILE } from '../sim/rules';
 import { risenWalk } from '../sim/zombies';
@@ -120,6 +120,7 @@ export class FrontNet {
   private groundIn: GroundMsg | null = null;
   private boardIn: BoardMsg | null = null;
   private supplyIn: SupplyMsg | null = null;
+  private readonly tracksIn: TracksMsg = [];
   private recordIn: RecordMsg | null = null;
   private lookIn: LookMsg = {};
   private rosterIn = false;
@@ -199,6 +200,7 @@ export class FrontNet {
       on<GroundMsg>('ground', m => { this.groundIn = this.mine(m); });
       on<BoardMsg>('board', m => { this.boardIn = this.mine(m); });
       on<SupplyMsg>('supply', m => { this.supplyIn = this.mine(m); });
+      on<TracksMsg>('tracks', m => { this.tracksIn.push(...m); });
       on<RecordMsg>('record', m => { this.recordIn = this.mine(m); });
       on<LedgerEntry[]>('news', m => { this.news.push(...this.mine(m)); });
       room.onLeave(code => {
@@ -342,6 +344,7 @@ export class FrontNet {
     if (this.bagIn) { applyBagState(world, me, this.bagIn); this.bagIn = null; }
     if (this.groundIn) { applyGround(world, this.groundIn); Object.assign(this.names, this.groundIn.names); this.groundIn = null; }
     if (this.boardIn) { applyBoard(world, this.meId, this.boardIn); this.boardIn = null; }
+    if (this.tracksIn.length) applyTracks(world, this.tracksIn.splice(0));
     if (this.supplyIn) { applySupply(world, this.meId, this.supplyIn); this.supplyIn = null; }
     if (this.recordIn) { applyRecord(world, me, this.recordIn); Object.assign(this.names, this.recordIn.names); this.recordIn = null; }
   }
