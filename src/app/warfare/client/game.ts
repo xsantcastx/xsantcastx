@@ -11,7 +11,7 @@ import {
 } from '../sim/rules';
 import { SOLDIER_RADIUS, type Stance, STANCES, VISION_RANGE } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
-import { crown, paintMap, WarHud, type ChipTone } from './hud-dom';
+import { crown, paintMap, trefoil, WarHud, type ChipTone } from './hud-dom';
 import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 import { ARENA, type ArenaOp, bodyOf, everybody, seatOf } from '../sim/arena';
 import { arenaView, type ArenaView } from './arena-view';
@@ -22,6 +22,8 @@ import { givePet, type PetId } from '../sim/pets';
 import { goodsName, marketView, type MarketView, petsView, type PetView } from './market-view';
 import { litByBolt, type Sky, skySight, WEATHER, weatherAt, weatherNow } from '../sim/weather';
 import { boltLight } from './weather3d';
+import { foremanBody, foremanTick, irradiated, masked, MELTDOWN } from '../sim/meltdown';
+import { BANNER_RANK, rankOf, SEASON_RANKS } from '../sim/season';
 import { KING, kingBody, kingTick, newKing } from '../sim/king';
 import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey, type ZombieKind } from '../sim/zombies';
 import { BARRICADE_S, MAX_PLANKS } from '../sim/houses';
@@ -43,9 +45,9 @@ import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challeng
 import { atCrate, nextSupplyIn, SUPPLY } from '../sim/supply';
 import { loadSoldier, saveSoldier } from '../sim/save';
 import { firstOnline, readHall, readProfile, writeHall, writeProfile } from './profile';
-import { readFame } from '../sim/fame';
+import { type FameView, readFame } from '../sim/fame';
 import { bannerOf, holdsIt, payOf, TERRITORIES, TERRITORY, territoryAt } from '../sim/territory';
-import { type WarView, warView } from './war-view';
+import { fameFor, type WarView, warView } from './war-view';
 import { Guide, type GuideNews } from './guide';
 import { nearestKind } from './guide-targets';
 import { drawPointer, type Pointer } from './pointers';
@@ -137,7 +139,7 @@ export interface GunPaper {
 }
 
 /** The War tab's three pages. */
-export type WarPage = 'points' | 'today' | 'hall';
+export type WarPage = 'points' | 'today' | 'season' | 'hall';
 
 /** What the Locker shows: your loadout and your ledger totals (read when it opens, refreshed while open). */
 export interface LockerView {
@@ -489,6 +491,9 @@ export class WarfareGame {
     return (k?.id as Exclude<KeeperId, 'ivy'> | undefined) ?? null;
   }
 
+  /** The board and the Hall, as this browser knows them. */
+  private season(): FameView { return fameFor(this.world, ME); }
+
   private read(page: WarPage): void { this.keys.clear(); this.host.onWar(page); }
 
   /** At Haven's wall or the statue: what the use key opens. */
@@ -749,7 +754,7 @@ export class WarfareGame {
       const feet = this.view.toScreen(o.x, o.y), top = this.view.toScreen(o.x, o.y, tall), off = Math.abs(px - feet.x);
       if (off < near && py < feet.y + 6 && py > top.y - 4 && this.sees(o.x, o.y, head)) { best = o; near = off; }
     };
-    for (const z of this.world.zombies) look(z, z.kind === 'king' ? 2.5 : 1.6);
+    for (const z of this.world.zombies) look(z, z.kind === 'king' || z.kind === 'foreman' ? 2.5 : 1.6);
     for (const s of everybody(this.world)) if (s !== this.me && s.alive) look(s, s.stance === 'prone' ? 0.6 : s.stance === 'crouch' ? 1.1 : 1.6, headOf(s));
     return best;
   }
@@ -840,6 +845,10 @@ export class WarfareGame {
         this.supplyNews(e);
       } else if (e.type === 'king') {
         this.kingNews(e);
+      } else if (e.type === 'foreman') {
+        this.foremanNews(e);
+      } else if (e.type === 'season') {
+        if (e.who === ME) { this.say(e.rank === BANNER_RANK ? 'warfare.season.banner' : 'warfare.season.up', { rank: this.host.t(`warfare.rank.${SEASON_RANKS[e.rank].id}`) }); this.save(); }
       } else if (e.type === 'challenge') {
         if (e.who === ME) { this.tell(this.host.t('warfare.today.done', { what: this.goal(e.id), n: e.pay })); this.save(); }
       } else if (e.type === 'territory') {
@@ -866,6 +875,7 @@ export class WarfareGame {
     }
     // The slam comes down: felt as well as seen.
     if (this.kingLands && this.world.time >= this.kingLands.at) { this.quake(this.kingLands, 1); this.sound.slam(this.kingLands); this.kingLands = null; }
+    if (this.ventLands && this.world.time >= this.ventLands.at) { this.quake(this.ventLands, 0.8); this.sound.vent(this.ventLands); this.view.addBlast(this.ventLands.x, this.ventLands.y); this.ventLands = null; }
     this.sound.update();
   }
 
@@ -962,6 +972,17 @@ export class WarfareGame {
     if (e.what === 'slam') this.kingLands = { at: e.lands!, x: e.x, y: e.y };
     if (e.what === 'rose' || e.what === 'stun' || e.what === 'slain') this.quake(e, 0.7);
   }
+  /** The melted plant's Foreman: back on his feet, about to vent, or down and to whom. */
+  private foremanNews(e: Extract<WarEvent, { type: 'foreman' }>): void {
+    this.view.melt.event(e);
+    if (e.what === 'vent') { this.ventLands = { at: e.lands!, x: e.x, y: e.y }; return; }
+    if (e.what === 'rose') { this.say('warfare.foreman.rose'); return; }
+    this.ventLands = null;
+    this.view.addBurst(e.x, e.y);
+    if (e.by === ME) this.say('warfare.foreman.yours', { what: this.host.t(`warfare.item.${e.got?.[0]}`) });
+    else if (e.by) this.say('warfare.foreman.slain', { name: e.byName ?? '?' });
+  }
+  private ventLands: { at: number; x: number; y: number } | null = null;
   private kingLands: { at: number; x: number; y: number } | null = null;
   private quake(at: { x: number; y: number }, k: number): void {
     this.shake = Math.max(this.shake, SHAKE_PX * k * (1 - Math.hypot(at.x - this.me.x, at.y - this.me.y) / (14 * TILE)));
@@ -1238,7 +1259,7 @@ export class WarfareGame {
   private drawTags(): void {
     const g = this.ctx;
     for (const z of this.world.zombies) {
-      if (z.kind === 'king') { this.kingBar(z); continue; }
+      if (z.kind === 'king' || z.kind === 'foreman') { this.bossBar(z); continue; }
       if (z.hp >= z.maxHp || !this.onScreen(z.x, z.y) || !this.sees(z.x, z.y)) continue;
       const p = this.view.toScreen(z.x, z.y, 1.45);
       this.bar(p.x, p.y, 26, z.hp / z.maxHp, '#7c9a5a');
@@ -1364,13 +1385,13 @@ export class WarfareGame {
     return box;
   }
 
-  /** Over the King: his crown, and a health bar as wide as he is. */
-  private kingBar(z: Zombie): void {
+  /** Over a boss: his sign, and a health bar as wide as he is. */
+  private bossBar(z: Zombie): void {
     if (!this.onScreen(z.x, z.y) || !this.sees(z.x, z.y)) return;
     const g = this.ctx, p = this.view.toScreen(z.x, z.y, 2.5), w = this.w < 900 ? 78 : 110, k = Math.max(0, z.hp / z.maxHp);
-    crown(g, p.x, p.y - 12, 9);
+    if (z.kind === 'king') crown(g, p.x, p.y - 12, 9); else trefoil(g, p.x, p.y - 13, 10);
     g.fillStyle = '#0a0808'; g.fillRect(Math.round(p.x - w / 2) - 2, Math.round(p.y) - 1, w + 4, 9);
-    g.strokeStyle = '#b8862f'; g.lineWidth = 1; g.strokeRect(Math.round(p.x - w / 2) - 1.5, Math.round(p.y) - 0.5, w + 3, 8);
+    g.strokeStyle = z.kind === 'king' ? '#b8862f' : '#8fbf2f'; g.lineWidth = 1; g.strokeRect(Math.round(p.x - w / 2) - 1.5, Math.round(p.y) - 0.5, w + 3, 8);
     g.fillStyle = '#b3231b'; g.fillRect(Math.round(p.x - w / 2), Math.round(p.y) + 1, Math.round(w * k), 5);
   }
 
@@ -1459,7 +1480,7 @@ export class WarfareGame {
       const t = this.host.t;
       g.fillStyle = 'rgba(10,10,10,0.55)';
       g.fillRect(0, 0, this.w, this.h);
-      this.drawRecap(me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t(this.recap?.own ? 'warfare.dead.self' : 'warfare.dead.zombie'), t('warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }));
+      this.drawRecap(me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t(this.recap?.weapon === 'radiation' ? 'warfare.dead.radiation' : this.recap?.own ? 'warfare.dead.self' : 'warfare.dead.zombie'), t('warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }));
     } else if (me.risen && this.recap && now - this.recap.at < ROSE_LINE_S) {
       this.drawRecap(this.host.t('warfare.dead.zombie'), this.host.t(this.host.touch ? 'warfare.dead.riseTouch' : 'warfare.dead.rise'));
     }
@@ -1489,7 +1510,7 @@ export class WarfareGame {
       }
     };
     if (r) {
-      if (r.weapon) put(t('warfare.dead.how', { gun: t(`warfare.item.${r.weapon}`), m: r.distM }), '#e8dcc4');
+      if (r.weapon && r.weapon !== 'radiation') put(t('warfare.dead.how', { gun: t(`warfare.item.${r.weapon}`), m: r.distM }), '#e8dcc4');
       put(t('warfare.dead.life', { time: clock(r.livedS), k: r.kills, z: r.dead }), '#c9b48a');
       if (r.dropped) put(t('warfare.dead.bag', { n: r.dropped }), '#c9b48a');
     }
@@ -1870,6 +1891,8 @@ export class WarfareGame {
     if (me.risen) return { text: t(this.host.touch ? 'warfare.risenTouch' : 'warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), tone: 'alert' };
     const { drop, mark } = this.world.supply;
     if (mark?.id === ME) return { text: t('warfare.supply.marked', { time: clock(mark.until - now) }), tone: 'alert' };
+    // Breathing this kills: it comes before everything else about where you are.
+    if (irradiated(now, me.x, me.y)) return { text: t(masked(me) ? 'warfare.melt.masked' : 'warfare.melt.in'), tone: 'alert' };
     const point = this.pointNotice();
     if (point) return point;
     if (!me.inSafe && now < me.combatUntil) return { text: t('warfare.tagged', { s: Math.ceil(me.combatUntil - now) }), tone: 'alert' };
@@ -1895,6 +1918,8 @@ export class WarfareGame {
     const left = me.inSafe && Math.floor(now / 8) % 2 ? this.todayView().goals.find(c => c.n < c.need) : undefined;
     // And, for somebody who never took one, what the banners in the streets are for.
     if (me.inSafe && Math.floor(now / 8) % 4 === 2 && !bannerOf(me).caps) return { text: t('warfare.point.hint'), tone: 'info' };
+    const season = me.inSafe && Math.floor(now / 8) % 8 === 4 ? this.season().season : null;
+    if (season?.n) return { text: t('warfare.season.chip', { n: season.n, name: t(`warfare.season.${season.n === 1 ? 1 : 'more'}`), rank: t(`warfare.rank.${SEASON_RANKS[rankOf(season.mine.pts)].id}`), pts: season.mine.pts.toLocaleString() }), tone: 'info' };
     if (left) return { text: t('warfare.today.chip', { what: this.goal(left.id), n: left.n, need: left.need }), tone: 'info' };
     const day = clockAt(now);
     if (king && !left) return { text: t('warfare.king.about', { time: clock(king.until - now) }), tone: 'warn' };
@@ -2357,6 +2382,28 @@ export class WarfareGame {
         const z = kingBody(w);
         if (z && hp) z.hp = hp;
       },
+      /** In the melted plant, `r` tiles from its middle, with the Foreman `dx` tiles east of you (or none); bots and the other dead away. */
+      stageMelt: (r = 0, dx: number | null = 3, hp?: number) => {
+        const w = this.world, me = this.me;
+        w.zombies.length = 0; w.spawnCheckAt = Infinity; w.foreman.id = 0; w.foreman.at = Infinity;
+        for (const s of w.soldiers.values()) if (s.bot) { s.alive = false; s.respawnAt = Infinity; }
+        me.x = MELTDOWN.x + r * TILE; me.y = MELTDOWN.y; me.inSafe = false; me.shieldUntil = 0; this.camX = me.x; this.camY = me.y;
+        if (dx === null) return;
+        w.foreman.at = 0; foremanTick(w);
+        const z = foremanBody(w);
+        if (z) { z.x = me.x + dx * TILE; z.y = me.y; if (hp) z.hp = hp; }
+      },
+      foreman: () => { const z = foremanBody(this.world), f = this.world.foreman; return { up: !!z, hp: z?.hp ?? 0, vent: f.vent && { ...f.vent }, at: f.at }; },
+      /** This season's points, the others on the board, and one season already carved. */
+      stageSeason: (pts: number, past = false) => {
+        const f = this.world.fame;
+        this.me.season = { n: f.season, pts, kills: Math.floor(pts / 40), won: rankOf(pts) >= BANNER_RANK ? [f.season] : [] };
+        f.ranks = [['Marisol', 9120], ['Okonkwo', 6480], ['Vantongeren', 5210], ['Pike', 2890], ['Juniper', 1400]].map(([name, n], i) => ({ id: `s${i}`, name: String(name), pts: Number(n), kills: Number(n) / 40 }));
+        f.ranks = [...f.ranks, { id: ME, name: this.me.name, pts, kills: Math.floor(pts / 40) }].sort((a, b) => b.pts - a.pts);
+        f.champions = past ? [{ n: 1, top: f.ranks.slice(0, 3), killer: { name: 'Okonkwo', kills: 412 } }] : [];
+        f.rev++;
+      },
+      season: () => ({ ...this.season().season }),
       /** Make him roar at his next chance (screenshots). */
       kingRoars: () => { const k = this.world.king.king; if (k) k.roarAt = k.nextAct = 0; },
       king: () => { const k = this.world.king.king, z = kingBody(this.world); return k && { act: k.act?.move ?? null, lands: k.act?.lands ?? 0, up: !!z, hp: z?.hp ?? 0, x: z?.x ?? k.mark.x, y: z?.y ?? k.mark.y, horde: k.horde.length, stunned: k.stunnedUntil > this.world.time }; },

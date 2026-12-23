@@ -94,6 +94,7 @@ export const WARFARE_ITEMS_I18N: Readonly<Record<string, { en: string; es: strin
   // What it is for (sim/items.ts `use`)
   'warfare.use.gun': { en: 'Hold it: drag to Gun I, Gun II or Sidearm', es: 'Empúñala: arrástrala a Arma I, Arma II o Pistola' },
   'warfare.use.attach': { en: 'Fit it: drag onto a gun', es: 'Móntalo: arrástralo sobre un arma' },
+  'warfare.use.mask': { en: 'Wear it: stops most radiation', es: 'Póntelo: para casi toda la radiación' },
   'warfare.use.wear': { en: 'Wear it: drag to its slot', es: 'Póntelo: arrástralo a su hueco' },
   'warfare.use.reload': { en: 'Reloads draw rounds from your bag', es: 'Al recargar se cogen balas de la mochila' },
   'warfare.use.heal': { en: 'Right-click to use', es: 'Clic derecho para usar' },

@@ -194,6 +194,7 @@
                   <button type="button" class="wf-btn" [class.on]="warPage() === p" [attr.aria-pressed]="warPage() === p" [attr.data-testid]="'wf-war-' + p" (click)="setWarPage(p)">{{ t('warfare.war.' + p) }}</button>
                 }
                 @if (warPage() === 'points') { <p class="wf-l-purse" data-testid="wf-war-income"><b>{{ t('warfare.war.income', { n: w.income }) }}</b></p> }
+                @else if (warPage() === 'season') { <p class="wf-l-purse"><span>{{ t('warfare.season.ends') }}</span> <b>{{ t('warfare.season.days', { n: days(w.season.left) }) }}</b></p> }
                 @else if (warPage() === 'today') { <p class="wf-l-purse"><span>{{ t('warfare.fame.wiped') }}</span> <b>{{ clock(w.left) }}</b></p> }
               </div>
 
@@ -214,7 +215,7 @@
                       <div>
                         @for (b of w.banners; track b.id) {
                           <button type="button" class="wf-w-banner" [class.on]="b.on" [class.locked]="!b.have" [disabled]="b.on || !b.have" [attr.aria-pressed]="b.on" [attr.aria-label]="t('warfare.banner.' + b.id)" [attr.data-testid]="'wf-banner-' + b.id" (click)="fly(b.id)">
-                            <canvas #flag aria-hidden="true"></canvas>
+                            <canvas #flag aria-hidden="true" [attr.data-banner]="b.id"></canvas>
                             <span>{{ b.on ? t('warfare.war.flying') : b.have ? t('warfare.banner.' + b.id) : b.day ? t('warfare.war.needDay') : t('warfare.war.need', { n: w.caps, need: b.need }) }}</span>
                           </button>
                         }
@@ -252,6 +253,42 @@
                       } @else if (w.fame.last; as l) { <p class="wf-l-note">{{ t('warfare.fame.last', { name: l.name, n: l.kills }) }}</p> }
                     </div>
                   </div>
+                }
+                @case ('season') {
+                  @let s = w.fame.season;
+                  <div class="wf-w-season" data-testid="wf-season">
+                    <div class="wf-w-rank">
+                      <h3>{{ t('warfare.season.title', { n: s.n, name: t('warfare.season.' + (s.n === 1 ? '1' : 'more')) }) }}</h3>
+                      <strong>{{ t('warfare.rank.' + w.season.rank) }}</strong>
+                      <span class="wf-w-bar" role="progressbar" [attr.aria-valuenow]="s.mine.pts" [attr.aria-valuemin]="w.season.from" [attr.aria-valuemax]="w.season.to"><i [style.width.%]="w.season.k * 100"></i></span>
+                      <p data-testid="wf-season-pts">{{ w.season.next ? t('warfare.season.next', { pts: s.mine.pts.toLocaleString(), to: w.season.to.toLocaleString(), rank: t('warfare.rank.' + w.season.next) }) : t('warfare.season.last', { pts: s.mine.pts.toLocaleString() }) }}</p>
+                      @if (w.season.banner; as b) {
+                        <button type="button" class="wf-w-banner" [class.on]="b.on" [class.locked]="!b.have" [disabled]="b.on || !b.have" [attr.aria-pressed]="b.on" [attr.data-testid]="'wf-banner-' + b.id" (click)="fly(b.id)">
+                          <canvas #flag aria-hidden="true" [attr.data-banner]="b.id"></canvas>
+                          <span>{{ t(b.on ? 'warfare.war.flying' : b.have ? 'warfare.season.fly' : 'warfare.season.prize') }}</span>
+                        </button>
+                      }
+                    </div>
+                    <div class="wf-w-board">
+                      <h3>{{ t('warfare.season.board') }}</h3>
+                      @if (s.top.length) {
+                        <ol class="wf-w-top">
+                          @for (r of s.top; track r[1]) { <li [class.you]="r[1] === 'me'"><i>{{ r[0] }}</i><b>{{ r[2] }}</b><em>{{ r[3].toLocaleString() }}</em></li> }
+                          @if (s.place > s.top.length) { <li class="you"><i>{{ s.place }}</i><b>{{ v.name }}</b><em>{{ s.mine.pts.toLocaleString() }}</em></li> }
+                        </ol>
+                      } @else { <p class="wf-l-note">{{ t('warfare.season.nobody') }}</p> }
+                    </div>
+                    <div class="wf-w-hall">
+                      @if (s.champions.length) {
+                        <h3>{{ t('warfare.season.champions') }}</h3>
+                        @for (c of s.champions; track c.n) { <p [class.you]="c.top[0].id === 'me'"><b>{{ c.top[0].name }}</b><em>{{ c.top[0].pts.toLocaleString() }}</em><span>{{ t('warfare.season.of', { n: c.n }) }}@if (c.killer; as k) { · {{ t('warfare.season.killer', { name: k.name, n: k.kills }) }} }</span></p> }
+                      } @else {
+                        <h3>{{ t('warfare.season.how') }}</h3>
+                        @for (d of deeds; track d[0]) { <p><b>{{ t('warfare.deed.' + d[0]) }}</b><em>+{{ d[1] }}</em></p> }
+                      }
+                    </div>
+                  </div>
+                  <p class="wf-l-note">{{ t('warfare.season.note') }}</p>
                 }
                 @case ('hall') {
                   <div class="wf-w-hall" data-testid="wf-hall">

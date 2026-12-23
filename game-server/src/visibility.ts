@@ -84,9 +84,9 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       case 'territory': if (e.what === 'taken' || e.who === me.id || (e.what !== 'pay' && e.who && sameParty(w, me.id, e.who))) out.push(e); break;
       // Who went down in the pit is for those who see it; a payout for whoever it is paid to.
       case 'arena': if (e.what === 'down' ? seesPit(w, me) : e.who === me.id) out.push(e); break;
-      case 'dayPrize': if (e.who === me.id) out.push(e); break;
-      // The King's comings and goings are for everyone; his attacks for whoever sees him or stands where they land.
-      case 'king':
+      case 'dayPrize': case 'season': if (e.who === me.id) out.push(e); break;
+      // The King's and the Foreman's comings and goings are for everyone; their attacks for whoever sees him or stands where they land.
+      case 'king': case 'foreman':
         if (e.lands === undefined && e.what !== 'stun') out.push(e);
         else if (Math.hypot(e.x - me.x, e.y - me.y) < KING_NEAR || canSee(w, me, e.x, e.y)) out.push(e);
         break;

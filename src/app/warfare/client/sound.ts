@@ -11,6 +11,7 @@
 import { audioHidden, guardAudioContext } from '../../shared/sound/audio-visibility';
 import { bodyOf, everybody } from '../sim/arena';
 import { handStats } from '../sim/bag';
+import { irradiated, MELTDOWN } from '../sim/meltdown';
 import { HAVEN_RADIUS, inPit, MAP_PX, PIT, TILE, WEAPONS } from '../sim/rules';
 import { itemDef, type Rarity } from '../sim/items';
 import type { SupplyDrop } from '../sim/supply';
@@ -275,6 +276,10 @@ export class WarSound {
         if (e.what === 'stun') this.play('door_bang', e, 'king', 1.4, 0.7);
         if (e.what === 'slain') this.play('zombie_die', e, 'king', 2.6, 0.5);
         break;
+      case 'foreman':
+        if (e.what === 'vent') this.play('gurgle', e, 'foreman', 2.4, 0.6);
+        if (e.what === 'slain') this.play('zombie_die', e, 'foreman', 2.4, 0.6);
+        break;
       case 'blast': this.play('blast', e, 'blast'); break;
       case 'throw': case 'swing': this.play('swipe', e.type === 'throw' ? { x: e.x0, y: e.y0 } : e, e.by); break;
       case 'burst': {
@@ -320,6 +325,7 @@ export class WarSound {
     this.thunder();
     this.flyover();
     this.calling();
+    this.geiger();
     for (const s of everybody(this.world)) this.soldier(s);
     this.dead();
     this.myself();
@@ -367,6 +373,24 @@ export class WarSound {
     tone.connect(gain).connect(this.bus);
     tone.start(now); tone.stop(now + seconds + 0.7);
   }
+
+  /** The Geiger counter: dry clicks at no steady beat, quicker the deeper you are in the glow. */
+  private clickAt = 0;
+  private geiger(): void {
+    const ctx = this.ctx!, me = this.me, now = ctx.currentTime;
+    if (!this.bus || !me.alive || me.risen || me.inSafe || now < this.clickAt || !irradiated(this.world.time, me.x, me.y)) return;
+    const deep = 1 - Math.hypot(me.x - MELTDOWN.x, me.y - MELTDOWN.y) / MELTDOWN.radius;
+    this.clickAt = now - Math.log(1 - Math.random()) * (0.22 - 0.15 * deep);
+    const click = ctx.createOscillator(), gain = ctx.createGain();
+    click.type = 'square'; click.frequency.value = 1700 + Math.random() * 900;
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.0004, now + 0.012);
+    click.connect(gain).connect(this.bus);
+    click.start(now); click.stop(now + 0.016);
+  }
+
+  /** The vent bursts (client/game.ts tells when). */
+  vent(at: { x: number; y: number }): void { this.play('flare', at, 'foreman', 1.8, 0.8); this.play('blast', at, 'foreman', 0.7, 0.8); }
 
   /** A noise lure bangs away once a second until it runs down. */
   private lure: { x: number; y: number; next: number; ends: number } | null = null;

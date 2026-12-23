@@ -1,0 +1,221 @@
+{
+  "id": "foreman",
+  "kind": "character",
+  "clips": "brute",
+  "body": {
+    "plan": "brute",
+    "height": 2.3,
+    "bulk": 1.1,
+    "shoulders": 1.45,
+    "chest": 1.15,
+    "belly": 1.35,
+    "arm_len": 1.2,
+    "arm_bulk": 1.2,
+    "leg_bulk": 1.15,
+    "hand": 1.25,
+    "head": 1.0,
+    "neck": 1.6,
+    "hunch": 0.42,
+    "head_forward": 0.14,
+    "asym": 1.2,
+    "jaw": 1.4,
+    "rot": 0.85,
+    "jaw_open": 0.15,
+    "nose_gone": 0.6,
+    "brow": 1.2,
+    "underbite": 1.0,
+    "seed": 52
+  },
+  "tris": 5600,
+  "total_tris": 7900,
+  "texture": 1024,
+  "materials": {
+    "skin": {
+      "kind": "zombie_skin",
+      "color": "#4a5140",
+      "wear": 0,
+      "dirt": 0.7,
+      "blood": 0.3,
+      "scale": 0.7
+    },
+    "pants": {
+      "kind": "cloth_torn",
+      "color": "#8a4a12",
+      "wear": 0.4,
+      "dirt": 0.7,
+      "blood": 0.2
+    },
+    "rags": {
+      "kind": "cloth_torn",
+      "color": "#8a4a12",
+      "wear": 0.2,
+      "dirt": 1.0,
+      "blood": 0.6
+    },
+    "bone": {
+      "kind": "bone",
+      "color": "#8a7c60",
+      "wear": 0.3,
+      "dirt": 0.7,
+      "blood": 0.6
+    },
+    "strap": {
+      "kind": "leather",
+      "color": "#c8b030",
+      "wear": 0.5,
+      "dirt": 0.8
+    },
+    "eyes": {
+      "kind": "eyes_glow",
+      "color": "#a8ff3a",
+      "emit": 12.0
+    },
+    "teeth": {
+      "kind": "bone",
+      "color": "#8a7a58",
+      "wear": 0.2,
+      "dirt": 0.8,
+      "blood": 0.8
+    },
+    "gore": {
+      "kind": "flesh",
+      "color": "#4e0b08",
+      "wear": 0,
+      "dirt": 0.3,
+      "blood": 0.7
+    },
+    "iron": {
+      "kind": "iron",
+      "color": "#2b2826",
+      "wear": 0.4,
+      "dirt": 0.9
+    },
+    "scar": {
+      "kind": "flesh",
+      "color": "#3a1814",
+      "dirt": 0.4,
+      "blood": 0.4
+    },
+    "bandage": {
+      "kind": "cloth_torn",
+      "color": "#413c31",
+      "wear": 0.1,
+      "dirt": 1.0,
+      "blood": 0.7
+    },
+    "overalls": {
+      "kind": "cloth_torn",
+      "color": "#8a4a12",
+      "wear": 0.4,
+      "dirt": 0.7,
+      "blood": 0.25
+    },
+    "hat": {
+      "kind": "metal_painted",
+      "color": "#e0a010",
+      "wear": 0.35,
+      "dirt": 0.4
+    },
+    "glow": {
+      "kind": "eyes_glow",
+      "color": "#8cff2a",
+      "emit": 3.0
+    }
+  },
+  "outfit": {
+    "head": "skin",
+    "neck": "skin",
+    "torso": "overalls",
+    "upper_arm": "skin",
+    "forearm": "skin",
+    "hand": "skin",
+    "hips": "pants",
+    "thigh": "pants",
+    "shin": "pants",
+    "foot": "skin"
+  },
+  "thickness": {
+    "pants": 0.012,
+    "overalls": 0.012
+  },
+  "gear": [
+    {
+      "type": "eyes"
+    },
+    {
+      "type": "teeth",
+      "count": 8,
+      "seed": 5,
+      "size": 1.6,
+      "open": 1.0
+    },
+    {
+      "type": "rags",
+      "count": 5,
+      "seed": 9
+    },
+    {
+      "type": "tatters",
+      "at": "waist",
+      "count": 10,
+      "len": 0.2,
+      "mat": "rags",
+      "seed": 7
+    },
+    {
+      "type": "belt",
+      "pouches": [],
+      "holster": false,
+      "mat": "strap"
+    },
+    {
+      "type": "harness",
+      "mat": "strap",
+      "ring": "iron",
+      "w": 0.06
+    },
+    {
+      "type": "wound",
+      "at": "chest",
+      "ang": -110,
+      "dz": -0.1,
+      "size": 0.1,
+      "chunks": 4,
+      "drip": 0.15,
+      "seed": 6
+    },
+    {
+      "type": "ribs",
+      "count": 3,
+      "side": -1
+    },
+    {
+      "type": "wound",
+      "at": "belly",
+      "ang": 30,
+      "dz": 0.0,
+      "size": 0.09,
+      "chunks": 3,
+      "seed": 7
+    },
+    {
+      "type": "helmet",
+      "style": "combat",
+      "mat": "hat",
+      "nvg_mount": false
+    },
+    {
+      "type": "boils",
+      "count": 16,
+      "size": 0.05,
+      "seed": 3,
+      "burst": 0.0,
+      "mat": "glow",
+      "z": [
+        -0.4,
+        0.14
+      ]
+    }
+  ],
+  "note": "The Foreman of the melted Power Plant (sim/meltdown.ts): a giant dead shift boss in a yellow hard hat and torn work overalls, the reactor's green light burning through his boils and eyes. Original design."
+}

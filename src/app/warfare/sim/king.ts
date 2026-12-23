@@ -178,9 +178,9 @@ export function kingStep(w: World, z: Zombie, dt: number, hooks: KingHooks): boo
 /** At a run after a shot from out of sight; a stroll otherwise. */
 export const kingRoused = (w: World, z: Zombie): boolean => w.king.king?.id === z.id && w.time < w.king.king.rousedUntil;
 
-/** What a hit does to one of the dead: all of it, unless it is a bot's on the King. */
+/** What a hit does to one of the dead: all of it, unless it is a bot's on the King or the Foreman (sim/meltdown.ts). */
 export function kingToll(z: Zombie, by: Soldier | null, dmg: number): number {
-  return z.kind !== 'king' || !by?.bot ? dmg : Math.max(0, Math.min(dmg * KING.botHit, z.hp - z.maxHp * KING.botLeaves));
+  return (z.kind !== 'king' && z.kind !== 'foreman') || !by?.bot ? dmg : Math.max(0, Math.min(dmg * KING.botHit, z.hp - z.maxHp * KING.botLeaves));
 }
 
 /** Somebody hurt him: out of sight or not, he comes for them. */
@@ -191,16 +191,19 @@ export function kingHurt(w: World, z: Zombie, by: { x: number; y: number }): voi
   z.noiseX = by.x; z.noiseY = by.y;
 }
 
+/** One roll of `table` for a boss's killer. Straight into the bag, so nobody can snatch it; what has no room lies at their feet (or the boss's, if fire took it). */
+export function bossPrize(w: World, z: Zombie, by: Soldier | null, table: string): string[] {
+  const prize = materialise(w, rollTable(w.rand, table).drops, z), got = prize.map(i => i.id), at = by?.alive && !by.risen ? by : z;
+  const pile = spill(w, at.x, at.y, prize);
+  if (pile && by && at === by) { takeFromPile(w, by, pile); by.invRev = (by.invRev ?? 0) + 1; }
+  return got;
+}
+
 /** He is down: his killer is paid on the spot, and the rest of what he carried is for whoever is near. */
 export function kingFalls(w: World, z: Zombie, by: Soldier | null, gun?: GunState): void {
   if (w.king.king?.id !== z.id) return;
   w.king.king = null;
-  const prize = materialise(w, rollTable(w.rand, KING_PRIZE).drops, z);
-  const got = prize.map(i => i.id);
-  // Straight into the bag, so nobody can snatch it; what has no room lies at their feet (or his, if fire took him).
-  const at = by?.alive && !by.risen ? by : z;
-  const pile = spill(w, at.x, at.y, prize);
-  if (pile && by && at === by) { takeFromPile(w, by, pile); by.invRev = (by.invRev ?? 0) + 1; }
+  const got = bossPrize(w, z, by, KING_PRIZE);
   if (by && !by.bot && w.rand() < KING.stray) givePet(w, by, 'stray');
   tell(w, 'slain', z, by ?? undefined, got);
   // The Hall of Fame reads these rows (sim/ledger.ts).

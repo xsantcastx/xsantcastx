@@ -50,6 +50,7 @@ import { PetArt } from './pets3d';
 import { weatherNow } from '../sim/weather';
 import { boltLight, skyLight, WeatherArt } from './weather3d';
 import { KingArt } from './king3d';
+import { MeltArt } from './melt3d';
 import { SupplyArt } from './supply3d';
 import { FameArt } from './fame3d';
 import { TerritoryArt } from './territory3d';
@@ -178,6 +179,8 @@ export class WarScene {
   private fame: FameArt | null = null;
   /** The Zombie King's attacks on the ground (client/king3d.ts). */
   readonly king: KingArt;
+  /** The melted Power Plant and its Foreman (client/melt3d.ts). */
+  readonly melt: MeltArt;
   /** Grenades, fire and lures (client/arms3d.ts). */
   private readonly arms: ArmsArt;
   private readonly pitArt: PitArt;
@@ -233,6 +236,7 @@ export class WarScene {
     this.supply = new SupplyArt(this.scene);
     this.territory = new TerritoryArt(this.scene);
     this.king = new KingArt(this.scene);
+    this.melt = new MeltArt(this.scene);
     this.pitArt = new PitArt(this.glows[0].material);
     this.scene.add(this.pitArt.group);
     this.arms = new ArmsArt(this.scene, CAM_DIR, id => this.models?.loose(id) ?? null);
@@ -885,13 +889,13 @@ export class WarScene {
 
   private syncWalkers(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     const alive = new Set<number>();
-    let crowned: Zombie | null = null;
+    let crowned: Zombie | null = null, foreman: Zombie | null = null;
     for (const z of world.zombies) {
       alive.add(z.id);
       let fig = this.walkers.get(z.id);
-      const king = kindOf(z) === 'king';
-      // His own model arrives late: swap it in for the stand-in.
-      if (king && this.models?.wake() && fig && !modelRig(fig)) { this.scene.remove(fig); fig = undefined; }
+      const kind = kindOf(z), king = kind === 'king', boss = king || kind === 'foreman' ? kind : null;
+      // Their own models arrive late: swap one in for the stand-in.
+      if (boss && this.models?.wake(boss) && fig && !modelRig(fig)) { this.scene.remove(fig); fig = undefined; }
       if (!fig) { fig = this.walkerFigure(kindOf(z)); this.walkers.set(z.id, fig); }
       this.show(fig, this.near(z.x, z.y) && seen(z.x, z.y));
       const last = fig.userData['last'] as { x: number; y: number } | undefined;
@@ -902,12 +906,16 @@ export class WarScene {
         const bit = fig.userData['biteAt'] !== undefined && fig.userData['biteAt'] !== z.biteAt;
         fig.userData['biteAt'] = z.biteAt;
         if (king) crowned = fig.visible ? z : null;
+        else if (boss) foreman = fig.visible ? z : null;
         if (!fig.visible) continue;
-        if (king) this.kingMoves(fig, t, moving, !!z.targetId, bit, dt); else animateUndeadModel(fig, moving, kindOf(z) === 'runner', bit, dt);
+        if (king) this.kingMoves(fig, t, moving, !!z.targetId, bit, dt);
+        else if (boss && this.melt.vent && t < this.melt.vent.lands + 0.3) { playLegs(fig, 'hit', 0.15, 0.4); modelRig(fig)!.mixer.update(dt); }
+        else animateUndeadModel(fig, moving, kindOf(z) === 'runner', bit, dt);
       } else animateZombie(fig, t + z.id * 0.37, true);
     }
     this.king.update(crowned, t, dt);
-    if (world.king.king) this.models?.wake();
+    this.melt.update(foreman, t, this.day);
+    if (world.king.king) this.models?.wake('king');
     this.zombieKills = this.zombieKills.filter(k => Math.abs(t - k.at) < 0.6);
     for (const [id, fig] of this.walkers) {
       if (alive.has(id)) continue;
@@ -1063,6 +1071,7 @@ export class WarScene {
     this.territory.dispose();
     this.fame?.dispose();
     this.king.dispose();
+    this.melt.dispose();
     this.pitArt.dispose();
     this.arms.dispose();
     this.scene.traverse(o => {

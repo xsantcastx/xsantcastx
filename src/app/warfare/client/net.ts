@@ -375,7 +375,7 @@ export class FrontNet {
     if (this.tracksIn.length) applyTracks(world, this.tracksIn.splice(0));
     if (this.supplyIn) { applySupply(world, this.meId, this.supplyIn); this.supplyIn = null; }
     if (this.pointsIn) { applyPoints(world, this.pointsIn); this.pointsIn = null; }
-    if (this.fameIn) { world.fameTold = this.fameIn; this.fameIn = null; }
+    if (this.fameIn) { world.fameTold = this.fameIn; me.season = this.fameIn.season.mine; this.fameIn = null; }
     if (this.marketIn) { world.market = this.marketIn; this.marketIn = null; }
     if (this.arenaIn) {
       applyArena(world, me, this.arenaIn);

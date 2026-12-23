@@ -41,6 +41,8 @@ import {
 } from './rules';
 import type { Told } from './online';
 import { type SkinBook, skinKill, wearSkins } from './skins';
+import { createForeman, foremanFalls, foremanMinds, type ForemanNews, type ForemanState, FOREMAN, foremanStep, foremanTick, radiation } from './meltdown';
+import type { SeasonBook } from './season';
 import { createKing, KING, kingFalls, kingHurt, kingRoused, kingStep, kingTick, kingToll, type KingHooks, type KingNews, type KingState } from './king';
 import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
 import { type BannerState, claimForBots, createTerritory, type TerritoryNews, type TerritoryState, territoryTick } from './territory';
@@ -158,6 +160,10 @@ export interface Soldier {
   guest?: boolean;
   /** Fighting in the Arena: what they had when they went in (sim/arena.ts); and today's paid wins there. */
   pit?: PitStash | null;
+  /** This season's points, and the seasons whose banner they won (sim/season.ts). */
+  season?: SeasonBook;
+  /** In the melted plant: how far into the next second of its toll (sim/meltdown.ts). */
+  dose?: number;
   pitDay?: PitDay;
 }
 
@@ -220,6 +226,10 @@ export type WarEvent =
   | { type: 'territory'; what: TerritoryNews; site: string; by?: string; byName?: string; who?: string; n?: number }
   // Among the best of a day gone by (sim/fame.ts): the day's skin is yours.
   | { type: 'dayPrize'; who: string; day: number; place: number }
+  // A new rank this season (sim/season.ts).
+  | { type: 'season'; who: string; rank: number }
+  // The melted plant's Foreman (sim/meltdown.ts): up, venting (it lands at `lands`), or down and to whom.
+  | { type: 'foreman'; what: ForemanNews; x: number; y: number; at?: number; lands?: number; by?: string; byName?: string; got?: string[] }
   // A pet found (sim/pets.ts); `first` = their first of that kind.
   | { type: 'pet'; who: string; id: PetId; first: boolean }
   // Something came into your box at the Exchange (sim/exchange.ts): `n` Scrap for a sale, or what you paid.
@@ -255,6 +265,8 @@ export interface World {
   supply: SupplyState;
   /** The Zombie King, once a night (sim/king.ts). */
   king: KingState;
+  /** The melted plant's Foreman (sim/meltdown.ts). */
+  foreman: ForemanState;
   /** Everything thrown and not yet spent (sim/arms.ts). */
   arms: ArmsState;
   /** Footprints in the ash and the last sky logged (sim/weather.ts); `sky` holds one sky for a staged test. */
@@ -308,7 +320,7 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     loot: createLoot(),
     bounties: createBounties(),
     supply: createSupply(startTime),
-    king: createKing(),
+    king: createKing(), foreman: createForeman(startTime),
     arms: createArms(),
     weather: createWeather(startTime),
     arena: createArena(),
@@ -397,6 +409,8 @@ export function step(w: World, dt: number): void {
     useGun(w, s);
     bagTick(w, s);
     if (s.infection && !docIvyCures(w, s) && w.time >= s.infection.until) turn(w, s);
+    const toll = s.alive ? radiation(w, s, dt) : 0;
+    if (toll) damageSoldier(w, s, toll, null, null, 0, undefined, undefined, 'radiation');
   }
   for (const z of w.zombies) moveZombie(w, z, dt);
   if (w.time >= w.spawnCheckAt) {
@@ -411,6 +425,7 @@ export function step(w: World, dt: number): void {
   territoryTick(w, dt);
   arenaTick(w, dt);
   kingTick(w);
+  foremanTick(w);
   weatherTick(w);
   challengesTick(w);
   fameTick(w);
@@ -617,7 +632,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   let hitS: Soldier | null = null;
   const bodies: { t: number; z?: Zombie; o?: Soldier; head: number }[] = [];
   for (const z of w.zombies) {
-    const t = rayCircle(ox, oy, dx, dy, z.x, z.y, kindOf(z) === 'king' ? KING.radius : ZOMBIE_RADIUS);
+    const t = rayCircle(ox, oy, dx, dy, z.x, z.y, kindOf(z) === 'king' ? KING.radius : kindOf(z) === 'foreman' ? FOREMAN.radius : ZOMBIE_RADIUS);
     if (t !== null && t < dist) bodies.push({ t, z, head: ZOMBIE_HEAD });
   }
   for (const o of w.soldiers.values()) {
@@ -672,11 +687,12 @@ function zombieDies(w: World, z: Zombie, by: Soldier | null, dist: number, gun?:
     partyKill(w, by.id, true);
   }
   w.events.push({ type: 'zombieKill', killer: by?.id ?? '', x: z.x, y: z.y });
-  const kp = gun ? gunZombieKill(w.armory, w.ledger, w.time, gun.serial, zombieType === 'king' ? 'legendaryZombie' : zombieType, dist, z) : undefined;
+  const kp = gun ? gunZombieKill(w.armory, w.ledger, w.time, gun.serial, zombieType === 'king' || zombieType === 'foreman' ? 'legendaryZombie' : zombieType, dist, z) : undefined;
   if (gun && by) skinKill(w, by, gun.serial);
   record(w.ledger, { t: w.time, kind: 'zombieKill', actor: by?.id ?? 'world', target: `z:${z.id}`, ...(gun ? { weapon: gun.id, serial: gun.serial, kp } : { name: tool }), x: z.x, y: z.y, dist, zombieType });
   zombieDrop(w, zombieType, z.x, z.y);
   if (zombieType === 'king') kingFalls(w, z, by, gun);
+  if (zombieType === 'foreman') foremanFalls(w, z, by, gun);
   if (zombieType === 'bloater') bloaterBlast(w, z, (v, d) => damageSoldier(w, v, d, null, null, 0, z), v => canBeHurt(w, v));
 }
 
@@ -713,7 +729,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   // execution by the nearest rifle (owner playtest, 2026-12-19).
   if (s.risen) dmg *= RISEN.hurt;
   // Worn armour (helmet, plate carrier: sim/items.ts) soaks hits before health; it refills in safe zones.
-  const soak = turned ? 0 : Math.min(s.armour, dmg);
+  const soak = turned || tool === 'radiation' ? 0 : Math.min(s.armour, dmg);
   s.armour -= soak;
   dmg -= soak;
   s.hp -= dmg;
@@ -933,14 +949,14 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
     }
     return;
   }
-  if (kingStep(w, z, dt, kingHooks)) return;
+  if (kingStep(w, z, dt, kingHooks) || foremanStep(w, z, kingHooks)) return;
   if (w.time < (z.dazedUntil ?? 0)) return;
   let target: Soldier | null = null;
   // Fog blinds the dead too, and in the rain they miss whoever keeps low.
   const rain = rainOf(weatherNow(w)), sneak = 1 - (1 - WEATHER.rainSneak) * rain;
   let best = Math.min(type.sight, skySight(w));
   for (const s of w.soldiers.values()) {
-    if (!s.alive || s.inSafe || s.risen) continue;
+    if (!s.alive || s.inSafe || s.risen || !foremanMinds(z, s)) continue;
     const d = Math.hypot(s.x - z.x, s.y - z.y) / (torchLit(w, s) ? NIGHT_KIT.torchSeenByDead : s.stance !== 'stand' ? sneak : 1);
     if (d < best && (s.id === z.targetId || lineOfSight(w, z.x, z.y, s.x, s.y, ZOMBIE_HEAD, headOf(s))) && !smoked(w, z.x, z.y, s.x, s.y)) { best = d; target = s; }
   }

@@ -25,6 +25,7 @@ import { SKINS } from './sim/skins';
 import { MARKET_TABS, type MarketTab, WarfareMarketComponent } from './market.component';
 import type { PetView } from './client/market-view';
 import type { BagOp } from './sim/bag';
+import { SEASON_POINTS } from './sim/season';
 import { clock, metres, WarfareGame, type LockerView, type WarPage } from './client/game';
 import type { ArenaView } from './client/arena-view';
 import { WarfareArenaComponent } from './arena.component';
@@ -84,7 +85,7 @@ export class WarfareComponent {
   readonly openRow = signal<string | null>(null);
   /** War: the points, today's board, or the Hall of Fame. */
   readonly warPage = signal<WarPage>('points');
-  readonly warPages: readonly WarPage[] = ['points', 'today', 'hall'];
+  readonly warPages: readonly WarPage[] = ['points', 'today', 'season', 'hall'];
   /** Bounties: the posters, or the Judge's price form. */
   readonly posting = signal(false);
   readonly view = signal<LockerView | null>(null);
@@ -263,13 +264,16 @@ export class WarfareComponent {
     const v = this.view()?.war, map = this.warMap();
     if (!v) return;
     if (map) this.game?.warMap(map.nativeElement);
-    this.flags().forEach((ref, i) => {
-      const cv = ref.nativeElement, id = v.banners[i]?.id;
+    this.flags().forEach(ref => {
+      const cv = ref.nativeElement, id = cv.dataset['banner'];
       if (!id || this.drawn.get(cv) === id) return;
       this.drawn.set(cv, id);
       paintBanner(cv, id);
     });
   });
+  /** What earns season points, dearest first. */
+  readonly deeds = Object.entries(SEASON_POINTS).sort((a, b) => b[1] - a[1]);
+  days(s: number): number { return Math.max(1, Math.ceil(s / 86400)); }
   setWarPage(p: WarPage): void { this.warPage.set(p); this.pickTab('war'); }
   /** Pick a point and get out there: the arrow leads the way. */
   goTo(id: string, on: boolean): void {
