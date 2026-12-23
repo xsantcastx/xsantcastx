@@ -101,21 +101,6 @@ LOW = {'gun': {'rot': (28, 0, 18), 'loc': (0.03, 0.06, -0.12)}, 'chest': {'rot':
 
 
 def soldier_clips():
-    def idle(t):
-        return mix(LOW, breathe(t), {'hips': {'loc': (0, 0, -0.004 * S(TAU * t))}})
-
-    def walk(t):
-        a = TAU * t
-        return mix(AIM, legs_cycle(t, 26, 38, 0.022), {'gun': {'loc': (0, 0, 0.008 * S(2 * a))}})
-
-    def run(t):
-        a = TAU * t
-        return mix(LOW, legs_cycle(t, 40, 75, 0.05),
-                   {'spine': {'rot': (10, 0, 0)}, 'gun': {'loc': (0, 0, 0.02 * S(2 * a)), 'rot': (0, 0, 6 * S(a))}})
-
-    def aim(t):
-        return mix(AIM, breathe(t, 0.5))
-
     def fire(t):
         k = math.exp(-9 * t) * (1 - math.exp(-60 * t))   # snap back then settle
         return mix(AIM, {'gun': {'loc': (0, 0.05 * k, 0.01 * k), 'rot': (-7 * k, 0, 0)}, 'chest': {'rot': (-3 * k, 0, 0)}})
@@ -130,8 +115,7 @@ def soldier_clips():
         return mix(AIM, {'chest': {'rot': (-12 * k, 0, 6 * k)}, 'head': {'rot': (-10 * k, 0, 0)},
                          'hips': {'loc': (0, 0.04 * k, 0)}})
 
-    return [('idle', 60, True, idle), ('walk', 30, True, walk), ('run', 20, True, run), ('aim', 60, True, aim),
-            ('fire', 8, False, fire), ('reload', 45, False, reload), ('hit', 10, False, hit)] + stance_clips()
+    return [('fire', 8, False, fire), ('reload', 45, False, reload), ('hit', 10, False, hit)] + stance_clips()
 
 
 def stance_clips():
@@ -173,7 +157,10 @@ def stance_clips():
         return mix(AIM, {'gun': {'rot': (-20 * e, 0, 78 * e), 'loc': (0.02 * e, -0.22 * e, 0.06 * e)},
                          'chest': {'rot': (8 * e, 0, 22 * e)}, 'spine': {'rot': (4 * e, 0, 8 * e)}})
 
-    return [('butt', 15, False, butt), ('throw', mocap.frames('throw'), False, pose('throw', throwing, ik=False)),
+    # on their feet: the actor's own rifle stand, walk and run, the barrel kept level by `hold`
+    return [('idle', mocap.frames('stand'), True, pose('stand', crouched)), ('aim', mocap.frames('stand'), True, pose('stand', crouched)),
+            ('walk', mocap.frames('walk'), True, pose('walk', crouched)), ('run', mocap.frames('run'), True, pose('run', crouched)),
+            ('butt', 15, False, butt), ('throw', mocap.frames('throw'), False, pose('throw', throwing, ik=False)),
             ('swing', mocap.frames('swing'), False, pose('swing', swinging, ik=False)),
             ('crouch', mocap.frames('crouch'), True, pose('crouch', crouched, lift=ALERT)),
             ('crouch_walk', mocap.frames('crouch_walk'), True, pose('crouch_walk', crouched, lift=ALERT)),
@@ -201,6 +188,30 @@ def undead_falls(heavy=1.0):
         return at
     return [('die', round(mocap.frames('die_back') / 1.35 * heavy), False, fall('die_back')),
             ('die_front', round(mocap.frames('die_front') / 1.9 * heavy), False, fall('die_front'))]
+
+
+# Which recorded walks each of the dead has (`walk`, `walk2`, `walk3`: a crowd that does not march in time).
+WALKS = {'walker': ('dead_walk', 'dead_walk2', 'dead_walk3'), 'ghoul': ('dead_walk3', 'dead_walk2'), 'soldier_zombie': ('dead_walk2',),
+         'runner': ('dead_walk',), 'bloated': ('boss_walk',), 'brute': ('boss_walk',), 'zombie_king': ('boss_walk',), 'foreman': ('boss_walk',)}
+
+
+def undead_moves(name):
+    """How the dead stand, walk and run: real motion (forge/mocap.py) for every body in WALKS."""
+    from . import mocap
+
+    def move(clip):
+        def at(t):
+            def put(rig):
+                mocap.body(rig, clip, t)
+            put.ground, put.ik = 0.0, False
+            return put
+        return at
+    out = [('walk' if i == 0 else f'walk{i + 1}', mocap.frames(c), True, move(c)) for i, c in enumerate(WALKS[name])]
+    if name != 'bloated':
+        out.append(('run', mocap.frames('dead_run'), True, move('dead_run')))
+    if name not in ('zombie_king', 'foreman', 'bloated'):
+        out.append(('idle', mocap.frames('dead_idle'), True, move('dead_idle')))
+    return out
 
 
 # ── the dead ──────────────────────────────────────────────────────────────────

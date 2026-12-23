@@ -3,7 +3,7 @@
  * ash, glows, smoke, fog). Ground and wall surfaces are scans now (world/surfaces.ts).
  * Nothing here is imported or copied; every texture is a small seeded painting.
  */
-import { CanvasTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, type Texture } from 'three';
+import { CanvasTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 
 type G = CanvasRenderingContext2D;
 type R = () => number;
@@ -180,18 +180,13 @@ export function woodTexture(): Texture {
 // ── Decals ───────────────────────────────────────────────────────────────────
 
 /** Splatter: a pool, flung drops and a smear, in dried-dark and fresh red. Transparent background. */
-export function bloodTexture(seed = 90): Texture {
-  return paint(seed, 128, (g, r, s) => {
-    const c = s / 2;
-    const tone = (a: number) => `rgba(${70 + Math.floor(r() * 40)},${6 + Math.floor(r() * 8)},${6 + Math.floor(r() * 6)},${a})`;
-    for (let i = 0; i < 9; i++) { g.fillStyle = tone(0.75); g.beginPath(); g.ellipse(c + (r() - 0.5) * 30, c + (r() - 0.5) * 30, 8 + r() * 16, 6 + r() * 12, r() * 3, 0, Math.PI * 2); g.fill(); }
-    for (let i = 0; i < 40; i++) {
-      const a = r() * Math.PI * 2, d = 20 + r() * 40, rad = 1 + r() * 3.5;
-      g.fillStyle = tone(0.85); g.beginPath(); g.arc(c + Math.cos(a) * d, c + Math.sin(a) * d, rad, 0, Math.PI * 2); g.fill();
-    }
-    g.fillStyle = 'rgba(20,0,0,0.4)'; g.beginPath(); g.ellipse(c, c, 14, 10, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(255,160,150,0.12)'; g.beginPath(); g.ellipse(c - 6, c - 5, 6, 3, 0.4, 0, Math.PI * 2); g.fill(); // wet glint
-  }, false);
+export function bloodTexture(): Texture {
+  // One splash cut from the fight's own atlas (client/fx/gore.ts), so old blood and new are the same blood.
+  const t = new TextureLoader().load('assets/warfare/fx/gore.webp');
+  t.colorSpace = SRGBColorSpace;
+  t.repeat.set(0.25, 0.5);
+  t.offset.set(0.25, 0.5);
+  return t;
 }
 
 /** Scorch: a burnt star of soot with an ash heart. */

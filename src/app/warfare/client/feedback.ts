@@ -63,7 +63,7 @@ export class HitFeedback {
     this.banner = { text, sub, age: 0, run: this.run };
   }
 
-  /** The power cards are up: an upright phone has them where the banner goes, a low window just under it. */
+  /** The power cards are up: an upright phone has them where the banner goes, a low window or a phone on its side just under it, so there it goes over the soldier. */
   low = false;
 
   /** Something won: a new rank, a horde beaten. Said in gold. */
@@ -128,7 +128,7 @@ export class HitFeedback {
     }
     this.box = null;
     if (this.banner) {
-      const b = this.banner, small = Math.min(w, h) < 480, y = w < h ? h * (this.low ? 0.56 : 0.34) : Math.min(h * (small ? 0.72 : 0.7), this.low ? h - 170 : h); // an upright phone keeps its notices and buttons low
+      const b = this.banner, small = Math.min(w, h) < 480, y = w < h ? h * (this.low ? 0.56 : 0.34) : this.low ? (small ? h * 0.29 : Math.min(h * 0.7, h - 170)) : h * (small ? 0.72 : 0.7); // an upright phone keeps its notices and buttons low
       const slam = 1 + 0.35 * Math.max(0, 1 - b.age / 0.14);
       g.globalAlpha = Math.min(1, (BANNER_S - b.age) / 0.4);
       const line = (s: string, px: number, dy: number, color: string) => {

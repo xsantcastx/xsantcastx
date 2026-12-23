@@ -27,6 +27,8 @@ const trouble = (page: Page) => page.evaluate(() => {
     if (a.height < 44 || a.width < 44) bad.push('small');
     if (a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight) bad.push('off screen');
     if (card.scrollWidth > card.clientWidth + 1 || card.scrollHeight > card.clientHeight + 1) bad.push('text cut');
+    // Your own soldier stands in the middle, head to feet.
+    if (a.left < innerWidth / 2 + 14 && a.right > innerWidth / 2 - 14 && a.top < innerHeight / 2 + 4 && a.bottom > innerHeight / 2 - 58) bad.push('over the soldier');
     for (const o of others) { const b = box(o); if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`over ${o.getAttribute('class')}`); }
   }
   return bad;
@@ -57,7 +59,7 @@ test.describe('desktop', () => {
 });
 
 const { defaultBrowserType: _, ...phone } = devices['iPhone 13 landscape'];
-for (const [name, viewport] of [['on its side', { width: 750, height: 342 }], ['upright', { width: 390, height: 664 }], ['upright and short', { width: 360, height: 600 }]] as const) {
+for (const [name, viewport] of [['on its side', { width: 750, height: 342 }], ['small and on its side', { width: 667, height: 375 }], ['upright', { width: 390, height: 664 }], ['upright and short', { width: 360, height: 600 }]] as const) {
   test.describe(`phone ${name}`, () => {
     test.use({ ...phone, viewport, deviceScaleFactor: 1 });
     test('the powers are clear of every button and a tap takes one', async ({ page }) => {

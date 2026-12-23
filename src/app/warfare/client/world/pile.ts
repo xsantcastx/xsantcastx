@@ -1,6 +1,6 @@
 /**
  * pile.ts: quads into one mesh. Everything that stands on top of Ashfall's ruins (roofs3d.ts, landmarks.ts) goes into
- * one pile: position, normal and a tag (which surface, which building it fades with, which paint).
+ * one pile: position, normal and a tag (which surface, which building it fades with, which paint, which way a facet looks).
  */
 
 /** Painted over the scan. */
@@ -36,12 +36,15 @@ export class Pile {
   quad(a: V, b: V, c: V, d: V, layer: number, round?: readonly V[]): void {
     const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], v = [d[0] - b[0], d[1] - b[1], d[2] - b[2]];
     const k = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(k[0], k[1], k[2]) || 1;
+    // A round thing is painted facet by facet: the way this one looks, 1 to 65535 round the compass (0: it is flat).
+    const wx = k[0] * this.c + k[2] * this.s, wz = -k[0] * this.s + k[2] * this.c;
+    const way = round ? 1 + Math.round((Math.atan2(wz, wx) / (Math.PI * 2) + 0.5) * 65534) : 0;
     const corners = [a, b, c, d];
     for (const i of [0, 1, 2, 0, 2, 3]) {
       const p = corners[i], [nx, ny, nz] = round ? round[i] : [k[0] / l, k[1] / l, k[2] / l];
       this.pos.push(this.ox + p[0] * this.c + p[2] * this.s, this.oy + p[1], this.oz - p[0] * this.s + p[2] * this.c);
       this.nor.push(nx * this.c + nz * this.s, ny, -nx * this.s + nz * this.c);
-      this.tag.push(layer, this.room, this.paint, 0);
+      this.tag.push(layer, this.room, this.paint, way);
     }
   }
 

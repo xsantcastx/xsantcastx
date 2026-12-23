@@ -139,16 +139,17 @@ export function buildRoofs(map: WarMap, sf: Surfaces): Roofs {
   lit(mat, 'roof', s => {
     Object.assign(s.uniforms, { sfColor: sf.color, sfForm: sf.form, sfNoise: sf.noise, rfFade: { value: fade }, rfPaints: { value: PAINTS.map(c => new Color(c)) }, rfGlows: { value: GLOWS.map(c => new Color(c)) } });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 tag; uniform sampler2D rfFade; flat varying int rfLayer, rfPaint; flat varying float rfLeft;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nrfLayer = int(tag.x + 0.5); rfPaint = int(tag.z + 0.5); rfLeft = texelFetch(rfFade, ivec2(int(tag.y + 0.5), 0), 0).r;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 tag; uniform sampler2D rfFade; flat varying int rfLayer, rfPaint; flat varying float rfLeft, rfWay;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nrfLayer = int(tag.x + 0.5); rfPaint = int(tag.z + 0.5); rfWay = tag.w; rfLeft = texelFetch(rfFade, ivec2(int(tag.y + 0.5), 0), 0).r;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nflat varying int rfLayer, rfPaint; flat varying float rfLeft; uniform vec3 rfPaints[${PAINTS.length}], rfGlows[${GLOWS.length}]; vec3 rfN; float rfRough;`)
+      .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nflat varying int rfLayer, rfPaint; flat varying float rfLeft, rfWay; uniform vec3 rfPaints[${PAINTS.length}], rfGlows[${GLOWS.length}]; vec3 rfN; float rfRough;`)
       .replace('#include <map_fragment>', /* glsl */ `
         ${WOVEN('rfLeft')}
         int rfId = rfLayer < 100 ? rfLayer : 0;
         vec3 at = wlWorld(), face = normalize((wlCam * vec4(normalize(vNormal), 0.0)).xyz);
         // Painted by the flat of the face, so round things take whole bricks; lit by its curve.
-        vec3 side = normalize(cross(dFdx(at), dFdy(at)));
+        float way = (rfWay - 1.0) / 65534.0 * 6.2831853 - 3.1415927;
+        vec3 side = rfWay > 0.5 ? vec3(cos(way), 0.0, sin(way)) : face;
         vec3 T = abs(side.y) > 0.98 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), side)), B = cross(side, T);
         vec2 p = vec2(dot(T, at), -dot(B, at));
         float k = 1.0 / SF_SPAN[rfId]; vec3 uv = vec3(p * k, float(rfId)); vec2 ux = dFdx(p) * k, uy = dFdy(p) * k;

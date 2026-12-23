@@ -262,6 +262,14 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > (`sim/horde.ts`). A bite infects only below 50 health. Cards `docs/warfare/design/ranks-and-powers.md`, `hordes.md`.
 > Watch: how often real players beat a horde; only simulated newcomers are measured.
 >
+> **2026-12-23, Warfare fighters and combat, new look (owner: "still looks bad, keep trying go hard"):** everything that
+> flashes, burns, bleeds or bursts is new and drawn in three calls (`client/fx/`: particles, gore, combat-fx; CC0 art,
+> `scripts/warfare-fx`). Fighters are bigger and broader, lit at the edge (`fx/figure-light.ts`), never naked (`RAGS` in
+> `models.ts`: looks only), and stand, walk and run on recorded motion; hips turn to where they go, the gun to where they
+> aim. The common dead come in three bodies, four stains and several walks. At night whoever is in sight is cut whole out
+> of the dark, and so is what a shot lights. Every screen holds 11 tiles. Watch: frame rate on a real phone, never
+> measured (the drawing budget holds).
+>
 > **2026-12-23, Warfare: the look of Ashfall (owner: "still looks bad, keep trying go hard", "hallucinate make a marvelous
 > game"):** Haven and the eight districts each have their own scanned ground and walls, roofs, lamp colours, mist, grade and
 > landmark (`client/world/`). Lamps are baked once into a map of the city from above. House walls, doors and windows stand

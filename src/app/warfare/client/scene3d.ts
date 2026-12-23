@@ -9,11 +9,11 @@
  * with the old built figures standing in until the models have loaded.
  */
 import {
-  AdditiveBlending, AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry,
-  Color, CylinderGeometry, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight,
-  InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
+  AdditiveBlending, AmbientLight, BoxGeometry,
+  Color, CylinderGeometry, DirectionalLight, Group, HalfFloatType, HemisphereLight,
+  InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   OrthographicCamera, PCFShadowMap, Plane, PlaneGeometry, PointLight, Raycaster, Scene, SphereGeometry,
-  Sprite, SpotLight, SpriteMaterial, SRGBColorSpace, type Texture, Vector2, Vector3, WebGLRenderer, type Material,
+  Sprite, SpotLight, SpriteMaterial, SRGBColorSpace, type Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type Material,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -31,7 +31,7 @@ import { BountyBoard, mugshot } from './board3d';
 import type { Wanted } from './bounty-view';
 import { exitLanes, placeProps, safeZones } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
-import { bloodTexture, brickTexture, glowTexture, stoneTopTexture, woodTexture } from './textures';
+import { brickTexture, glowTexture, stoneTopTexture, woodTexture } from './textures';
 import { GradePass } from './world/grade';
 import { type Glow } from './world/light-map';
 import { growScenery } from './world/scenery';
@@ -43,12 +43,14 @@ import { FrameGovernor } from './frame-governor';
 import { InstanceFields } from './instance-field';
 import { bodyOf, everybody, GLADIATORS } from '../sim/arena';
 import { PIT_MID, PitArt, pitCut, type PitFrame } from './pit3d';
-import { animateSoldierModel, animateUndeadModel, fallModel, modelRig, OTHER_LOOK, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
+import { animateSoldierModel, animateUndeadModel, fallModel, flinch, kick, modelRig, RAGS, strangerLook, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
 import { GEAR_SLOTS, itemDef } from '../sim/items';
 import { BUTT } from '../sim/arms';
 import { equipped } from '../sim/inventory';
 import { KEEPER_REACH } from '../sim/shop';
 import { ArmsArt } from './arms3d';
+import { type Blood, CombatFx } from './fx/combat-fx';
+import { setEdgeLight } from './fx/figure-light';
 import { LootBeams } from './loot-beams';
 import { PetArt } from './pets3d';
 import { rainOf, weatherNow } from '../sim/weather';
@@ -91,8 +93,6 @@ const UPLOAD_MS = 6;
 
 const KEEPER_MODEL: Readonly<Record<KeeperId, string>> = { mags: 'trader', ivy: 'doc_ivy', judge: 'bounty_keeper', broker: 'broker', lucky: 'lucky' };
 
-interface Fx { mesh: Object3D; age: number; life: number }
-
 export class WarScene {
   readonly renderer: WebGLRenderer;
   /** Render → bloom (fire, muzzle flashes, eyes glow into the dark) → tone map. */
@@ -111,20 +111,16 @@ export class WarScene {
   private readonly havenFire = new PointLight(0xff9a3c, 60, 16, 1.4);
   private readonly soldiers = new Map<string, Group>();
   private readonly walkers = new Map<number, Group>();
-  private readonly fx: Fx[] = [];
-  private readonly tracerGeo = new BufferGeometry();
-  private readonly tracerPos = new Float32Array(6 * 64);
-  private readonly tracerAge = new Float32Array(64);
-  private tracerHead = 0;
+  /** Flashes, tracers, blood, blasts (client/fx/combat-fx.ts). */
+  private readonly combat: CombatFx;
+  private readonly map: WarMap;
   private readonly rings: { haven: Mesh; outposts: Mesh[] };
   private readonly ray = new Raycaster();
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
-  private readonly mats: Record<string, MeshStandardMaterial>;
-  private readonly geos: Record<string, BufferGeometry>;
-  private ppu = 48;
+  /** CSS pixels to a tile. */
+  ppu = 48;
   private w = 1;
   private h = 1;
-  private flashAt = -1;
   private eyes: Goggles = null;
   private readonly focus = new Vector3();
   private readonly glows: Sprite[] = [];
@@ -143,7 +139,7 @@ export class WarScene {
   private board: BountyBoard | null = null;
   private readonly faces = new Map<string, HTMLCanvasElement>();
   /** Soldiers and zombies who just died: the body falls where it stood, lies there a while, then sinks away. */
-  private readonly fallen: { id: string; fig: Group; x: number; y: number; age: number }[] = [];
+  private readonly fallen: { id: string; fig: Group; x: number; y: number; age: number; /** How far the blow carries them (tiles). */ dx: number; dy: number }[] = [];
   /** Zombie kills whose zombie is still drawn: online it leaves the snapshots a moment after the news. */
   private zombieKills: { x: number; y: number; by: string; at: number }[] = [];
   private readonly ambient = new AmbientLight(0x4a4660, 0.9);
@@ -204,6 +200,7 @@ export class WarScene {
 
   /** `phone`: lighter shadow maps, each redrawn every other frame, and the smaller model files. */
   constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string, private readonly phone = false) {
+    this.map = world.map;
     // No MSAA on the canvas: the scene is drawn into the composer's own targets, and only a flat copy lands here.
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = SRGBColorSpace;
@@ -211,7 +208,8 @@ export class WarScene {
     // PCFSoftShadowMap is gone from Three.js (it fell back to this with a warning on every load).
     this.renderer.shadowMap.type = PCFShadowMap;
     this.scene.background = new Color(0x050507);
-    this.composer = new EffectComposer(this.renderer);
+    // Drawn with smooth edges (resize): thin guns and limbs against the street crawl with steps otherwise.
+    this.composer = new EffectComposer(this.renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.6, 0.55, 0.9);
     this.composer.addPass(this.bloom);
@@ -232,13 +230,7 @@ export class WarScene {
     this.scene.add(this.torch, this.torch.target);
     this.scene.add(this.moon, this.moon.target, this.lantern, this.flash, this.havenFire);
 
-    this.mats = {
-      blood: new MeshStandardMaterial({ map: bloodTexture(97), roughness: 0.35, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }),
-    };
-    this.geos = {
-      blood: new PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      spark: new BoxGeometry(0.05, 0.05, 0.05),
-    };
+    this.combat = new CombatFx(this.scene, CAM_DIR, this.flash, phone);
 
     this.weather = new WeatherArt(this.scene, world.map, phone);
     this.rings = this.buildSafeZones(world.map);
@@ -265,13 +257,6 @@ export class WarScene {
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
     }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));
     this.ready = Promise.race([Promise.all([city, soldiers]), new Promise(r => setTimeout(r, READY_MAX_MS))]).then(() => undefined);
-
-    // Tracers: one pooled line set, additive so they glow in the dark.
-    this.tracerGeo.setAttribute('position', new BufferAttribute(this.tracerPos, 3).setUsage(DynamicDrawUsage));
-    this.tracerAge.fill(1);
-    const tracers = new LineSegments(this.tracerGeo, new LineBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false }));
-    tracers.frustumCulled = false;
-    this.scene.add(tracers);
   }
 
   // ── Static world ──────────────────────────────────────────────────────────
@@ -435,21 +420,21 @@ export class WarScene {
   private worn(s: Soldier, models = this.models): string[] {
     const house = this.gladiators.get(s.id);
     if (house !== undefined) return [...GLADIATORS[house].worn];
-    if (!s.inv?.equip) return OTHER_LOOK;
+    if (!s.inv?.equip) return [...strangerLook(s.id)];
     const ids: string[] = [];
     for (const slot of GEAR_SLOTS) {
       const it = equipped(s.inv, slot);
       if (it && models?.wearable(it.id)) ids.push(it.id);
     }
-    // Players start in the base body (undershirt and shorts); a bot with nothing on wears the scavenger kit.
-    const look = ids.length || !s.bot ? ids : OTHER_LOOK;
+    // A bot with nothing on is a stranger in their own kit; anyone else wears rags wherever they have found nothing yet.
+    const look = !ids.length && s.bot ? [...strangerLook(s.id)] : [...ids, ...GEAR_SLOTS.flatMap(slot => (RAGS[slot] && !equipped(s.inv, slot) ? [RAGS[slot]] : []))];
     return this.sacks.has(s.id) ? [...look, 'bounty_sack_worn'] : look;
   }
 
-  /** What your figure is drawn in right now: item ids, or null for the built stand-in (tests). */
+  /** The gear your figure is drawn in right now (rags left out): item ids, or null for the built stand-in (tests). */
   look(): string[] | null {
     const fig = this.soldiers.get(this.meId), rig = fig && modelRig(fig);
-    return rig ? rig.sig.split(',').filter(Boolean) : null;
+    return rig ? rig.sig.split(',').filter(p => p && !Object.values(RAGS).includes(p)) : null;
   }
 
   /** The house's fighters in the pit, by id: which of them it is. */
@@ -529,49 +514,53 @@ export class WarScene {
 
   // ── Effects ───────────────────────────────────────────────────────────────
 
-  addTracer(x1: number, y1: number, x2: number, y2: number): void {
-    const i = this.tracerHead;
-    this.tracerHead = (this.tracerHead + 1) % 64;
-    this.tracerPos.set([x1 / TILE, CHEST, y1 / TILE, x2 / TILE, CHEST, y2 / TILE], i * 6);
-    this.tracerAge[i] = 0;
-    // Muzzle flash light at the newest shot.
-    this.flash.position.set(x1 / TILE, CHEST + 0.2, y1 / TILE);
-    this.flashAt = 0;
+  /** A shot from (x1, y1) to (x2, y2), in world px. `by` and `weapon` put the flash on the gun that fired it. */
+  addTracer(x1: number, y1: number, x2: number, y2: number, by = '', weapon = 'ridgeback'): void {
+    const d = Math.hypot(x2 - x1, y2 - y1) || 1, dx = (x2 - x1) / d, dy = (y2 - y1) / d;
+    const fig = this.soldiers.get(by), muzzle = fig?.visible ? this.models?.muzzle(fig) : null;
+    const from = { x: x1 / TILE + dx * 0.55, y: CHEST, z: y1 / TILE + dy * 0.55 };
+    if (muzzle && Math.hypot(muzzle.x - x1 / TILE, muzzle.z - y1 / TILE) < 1.6) { from.x = muzzle.x; from.y = muzzle.y; from.z = muzzle.z; }
+    if (fig) kick(fig, weapon);
+    this.combat.shot(by, weapon, from, { x: x2 / TILE, z: y2 / TILE }, this.solid(x2 / TILE + dx * 0.3, y2 / TILE + dy * 0.3));
+  }
+
+  private solid(tx: number, ty: number): boolean {
+    const t = tileAt(this.map, Math.floor(tx), Math.floor(ty));
+    return t === Tile.Wall || t === Tile.Crate;
   }
 
   addHit(x: number, y: number, zombie: boolean): void {
-    const mat = new MeshBasicMaterial({ color: zombie ? 0x9acd5a : 0xd23a2a });
-    for (let i = 0; i < 4; i++) {
-      const s = new Mesh(this.geos['spark'], mat);
-      s.position.set(x / TILE, CHEST, y / TILE);
-      s.userData['v'] = new Vector3((Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3);
-      this.scene.add(s);
-      this.fx.push({ mesh: s, age: 0, life: 0.35 });
+    let blood: Blood = 'red';
+    if (zombie) {
+      const fig = this.walkerAt(x, y);
+      blood = fig?.userData['blood'] as Blood | undefined ?? 'dead';
+      if (fig) flinch(fig);
     }
+    this.combat.hit(x / TILE, y / TILE, blood);
+  }
+
+  /** The dead one drawn at this world point, if there is one. */
+  private walkerAt(x: number, y: number): Group | null {
+    let best: Group | null = null, near = 0.9;
+    for (const fig of this.walkers.values()) {
+      const d = Math.hypot(fig.position.x - x / TILE, fig.position.z - y / TILE);
+      if (d < near) { near = d; best = fig; }
+    }
+    return best;
   }
 
   /** The supply crate broken open: planks fly. */
-  addBurst(x: number, y: number, color = 0x6a4a2a): void {
-    const mat = new MeshBasicMaterial({ color });
-    for (let i = 0; i < 16; i++) {
-      const s = new Mesh(this.geos['spark'], mat);
-      s.scale.set(5, 1, 1.6);
-      s.rotation.set(Math.random() * 3, Math.random() * 6, Math.random() * 3);
-      s.position.set(x / TILE, 0.4, y / TILE);
-      s.userData['v'] = new Vector3((Math.random() - 0.5) * 5, 2 + Math.random() * 2.5, (Math.random() - 0.5) * 5);
-      this.scene.add(s);
-      this.fx.push({ mesh: s, age: 0, life: 0.7 });
-    }
+  addBurst(x: number, y: number, how: 'planks' | 'glory' | 'grave' = 'planks'): void {
+    this.combat[how](x / TILE, y / TILE);
   }
 
   /** A throw, a burst or a swing, as the sim tells it (sim/arms.ts). */
   addArms(e: Extract<WarEvent, { type: 'throw' | 'burst' | 'swing' }>, now: number): void {
     if (e.type === 'burst') {
-      this.arms.burst(e.item, e.x, e.y, now);
+      
       const does = itemDef(e.item)?.throwable?.does;
-      if (does !== 'blast' && does !== 'flash') return;
-      this.flash.position.set(e.x / TILE, 1, e.y / TILE);
-      this.flashAt = 0;
+      if (does === 'blast') { this.combat.blast(e.x / TILE, e.y / TILE, itemDef(e.item)!.throwable!.radius / TILE); this.blasts.push({ x: e.x, y: e.y, at: now }); }
+      else if (does === 'flash') this.combat.dazzle(e.x / TILE, e.y / TILE);
       return;
     }
     if (e.type === 'throw') this.arms.thrown(e);
@@ -581,13 +570,18 @@ export class WarScene {
     else this.models?.act(fig, e.item === 'butt' ? 'butt' : 'swing', e.item, Math.min(0.6, (itemDef(e.item)?.melee ?? BUTT).every));
   }
 
-  addBlood(x: number, y: number): void {
-    const d = new Mesh(this.geos['blood'], this.mats['blood']);
-    d.rotation.y = Math.random() * Math.PI * 2;
-    d.scale.setScalar(0.9 + Math.random() * 0.8);
-    d.position.set(x / TILE, 0.015, y / TILE);
-    this.scene.add(d);
-    this.fx.push({ mesh: d, age: 0, life: 25 });
+  /** Explosions of the last moment: who dies in one is thrown, or torn apart. */
+  private blasts: { x: number; y: number; at: number }[] = [];
+  private blastBy(x: number, y: number, now: number): { x: number; y: number } | null {
+    this.blasts = this.blasts.filter(b => Math.abs(now - b.at) < 0.5);
+    return this.blasts.find(b => Math.hypot(b.x - x, b.y - y) < 4 * TILE) ?? null;
+  }
+
+  /** Somebody died at (x, y), by `by`: what is left on the street. */
+  addBlood(x: number, y: number, by = '', zombie = false): void {
+    const killer = this.soldiers.get(by)?.position ?? null;
+    const blood = zombie ? this.walkerAt(x, y)?.userData['blood'] as Blood | undefined ?? 'dead' : 'red';
+    this.combat.death(x / TILE, y / TILE, blood, killer && { x: killer.x, z: killer.z });
   }
 
   /** Soldier `id` died, by soldier `by` or the dead: their figure becomes a falling body. */
@@ -613,7 +607,11 @@ export class WarScene {
     const fromFront = !killer || Math.cos(Math.atan2(killer.y - y, killer.x - x) - aim) > 0;
     fallModel(fig, stance, fromFront);
     this.show(fig, true);
-    this.fallen.push({ id, fig, x, y, age: 0 });
+    // The last shot carries them back a step; a blast throws them.
+    const boom = this.blastBy(x, y, world.time), src = boom ?? killer, a = src ? Math.atan2(y - src.y, x - src.x) : 0;
+    if (boom) this.combat.burstBody(x / TILE, y / TILE, (fig.userData['blood'] as Blood | undefined) ?? 'red', { x: boom.x / TILE, z: boom.y / TILE });
+    const push = src ? (boom ? 1.5 : 0.42) : 0;
+    this.fallen.push({ id, fig, x, y, age: 0, dx: Math.cos(a) * push, dy: Math.sin(a) * push });
     if (this.fallen.length > FALLEN_MAX) this.scene.remove(this.fallen.shift()!.fig);
   }
 
@@ -624,6 +622,10 @@ export class WarScene {
       if (f.age > FALLEN_S) { this.scene.remove(f.fig); this.fallen.splice(i, 1); continue; }
       this.show(f.fig, this.near(f.x, f.y) && seen(f.x, f.y, STANCES.prone.head));
       f.fig.position.y = -0.5 * Math.max(0, 1 - (FALLEN_S - f.age) / 2);
+      if (f.age < 0.6) {
+        const k = 1 - (1 - f.age / 0.6) ** 3, px = f.x / TILE + f.dx * k, py = f.y / TILE + f.dy * k;
+        if (!this.solid(px, py)) { f.fig.position.x = px; f.fig.position.z = py; }
+      }
       if (f.age < FALLING_S) modelRig(f.fig)!.mixer.update(dt); // then it lies still
     }
   }
@@ -635,11 +637,14 @@ export class WarScene {
     const ratio = Math.min(dpr, 2) * this.governor.scale;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
+    // The first thing a struggling device gives up is the smoothing of edges, which costs more than it shows there.
+    const samples = this.governor.scale < 1 ? 0 : this.phone ? 2 : 4;
+    for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== samples) { t.samples = samples; t.dispose(); }
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(w, h);
     this.bloom.resolution.set(w / 2, h / 2);
-    // About 11 tiles across the short side.
-    this.ppu = Math.max(36, Math.min(80, Math.min(w, h) / 11));
+    // 11 tiles across the short side, on every screen: a big monitor shows bigger fighters, not more street.
+    this.ppu = Math.max(36, Math.min(w, h) / 11);
     // At the Arena the whole pit fits between the plates, corner to corner, with a wall's height above it.
     if (this.pit) { const across = PIT.size * Math.SQRT2; this.ppu = Math.min(this.ppu * 1.3, (w - 16) / across, (this.pit.bottom - this.pit.top) / (across * CAM_DIR.y + 0.9)); }
     this.camera.left = -w / 2 / this.ppu; this.camera.right = w / 2 / this.ppu;
@@ -711,10 +716,9 @@ export class WarScene {
   /** The picture jumps to another time or place (the war screen): bodies, blood and smoke of the one before go. */
   jump(): void {
     for (const f of this.fallen.splice(0)) this.scene.remove(f.fig);
-    for (const f of this.fx.splice(0)) this.scene.remove(f.mesh);
+    this.combat.clear();
+    this.blasts = [];
     this.zombieKills = [];
-    this.tracerAge.fill(1);
-    this.arms.clear();
   }
 
   /** `seen(x, y)`: is that point in your sight? Soldiers and Walkers outside it are not drawn. `lead`: who the war screen is on; the lights go with them instead of you. */
@@ -804,27 +808,7 @@ export class WarScene {
     this.arms.update(t, seen);
     this.beams.update(world, (x, y) => this.near(x, y), seen);
 
-    // Effects.
-    for (let i = 0; i < 64; i++) {
-      this.tracerAge[i] += dt;
-      if (this.tracerAge[i] > 0.07) this.tracerPos.fill(0, i * 6, i * 6 + 6);
-    }
-    (this.tracerGeo.getAttribute('position') as BufferAttribute).needsUpdate = true;
-    if (this.flashAt >= 0) {
-      this.flashAt += dt;
-      this.flash.intensity = this.flashAt < 0.05 ? 14 : 0;
-      if (this.flashAt >= 0.05) this.flashAt = -1;
-    }
-    for (let i = this.fx.length - 1; i >= 0; i--) {
-      const f = this.fx[i];
-      f.age += dt;
-      const v = f.mesh.userData['v'] as Vector3 | undefined;
-      if (v) { f.mesh.position.addScaledVector(v, dt); v.y -= 9 * dt; }
-      if (f.age >= f.life) {
-        this.scene.remove(f.mesh);
-        this.fx.splice(i, 1);
-      }
-    }
+    this.combat.update(dt, this.day);
     this.composer.render(dt);
   }
 
@@ -862,7 +846,10 @@ export class WarScene {
         // What they could swing or throw next loads ahead, so the first swing already has its blade.
         if (s.inv) this.models.loaded([equipped(s.inv, 'melee')?.id, equipped(s.inv, 'throwable')?.id].filter(i => i !== undefined));
         this.models.holdGun(fig, s.guns[s.active].id, skinDef(gunRecord(world.armory, s.guns[s.active].serial)?.skin)?.color);
-        animateSoldierModel(fig, moving, s.stance, t < s.reloadUntil, dt, this.models.acting(fig, dt));
+        const pace = this.pace(fig, dt), turn = Math.atan2(s.input.my, s.input.mx) - s.aim;
+        // Dust off the boots, twice a stride.
+        if (moving && s.stance === 'stand' && (fig.userData['dust'] = (fig.userData['dust'] as number ?? 0) + pace * dt) > 1.1) { fig.userData['dust'] = 0; this.combat.step(fig.position.x, fig.position.z); }
+        animateSoldierModel(fig, moving ? { speed: pace, turn: Math.atan2(Math.sin(turn), Math.cos(turn)) } : null, s.stance, t < s.reloadUntil, dt, this.models.acting(fig, dt));
         continue;
       }
       animateSoldier(fig, t, moving, s.stance, dt);
@@ -928,7 +915,7 @@ export class WarScene {
         if (!fig.visible) continue;
         if (king) this.kingMoves(fig, t, moving, !!z.targetId, bit, dt);
         else if (boss && this.melt.vent && t < this.melt.vent.lands + 0.3) { playLegs(fig, 'hit', 0.15, 0.4); modelRig(fig)!.mixer.update(dt); }
-        else animateUndeadModel(fig, moving, kindOf(z) === 'runner', bit, dt);
+        else animateUndeadModel(fig, moving, kindOf(z) === 'runner', bit, dt, this.pace(fig, dt));
       } else animateZombie(fig, t + z.id * 0.37, true);
     }
     this.king.update(crowned, t, dt);
@@ -956,7 +943,7 @@ export class WarScene {
       else playLegs(fig, t < act.lands ? 'idle' : 'run', 0.15, t < act.lands ? 3 : 2.2);
       modelRig(fig)!.mixer.update(dt);
     } else if (this.king.dazed) { playLegs(fig, 'hit', 0.1, 0.25); modelRig(fig)!.mixer.update(dt); }
-    else animateUndeadModel(fig, moving, act?.move === 'charge' && hunting, bit, dt);
+    else animateUndeadModel(fig, moving, act?.move === 'charge' && hunting, bit, dt, this.pace(fig, dt));
   }
 
   /** A figure from the zombie factory, or the scene's own Walker when it has none for that kind. */
@@ -976,7 +963,7 @@ export class WarScene {
       const swings = s.risen.swings ?? 0;
       const bit = fig.userData['swings'] !== undefined && fig.userData['swings'] !== swings;
       fig.userData['swings'] = swings;
-      if (modelRig(fig)) animateUndeadModel(fig, s.input.mx !== 0 || s.input.my !== 0, false, bit, dt);
+      if (modelRig(fig)) animateUndeadModel(fig, s.input.mx !== 0 || s.input.my !== 0, this.pace(fig, dt) > 2.6, bit, dt, this.pace(fig, 0));
     }
   }
 
@@ -1004,6 +991,7 @@ export class WarScene {
     this.torch.intensity = alive ? 30 * (1 - 0.6 * day) : 0;
     this.bloom.strength = 0.6 - 0.2 * day;
     setZombieEyeGlow(1 - day);
+    setEdgeLight(day);
     this.models?.setEyeGlow(1 - day);
   }
 
@@ -1022,18 +1010,9 @@ export class WarScene {
   private readonly grey = new Color();
   private readonly dim = new Color();
 
-  addBlast(x: number, y: number): void {
-    const mat = new MeshBasicMaterial({ color: 0xc8c040 });
-    for (let i = 0; i < 14; i++) {
-      const s = new Mesh(this.geos['spark'], mat);
-      s.scale.setScalar(2);
-      s.position.set(x / TILE, 0.6, y / TILE);
-      s.userData['v'] = new Vector3((Math.random() - 0.5) * 7, 1.5 + Math.random() * 3, (Math.random() - 0.5) * 7);
-      this.scene.add(s);
-      this.fx.push({ mesh: s, age: 0, life: 0.6 });
-    }
-    this.flash.position.set(x / TILE, 1, y / TILE);
-    this.flashAt = 0;
+  /** A Bloater's burst, or the Foreman's vent: `hot` for steam and fire. */
+  addBlast(x: number, y: number, hot = false): void {
+    if (hot) this.combat.blast(x / TILE, y / TILE, 3); else this.combat.bileBlast(x / TILE, y / TILE, 2.6);
   }
 
   private walkerFacing(world: World, z: Zombie, fig: Group): number {
@@ -1051,6 +1030,28 @@ export class WarScene {
   private place(fig: Group, x: number, y: number, a: number): void {
     fig.position.set(x / TILE, 0, y / TILE);
     fig.rotation.y = -a;
+  }
+
+  /** How fast a figure is crossing the ground (tiles a second), evened out over a few frames. */
+  private pace(fig: Group, dt: number): number {
+    const u = fig.userData, x = fig.position.x, z = fig.position.z, was = u['trod'] as { x: number; z: number; v: number } | undefined;
+    if (!was) { u['trod'] = { x, z, v: 0 }; return 0; }
+    if (dt <= 0) return was.v;
+    const v = Math.min(12, Math.hypot(x - was.x, z - was.z) / dt);
+    was.v += (v - was.v) * (1 - Math.exp(-dt * 10));
+    was.x = x; was.z = z;
+    return was.v;
+  }
+
+  /** Where every drawn body stands on the screen (its middle, half its width and height), and the flash of the moment. */
+  *lit(): Generator<{ x: number; y: number; w: number; h: number; k: number; from?: { x: number; y: number } }> {
+    for (const figs of [this.soldiers, this.risen, this.walkers]) for (const fig of figs.values()) {
+      if (!fig.visible) continue;
+      const tall = ((modelRig(fig)?.leg ?? 0.93) / 0.93) * fig.scale.x, p = this.toScreen(fig.position.x * TILE, fig.position.z * TILE, 0.72 * tall);
+      yield { x: p.x, y: p.y, w: this.ppu * 0.62 * tall, h: this.ppu * 0.92 * tall, k: 1 };
+    }
+    const hot = this.combat.flash;
+    if (hot) { const p = this.toScreen(hot.x * TILE, hot.z * TILE, hot.y * 0.6); yield { x: p.x, y: p.y, w: this.ppu * hot.reach * 0.6, h: this.ppu * hot.reach * 0.42, k: hot.k, from: { x: hot.x * TILE, y: hot.z * TILE } }; }
   }
 
   // ── Screen ↔ world ────────────────────────────────────────────────────────
