@@ -751,6 +751,8 @@
   content: ''; position: absolute; left: 50%; bottom: -5px; width: 7px; height: 7px; transform: translateX(-50%) rotate(45deg);
   background: radial-gradient(circle at 35% 35%, rgb(170 200 255), rgb(30 70 200) 60%, rgb(6 14 60)); box-shadow: 0 0 6px rgb(80 130 255 / 0.8);
 }
+:host ::ng-deep .wf-b-tab { cursor: pointer; min-width: 0; min-height: 0; }
+:host ::ng-deep .wf-b-tabs { pointer-events: auto; z-index: 2; }
 :host ::ng-deep .wf-b-tab.on { color: rgb(226 190 120); background: linear-gradient(rgb(70 66 60), rgb(30 28 26)); }
 /* Gun sockets: dark holes over the weapon; fitted ones show the attachment. */
 :host ::ng-deep .wf-b-socks {
@@ -766,9 +768,9 @@
 }
 :host ::ng-deep .wf-b-socks-s .wf-b-sock { width: calc(var(--cell) * 0.36); height: calc(var(--cell) * 0.36); border-width: 1px; }
 :host ::ng-deep .wf-b-sock[data-att] { cursor: grab; background: radial-gradient(circle, rgb(40 40 46), rgb(6 6 8)); }
-/* Empty holes show when you point at the gun or carry an attachment (D2R shows sockets on hover). */
+/* Empty holes show only while you carry an attachment: a new soldier with none sees a plain gun (owner playtest 2026-12-23). */
 :host ::ng-deep .wf-b-sock:not([data-att]) { opacity: 0; transition: opacity 0.15s; }
-:host ::ng-deep .wf-b-slot:hover .wf-b-sock, :host ::ng-deep .wf-b-dragatt .wf-b-sock { opacity: 1; }
+:host ::ng-deep .wf-b-dragatt .wf-b-sock { opacity: 1; }
 :host ::ng-deep .wf-b-sock .wf-b-icon { width: 90%; height: 90%; }
 :host ::ng-deep .wf-b-sock .wf-b-name { font-size: 7px; }
 
@@ -1102,3 +1104,51 @@
 .wf-l-page .wf-l-ladder .wf-l-skin.on { box-shadow: inset 0 0 0 2px rgb(200 160 90), inset 0 0 14px rgb(0 0 0 / 0.9); }
 .wf-l-page .wf-l-ladder .wf-l-skin.on .wf-l-skin-art { box-shadow: none; }
 .wf-l-page .wf-l-ladder .wf-l-skin:not(:disabled):hover { filter: brightness(1.25) !important; }
+
+/* The gun's kill count heads its card, gold like D2's set names (owner playtest 2026-12-23). */
+:host ::ng-deep .wf-b-c-kills { color: rgb(226 190 120); font-weight: 700; }
+
+/* No scrolling anywhere (owner, 2026-12-23): the Locker is exactly the window; the page takes what the foot
+   leaves and its tab body is scaled to fit (WarfareComponent.fitLocker), never scrolled. */
+.wf-locker { overflow: hidden; }
+.wf-l-page { flex: 1 1 0; min-height: 0; }
+.wf-l-page .wf-l-body { flex: 1 1 0; min-height: 0; overflow: hidden; align-items: flex-start; }
+@media (max-height: 520px) {
+  .wf-locker { gap: 6px; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+  .wf-l-page { margin-top: 44px; padding: 8px 8px 6px; gap: 6px; }
+  .wf-l-page .wf-l-tab { min-height: 36px; }
+  .wf-locker > .wf-l-foot > .wf-l-note { display: none; }
+  .wf-locker > .wf-l-foot .wf-btn { min-height: 36px; }
+}
+/* Bounties on one screen: wanted posters on the left, the Judge's map and price form in a column on the right. */
+.wf-l-page [data-testid='wf-bounties'] { display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: 24px; align-content: start; }
+.wf-l-page [data-testid='wf-bounties'] > * { grid-column: 1; }
+.wf-l-page [data-testid='wf-bounties'] > .wf-l-judge { grid-column: 2; grid-row: 1 / span 8; grid-template-columns: 1fr; margin-top: 0; gap: 10px; }
+.wf-l-page .wf-l-judge .wf-l-map { width: 180px; height: 180px; }
+.wf-l-page .wf-l-posters { grid-template-columns: repeat(auto-fill, minmax(130px, 160px)); }
+/* A phone on its side: the Locker reads across like a desktop (not stacked), and its foot is one short row. */
+@media (max-height: 520px) {
+  .wf-l-page .wf-l-body { flex-direction: row; gap: 10px; }
+  .wf-l-page .wf-l-doll { width: 240px; flex: none; }
+  .wf-locker > .wf-l-foot { flex-direction: row; align-items: center; gap: 8px; }
+  .wf-locker > .wf-l-foot .wf-btn { padding: 0 12px; font-size: 12px; }
+  .wf-l-page [data-testid='wf-bounties'] { grid-template-columns: minmax(0, 1fr) 260px; }
+  .wf-l-page .wf-l-posters { grid-template-columns: repeat(auto-fill, minmax(110px, 130px)); }
+}
+/* A phone on its side has ~390 px: the tabs name the page (no plaque), the close stone sits in the tab row,
+   and the frame is thin, so the tab body keeps as much height as it can. */
+@media (max-height: 520px) {
+  .wf-l-plaque { display: none; }
+  .wf-l-page { margin-top: 0; border-width: 10px; border-image-width: 10px; padding: 4px 6px 4px; gap: 4px; }
+  .wf-l-x { top: 2px; right: 4px; width: 40px; height: 36px; z-index: 2; }
+  .wf-l-page .wf-l-tabs { padding-right: 44px; }
+  .wf-l-page .wf-l-tab { min-height: 34px; }
+  .wf-locker { gap: 4px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+  .wf-locker > .wf-l-foot .wf-btn { min-height: 34px; }
+}
+@media (max-height: 520px) {
+  .wf-l-page .wf-l-body .wf-l-plate { padding: 8px 10px; }
+  .wf-l-page .wf-l-plate h3 { margin: 6px 0 4px; }
+  .wf-l-page .wf-l-plate td, .wf-l-page .wf-l-plate .wf-l-rows td { padding: 3px 6px; }
+  .wf-l-page .wf-l-note { margin-top: 6px; }
+}
