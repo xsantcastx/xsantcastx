@@ -16,6 +16,8 @@ import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, head
 import { cleanName } from '../sim/protocol';
 import { FrontNet, frontServerUrl, goSolo, playingSolo } from './net';
 import { WarScene } from './scene3d';
+import { litByBolt, type Sky, skySight, WEATHER, weatherAt, weatherNow } from '../sim/weather';
+import { boltLight } from './weather3d';
 import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey } from '../sim/zombies';
 import { BARRICADE_S, MAX_PLANKS } from '../sim/houses';
 import { canBoard, nearestOpening } from '../sim/openings';
@@ -173,6 +175,8 @@ const GAIN_S = 2.4;
 const MORNING = 150;
 /** A front played alone starts in the morning of the running day: about 25 minutes of light before the first night. */
 const morning = (t: number) => Math.floor(t / DAY_CYCLE_S) * DAY_CYCLE_S + MORNING;
+/** The very first visit gets the last morning that broke under a clear sky: learn to shoot first, meet the fog later. */
+const firstMorning = (t: number): number => (weatherAt(morning(t)).sky === 'clear' ? morning(t) : firstMorning(t - DAY_CYCLE_S));
 
 /** Map pixels to metres (one 32 px tile is about 2 m). */
 export const metres = (px: number) => Math.round(px / 16);
@@ -289,9 +293,11 @@ export class WarfareGame {
   constructor(glCanvas: HTMLCanvasElement, private readonly canvas: HTMLCanvasElement, private readonly host: GameHost) {
     this.ctx = canvas.getContext('2d')!;
     const server = frontServerUrl();
-    this.world = createWorld(ASHFALL_SEED, server ? 0 : undefined, server ? Date.now() / 1000 : morning(Date.now() / 1000));
+    const now = Date.now() / 1000, saved = server ? null : readProfile();
+    this.world = createWorld(ASHFALL_SEED, server ? 0 : undefined, server ? now : saved ? morning(now) : firstMorning(now));
     this.me = addSoldier(this.world, ME, guestName(), false);
-    if (!server) { const saved = readProfile(); if (saved) loadSoldier(this.world, this.me, saved); this.world.fame = readFame(readHall()) ?? this.world.fame; }
+    if (saved) loadSoldier(this.world, this.me, saved);
+    if (!server) this.world.fame = readFame(readHall()) ?? this.world.fame;
     this.net = server ? new FrontNet(server, this.me.name, ME) : null;
     this.view = new WarScene(glCanvas, this.world, ME, host.touch);
     void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => host.onReady()); }); // one frame later, so it is drawn
@@ -564,6 +570,7 @@ export class WarfareGame {
     if (this.net?.loss === 'unreachable' && !this.solo) { this.solo = true; this.save(); goSolo(); }
     if (this.net) { this.world.ledger.pending = this.net.takeNews(); this.seq = 0; }
     this.readLedger();
+    this.skyNews();
     if (this.net) this.world.ledger.pending = [];
     this.guide.update(this.world, this.me, this.news);
     this.news = { killed: false, looted: false, traded: false };
@@ -836,6 +843,17 @@ export class WarfareGame {
     else if (e.what !== 'inbound') this.tell(t(`warfare.supply.${e.what}`)); // the notice counts it in
   }
 
+  /** A new sky says once what it changes. */
+  private skySaid: Sky | null = null;
+  private skyNews(): void {
+    const { sky, k } = weatherNow(this.world);
+    if (this.skySaid === sky) return;
+    // It is told as it sets in; a clear sky needs no telling when you arrive under one.
+    if (sky !== 'clear' && k < 0.3) return;
+    if (sky !== 'clear' || this.skySaid) this.tell(this.host.t(`warfare.sky.${sky}`));
+    this.skySaid = sky;
+  }
+
   /** New ledger rows about you: what the guide waits for, and how a life ended. */
   private readLedger(): void {
     const rows = this.world.ledger.pending;
@@ -976,6 +994,8 @@ export class WarfareGame {
     g.globalCompositeOperation = 'source-over';
     const hud = this.ctx;
     hud.save();
+    // Lightning: for half a second there is no dark to hide in.
+    if (litByBolt(this.world)) hud.globalAlpha = 1 - 0.85 * Math.min(1, boltLight(this.world) * 2);
     hud.imageSmoothingQuality = 'medium';
     if (this.host.touch) hud.drawImage(m, 0, 0, this.w, this.h);
     else {
@@ -989,6 +1009,25 @@ export class WarfareGame {
       hud.drawImage(s, 0, 0, this.w, this.h);
     }
     hud.restore();
+    this.drawFog(day);
+  }
+
+  /** Fog closes in round you: clear at your feet, a grey wall where your sight ends (sim/weather.ts). Thermal looks through it. */
+  private drawFog(day: number): void {
+    const now = weatherNow(this.world);
+    if (now.sky !== 'fog' || gogglesOn(this.world, this.me) === 'thermal') return;
+    const g = this.ctx, r = skySight(this.world), { x, y } = this.me, o = this.view.toScreen(x, y);
+    // A circle on the ground is an ellipse on the screen: wide along one diagonal, flat along the other.
+    const d = r * Math.SQRT1_2, wide = Math.abs(this.view.toScreen(x + d, y - d).x - o.x), flat = Math.abs(this.view.toScreen(x + d, y + d).y - o.y);
+    const c = `${Math.round(17 + 82 * day)},${Math.round(19 + 82 * day)},${Math.round(23 + 77 * day)}`, thick = now.k * (this.me.inSafe ? 0.35 : 0.94);
+    g.save();
+    g.translate(o.x, o.y);
+    g.scale(wide, flat);
+    const fog = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    for (const [at, a] of [[0, 0.06], [0.35, 0.18], [0.6, 0.42], [0.8, 0.72], [1, 0.96]]) fog.addColorStop(at, `rgba(${c},${a * thick})`);
+    g.fillStyle = fog;
+    g.fillRect(-this.w * 2 / wide, -this.h * 2 / flat, this.w * 4 / wide, this.h * 4 / flat);
+    g.restore();
   }
 
   /** Lights on guns: a laser's red thread to the first thing on its line, and the glare of someone else's torch. */
@@ -1659,6 +1698,8 @@ export class WarfareGame {
     if (this.skinReady && now < this.skinReady.until) return { text: t('warfare.skin.ready', { gun: t(`warfare.gun.${this.skinReady.gun}`), skin: t(`warfare.skin.${this.skinReady.skin}`) }), tone: 'info' };
     if (this.guide.step) return { text: t(`warfare.guide.${this.guide.step}${this.host.touch ? 'Touch' : ''}`), tone: 'info' };
     if (now < me.shieldUntil) return { text: t('warfare.shield'), tone: 'warn' };
+    const sky = weatherAt(now);
+    if (sky.untilChange < WEATHER.warn && sky.next !== sky.sky) return { text: t(`warfare.sky.soon.${sky.next}`, { time: clock(sky.untilChange) }), tone: 'warn' };
     if (drop && now < drop.lands) return { text: t('warfare.supply.inbound', { time: clock(drop.lands - now) }), tone: 'warn' };
     // In Haven the quiet line takes turns: what is left to do today, then the outposts.
     const left = me.inSafe && Math.floor(now / 8) % 2 ? this.todayView().goals.find(c => c.n < c.need) : undefined;
@@ -1889,6 +1930,7 @@ export class WarfareGame {
   // ── Playwright hooks (only when a browser is driven by automation) ──────
 
   private exposeTestHooks(): void {
+    this.world.sky = 'clear'; // the real sky depends on the hour a test happens to run
     (window as unknown as Record<string, unknown>)['__warfare'] = {
       state: () => ({
         x: this.me.x, y: this.me.y, alive: this.me.alive, inSafe: this.me.inSafe, hp: this.me.hp,
@@ -1898,6 +1940,11 @@ export class WarfareGame {
         risen: !!this.me.risen, infected: !!this.me.infection, wear: this.wear(), night: clockAt(this.world.time).night, planks: this.me.planks, boarding: this.me.boarding,
         kinds: this.world.zombies.reduce<Record<string, number>>((n, z) => ((n[z.kind ?? 'walker'] = (n[z.kind ?? 'walker'] ?? 0) + 1), n), {}),
       }),
+      /** Hold one sky over the front, or null for the real one. */
+      setWeather: (sky: Sky | null) => { this.world.sky = sky ?? undefined; },
+      /** Jump to the next lightning (under a storm). */
+      nextBolt: () => { const w = this.world; for (let i = 0; i < 400 && !litByBolt(w); i++) w.time += 0.1; return litByBolt(w); },
+      tracks: () => this.world.weather.tracks.map(t => ({ x: t.x, y: t.y })),
       /** Jump the world clock to `phase` seconds into the 40-minute day (0–1800 day, 1800–2400 night). */
       setClock: (phase: number) => { const w = this.world; w.time = Math.floor(w.time / 2400) * 2400 + phase; },
       /** Die to the dead right now and rise as a zombie (screenshots and playtests). */

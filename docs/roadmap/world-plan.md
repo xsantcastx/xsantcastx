@@ -100,6 +100,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > round them; rounds lost when a long mag came off with a full bag; armour kept after taking the plate off; kills that
 > paid nothing after a reload; and a damaged save that locked its owner out.
 >
+> **2026-12-23, Warfare weather (owner-approved idea):** a new sky every 20 minutes, the same for everyone, called out a
+> minute ahead: clear, rain (sneaking works), fog (8 tiles of sight, thermal sees through), thunderstorm (lightning shows
+> everyone for half a second) and ashfall (footprints for 30 s). `sim/weather.ts`, `client/weather3d.ts`, card
+> `docs/warfare/design/weather.md`. Next from the same list: the Zombie King.
+>
 > **2026-12-23, Warfare with friends (owner: "I'm dying to test this with my friends"):** the server now sends everything
 > the solo game shows: how others are dressed and armed, loot on the ground, prices on heads, the supply drop, your own
 > news and gun papers. A player is a secret their device keeps, so their soldier is saved between visits, waits 20 s
@@ -164,7 +169,7 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > territories, one per district; stand in the circle and your banner goes up and pays Scrap to the account every minute
 > (`sim/territory.ts`). The day's best killers are on a wall in Haven and win that day's skin at midnight UTC; the Hall of
 > Fame beside it keeps all-time killers, famous guns with their owners, King slayers and first Legends (`sim/fame.ts`,
-> CC0 statue). One Locker tab, War, with three pages. Online: messages `points` and `fame`, protocol 11, the board is
+> CC0 statue). One Locker tab, War, with three pages. Online: messages `points` and `fame`, protocol 12, the board is
 > shared by every front and saved beside the soldiers. Cards `docs/warfare/design/territories.md`, `war-banners.md`,
 > `daily-board.md`, `hall-of-fame.md`; held by `e2e/play-warfare-war.spec.ts` and the soak rule `points`. Waiting:
 > trading banners (Exchange), season champions (seasons).
@@ -195,6 +200,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Locker's footer (`xw.sound`). Known limit: online, another player's suppressor is not on the wire yet, so theirs
 > sounds unsuppressed until `shot` carries it. Later that day the guns, the dead, reloads, steps, doors and loot were
 > replaced with CC0 recordings (sources in `scripts/warfare-sound/README.md`).
+>
+> **2026-12-23, Warfare online (owner: "I'm dying to test this with my friends", "yeah money is ok", "just go to vercel
+> when possible"):** the live site plays on a real server. It runs on Vercel, sleeps when nobody plays, and is woken by the
+> first player (`game-server/api/front.ts`; how it works, its limits and how to switch it off: `game-server/DEPLOY.md`).
+> When it cannot be reached the game plays the bots. Localhost, tests and previews always play the bots.
 
 ---
 

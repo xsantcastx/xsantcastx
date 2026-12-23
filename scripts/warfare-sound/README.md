@@ -39,3 +39,6 @@ Only CC0, checked on the source page:
 | [Bi-plane flyby](https://freesound.org/people/itinerantmonk108/sounds/648720/) | itinerantmonk108 | `plane` |
 | [Wooden crate impact](https://freesound.org/people/DeltaCode/sounds/667655/), break [1](https://freesound.org/people/DeltaCode/sounds/667653/) and [2](https://freesound.org/people/DeltaCode/sounds/667652/) | DeltaCode | `crate_land`, `crate_open` |
 | [Road flare](https://freesound.org/people/frankelmedico/sounds/348766/) | frankelmedico | `flare` |
+| [Rain in the city](https://freesound.org/people/animationIsaac/sounds/162190/) | animationIsaac | `bed_rain` |
+| Thunder: [loud](https://freesound.org/people/Pingel/sounds/2689/), [clap](https://freesound.org/people/jzielke011/sounds/338088/), [distant](https://freesound.org/people/mikala_oidua/sounds/347562/) | Pingel, jzielke011, mikala_oidua | `thunder` |
+| [Puddle footsteps](https://freesound.org/people/patchytherat/sounds/531566/) | patchytherat | `splash` |

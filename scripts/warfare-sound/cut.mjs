@@ -4,7 +4,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { drive as squash, fadeOut, filter, normalise, SR } from './dsp.mjs';
+import { drive as squash, fadeOut, filter, normalise, seamless, SR } from './dsp.mjs';
 import { encode } from './build.mjs';
 import { CUTS } from './recordings.mjs';
 
@@ -12,13 +12,14 @@ const [dir, ...only] = process.argv.slice(2);
 if (!dir) { console.error('usage: node scripts/warfare-sound/cut.mjs <download folder> [names…]'); process.exit(1); }
 for (const [name, takes] of Object.entries(CUTS)) {
   if (only.length && !only.includes(name)) continue;
-  for (const [i, [file, from, to, { rate = 1, hp, lp, drive = 0, fade = 0.03 } = {}]] of takes.entries()) {
+  for (const [i, [file, from, to, { rate = 1, hp, lp, drive = 0, fade = 0.03, loop = false } = {}]] of takes.entries()) {
     const r = spawnSync('ffmpeg', ['-v', 'error', '-i', join(dir, file), '-ss', String(from), '-to', String(to), '-af', `aresample=${SR},asetrate=${Math.round(SR * rate)},aresample=${SR}`, '-ac', '1', '-f', 'f32le', '-'], { maxBuffer: 1 << 28 });
     if (r.status !== 0 || !r.stdout.length) { console.error(`${name}-${i}: ${file}\n${r.stderr}`); process.exit(1); }
     let pcm = new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + r.stdout.length));
     if (hp) pcm = filter(pcm, 'hp', hp);
     if (lp) pcm = filter(pcm, 'lp', lp);
     if (drive) pcm = squash(normalise(pcm, 1), drive);
-    encode(`${name}-${i}`, fadeOut(normalise(pcm), fade));
+    if (loop) encode(`${name}-${i}`, normalise(seamless(pcm, 10)), '40k');
+    else encode(`${name}-${i}`, fadeOut(normalise(pcm), fade));
   }
 }

@@ -200,7 +200,8 @@ function decalMesh(fields: InstanceFields, tex: Texture, list: Placed[], opts: {
 export interface Dressing {
   /** Lamp flicker, drifting ash, embers and fog, centred on the camera focus (tile units). */
   /** `day` 0 (night) … 1 (full day): street lamps fade out by day; the fire pit keeps burning. */
-  update(t: number, dt: number, fx: number, fz: number, day?: number): void;
+  /** `mist` 0 … 1: how thick the low fog lies (sim/weather.ts). */
+  update(t: number, dt: number, fx: number, fz: number, day?: number, mist?: number): void;
   /** The built-in cars, sandbags and lamps, hidden once the city kit (city.ts) draws those props. */
   readonly kitted: readonly Field[];
 }
@@ -265,6 +266,7 @@ export function buildDressing(scene: Scene, fields: InstanceFields, map: WarMap,
   const fog = new InstancedMesh(new PlaneGeometry(BOXW * 1.6, BOXW * 1.6).rotateX(-Math.PI / 2), new MeshLambertMaterial({ map: fogTex, transparent: true, opacity: 0.6, depthWrite: false, color: new Color(0x9aa2b4) }), 2);
   fog.frustumCulled = false;
   fog.renderOrder = 2;
+  const fogMat = fog.material as MeshLambertMaterial;
   scene.add(fog);
   const FOG_SPAN = 14;
   fogTex.repeat.set((BOXW * 1.6) / FOG_SPAN, (BOXW * 1.6) / FOG_SPAN);
@@ -274,7 +276,7 @@ export function buildDressing(scene: Scene, fields: InstanceFields, map: WarMap,
 
   return {
     kitted,
-    update(t: number, dt: number, fx: number, fz: number, day = 0): void {
+    update(t: number, dt: number, fx: number, fz: number, day = 0, mist = 0): void {
       lit.forEach((l, i) => {
         let k = 0.9 + Math.sin(t * 13 + l.phase) * 0.06 + Math.sin(t * 31 + l.phase * 2) * 0.04;
         if (l.y > 1) k *= 1 - 0.9 * day; // a lamp's glow is lost in daylight (they read as lit lamps at noon)
@@ -303,6 +305,7 @@ export function buildDressing(scene: Scene, fields: InstanceFields, map: WarMap,
       ashGeo.attributes['position'].needsUpdate = true;
       embGeo.attributes['position'].needsUpdate = true;
 
+      fogMat.opacity = 0.6 + 0.35 * mist;
       // Two fog layers drifting at different speeds, so the wisps change shape.
       for (let i = 0; i < 2; i++) {
         o.position.set(fx + i * 3.1, 0.35 + i * 0.5, fz - i * 2.3);

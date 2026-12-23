@@ -45,6 +45,8 @@ export type LedgerKind =
   | 'supplyDrop'
   // Thrown and swung (sim/arms.ts), name = item id: a throw (`dist` = how far), what it did when it went off, a swing.
   | 'throw' | 'burst' | 'swing'
+  // The sky turned (sim/weather.ts): name = clear, rain, fog, storm or ash.
+  | 'weather'
   // A daily challenge finished (sim/challenges.ts): name = its id, n = Scrap paid.
   | 'challenge'
   // Territories (sim/territory.ts): name = taken, lost or left and which point; Scrap banked for the points held this

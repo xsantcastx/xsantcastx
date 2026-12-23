@@ -15,11 +15,14 @@ import { itemDef, type Rarity } from '../sim/items';
 import type { SupplyDrop } from '../sim/supply';
 import { inHaven, lineOfSight, type Soldier, type WarEvent, type World, type Zombie } from '../sim/world';
 import { clockAt, kindOf } from '../sim/zombies';
-import { BED_LOOP_S, place, SOUNDS, shotSound, type SoundDef, type SoundName } from './sound-bank';
+import { indoors, lastBolt, rainOf, skyNoise, WEATHER, weatherNow } from '../sim/weather';
+import { BED_LOOP_S, type Later, place, SOUNDS, shotSound, type SoundDef, type SoundName } from './sound-bank';
 import { FALL_S } from './supply3d';
 
 const KEY = 'xw.sound';
-const BEDS = ['bed_day', 'bed_night', 'bed_haven'] as const;
+const BEDS = ['bed_day', 'bed_night', 'bed_haven', 'bed_rain'] as const;
+/** Feet: rain drowns these more than it does gunfire. */
+const FEET: ReadonlySet<SoundName> = new Set<SoundName>(['step', 'splash', 'shuffle']);
 /** Most sounds at once; past it, a new one is dropped unless it is yours. */
 const MAX_VOICES = 28;
 /** The same sound from the same source inside this time is one sound (a shotgun's eight pellets are one shot). */
@@ -128,8 +131,16 @@ export class WarSound {
   }
   private bus: AudioNode | null = null;
 
-  private async load(ctx: AudioContext): Promise<void> {
-    await Promise.all((Object.entries(SOUNDS) as [SoundName, SoundDef][]).flatMap(([name, def]) => Array.from({ length: def.takes }, async (_, i) => {
+  /** Sounds most visits never need, fetched the first time they are about to be. */
+  private readonly asked = new Set<Later>();
+  private need(what: Later): void {
+    if (this.asked.has(what) || !this.ctx) return;
+    this.asked.add(what);
+    void this.load(this.ctx, what);
+  }
+
+  private async load(ctx: AudioContext, later?: Later): Promise<void> {
+    await Promise.all((Object.entries(SOUNDS) as [SoundName, SoundDef][]).filter(([, d]) => d.later === later).flatMap(([name, def]) => Array.from({ length: def.takes }, async (_, i) => {
       try {
         const r = await fetch(`/assets/warfare/sounds/${name}-${i}.mp3`);
         if (!r.ok) throw new Error(String(r.status));
@@ -172,7 +183,7 @@ export class WarSound {
     if (this.voices >= MAX_VOICES && !mine) return;
     let p = { gain: 1, pan: 0, cutoff: 0 };
     if (at && !mine) {
-      const dx = at.x - this.me.x, dy = at.y - this.me.y, range = def.range ?? 600;
+      const dx = at.x - this.me.x, dy = at.y - this.me.y, range = (def.range ?? 600) * skyNoise(this.world, FEET.has(name) ? WEATHER.rainSteps : WEATHER.rainNoise);
       if (dx * dx + dy * dy >= range * range) return; // most of the city, most of the time
       const heard = place(dx, dy, range, this.right, !lineOfSight(this.world, this.me.x, this.me.y, at.x, at.y, 0.95, 0.95));
       if (!heard || heard.gain * vol < 0.004) return;
@@ -285,6 +296,7 @@ export class WarSound {
   update(): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
     this.ambience();
+    this.thunder();
     this.flyover();
     this.calling();
     for (const s of this.world.soldiers.values()) this.soldier(s);
@@ -292,13 +304,26 @@ export class WarSound {
     this.myself();
   }
 
-  /** Wind by day, a droning dark by night, and Haven's generator and fire as you come near it. */
+  /** The bolt is seen first; the thunder follows, later and duller the further off it struck. */
+  private bolt = 0;
+  private thunder(): void {
+    const b = lastBolt(this.world);
+    if (!b || b.at === this.bolt || this.world.time < b.at + 0.3 + b.roll * 2.2) return;
+    this.bolt = b.at;
+    if (this.world.time - b.at < 4) this.play('thunder', undefined, '', (1 - 0.55 * b.roll) * (indoors(this.world, this.me.x, this.me.y) ? 0.6 : 1));
+  }
+
+  /** Wind by day, a droning dark by night, Haven's generator and fire as you come near it, and the rain over it all. */
   private ambience(): void {
     const day = clockAt(this.world.time).daylight;
     const out = Math.hypot(this.me.x - MAP_PX / 2, this.me.y - MAP_PX / 2) - HAVEN_RADIUS * 0.6;
     const haven = Math.max(0, Math.min(1, 1 - out / (HAVEN_RADIUS * 1.2)));
-    const now = this.ctx!.currentTime;
-    for (const [name, k] of [['bed_day', day * (1 - haven * 0.5)], ['bed_night', (1 - day) * (1 - haven * 0.6)], ['bed_haven', haven]] as const) {
+    const now = this.ctx!.currentTime, sky = weatherNow(this.world), rain = rainOf(sky);
+    const coming = sky.untilChange < WEATHER.warn ? sky.next : null;
+    if (rain || coming === 'rain' || coming === 'storm') this.need('rain');
+    if (sky.sky === 'storm' || coming === 'storm') this.need('storm');
+    const dry = 1 - 0.6 * rain, roof = indoors(this.world, this.me.x, this.me.y) ? 0.45 : 1;
+    for (const [name, k] of [['bed_day', day * (1 - haven * 0.5) * dry], ['bed_night', (1 - day) * (1 - haven * 0.6) * dry], ['bed_haven', haven], ['bed_rain', rain * roof * (sky.sky === 'storm' ? 1.25 : 1)]] as const) {
       this.beds.get(name)?.gain.setTargetAtTime(SOUNDS[name].gain * k, now, 0.5);
     }
   }
@@ -331,7 +356,7 @@ export class WarSound {
       e.walked = 0;
       if (s.risen) this.play('shuffle', s, s.id);
       else if (s.stance === 'prone') this.play('shuffle', s, s.id, 0.45);
-      else this.play('step', s, s.id, s.stance === 'crouch' ? 0.35 : 1);
+      else this.play(rainOf(weatherNow(this.world)) > 0.4 && !indoors(this.world, s.x, s.y) ? 'splash' : 'step', s, s.id, s.stance === 'crouch' ? 0.35 : 1);
     }
     // A reload is heard in its parts, wherever it has got to; swapping guns cuts it short.
     if (s.reloadUntil !== e.reload) { e.reload = s.reloadUntil; e.part = 0; }
