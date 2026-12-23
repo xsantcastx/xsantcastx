@@ -11,7 +11,7 @@
  *   step(w, 1 / 60);             // fixed steps
  *   w.events                     // shots, hits and kills since the last drain
  */
-import { type ArmsHooks, type ArmsState, armsTick, createArms, useArms } from './arms';
+import { type ArmsHooks, type ArmsState, armsTick, createArms, dealt, useArms } from './arms';
 import {
   createArmory, dropGun, gunDamage, gunHit, gunPlayerKill, gunRecord, gunShot, gunSummary, gunZombieKill, issueGun,
   nameGun, settleKillLoot, type Armory, type GunSummary,
@@ -161,7 +161,8 @@ export type WarEvent =
   | { type: 'shot'; by: string; weapon: WeaponId; x1: number; y1: number; x2: number; y2: number }
   // For a soldier hit: who was hit, and where the shot came from (fromX/fromY are left out for a silenced gun
   // once the server filters it, so the victim only gets a rough direction).
-  | { type: 'hit'; x: number; y: number; zombie: boolean; victim?: string; fromX?: number; fromY?: number; silenced?: boolean }
+  // `by`, `dmg` and `armour` are for the shooter's own hit marker (client/feedback.ts); a server sends them to nobody else.
+  | { type: 'hit'; x: number; y: number; zombie: boolean; victim?: string; fromX?: number; fromY?: number; silenced?: boolean; by?: string; dmg?: number; armour?: 'soak' | 'broke' }
   | { type: 'kill'; killer: string; killerName: string; victim: string; victimName: string; weapon: WeaponId; /** What did it when it was not the gun (sim/arms.ts). */ tool?: string; asZombie?: boolean }
   | { type: 'zombieKill'; killer: string; x: number; y: number }
   | { type: 'death'; victim: string; by: string }
@@ -557,7 +558,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
     hitZ.hp -= dmg;
     gunHit(w.armory, gun.serial, dmg);
     hitZ.targetId = s.id;
-    w.events.push({ type: 'hit', x: x2, y: y2, zombie: true });
+    w.events.push({ type: 'hit', x: x2, y: y2, zombie: true, ...dealt(s.id, dmg) });
     const zid = `z:${hitZ.id}`;
     const zombieType = kindOf(hitZ);
     record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: zid, weapon: gun.id, serial: gun.serial, x: x2, y: y2, dmg, hpAfter: Math.max(0, hitZ.hp), dist, zombieType });
@@ -565,7 +566,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   } else if (hitS) {
     if (canBeHurt(w, hitS)) {
       s.combatUntil = hitS.combatUntil = w.time + COMBAT_TAG_S;
-      w.events.push({ type: 'hit', x: x2, y: y2, zombie: false, victim: hitS.id, fromX: s.x, fromY: s.y, silenced });
+      w.events.push({ type: 'hit', x: x2, y: y2, zombie: false, victim: hitS.id, fromX: s.x, fromY: s.y, silenced, ...dealt(s.id, dmg, hitS) });
       record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: hitS.id, weapon: gun.id, serial: gun.serial, x: x2, y: y2, dmg, hpAfter: Math.max(0, hitS.hp - dmg), dist });
       gunHit(w.armory, gun.serial, dmg);
       botHurt(w, hitS, s, silenced);

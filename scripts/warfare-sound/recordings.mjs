@@ -13,6 +13,9 @@ export const SOURCES = {
   'cc1/': 'https://opengameart.org/content/100-cc0-sfx',
   'cc2/': 'https://opengameart.org/content/100-cc0-sfx-2',
   'reload/': 'https://opengameart.org/content/gun-reload-sounds',
+  'bfh/': 'https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx',
+  'metal/': 'https://opengameart.org/content/metal-impact-sounds',
+  'ding/': 'https://opengameart.org/content/4-metal-dingsrings',
   'guns/': 'https://opengameart.org/content/the-free-firearm-sound-library',
   'plane.mp3': 'https://freesound.org/people/itinerantmonk108/sounds/648720/',
   'landA.mp3': 'https://freesound.org/people/DeltaCode/sounds/667655/',
@@ -52,6 +55,12 @@ export const CUTS = {
   pickup: [whole('rpg/cloth1.ogg', { fade: 0.1 }), whole('rpg/clothBelt.ogg', { fade: 0.1 })],
   bandage: [whole('rpg/clothBelt2.ogg', { rate: 0.8 })],
   scrap: [whole('rpg/handleCoins.ogg')],
+  // Your own hits: a short dry knock (it plays up to ten times a second), a clink on plate, a ring as the plate gives.
+  hit_mark: [['bfh/bfh1_hit_05.ogg', 0.004, 0.09, { lp: 6000 }], ['bfh/bfh1_hit_09.ogg', 0.034, 0.12, { lp: 6000 }], ['bfh/bfh1_rock_hit_01.ogg', 0, 0.09, { lp: 6000 }]],
+  hit_armour: [['metal/clink1_0.wav', 0.03, 0.17], ['metal/clink2.wav', 0.04, 0.17], ['metal/clink3.wav', 0.025, 0.17]],
+  armour_break: [['metal/bing1.wav', 0.03, 0.55, { rate: 0.8, drive: 2, fade: 0.2 }]],
+  find_rare: [['ding/ding.4.ogg', 0.01, 0.64, { fade: 0.25 }]],
+  find_epic: [['ding/ding.2.ogg', 0.12, 1.7, { rate: 0.8, fade: 0.9 }]],
   plane: [['plane.mp3', 0, 11.5, { fade: 4 }]], // overhead at about 4.5 s (client/sound.ts PLANE_NEAR_S)
   crate_land: [['landA.mp3', 0, 1, { rate: 0.8, fade: 0.1 }]],
   crate_open: [['openA.mp3', 0, 2, { fade: 0.2 }], ['openB.mp3', 0, 2, { fade: 0.1 }]],

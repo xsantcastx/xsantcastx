@@ -19,7 +19,7 @@ import { batter } from './openings';
 import { sameParty } from './party';
 import { COMBAT_TAG_S, SOLDIER_RADIUS, TILE, ZOMBIE_RADIUS } from './rules';
 import type { Soldier, World, Zombie } from './world';
-import { makeNoise } from './zombies';
+import { makeNoise, RISEN } from './zombies';
 
 /** A blast is whole for the first third of its circle and falls to this share at the edge. */
 export const BLAST_EDGE = 0.25;
@@ -167,19 +167,27 @@ function blast(w: World, t: Thrown, def: ThrowDef, hooks: ArmsHooks): void {
   makeNoise(w, t.x, t.y, BLAST_NOISE);
 }
 
+/** What a hit event says to the one who made it: the damage, and whether armour took it or gave way. */
+export function dealt(by: string | undefined, dmg: number, o?: Soldier): { by?: string; dmg: number; armour?: 'soak' | 'broke' } {
+  const n = o?.risen ? dmg * RISEN.hurt : dmg;
+  return { by, dmg: n, ...(o && o.armour > 0 ? { armour: o.armour > n ? 'soak' as const : 'broke' as const } : {}) };
+}
+
 /** Hurt everyone in the circle with no wall between, yourself included; your party is spared, as with bullets. */
 function caught(w: World, t: Thrown, def: ThrowDef, hooks: ArmsHooks, dmg: (d: number) => number): void {
   const by = w.soldiers.get(t.by) ?? null;
   for (const z of [...w.zombies]) {
     const d = Math.hypot(z.x - t.x, z.y - t.y);
-    if (d <= def.radius && reaches(w, t.x, t.y, z.x, z.y)) hooks.hurtZombie(w, z, dmg(d), by, t.item, d);
+    if (d > def.radius || !reaches(w, t.x, t.y, z.x, z.y)) continue;
+    w.events.push({ type: 'hit', x: z.x, y: z.y, zombie: true, ...dealt(by?.id, dmg(d)) });
+    hooks.hurtZombie(w, z, dmg(d), by, t.item, d);
   }
   for (const s of [...w.soldiers.values()]) {
     const d = Math.hypot(s.x - t.x, s.y - t.y);
     if (d > def.radius || !hooks.canBeHurt(w, s) || (by && by !== s && sameParty(w, by.id, s.id)) || !reaches(w, t.x, t.y, s.x, s.y)) continue;
     const own = by === s;
     if (!own) { s.combatUntil = w.time + COMBAT_TAG_S; if (by) by.combatUntil = s.combatUntil; }
-    w.events.push({ type: 'hit', x: s.x, y: s.y, zombie: !!s.risen, victim: s.id, fromX: t.x, fromY: t.y });
+    w.events.push({ type: 'hit', x: s.x, y: s.y, zombie: !!s.risen, victim: s.id, fromX: t.x, fromY: t.y, ...dealt(own ? undefined : by?.id, dmg(d), s) });
     if (by && !own) hooks.botHurt(w, s, by);
     hooks.hurtSoldier(w, s, dmg(d), own ? null : by, t.item, d);
   }
@@ -214,11 +222,11 @@ function swing(w: World, s: Soldier, hooks: ArmsHooks): void {
       if (circleFree(w.map, nx, ny, ZOMBIE_RADIUS) && !hooks.inSafeZone(nx, ny, w.time)) { z.x = nx; z.y = ny; }
       z.biteAt = Math.max(z.biteAt, w.time + STAGGER_S);
       z.targetId = s.id;
-      w.events.push({ type: 'hit', x: z.x, y: z.y, zombie: true });
+      w.events.push({ type: 'hit', x: z.x, y: z.y, zombie: true, ...dealt(s.id, def.damage) });
       hooks.hurtZombie(w, z, def.damage, s, item, d);
     } else if (o) {
       s.combatUntil = o.combatUntil = w.time + COMBAT_TAG_S;
-      w.events.push({ type: 'hit', x: o.x, y: o.y, zombie: !!o.risen, victim: o.id, fromX: s.x, fromY: s.y });
+      w.events.push({ type: 'hit', x: o.x, y: o.y, zombie: !!o.risen, victim: o.id, fromX: s.x, fromY: s.y, ...dealt(s.id, def.damage, o) });
       hooks.botHurt(w, o, s);
       hooks.hurtSoldier(w, o, def.damage, s, item, d);
     }
