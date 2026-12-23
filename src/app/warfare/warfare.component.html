@@ -27,7 +27,7 @@
   <div #bag class="wf-bag" [class.wf-h-off]="menuOpen()"></div>
 
   @if (broken()) {
-    <div class="wf-loading" role="alert" data-testid="wf-no3d">
+    <div class="wf-loading wf-no3d" role="alert" data-testid="wf-no3d">
       <p>{{ t('warfare.no3d') }} <a routerLink="/play">{{ t('warfare.menu.library') }}</a></p>
     </div>
   } @else if (!started()) {

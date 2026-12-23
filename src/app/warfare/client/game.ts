@@ -12,7 +12,7 @@ import {
 import { type Stance, STANCES, VISION_RANGE } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
 import { paintMap, WarHud, type ChipTone } from './hud-dom';
-import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World } from '../sim/world';
+import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 import { FrontNet, frontServerUrl } from './net';
 import { WarScene } from './scene3d';
 import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey } from '../sim/zombies';
@@ -1840,7 +1840,12 @@ export class WarfareGame {
       addWalker: (x: number, y: number) => {
         this.world.zombies.push({ id: 900000 + this.world.zombies.length, x, y, hp: 60, maxHp: 60, heat: 2, targetId: null, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0 });
       },
-      zombie: () => { const z = this.world.zombies[0]; return z ? { x: z.x, y: z.y } : null; },
+      /** The nearest of the dead (world px). */
+      zombie: () => {
+        const far = (z: { x: number; y: number }) => Math.hypot(z.x - this.me.x, z.y - this.me.y);
+        const z = this.world.zombies.reduce<Zombie | null>((a, b) => (!a || far(b) < far(a) ? b : a), null);
+        return z ? { x: z.x, y: z.y } : null;
+      },
       /** A bot invites you (the Accept / Decline chip). */
       botInvite: () => (this.social as LocalSocial).botInvite?.(),
       party: () => this.social.party()?.members.map(m => m.name) ?? [],
