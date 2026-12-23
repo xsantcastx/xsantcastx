@@ -17,8 +17,8 @@ import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 import type { ZombieKind } from './zombies';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. */
-export const PROTOCOL_VERSION = 10;
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. */
+export const PROTOCOL_VERSION = 11;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
 export const MAX_FRONT_PLAYERS = 100;

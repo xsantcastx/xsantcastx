@@ -29,8 +29,8 @@ import { addTodayKill, readToday, type TodayKills } from './today';
 import { ChatPanel } from './chat-ui';
 import { BagPanel, type BagPile, type BagView, cellsOf, RARITY_COLOR } from './bag-ui';
 import { applyBagOp, type BagOp, bestMedicine, type Blip, handStats, heartbeat, reserveAmmo } from '../sim/bag';
-import { BAG_COLS, bagRows } from '../sim/inventory';
-import { HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, type Mount } from '../sim/items';
+import { BAG_COLS, bagRows, type ItemInst } from '../sim/inventory';
+import { HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, ITEMS, type Mount } from '../sim/items';
 import { hasRoomFor, LOOT_REACH, materialise, nearestCrate, nearestPile, rarityRank, sizer, spill, takeFromPile } from '../sim/loot';
 import { addToBag } from '../sim/inventory';
 import { blade, BUTT, inHand } from '../sim/arms';
@@ -73,6 +73,10 @@ const HURT_HP = 40;
 const THUMB_AIM = 0.16;
 /** A gun is held this high (tiles): the mouse aims at the point above the ground there, where the shot is seen to pass. */
 const GUN_H = 1;
+/** Every kind of grenade, in the order T goes round them. */
+const THROWABLES = [...ITEMS.values()].filter(d => d.throwable).map(d => d.id);
+/** The white of a flash clears over this long after your sight is back. */
+const BLIND_FADE_S = 0.8;
 /** Half the width of a body on screen (px): the crosshair is on them inside it. */
 const BODY_PX = 15;
 /** Lines of a pile's contents shown when you stand over it. */
@@ -89,7 +93,7 @@ export interface GameHost {
   /** Your soldier and the city can be shown (scene3d.ts `ready`): lift the loading cover. */
   onReady: () => void;
   /** What is in the throwing hand changed (the phone's throw button shows it). */
-  onThrowable: (held: { id: string; qty: number } | null) => void;
+  onThrowable: (held: { id: string; qty: number; /** The other kind you could switch to. */ next?: string } | null) => void;
   onStance: (s: Stance) => void;
   /** You spoke to the Judge: open the Locker on his page. */
   onJudge: () => void;
@@ -471,6 +475,20 @@ export class WarfareGame {
     if (med) this.bagOp({ op: 'use', uid: med.uid });
   }
 
+  /** Another kind of grenade than the one in your hand, if the bag holds one: the next in the catalogue's order. */
+  private otherThrowable(): ItemInst | undefined {
+    const held = inHand(this.me);
+    if (!held) return undefined;
+    const order = (id: string) => (THROWABLES.indexOf(id) - THROWABLES.indexOf(held.id) + THROWABLES.length) % THROWABLES.length;
+    return this.me.inv.bag.map(p => this.me.inv.items.get(p.uid)!).filter(i => i.id !== held.id && THROWABLES.includes(i.id)).sort((a, b) => order(a.id) - order(b.id))[0];
+  }
+
+  /** T, or the small grenade button: that one comes to hand. */
+  private nextThrow(): void {
+    const other = this.me.alive && !this.me.risen ? this.otherThrowable() : undefined;
+    if (other) this.bagOp({ op: 'equip', uid: other.uid, slot: 'throwable' });
+  }
+
   /** The spare main gun (Gun II) comes to hand; the one it replaces takes its holster. */
   private drawSpare(): boolean {
     const uid = this.me.inv.equip.gun2;
@@ -504,7 +522,8 @@ export class WarfareGame {
   leaveParty(): void { this.social.leaveParty(); }
 
   /** From the phone buttons. */
-  press(what: 'reload' | 'swap' | 'stance' | 'use' | 'heal' | 'throw' | 'hit'): void {
+  press(what: 'reload' | 'swap' | 'stance' | 'use' | 'heal' | 'throw' | 'nextThrow' | 'hit'): void {
+    if (what === 'nextThrow') { this.nextThrow(); return; }
     if (what === 'throw') { this.pressedThrow = true; return; }
     if (what === 'hit') { this.pressedHit = true; return; }
     if (what === 'use') { const k = this.atKeeper(); if (k) this.talk(k); else this.pressedUse = true; return; }
@@ -672,10 +691,10 @@ export class WarfareGame {
   private posture: Stance = 'stand';
   private showHeld(): void {
     if (this.me.stance !== this.posture) this.host.onStance(this.posture = this.me.stance);
-    const held = this.me.alive && !this.me.risen ? inHand(this.me) : undefined, now = held ? `${held.id}:${held.qty}` : '';
+    const held = this.me.alive && !this.me.risen ? inHand(this.me) : undefined, next = held && this.otherThrowable()?.id, now = held ? `${held.id}:${held.qty}:${next}` : '';
     if (now === this.held) return;
     this.held = now;
-    this.host.onThrowable(held ? { id: held.id, qty: held.qty } : null);
+    this.host.onThrowable(held ? { id: held.id, qty: held.qty, next } : null);
   }
 
   private consumeEvents(): void {
@@ -731,6 +750,8 @@ export class WarfareGame {
         if (e.who === ME) { this.say(`warfare.market.news.${e.what}`, { what: this.host.t(goodsName(e.id)), n: e.n.toLocaleString() }); this.save(); }
       } else if (e.type === 'opening') {
         this.view.refreshOpening(e.i);
+      } else if (e.type === 'blinded') {
+        if (e.victim === ME) this.me.blindUntil = e.until;
       } else if (e.type === 'blast') {
         if (this.onScreen(e.x, e.y)) this.view.addBlast(e.x, e.y);
       } else if (e.type === 'throw' || e.type === 'swing' || e.type === 'burst') {
@@ -902,6 +923,16 @@ export class WarfareGame {
    * only a light veil, 2026-12-19),
    * with walls casting the cone's shadows. Drawn as a mask over the 3D view.
    */
+  /** Blinded: white, then the world comes back through it. Asked for less motion, the screen goes dark instead of bright. */
+  private drawBlind(): void {
+    const left = (this.me.blindUntil ?? 0) - this.world.time + BLIND_FADE_S;
+    if (!this.me.alive || left <= 0) return;
+    const a = Math.min(1, left / (BLIND_FADE_S * 1.6));
+    this.ctx.fillStyle = this.calm.matches ? `rgba(12,11,10,${a * 0.9})` : `rgba(244,240,230,${a * 0.96})`;
+    this.ctx.fillRect(0, 0, this.w, this.h);
+  }
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+
   private drawDarkness(): void {
     if (!this.me.alive) return;
     const m = this.mask;
@@ -1185,6 +1216,7 @@ export class WarfareGame {
     g.fillStyle = v;
     g.fillRect(0, 0, this.w, this.h);
     this.drawDarkness();
+    this.drawBlind();
     this.drawGunLights();
     if (this.me.alive) this.drawHeat();
     if (this.me.risen) this.drawRot();
@@ -1727,6 +1759,8 @@ export class WarfareGame {
     // What the throw key throws, under the rounds; a phone has it on the button.
     const held = this.host.touch ? undefined : inHand(me);
     if (held) text(g, `G  ${this.host.t(`warfare.item.${held.id}`)}${held.qty > 1 ? ` ×${held.qty}` : ''}`, x, y + 16, 12, '#8d7a5c', 'left');
+    const other = held && this.otherThrowable();
+    if (other) text(g, `T  ${this.host.t(`warfare.item.${other.id}`)}`, x, y + 31, 12, '#6f6049', 'left');
   }
 
   /** A thin ring filling clockwise from the top. */
@@ -1796,6 +1830,7 @@ export class WarfareGame {
       if (e.code === 'Digit3' && !e.repeat) this.drawSpare();
       // Kept until the next step, so a quick press counts on a slow frame too.
       if (e.code === 'KeyG' && !e.repeat) this.pressedThrow = true;
+      if (e.code === 'KeyT' && !e.repeat) this.nextThrow();
       if (e.code === 'KeyV' && !e.repeat) this.pressedHit = true;
       if (e.code === 'KeyH' && !e.repeat) this.heal();
       const keeper = e.code === 'KeyE' ? this.atKeeper() : null;
@@ -1865,6 +1900,8 @@ export class WarfareGame {
         risen: !!this.me.risen, infected: !!this.me.infection, wear: this.wear(), night: clockAt(this.world.time).night, planks: this.me.planks, boarding: this.me.boarding,
         kinds: this.world.zombies.reduce<Record<string, number>>((n, z) => ((n[z.kind ?? 'walker'] = (n[z.kind ?? 'walker'] ?? 0) + 1), n), {}),
       }),
+      /** What is in the air or on the ground from a throw, what is in the hand, and how long you are blind. */
+      thrown: () => ({ time: this.world.time, live: this.world.arms.live.map(t => t.item), hand: inHand(this.me)?.id ?? null, blind: Math.max(0, (this.me.blindUntil ?? 0) - this.world.time) }),
       /** Hold one sky over the front, or null for the real one. */
       setWeather: (sky: Sky | null) => { this.world.sky = sky ?? undefined; },
       /** Jump to the next lightning (under a storm). */
