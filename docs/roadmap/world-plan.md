@@ -128,6 +128,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > soldier takes no orders behind the Locker (`WarfareGame.setMenu`) and takes them again once it shuts; Haven's posters
 > no longer come up blank; no 3D in the browser says so instead of loading for ever; a lost model file is asked for twice.
 >
+> **2026-12-23, Warfare played online by three browsers on a local server:** a party holds a territory together, and pets,
+> smoke, death bags and chat reach everyone. Fixed: on a slow device, typing made the browser hold the server's messages
+> back until the game hung up, and the chat line was lost (`client/net.ts` `behind`, `unsaid`).
+>
 > **2026-12-23, Warfare replay with weather, the King, the Exchange and pets:** the infection notice is loud for five
 > seconds and for the last thirty, one small line in between; no arrows over the button beside a keeper, and no supply
 > arrow over the King.
