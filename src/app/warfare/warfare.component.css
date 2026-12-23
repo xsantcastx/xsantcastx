@@ -141,7 +141,9 @@
 .wf-touch-btns .wf-next svg { position: absolute; right: 3px; bottom: 2px; width: 16px; height: 16px; }
 .wf-throw span { position: absolute; right: 5px; bottom: 2px; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 /* The dead have no gun, bag or stance, and the death lines need the room: only Use stays for a zombie. */
-.wf-h-dead ~ .wf-touch-btns, .wf-h-risen ~ .wf-touch-btns .wf-btn:not([data-testid='wf-use']) { visibility: hidden; }
+.wf-h-dead ~ .wf-touch-btns { visibility: hidden; }
+/* Gone, not only hidden: on a tall phone Use then drops to the thumb, clear of those lines. */
+.wf-h-risen ~ .wf-touch-btns .wf-btn:not([data-testid='wf-use']) { display: none; }
 @media (min-height: 600px) {
   .wf-touch-btns {
     right: max(12px, env(safe-area-inset-right));
@@ -301,13 +303,13 @@
     max-width: none;
   }
   :host ::ng-deep .wf-h-chip { font-size: 12px; padding: 6px 10px; text-align: center; white-space: normal; }
-  :host ::ng-deep .wf-h-kill { font-size: 12px; }
+  :host ::ng-deep .wf-h-kill { font-size: 12px; white-space: normal; text-align: center; text-wrap: balance; }
 }
 /* Phone on its side: the Locker goes beside the health orb; the notice in the top strip between the corners. */
 @media (max-height: 520px) {
   .wf-menu-btn { top: max(8px, env(safe-area-inset-top)); left: calc(max(8px, env(safe-area-inset-left)) + 100px); }
   :host ::ng-deep .wf-h-notes { top: max(8px, env(safe-area-inset-top)); bottom: auto; left: 212px; right: 212px; }
-  :host ::ng-deep .wf-h-chip, :host ::ng-deep .wf-h-kill { white-space: normal; text-wrap: balance; }
+  :host ::ng-deep .wf-h-chip { text-wrap: balance; }
 }
 
 /* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */
