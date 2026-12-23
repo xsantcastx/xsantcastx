@@ -19,6 +19,15 @@ export function readProfile(): unknown {
   try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; }
 }
 
+/** Today's board and the Hall of Fame of the war on this device (sim/fame.ts). */
+const FAME = 'xw.fame';
+export function readHall(): unknown {
+  try { return JSON.parse(localStorage.getItem(FAME) || 'null'); } catch { return null; }
+}
+export function writeHall(fame: object): void {
+  try { localStorage.setItem(FAME, JSON.stringify(fame)); } catch { /* storage blocked: this session only */ }
+}
+
 export function writeProfile(save: object): void {
   try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* storage blocked: this session only */ }
 }

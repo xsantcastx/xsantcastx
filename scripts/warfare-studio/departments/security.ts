@@ -74,7 +74,7 @@ export function fuzz(cases: number, seed = 1): GateResult {
       }
     } catch (e) { bad(`sanitizeInput threw ${(e as Error).message}`, raw); }
     // Bag actions: the same junk with an op name glued on, so every branch gets hostile values.
-    const ops = ['move', 'equip', 'attach', 'detach', 'drop', 'use', 'take', 'buy', 'sell', 'buySkin', 'paint', 'post', 'turnin', 'pet', 'xsell', 'xbuy', 'xwish', 'xback', 'xcollect', 'boom'];
+    const ops = ['move', 'equip', 'attach', 'detach', 'drop', 'use', 'take', 'buy', 'sell', 'buySkin', 'paint', 'banner', 'post', 'turnin', 'pet', 'xsell', 'xbuy', 'xwish', 'xback', 'xcollect', 'boom'];
     const bagRaw = raw && typeof raw === 'object' ? { ...(raw as object), op: ops[Math.floor(r() * ops.length)], uid: junk(r), x: junk(r), y: junk(r), slot: junk(r), mount: junk(r), gun: junk(r), pile: junk(r), id: junk(r), hand: junk(r), target: junk(r), pay: junk(r), price: junk(r), n: junk(r), pet: junk(r) } : raw;
     try {
       const b = sanitizeBagOp(bagRaw) as Record<string, unknown> | null;

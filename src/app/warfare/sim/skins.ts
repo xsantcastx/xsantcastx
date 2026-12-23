@@ -30,7 +30,23 @@ export const SKINS: readonly Skin[] = [
 export interface GunSkins { kills: number; bought: number; on: string }
 export type SkinBook = Partial<Record<WeaponId, GunSkins>>;
 
-export const skinDef = (id: string | undefined): Skin | undefined => SKINS.find(s => s.id === id);
+/**
+ * The skin of one day on the leaderboard (sim/fame.ts): 'day-20445'. Won, never bought, and it fits every gun. Each day
+ * has its own colour: the golden angle keeps any two days near each other far apart on the wheel.
+ */
+export const daySkin = (day: number): string => `day-${day}`;
+const dayOfSkin = (id: string | undefined): number | null => { const m = /^day-(\d{1,6})$/.exec(id ?? ''); return m ? Number(m[1]) : null; };
+const wonSkin = (s: Soldier, id: string): boolean => { const d = dayOfSkin(id); return d !== null && !!s.days?.includes(d); };
+function dayColour(day: number): string {
+  const h = (day * 137.508) % 360, a = 0.62 * 0.44;
+  // hsl(h, 62%, 44%): bright enough to be known across a street, dark enough for Ashfall.
+  return `#${[0, 8, 4].map(n => { const k = (n + h / 30) % 12; return Math.round(255 * (0.44 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }).join('')}`;
+}
+
+export function skinDef(id: string | undefined): Skin | undefined {
+  const day = dayOfSkin(id);
+  return day === null ? SKINS.find(s => s.id === id) : { id: daySkin(day), color: dayColour(day), kills: 0 };
+}
 
 const bookOf = (s: Soldier, weapon: WeaponId): GunSkins => s.skins?.[weapon] ?? { kills: 0, bought: 0, on: 'factory' };
 
@@ -65,7 +81,7 @@ export function paintGun(w: World, s: Soldier, hand: 0 | 1, id: string): boolean
   const g = gunRecord(w.armory, s.guns[hand].serial);
   if (!g || !s.alive || s.risen || (g.skin ?? 'factory') === id) return false;
   const b = bookOf(s, g.weapon), at = SKINS.findIndex(k => k.id === id);
-  if (at < 0 || at > b.bought) return false;
+  if (!wonSkin(s, id) && (at < 0 || at > b.bought)) return false;
   s.skins = { ...s.skins, [g.weapon]: { ...b, on: id } };
   if (id === 'factory') delete g.skin; else g.skin = id;
   record(w.ledger, { t: w.time, kind: 'paint', actor: s.id, name: id, serial: g.serial, weapon: g.weapon, x: s.x, y: s.y });
@@ -82,15 +98,15 @@ export function wearSkins(w: World, s: Soldier): void {
 
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
 
-/** A saved book (untrusted): known guns, whole counts, and never a skin that was not bought. */
-export function readSkins(raw: unknown): SkinBook {
+/** A saved book (untrusted): known guns, whole counts, and never a skin that was not bought or won (`days`). */
+export function readSkins(raw: unknown, days: readonly number[] = []): SkinBook {
   const out: SkinBook = {};
   if (!raw || typeof raw !== 'object') return out;
   for (const weapon of Object.keys(WEAPONS) as WeaponId[]) {
     const b = (raw as Record<string, Partial<GunSkins> | undefined>)[weapon];
     if (!b || typeof b !== 'object') continue;
     const bought = Math.min(count(b.bought), SKINS.length - 1), at = SKINS.findIndex(k => k.id === b.on);
-    out[weapon] = { kills: count(b.kills), bought, on: at > 0 && at <= bought ? SKINS[at].id : 'factory' };
+    out[weapon] = { kills: count(b.kills), bought, on: (at > 0 && at <= bought) || days.includes(dayOfSkin(b.on) ?? -1) ? b.on! : 'factory' };
   }
   return out;
 }

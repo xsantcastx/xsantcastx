@@ -19,6 +19,7 @@ import { noPets, type PetId } from './pets';
 import { TILE, VISION_RANGE, type WeaponId } from './rules';
 import { newKing } from './king';
 import { SUPPLY, type SupplyDrop } from './supply';
+import { createTerritory } from './territory';
 import { WEATHER } from './weather';
 import { type Wanted, wantedList } from './wanted';
 import { canSee, type Soldier, type World } from './world';
@@ -171,6 +172,18 @@ export function applySupply(w: World, meId: string, m: SupplyMsg): void {
   w.supply.mark = m.mark && { id: m.mark[0], until: m.mark[1], hunters: [] };
   const s = m.mark && m.mark[0] !== meId ? w.soldiers.get(m.mark[0]) : undefined;
   if (s && !s.alive) { s.x = m.mark![2]; s.y = m.mark![3]; } // out of sight: the last report
+}
+
+// ── The eight points ('points': the same for everyone, flags are seen from afar) ──
+
+/** Each point: [who holds it, their name, banner, how far up in twentieths, who is raising theirs, 1 = halted]; 0 = a bare pole. */
+export type PointsMsg = (0 | [string | null, string, string, number, string | null, 0 | 1])[];
+
+export const pointsNow = (w: World): PointsMsg => w.territory.holds.map(h => (h.by || h.up ? [h.by, h.name, h.banner, round(h.up * 20), h.rising, h.halted ? 1 : 0] : 0));
+
+export function applyPoints(w: World, m: PointsMsg): void {
+  const bare = createTerritory(w.time).holds;
+  w.territory.holds = bare.map((h, i) => { const p = m[i]; return p ? { ...h, by: p[0], name: p[1], banner: p[2], up: p[3] / 20, rising: p[4], halted: p[5] === 1 } : h; });
 }
 
 // ── The Zombie King ('king': the same for everyone, and only roughly where he is; seen, he is in the snapshot) ──

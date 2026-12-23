@@ -13,12 +13,13 @@ import { tradeables } from './exchange';
 import { STOCK } from './shop';
 import { type PetBook, petDef, type PetId } from './pets';
 import { type SkinBook, skinDef } from './skins';
+import { type BannerState, BANNERS } from './territory';
 import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 import type { ZombieKind } from './zombies';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. */
-export const PROTOCOL_VERSION = 11;
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. */
+export const PROTOCOL_VERSION = 12;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
 export const MAX_FRONT_PLAYERS = 100;
@@ -230,6 +231,9 @@ export interface BagStateMsg {
   pets?: PetBook;
   /** Medicine being used: [item id, sim time it takes effect]. */
   using?: [string, number];
+  /** The banner flown and points taken (sim/territory.ts), and the days won (sim/fame.ts). */
+  banner?: BannerState;
+  days?: number[];
 }
 /** Server → its owner, once per heartbeat-sensor pulse: [x, y, 1 = the dead]. */
 export interface BeatMsg { b: [number, number, 0 | 1][] }
@@ -261,6 +265,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
     case 'use': return uid !== null ? { op: 'use', uid } : null;
     case 'buySkin':
     case 'paint': return typeof r['id'] === 'string' && skinDef(r['id']) && (r['hand'] === 0 || r['hand'] === 1) ? { op: r['op'], hand: r['hand'], id: r['id'] } : null;
+    case 'banner': return BANNERS.some(b => b.id === r['id']) ? { op: 'banner', id: r['id'] as string } : null;
     case 'sell': return uid !== null ? { op: 'sell', uid } : null;
     case 'buy': return typeof r['id'] === 'string' && STOCK.some(o => o.id === r['id']) ? { op: 'buy', id: r['id'] } : null;
     case 'post': {

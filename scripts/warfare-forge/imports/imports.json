@@ -8,6 +8,14 @@
       "licence": "CC0",
       "script": "an2.py",
       "ships": "src/assets/warfare/models/loot/an2.glb"
+    },
+    "hall_statue": {
+      "what": "The crowned statue over Haven's Hall of Fame",
+      "source": "https://polyhaven.com/a/gothic_statue",
+      "author": "Benny Weimer (Poly Haven)",
+      "licence": "CC0",
+      "script": "statue.mjs",
+      "ships": "src/assets/warfare/models/env/hall_statue.glb"
     }
   }
 }

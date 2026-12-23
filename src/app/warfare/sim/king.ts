@@ -15,6 +15,7 @@ import { materialise, rollTable, spill, takeFromPile } from './loot';
 import { circleFree, Tile, tileAt } from './map';
 import { centreOf, clearWalk, findPath, tileOf } from './nav';
 import { HEAT_HP_STEP, heatAt, OUTPOST_RADIUS, OUTPOSTS, TILE, ZOMBIE_RADIUS } from './rules';
+import { TERRITORIES, TERRITORY } from './territory';
 import { givePet } from './pets';
 import type { GunState, Soldier, World, Zombie } from './world';
 import { clockAt, DAY_CYCLE_S, makeNoise, zombieHp, type ZombieKind } from './zombies';
@@ -30,6 +31,8 @@ export const KING = {
   roam: 3,
   /** Clear of the Outposts' walls by this much. */
   outpostGap: 6 * TILE,
+  /** And off the territories' circles by this much: whoever is raising a banner never has him stand up under them. */
+  pointGap: 5 * TILE,
   /** Shots land on a body this wide (he is half as tall again as a soldier); he still fits through streets and doors like the rest. */
   radius: 18,
   /** The walkers and runners that rise with him, and the most he keeps round him by roaring. */
@@ -208,8 +211,9 @@ export function kingFalls(w: World, z: Zombie, by: Soldier | null, gun?: GunStat
 
 const rough = (v: number) => (Math.floor(v / KING.markGrid) + 0.5) * KING.markGrid;
 
-function clearOfOutposts(x: number, y: number): boolean {
-  return OUTPOSTS.every(o => Math.hypot(o.x - x, o.y - y) > OUTPOST_RADIUS + KING.outpostGap);
+function clearOfPlaces(x: number, y: number): boolean {
+  return OUTPOSTS.every(o => Math.hypot(o.x - x, o.y - y) > OUTPOST_RADIUS + KING.outpostGap)
+    && TERRITORIES.every(d => Math.hypot(d.x - x, d.y - y) > TERRITORY.radius + KING.pointGap);
 }
 
 /** An open stretch of street, hot enough. */
@@ -217,7 +221,7 @@ function street(w: World, heat: number, room: number): { x: number; y: number } 
   const n = w.map.size;
   for (let tries = 0; tries < 400; tries++) {
     const tx = Math.floor(w.rand() * n), ty = Math.floor(w.rand() * n), x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE;
-    if (tileAt(w.map, tx, ty) === Tile.Road && heatAt(x, y) >= heat && clearOfOutposts(x, y) && circleFree(w.map, x, y, room)) return { x, y };
+    if (tileAt(w.map, tx, ty) === Tile.Road && heatAt(x, y) >= heat && clearOfPlaces(x, y) && circleFree(w.map, x, y, room)) return { x, y };
   }
   return null;
 }

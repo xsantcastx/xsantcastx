@@ -69,6 +69,10 @@ export const HAVEN_KEEPERS = [
 export type KeeperId = (typeof HAVEN_KEEPERS)[number]['id'];
 /** The Wanted board, in tiles from Haven's centre: across the camp from the gates' lanes, its face to the camera. */
 export const HAVEN_BOARD = { dx: 3.3, dy: -4.1, rot: Math.PI / 4 } as const;
+/** Across the camp from it: the wall with today's best (sim/fame.ts), and the Hall of Fame's statue beside it. Both face the camera, clear of the gates' lanes. */
+export const HAVEN_LEADERS = { dx: -5.2, dy: -3.6, rot: Math.PI / 4 } as const;
+/** The statue: far enough from the wall that each has its own prompt. */
+export const HAVEN_HALL = { dx: -3.3, dy: -5.6, rot: Math.PI / 4 } as const;
 
 /**
  * A fight between soldiers (a hit given or taken, or a risen player's bite) tags both: the Haven border blocks you

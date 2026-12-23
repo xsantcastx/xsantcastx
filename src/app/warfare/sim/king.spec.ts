@@ -4,6 +4,7 @@ import { TABLES } from './loot';
 import { attachCover } from './map';
 import { applyKing, kingNow } from './online';
 import { heatAt, MAP_PX, OUTPOSTS, TILE } from './rules';
+import { TERRITORIES, TERRITORY } from './territory';
 import { addSoldier, createWorld, step, type Soldier, type World, type Zombie } from './world';
 import { clockAt, DAY_CYCLE_S, NIGHT_S, ZOMBIE_TYPES } from './zombies';
 
@@ -37,6 +38,7 @@ describe('Zombie King', () => {
     expect(news(w)).toEqual(['warn']);
     expect(heatAt(k.mark.x, k.mark.y)).toBe(5);
     for (const o of OUTPOSTS) expect(Math.hypot(o.x - k.mark.x, o.y - k.mark.y)).toBeGreaterThan(KING.outpostGap);
+    for (const d of TERRITORIES) expect(Math.hypot(d.x - k.mark.x, d.y - k.mark.y)).toBeGreaterThan(TERRITORY.radius + KING.pointGap);
     expect(kingBody(w)).toBeUndefined();
     run(w, KING.warn);
     expect(kingBody(w)!.hp).toBe(ZOMBIE_TYPES.king.hp);
@@ -163,6 +165,8 @@ describe('Zombie King', () => {
     expect(row.serial).toBe(me.guns[0].serial);
     expect(w.loot.piles.length).toBe(1);
     expect(w.events.some(e => e.type === 'king' && e.what === 'slain' && e.by === 'p1' && e.got?.[0] === won[0].id)).toBeTrue();
+    step(w, DT);
+    expect(w.fame.slayers[0]).toEqual(jasmine.objectContaining({ id: 'p1', weapon: me.guns[0].id })); // and up in the Hall of Fame
   });
 
   it('bots wear him down but leave the kill to players', () => {

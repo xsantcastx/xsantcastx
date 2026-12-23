@@ -25,6 +25,7 @@ import { createParties, partyKill, sameParty, type Parties } from './party';
 import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo } from './bag';
 import { bountyDeath, type BountyState, bountyTick, createBounties, headStep } from './bounty';
 import { botAimOffset, type BotBrain, botHurt, botsHear, botStep, deployBot } from './bots';
+import { createFame, createFameReader, type Fame, type FameReader, fameTick, type FameView } from './fame';
 import { equipped, type Inventory } from './inventory';
 import { itemDef } from './items';
 import { challengesTick, type Daily } from './challenges';
@@ -41,6 +42,7 @@ import type { Told } from './online';
 import { type SkinBook, skinKill, wearSkins } from './skins';
 import { createKing, KING, kingFalls, kingHurt, kingRoused, kingStep, kingTick, kingToll, type KingHooks, type KingNews, type KingState } from './king';
 import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
+import { type BannerState, claimForBots, createTerritory, type TerritoryNews, type TerritoryState, territoryTick } from './territory';
 import { createWeather, litByBolt, rainOf, type Sky, skyNoise, skySight, WEATHER, weatherNow, type WeatherState, weatherTick } from './weather';
 import {
   bloaterBlast, createUndead, docIvyCures, infect, GUN_NOISE, kindOf, makeNoise, newZombieStats, rise, RISEN, risenStep, undeadTick, ZOMBIE_TYPES, zombieSpeed,
@@ -146,6 +148,9 @@ export interface Soldier {
   prying?: number;
   /** Today's challenges so far (sim/challenges.ts); players only. */
   daily?: Daily;
+  /** The banner they fly and the points they ever took (sim/territory.ts), and the days they won (sim/fame.ts): theirs for good. */
+  banner?: BannerState;
+  days?: number[];
   /** The pets they own and the one that follows them (sim/pets.ts): looks only, kept through death. */
   pets?: PetBook;
   /** Online, a player who is not saved between visits: they cannot trade (sim/exchange.ts). */
@@ -207,6 +212,10 @@ export type WarEvent =
   | { type: 'king'; what: KingNews; x: number; y: number; at?: number; lands?: number; a?: number; by?: string; byName?: string; got?: string[] }
   // A daily challenge done and paid (sim/challenges.ts).
   | { type: 'challenge'; who: string; id: string; pay: number }
+  // Territories (sim/territory.ts): `site` changed hands or is under attack, `by` whom, and `who` held it; or pay day for `who`.
+  | { type: 'territory'; what: TerritoryNews; site: string; by?: string; byName?: string; who?: string; n?: number }
+  // Among the best of a day gone by (sim/fame.ts): the day's skin is yours.
+  | { type: 'dayPrize'; who: string; day: number; place: number }
   // A pet found (sim/pets.ts); `first` = their first of that kind.
   | { type: 'pet'; who: string; id: PetId; first: boolean }
   // Something came into your box at the Exchange (sim/exchange.ts): `n` Scrap for a sale, or what you paid.
@@ -246,6 +255,13 @@ export interface World {
   sky?: Sky;
   /** Last ledger row counted toward the daily challenges (sim/challenges.ts). */
   dailySeq: number;
+  /** The eight points and whose banner flies there (sim/territory.ts). */
+  territory: TerritoryState;
+  /** Today's board and the Hall of Fame (sim/fame.ts); a server's fronts share one. */
+  fame: Fame;
+  fameReader: FameReader;
+  /** Online only: what the server says the board shows this player. */
+  fameTold?: FameView;
   /** Last ledger row that was looked at for pets (sim/pets.ts). */
   petSeq: number;
   /** The Broker's book (sim/exchange.ts); on a server all fronts share one. */
@@ -287,10 +303,14 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     arms: createArms(),
     weather: createWeather(startTime),
     dailySeq: 0,
+    territory: createTerritory(startTime),
+    fame: createFame(startTime),
+    fameReader: createFameReader(),
     petSeq: 0,
     exchange: createExchange(seed),
   };
   for (let i = 0; i < bots; i++) deployBot(w, addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true), true);
+  claimForBots(w);
   for (let i = 0; i < ZOMBIE_TARGET; i++) spawnZombie(w, true);
   return w;
 }
@@ -377,9 +397,11 @@ export function step(w: World, dt: number): void {
   lootTick(w);
   bountyTick(w);
   supplyTick(w);
+  territoryTick(w, dt);
   kingTick(w);
   weatherTick(w);
   challengesTick(w);
+  fameTick(w);
   petsTick(w);
   exchangeTick(w);
 }

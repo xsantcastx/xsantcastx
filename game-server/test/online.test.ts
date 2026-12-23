@@ -24,6 +24,7 @@ import { sizer } from '../../src/app/warfare/sim/loot';
 import { record } from '../../src/app/warfare/sim/ledger';
 import { circleFree } from '../../src/app/warfare/sim/map';
 import { MAP_PX, TILE } from '../../src/app/warfare/sim/rules';
+import { TERRITORIES } from '../../src/app/warfare/sim/territory';
 import { inSafeZone, lineOfSight, type WarEvent } from '../../src/app/warfare/sim/world';
 
 // Below the range the system hands to outgoing connections: a taken port makes the server wait for ever.
@@ -530,4 +531,22 @@ test('Firestore: a soldier goes out and comes back, a missing one is new, an err
   assert.equal(led.length, 1, 'the same batch twice is one document');
   assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(JSON.parse(led[0][1]).fields.rows.bytesValue, 'base64')).toString()), rows);
   assert.equal(tokens, 1);
+});
+
+test('a territory, its banner and the day\'s board reach a friend, and the board outlives the front', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b')), front = a.front, w = front.world, d = TERRITORIES[0];
+  w.zombies.length = 0; w.spawnCheckAt = Infinity; w.territory.raidAt = Infinity;
+  Object.assign(a.me, { x: d.x + TILE, y: d.y + TILE, inSafe: false });
+  w.territory.holds[0] = { ...w.territory.holds[0], by: null, name: '', up: 0.9, rising: a.id };
+  await until('the capture', () => w.territory.holds[0].by === a.id && w.territory.holds[0].up === 1);
+  await until('the news', () => a.events.some(e => e.type === 'territory' && e.what === 'taken'));
+  await until('the friend\'s map', () => JSON.stringify(b.got['points'] ?? '').includes(a.id));
+  record(w.ledger, { t: w.time, kind: 'kill', actor: a.id, target: b.id, weapon: 'longreach', serial: a.me.guns[0].serial, x: 0, y: 0 });
+  await until('the board', () => (b.got['fame']?.top ?? []).some((r: unknown[]) => r[1] === a.id), 8000);
+  for (const t of [a, b]) await t.room.leave();
+  await front.disconnect();
+  await until('the save', () => store.saves.has('front-fame'));
+  frontConfig.soldiers = new SoldierVault(store); // the server slept and woke up
+  const back = await Tab.join('Ana', secret('a'));
+  await until('the board again', () => (back.got['fame']?.top ?? []).some((r: unknown[]) => r[1] === back.id), 8000);
 });

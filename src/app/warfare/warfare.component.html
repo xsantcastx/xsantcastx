@@ -183,6 +183,97 @@
             </section>
           }
 
+          @if (tab() === 'war') {
+            @let w = v.war;
+            <section class="wf-l-plate wf-l-wide" data-testid="wf-war">
+              <div class="wf-l-hands wf-w-pages">
+                @for (p of warPages; track p) {
+                  <button type="button" class="wf-btn" [class.on]="warPage() === p" [attr.aria-pressed]="warPage() === p" [attr.data-testid]="'wf-war-' + p" (click)="setWarPage(p)">{{ t('warfare.war.' + p) }}</button>
+                }
+                @if (warPage() === 'points') { <p class="wf-l-purse" data-testid="wf-war-income"><b>{{ t('warfare.war.income', { n: w.income }) }}</b></p> }
+                @else if (warPage() === 'today') { <p class="wf-l-purse"><span>{{ t('warfare.fame.wiped') }}</span> <b>{{ clock(w.left) }}</b></p> }
+              </div>
+
+              @switch (warPage()) {
+                @case ('points') {
+                  <div class="wf-w-points">
+                    <canvas #warMap class="wf-l-map" role="img" [attr.aria-label]="t('warfare.war.map')"></canvas>
+                    <div class="wf-w-list">
+                      @for (p of w.points; track p.id) {
+                        <button type="button" class="wf-w-point" [class]="p.side" [class.on]="p.on" [attr.aria-pressed]="p.on" [attr.data-testid]="'wf-point-' + p.id" (click)="goTo(p.id, !p.on)">
+                          <b>{{ t('warfare.point.' + p.id) }}</b><em>+{{ p.pay }}</em>
+                          <span>{{ p.on ? t('warfare.war.going') : p.side === 'mine' ? t('warfare.war.mine') : p.side === 'foe' ? p.name : t('warfare.war.free') }}</span>
+                        </button>
+                      }
+                    </div>
+                    <div class="wf-w-banners">
+                      <h3>{{ t('warfare.war.banner') }}</h3>
+                      <div>
+                        @for (b of w.banners; track b.id) {
+                          <button type="button" class="wf-w-banner" [class.on]="b.on" [class.locked]="!b.have" [disabled]="b.on || !b.have" [attr.aria-pressed]="b.on" [attr.aria-label]="t('warfare.banner.' + b.id)" [attr.data-testid]="'wf-banner-' + b.id" (click)="fly(b.id)">
+                            <canvas #flag aria-hidden="true"></canvas>
+                            <span>{{ b.on ? t('warfare.war.flying') : b.have ? t('warfare.banner.' + b.id) : b.day ? t('warfare.war.needDay') : t('warfare.war.need', { n: w.caps, need: b.need }) }}</span>
+                          </button>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                  <p class="wf-l-note">{{ t('warfare.war.how') }}</p>
+                }
+                @case ('today') {
+                  <div class="wf-w-today">
+                    <div class="wf-w-board">
+                      @if (w.fame.top.length) {
+                        <ol class="wf-w-top" data-testid="wf-top">
+                          @for (r of w.fame.top; track r[1]) { <li [class.you]="r[1] === 'me'" [class.wins]="r[0] <= w.fame.prizes"><i>{{ r[0] }}</i><b>{{ r[2] }}</b><em>{{ r[3] }}</em></li> }
+                        </ol>
+                      } @else { <p class="wf-l-note">{{ t('warfare.fame.nobody') }}</p> }
+                      @if (w.fame.near.length) {
+                        <ol class="wf-w-top wf-w-near">
+                          @for (r of w.fame.near; track r[1]) { <li [class.you]="r[1] === 'me'"><i>{{ r[0] }}</i><b>{{ r[2] }}</b><em>{{ r[3] }}</em></li> }
+                        </ol>
+                      } @else if (!w.fame.place) { <p class="wf-l-note">{{ t('warfare.fame.notYet') }}</p> }
+                    </div>
+                    <div class="wf-w-prize">
+                      <h3>{{ t('warfare.fame.tonight') }}</h3>
+                      <span class="wf-l-skin-art" aria-hidden="true">
+                        <img [src]="'/assets/warfare/icons/' + v.guns[v.active].id + '.webp'" alt="" decoding="async">
+                        <i [style.background-color]="w.tonight" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[v.active].id + '.webp)'"></i>
+                      </span>
+                      <p class="wf-l-note">{{ t('warfare.fame.rule') }}</p>
+                      @if (w.days.length) {
+                        <h3>{{ t('warfare.fame.wonSkins') }}</h3>
+                        <div class="wf-w-days">
+                          @for (d of w.days; track d.id) { <button type="button" [class.on]="d.on" [disabled]="d.on" [attr.aria-pressed]="d.on" [attr.aria-label]="t('warfare.fame.put')" [attr.data-testid]="'wf-day-' + d.day" (click)="wearDay(d.id)"><i [style.background-color]="d.color"></i></button> }
+                        </div>
+                      } @else if (w.fame.last; as l) { <p class="wf-l-note">{{ t('warfare.fame.last', { name: l.name, n: l.kills }) }}</p> }
+                    </div>
+                  </div>
+                }
+                @case ('hall') {
+                  <div class="wf-w-hall" data-testid="wf-hall">
+                    <div>
+                      <h3>{{ t('warfare.hall.killers') }}</h3>
+                      @for (k of w.fame.killers; track k.id) { <p [class.you]="k.id === 'me'"><b>{{ k.name }}</b><em>{{ k.kills.toLocaleString() }}</em></p> } @empty { <p class="dim">{{ t('warfare.hall.none') }}</p> }
+                    </div>
+                    <div>
+                      <h3>{{ t('warfare.hall.guns') }}</h3>
+                      @for (g of w.fame.guns; track g.key) { <p><b>{{ g.name || t('warfare.gun.' + g.weapon) }}</b><em>{{ g.kp.toLocaleString() }}</em><span>{{ g.owners.join(' › ') }}</span></p> } @empty { <p class="dim">{{ t('warfare.hall.noGuns') }}</p> }
+                    </div>
+                    <div>
+                      <h3>{{ t('warfare.hall.kings') }}</h3>
+                      @for (s of w.fame.slayers; track $index) { <p [class.you]="s.id === 'me'"><b>{{ s.name }}</b><span>{{ s.gun || (s.weapon ? t('warfare.gun.' + s.weapon) : '') }}</span></p> } @empty { <p class="dim">{{ t('warfare.hall.noKing') }}</p> }
+                    </div>
+                    <div>
+                      <h3>{{ t('warfare.hall.legends') }}</h3>
+                      @for (l of w.fame.legends; track l.weapon) { <p [class.you]="l.id === 'me'"><b>{{ l.name }}</b><span>{{ l.gun ? l.gun + ' · ' : '' }}{{ t('warfare.gun.' + l.weapon) }}</span></p> } @empty { <p class="dim">{{ t('warfare.hall.noLegend') }}</p> }
+                    </div>
+                  </div>
+                }
+              }
+            </section>
+          }
+
           @if (tab() === 'bounties') {
             @let b = v.bounties;
             <section class="wf-l-plate wf-l-wide" data-testid="wf-bounties">

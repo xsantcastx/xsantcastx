@@ -10,6 +10,7 @@
  * The map is an item: no minimap in play. It shows only when the soldier carries a compass and has
  * pressed M (game.ts `hasCompass`, false until compasses exist). Nothing here reads layout per frame.
  */
+import { drawPoints } from './war-art';
 import { KING } from '../sim/king';
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS } from '../sim/rules';
 import type { Soldier, World } from '../sim/world';
@@ -419,6 +420,7 @@ export function paintMap(cv: HTMLCanvasElement, world: World, me: Soldier, mates
   ring(c, c, HAVEN_RADIUS, '#7fb2ff', false);
   const { index } = activeOutpost(world.time);
   OUTPOSTS.forEach((o, i) => ring(o.x, o.y, OUTPOST_RADIUS, i === index ? '#7fb2ff' : 'rgba(154,140,120,0.5)', i !== index));
+  drawPoints(g, world, me.id, k);
   g.fillStyle = '#c0392b';
   const team = new Set(mates.map(m => m.id));
   if (everyone) for (const s of world.soldiers.values()) {
