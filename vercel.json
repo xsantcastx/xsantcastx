@@ -1,0 +1,463 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "sed -i \"s/authDomain: \\\"xsantcastx.com\\\"/authDomain: \\\"${AUTH_DOMAIN:-xsantcastx.com}\\\"/\" src/environments/environment.ts && npm run build",
+  "outputDirectory": "dist/xsantcastx/browser",
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/((?!__/).*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains; preload"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin-allow-popups"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc=' https://apis.google.com https://www.googletagmanager.com https://www.google.com https://www.gstatic.com https://js.stripe.com https://www.paypal.com https://www.paypalobjects.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' blob: https://*.firebaseio.com wss://*.firebaseio.com https://*.googleapis.com https://apis.google.com wss://*.firestore.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://xsantcastx-1694b.firebaseapp.com https://cloudflare-dns.com https://api.github.com https://us-central1-xsantcastx-1694b.cloudfunctions.net https://eclipse-hearth-773269119730.us-central1.run.app https://api.stripe.com https://*.paypal.com https://*.braintree-api.com; frame-src 'self' https://apis.google.com https://www.google.com https://js.stripe.com https://hooks.stripe.com https://*.paypal.com https://xsantcastx-1694b.firebaseapp.com https://accounts.google.com; worker-src 'self'; manifest-src 'self'; frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/((?!__/).*\\.(?:js|css|woff2|woff|ttf|otf|eot))",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000"
+        }
+      ]
+    },
+    {
+      "source": "/assets/js/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/((?!__/).*\\.(?:png|jpg|jpeg|gif|webp|avif|svg|ico))",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    },
+    {
+      "source": "/assets/warfare/(.*)\\.(glb|mp3|json)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/((?!__/).*\\.(?:html|csr\\.html))",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/((?!__/)(?:.*/)?[^./]*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/(sitemap\\.xml|robots\\.txt)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        }
+      ]
+    },
+    {
+      "source": "/service-worker.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/"
+        }
+      ]
+    },
+    {
+      "source": "/version.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/carnet(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/carnet/sw.js",
+      "headers": [
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/carnet"
+        }
+      ]
+    },
+    {
+      "source": "/decanter/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/carnet/v2/:path*",
+      "destination": "/carnet",
+      "statusCode": 301
+    },
+    {
+      "source": "/decanter/Decanter-:v(\\d+\\.\\d+\\.\\d+)\\.dmg",
+      "destination": "https://github.com/xsantcastx/decanter-releases/releases/download/v:v/Decanter-:v.dmg",
+      "statusCode": 302
+    },
+    {
+      "source": "/home",
+      "destination": "/",
+      "statusCode": 301
+    },
+    {
+      "source": "/world",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/forge-keeper",
+      "destination": "/play?at=character",
+      "statusCode": 301
+    },
+    {
+      "source": "/rune-forge",
+      "destination": "/play?at=runes",
+      "statusCode": 301
+    },
+    {
+      "source": "/forge",
+      "destination": "/play?at=runes",
+      "statusCode": 301
+    },
+    {
+      "source": "/quests",
+      "destination": "/play?at=quests",
+      "statusCode": 301
+    },
+    {
+      "source": "/arena",
+      "destination": "/play?at=trials",
+      "statusCode": 301
+    },
+    {
+      "source": "/games",
+      "destination": "/play?at=trials",
+      "statusCode": 301
+    },
+    {
+      "source": "/live",
+      "destination": "/play?at=sanctum",
+      "statusCode": 301
+    },
+    {
+      "source": "/forge-view",
+      "destination": "/play?at=sanctum",
+      "statusCode": 301
+    },
+    {
+      "source": "/skills",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/services",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/projects",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/contact",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/about",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/guestbook",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/tools",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/tools/:path*",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/embed",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/embed/:path*",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/mission-control",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/mcp",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/blueprint",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/changelog",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/sponsors",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/donate",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/pro",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/play/storyboard",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/character",
+      "destination": "/play?at=character",
+      "statusCode": 301
+    },
+    {
+      "source": "/forge/runes",
+      "destination": "/play?at=runes",
+      "statusCode": 301
+    },
+    {
+      "source": "/forge/crafting",
+      "destination": "/play?at=crafting",
+      "statusCode": 301
+    },
+    {
+      "source": "/forge/enchanting",
+      "destination": "/play?at=enchanting",
+      "statusCode": 301
+    },
+    {
+      "source": "/market",
+      "destination": "/play?at=market",
+      "statusCode": 301
+    },
+    {
+      "source": "/gambler",
+      "destination": "/play?at=gambler",
+      "statusCode": 301
+    },
+    {
+      "source": "/sanctum",
+      "destination": "/play?at=sanctum",
+      "statusCode": 301
+    },
+    {
+      "source": "/codex",
+      "destination": "/play?at=codex",
+      "statusCode": 301
+    },
+    {
+      "source": "/world/quests",
+      "destination": "/play?at=quests",
+      "statusCode": 301
+    },
+    {
+      "source": "/world/trials",
+      "destination": "/play?at=trials",
+      "statusCode": 301
+    },
+    {
+      "source": "/arena/color-memory",
+      "destination": "/play?at=trials",
+      "statusCode": 301
+    },
+    {
+      "source": "/arena/realm-rush",
+      "destination": "/play?at=trials",
+      "statusCode": 301
+    },
+    {
+      "source": "/arena/shadow-cipher",
+      "destination": "/play?at=trials",
+      "statusCode": 301
+    },
+    {
+      "source": "/arena/forge-strike",
+      "destination": "/play?at=trials",
+      "statusCode": 301
+    },
+    {
+      "source": "/arena/convergents-path",
+      "destination": "/play?at=trials",
+      "statusCode": 301
+    },
+    {
+      "source": "/world/arena",
+      "destination": "/play?at=arena",
+      "statusCode": 301
+    },
+    {
+      "source": "/world/realms/infernal/basalt-seamworks",
+      "destination": "/play?at=seamworks",
+      "statusCode": 301
+    },
+    {
+      "source": "/world/realms/verdant/rootglass-canopy",
+      "destination": "/play?at=canopy",
+      "statusCode": 301
+    },
+    {
+      "source": "/world/realms/celestial/meridian-orrery",
+      "destination": "/play?at=orrery",
+      "statusCode": 301
+    },
+    {
+      "source": "/exchange",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/grand-exchange",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/leaderboards",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/404",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/world/fivefold-lock",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/world/realms/:path*",
+      "destination": "/play",
+      "statusCode": 301
+    },
+    {
+      "source": "/arena/:path*",
+      "destination": "/play?at=trials",
+      "statusCode": 301
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/__/:path*",
+      "destination": "https://xsantcastx-1694b.firebaseapp.com/__/:path*"
+    },
+    {
+      "source": "/social/:path*",
+      "destination": "https://eclipse-hearth-773269119730.us-central1.run.app/social/:path*"
+    },
+    {
+      "source": "/google2e3a7dbeefb8f27f.html",
+      "destination": "/google2e3a7dbeefb8f27f.html"
+    },
+    {
+      "source": "/",
+      "destination": "/index.csr.html"
+    },
+    {
+      "source": "/((?!__/)(?:.*/)?[^./]*)",
+      "destination": "/index.csr.html"
+    }
+  ]
+}

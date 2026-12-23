@@ -1,8 +1,8 @@
 import { drainLedger, statsOf } from './ledger';
 import { circleFree } from './map';
-import { HAVEN_RADIUS, heatAt, MAP_PX, TILE, WEAPONS } from './rules';
+import { activeOutpost, HAVEN_RADIUS, heatAt, OUTPOST_RADIUS, OUTPOSTS, MAP_PX, TILE, WEAPONS } from './rules';
 import { addSoldier, createWorld, inHaven, step, type Soldier, type SoldierInput, type World, type Zombie } from './world';
-import { BLOAT_BLAST, CAMP_S, clockAt, DAY_CYCLE_S, INFECTION, NIGHT_S, pickKind, RISEN, ZOMBIE_TYPES, zombieSpeed, type ZombieKind } from './zombies';
+import { BLOAT_BLAST, CAMP_S, clockAt, DAY_CYCLE_S, INFECTION, NIGHT_S, pickKind, rise, RISEN, ZOMBIE_TYPES, zombieSpeed, type ZombieKind } from './zombies';
 
 const input = (over: Partial<SoldierInput> = {}): SoldierInput => ({ mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null, ...over });
 
@@ -220,6 +220,22 @@ describe('Warfare zombies', () => {
     const kill = drainLedger(w.ledger).find(r => r.kind === 'kill')!;
     expect(kill.asZombie).toBeTrue();
     expect(kill.zombieType).toBe('risen');
+  });
+
+  it('lets the dead walk out of an Outpost that opened round them, and stops them at its edge from outside', () => {
+    const w = quiet();
+    const i = activeOutpost(w.time).index, o = OUTPOSTS[i];
+    const out = (b: { x: number; y: number }) => Math.hypot(b.x - o.x, b.y - o.y);
+    let x = o.x, y = o.y;
+    for (let a = 0; !circleFree(w.map, x, y, 14); a++) { x = o.x + Math.cos(a) * a * 3; y = o.y + Math.sin(a) * a * 3; }
+    const z = zombie(1, x, y);
+    w.zombies.push(z);
+    const s = outside(w, 'bot-9', x, y, true);
+    rise(w, s, 'z:1', 'walker');
+    s.risen!.until = Infinity;
+    for (let k = 0; k < 60 * 25; k++) step(w, 1 / 60);
+    expect(out(z)).toBeGreaterThan(OUTPOST_RADIUS - 1);
+    expect(out(s)).toBeGreaterThan(OUTPOST_RADIUS - 1);
   });
 
   it('shooting down a risen soldier is a zombie kill of type risen', () => {

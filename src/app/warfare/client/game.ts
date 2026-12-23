@@ -72,6 +72,8 @@ export interface GameHost {
   t: (key: string, vars?: Record<string, string | number>) => string;
   touch: boolean;
   onMenu: () => void;
+  /** Your soldier and the city can be shown (scene3d.ts `ready`): lift the loading cover. */
+  onReady: () => void;
   /** What is in the throwing hand changed (the phone's throw button shows it). */
   onThrowable: (held: { id: string; qty: number } | null) => void;
   onStance: (s: Stance) => void;
@@ -262,6 +264,7 @@ export class WarfareGame {
     if (!server) { const saved = readProfile(); if (saved) loadSoldier(this.world, this.me, saved); }
     this.net = server ? new FrontNet(server, this.me.name, ME) : null;
     this.view = new WarScene(glCanvas, this.world, ME, host.touch);
+    void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => host.onReady()); }); // one frame later, so it is drawn
     this.dom = new WarHud(host.hud);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
     this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
@@ -1744,6 +1747,8 @@ export class WarfareGame {
       },
       /** The first-steps guide's current step (null = over). */
       guide: () => this.guide.step,
+      /** What your figure is drawn in (item ids), or null while it is the built stand-in. */
+      look: () => this.view.look(),
       swings: () => this.me.risen?.swings ?? 0,
       screenOf: (x: number, y: number) => this.view.toScreen(x, y),
       /** Put any catalogue item in your bag (offline playtests and screenshots). Returns what did not fit. */

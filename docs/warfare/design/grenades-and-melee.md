@@ -26,7 +26,9 @@ the loot work of 2026-12-18 and waited for rules.)
 4. A noise lure rings for ten seconds and every undead in earshot walks to it.
 5. **Hit** (V, or the knife button): the blade in your Melee slot, or your rifle's butt without one. It is quiet, costs
    no rounds and makes the dead stagger.
-6. The next grenade in your bag goes to your hand by itself. New soldiers start with one frag.
+6. A press while your hands are busy (a burst, a bolt, a swing) counts the moment they are free, aimed where you aimed.
+7. From Heat 3 out, sit out of sight for a few seconds and a bot throws its own frag at your cover: move.
+8. The next grenade in your bag goes to your hand by itself. New soldiers start with one frag.
 
 ## Rules and numbers
 
@@ -39,8 +41,10 @@ the loot work of 2026-12-18 and waited for rules.)
 | Knife, crowbar, machete, bat, axe | 40, 50, 55, 65, 90 damage | Heavier is slower (0.45 s to 1 s); the machete and bat catch two, the axe three. |
 | Throw | 0.8 s without shooting | A grenade is a choice, not a free extra shot. |
 | Mags' prices | frag 40, fire 40, lure 20, knife 40 Scrap | A frag costs what one cash box holds; heavier blades are only found. |
+| Bots | after 3, 2.2, 1.5 s out of sight in Heat 3, 4, 5; one per player per 20 s | Cover is not a home; the ring gives you two seconds to leave. Heat 1 and 2 stay gentle. |
 
-Everyone can be hurt by a grenade, its thrower included, but not the thrower's party. Nothing works in a safe zone.
+Everyone can be hurt by a grenade, its thrower included, but not the thrower's party. Nothing works in a safe zone, and
+a grenade hurts no soldier once its thrower has stepped into one. Blowing yourself up leaves no Scrap behind.
 
 ## Meaning
 
@@ -56,7 +60,7 @@ Everyone can be hurt by a grenade, its thrower included, but not the thrower's p
 
 ## Departments touched
 
-- Gameplay: `sim/arms.ts` (rules), `sim/items.ts` (numbers), `sim/bots.ts` (bots run from a live grenade or fire).
+- Gameplay: `sim/arms.ts` (rules), `sim/items.ts` (numbers), `sim/bots.ts` (bots run from a live grenade or fire, and throw theirs).
 - Economy: in `sim/loot.ts` and `sim/shop.ts`; blades sell, grenades don't. Tool kills give no skin kills or Kill Points.
 - Netcode and security: `toss` and `strike` in the input, protocol 9, sanitizer and fuzz; a hidden thrower stays hidden.
 - Client: `client/arms3d.ts`, `client/models.ts` (what the hand holds), phone buttons with signs instead of words.
@@ -70,4 +74,4 @@ Everyone can be hurt by a grenade, its thrower included, but not the thrower's p
 
 ## Open questions
 
-Bots run from grenades but don't throw them yet. Smoke and flash grenades have models and no rules.
+Smoke and flash grenades have models and no rules.

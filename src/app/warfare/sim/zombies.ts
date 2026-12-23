@@ -13,7 +13,7 @@
  */
 import { record } from './ledger';
 import { circleFree } from './map';
-import { HAVEN_RADIUS, heatAt, MAP_PX, SOLDIER_RADIUS, SOLDIER_SPEED, TILE, WALKER, type WeaponId } from './rules';
+import { HAVEN_RADIUS, heatAt, MAP_PX, SOLDIER_RADIUS, SOLDIER_SPEED, TILE, WALKER, wayOut, type WeaponId } from './rules';
 import type { Soldier, World, Zombie } from './world';
 
 // ── Roster ─────────────────────────────────────────────────────────────────
@@ -302,8 +302,10 @@ export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks):
   const len = Math.hypot(mx, my);
   if (len > 1) { mx /= len; my /= len; }
   const speed = RISEN.speed * (clockAt(w.time).night ? NIGHT_SPEED : 1) * dt;
+  // Risen inside an Outpost, or it opened round you: you may walk out, not in.
+  const inside = hooks.inSafeZone(s.x, s.y, w.time);
   const tryMove = (nx: number, ny: number) => {
-    if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS) || hooks.inSafeZone(nx, ny, w.time)) return;
+    if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS) || (!inside && hooks.inSafeZone(nx, ny, w.time))) return;
     s.x = nx; s.y = ny;
   };
   if (mx) tryMove(s.x + mx * speed, s.y);
@@ -313,7 +315,7 @@ export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks):
   // Fire is a swipe (one per press of the cooldown): it always plays, so the button never does nothing.
   // Living prey in reach, or in the cone up to a lunge away, gets leapt at and bitten; with nobody
   // there it claws at the door, window or planks in front of you, like the dead outside.
-  if (!inp.fire || w.time < r.biteAt) return;
+  if (inside || !inp.fire || w.time < r.biteAt) return;
   r.biteAt = w.time + RISEN.biteEvery;
   r.swings = (r.swings ?? 0) + 1;
   const prey = risenPrey(w, s);
@@ -353,13 +355,15 @@ export function risenPrey(w: World, s: Soldier): Soldier | null {
 function driveRisenBot(w: World, s: Soldier): void {
   const inp = s.input;
   inp.reload = false; inp.swap = null;
+  const out = wayOut(s.x, s.y, w.time);
   let prey: Soldier | null = null, best = RISEN.hunt;
   for (const o of w.soldiers.values()) {
     if (o === s || !o.alive || o.risen || o.inSafe) continue;
     const d = Math.hypot(o.x - s.x, o.y - s.y);
     if (d < best) { best = d; prey = o; }
   }
-  if (prey) {
+  if (out !== null) { inp.aim = out; inp.fire = false; }
+  else if (prey) {
     inp.aim = Math.atan2(prey.y - s.y, prey.x - s.x);
     inp.fire = best < RISEN.reach + RISEN.lunge * 0.6;
   } else {

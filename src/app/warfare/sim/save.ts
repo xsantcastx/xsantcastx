@@ -10,7 +10,7 @@
 import { handsToBag, refreshGear } from './bag';
 import { headsAmong, type Head, POSTER_MAX, type PriceLine, putUp } from './bounty';
 import { type Daily, readDaily } from './challenges';
-import type { GunRecord } from './guns';
+import { GUN_TIERS, type GunRecord, gunRecord } from './guns';
 import { blockFree, findSpot, type ItemInst, type Placed, slotAccepts } from './inventory';
 import { EQUIP_SLOTS, type EquipSlot, itemDef } from './items';
 import { emptyStats, type SoldierStats } from './ledger';
@@ -88,6 +88,20 @@ const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 
 /** Put a save (parsed JSON, untrusted) onto a freshly spawned soldier. False, and nothing changed, when it is unusable. */
 export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
+  const { inv, guns, active, scrap, pity, skins, daily } = s, kit = guns.map(g => gunRecord(w.armory, g.serial));
+  const was = { inv: { ...inv }, guns, active, scrap, pity, skins, daily }, stats = w.ledger.stats.get(s.id);
+  try { return load(w, s, raw); } catch (err) {
+    // A damaged save must never lock its owner out: they start again with the fresh kit.
+    console.warn('[warfare] this save could not be read', err);
+    Object.assign(s, was);
+    for (const g of kit) if (g) w.armory.guns.set(g.serial, g);
+    if (stats) w.ledger.stats.set(s.id, stats); else w.ledger.stats.delete(s.id);
+    refreshGear(s);
+    return false;
+  }
+}
+
+function load(w: World, s: Soldier, raw: unknown): boolean {
   const kept = raw as FallenSave | null;
   if (kept && kept.v === SAVE_VERSION && kept.dead === true) { keep(w, s, kept); return true; }
   const m = raw as SoldierSave | null;
@@ -101,7 +115,13 @@ export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
   for (const g of records.values()) {
     const next = `${g.serial.split('-')[0]}-${String(w.armory.nextSerial++).padStart(6, '0')}`;
     serial.set(g.serial, next);
-    w.armory.guns.set(next, { ...g, serial: next, holder: s.id });
+    const obj = <T>(v: T): T => (v && typeof v === 'object' && !Array.isArray(v) ? v : {} as T), rows = <T>(v: T[]): T[] => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
+    w.armory.guns.set(next, {
+      ...g, serial: next, holder: s.id, kp: count(g.kp), tier: Math.min(GUN_TIERS.length - 1, count(g.tier)), shots: count(g.shots), hits: count(g.hits), damage: count(g.damage), longestKill: count(g.longestKill),
+      kills: obj(g.kills), victims: obj(g.victims), lastPaid: obj(g.lastPaid), trophies: rows(g.trophies),
+      attachments: rows(g.attachments).filter(a => itemDef(a.id)?.attachment),
+      owners: rows(g.owners).length ? rows(g.owners) : [{ id: s.id, name: s.name, from: w.time, to: null, kills: 0, kp: 0, how: 'found' }],
+    });
   }
   for (const g of s.guns) w.armory.guns.delete(g.serial); // the start kit handed out a moment ago
 
@@ -109,8 +129,10 @@ export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
   const uid = new Map<number, number>();
   const inv = s.inv;
   inv.items = new Map(); inv.bag = []; inv.equip = {};
+  const used = new Set<string>();
   for (const it of m.items) {
     const d = it && itemDef(it.id);
+    if (d?.gun && it.serial) { if (used.has(it.serial)) continue; used.add(it.serial); } // one gun, one item
     if (!d || (d.gun && !serial.has(it.serial!)) || (d.id === 'bounty_sack' && !heads.has(it.head!))) continue;
     const n = w.loot.uids.n++;
     uid.set(it.uid, n);
@@ -123,7 +145,7 @@ export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
   const worn = new Set(Object.values(inv.equip));
   for (const p of m.bag) {
     const n = uid.get(p?.uid);
-    if (n !== undefined && !worn.has(n)) inv.bag.push({ uid: n, x: count(p.x), y: count(p.y), rot: p.rot === true });
+    if (n !== undefined && !worn.has(n) && !inv.bag.some(q => q.uid === n)) inv.bag.push({ uid: n, x: count(p.x), y: count(p.y), rot: p.rot === true });
   }
   // Sizes can change between versions: lay the bag out again when anything overlaps, and keep what has no room at your feet.
   settle(w, s);
