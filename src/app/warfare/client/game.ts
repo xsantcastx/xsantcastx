@@ -35,7 +35,7 @@ import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/sho
 import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challenges';
 import { atCrate, nextSupplyIn, SUPPLY } from '../sim/supply';
 import { loadSoldier, saveSoldier } from '../sim/save';
-import { readProfile, writeProfile } from './profile';
+import { firstOnline, readProfile, writeProfile } from './profile';
 import { Guide, type GuideNews } from './guide';
 import { nearestKind } from './guide-targets';
 import { drawPointer, type Pointer } from './pointers';
@@ -285,6 +285,7 @@ export class WarfareGame {
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
     this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
     if (playingSolo()) this.social.sys('warfare.net.solo');
+    if (this.net && firstOnline()) this.social.sys('warfare.net.first');
     this.chat = new ChatPanel(host.chat, this.social, host.t, host.touch, typing => { if (typing) { this.keys.clear(); this.mouseDown = false; } });
     this.bag = new BagPanel(host.bag, {
       view: () => this.bagView(),
@@ -1535,7 +1536,7 @@ export class WarfareGame {
     const t = this.host.t;
     const me = this.me;
     const now = this.world.time;
-    if (this.net && this.net.status !== 'online') return { text: t(`warfare.net.${this.net.loss ?? this.net.status}`), tone: 'warn' };
+    if (this.net && this.net.status !== 'online') return { text: t(`warfare.net.${this.net.loss ?? this.net.status}`, { s: this.net.waited }), tone: 'warn' };
     if (me.risen) return { text: t(this.host.touch ? 'warfare.risenTouch' : 'warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), tone: 'alert' };
     const { drop, mark } = this.world.supply;
     if (mark?.id === ME) return { text: t('warfare.supply.marked', { time: clock(mark.until - now) }), tone: 'alert' };

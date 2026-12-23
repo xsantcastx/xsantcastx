@@ -176,6 +176,7 @@ export class FrontRoom extends Room {
   private readonly names = new Map<string, string>();
 
   onCreate(): void {
+    this.seatReservationTimeout = 60; // a slow phone is still loading the city
     this.autoDispose = false; // closed by hand, EMPTY_S after the last player
     this.patchRate = null; // no Schema state: every client gets its own snapshot message
     this.world = createWorld(FRONT_SEED, frontConfig.bots, Date.now() / 1000);

@@ -82,6 +82,8 @@ export type NetStatus = 'connecting' | 'online' | 'back' | 'lost';
 export type NetLoss = 'idle' | 'elsewhere' | 'kicked' | 'unreachable';
 /** Seconds between tries, and how long to go on trying before the server counts as unreachable. */
 const RETRY_S = [0.3, 1, 2, 3, 5] as const, GIVE_UP_S = 60;
+/** Seconds one try may take, from the call to the welcome, before the next. */
+const TRY_S = 20;
 const LOSS: Readonly<Record<number, NetLoss>> = { [LEAVE.idle]: 'idle', [LEAVE.elsewhere]: 'elsewhere', [LEAVE.inputFlood]: 'kicked', [LEAVE.chatFlood]: 'kicked' };
 /** Snapshots waiting after the tab slept: only this many still make noise. */
 const FRESH_SNAPS = 10;
@@ -99,6 +101,9 @@ export class FrontNet {
   /** performance.now()/1000 when the line was last good (or we began). */
   private goodAt = performance.now() / 1000;
   private retry = 0;
+  /** Counts tries, so an answer to one we gave up on is turned away; and the clock on the current one. */
+  private attempt = 0;
+  private patience = 0;
   /** performance.now()/1000 of the last snapshot (or the welcome). */
   private heardAt = 0;
   private room: FrontRoomConnection | null = null;
@@ -146,11 +151,21 @@ export class FrontNet {
   }
 
   private async connect(): Promise<void> {
+    const attempt = ++this.attempt;
+    clearTimeout(this.patience);
+    this.patience = window.setTimeout(() => {
+      if (attempt !== this.attempt || this.status === 'lost') return;
+      this.attempt++;
+      const room = this.room;
+      this.room = null;
+      void room?.leave();
+      this.again();
+    }, TRY_S * 1000);
     try {
       const { Client } = await import('./colyseus-sdk');
       const opts = { name: this.name, token: this.token } satisfies JoinOptions;
       const room = await new Client(this.url).joinOrCreate(FRONT_ROOM, opts);
-      if (this.closed) { void room.leave(); return; }
+      if (this.closed || attempt !== this.attempt) { void room.leave(); return; }
       room.reconnection.enabled = false; // the kit only retries the same seat; joining again also works on a front that restarted
       this.room = room;
       const on = <T>(type: string, take: (m: T) => void) => room.onMessage<T>(type, m => { if (this.room === room) take(m); });
@@ -168,6 +183,7 @@ export class FrontNet {
         this.heardAt = performance.now() / 1000;
         this.held = { reload: false, swap: null };
         this.status = 'online';
+        clearTimeout(this.patience);
         this.loss = null;
         this.tries = 0;
         this.doors = m.doors ?? null;
@@ -194,10 +210,15 @@ export class FrontNet {
         this.dropped();
       });
     } catch (err) {
+      if (attempt !== this.attempt) return;
+      this.attempt++;
       console.warn('[warfare] could not reach the front server', err);
       this.again();
     }
   }
+
+  /** Whole seconds without a front so far. */
+  get waited(): number { return Math.max(0, Math.floor(performance.now() / 1000 - this.goodAt)); }
 
   private dropped(): void {
     if (this.status === 'online') { this.goodAt = performance.now() / 1000; this.status = 'back'; }
@@ -261,6 +282,7 @@ export class FrontNet {
   close(): void {
     this.closed = true;
     clearTimeout(this.retry);
+    clearTimeout(this.patience);
     void this.room?.leave();
     this.room = null;
   }
