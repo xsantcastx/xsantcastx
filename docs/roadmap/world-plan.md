@@ -138,6 +138,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > stays until your own soldier, in their saved gear, and the city are in (`WarScene.ready`, 20 s at most).
 > `e2e/play-warfare-join.spec.ts` holds it.
 >
+> **2026-12-23, Warfare answers what you do (owner: "Has to be like Fortnite. Has to be good, interactive, easy"):**
+> your hits show a running number, ticks at the crosshair and their own sound; a kill says the name, the gun and its
+> count; good loot stands in a beam of its colour and a pile says what is in it; the key sits on the crate, door or
+> trader itself and is the button on a phone; a thumb gets a little aim help. Card
+> `docs/warfare/design/hit-feedback.md`, held by `e2e/play-warfare-feel.spec.ts`. Online, the server must send a hit's
+> `by`, `dmg` and `armour` only to whoever fired.
+
 > **2026-12-18, Forge models in the war zone:** soldiers and the undead in `/play/warfare` are the Forge's
 > rigged GLBs now (`client/models.ts`), not the code-built blockouts (those stay only until the models load).
 > A soldier wears what is in their body slots (each piece re-bound to the base body's skeleton by bone name,

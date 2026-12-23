@@ -82,6 +82,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.kind.ridgeback': { en: 'Assault rifle', es: 'Fusil de asalto' },
   'warfare.kind.warden': { en: 'Pistol', es: 'Pistola' },
   'warfare.feed.killed': { en: 'killed', es: 'mató a' },
+  'warfare.feed.youKilled': { en: 'You killed {{name}}', es: 'Has matado a {{name}}' },
   'warfare.feed.gunKills': { en: '{{n}} kills with this gun', es: '{{n}} muertes con esta arma' },
   'warfare.feed.gunKill1': { en: 'First kill with this gun', es: 'Primera muerte con esta arma' },
   'warfare.hold': { en: 'Hold', es: 'Mantén' },

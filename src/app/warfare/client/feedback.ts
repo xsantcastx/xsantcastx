@@ -119,7 +119,7 @@ export class HitFeedback {
     }
     this.box = null;
     if (this.banner) {
-      const b = this.banner, small = h < 480, y = h * (small ? 0.72 : 0.7);
+      const b = this.banner, small = Math.min(w, h) < 480, y = h * (w < h ? 0.34 : small ? 0.72 : 0.7); // an upright phone keeps its notices and buttons low
       const slam = 1 + 0.35 * Math.max(0, 1 - b.age / 0.14);
       g.globalAlpha = Math.min(1, (BANNER_S - b.age) / 0.4);
       const line = (s: string, px: number, dy: number, color: string) => {

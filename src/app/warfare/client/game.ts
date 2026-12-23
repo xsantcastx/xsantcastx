@@ -627,7 +627,7 @@ export class WarfareGame {
           if (victim) this.feedback.kill(victim.x, victim.y, victim.id);
           const n = e.tool || e.asZombie ? 0 : this.gunKills();
           const how = t(e.tool ? `warfare.item.${e.tool}` : `warfare.gun.${e.weapon}`);
-          this.feedback.down(`${t('warfare.you')} ${t('warfare.feed.killed')} ${e.victimName}`, e.asZombie ? '' : n > 1 ? `${how}  ·  ${t('warfare.feed.gunKills', { n })}` : n ? `${how}  ·  ${t('warfare.feed.gunKill1')}` : how, this.world.time);
+          this.feedback.down(t('warfare.feed.youKilled', { name: e.victimName }), e.asZombie ? '' : n > 1 ? `${how}  ·  ${t('warfare.feed.gunKills', { n })}` : n ? `${how}  ·  ${t('warfare.feed.gunKill1')}` : how, this.world.time);
         }
       } else if (e.type === 'bounty') {
         this.bountyNews(e);
@@ -1186,7 +1186,7 @@ export class WarfareGame {
    * What the use key does, said on the thing itself: an iron key cap and one or two words. `row` stacks a second one.
    * On a phone there is no key: the plate is the button, a thumb tall.
    */
-  private prompt(x: number, y: number, height: number, key: string, label: string, o: { hold?: boolean; color?: string; row?: number; off?: boolean } = {}): void {
+  private prompt(x: number, y: number, height: number, key: string, label: string, o: { hold?: boolean; color?: string; row?: number; off?: boolean } = {}): { x0: number; y0: number; x1: number; y1: number } {
     const g = this.ctx, touch = this.host.touch, at = this.view.toScreen(x, y, height);
     const said = o.hold ? `${this.host.t('warfare.hold')}  ·  ${label}` : label;
     const h = touch ? 44 : 26, cap = touch || o.off ? 0 : 20;
@@ -1216,8 +1216,10 @@ export class WarfareGame {
     g.fillStyle = '#000'; g.fillText(said, tx + 1, ty + 1, w - cap - 10);
     g.fillStyle = o.off ? '#d98a6a' : o.color ?? '#f0d6a0'; g.fillText(said, tx, ty, w - cap - 10);
     g.restore();
-    this.tagBoxes.push({ x0, y0, x1: x0 + w, y1: y0 + h, out: true }); // arrows' labels step round it
-    if (!o.off) this.prompts.push({ x0, y0, x1: x0 + w, y1: y0 + h, hold: !!o.hold });
+    const box = { x0, y0, x1: x0 + w, y1: y0 + h };
+    this.tagBoxes.push({ ...box, out: true }); // arrows' labels step round it
+    if (!o.off) this.prompts.push({ ...box, hold: !!o.hold });
+    return box;
   }
 
   /** Over a body with a head on it: hold the key; the ring fills while you do. */
@@ -1444,8 +1446,8 @@ export class WarfareGame {
     if (!pile) return crate !== null;
     const one = pile.items.length === 1 && !pile.of, name = this.pileName(pile);
     // Below your feet, where it hides neither you nor whoever is coming.
-    const at = this.view.toScreen(pile.x, pile.y, 0), touch = this.host.touch;
-    this.prompt(pile.x, pile.y, -0.75, 'E', room ? (one ? name.label : t('warfare.loot.take')) : t('warfare.loot.full'), { off: !room, color: one ? name.color : undefined });
+    const touch = this.host.touch;
+    const plate = this.prompt(pile.x, pile.y, -0.75, 'E', room ? (one ? name.label : t('warfare.loot.take')) : t('warfare.loot.full'), { off: !room, color: one ? name.color : undefined });
     if (one) return true;
     // The list goes beside the plate, best first.
     const rows = [...pile.items].sort((a, b) => rarityRank(itemDef(b.id)?.rarity ?? 'common') - rarityRank(itemDef(a.id)?.rarity ?? 'common'));
@@ -1454,7 +1456,7 @@ export class WarfareGame {
     const px = touch ? 13 : 14, step = px + 4;
     g.font = `600 ${px}px Alegreya, Georgia, "Times New Roman", serif`;
     const w = Math.max(...lines.map(l => g.measureText(l.s).width)) + 16, h = lines.length * step + 8;
-    const x0 = Math.min(this.w - w - 8, at.x + 46), y0 = Math.min(this.h - h - 8, at.y - h / 2);
+    const x0 = plate.x1 + 6 + w < this.w - 8 ? plate.x1 + 6 : plate.x0 - w - 6, y0 = Math.min(this.h - h - 8, plate.y1 - h);
     g.fillStyle = 'rgba(8,6,5,0.8)'; g.fillRect(x0, y0, w, h);
     lines.forEach((l, i) => text(g, l.s, x0 + 8, y0 + px + 3 + i * step, px, l.c));
     return true;
