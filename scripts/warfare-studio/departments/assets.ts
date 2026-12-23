@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { ITEMS } from '../../../src/app/warfare/sim/items';
 import { listFiles, pass, read, rel, ROOT, warn, fail, worst, type Department, type GateResult } from '../lib/kit';
 
 const FORGE = path.join(ROOT, 'scripts', 'warfare-forge');
@@ -46,6 +47,10 @@ export function checkAssets(): GateResult {
       return !built.has(name) && !itemIds.some(id => name.startsWith(id + '_'));
     });
   if (orphans.length) out.push(fail(`models with no Forge spec (every model must be rebuildable): ${orphans.map(rel).join(', ')}`));
+  // Without its line in the manifest an item shows as words in the Bag and the store (smoke and flash nearly shipped so).
+  const manifest: Record<string, { icon?: string }> = JSON.parse(read(path.join(ROOT, 'src', 'assets', 'warfare', 'items.json')));
+  const bare = [...ITEMS.keys()].filter(id => !manifest[id]?.icon || !fs.existsSync(path.join(ROOT, 'src', manifest[id].icon!)));
+  if (bare.length) out.push(fail(`items with no icon in items.json (is the spec still "ingame": false? then forge/icons.py --manifest): ${bare.join(', ')}`));
   out.push(pass(`${ids.size} Forge specs; every shipped model (${listFiles(MODELS, n => n.endsWith('.glb')).length}) traces to a spec, the attachment list or a CC0 import`));
   return worst(out);
 }

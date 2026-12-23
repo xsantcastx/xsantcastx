@@ -16,6 +16,7 @@
  * The Colyseus SDK is loaded with a dynamic import, so the offline game does not download it.
  */
 import type { FrontRoomConnection } from './colyseus-sdk';
+import { itemDef } from '../sim/items';
 import { drainLedger, type LedgerEntry } from '../sim/ledger';
 import { applyOpeningState } from '../sim/houses';
 import {
@@ -399,11 +400,19 @@ export class FrontNet {
     for (const e of this.mine(m.e)) {
       // Doors and windows: the server's word is the map's state (sim/houses.ts).
       if (e.type === 'opening') { const o = world.map.openings?.get(e.i); if (o) applyOpeningState(o, e.s); }
+      // Smoke stands in your own sight too, so the browser keeps the cloud (sim/arms.ts smokeReach).
+      else if (e.type === 'throw' && itemDef(e.item)?.throwable?.does === 'smoke') this.cloud(world, e);
       else if (!fresh && e.type !== 'death') continue; // the tab slept: no volley of old shots
       if (e.type === 'bite') this.bitten(world, e);
       if (me && (e.type === 'zombieKill' || (e.type === 'kill' && !e.tool && !e.asZombie)) && e.killer === this.meId) this.counted(world, me, e.type);
       world.events.push(e);
     }
+  }
+
+  private cloud(world: World, e: Extract<WarEvent, { type: 'throw' }>): void {
+    const live = world.arms.live.filter(t => t.ends > e.at);
+    live.push({ id: world.arms.nextId++, item: e.item, by: e.by, x0: e.x0, y0: e.y0, x: e.x, y: e.y, at: e.at, land: e.land, ends: e.ends, next: Infinity });
+    world.arms.live = live;
   }
 
   /** Your gun's own count goes up at once; its whole paper follows and puts right what a grenade did. */

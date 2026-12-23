@@ -3,7 +3,7 @@
  *
  * Design card: docs/warfare/design/grenades-and-melee.md. One throw key and one hit key, and each item answers
  * something the guns do not: the frag and the fire flush out whoever sits behind cover, the noise lure moves the
- * dead off your road, and a blade kills quietly and spends no rounds. An empty hand still hits: the rifle butt.
+ * dead off your road, smoke shuts a line of sight, a flash blinds whoever looks at it, and a blade kills quietly and spends no rounds. An empty hand still hits: the rifle butt.
  *
  * world.ts calls `useArms` for each soldier and `armsTick` once a step, and passes its damage paths in as hooks, so
  * kills, parties, bounties and drops work the same as for a gun. A kill with these never feeds the gun's record.
@@ -35,6 +35,18 @@ export const THROW_S = 0.8;
 /** Thrown at head height, so it clears crates and sandbags but not walls. */
 export const OVER_COVER = 1.2;
 const BLAST_NOISE = 26 * TILE;
+
+/** Smoke: how far you still see through it, how fast it fills its circle and how long it takes to blow away. */
+export const SMOKE_SEE = 1.25 * TILE;
+const SMOKE_FILL_S = 0.8, SMOKE_THIN_S = 1.5;
+/** A flash looked straight at from beside it blinds this long; the edge of its circle and a turned back leave these shares. */
+export const BLIND_S = 3.5;
+export const BLIND_EDGE = 0.4, BLIND_BACK = 0.3;
+/** Looking at it: within this angle of your aim. */
+const BLIND_HALF = (60 * Math.PI) / 180;
+/** The dead stand dazed this long, wherever they looked. */
+export const DAZE_S = 2.5;
+const FLASH_NOISE = 20 * TILE;
 
 /** The rifle butt: always there, never good. Three hits for a Walker. */
 export const BUTT: MeleeDef = { damage: 25, reach: 1.5 * TILE, every: 0.8, sweep: 1 };
@@ -144,17 +156,19 @@ function throwIt(w: World, s: Soldier, toss: number): void {
   w.events.push({ type: 'throw', by: s.id, item: t.item, x0: t.x0, y0: t.y0, x: t.x, y: t.y, at: t.at, land: t.land, ends: t.ends });
 }
 
-/** Everything thrown: frags count down, fires burn, lures call. */
+/** Everything thrown: frags and flashes count down, fires burn, lures call, smoke stands. */
 export function armsTick(w: World, hooks: ArmsHooks): void {
   if (!w.arms.live.length) return;
   for (const t of w.arms.live) {
     const def = itemDef(t.item)!.throwable!;
     if (def.does === 'blast') { if (w.time >= t.ends) blast(w, t, def, hooks); continue; }
+    if (def.does === 'flash') { if (w.time >= t.ends) flash(w, t, def, hooks); continue; }
     if (w.time < t.next || w.time >= t.ends) continue;
     if (t.next === t.land) {
       record(w.ledger, { t: w.time, kind: 'burst', actor: t.by, name: t.item, x: t.x, y: t.y });
       w.events.push({ type: 'burst', item: t.item, x: t.x, y: t.y });
     }
+    if (def.does === 'smoke') { t.next = Infinity; continue; }
     if (def.does === 'noise') { t.next += 1; makeNoise(w, t.x, t.y, def.radius); continue; }
     t.next += BURN_EVERY_S;
     caught(w, t, def, hooks, () => def.damage);
@@ -174,6 +188,77 @@ function blast(w: World, t: Thrown, def: ThrowDef, hooks: ArmsHooks): void {
     if (d <= def.radius) batter(w, t.by, o, def.damage * share(d));
   }
   makeNoise(w, t.x, t.y, BLAST_NOISE);
+}
+
+/**
+ * A flash blinds every soldier in its circle with a clear view of it, the thrower too but not their party, and dazes the
+ * dead. Near and face on is the worst; turning your back in time leaves a third.
+ */
+function flash(w: World, t: Thrown, def: ThrowDef, hooks: ArmsHooks): void {
+  record(w.ledger, { t: w.time, kind: 'burst', actor: t.by, name: t.item, x: t.x, y: t.y });
+  w.events.push({ type: 'burst', item: t.item, x: t.x, y: t.y });
+  const by = w.soldiers.get(t.by);
+  const lit = (x: number, y: number): number | null => {
+    const d = Math.hypot(x - t.x, y - t.y);
+    return d <= def.radius && reaches(w, t.x, t.y, x, y) && !smoked(w, t.x, t.y, x, y) ? d : null;
+  };
+  for (const z of w.zombies) if (lit(z.x, z.y) !== null) z.dazedUntil = w.time + DAZE_S;
+  for (const s of w.soldiers.values()) {
+    if (!hooks.canBeHurt(w, s) || (by && by !== s && (by.inSafe || sameParty(w, by.id, s.id)))) continue;
+    const d = lit(s.x, s.y);
+    if (d === null) continue;
+    const off = Math.atan2(t.y - s.y, t.x - s.x) - s.aim, facing = d < TILE || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= BLIND_HALF;
+    const seconds = BLIND_S * (1 - (1 - BLIND_EDGE) * (d / def.radius)) * (facing ? 1 : BLIND_BACK);
+    s.blindUntil = Math.max(s.blindUntil ?? 0, w.time + seconds);
+    record(w.ledger, { t: w.time, kind: 'blinded', actor: s.id, target: t.by, name: t.item, x: s.x, y: s.y, n: Math.round(seconds * 10) / 10 });
+    w.events.push({ type: 'blinded', victim: s.id, until: s.blindUntil });
+    if (!by || by === s) continue;
+    s.combatUntil = by.combatUntil = w.time + COMBAT_TAG_S;
+    hooks.botHurt(w, s, by);
+  }
+  makeNoise(w, t.x, t.y, FLASH_NOISE);
+}
+
+/** Blinded by a flash: they see no further than their own arms. */
+export const blinded = (w: World, s: Soldier): boolean => w.time < (s.blindUntil ?? 0);
+
+/** How wide a smoke stands right now (0 = not yet, or gone). */
+export function smokeRadius(t: Pick<Thrown, 'land' | 'ends'>, radius: number, now: number): number {
+  return now < t.land || now >= t.ends ? 0 : radius * Math.min(1, 0.3 + (now - t.land) / SMOKE_FILL_S, (t.ends - now) / SMOKE_THIN_S);
+}
+
+/** How far a look from (x, y) along the unit direction gets before smoke swallows it: SMOKE_SEE of smoke in all, over every cloud it crosses.
+ * `whole`: on to the far side of the smoke that stopped it, which is what there is to look at. */
+export function smokeReach(w: World, x: number, y: number, dx: number, dy: number, max: number, whole = false): number {
+  const through: [number, number][] = [];
+  for (const t of w.arms.live) {
+    const def = itemDef(t.item)!.throwable!;
+    if (def.does !== 'smoke') continue;
+    const r = smokeRadius(t, def.radius, w.time), fx = t.x - x, fy = t.y - y, mid = fx * dx + fy * dy, off2 = fx * fx + fy * fy - mid * mid;
+    if (off2 >= r * r) continue;
+    const half = Math.sqrt(r * r - off2);
+    if (mid + half > 0 && mid - half < max) through.push([Math.max(0, mid - half), mid + half]);
+  }
+  through.sort((a, b) => a[0] - b[0]);
+  let left = SMOKE_SEE, done = 0, lost = false;
+  for (const [a, b] of through) {
+    const from = Math.max(a, done);
+    if (lost && a > done) break;
+    if (b <= from) continue;
+    if (b - from > left) {
+      if (!whole) return Math.min(max, from + left);
+      lost = true;
+    }
+    left -= b - from; done = b;
+  }
+  return lost ? Math.min(max, done) : max;
+}
+
+/** Is there too much smoke between two points to see one from the other? */
+export function smoked(w: World, x1: number, y1: number, x2: number, y2: number): boolean {
+  if (!w.arms.live.length) return false;
+  const d = Math.hypot(x2 - x1, y2 - y1);
+  return d >= 1 && smokeReach(w, x1, y1, (x2 - x1) / d, (y2 - y1) / d, d) < d;
 }
 
 /** What a hit event says to the one who made it: the damage, and whether armour took it or gave way. */
@@ -255,7 +340,7 @@ function swing(w: World, s: Soldier, hooks: ArmsHooks): void {
 export function dangerNear(w: World, x: number, y: number): { x: number; y: number } | null {
   for (const t of w.arms.live) {
     const def = itemDef(t.item)!.throwable!;
-    if (def.does !== 'noise' && w.time >= t.land && Math.hypot(t.x - x, t.y - y) < def.radius + TILE) return t;
+    if ((def.does === 'blast' || def.does === 'fire') && w.time >= t.land && Math.hypot(t.x - x, t.y - y) < def.radius + TILE) return t;
   }
   return null;
 }

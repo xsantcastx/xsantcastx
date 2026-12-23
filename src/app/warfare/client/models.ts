@@ -82,7 +82,7 @@ export interface ModelRig {
 /** One-off moves of the upper body: the rifle butt, a blade, a throw. */
 export type Act = 'butt' | 'swing' | 'throw';
 /** How much bigger than life the Forge made each of these as loot (specs/loot/*.json `scale`): in a hand they go back. */
-const LOOT_SCALE: Readonly<Record<string, number>> = { frag: 3, molotov: 1.8, noise_lure: 2.8, knife: 1.9, machete: 1.6, crowbar: 1.3, fire_axe: 1.3, spiked_bat: 1.3 };
+const LOOT_SCALE: Readonly<Record<string, number>> = { frag: 3, molotov: 1.8, noise_lure: 2.8, smoke: 3, flashbang: 3, knife: 1.9, machete: 1.6, crowbar: 1.3, fire_axe: 1.3, spiked_bat: 1.3 };
 /** In a fist they stay a little larger than life, to read from the camera's height. */
 const HELD_SCALE = 1.3;
 

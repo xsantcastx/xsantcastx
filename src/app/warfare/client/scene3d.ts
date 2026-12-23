@@ -213,7 +213,7 @@ export class WarScene {
     this.weather = new WeatherArt(this.scene, world.map, phone);
     const city = this.buildMap(world);
     this.supply = new SupplyArt(this.scene);
-    this.arms = new ArmsArt(this.scene, id => this.models?.loose(id) ?? null);
+    this.arms = new ArmsArt(this.scene, CAM_DIR, id => this.models?.loose(id) ?? null);
     const soldiers = WarModels.load(phone).then(async m => {
       const me = world.soldiers.get(meId);
       if (me) await m.fetch(this.worn(me, m), me.guns.map(g => g.id));
@@ -535,7 +535,8 @@ export class WarScene {
   addArms(e: Extract<WarEvent, { type: 'throw' | 'burst' | 'swing' }>, now: number): void {
     if (e.type === 'burst') {
       this.arms.burst(e.item, e.x, e.y, now);
-      if (itemDef(e.item)?.throwable?.does !== 'blast') return;
+      const does = itemDef(e.item)?.throwable?.does;
+      if (does !== 'blast' && does !== 'flash') return;
       this.flash.position.set(e.x / TILE, 1, e.y / TILE);
       this.flashAt = 0;
       return;

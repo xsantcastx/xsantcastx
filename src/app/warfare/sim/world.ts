@@ -11,7 +11,7 @@
  *   step(w, 1 / 60);             // fixed steps
  *   w.events                     // shots, hits and kills since the last drain
  */
-import { type ArmsHooks, type ArmsState, armsTick, createArms, dealt, useArms } from './arms';
+import { type ArmsHooks, type ArmsState, armsTick, blinded, createArms, dealt, smoked, smokeReach, useArms } from './arms';
 import {
   createArmory, dropGun, gunDamage, gunHit, gunPlayerKill, gunRecord, gunShot, gunSummary, gunZombieKill, issueGun,
   nameGun, settleKillLoot, type Armory, type GunSummary,
@@ -119,6 +119,8 @@ export interface Soldier {
   strikePressed?: boolean;
   /** A throw (px) or a swing (0) waiting for the hands to be free (sim/arms.ts PRESS_S). */
   armsNext?: { toss: number; aim: number; until: number } | null;
+  /** Blinded by a flash until then (sim/arms.ts). */
+  blindUntil?: number;
   /** Seconds into taking a head off a body (sim/bounty.ts). */
   cutting?: number;
   /** Bitten and still alive: cured by Doc Ivy in Haven, or you turn when the clock runs out (sim/zombies.ts). */
@@ -159,6 +161,8 @@ export interface Zombie {
   noiseUntil: number;
   /** Walker, Runner or Bloater (sim/zombies.ts); missing means Walker. */
   kind?: ZombieKind;
+  /** Dazed by a flash until then: stands still and bites nobody (sim/arms.ts). */
+  dazedUntil?: number;
 }
 
 export type WarEvent =
@@ -184,6 +188,8 @@ export type WarEvent =
   | { type: 'throw'; by: string; item: string; x0: number; y0: number; x: number; y: number; at: number; land: number; ends: number }
   | { type: 'burst'; item: string; x: number; y: number }
   | { type: 'swing'; by: string; item: string; x: number; y: number }
+  // A flash caught this soldier's eyes; a server tells only them.
+  | { type: 'blinded'; victim: string; until: number }
   // Bounties (sim/bounty.ts): a price put up, a streak earned one, the wanted one is down, the head taken, paid for,
   // back on the board, or its owner got it back. `posters` paid for it and hear who did the job.
   | { type: 'bounty'; what: 'posted' | 'streak' | 'down' | 'taken' | 'paid' | 'back' | 'escaped'; target: string; name: string; by?: string; byName?: string; pay: number; posters?: string[] }
@@ -417,6 +423,7 @@ function respawn(w: World, s: Soldier): void {
   s.prying = 0;
   s.brain = null;
   s.armsNext = null;
+  s.blindUntil = 0;
   placeInHaven(w, s);
   if (s.bot) deployBot(w, s);
   freshBag(w, s);
@@ -745,6 +752,7 @@ export function torchLit(w: World, s: Soldier): boolean {
 
 /** How far soldier `s` sees in their cone: stance, the scope on the gun in hand, the hour and the night kit. */
 export function sightRange(w: World, s: Soldier): number {
+  if (blinded(w, s)) return 0;
   if (s.risen) return VISION_RANGE; // the dead need no light
   const gun = handStats(w, s);
   const base = VISION_RANGE * STANCES[s.stance].vision * gun.viewMul;
@@ -762,14 +770,15 @@ export function canSee(w: World, s: Soldier, x: number, y: number, targetHead = 
   if (d <= AWARENESS) return true;
   // Inside a safe zone there is no cone: you see the whole zone (owner, 2026-12-18).
   if (s.inSafe && inSafeZone(x, y, w.time) && sameSafeZone(s.x, s.y, x, y)) return true;
+  if (blinded(w, s)) return false;
   const st = s.risen ? STANCES.stand : STANCES[s.stance];
   // Lightning shows everyone in the open, in front of you or behind.
-  if (d <= VISION_RANGE && litByBolt(w)) return lineOfSight(w, s.x, s.y, x, y, st.eye, targetHead);
+  if (d <= VISION_RANGE && litByBolt(w)) return lineOfSight(w, s.x, s.y, x, y, st.eye, targetHead) && !smoked(w, s.x, s.y, x, y);
   const off = Math.atan2(Math.sin(Math.atan2(dy, dx) - s.aim), Math.cos(Math.atan2(dy, dx) - s.aim));
   if (Math.abs(off) > VISION_FOV / 2) return false;
   const range = sightRange(w, s);
   if (d > (lit ? Math.max(range, Math.min(skySight(w), VISION_RANGE * st.vision)) : range)) return false;
-  return lineOfSight(w, s.x, s.y, x, y, st.eye, targetHead);
+  return lineOfSight(w, s.x, s.y, x, y, st.eye, targetHead) && (!smoked(w, s.x, s.y, x, y) || gogglesOn(w, s) === 'thermal');
 }
 
 /** Can soldier `s` see soldier `o` (their stance decides whether a crate hides them)? */
@@ -785,15 +794,16 @@ function sameSafeZone(x1: number, y1: number, x2: number, y2: number): boolean {
 
 /**
  * The lit area as a fan of ray ends (world px): `rays` rays across the cone, each stopped by the first
- * wall. The client paints everything outside it black.
+ * wall, or by the far side of the smoke that hides what is behind it. The client paints everything outside it black.
  */
 export function visionFan(w: World, s: Soldier, rays = 96): { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
-  const range = sightRange(w, s);
+  const range = sightRange(w, s), clear = !w.arms.live.length || gogglesOn(w, s) === 'thermal';
   for (let i = 0; i <= rays; i++) {
     const a = s.aim - VISION_FOV / 2 + (VISION_FOV * i) / rays;
     const dx = Math.cos(a), dy = Math.sin(a);
-    const d = rayToWall(w.map, s.x, s.y, dx, dy, range, s.risen ? STANCES.stand.eye : STANCES[s.stance].eye);
+    const wall = rayToWall(w.map, s.x, s.y, dx, dy, range, s.risen ? STANCES.stand.eye : STANCES[s.stance].eye);
+    const d = clear ? wall : smokeReach(w, s.x, s.y, dx, dy, wall, true);
     out.push({ x: s.x + dx * d, y: s.y + dy * d });
   }
   return out;
@@ -803,6 +813,7 @@ export function visionFan(w: World, s: Soldier, rays = 96): { x: number; y: numb
 export function aimEnd(w: World, s: Soldier): { x: number; y: number } {
   const dx = Math.cos(s.aim), dy = Math.sin(s.aim);
   let d = rayToWall(w.map, s.x, s.y, dx, dy, Math.min(handStats(w, s).range, sightRange(w, s)), STANCES[s.stance].eye);
+  if (w.arms.live.length) d = smokeReach(w, s.x, s.y, dx, dy, d); // the dot dies in smoke, and tells nobody who stands behind it
   const bodies = [...w.zombies.map(z => ({ x: z.x, y: z.y, r: ZOMBIE_RADIUS })), ...[...w.soldiers.values()].filter(o => o !== s && o.alive).map(o => ({ x: o.x, y: o.y, r: SOLDIER_RADIUS }))];
   for (const b of bodies) {
     const t = rayCircle(s.x, s.y, dx, dy, b.x, b.y, b.r);
@@ -846,6 +857,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
     }
     return;
   }
+  if (w.time < (z.dazedUntil ?? 0)) return;
   let target: Soldier | null = null;
   // Fog blinds the dead too, and in the rain they miss whoever keeps low.
   const rain = rainOf(weatherNow(w)), sneak = 1 - (1 - WEATHER.rainSneak) * rain;
@@ -853,7 +865,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
   for (const s of w.soldiers.values()) {
     if (!s.alive || s.inSafe || s.risen) continue;
     const d = Math.hypot(s.x - z.x, s.y - z.y) / (torchLit(w, s) ? NIGHT_KIT.torchSeenByDead : s.stance !== 'stand' ? sneak : 1);
-    if (d < best && (s.id === z.targetId || lineOfSight(w, z.x, z.y, s.x, s.y, ZOMBIE_HEAD, headOf(s)))) { best = d; target = s; }
+    if (d < best && (s.id === z.targetId || lineOfSight(w, z.x, z.y, s.x, s.y, ZOMBIE_HEAD, headOf(s))) && !smoked(w, z.x, z.y, s.x, s.y)) { best = d; target = s; }
   }
   z.targetId = target ? target.id : null;
 

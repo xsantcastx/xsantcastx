@@ -14,6 +14,7 @@ interface Hooks {
   teleport(x: number, y: number): void;
   stageZombie(): void;
   stageDuel(): void;
+  stageBounty(): void;
   setClock(phase: number): void;
   infect(): void;
   piles(): { of: string | null }[];
@@ -22,6 +23,7 @@ interface Hooks {
   screenOf(x: number, y: number): { x: number; y: number };
   zombie(): { x: number; y: number } | null;
   bag(): { items: { id: string; qty: number }[] };
+  thrown(): { live: string[]; hand: string | null; blind: number };
 }
 const call = <T>(page: Page, fn: (h: Hooks) => T) => page.evaluate(`(${fn.toString()})(window.__warfare)`) as Promise<T>;
 const ready = (page: Page) => page.waitForFunction(() => 'guide' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
@@ -112,6 +114,25 @@ test('V hits a Walker with the blade in your bag, G throws a grenade that kills 
   await call(page, h => h.stageZombie());
   await page.keyboard.press('KeyG');
   await expect.poll(() => call(page, h => h.state().zombieKills), slow).toBe(2);
+});
+
+test('T changes what G throws: smoke stands in the street, a flash you look at blinds you', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.addInitScript(() => localStorage.setItem('xw.guide', '7'));
+  await page.goto('/play/warfare');
+  await ready(page);
+  await call(page, h => { h.stageBounty(); h.setClock(600); h.give('smoke', 1); h.give('flashbang', 1); });
+  await page.waitForTimeout(500); // the camera has come along
+  const me = await call(page, h => { const s = h.state(); return h.screenOf(s.x + 96, s.y); });
+  await page.mouse.move(me.x, me.y);
+  expect(await call(page, h => h.thrown().hand)).toBe('frag');
+  const pick = async (id: string) => { while (await call(page, h => h.thrown().hand) !== id) { await page.keyboard.press('KeyT'); await page.waitForTimeout(300); } };
+  await pick('flashbang');
+  await page.keyboard.press('KeyG');
+  await expect.poll(() => call(page, h => h.thrown().blind), slow).toBeGreaterThan(0);
+  await pick('smoke');
+  await page.keyboard.press('KeyG');
+  await expect.poll(() => call(page, h => h.thrown().live), slow).toContain('smoke');
 });
 
 test('on a phone held sideways the whole Bag fits the screen, close button included', async ({ page }) => {
