@@ -186,6 +186,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Locker's footer (`xw.sound`). Known limit: online, another player's suppressor is not on the wire yet, so theirs
 > sounds unsuppressed until `shot` carries it. Later that day the guns, the dead, reloads, steps, doors and loot were
 > replaced with CC0 recordings (sources in `scripts/warfare-sound/README.md`).
+>
+> **2026-12-23, Warfare online (owner: "I'm dying to test this with my friends", "yeah money is ok", "just go to vercel
+> when possible"):** the live site plays on a real server. It runs on Vercel, sleeps when nobody plays, and is woken by the
+> first player (`game-server/api/front.ts`; how it works, its limits and how to switch it off: `game-server/DEPLOY.md`).
+> When it cannot be reached the game plays the bots. Localhost, tests and previews always play the bots.
 
 ---
 

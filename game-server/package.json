@@ -13,10 +13,13 @@
   "devDependencies": {
     "@colyseus/sdk": "^0.18.10",
     "@types/node": "^26.6.12",
+    "@vercel/sandbox": "^5.4.1",
+    "esbuild": "^0.28.2",
     "typescript": "~5.9.3"
   },
   "scripts": {
     "build": "tsc -p .",
+    "bundle": "esbuild src/index.ts --bundle --platform=node --target=node24 --outfile=bundle/server.js",
     "start": "node dist/game-server/src/index.js",
     "test": "tsc -p . && node --test --test-concurrency=1 'dist/game-server/test/*.test.js'"
   },
