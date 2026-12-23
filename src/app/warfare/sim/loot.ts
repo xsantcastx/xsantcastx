@@ -14,6 +14,7 @@
  *
  * Every pickup, drop, search and bank is a ledger row. Pure TypeScript, no DOM: the server runs it too.
  */
+import { readyThrowable } from './arms';
 import { bareSlot, wearIfBare } from './bag';
 import { ration } from './shop';
 import { dropGun, issueGun, transferGun } from './guns';
@@ -60,13 +61,16 @@ export const TABLES: Readonly<Record<string, LootTable>> = {
   },
   gearEpic: { picks: 1, rolls: [it('nvg', 10), it('helmet_heavy', 6), it('plate_heavy', 5), it('thermal', 1)] },
   guns: { picks: 1, rolls: [it('hornet', 30), it('mule12', 25), it('stag', 20), it('vigil', 10), it('gravedigger', 7), it('longreach', 8)] },
+  /** Thrown and swung (sim/arms.ts). The axe is the event; a knife is what most people find first. */
+  throwables: { picks: 1, rolls: [it('frag', 40, [1, 2]), it('molotov', 30), it('noise_lure', 30, [1, 2])] },
+  melee: { picks: 1, rolls: [it('knife', 35), it('crowbar', 30), it('machete', 15), it('spiked_bat', 14), it('fire_axe', 6)] },
   /** Supply drops (sim/supply.ts): the sure prize, a gun or a top attachment, and a fat purse. */
   supplyPrize: { picks: 1, rolls: [tc('guns', 55), tc('attachEpic', 30), tc('gearEpic', 15)] },
   supplyScrap: { picks: 1, rolls: [it('scrap', 1, [30, 60])] },
   /** Rare-or-better: what the pity counter guarantees. */
   rare: { picks: 1, rolls: [tc('attachRare', 50), tc('gearGood', 30), tc('guns', 12), tc('attachEpic', 6), tc('gearEpic', 2)] },
   crate: {
-    picks: 2, rolls: [none(20), tc('ammo', 30), tc('meds', 15), tc('scrap', 15), tc('attachCommon', 8), tc('gearCommon', 8),
+    picks: 2, rolls: [none(12), tc('throwables', 6), tc('melee', 2), tc('ammo', 30), tc('meds', 15), tc('scrap', 15), tc('attachCommon', 8), tc('gearCommon', 8),
       tc('gearGood', 3), tc('attachRare', 3), tc('guns', 2), tc('attachEpic', 0.5), tc('gearEpic', 0.15)],
   },
   walker: { picks: 1, rolls: [none(70), it('scrap', 15, [1, 8]), tc('ammo', 8), it('bandage', 5), tc('attachCommon', 1.5), tc('gearCommon', 0.5)] },
@@ -250,6 +254,7 @@ export function takeFromPile(w: World, s: Soldier, pile: Pile, uid?: number): nu
       if (left === inst.qty) continue;
       record(w.ledger, { t: w.time, kind: 'pickup', actor: s.id, name: inst.id, n: inst.qty - left, x: s.x, y: s.y });
       inst.qty = left;
+      if (def.throwable) readyThrowable(w, s);
       if (!left) pile.items.splice(pile.items.indexOf(inst), 1);
       moved++;
     } else {

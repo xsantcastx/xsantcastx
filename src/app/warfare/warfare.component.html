@@ -35,12 +35,28 @@
   </button>
 
   @if (touch()) {
-    <!-- Nearest the aim thumb last: Use and Reload are pressed most. -->
+    <!-- Nearest the aim thumb last: Use and Reload are pressed most. Use keeps its word: the guide and the notices say it. -->
     <div class="wf-touch-btns">
-      <button type="button" class="wf-btn" (click)="stance()">{{ t('warfare.btn.stance') }}</button>
-      <button type="button" class="wf-btn" (click)="swap()">{{ t('warfare.btn.swap') }}</button>
-      <button type="button" class="wf-btn" data-testid="wf-heal" (click)="heal()">{{ t('warfare.btn.heal') }}</button>
-      <button type="button" class="wf-btn" (click)="reload()">{{ t('warfare.btn.reload') }}</button>
+      @if (throwable(); as g) {
+        <button type="button" class="wf-btn wf-throw" data-testid="wf-throw" [attr.aria-label]="t('warfare.btn.throw', { what: t('warfare.item.' + g.id), n: g.qty })" (click)="toss()">
+          <img [src]="'/assets/warfare/icons/' + g.id + '.webp'" alt="" decoding="async"><span>{{ g.qty }}</span>
+        </button>
+      }
+      <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.hit')" data-testid="wf-hit" (click)="hit()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.hit" /></svg>
+      </button>
+      <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.stance')" (click)="stance()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.stance" [attr.transform]="figure()" /></svg>
+      </button>
+      <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.swap')" (click)="swap()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.swap" /></svg>
+      </button>
+      <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.heal')" data-testid="wf-heal" (click)="heal()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.heal" /></svg>
+      </button>
+      <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.reload')" (click)="reload()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.reload" /></svg>
+      </button>
       <button type="button" class="wf-btn" data-testid="wf-use" (pointerdown)="useDown()" (pointerup)="useUp()" (pointercancel)="useUp()" (pointerleave)="useUp()">{{ t('warfare.btn.use') }}</button>
     </div>
   }

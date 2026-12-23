@@ -93,5 +93,5 @@ rows (`gunIssued` for found guns with how = 'found').
 
 ## Open questions
 
-Throwables and melee (models in progress in the loot thread) need their own sim rules; they stay out of
-loot tables until then.
+Throwables and melee got their rules on 2026-12-23: `grenades-and-melee.md`. Smoke and flash grenades have models only
+and stay out of the loot tables.

@@ -6,7 +6,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 interface Hooks {
-  state(): { x: number; y: number; hp: number; scrap: number; alive: boolean; inSafe: boolean; risen: boolean };
+  state(): { x: number; y: number; hp: number; scrap: number; alive: boolean; zombieKills: number; inSafe: boolean; risen: boolean };
   guide(): string | null;
   give(id: string, n?: number): number;
   kills(n: number): void;
@@ -17,6 +17,10 @@ interface Hooks {
   setClock(phase: number): void;
   infect(): void;
   piles(): { of: string | null }[];
+  addWalker(x: number, y: number): void;
+  dress(ids: string[]): void;
+  screenOf(x: number, y: number): { x: number; y: number };
+  zombie(): { x: number; y: number } | null;
   bag(): { items: { id: string; qty: number }[] };
 }
 const call = <T>(page: Page, fn: (h: Hooks) => T) => page.evaluate(`(${fn.toString()})(window.__warfare)`) as Promise<T>;
@@ -100,6 +104,22 @@ test('a death leaves your bag behind, and the zombie minute can be given up', as
   await page.keyboard.up('KeyE');
 });
 
+test('V hits a Walker with the blade in your bag, G throws a grenade that kills the next one', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem('xw.guide', '7'));
+  await page.goto('/play/warfare');
+  await ready(page);
+  await call(page, h => { h.stageZombie(); h.setClock(600); h.dress(['machete']); });
+  await page.waitForTimeout(500); // the camera has come along
+  const at = await call(page, h => { const z = h.zombie()!; return h.screenOf(z.x, z.y); });
+  await page.mouse.move(at.x, at.y);
+  await expect.poll(async () => { await page.keyboard.press('KeyV'); return call(page, h => h.state().zombieKills); }, slow).toBe(1);
+
+  await call(page, h => h.stageZombie());
+  await page.keyboard.press('KeyG');
+  await expect.poll(() => call(page, h => h.state().zombieKills), slow).toBe(2);
+});
+
 test('on a phone held sideways the whole Bag fits the screen, close button included', async ({ page }) => {
   test.setTimeout(90_000);
   await page.addInitScript(() => localStorage.setItem('xsantcastx_consent', 'denied'));
@@ -127,3 +147,28 @@ for (const [how, width, height] of [['upright', 390, 664], ['sideways', 750, 342
     for (const on of ['.wf-b-close', '.wf-b-vgrid', '.wf-b-main .wf-b-grid', '.wf-b-gold']) await expect(page.locator(on)).toBeInViewport({ ratio: 1 });
   });
 }
+
+test('phone buttons: none covers another, all fit a thumb, and Hit turns to the Walker beside you', async ({ browser }) => {
+  test.setTimeout(150_000);
+  for (const size of [{ width: 390, height: 664 }, { width: 568, height: 320 }]) {
+    const ctx = await browser.newContext({ viewport: size, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    await page.goto('/play/warfare');
+    await ready(page);
+    await expect(page.getByTestId('wf-throw')).toBeVisible(slow);
+    const boxes = await Promise.all((await page.locator('.wf-touch-btns button, [data-testid="wf-menu"]').all()).map(async b => (await b.boundingBox())!));
+    expect(boxes).toHaveLength(8);
+    boxes.push((await page.locator('.wf-h-chip').first().boundingBox())!); // the first steps, beside them
+    for (const [i, b] of boxes.entries()) {
+      if (i < 8) expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
+      expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= size.width && b.y + b.height <= size.height).toBe(true);
+      for (const o of boxes.slice(i + 1)) expect(b.x < o.x + o.width && o.x < b.x + b.width && b.y < o.y + o.height && o.y < b.y + b.height).toBe(false);
+    }
+    if (size.width === 390) {
+      await call(page, h => { h.stageZombie(); h.dress(['fire_axe']); });
+      const hit = (await page.getByTestId('wf-hit').boundingBox())!;
+      await expect.poll(async () => { await page.touchscreen.tap(hit.x + 20, hit.y + 20); return call(page, h => h.state().zombieKills); }, slow).toBeGreaterThan(0);
+    }
+    await ctx.close();
+  }
+});

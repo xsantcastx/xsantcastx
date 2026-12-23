@@ -21,7 +21,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Tile, tileAt, type WarMap } from '../sim/map';
 import { activeOutpost, EXIT_WIDTH, HAVEN_KEEPERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
-import { gogglesOn, type Goggles, type Soldier, torchLit, type World, type Zombie } from '../sim/world';
+import { gogglesOn, type Goggles, type Soldier, torchLit, type World, type Zombie, type WarEvent } from '../sim/world';
 import { gunRecord } from '../sim/guns';
 import { skinDef } from '../sim/skins';
 import { buildCity, type CityKit } from './city';
@@ -37,10 +37,12 @@ import { clockAt, kindOf } from '../sim/zombies';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
 import { FrameGovernor } from './frame-governor';
 import { InstanceFields } from './instance-field';
-import { animateSoldierModel, animateUndeadModel, fallModel, modelRig, OTHER_LOOK, playLegs, type Stance, WarModels } from './models';
-import { GEAR_SLOTS } from '../sim/items';
+import { animateSoldierModel, animateUndeadModel, fallModel, modelRig, OTHER_LOOK, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
+import { GEAR_SLOTS, itemDef } from '../sim/items';
+import { BUTT } from '../sim/arms';
 import { equipped } from '../sim/inventory';
 import { KEEPER_REACH } from '../sim/shop';
+import { ArmsArt } from './arms3d';
 import { SupplyArt } from './supply3d';
 
 const WALL_H = 1.35;
@@ -151,6 +153,8 @@ export class WarScene {
   private models: WarModels | null = null;
   /** The supply plane, its crate and the flare (client/supply3d.ts). */
   private readonly supply: SupplyArt;
+  /** Grenades, fire and lures (client/arms3d.ts). */
+  private readonly arms: ArmsArt;
 
   /** `phone`: lighter shadow maps, each redrawn every other frame, and the smaller model files. */
   constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string, private readonly phone = false) {
@@ -194,6 +198,7 @@ export class WarScene {
 
     this.buildMap(world);
     this.supply = new SupplyArt(this.scene);
+    this.arms = new ArmsArt(this.scene, id => this.models?.loose(id) ?? null);
     WarModels.load(phone).then(async m => {
       await this.upload(m.materials());
       this.models = m;
@@ -501,6 +506,22 @@ export class WarScene {
     }
   }
 
+  /** A throw, a burst or a swing, as the sim tells it (sim/arms.ts). */
+  addArms(e: Extract<WarEvent, { type: 'throw' | 'burst' | 'swing' }>, now: number): void {
+    if (e.type === 'burst') {
+      this.arms.burst(e.item, e.x, e.y, now);
+      if (itemDef(e.item)?.throwable?.does !== 'blast') return;
+      this.flash.position.set(e.x / TILE, 1, e.y / TILE);
+      this.flashAt = 0;
+      return;
+    }
+    if (e.type === 'throw') this.arms.thrown(e);
+    const fig = this.soldiers.get(e.by);
+    if (!fig?.visible) return;
+    if (e.type === 'throw') this.models?.act(fig, 'throw', e.item, THROW_CLIP_S);
+    else this.models?.act(fig, e.item === 'butt' ? 'butt' : 'swing', e.item, Math.min(0.6, (itemDef(e.item)?.melee ?? BUTT).every));
+  }
+
   addBlood(x: number, y: number): void {
     const d = new Mesh(this.geos['blood'], this.mats['blood']);
     d.rotation.y = Math.random() * Math.PI * 2;
@@ -681,6 +702,7 @@ export class WarScene {
     this.syncKeepers(me, dt);
     this.syncFallen(seen, dt);
     this.supply.update(world);
+    this.arms.update(t, seen);
 
     // Effects.
     for (let i = 0; i < 64; i++) {
@@ -723,8 +745,10 @@ export class WarScene {
       if (!fig.visible) continue;
       const moving = s.input.mx !== 0 || s.input.my !== 0;
       if (this.models && modelRig(fig)) {
+        // What they could swing or throw next loads ahead, so the first swing already has its blade.
+        if (s.inv) this.models.loaded([equipped(s.inv, 'melee')?.id, equipped(s.inv, 'throwable')?.id].filter(i => i !== undefined));
         this.models.holdGun(fig, s.guns[s.active].id, skinDef(gunRecord(world.armory, s.guns[s.active].serial)?.skin)?.color);
-        animateSoldierModel(fig, moving, s.stance, t < s.reloadUntil, dt);
+        animateSoldierModel(fig, moving, s.stance, t < s.reloadUntil, dt, this.models.acting(fig, dt));
         continue;
       }
       animateSoldier(fig, t, moving, s.stance, dt);
@@ -903,6 +927,7 @@ export class WarScene {
   dispose(): void {
     this.disposed = true;
     this.supply.dispose();
+    this.arms.dispose();
     this.scene.traverse(o => {
       const mesh = o as Mesh;
       mesh.geometry?.dispose();

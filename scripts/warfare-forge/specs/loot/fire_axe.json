@@ -56,8 +56,6 @@
     "h": 4,
     "slot": "melee",
     "stack": 1,
-    "ingame": false,
-    "why": "no use in the sim yet: melee and throwing land in a follow-up",
     "angle": "loot_long"
   },
   "scale": [

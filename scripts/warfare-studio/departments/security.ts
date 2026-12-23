@@ -41,7 +41,7 @@ function junk(r: () => number, depth = 0): unknown {
 function junkInput(r: () => number): unknown {
   if (r() < 0.1) return junk(r);
   const o: Record<string, unknown> = {};
-  for (const k of ['seq', 'mx', 'my', 'aim', 'fire', 'reload', 'swap', 'stance', 'extra']) if (r() < 0.85) o[k] = junk(r);
+  for (const k of ['seq', 'mx', 'my', 'aim', 'fire', 'reload', 'swap', 'stance', 'toss', 'strike', 'extra']) if (r() < 0.85) o[k] = junk(r);
   if (r() < 0.5) o['seq'] = Math.floor(r() * 1000);
   return o;
 }
@@ -64,6 +64,7 @@ export function fuzz(cases: number, seed = 1): GateResult {
         accepted++;
         if (!Number.isSafeInteger(m.seq) || m.seq < 0) bad('sanitizeInput let a bad seq through', raw);
         if (!(Math.hypot(m.mx, m.my) <= 1 + 1e-9)) bad('sanitizeInput let a speed hack through (|move| > 1)', raw);
+        if (m.toss !== undefined && !(m.toss >= 0 && m.toss <= 2000)) bad('sanitizeInput let a bad throw through', raw);
         if (!Number.isFinite(m.aim) || Math.abs(m.aim) > Math.PI + 1e-9) bad('sanitizeInput let a bad aim through', raw);
         if (typeof m.fire !== 'boolean' || typeof m.reload !== 'boolean') bad('sanitizeInput let a non-boolean through', raw);
         if (!(m.swap === null || m.swap === 0 || m.swap === 1)) bad('sanitizeInput let a bad swap through', raw);

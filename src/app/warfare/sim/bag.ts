@@ -11,6 +11,7 @@
  * - Right-click (long-press on a phone) to use medicine, to fit, or to take from the ground.
  * Pure TypeScript, no DOM: the server runs it too.
  */
+import { readyThrowable } from './arms';
 import { gunRecord } from './guns';
 import {
   addToBag, blockFree, createInventory, equip, equipped, inBag, type Inventory, type ItemInst, moveInBag, newItem, release, slotOf,
@@ -44,8 +45,8 @@ export type BagOp =
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
 
-/** The start kit a fresh soldier carries besides the two guns (enough for two fights, then loot). */
-export const START_BAG: readonly [string, number][] = [['ammo_rifle', 90], ['ammo_pistol', 36], ['bandage', 2]];
+/** The start kit a fresh soldier carries besides the two guns (enough for two fights, then loot; one frag shows what the throw key is for). */
+export const START_BAG: readonly [string, number][] = [['ammo_rifle', 90], ['ammo_pistol', 36], ['bandage', 2], ['frag', 1]];
 
 /** A fresh bag for a new or respawned soldier, with the start kit. */
 export function freshBag(w: World, s: Soldier): Inventory {
@@ -53,6 +54,7 @@ export function freshBag(w: World, s: Soldier): Inventory {
   s.inv = inv;
   handsToBag(w, s);
   for (const [id, n] of START_BAG) addToBag(inv, sizer(w), id, n);
+  readyThrowable(w, s);
   return inv;
 }
 
@@ -153,7 +155,7 @@ export function wearIfBare(w: World, s: Soldier, uid: number): boolean {
 /** The empty body slot this gear would fill, or null. */
 export function bareSlot(s: Soldier, id: string): EquipSlot | null {
   const d = itemDef(id);
-  const slot = d?.gear ? d.slot as EquipSlot : null;
+  const slot = d?.gear || d?.melee ? d.slot as EquipSlot : null;
   return slot && !equipped(s.inv, slot) ? slot : null;
 }
 
