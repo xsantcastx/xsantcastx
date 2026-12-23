@@ -12,6 +12,7 @@
  * They play by the players' rules: they see with the same cone, walk with the same input, and use the same
  * doors, medicine and bag. The only gift is endless rounds. Pure TypeScript; every roll is `w.rand`.
  */
+import { dangerNear } from './arms';
 import { applyBagOp, bestMedicine, handStats } from './bag';
 import { botErrand, botHunt, botWants } from './bounty';
 import { equipped } from './inventory';
@@ -244,6 +245,9 @@ export function botStep(w: World, s: Soldier, dt: number, hooks: BotHooks): void
 
   if (b.foe && !s.inSafe) fight(w, s, b, k, dt, wasFiring);
   else calm(w, s, b, dt);
+  // A live frag or a fire at their feet comes before everything else.
+  const hot = s.inSafe ? null : dangerNear(w, s.x, s.y);
+  if (hot) { inp.stance = 'stand'; backOff(w, s, hot); }
   unstick(w, s, b);
 }
 
@@ -394,7 +398,7 @@ function sway(w: World, s: Soldier, foe: Foe, pace: number): void {
 }
 
 /** Away from it, along whichever open direction leads furthest. */
-function backOff(w: World, s: Soldier, foe: Foe): void {
+function backOff(w: World, s: Soldier, foe: { x: number; y: number }): void {
   const away = Math.atan2(s.y - foe.y, s.x - foe.x);
   const shut = w.time < s.combatUntil; // tagged: the safe zone's border is a wall too
   for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3]) {

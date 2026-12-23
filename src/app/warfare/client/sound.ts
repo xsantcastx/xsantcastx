@@ -11,6 +11,7 @@
 import { audioHidden, guardAudioContext } from '../../shared/sound/audio-visibility';
 import { handStats } from '../sim/bag';
 import { HAVEN_RADIUS, MAP_PX, TILE, WEAPONS } from '../sim/rules';
+import { itemDef } from '../sim/items';
 import type { SupplyDrop } from '../sim/supply';
 import { inHaven, lineOfSight, type Soldier, type WarEvent, type World, type Zombie } from '../sim/world';
 import { clockAt, kindOf } from '../sim/zombies';
@@ -247,6 +248,14 @@ export class WarSound {
         if (e.what === 'inbound' || e.what === 'opened') this.play('flare', e, 'flare');
         break;
       case 'blast': this.play('blast', e, 'blast'); break;
+      case 'throw': case 'swing': this.play('swipe', e.type === 'throw' ? { x: e.x0, y: e.y0 } : e, e.by); break;
+      case 'burst': {
+        const does = itemDef(e.item)?.throwable?.does;
+        if (does === 'blast') { this.play('blast', e, 'frag', 1.3); this.play('splinter', e, 'frag', 0.6); }
+        else if (does === 'fire') { this.play('glass', e, 'fire', 1.4); this.play('flare', e, 'fire', 1.5); }
+        else this.lure = { x: e.x, y: e.y, next: this.world.time, ends: this.world.time + itemDef(e.item)!.throwable!.lasts };
+        break;
+      }
       case 'bounty': {
         const by = e.by ? who(e.by) : undefined;
         if (e.what === 'taken' && by) this.play('hit_flesh', by, 'head');
@@ -270,6 +279,7 @@ export class WarSound {
     if (!this.ctx || this.ctx.state !== 'running') return;
     this.ambience();
     this.flyover();
+    this.calling();
     for (const s of this.world.soldiers.values()) this.soldier(s);
     this.dead();
     this.myself();
@@ -291,6 +301,16 @@ export class WarSound {
     if (!d || d === this.flown || t < d.lands - FALL_S - PLANE_NEAR_S) return;
     this.flown = d;
     if (t < d.lands - FALL_S) this.play('plane', d, 'plane');
+  }
+
+  /** A noise lure bangs away once a second until it runs down. */
+  private lure: { x: number; y: number; next: number; ends: number } | null = null;
+  private calling(): void {
+    const l = this.lure, t = this.world.time;
+    if (!l || t < l.next) return;
+    if (t >= l.ends) { this.lure = null; return; }
+    l.next = t + 1;
+    this.play('door_bang', l, 'lure', 0.8);
   }
 
   private soldier(s: Soldier): void {

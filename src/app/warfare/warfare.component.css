@@ -119,22 +119,23 @@
   bottom: max(12px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: row;
-  /* A small phone on its side has no room for all five between the sticks: the last goes up a row, by the aim thumb. */
+  /* A small phone on its side has no room for all of them between the sticks: the last go up a row, by the aim thumb. */
   flex-wrap: wrap-reverse;
   justify-content: flex-end;
   max-width: calc(100% - 352px);
-  gap: 10px;
+  gap: 6px;
 }
-.wf-touch-btns .wf-btn { font-size: 0.75rem; padding: 0 10px; letter-spacing: 0.04em; -webkit-touch-callout: none; }
+.wf-touch-btns .wf-btn { position: relative; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; font-size: 0.75rem; -webkit-touch-callout: none; }
+.wf-touch-btns svg { width: 26px; height: 26px; fill: currentColor; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.9)); }
+.wf-throw img { width: 30px; height: 34px; object-fit: contain; }
+.wf-throw span { position: absolute; right: 5px; bottom: 2px; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 /* The dead have no gun, bag or stance, and the death lines need the room: only Use stays for a zombie. */
 .wf-h-dead ~ .wf-touch-btns, .wf-h-risen ~ .wf-touch-btns .wf-btn:not([data-testid='wf-use']) { visibility: hidden; }
 @media (min-height: 600px) {
   .wf-touch-btns {
     right: max(12px, env(safe-area-inset-right));
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 160px);
-    flex-direction: column;
-    flex-wrap: nowrap;
-    max-width: none;
+    max-width: 98px; /* two abreast */
   }
 }
 
@@ -719,6 +720,10 @@
 /* The vest and belt fill their wells like D2R's armour and sash. */
 :host ::ng-deep .wf-b-slot-vest > .wf-b-item .wf-b-icon { transform: scale(1.35); }
 :host ::ng-deep .wf-b-slot-belt > .wf-b-item .wf-b-icon { transform: scale(1.2); }
+/* A blade is drawn upright for the Bag's grid; in its well it lies along like the guns. */
+:host ::ng-deep .wf-b-slot-melee > .wf-b-item .wf-b-icon, :host ::ng-deep .wf-b-slot-melee > .wf-b-sil {
+  position: absolute; inset: auto; left: 50%; top: 50%; width: calc(var(--cell) * 0.95); height: calc(var(--cell) * 2.1); max-width: none; max-height: none; transform: translate(-50%, -50%) rotate(90deg);
+}
 :host ::ng-deep .wf-b-slot > .wf-b-item.wf-b-r-common, :host ::ng-deep .wf-b-slot > .wf-b-item.wf-b-r-uncommon { outline: none; }
 /* A cold rim light so dark gear (a black helmet) still reads against the black well, as D2R lights its items. */
 :host ::ng-deep .wf-b-slot > .wf-b-item .wf-b-icon { filter: brightness(1.35) contrast(1.15) drop-shadow(0 0 1px rgb(214 216 226 / 0.7)) drop-shadow(0 0 4px rgb(150 160 186 / 0.35)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.95)); }

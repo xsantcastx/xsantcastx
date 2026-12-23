@@ -13,6 +13,7 @@ import { ammoFor, itemDef, type Rarity } from './items';
 import { record } from './ledger';
 import { materialise, sizer } from './loot';
 import { HAVEN_RADIUS, MAP_PX, TILE, WEAPONS } from './rules';
+import { readyThrowable } from './arms';
 import { reserveAmmo, wearIfBare } from './bag';
 import type { Soldier, World } from './world';
 
@@ -32,6 +33,10 @@ export const STOCK: readonly Offer[] = [
   { id: 'bandage', qty: 2, price: 15 },
   { id: 'medkit', qty: 1, price: 50 },
   { id: 'antidote', qty: 1, price: 60 },
+  { id: 'frag', qty: 1, price: 40 },
+  { id: 'molotov', qty: 1, price: 40 },
+  { id: 'noise_lure', qty: 1, price: 20 },
+  { id: 'knife', qty: 1, price: 40 },
   { id: 'helmet_bump', qty: 1, price: 60 },
   { id: 'vest_soft', qty: 1, price: 165 },
   { id: 'backpack_assault', qty: 1, price: 200 },
@@ -57,10 +62,10 @@ export const KEEPER_REACH = 2.2 * TILE;
 export const canTrade = (s: Soldier): boolean =>
   s.alive && !s.risen && Math.hypot(s.x - MAP_PX / 2, s.y - MAP_PX / 2) < HAVEN_RADIUS;
 
-/** Scrap Mags pays for this item, or 0 when she does not take it (rounds, medicine and Scrap itself). */
+/** Scrap Mags pays for this item, or 0 when she does not take it (rounds, medicine, throwables and Scrap itself). */
 export function sellPrice(inst: ItemInst): number {
   const d = itemDef(inst.id);
-  return d && (d.kind === 'gear' || d.kind === 'attachment' || d.kind === 'gun') ? SELL_VALUE[d.rarity] : 0;
+  return d && (d.kind === 'gear' || d.kind === 'attachment' || d.kind === 'gun' || d.kind === 'melee') ? SELL_VALUE[d.rarity] : 0;
 }
 
 /** Buy one offer. False, with nothing changed, when it is not for sale, too dear, or the bag is full. */
@@ -71,6 +76,7 @@ export function buy(w: World, s: Soldier, id: string): boolean {
     // All of it or none: try on a copy of the bag, so half a box is never paid for.
     const items = new Map([...s.inv.items].map(([k, v]) => [k, { ...v }])), bag = s.inv.bag.map(p => ({ ...p }));
     if (addToBag(s.inv, sizer(w), id, o.qty) > 0) { s.inv.items = items; s.inv.bag = bag; return false; }
+    readyThrowable(w, s);
   } else {
     // Room first: a gun only gets its serial and record once it has a place to go.
     const probe: ItemInst = { uid: w.loot.uids.n++, id, qty: 1 };

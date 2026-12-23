@@ -43,6 +43,8 @@ export type LedgerKind =
   | 'bountyPost' | 'bountyFee' | 'headTaken' | 'bountyPaid' | 'bountyBack'
   // Supply drops (sim/supply.ts): name = inbound, landed, opened, gone, or how the marked minute ended (kept, lost).
   | 'supplyDrop'
+  // Thrown and swung (sim/arms.ts), name = item id: a throw (`dist` = how far), what it did when it went off, a swing.
+  | 'throw' | 'burst' | 'swing'
   // A daily challenge finished (sim/challenges.ts): name = its id, n = Scrap paid.
   | 'challenge';
 
@@ -73,7 +75,7 @@ export interface LedgerEntry {
   kp?: number;
   /** Gun tier reached (0 Fresh … 5 Legend). */
   tier?: number;
-  /** Gun name given, or attachment id fitted. */
+  /** Gun name given, attachment id fitted, or on hit and kill rows what did it when it was not a gun (sim/arms.ts). */
   name?: string;
   /** Which kind of zombie bit, burst, was hit or was killed (`risen` = a soldier playing a zombie). */
   zombieType?: UndeadKind;
@@ -123,6 +125,10 @@ export interface SoldierStats {
   blastsTaken: number;
   /** Times the restless dead were pulled to this soldier for standing still. */
   restless: number;
+  /** Grenades, bottles and lures thrown, swings taken, and kills by what made them (item id or 'butt'). */
+  throws: number;
+  swings: number;
+  killsByTool: Record<string, number>;
   /** Heads handed to the Judge and the Scrap they paid. */
   headsPaid: number;
   bountyScrap: number;
@@ -134,7 +140,7 @@ export const emptyStats = (): SoldierStats => ({
   shots: 0, hits: 0, hitsOnPlayers: 0, hitsOnZombies: 0, damageDealt: 0, damageTaken: 0,
   kills: 0, zombieKills: 0, deaths: 0, deathsToZombies: 0, bitesTaken: 0, reloads: 0, swaps: 0, spawns: 0,
   killsByVictim: {}, deathsByKiller: {}, byWeapon: {}, longestKill: 0,
-  infections: 0, bitten: 0, cured: 0, turned: 0, risenKills: 0, risenBites: 0, risenDamage: 0, blastsTaken: 0, restless: 0, headsPaid: 0, bountyScrap: 0,
+  infections: 0, bitten: 0, cured: 0, turned: 0, risenKills: 0, risenBites: 0, risenDamage: 0, blastsTaken: 0, restless: 0, headsPaid: 0, bountyScrap: 0, throws: 0, swings: 0, killsByTool: {},
   zombieKillsByType: {}, deathsByZombieType: {},
 });
 
@@ -187,11 +193,13 @@ export function record(l: Ledger, e: Omit<LedgerEntry, 'seq'>): void {
       if (e.asZombie) a.risenKills++; else a.kills++;
       if (e.target) a.killsByVictim[e.target] = (a.killsByVictim[e.target] ?? 0) + 1;
       if (e.weapon) gunOf(a, e.weapon).kills++;
+      else if (e.name) a.killsByTool[e.name] = (a.killsByTool[e.name] ?? 0) + 1;
       a.longestKill = Math.max(a.longestKill, e.dist ?? 0);
       break;
     case 'zombieKill':
       a.zombieKills++;
       if (e.weapon) gunOf(a, e.weapon).zombieKills++;
+      else if (e.name) a.killsByTool[e.name] = (a.killsByTool[e.name] ?? 0) + 1;
       if (e.zombieType) a.zombieKillsByType[e.zombieType] = (a.zombieKillsByType[e.zombieType] ?? 0) + 1;
       break;
     case 'death': {
@@ -215,6 +223,8 @@ export function record(l: Ledger, e: Omit<LedgerEntry, 'seq'>): void {
       a.blastsTaken++;
       a.damageTaken += e.dmg ?? 0;
       break;
+    case 'throw': a.throws++; break;
+    case 'swing': a.swings++; break;
     case 'infected': a.infections++; break;
     case 'bitten': a.bitten++; break;
     case 'cured': a.cured++; break;

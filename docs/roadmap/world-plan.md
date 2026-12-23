@@ -88,6 +88,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > survive death; Scrap no longer buys looks, only Mags' gear, and the economy gate checks both paces. Card:
 > `docs/warfare/design/gun-skins.md`.
 >
+> **2026-12-23, Warfare grenades and melee (owner: "we need it ready for tomorrow"):** frags, fire bottles and noise
+> lures are thrown with G, blades and the rifle butt hit with V, both on phone buttons; real throw and swing motion;
+> two new slots in the Bag; found in crates, some at Mags. Phone buttons are signs now, half the size, so more of the
+> world shows and none covers another. Card: `docs/warfare/design/grenades-and-melee.md`. Next: bots that throw.
+>
 > **2026-12-22, Warfare playable loop, first replay as a new player:** the studio can now play whole hours as a
 > clumsy newcomer (`npm run studio -- gameplay newcomer`). Found and fixed: a survivor with no rounds and no Scrap
 > was stuck (Mags fronts two magazines, `sim/shop.ts` RATION); one visit in four began in the dark (a front played

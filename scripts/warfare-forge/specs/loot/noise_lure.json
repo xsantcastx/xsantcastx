@@ -53,9 +53,7 @@
     "w": 1,
     "h": 1,
     "slot": "throwable",
-    "stack": 3,
-    "ingame": false,
-    "why": "no use in the sim yet: melee and throwing land in a follow-up"
+    "stack": 3
   },
   "scale": [
     2.8,

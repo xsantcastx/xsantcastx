@@ -95,10 +95,20 @@ def hold(rig, posed, low=0.0, shift=(0, 0, 0), turn=None, elbows=None):
             put(rig, p, posed)
 
 
-def carry(rig, posed, low=0.0, turn=None):
-    at = posed['hand.R'].translation.copy()
+def carry(rig, posed, low=0.0, turn=None, side='R'):
+    at = posed['hand.' + side].translation.copy()
     at.z = max(at.z, low)
     _gun(rig, posed, at, turn)
+
+
+def wield(rig, posed, name, t):
+    """A blade in the right fist, along the actor's own grip, its edge the way the knuckles face."""
+    along = _lerp(load(name)['grip'], t * frames(name), Vector).normalized()
+    edge = posed['hand.R'].to_3x3() @ Vector((0, 1, 0))
+    side = along.cross(edge).normalized()
+    turn = Matrix((side, -along, side.cross(-along))).transposed()      # the gun bone's rest: right X, muzzle -Y, up Z
+    m = posed['hand.R']
+    _gun(rig, posed, m.translation + m.to_3x3() @ Vector((0, 0.08, 0)), turn.to_quaternion())
 
 
 def drop(rig, posed, t, let_go, land, rest_at, name, yaw):

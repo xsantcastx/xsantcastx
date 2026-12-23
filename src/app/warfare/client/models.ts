@@ -59,6 +59,9 @@ const UPPER = /^(spine|chest|neck|head|shoulder|upper_arm|forearm|hand|gun|weapo
 
 export type Stance = 'stand' | 'crouch' | 'prone';
 
+/** A throw is this quick on screen (the sim keeps the hands busy a little longer: sim/arms.ts THROW_S). */
+export const THROW_CLIP_S = 0.65;
+
 /** What a model figure keeps in `userData.model`. */
 export interface ModelRig {
   mixer: AnimationMixer;
@@ -70,7 +73,16 @@ export interface ModelRig {
   /** Signature of the worn pieces it was dressed in, and the gun it holds. */
   sig: string;
   gun: string;
+  /** A swing or a throw being played, and how long it still has. */
+  act?: { clip: Act; left: number; prop: Object3D | null };
 }
+
+/** One-off moves of the upper body: the rifle butt, a blade, a throw. */
+export type Act = 'butt' | 'swing' | 'throw';
+/** How much bigger than life the Forge made each of these as loot (specs/loot/*.json `scale`): in a hand they go back. */
+const LOOT_SCALE: Readonly<Record<string, number>> = { frag: 3, molotov: 1.8, noise_lure: 2.8, knife: 1.9, machete: 1.6, crowbar: 1.3, fire_axe: 1.3, spiked_bat: 1.3 };
+/** In a fist they stay a little larger than life, to read from the camera's height. */
+const HELD_SCALE = 1.3;
 
 interface Catalogue { [id: string]: { glb?: string | null; slot?: string } }
 
@@ -205,6 +217,62 @@ export class WarModels {
     return true;
   }
 
+  /** A loose copy of a thrown or swung item in real size, or null while its file loads. */
+  loose(id: string): Object3D | null {
+    const file = this.ready(this.pathFor(id));
+    if (!file) return null;
+    const o = file.scene.clone();
+    o.scale.setScalar(1 / (LOOT_SCALE[id] ?? 1));
+    o.traverse(m => { m.castShadow = true; });
+    return o;
+  }
+
+  /**
+   * Swing or throw `item`, once, over `seconds`. A blade takes the gun's place in the right hand for the move; a
+   * grenade sits in the throwing hand until it is let go. The butt needs neither.
+   */
+  act(fig: Object3D, clip: Act, item: string, seconds: number): void {
+    const rig = modelRig(fig), a = rig?.upper.get(clip);
+    if (!rig || !a) return;
+    this.endAct(rig);
+    const held = clip === 'butt' ? null : this.loose(item), hand = rig.bones.get(clip === 'swing' ? 'weapon' : 'handR');
+    let prop: Group | null = null;
+    if (held && hand) {
+      prop = new Group();
+      held.scale.multiplyScalar(HELD_SCALE);
+      if (clip === 'swing') {
+        prop.rotation.set(-Math.PI / 2, 0, Math.PI); // along the fist like a gun's barrel (holdGun)
+        held.rotation.z = -Math.PI / 2; // it was modelled lying on its side: stand it on its edge
+        for (const o of hand.children) o.visible = false;
+      } else prop.position.y = 0.08;
+      prop.add(held);
+      hand.add(prop);
+    }
+    a.time = 0;
+    if (rig.upperClip === clip) a.reset().play();
+    playUpper(fig, clip, 0.06, a.getClip().duration / seconds);
+    rig.act = { clip, left: seconds, prop };
+  }
+
+  /** The move is over (or cut short): the hands go back to the gun. */
+  private endAct(rig: ModelRig): void {
+    rig.act?.prop?.removeFromParent();
+    rig.act = undefined;
+    for (const o of rig.bones.get('weapon')?.children ?? []) o.visible = true;
+  }
+
+  /** Count a move down; true while it has the upper body. */
+  acting(fig: Object3D, dt: number): boolean {
+    const rig = modelRig(fig), act = rig?.act;
+    if (!rig || !act) return false;
+    const was = act.left;
+    act.left -= dt;
+    // The grenade leaves the hand early in the move (arms3d.ts RELEASE_S).
+    if (act.clip === 'throw' && act.prop && was < THROW_CLIP_S - 0.14) { act.prop.removeFromParent(); act.prop = null; }
+    if (act.left <= 0) { this.endAct(rig); return false; }
+    return true;
+  }
+
   /** A gun material in a finish: the scan's own wear and light, over the finish's colour. One per material and colour. */
   private painted(base: MeshStandardMaterial, color: string): MeshStandardMaterial {
     const key = `${base.uuid}:${color}`;
@@ -335,7 +403,7 @@ function play(rig: ModelRig, actions: Map<string, AnimationAction>, from: string
   if (from === clip) return false;
   const prev = actions.get(from);
   next.reset();
-  if (clip.startsWith('die') || clip === 'hit' || clip === 'attack') { next.setLoop(LoopOnce, 1); next.clampWhenFinished = true; }
+  if (clip.startsWith('die') || clip === 'hit' || clip === 'attack' || clip === 'butt' || clip === 'swing' || clip === 'throw') { next.setLoop(LoopOnce, 1); next.clampWhenFinished = true; }
   next.play();
   if (prev && fade > 0) prev.crossFadeTo(next, fade, false); else prev?.stop();
   // Out of step with its neighbours, so a crowd doesn't march in time.
@@ -365,19 +433,20 @@ const PACE = SOLDIER_SPEED / TILE;
 /**
  * One frame of a soldier model. Standing: legs idle / walk, upper body aim or reload. Crouched and
  * prone: one motion for the whole body, still or moving, and a reload that takes over the upper body.
+ * `acting`: a swing or a throw has the upper body (WarModels.act), the legs go on.
  */
-export function animateSoldierModel(fig: Group, moving: boolean, stance: Stance, reloading: boolean, dt: number): void {
+export function animateSoldierModel(fig: Group, moving: boolean, stance: Stance, reloading: boolean, dt: number, acting = false): void {
   const rig = modelRig(fig)!;
   if (stance === 'stand') {
     const up = rig.legClip !== 'idle' && rig.legClip !== 'walk'; // getting up takes a moment longer than a step
     playLegs(fig, moving ? 'walk' : 'idle', up ? 0.3 : 0.2);
-    playUpper(fig, reloading ? 'reload' : 'aim', up ? 0.3 : 0.15);
+    if (!acting) playUpper(fig, reloading ? 'reload' : 'aim', up ? 0.3 : 0.15);
   } else {
     const [still, go] = stance === 'crouch' ? ['crouch', 'crouch_walk'] : ['prone', 'crawl'];
     const clip = moving ? go : still;
     const speed = moving ? PACE * STANCES[stance].speed / (stance === 'crouch' ? CROUCH_WALK_PACE : CRAWL_PACE) : 1;
     playLegs(fig, clip, 0.3, speed);
-    playUpper(fig, reloading ? `${stance}_reload` : clip, 0.3, reloading ? 1 : speed);
+    if (!acting) playUpper(fig, reloading ? `${stance}_reload` : clip, 0.3, reloading ? 1 : speed);
     // The two halves of one motion keep the same beat, also when a reload ends mid-stride.
     if (rig.upperClip === rig.legClip) rig.upper.get(clip)!.time = rig.legs.get(clip)!.time;
   }

@@ -28,6 +28,7 @@ import { BAG_COLS, bagRows } from '../sim/inventory';
 import { HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, type Mount } from '../sim/items';
 import { hasRoomFor, LOOT_REACH, materialise, nearestCrate, nearestPile, sizer, spill, takeFromPile } from '../sim/loot';
 import { addToBag } from '../sim/inventory';
+import { blade, BUTT, inHand } from '../sim/arms';
 import { skinKill, type SkinView, skinView } from '../sim/skins';
 import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/shop';
 import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challenges';
@@ -46,6 +47,10 @@ import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
 /** Same seed for everyone, so every client and the server build the same Ashfall. */
 export const ASHFALL_SEED = 20261218;
 const STEP = 1 / 60;
+/** How far a frag at your feet shakes the view (world px); it fades to nothing 14 tiles out. */
+const SHAKE_PX = 9;
+/** On a phone a throw with nobody in front of it lands this far ahead. */
+const PHONE_TOSS = 6 * TILE;
 const RARITY_RANK = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4 } as const;
 const ME = 'me';
 /** The HUD warns this long before night falls. */
@@ -67,6 +72,9 @@ export interface GameHost {
   t: (key: string, vars?: Record<string, string | number>) => string;
   touch: boolean;
   onMenu: () => void;
+  /** What is in the throwing hand changed (the phone's throw button shows it). */
+  onThrowable: (held: { id: string; qty: number } | null) => void;
+  onStance: (s: Stance) => void;
   /** You spoke to the Judge: open the Locker on his page. */
   onJudge: () => void;
   /** Where the DOM HUD plates go (hud-dom.ts). */
@@ -136,7 +144,7 @@ export interface TodayView {
 }
 
 /** How this life ended, for the death screen. */
-interface Recap { by: string | null; weapon: string | null; distM: number; kills: number; dead: number; livedS: number; dropped: number; at: number }
+interface Recap { by: string | null; weapon: string | null; distM: number; kills: number; dead: number; livedS: number; dropped: number; at: number; /** Their own grenade. */ own: boolean }
 
 /** How long a pickup line stays. */
 const GAIN_S = 2.4;
@@ -183,6 +191,11 @@ export class WarfareGame {
   private pressedStance: Stance | null = null;
   /** Phone "Use" button: a tap opens or shuts a door, holding it boards up (sim/openings.ts). */
   private pressedUse = false;
+  private pressedThrow = false;
+  private pressedHit = false;
+  /** What the throw button last showed, and how hard the last blast still shakes the view (px). */
+  private held = '';
+  private shake = 0;
   private holdBarricade = false;
   private moveStick: Stick | null = null;
   private aimStick: Stick | null = null;
@@ -425,7 +438,9 @@ export class WarfareGame {
   leaveParty(): void { this.social.leaveParty(); }
 
   /** From the phone buttons. */
-  press(what: 'reload' | 'swap' | 'stance' | 'use' | 'heal'): void {
+  press(what: 'reload' | 'swap' | 'stance' | 'use' | 'heal' | 'throw' | 'hit'): void {
+    if (what === 'throw') { this.pressedThrow = true; return; }
+    if (what === 'hit') { this.pressedHit = true; return; }
     if (what === 'use') { const k = this.atKeeper(); if (k) this.talk(k); else this.pressedUse = true; return; }
     if (what === 'heal') { this.heal(); return; }
     if (what === 'stance') { this.pressedStance = this.me.stance === 'stand' ? 'crouch' : this.me.stance === 'crouch' ? 'prone' : 'stand'; return; }
@@ -457,7 +472,7 @@ export class WarfareGame {
       this.pressedReload = false;
       this.pressedSwap = null;
       this.pressedStance = null;
-      this.pressedUse = false;
+      this.pressedUse = this.pressedThrow = this.pressedHit = false;
       this.acc -= STEP;
       this.consumeEvents();
     }
@@ -472,6 +487,7 @@ export class WarfareGame {
     this.social.update(this.world.time);
     this.chat.update();
     this.bag.update();
+    this.showHeld();
     this.pulse();
     // Camera follows you, leaning a little toward where you aim.
     // A scope pushes the view out along the barrel by half the reach it adds, on phones too.
@@ -483,7 +499,9 @@ export class WarfareGame {
     this.camX += (tx - this.camX) * k;
     this.camY += (ty - this.camY) * k;
     const seen = (x: number, y: number, head?: number, lit?: boolean) => this.sees(x, y, head, lit);
-    this.view.render(this.world, this.camX, this.camY, dt, seen);
+    this.shake *= Math.exp(-dt * 7);
+    const jolt = (n: number) => this.shake > 0.3 ? Math.sin(this.world.time * n) * this.shake : 0;
+    this.view.render(this.world, this.camX + jolt(61), this.camY + jolt(47), dt, seen);
     this.drawHud();
   }
 
@@ -514,10 +532,45 @@ export class WarfareGame {
       aim = Math.atan2(my, mx); // no aim stick: face where you walk
     }
     this.lastAim = aim;
+    // A thumb on a button cannot aim: the throw and the swing go for whoever stands nearest the way you face.
+    let toss = 0;
+    const strike = this.pressedHit;
+    if (this.pressedThrow) {
+      const far = itemDef(inHand(this.me)?.id ?? '')?.throwable?.range ?? 0;
+      const foe = this.host.touch ? this.foeAhead(aim, far, 0.6) : null;
+      const p = this.host.touch ? foe : this.view.groundPoint(this.mouseX, this.mouseY);
+      if (foe) aim = Math.atan2(foe.y - this.me.y, foe.x - this.me.x);
+      toss = p ? Math.max(1, Math.hypot(p.x - this.me.x, p.y - this.me.y)) : PHONE_TOSS;
+    } else if (strike && this.host.touch) {
+      const foe = this.foeAhead(aim, (itemDef(blade(this.me)?.id ?? '')?.melee ?? BUTT).reach + 12, Math.PI);
+      if (foe) aim = Math.atan2(foe.y - this.me.y, foe.x - this.me.x);
+    }
     // On a phone the held Use button takes a head when you stand over one, and boards up otherwise.
     const over = this.holdBarricade && !!headHere(this.world, this.me);
     return { mx, my, aim, fire, reload: this.pressedReload || this.keys.has('KeyR'), swap: this.pressedSwap, stance: this.pressedStance,
-      use: this.pressedUse || this.keys.has('KeyE') || over, barricade: (this.holdBarricade && !over) || this.keys.has('KeyF') };
+      use: this.pressedUse || this.keys.has('KeyE') || over, barricade: (this.holdBarricade && !over) || this.keys.has('KeyF'), toss, strike };
+  }
+
+  /** The nearest body you can see and hurt within `reach` and `half` radians of `aim`, or null. */
+  private foeAhead(aim: number, reach: number, half: number): { x: number; y: number } | null {
+    let best: { x: number; y: number } | null = null, bd = reach;
+    const look = (o: { x: number; y: number }, head?: number) => {
+      const d = Math.hypot(o.x - this.me.x, o.y - this.me.y), off = Math.atan2(o.y - this.me.y, o.x - this.me.x) - aim;
+      if (d < bd && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= half && this.sees(o.x, o.y, head)) { best = o; bd = d; }
+    };
+    for (const z of this.world.zombies) look(z);
+    for (const s of this.world.soldiers.values()) if (s !== this.me && s.alive && !s.inSafe && !this.social.inParty(s.id)) look(s, headOf(s));
+    return best;
+  }
+
+  /** Tell the phone's buttons how you stand and what you would throw. */
+  private posture: Stance = 'stand';
+  private showHeld(): void {
+    if (this.me.stance !== this.posture) this.host.onStance(this.posture = this.me.stance);
+    const held = this.me.alive && !this.me.risen ? inHand(this.me) : undefined, now = held ? `${held.id}:${held.qty}` : '';
+    if (now === this.held) return;
+    this.held = now;
+    this.host.onThrowable(held ? { id: held.id, qty: held.qty } : null);
   }
 
   private consumeEvents(): void {
@@ -548,7 +601,7 @@ export class WarfareGame {
         const name = (id: string, n: string) => id === ME ? t('warfare.you') : n;
         // News is worth reading to the end: the plain line does not push it off.
         if (this.killLine?.life !== NEWS_LINE_S && (e.killer === ME || this.social.inParty(e.killer))) {
-          this.killLine = { text: `${name(e.killer, e.killerName)} ${t('warfare.feed.killed')} ${name(e.victim, e.victimName)} · ${t(`warfare.gun.${e.weapon}`)}`, age: 0, life: KILL_LINE_S };
+          this.killLine = { text: `${name(e.killer, e.killerName)} ${t('warfare.feed.killed')} ${name(e.victim, e.victimName)} · ${t(e.tool ? `warfare.item.${e.tool}` : `warfare.gun.${e.weapon}`)}`, age: 0, life: KILL_LINE_S };
         }
         if (e.killer === ME) this.today = addTodayKill('players');
       } else if (e.type === 'bounty') {
@@ -561,6 +614,9 @@ export class WarfareGame {
         this.view.refreshOpening(e.i);
       } else if (e.type === 'blast') {
         if (this.onScreen(e.x, e.y)) this.view.addBlast(e.x, e.y);
+      } else if (e.type === 'throw' || e.type === 'swing' || e.type === 'burst') {
+        this.view.addArms(e, this.world.time);
+        if (e.type === 'burst' && itemDef(e.item)?.throwable?.does === 'blast') this.shake = Math.max(this.shake, SHAKE_PX * (1 - Math.hypot(e.x - this.me.x, e.y - this.me.y) / (14 * TILE)));
       } else if (e.type === 'death' && e.by === 'zombie') {
         const victim = this.world.soldiers.get(e.victim);
         if (victim) this.view.addBlood(victim.x, victim.y);
@@ -643,7 +699,7 @@ export class WarfareGame {
       else if (r.kind === 'death') {
         const by = r.target ? this.world.soldiers.get(r.target) : undefined;
         this.recap = {
-          by: r.zombieType ? null : this.me.killedBy, weapon: r.zombieType ? null : r.weapon ?? null,
+          by: r.zombieType ? null : this.me.killedBy, weapon: r.zombieType ? null : r.weapon ?? r.name ?? null, own: r.target === ME,
           distM: by ? metres(Math.hypot(by.x - r.x, by.y - r.y)) : 0, kills: this.me.kills, dead: this.me.zombieKills,
           livedS: r.t - this.lifeStart, dropped: this.myBag()?.items.length ?? 0, at: r.t,
         };
@@ -1022,7 +1078,7 @@ export class WarfareGame {
       const t = this.host.t;
       g.fillStyle = 'rgba(10,10,10,0.55)';
       g.fillRect(0, 0, this.w, this.h);
-      this.drawRecap(me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t('warfare.dead.zombie'), t('warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }));
+      this.drawRecap(me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t(this.recap?.own ? 'warfare.dead.self' : 'warfare.dead.zombie'), t('warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }));
     } else if (me.risen && this.recap && now - this.recap.at < ROSE_LINE_S) {
       this.drawRecap(this.host.t('warfare.dead.zombie'), this.host.t(this.host.touch ? 'warfare.dead.riseTouch' : 'warfare.dead.rise'));
     }
@@ -1464,6 +1520,9 @@ export class WarfareGame {
       text(g, tail, x, y, 13, '#7a6a52', 'right');
       text(g, String(gun.ammo), x - tw, y, 16, low ? '#e8574a' : '#d9c08a', 'right');
     }
+    // What the throw key throws, under the rounds; a phone has it on the button.
+    const held = this.host.touch ? undefined : inHand(me);
+    if (held) text(g, `G  ${this.host.t(`warfare.item.${held.id}`)}${held.qty > 1 ? ` ×${held.qty}` : ''}`, x, y + 16, 12, '#8d7a5c', 'left');
   }
 
   /** A thin ring filling clockwise from the top. */
@@ -1529,6 +1588,9 @@ export class WarfareGame {
       if (e.code === 'Digit1') this.pressedSwap = 0;
       if (e.code === 'Digit2') this.pressedSwap = 1;
       if (e.code === 'Digit3' && !e.repeat) this.drawSpare();
+      // Kept until the next step, so a quick press counts on a slow frame too.
+      if (e.code === 'KeyG' && !e.repeat) this.pressedThrow = true;
+      if (e.code === 'KeyV' && !e.repeat) this.pressedHit = true;
       if (e.code === 'KeyH' && !e.repeat) this.heal();
       const keeper = e.code === 'KeyE' ? this.atKeeper() : null;
       if (keeper) { this.keys.delete(e.code); if (!e.repeat) this.talk(keeper); return; }

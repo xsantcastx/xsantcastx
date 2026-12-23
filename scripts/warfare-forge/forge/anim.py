@@ -164,7 +164,18 @@ def stance_clips():
     fall_back = lambda rig, p, t: mocap.drop(rig, p, t, 0.42, 0.66, (-0.18, 0.05), 'back', -50)
     fall_front = lambda rig, p, t: mocap.drop(rig, p, t, 0.30, 0.55, (-0.2, -0.1), 'front', 35)
 
-    return [('crouch', mocap.frames('crouch'), True, pose('crouch', crouched, lift=ALERT)),
+    # thrown and swung (sim/arms.ts): the gun waits in the left hand while the right one throws; a swing holds the blade
+    throwing = lambda rig, p, t: mocap.carry(rig, p, turn=mocap._turn(pitch=35, yaw=-25), side='L')
+    swinging = lambda rig, p, t: mocap.wield(rig, p, 'swing', t)
+
+    def butt(t):                                # both hands swing the stock round and forward, then back to the shoulder
+        e = S(math.pi * min(1, t * 1.05)) ** 2
+        return mix(AIM, {'gun': {'rot': (-20 * e, 0, 78 * e), 'loc': (0.02 * e, -0.22 * e, 0.06 * e)},
+                         'chest': {'rot': (8 * e, 0, 22 * e)}, 'spine': {'rot': (4 * e, 0, 8 * e)}})
+
+    return [('butt', 15, False, butt), ('throw', mocap.frames('throw'), False, pose('throw', throwing, ik=False)),
+            ('swing', mocap.frames('swing'), False, pose('swing', swinging, ik=False)),
+            ('crouch', mocap.frames('crouch'), True, pose('crouch', crouched, lift=ALERT)),
             ('crouch_walk', mocap.frames('crouch_walk'), True, pose('crouch_walk', crouched, lift=ALERT)),
             ('crouch_reload', 45, False, pose('crouch', crouch_reload, lift=ALERT)),
             ('prone', mocap.frames('prone'), True, pose('prone', lying, 0.03)),

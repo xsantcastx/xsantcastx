@@ -12,6 +12,7 @@
  * what it is, its numbers, where it is found and what it is for.
  * The sim decides everything (sim/bag.ts applyBagOp); this only draws and sends BagOps.
  */
+import { BURN_EVERY_S } from '../sim/arms';
 import type { BagOp } from '../sim/bag';
 import type { Inventory } from '../sim/inventory';
 import { type EquipSlot, type GunClass, gunStats, type ItemDef, itemDef, ITEMS, type Mount, MOUNTS, type Rarity } from '../sim/items';
@@ -72,7 +73,9 @@ const DOLL: Readonly<Partial<Record<EquipSlot, readonly [number, number, number,
   // Owner (2026-12-19): equipped guns lie horizontal, in wide wells either side of the helmet, under D2R's I / II tabs.
   gun1: [0, 0.55, 3.6, 1.95], gun2: [6.4, 0.55, 3.6, 1.95],
   head: [4, 0.15, 2, 2], vest: [4, 2.35, 2, 3], belt: [4, 5.55, 2, 1],
-  hands: [0, 4.75, 2, 1.8], feet: [8, 4.75, 2, 1.8],
+  hands: [0, 5.35, 2, 1.2], feet: [8, 5.35, 2, 1.2],
+  // The two things a key uses, either side of the vest: a blade lies along its well like the guns do.
+  melee: [0, 4.15, 2.3, 1.1], throwable: [8.8, 4.15, 1.2, 1.1],
   sidearm: [2.2, 5.55, 1.6, 1], back: [6.2, 5.55, 1.6, 1],
   eyes: [6.4, 2.85, 1.2, 1.2],
   shoulders: [0, 2.85, 1.2, 1.2], arms: [1.3, 2.85, 1.2, 1.2], torso: [2.6, 2.85, 1.2, 1.2], face: [2.4, 4.2, 1.2, 1.15],
@@ -93,6 +96,7 @@ const SIL: Readonly<Partial<Record<EquipSlot, string>>> = {
   gun1: 'ridgeback', gun2: 'ridgeback', sidearm: 'warden', head: 'helmet_combat', vest: 'plate_carrier', belt: 'belt_rig',
   hands: 'gloves_tactical', feet: 'boots_combat', back: 'backpack_assault', eyes: 'goggles', torso: 'jacket_field',
   legs: 'trousers_cargo', knees: 'knee_pads', face: 'mask_shemagh', shoulders: 'gravewarden_pauldrons', arms: 'gravewarden_arms', cape: 'gravewarden_cape',
+  melee: 'knife', throwable: 'frag',
 };
 
 /** The mounts any attachment fits on a gun class (a pistol has no under-barrel rail). */
@@ -133,7 +137,7 @@ function quickAction(d: ItemDef, from: string): 'take' | 'detach' | 'use' | 'fit
   if (d.med) return 'use';
   if (d.attachment) return 'fit';
   if (from !== 'bag') return null;
-  return d.gun ? 'hold' : d.gear && d.slot ? 'wear' : null;
+  return d.gun || d.melee || d.throwable ? 'hold' : d.gear && d.slot ? 'wear' : null;
 }
 
 export class BagPanel {
@@ -697,7 +701,7 @@ export class BagPanel {
       const target = [v.equip.gun1, v.equip.sidearm, v.equip.gun2].find(g => g && fitsGun(cell.id, g));
       if (target) op({ op: 'attach', uid: cell.uid, gun: target.uid });
     } else if (d?.gun && from === 'bag') op({ op: 'equip', uid: cell.uid, slot: d.slot === 'sidearm' ? 'sidearm' : this.view?.equip.gun2 ? 'gun1' : 'gun2' });
-    else if (d?.gear && d.slot && from === 'bag') op({ op: 'equip', uid: cell.uid, slot: d.slot as EquipSlot });
+    else if ((d?.gear || d?.melee || d?.throwable) && d.slot && from === 'bag') op({ op: 'equip', uid: cell.uid, slot: d.slot as EquipSlot });
     this.drawn = '';
     this.update();
   }
@@ -750,6 +754,20 @@ export function statLines(d: ItemDef, t: Translate, cell?: BagCell): string[] {
   if (d.gear?.bagRows) out.push(t('warfare.istat.rows', { v: d.gear.bagRows }));
   if (d.gear?.nightVision) out.push(t('warfare.fx.nightVision'));
   if (d.gear?.thermal) out.push(t('warfare.fx.thermal'));
+  if (d.melee) {
+    out.push(t('warfare.istat.damage', { v: d.melee.damage }));
+    out.push(t('warfare.istat.swings', { v: (1 / d.melee.every).toFixed(1) }));
+    out.push(t('warfare.istat.range', { v: (d.melee.reach / 16).toFixed(1) }));
+    if (d.melee.sweep > 1) out.push(t('warfare.istat.sweep', { v: d.melee.sweep }));
+  }
+  if (d.throwable) {
+    const { does, damage, radius, lasts, range } = d.throwable;
+    if (does === 'blast') out.push(t('warfare.istat.damage', { v: damage }));
+    if (does === 'fire') out.push(t('warfare.istat.burn', { v: damage / BURN_EVERY_S, s: lasts }));
+    if (does === 'noise') out.push(t('warfare.istat.calls', { s: lasts }));
+    out.push(t('warfare.istat.around', { v: Math.round(radius / 16) }));
+    out.push(t('warfare.istat.range', { v: Math.round(range / 16) }));
+  }
   if (d.med && d.med.heal) out.push(t('warfare.istat.heal', { v: d.med.heal, s: d.med.useS }));
   if (d.scrap) out.push(t('warfare.istat.scrap', { v: d.scrap * (cell?.qty ?? 1) }));
   return out;

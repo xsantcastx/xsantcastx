@@ -408,6 +408,7 @@ Crouch, crouch-walk, prone, crawl and both deaths are real motion from
 3. `clips.py [body ...]` bakes them straight into the shipped soldiers and undead in seconds, meshes and
    textures untouched. A full `forge.py` build of a body bakes them too.
 
+`throw` and `swing` (one-handed, `grip` turns the fist so a blade lies along it) come the same way; `butt` is hand-posed.
 `crouch crouch_walk crouch_reload prone crawl prone_reload die die_front`: `die` falls on the back,
 `die_front` on the face. The undead share both falls, empty-handed (`anim.undead_falls`; heavy bodies go
 down slower); the crawler keeps its own. If a walk or crawl changes, measure its pace again (`*_PACE` in

@@ -6,7 +6,7 @@ static/assets/human/animations) into the Forge: one compact JSON per clip in for
 
 What is kept is body-independent: for every Forge bone, how far the matching source bone has turned
 from its rest pose (in the figure's own axes: X left, Y back, Z up), the source's limb directions at rest,
-and the pelvis track in leg lengths. forge/mocap.py puts it on any Forge body. Needs numpy only (plus npx
+the way the right fist's grip points, and the pelvis track in leg lengths. forge/mocap.py puts it on any Forge body. Needs numpy only (plus npx
 to unpack meshopt); nothing of the source rig or mesh ships."""
 import json
 import os
@@ -28,6 +28,8 @@ CLIPS = {
     'crawl': ('crawl', 0, None, True),
     'die_back': ('death-d', 0, None, False),
     'die_front': ('death-a', 1.15, None, False),
+    'throw': ('overhandthrow', 0.16, 0.95, False),
+    'swing': ('one-hand-slash-combo', 0.18, 0.74, False),
 }
 # Forge bone -> source bone, and the source child that gives a limb its direction
 BONES = {'hips': 'pelvis', 'spine': 'spine_01', 'chest': 'spine_03', 'neck': 'neck_01', 'head': 'head'}
@@ -134,6 +136,9 @@ def convert(rest, path, t0, t1, loop):
             prev = q
             rows.append([round(float(x), 4) for x in q])
         out['rot'][b] = rows
+    # where a blade in the right fist points: across the palm, little finger to forefinger
+    out['grip'] = [[round(float(x), 4) for x in (lambda d: d / np.linalg.norm(d))(UP @ (f['index_01_r'][:3, 3] - f['pinky_01_r'][:3, 3]))]
+                   for f in frames]
     return out
 
 

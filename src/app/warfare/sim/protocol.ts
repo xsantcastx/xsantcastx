@@ -14,8 +14,8 @@ import { type SkinBook, skinDef } from './skins';
 import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). */
-export const PROTOCOL_VERSION = 8;
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). */
+export const PROTOCOL_VERSION = 9;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
 export const MAX_FRONT_PLAYERS = 100;
@@ -43,6 +43,9 @@ export interface InputMsg {
   /** Open or shut the nearest door; hold `barricade` to nail planks (sim/openings.ts). */
   use?: boolean;
   barricade?: boolean;
+  /** Throw this many pixels ahead, and swing (sim/arms.ts). */
+  toss?: number;
+  strike?: boolean;
 }
 
 /** Server → client once, right after joining. */
@@ -158,6 +161,9 @@ export function cleanName(raw: unknown): string | null {
   return cut || null;
 }
 
+/** Further than anything can be thrown: sim/arms.ts clamps to the item's own reach. */
+const TOSS_MAX = 2000;
+
 const clamp1 = (v: unknown): number => {
   const n = typeof v === 'number' && Number.isFinite(v) ? v : 0;
   return Math.max(-1, Math.min(1, n));
@@ -177,8 +183,9 @@ export function sanitizeInput(raw: unknown): InputMsg | null {
   if (len > 1) { mx /= len; my /= len; }
   const a = r['aim'];
   const aim = typeof a === 'number' && Number.isFinite(a) ? Math.atan2(Math.sin(a), Math.cos(a)) : 0;
-  const sw = r['swap'];
-  return { seq, mx, my, aim, fire: r['fire'] === true, reload: r['reload'] === true, swap: sw === 0 || sw === 1 ? sw : null, stance: r['stance'] === 'stand' || r['stance'] === 'crouch' || r['stance'] === 'prone' ? r['stance'] : null, use: r['use'] === true, barricade: r['barricade'] === true };
+  const sw = r['swap'], far = r['toss'];
+  const toss = typeof far === 'number' && Number.isFinite(far) ? Math.max(0, Math.min(TOSS_MAX, far)) : 0;
+  return { seq, mx, my, aim, fire: r['fire'] === true, reload: r['reload'] === true, swap: sw === 0 || sw === 1 ? sw : null, stance: r['stance'] === 'stand' || r['stance'] === 'crouch' || r['stance'] === 'prone' ? r['stance'] : null, use: r['use'] === true, barricade: r['barricade'] === true, toss, strike: r['strike'] === true };
 }
 
 // ── Items (sim/bag.ts) ─────────────────────────────────────────────────────

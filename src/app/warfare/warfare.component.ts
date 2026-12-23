@@ -8,10 +8,12 @@
  * Esc (or the Locker button) opens the Locker: loadout, skins and your ledger stats, with the war zone still
  * running behind it. The Locker and the phone buttons are plain DOM so they are real, focusable, ≥ 44 px buttons.
  */
+import { ICONS } from './client/icons';
+import type { Stance } from './sim/rules';
 import { bagArtVars, loadStonePhoto } from './client/bag-art';
 import { cornerUrl, ironUrl, paperBloodUrl, paperUrl, wearUrl } from './client/grime';
 import {
-  afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, effect, ElementRef, inject, NgZone, signal, viewChild, viewChildren,
+  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, NgZone, signal, viewChild, viewChildren,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslationService } from '../translation.service';
@@ -54,6 +56,12 @@ export class WarfareComponent {
   readonly started = signal(false);
   readonly menuOpen = signal(false);
   readonly touch = signal(false);
+  /** What the phone's throw button throws; null hides it. */
+  readonly throwable = signal<{ id: string; qty: number } | null>(null);
+  readonly icons = ICONS;
+  /** The stance button's figure: standing, half as tall, or lying down, as you are now. */
+  readonly posture = signal<Stance>('stand');
+  readonly figure = computed(() => ({ stand: null, crouch: 'translate(0 8.8) scale(1 .6)', prone: 'rotate(-90 12 12) translate(-7 0)' })[this.posture()]);
   readonly tab = signal<LockerTab>('loadout');
   /** Which gun the Locker's detail card shows (0 main, 1 secondary). */
   readonly pick = signal<0 | 1>(0);
@@ -90,6 +98,8 @@ export class WarfareComponent {
           touch: this.touch(),
           onMenu: () => this.zone.run(() => this.toggleMenu()),
           // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
+          onThrowable: held => this.throwable.set(held),
+          onStance: s => this.posture.set(s),
           onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
           hud: this.hud().nativeElement,
           chat: this.chat().nativeElement,
@@ -251,6 +261,9 @@ export class WarfareComponent {
   swap(): void {
     this.game?.press('swap');
   }
+
+  toss(): void { this.game?.press('throw'); }
+  hit(): void { this.game?.press('hit'); }
 
   /** Phone "Use": a tap opens or shuts the nearest door; held past a moment, it boards up instead. */
   useDown(): void {
