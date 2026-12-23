@@ -241,6 +241,13 @@ export interface BeatMsg { b: [number, number, 0 | 1][] }
 const int = (v: unknown, lo: number, hi: number): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : null;
 
+/** At the war screen (sim/warscreen.ts): sat down or got up, and "show me somebody else". */
+export interface WatchMsg { on: boolean; next: boolean }
+export function sanitizeWatch(raw: unknown): WatchMsg | null {
+  const r = raw as Record<string, unknown> | null;
+  return r && typeof r === 'object' && typeof r['on'] === 'boolean' ? { on: r['on'], next: r['next'] === true } : null;
+}
+
 /** A Bag action from the wire, or null: only known ops, integer ids, real slots and mounts. */
 export function sanitizeBagOp(raw: unknown): BagOp | null {
   if (!raw || typeof raw !== 'object') return null;
