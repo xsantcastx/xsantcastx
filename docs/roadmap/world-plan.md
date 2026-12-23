@@ -109,6 +109,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > it on is in `game-server/DEPLOY.md`. Two independent reviews are answered. Known and left: door events go to the whole
 > front, there is no limit on connections per address, and closing the page outside a fight carries your loot home.
 >
+> **2026-12-23, Warfare controls audit (owner: "make sure it's playable"):** a gun let go over a panel stops firing; the
+> soldier takes no orders behind the Locker (`WarfareGame.setMenu`) and takes them again once it shuts; Haven's posters
+> no longer come up blank; no 3D in the browser says so instead of loading for ever; a lost model file is asked for twice.
+>
 > **2026-12-23, Warfare grenades and melee (owner: "we need it ready for tomorrow"):** frags, fire bottles and noise
 > lures are thrown with G, blades and the rifle butt hit with V, both on phone buttons; real throw and swing motion;
 > two new slots in the Bag; found in crates, some at Mags. Phone buttons are signs now, half the size, so more of the

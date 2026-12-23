@@ -25,6 +25,7 @@ import {
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { loadTwice } from './city';
 import { SOLDIER_SPEED, STANCES, TILE } from '../sim/rules';
 import type { UndeadKind } from '../sim/zombies';
 
@@ -152,7 +153,7 @@ export class WarModels {
     if (have) return Promise.resolve(have);
     let p = this.pending.get(path);
     if (!p) {
-      const full = () => this.loader.loadAsync(`${ROOT}${path}.glb`);
+      const full = () => loadTwice(this.loader, `${ROOT}${path}.glb`);
       const lod = this.light && !path.startsWith('characters/'); // bodies carry the clips, and their LODs don't have them all
       p = (lod ? this.loader.loadAsync(`${ROOT}${path}_lod1.glb`).catch(full) : full()).then(g => { this.files.set(path, g); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
       this.pending.set(path, p);

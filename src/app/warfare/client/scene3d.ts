@@ -959,6 +959,8 @@ export class WarScene {
     });
     this.composer.dispose();
     this.renderer.dispose();
+    // Phones allow only a few live contexts: hand this one back now, not whenever it is collected.
+    this.renderer.forceContextLoss();
   }
 }
 

@@ -72,6 +72,10 @@
   background: rgb(5 5 7);
   pointer-events: none;
 }
+/* The cover lets clicks through; the way back out has to take them. */
+.wf-no3d { pointer-events: auto; padding: 24px; text-align: center; }
+.wf-no3d p { max-width: 32em; margin: 0; }
+.wf-no3d a { display: inline-block; padding: 12px; color: #e0b060; }
 
 .wf-btn,
 :host ::ng-deep .wf-bag .wf-btn {

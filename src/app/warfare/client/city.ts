@@ -100,6 +100,9 @@ export interface CityKit {
   cut(tiles: Set<number>): void;
 }
 
+/** Load a model, asking once more if the first try fails: one lost file would cost the whole city. */
+export const loadTwice = (loader: GLTFLoader, url: string) => loader.loadAsync(url).catch(() => loader.loadAsync(url));
+
 /** Load the kit pieces the plan uses and add them to `fields`. Rejects if any piece fails to load. */
 export async function buildCity(fields: InstanceFields, map: WarMap, props: Props, extra: KitPiece[] = []): Promise<CityKit> {
   const plan = [...planCity(map, props), ...extra];
@@ -107,7 +110,7 @@ export async function buildCity(fields: InstanceFields, map: WarMap, props: Prop
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // Forge pieces are meshopt-compressed
   const parts = new Map<string, { geo: BufferGeometry; mat: Material }>();
   await Promise.all(ids.map(async id => {
-    const gltf = await loader.loadAsync(KIT + id + '.glb');
+    const gltf = await loadTwice(loader, KIT + id + '.glb');
     gltf.scene.updateMatrixWorld(true);
     let found: Mesh | null = null;
     gltf.scene.traverse(o => { if (!found && (o as Mesh).isMesh) found = o as Mesh; });

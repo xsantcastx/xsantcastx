@@ -22,7 +22,8 @@ function apply(away: boolean): void {
   for (const ctx of guarded) {
     if (ctx.state === 'closed') { guarded.delete(ctx); continue; }
     if (away && ctx.state === 'running') void ctx.suspend().catch(() => undefined);
-    else if (!away && ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+    // iOS says 'interrupted' after a call, not 'suspended'.
+    else if (!away && ctx.state !== 'running') void ctx.resume().catch(() => undefined);
   }
 }
 
