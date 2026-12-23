@@ -100,6 +100,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > round them; rounds lost when a long mag came off with a full bag; armour kept after taking the plate off; kills that
 > paid nothing after a reload; and a damaged save that locked its owner out.
 >
+> **2026-12-23, Warfare controls audit (owner: "make sure it's playable"):** a gun let go over a panel stops firing; the
+> soldier takes no orders behind the Locker (`WarfareGame.setMenu`) and takes them again once it shuts; Haven's posters
+> no longer come up blank; no 3D in the browser says so instead of loading for ever; a lost model file is asked for twice.
+>
 > **2026-12-23, Warfare grenades and melee (owner: "we need it ready for tomorrow"):** frags, fire bottles and noise
 > lures are thrown with G, blades and the rifle butt hit with V, both on phone buttons; real throw and swing motion;
 > two new slots in the Bag; found in crates, some at Mags. Phone buttons are signs now, half the size, so more of the

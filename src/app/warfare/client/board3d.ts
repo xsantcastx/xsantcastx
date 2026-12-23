@@ -7,7 +7,7 @@ import {
   type WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { HAVEN_BOARD, MAP_PX, TILE } from '../sim/rules';
-import { drawPoster } from './bounty-art';
+import { drawPoster, POSTER_H, POSTER_W } from './bounty-art';
 import type { Wanted } from './bounty-view';
 import { MODEL_SCALE, modelRig, type WarModels } from './models';
 
@@ -22,6 +22,8 @@ export class BountyBoard {
       const mesh = group.getObjectByName(`swap_poster_${n}`) as Mesh | undefined;
       if (!mesh) continue;
       const cv = document.createElement('canvas');
+      // Its final size now: a sheet uploaded at the default size cannot grow, and would stay blank.
+      cv.width = POSTER_W; cv.height = POSTER_H;
       const tex = new CanvasTexture(cv);
       tex.colorSpace = SRGBColorSpace; tex.flipY = false; tex.anisotropy = 4;
       mesh.material = new MeshStandardMaterial({ map: tex, roughness: 0.9 });

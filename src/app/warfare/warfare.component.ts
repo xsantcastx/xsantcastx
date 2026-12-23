@@ -54,6 +54,8 @@ export class WarfareComponent {
   private readonly bagHost = viewChild.required<ElementRef<HTMLElement>>('bag');
 
   readonly started = signal(false);
+  /** This browser gives us no 3D: say so instead of loading for ever. */
+  readonly broken = signal(false);
   readonly menuOpen = signal(false);
   readonly touch = signal(false);
   /** What the phone's throw button throws; null hides it. */
@@ -93,20 +95,25 @@ export class WarfareComponent {
       const host = this.el.nativeElement as HTMLElement;
       void loadStonePhoto().then(() => { for (const [k, v] of Object.entries(bagArtVars())) host.style.setProperty(k, v); });
       this.zone.runOutsideAngular(() => {
-        this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
-          t: (key, vars) => this.t(key, vars),
-          touch: this.touch(),
-          onMenu: () => this.zone.run(() => this.toggleMenu()),
-          onReady: () => this.zone.run(() => this.started.set(true)),
-          // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
-          onThrowable: held => this.throwable.set(held),
-          onStance: s => this.posture.set(s),
-          onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
-          hud: this.hud().nativeElement,
-          chat: this.chat().nativeElement,
-          bag: this.bagHost().nativeElement,
-        });
-        this.game.start();
+        try {
+          this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
+            t: (key, vars) => this.t(key, vars),
+            touch: this.touch(),
+            onMenu: () => this.zone.run(() => this.toggleMenu()),
+            onReady: () => this.zone.run(() => this.started.set(true)),
+            // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
+            onThrowable: held => this.throwable.set(held),
+            onStance: s => this.posture.set(s),
+            onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
+            hud: this.hud().nativeElement,
+            chat: this.chat().nativeElement,
+            bag: this.bagHost().nativeElement,
+          });
+          this.game.start();
+        } catch (err) {
+          console.error('[warfare] could not start', err);
+          this.broken.set(true);
+        }
       });
       (this.el.nativeElement as HTMLElement).addEventListener('pointerup', secondThumb);
       this.showSound();
@@ -125,6 +132,7 @@ export class WarfareComponent {
   toggleMenu(): void {
     const open = !this.menuOpen();
     this.menuOpen.set(open);
+    this.game?.setMenu(open);
     clearInterval(this.refresh);
     this.judgeSays.set(null);
     if (!open) return;

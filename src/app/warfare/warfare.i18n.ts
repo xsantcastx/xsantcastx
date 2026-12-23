@@ -3,6 +3,7 @@
  */
 export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> = {
   'warfare.title': { en: 'XsantcastX Warfare', es: 'XsantcastX Warfare' },
+  'warfare.no3d': { en: 'Your browser could not start 3D graphics. Turn on hardware acceleration in its settings, or try another browser.', es: 'Tu navegador no pudo iniciar los gráficos 3D. Activa la aceleración por hardware en sus ajustes o prueba con otro navegador.' },
   'warfare.loading': { en: 'Dropping into Ashfall…', es: 'Entrando en Ashfall…' },
   'warfare.canvasLabel': { en: 'The Ashfall war zone', es: 'La zona de guerra de Ashfall' },
   'warfare.you': { en: 'You', es: 'Tú' },

@@ -144,3 +144,65 @@ test('as a risen zombie, holding the button lunges and bites a living soldier', 
   expect(await page.evaluate(() => (window as unknown as Hooks).__warfare.swings())).toBeGreaterThan(0);
   if (process.env['WF_SHOTS']) await page.screenshot({ path: `${process.env['WF_SHOTS']}/risen-bite.png` });
 });
+
+test('behind the Locker your soldier stands still, and a trigger let go over a panel is let go', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => { localStorage.setItem('preferred-language', 'en'); localStorage.setItem('xsantcastx_consent', 'denied'); });
+  await page.setViewportSize({ width: 640, height: 400 });
+  await page.goto('/play/warfare');
+  await page.waitForFunction(() => (window as unknown as { __warfare?: object }).__warfare);
+  const state = () => page.evaluate(() => (window as unknown as { __warfare: { state(): { x: number; y: number; ammo: number } } }).__warfare.state());
+
+  // Opened with the button, W held: the soldier stops, and G, V and B do nothing behind the page.
+  await page.keyboard.down('KeyW');
+  await page.getByTestId('wf-menu').click();
+  await page.keyboard.up('KeyW');
+  await expect(page.locator('.wf-locker')).toBeVisible();
+  await page.waitForTimeout(500);
+  const before = await state();
+  await page.locator('.wf-locker').click({ position: { x: 4, y: 4 } });
+  await page.keyboard.down('KeyD');
+  await page.keyboard.press('KeyB');
+  await page.waitForTimeout(1500);
+  await page.keyboard.up('KeyD');
+  expect(await state()).toMatchObject({ x: before.x, y: before.y });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.wf-locker')).toBeHidden();
+  await expect(page.getByTestId('wf-bag')).toBeHidden();
+
+  // Shut with Esc, the keys are the soldier's again (the button no longer holds the focus).
+  await page.keyboard.down('KeyD');
+  await expect.poll(async () => (await state()).x !== before.x, { timeout: 30_000 }).toBe(true);
+  await page.keyboard.up('KeyD');
+
+  // Out in the street: hold fire, let go over the Locker button, and the gun falls silent.
+  await page.evaluate(() => (window as unknown as { __warfare: { stageZombie(): void } }).__warfare.stageZombie());
+  const full = (await state()).ammo;
+  await page.mouse.move(400, 150);
+  await page.mouse.down();
+  await expect.poll(async () => (await state()).ammo, { timeout: 30_000 }).toBeLessThan(full);
+  const b = (await page.getByTestId('wf-menu').boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 3 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  // It may reload by itself, but no round leaves it any more.
+  let last = (await state()).ammo;
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(400);
+    const now = (await state()).ammo;
+    expect(now).toBeGreaterThanOrEqual(last);
+    last = now;
+  }
+});
+
+test('a browser without 3D says so and shows the way back', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('preferred-language', 'en');
+    const real = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, id: string, ...rest: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) { return id.startsWith('webgl') ? null : real.call(this, id, ...rest); } as never;
+  });
+  await page.goto('/play/warfare');
+  await expect(page.getByTestId('wf-no3d')).toContainText('could not start 3D');
+  await page.getByTestId('wf-no3d').getByRole('link').click();
+  await expect(page).toHaveURL(/\/play$/);
+});
