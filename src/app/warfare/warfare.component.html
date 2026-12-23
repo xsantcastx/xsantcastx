@@ -176,6 +176,8 @@
                   @else if (b.heads.length) { {{ t(b.open ? 'warfare.bounty.hasHead' : 'warfare.bounty.bringHead') }} }
                   @else { {{ t('warfare.bounty.hello') }} }
                 </p>
+                @if (!posting()) { <button type="button" class="wf-btn wf-l-swap" data-testid="wf-post-open" (click)="posting.set(true)">{{ t('warfare.bounty.post') }}</button> }
+                @else { <button type="button" class="wf-btn wf-l-swap" data-testid="wf-post-close" (click)="posting.set(false)">{{ t('warfare.bounty.back') }}</button> }
               </div>
               @if (b.heads.length) {
                 <button type="button" class="wf-btn primary wf-l-turnin" data-testid="wf-turnin" [disabled]="!b.open" (click)="turnIn(b.due)">
@@ -188,46 +190,41 @@
                 </p>
               }
 
-              <h3>{{ t('warfare.bounty.wanted') }}</h3>
-              <div class="wf-l-posters">
-                @for (p of b.wanted; track p.id) {
-                  <article class="wf-l-poster" [class.on]="p.id === b.hunting" [attr.data-testid]="'wf-wanted-' + p.id">
-                    <canvas #poster role="img" [attr.aria-label]="t('warfare.bounty.posterOf', { name: p.name, n: p.pay.toLocaleString() })"></canvas>
-                    <p>
-                      @if (p.gun; as g) { <span>{{ t('warfare.bounty.carries', { gun: g.name ?? t('warfare.gun.' + g.weapon) }) }}</span> }
-                      @for (l of p.why; track $index) { @if (l.from !== 'gun') { <span>{{ t('warfare.bounty.why.' + l.from, { by: l.byName ?? '', n: l.pay.toLocaleString() }) }}</span> } }
-                      @if (p.sack) { <span>{{ t('warfare.bounty.hasSack', { name: p.sack }) }}</span> }
-                      <span class="dim">
-                        @if (p.body) { {{ t('warfare.bounty.dead') }} }
-                        @else if (p.seen) { {{ t('warfare.bounty.seen', { s: seconds(p.seen.ago) }) }} }
-                        @else { {{ t('warfare.bounty.unseen') }} }
-                      </span>
-                    </p>
-                    <button type="button" class="wf-btn" [attr.data-testid]="'wf-hunt-' + p.id" (click)="hunt(p.id, p.id !== b.hunting)">{{ t(p.id === b.hunting ? 'warfare.bounty.stop' : 'warfare.bounty.hunt') }}</button>
-                  </article>
-                } @empty { <p class="wf-l-note">{{ t('warfare.bounty.nobody') }}</p> }
-              </div>
-
-              <div class="wf-l-judge">
-                <figure><canvas #judgeMap class="wf-l-map"></canvas><figcaption class="wf-l-note">{{ t('warfare.bounty.map') }}</figcaption></figure>
-                <div class="wf-l-post">
-                  <h3>{{ t('warfare.bounty.post') }}</h3>
-                  @if (b.targets.length) {
-                    @let who = targetOf(b.targets);
-                    @let pay = payOf(b.scrap);
-                    <label>{{ t('warfare.bounty.on') }}
-                      <select data-testid="wf-post-who" [value]="who.id" (change)="target.set($any($event.target).value)">
-                        @for (s of b.targets; track s.id) { <option [value]="s.id" [selected]="s.id === who.id">{{ s.name }}@if (s.killedYou) { · {{ t('warfare.bounty.killedYou', { n: s.killedYou }) }} }</option> }
-                      </select>
-                    </label>
-                    <div class="wf-l-amounts" role="group" [attr.aria-label]="t('warfare.bounty.amount')">
-                      @for (n of amounts(b.scrap); track n) { <button type="button" [attr.aria-pressed]="n === pay" (click)="price.set(n)">{{ n.toLocaleString() }}</button> }
-                    </div>
-                    <button type="button" class="wf-btn" data-testid="wf-post" [disabled]="!b.open || b.scrap < pay + fee(pay)" (click)="post(who.id, who.name, pay)">{{ t('warfare.bounty.postFor', { name: who.name, n: (pay + fee(pay)).toLocaleString() }) }}</button>
-                    <p class="wf-l-note">{{ t(!b.open ? 'warfare.bounty.closed' : b.scrap < pay + fee(pay) ? 'warfare.bounty.short' : 'warfare.bounty.postNote', { fee: fee(pay).toLocaleString(), n: (pay + fee(pay)).toLocaleString() }) }}</p>
-                  }
+              @if (!posting()) {
+                <!-- The posters are the page: one row, as big as fit, each with its reward and Hunt. -->
+                <div class="wf-l-posters">
+                  @for (p of b.wanted; track p.id) {
+                    <article class="wf-l-poster" [class.on]="p.id === b.hunting" [attr.data-testid]="'wf-wanted-' + p.id">
+                      <canvas #poster role="img" [attr.aria-label]="t('warfare.bounty.posterOf', { name: p.name, n: p.pay.toLocaleString() })"></canvas>
+                      <button type="button" class="wf-btn" [class.primary]="p.id !== b.hunting" [attr.data-testid]="'wf-hunt-' + p.id" (click)="hunt(p.id, p.id !== b.hunting)">{{ t(p.id === b.hunting ? 'warfare.bounty.stop' : 'warfare.bounty.hunt') }} · {{ t('warfare.shop.price', { n: p.pay.toLocaleString() }) }}</button>
+                      @if (p.body) { <p class="dim">{{ t('warfare.bounty.dead') }}</p> }
+                    </article>
+                  } @empty { <p class="wf-l-note">{{ t('warfare.bounty.nobody') }}</p> }
                 </div>
-              </div>
+              } @else {
+                <div class="wf-l-judge">
+                  <canvas #judgeMap class="wf-l-map" role="img" [attr.aria-label]="t('warfare.bounty.map')"></canvas>
+                  <div class="wf-l-post">
+                    <h3>{{ t('warfare.bounty.post') }}</h3>
+                    @if (b.targets.length) {
+                      @let who = targetOf(b.targets);
+                      @let pay = payOf(b.scrap);
+                      <label><span class="wf-l-on">{{ t('warfare.bounty.on') }}</span>
+                        <select data-testid="wf-post-who" [value]="who.id" (change)="target.set($any($event.target).value)">
+                          @for (s of b.targets; track s.id) { <option [value]="s.id" [selected]="s.id === who.id">{{ s.name }}@if (s.killedYou) { · {{ t('warfare.bounty.killedYou', { n: s.killedYou }) }} }</option> }
+                        </select>
+                      </label>
+                      <div class="wf-l-amounts" role="group" [attr.aria-label]="t('warfare.bounty.amount')">
+                        @for (n of amounts(b.scrap); track n) { <button type="button" [attr.aria-pressed]="n === pay" (click)="price.set(n)">{{ n.toLocaleString() }}</button> }
+                      </div>
+                      <button type="button" class="wf-btn primary" data-testid="wf-post" [disabled]="!b.open || b.scrap < pay + fee(pay)" (click)="post(who.id, who.name, pay)">{{ t('warfare.bounty.postFor', { name: who.name, n: (pay + fee(pay)).toLocaleString() }) }}</button>
+                      <p class="wf-l-note">{{ t(!b.open ? 'warfare.bounty.closed' : b.scrap < pay + fee(pay) ? 'warfare.bounty.short' : 'warfare.bounty.postNote', { fee: fee(pay).toLocaleString(), n: (pay + fee(pay)).toLocaleString() }) }}</p>
+                    } @else {
+                      <p class="wf-l-note">{{ t('warfare.bounty.nobody') }}</p>
+                    }
+                  </div>
+                </div>
+              }
             </section>
           }
 
@@ -277,71 +274,74 @@
                 <button type="button" class="wf-btn" data-testid="wf-leave" (click)="leaveParty()">{{ t('warfare.party.leave') }}</button>
               }
               <h3>{{ t('warfare.front.list', { n: v.front.length + 1 }) }}</h3>
-              <table class="wf-l-front wf-l-rows">
+              <div class="wf-l-front">
                 @for (s of v.front; track s.id) {
-                  <tr>
-                    <td>@if (s.inParty) { <span class="wf-l-teal">◆ </span> }{{ s.name }}</td>
-                    <td class="n">
-                      @if (!s.inParty && (v.party?.members?.length ?? 0) < 4) {
-                        <button type="button" class="wf-btn" [attr.data-testid]="'wf-invite-' + s.name" (click)="invite(s.id)">{{ t('warfare.party.invite') }}</button>
-                      }
+                  <div class="wf-l-soldier" [class.open]="openRow() === s.id">
+                    <button type="button" class="wf-l-name" [attr.aria-expanded]="openRow() === s.id" (click)="openRow.set(openRow() === s.id ? null : s.id)">@if (s.inParty) { <span class="wf-l-teal">◆ </span> }{{ s.name }}</button>
+                    @if (openRow() === s.id) {
                       <button type="button" class="wf-btn" (click)="mute(s.name, !s.muted)">{{ t(s.muted ? 'warfare.chat.unmute' : 'warfare.chat.mute') }}</button>
                       <button type="button" class="wf-btn" (click)="report(s.id)">{{ t('warfare.chat.report') }}</button>
-                    </td>
-                  </tr>
+                    } @else if (!s.inParty && (v.party?.members?.length ?? 0) < 4) {
+                      <button type="button" class="wf-btn" [attr.data-testid]="'wf-invite-' + s.name" (click)="invite(s.id)">{{ t('warfare.party.invite') }}</button>
+                    }
+                  </div>
                 } @empty {
-                  <tr><td class="dim">{{ t('warfare.front.empty') }}</td><td></td></tr>
+                  <p class="dim">{{ t('warfare.front.empty') }}</p>
                 }
-              </table>
+              </div>
             </section>
           }
 
           @if (tab() === 'stats') {
             <section class="wf-l-plate wf-l-wide" data-testid="wf-stats">
               <h2 class="wf-l-cart">{{ t('warfare.locker.tab.stats') }}</h2>
-              <div class="wf-l-tiles">
+              <!-- Six numbers that matter, then the guns; the rest behind More (Fortnite's career page). -->
+              @if (!more()) {
+              <div class="wf-l-tiles wf-l-big">
                 <div><span>{{ t('warfare.stat.kills') }}</span><b>{{ v.stats.kills }}</b></div>
                 <div><span>{{ t('warfare.stat.zombieKills') }}</span><b>{{ v.stats.zombieKills }}</b></div>
                 <div><span>{{ t('warfare.stat.deaths') }}</span><b>{{ v.stats.deaths }}</b></div>
                 <div><span>{{ t('warfare.stat.kd') }}</span><b>{{ kd(v.stats.kills, v.stats.deaths) }}</b></div>
-                <div><span>{{ t('warfare.stat.shots') }}</span><b>{{ v.stats.shots }}</b></div>
                 <div><span>{{ t('warfare.stat.accuracy') }}</span><b>{{ pct(v.stats.hits, v.stats.shots) }}</b></div>
                 <div><span>{{ t('warfare.stat.longest') }}</span><b>{{ metres(v.stats.longestKill) }} m</b></div>
-                <div><span>{{ t('warfare.stat.dealt') }}</span><b>{{ v.stats.damageDealt }}</b></div>
-                <div><span>{{ t('warfare.stat.taken') }}</span><b>{{ v.stats.damageTaken }}</b></div>
-                <div><span>{{ t('warfare.stat.bites') }}</span><b>{{ v.stats.bitesTaken }}</b></div>
-                <div><span>{{ t('warfare.stat.reloads') }}</span><b>{{ v.stats.reloads }}</b></div>
-                <div><span>{{ t('warfare.stat.spawns') }}</span><b>{{ v.stats.spawns }}</b></div>
               </div>
-              <div class="wf-l-cols">
-                <div>
-                  <h3>{{ t('warfare.locker.byWeapon') }}</h3>
-                  <table class="wf-l-rows">
-                    <tr class="head"><td></td><td class="n">{{ t('warfare.stat.kills') }}</td><td class="n">{{ t('warfare.stat.zombieKills') }}</td><td class="n">{{ t('warfare.stat.accuracy') }}</td></tr>
-                    @for (g of v.guns; track g.id) {
-                      <tr><td>{{ t('warfare.gun.' + g.id) }}</td><td class="n">{{ g.kills }}</td><td class="n">{{ g.zombieKills }}</td><td class="n">{{ pct(g.hits, g.shots) }}</td></tr>
-                    }
-                  </table>
+                <table class="wf-l-rows wf-l-guntable">
+                  <tr class="head"><td></td><td class="n">{{ t('warfare.stat.kills') }}</td><td class="n">{{ t('warfare.stat.zombieKills') }}</td><td class="n">{{ t('warfare.stat.accuracy') }}</td></tr>
+                  @for (g of v.guns; track g.id) {
+                    <tr><td>{{ t('warfare.gun.' + g.id) }}</td><td class="n">{{ g.kills }}</td><td class="n">{{ g.zombieKills }}</td><td class="n">{{ pct(g.hits, g.shots) }}</td></tr>
+                  }
+                </table>
+              } @else {
+                <div class="wf-l-cols">
+                  <div class="wf-l-tiles wf-l-small-tiles">
+                    <div><span>{{ t('warfare.stat.shots') }}</span><b>{{ v.stats.shots }}</b></div>
+                    <div><span>{{ t('warfare.stat.dealt') }}</span><b>{{ v.stats.damageDealt }}</b></div>
+                    <div><span>{{ t('warfare.stat.taken') }}</span><b>{{ v.stats.damageTaken }}</b></div>
+                    <div><span>{{ t('warfare.stat.bites') }}</span><b>{{ v.stats.bitesTaken }}</b></div>
+                    <div><span>{{ t('warfare.stat.reloads') }}</span><b>{{ v.stats.reloads }}</b></div>
+                    <div><span>{{ t('warfare.stat.spawns') }}</span><b>{{ v.stats.spawns }}</b></div>
+                  </div>
+                  <div>
+                    <h3>{{ t('warfare.locker.victims') }}</h3>
+                    <table>
+                      @for (r of v.victims; track r.name) {
+                        <tr><td>{{ r.name }}</td><td class="n">{{ r.n }}</td></tr>
+                      } @empty {
+                        <tr><td class="dim">{{ t('warfare.locker.none') }}</td><td></td></tr>
+                      }
+                    </table>
+                    <h3>{{ t('warfare.locker.nemesis') }}</h3>
+                    <table>
+                      @if (v.nemesis; as n) {
+                        <tr><td>{{ n.name }}</td><td class="n">{{ n.n }}</td></tr>
+                      } @else {
+                        <tr><td class="dim">{{ t('warfare.locker.none') }}</td><td></td></tr>
+                      }
+                    </table>
+                  </div>
                 </div>
-                <div>
-                  <h3>{{ t('warfare.locker.victims') }}</h3>
-                  <table>
-                    @for (r of v.victims; track r.name) {
-                      <tr><td>{{ r.name }}</td><td class="n">{{ r.n }}</td></tr>
-                    } @empty {
-                      <tr><td class="dim">{{ t('warfare.locker.none') }}</td><td></td></tr>
-                    }
-                  </table>
-                  <h3>{{ t('warfare.locker.nemesis') }}</h3>
-                  <table>
-                    @if (v.nemesis; as n) {
-                      <tr><td>{{ n.name }}</td><td class="n">{{ n.n }}</td></tr>
-                    } @else {
-                      <tr><td class="dim">{{ t('warfare.locker.none') }}</td><td></td></tr>
-                    }
-                  </table>
-                </div>
-              </div>
+              }
+              <button type="button" class="wf-btn wf-l-more" data-testid="wf-stats-more" [attr.aria-pressed]="more()" (click)="more.set(!more())">{{ t(more() ? 'warfare.locker.less' : 'warfare.locker.more') }}</button>
             </section>
           }
         </div>

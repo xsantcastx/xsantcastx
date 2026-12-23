@@ -50,6 +50,7 @@ test('hunt a wanted soldier, bring the head to the Judge, and put a price on ano
   await expect(page.getByTestId('wf-bounty-scrap')).toHaveText((before + pay).toLocaleString('en-US'));
   expect(await call(page, h => h.bounties().paid)).toEqual({ heads: 1, scrap: pay });
 
+  await page.getByTestId('wf-post-open').click(slow);
   await page.getByTestId('wf-post').click(slow);
   await expect(page.getByTestId('wf-judge-says')).toContainText('on the head');
   await page.reload();

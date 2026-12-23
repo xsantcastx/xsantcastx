@@ -65,6 +65,12 @@ export class WarfareComponent {
   readonly tab = signal<LockerTab>('loadout');
   /** Which gun the Locker's detail card shows (0 main, 1 secondary). */
   readonly pick = signal<0 | 1>(0);
+  /** Stats: the rest of the numbers, behind More. */
+  readonly more = signal(false);
+  /** Front: whose name was tapped (Mute and Report show for them). */
+  readonly openRow = signal<string | null>(null);
+  /** Bounties: the posters, or the Judge's price form. */
+  readonly posting = signal(false);
   readonly view = signal<LockerView | null>(null);
   readonly volume = signal(70);
   readonly muted = signal(false);
