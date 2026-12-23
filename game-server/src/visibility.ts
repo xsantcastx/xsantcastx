@@ -94,6 +94,7 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
         break;
       }
       case 'zombieKill': if (e.killer === me.id || canSee(w, me, e.x, e.y)) out.push(e); break;
+      case 'blinded': if (e.victim === me.id) out.push(e); break;
       case 'throw': break; // throwsInSight: it may come into view after it was thrown
       // An explosion is heard streets away.
       case 'burst': case 'blast': if (Math.hypot(e.x - me.x, e.y - me.y) < BLAST_HEARD || canSee(w, me, e.x, e.y)) out.push(e); break;
@@ -121,13 +122,18 @@ export function throwsInSight(w: World, me: Soldier, told: Set<number>): WarEven
     if (told.has(t.id)) continue;
     const saw = t.by === me.id || canSee(w, me, t.x0, t.y0);
     const near = Math.hypot(t.x - me.x, t.y - me.y) < (itemDef(t.item)?.throwable?.radius ?? 0) + TILE;
-    if (!saw && !near && !canSee(w, me, t.x, t.y)) continue;
+    // Smoke stands taller than the walls and hides its own middle: once it is up, everyone in reach of it knows.
+    const cloud = itemDef(t.item)?.throwable?.does === 'smoke' && w.time >= t.land && Math.hypot(t.x - me.x, t.y - me.y) < CLOUD_SEEN;
+    if (!saw && !near && !cloud && !canSee(w, me, t.x, t.y)) continue;
     told.add(t.id);
     const e = { type: 'throw' as const, by: t.by, item: t.item, x0: t.x0, y0: t.y0, x: t.x, y: t.y, at: t.at, land: t.land, ends: t.ends };
     out.push(saw ? e : { ...e, by: '', x0: t.x, y0: t.y });
   }
   return out;
 }
+
+/** Further than anyone looks, so no smoke is missing from a browser that needs it. */
+const CLOUD_SEEN = 30 * TILE;
 
 /** How far off a grenade or a Bloater is still heard, and how roughly a shot in the dark is placed. */
 const BLAST_HEARD = 50 * TILE, HEARD_GRID = 4 * TILE;

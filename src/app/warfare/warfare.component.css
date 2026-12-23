@@ -137,6 +137,8 @@
 .wf-touch-btns .wf-btn { position: relative; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; font-size: 0.75rem; -webkit-touch-callout: none; }
 .wf-touch-btns svg { width: 26px; height: 26px; fill: currentColor; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.9)); }
 .wf-throw img { width: 30px; height: 34px; object-fit: contain; }
+.wf-next img { opacity: 0.55; }
+.wf-touch-btns .wf-next svg { position: absolute; right: 3px; bottom: 2px; width: 16px; height: 16px; }
 .wf-throw span { position: absolute; right: 5px; bottom: 2px; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 /* The dead have no gun, bag or stance, and the death lines need the room: only Use stays for a zombie. */
 .wf-h-dead ~ .wf-touch-btns, .wf-h-risen ~ .wf-touch-btns .wf-btn:not([data-testid='wf-use']) { visibility: hidden; }

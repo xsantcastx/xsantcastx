@@ -1,4 +1,4 @@
-import { blade, BUTT, inHand, STAGGER_S } from './arms';
+import { blade, blinded, BUTT, inHand, smokeReach, STAGGER_S } from './arms';
 import { applyBagOp, reserveAmmo } from './bag';
 import { addToBag, equipped } from './inventory';
 import { itemDef } from './items';
@@ -8,7 +8,7 @@ import { Tile } from './map';
 import { accept, invite } from './party';
 import { sanitizeInput } from './protocol';
 import { HAVEN_RADIUS, MAP_PX, TILE } from './rules';
-import { addSoldier, createWorld, drainEvents, idleInput, type Soldier, step, type WarEvent, type World, type Zombie } from './world';
+import { addSoldier, canSeeSoldier, createWorld, drainEvents, idleInput, type Soldier, step, visionFan, type WarEvent, type World, type Zombie } from './world';
 
 const C = MAP_PX / 2;
 /** An open street front with nobody on it; `me` stands outside Haven facing east. */
@@ -261,5 +261,75 @@ describe('Warfare: the throw and hit keys on the wire', () => {
     expect(sanitizeInput({ ...base, toss: 1e9 })!.toss).toBe(2000);
     expect(sanitizeInput({ ...base, toss: -5 })!.toss).toBe(0);
     expect(sanitizeInput({ ...base, toss: 'x', strike: 'yes' })).toEqual(jasmine.objectContaining({ toss: 0, strike: false }));
+  });
+});
+
+describe('Warfare: smoke and flash', () => {
+  it('smoke shuts the view across it for soldiers, bots and the dead, then blows away', () => {
+    const { w, me } = front();
+    const foe = soldier(w, 'foe', 10), z = walker(w, me, 9);
+    w.soldiers.get('foe')!.input = idleInput();
+    expect(canSeeSoldier(w, me, foe)).toBeTrue();
+    give(w, me, 'smoke');
+    toss(w, me, 5);
+    run(w, 2);
+    expect(canSeeSoldier(w, me, foe)).toBeFalse();
+    expect(visionFan(w, me)[48].x - me.x).toBeLessThan(8.2 * TILE);
+    expect(z.targetId).not.toBe('me');
+    run(w, 11);
+    foe.x = me.x + 10 * TILE; foe.y = me.y;
+    expect(canSeeSoldier(w, me, foe)).toBeTrue();
+  });
+
+  it('inside smoke you still make out who stands beside you', () => {
+    const { w, me } = front();
+    const foe = soldier(w, 'foe', 1);
+    give(w, me, 'smoke'); toss(w, me, 1);
+    run(w, 2);
+    expect(canSeeSoldier(w, me, foe)).toBeTrue();
+    foe.x = me.x + 2.5 * TILE;
+    expect(canSeeSoldier(w, me, foe)).toBeFalse();
+  });
+
+  it('two thin edges of smoke add up', () => {
+    const { w, me } = front();
+    const cloud = (tiles: number, up: number) => w.arms.live.push({ id: w.arms.nextId++, item: 'smoke', by: 'x', x0: 0, y0: 0, x: me.x + tiles * TILE, y: me.y + up * TILE, at: w.time - 3, land: w.time - 3, ends: w.time + 9, next: Infinity });
+    cloud(5, 2.95);
+    const one = smokeReach(w, me.x, me.y, 1, 0, 14 * TILE);
+    cloud(9, 2.95);
+    expect(one).toBe(14 * TILE);
+    expect(smokeReach(w, me.x, me.y, 1, 0, 14 * TILE)).toBeLessThan(10 * TILE);
+  });
+
+  it('a flash blinds who looks at it longer than who turned away, spares the party, and dazes the dead', () => {
+    const { w, me } = front();
+    const looks = soldier(w, 'looks', 10), away = soldier(w, 'away', 10), mate = soldier(w, 'mate', 9);
+    looks.input = { ...idleInput(), aim: Math.PI }; away.y += TILE * 2; mate.input = { ...idleInput(), aim: Math.PI };
+    invite(w, 'me', 'mate'); accept(w, 'mate');
+    const z = walker(w, me, 4);
+    give(w, me, 'flashbang');
+    toss(w, me, 7);
+    me.input = { ...idleInput(), aim: Math.PI };
+    const news = run(w, 1.75);
+    const left = (s: Soldier) => (s.blindUntil ?? 0) - w.time;
+    expect(news.filter(e => e.type === 'blinded').length).toBe(3);
+    expect(left(looks)).toBeGreaterThan(1.5);
+    expect(left(away)).toBeLessThan(left(looks) / 2);
+    expect(blinded(w, mate)).toBeFalse();
+    expect(canSeeSoldier(w, looks, me)).toBeFalse();
+    const x = z.x; run(w, 1); expect(z.x).toBe(x);
+    expect(w.ledger.pending.some(r => r.kind === 'blinded' && r.actor === 'looks' && r.target === 'me')).toBeTrue();
+    run(w, 3);
+    expect(blinded(w, looks)).toBeFalse();
+  });
+
+  it('a wall or a smoke keeps the flash out of your eyes', () => {
+    const { w, me } = front();
+    const foe = soldier(w, 'foe', 10);
+    foe.input = { ...idleInput(), aim: Math.PI };
+    w.arms.live.push({ id: 99, item: 'smoke', by: 'x', x0: 0, y0: 0, x: me.x + 8 * TILE, y: me.y, at: w.time, land: w.time, ends: w.time + 12, next: Infinity });
+    give(w, me, 'flashbang'); toss(w, me, 5);
+    run(w, 2.2);
+    expect(blinded(w, foe)).toBeFalse();
   });
 });

@@ -42,9 +42,7 @@
     "w": 1,
     "h": 1,
     "slot": "throwable",
-    "stack": 3,
-    "ingame": false,
-    "why": "no use in the sim yet: hiding sight and blinding need vision rules (docs/warfare/design/grenades-and-melee.md)"
+    "stack": 3
   },
   "scale": [
     3.0,

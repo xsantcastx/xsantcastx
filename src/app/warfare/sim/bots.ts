@@ -12,7 +12,7 @@
  * They play by the players' rules: they see with the same cone, walk with the same input, and use the same
  * doors, medicine and bag. The only gift is endless rounds. Pure TypeScript; every roll is `w.rand`.
  */
-import { dangerNear, inHand, OVER_COVER } from './arms';
+import { blinded, dangerNear, inHand, OVER_COVER, smoked } from './arms';
 import { applyBagOp, bestMedicine, handStats } from './bag';
 import { botErrand, botHunt, botWants } from './bounty';
 import { equipped } from './inventory';
@@ -78,6 +78,8 @@ export const BOT_SKILL: readonly BotSkill[] = [1, 1, 2, 3, 4, 5].map(h => ({
 
 /** Which Heat ring each bot calls home, by its number: most of them in the middle, one far out. */
 const BEATS = [2, 3, 1, 4, 2, 5, 3];
+/** The one of Heat 4 carries a smoke instead of a frag: a way out when it is losing, and a find for whoever wins. */
+const SMOKER = 4;
 /** No bot opens fire on a soldier this close to a safe zone's edge, unless that soldier hurt them first. */
 export const GATE_TRUCE = 5 * TILE;
 /** Soldiers a player has to have killed, over their whole career, before bots stop going one Heat easier on them. */
@@ -189,7 +191,8 @@ function toSafeEdge(w: World, x: number, y: number): number {
  * player, or the walk through everyone else's fights would leave Heat 3 to 5 empty.
  */
 export function deployBot(w: World, s: Soldier, opening = false): void {
-  const b = brainOf(w, s);
+  const b = brainOf(w, s), held = inHand(s);
+  if (b.beat === SMOKER && held?.id === 'frag') held.id = 'smoke';
   if (!opening && b.beat < 3) return;
   for (let tries = 0; tries < 8; tries++) {
     const g = patrolGoal(w, b);
@@ -250,6 +253,14 @@ export function botStep(w: World, s: Soldier, dt: number, hooks: BotHooks): void
   inp.reload = false; inp.swap = null; inp.use = false; inp.fire = false; inp.mx = 0; inp.my = 0; inp.toss = 0; inp.stance = 'stand';
   if (w.time >= b.senseAt) { b.senseAt = w.time + 0.1; sense(w, s, b, k, hooks); }
   if (b.alarm && w.time > b.alarm.until) b.alarm = null;
+  if (blinded(w, s)) {
+    // Blind: down, stumbling, and a full reaction late once the eyes come back.
+    inp.stance = 'crouch';
+    const a = s.aim + Math.sin(w.time * 2.3) * 2;
+    inp.mx = Math.cos(a) * 0.5; inp.my = Math.sin(a) * 0.5;
+    b.readyAt = Math.max(b.readyAt, s.blindUntil! + k.react); b.burstEnds = 0;
+    return;
+  }
 
   if (b.foe && !s.inSafe) fight(w, s, b, k, dt, wasFiring);
   else calm(w, s, b, dt);
@@ -328,6 +339,7 @@ function fight(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, wasFi
   const hide = hurt || reloading || crowded;
   if (hurt && (!foe.seen || w.time - foe.seenAt > 0.5)) patchUp(s, w);
 
+  if (hurt && foe.seen) smokeScreen(w, s, d);
   if (!foe.seen && lob(w, s, b, k, d)) return;
   if (!foe.seen && !hide) {
     // Slipped out of sight: go to where they were last, gun up; `sense` gives up after a while.
@@ -373,7 +385,7 @@ function trigger(w: World, s: Soldier, b: BotBrain, k: BotSkill, auto: boolean, 
 /** Someone sat down behind cover: a frag or a fire where they were last seen moves them. True while waiting to see if they come out, and on the throw. */
 function lob(w: World, s: Soldier, b: BotBrain, k: BotSkill, d: number): boolean {
   const foe = b.foe!, def = itemDef(inHand(s)?.id ?? '')?.throwable;
-  if (!k.lob || !def || def.does === 'noise' ) return false;
+  if (!k.lob || !def || (def.does !== 'blast' && def.does !== 'fire')) return false;
   // Far enough to be safe from it, near enough to reach, over cover but not through a wall.
   if (d > def.range || d < def.radius + TILE || !line(w, s.x, s.y, OVER_COVER, foe.x, foe.y, OVER_COVER)) return false;
   if (toSafeEdge(w, foe.x, foe.y) < GATE_TRUCE ) return false;
@@ -385,6 +397,13 @@ function lob(w: World, s: Soldier, b: BotBrain, k: BotSkill, d: number): boolean
   b.lobbedAt = w.time;
   s.input.toss = d;
   return true;
+}
+
+/** Badly hurt in the open: a smoke between them and whoever is winning, then `fight` finds a place to hide. */
+function smokeScreen(w: World, s: Soldier, d: number): void {
+  const held = inHand(s);
+  if (!held || itemDef(held.id)?.throwable?.does !== 'smoke' || d < 4 * TILE || w.time < s.nextShotAt || smoked(w, s.x, s.y, s.brain!.foe!.x, s.brain!.foe!.y)) return;
+  s.input.toss = 2.5 * TILE;
 }
 
 /** How many other bots are shooting at this soldier right now. */

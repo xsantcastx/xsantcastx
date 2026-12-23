@@ -60,7 +60,7 @@ export class WarfareComponent {
   readonly menuOpen = signal(false);
   readonly touch = signal(false);
   /** What the phone's throw button throws; null hides it. */
-  readonly throwable = signal<{ id: string; qty: number } | null>(null);
+  readonly throwable = signal<{ id: string; qty: number; next?: string } | null>(null);
   readonly icons = ICONS;
   /** The stance button's figure: standing, half as tall, or lying down, as you are now. */
   readonly posture = signal<Stance>('stand');
@@ -331,6 +331,7 @@ export class WarfareComponent {
   }
 
   toss(): void { this.game?.press('throw'); }
+  nextThrow(): void { this.game?.press('nextThrow'); }
   hit(): void { this.game?.press('hit'); }
 
   /** Phone "Use": a tap opens or shuts the nearest door; held past a moment, it boards up instead. */
