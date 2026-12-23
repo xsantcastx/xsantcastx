@@ -25,7 +25,8 @@ import { circleFree } from '../../src/app/warfare/sim/map';
 import { MAP_PX, TILE } from '../../src/app/warfare/sim/rules';
 import { inSafeZone, lineOfSight, type WarEvent } from '../../src/app/warfare/sim/world';
 
-const port = 21000 + Math.floor(Math.random() * 20000);
+// Below the range the system hands to outgoing connections: a taken port makes the server wait for ever.
+const port = 21000 + Math.floor(Math.random() * 11000);
 let server: Server, store: MemorySoldiers;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 async function until(what: string, ok: () => boolean, ms = 4000): Promise<void> {
@@ -410,6 +411,27 @@ test('only the shooter learns who hit and how hard', async () => {
   assert.deepEqual([hit(a)!.by, hit(a)!.dmg, hit(a)!.armour], [a.id, 21, 'soak']);
   assert.ok(!('by' in hit(b)!) && !('dmg' in hit(b)!) && !('armour' in hit(b)!));
   assert.notEqual(hit(b)!.fromX, a.me.x, 'only roughly where from');
+});
+
+test('a price on a head nobody took is not lost when everyone goes home', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b')), front = a.front, w = front.world;
+  w.bounties.posted.clear();
+  w.bounties.heads.set(60, { id: 60, target: b.id, name: 'Ben', lines: [{ from: 'soldier', pay: 300, by: a.id, byName: 'Ana' }] });
+  w.bounties.bodies.push({ head: 60, x: a.me.x, y: a.me.y, until: w.time + 100 });
+  for (const t of [a, b]) { await t.room.leave(); front.players.get(t.id)!.goneAt = 0; await until('leaving', () => !front.players.has(t.id)); }
+  assert.ok(!w.bounties.heads.has(60) && !w.bounties.bodies.some(q => q.head === 60));
+  await front.disconnect();
+  const back = await Tab.join('Ana', secret('a'));
+  assert.equal(priceOn(back, b.id), 300);
+});
+
+test('a press at the end of a stall still counts', async () => {
+  const a = await Tab.join('Ana', secret('a'));
+  a.stop();
+  await sleep(450);
+  const other = a.me.active === 0 ? 1 : 0;
+  for (let i = 0; i < 60; i++) a.send(i === 58 ? { swap: other } : {});
+  await until('the swap', () => a.me.active === other);
 });
 
 test('loot behind a wall is not sent until you have seen it', async () => {

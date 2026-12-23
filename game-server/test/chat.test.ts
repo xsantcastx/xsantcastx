@@ -22,7 +22,8 @@ import { FRONT_ROOM, type ChatLineMsg, type InviteMsg, type SnapshotMsg, type Sy
 
 const sink = new MemorySink();
 const mod = new MemoryModerationSink();
-const port = 21000 + Math.floor(Math.random() * 20000);
+// Below the range the system hands to outgoing connections: a taken port makes the server wait for ever.
+const port = 21000 + Math.floor(Math.random() * 11000);
 let server: Server;
 let a: ClientRoom, b: ClientRoom, room: FrontRoom;
 const chats = new Map<string, ChatLineMsg[]>();

@@ -8,7 +8,7 @@
  * Pure TypeScript, no DOM.
  */
 import { handsToBag, refreshGear } from './bag';
-import { carried, headsAmong, type Head, heldByPayer, POSTER_MAX, type PriceLine, putUp } from './bounty';
+import { headsAmong, type Head, heldByPayer, POSTER_MAX, type PriceLine, putUp, unclaimed } from './bounty';
 import { type Daily, readDaily } from './challenges';
 import { GUN_TIERS, type GunRecord, gunRecord } from './guns';
 import { blockFree, findSpot, type ItemInst, type Placed, slotAccepts } from './inventory';
@@ -62,8 +62,7 @@ function saveBounties(w: World, s: Soldier, items: readonly ItemInst[]): BountyS
   const mine = new Map<string, number>();
   const add = (target: string, lines: readonly PriceLine[]) => { for (const l of lines) if (l.by === s.id) mine.set(target, (mine.get(target) ?? 0) + l.pay); };
   for (const [target, lines] of w.bounties.posted) add(target, lines);
-  const bagged = new Set([...w.soldiers.values()].filter(o => !o.bot && o.alive && !o.risen).flatMap(o => carried(w, o)));
-  for (const h of w.bounties.heads.values()) if (!bagged.has(h)) add(h.target, h.lines);
+  for (const h of unclaimed(w)) add(h.target, h.lines);
   return { mine: [...mine].map(([target, pay]) => ({ target, pay })), onMe: (w.bounties.posted.get(s.id) ?? []).filter(l => !heldByPayer(w, l)), heads };
 }
 

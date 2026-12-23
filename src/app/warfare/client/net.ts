@@ -102,6 +102,8 @@ export class FrontNet {
   private serverId: string | null = null;
   private seq = 0;
   private pending: InputMsg[] = [];
+  /** Presses made while the line was quiet, for the first message after it. */
+  private held: Pick<SoldierInput, 'reload' | 'swap' | 'toss' | 'strike'> = { reload: false, swap: null };
   private inbox: SnapshotMsg[] = [];
   /** The slower messages, newest only, put into the world on the next step; and the last heartbeat pulse. */
   private bagIn: BagStateMsg | null = null;
@@ -275,9 +277,12 @@ export class FrontNet {
     }
     const quiet = performance.now() / 1000 - this.heardAt;
     if (quiet > DEAD_S) { const room = this.room; this.room = null; void room.leave(); this.dropped(); }
-    if (quiet > QUIET_S || !this.room) { me.input = { ...idleInput(), aim: input.aim }; this.interpolate(world); drainLedger(world.ledger); return; }
+    const { reload, swap, toss, strike } = this.held;
+    const press = { reload: reload || input.reload, swap: input.swap ?? swap, toss: input.toss || toss, strike: strike || input.strike };
+    if (quiet > QUIET_S || !this.room) { this.held = press; me.input = { ...idleInput(), aim: input.aim }; this.interpolate(world); drainLedger(world.ledger); return; }
     if (this.meView) {
-      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: input.reload, swap: input.swap, stance: input.stance ?? null, use: !!input.use, barricade: !!input.barricade, toss: input.toss ?? 0, strike: !!input.strike };
+      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: press.reload, swap: press.swap, stance: input.stance ?? null, use: !!input.use, barricade: !!input.barricade, toss: press.toss ?? 0, strike: !!press.strike };
+      this.held = { reload: false, swap: null };
       this.room.send('input', msg);
       this.pending.push(msg);
       if (this.pending.length > SIM_HZ * 2) this.pending.shift();

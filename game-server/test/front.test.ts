@@ -17,7 +17,8 @@ import { canSee, inSafeZone, lineOfSight, type World } from '../../src/app/warfa
 import { applyMeDelta, FRONT_ROOM, meDelta, sanitizeInput, type MeView, type SnapshotMsg } from '../../src/app/warfare/sim/protocol';
 
 const sink = new MemorySink();
-const port = 21000 + Math.floor(Math.random() * 20000);
+// Below the range the system hands to outgoing connections: a taken port makes the server wait for ever.
+const port = 21000 + Math.floor(Math.random() * 11000);
 let server: Server;
 let a: ClientRoom, b: ClientRoom, room: FrontRoom;
 const lastSnap = new Map<string, SnapshotMsg>();

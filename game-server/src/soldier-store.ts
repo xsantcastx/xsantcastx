@@ -45,9 +45,11 @@ export class FileSoldiers implements SoldierStore {
  * Writes one soldier at a time per player, newest last, and keeps what could not be written until it can be. A player
  * who comes back before the write lands gets the newer soldier from here, never the older one from the store.
  */
+const RETRY_MS = 5000;
 export class SoldierVault {
   private readonly waiting = new Map<string, { name: string; json: string }>();
   private readonly writing = new Map<string, Promise<void>>();
+  private retry: NodeJS.Timeout | null = null;
   constructor(readonly store: SoldierStore) {}
 
   async load(id: string): Promise<unknown> {
@@ -66,6 +68,7 @@ export class SoldierVault {
     for (let next = this.waiting.get(id); next; next = this.waiting.get(id)) {
       try { await this.store.save(id, next.name, next.json); } catch (err) {
         console.error('[warfare] a soldier could not be saved, will retry', err);
+        this.retry ??= setTimeout(() => { this.retry = null; void this.flush(); }, RETRY_MS).unref();
         return;
       }
       if (this.waiting.get(id) === next) this.waiting.delete(id);

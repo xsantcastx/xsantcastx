@@ -134,6 +134,23 @@ export function leaveBoard(w: World, id: string): void {
     const left = lines.filter(l => l.by !== id && (target !== id || heldByPayer(w, l)));
     if (left.length) w.bounties.posted.set(target, left); else w.bounties.posted.delete(target);
   }
+  // Their price on a head nobody has claimed goes too; a head worth nothing any more is gone.
+  for (const h of unclaimed(w)) {
+    if (!h.lines.some(l => l.by === id)) continue;
+    h.lines = h.lines.filter(l => l.by !== id);
+    if (h.lines.length) continue;
+    w.bounties.heads.delete(h.id);
+    w.bounties.bodies = w.bounties.bodies.filter(q => q.head !== h.id);
+    for (const p of w.loot.piles) p.items = p.items.filter(i => i.head !== h.id);
+    for (const s of w.soldiers.values()) for (const i of [...s.inv.items.values()]) if (i.head === h.id) release(s.inv, i.uid);
+    w.loot.rev++;
+  }
+}
+
+/** Heads on a body, on the ground or with a bot: until a player bags one, its price is still the payer's. */
+export function unclaimed(w: World): Head[] {
+  const bagged = new Set([...w.soldiers.values()].filter(o => !o.bot && o.alive && !o.risen).flatMap(o => carried(w, o)));
+  return [...w.bounties.heads.values()].filter(h => !bagged.has(h));
 }
 
 export function putUp(w: World, target: string, line: PriceLine): void {

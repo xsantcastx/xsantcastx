@@ -144,6 +144,16 @@ const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
 const BAG_OPS_PER_S = 10;
 
+/** A message that is not played out itself hands its one-shot presses to one that is. */
+function keepPresses(from: InputMsg, to: InputMsg): void {
+  to.reload ||= from.reload;
+  to.swap ??= from.swap;
+  to.stance ??= from.stance;
+  to.toss ||= from.toss;
+  to.strike ||= from.strike;
+  to.use ||= from.use;
+}
+
 export class FrontRoom extends Room {
   maxClients = MAX_FRONT_PLAYERS;
   /** Hard cap enforced by Colyseus itself (disconnects); the soft limit below drops first. */
@@ -178,7 +188,7 @@ export class FrontRoom extends Room {
     this.onMessage('record', (client: Client, raw: unknown) => this.onRecord(client, raw));
     this.onMessage('*', () => { /* unknown types are ignored */ });
     this.setSimulationInterval(() => this.update(), 1000 / SIM_HZ);
-    this.clock.setInterval(() => { void this.flushLedger(); void frontConfig.soldiers.flush(); }, frontConfig.ledgerFlushMs);
+    this.clock.setInterval(() => void this.flushLedger(), frontConfig.ledgerFlushMs);
   }
 
   /** Throwing here refuses the join and the client tries again: better than a stranger's blank soldier over a saved one. */
@@ -269,15 +279,15 @@ export class FrontRoom extends Room {
     if (names && typeof names === 'object') for (const [id, n] of Object.entries(names)) { const ok = cleanName(n); if (ok && !this.names.has(id)) this.names.set(id, ok); }
   }
 
-  /** Write the soldier down when something changed. `closing`: this front ends, so posters riding on heads are written too. */
-  private save(p: Player, closing = false): void {
+  /** Write the soldier down when something changed. `leaving`: they or the front go, so what they paid for heads nobody has claimed is written too. */
+  private save(p: Player, leaving = false): void {
     p.savedAt = Date.now();
     p.hurry = false;
     const s = p.keep && this.world.soldiers.get(p.id);
     if (!s) return;
     const save = saveSoldier(this.world, s);
     // While the front lives, a poster on a head stays with the head, wherever it lies: written down as well, it would be paid twice.
-    if (!closing && save.bounties) {
+    if (!leaving && save.bounties) {
       save.bounties = { ...save.bounties, mine: [...this.world.bounties.posted].flatMap(([target, lines]) => { const pay = lines.reduce((n, l) => n + (l.by === s.id ? l.pay : 0), 0); return pay ? [{ target, pay }] : []; }) };
     }
     const json = JSON.stringify({ ...save, names: recordOf(this.world, s, this.names).names });
@@ -300,7 +310,7 @@ export class FrontRoom extends Room {
   private remove(p: Player): void {
     const w = this.world, s = w.soldiers.get(p.id);
     this.leaveParty(p.id);
-    this.save(p);
+    this.save(p, true);
     this.players.delete(p.id);
     for (const o of this.players.values()) o.looks.delete(p.id); // their browsers forget them too
     if (live.get(p.id) === this) live.delete(p.id);
@@ -342,14 +352,14 @@ export class FrontRoom extends Room {
     const now = Date.now();
     p.tokens = Math.min(INPUT_BURST, p.tokens + ((now - p.refillAt) / 1000) * INPUT_RATE);
     p.refillAt = now;
-    if (p.tokens < 1) {
-      if (++p.overLimit >= ABUSE_KICK) client.leave(LEAVE.inputFlood, 'input flood');
-      return;
-    }
-    p.tokens -= 1;
-    p.overLimit = 0;
+    const over = p.tokens < 1;
+    if (over && ++p.overLimit >= ABUSE_KICK) { client.leave(LEAVE.inputFlood, 'input flood'); return; }
+    if (!over) { p.tokens -= 1; p.overLimit = 0; }
     const input = sanitizeInput(raw);
     if (!input || input.seq <= p.lastSeq) return;
+    // Over the limit it moves nobody, but a press still counts: a stalled line delivers everything at once.
+    const tail = p.queue[p.queue.length - 1];
+    if (over) { if (tail) keepPresses(input, tail); return; }
     const was = p.queue[p.queue.length - 1] ?? p.last;
     if (input.mx || input.my || input.fire || input.use || Math.abs(input.aim - was.aim) > 0.01) p.activeAt = now;
     p.lastSeq = input.seq;
@@ -360,15 +370,7 @@ export class FrontRoom extends Room {
   /** Merge the oldest input into the next one, keeping a tap on the trigger and one-shot presses (reload, swap, throw, hit, use). */
   private fold(p: Player): void {
     const old = p.queue.shift(), next = p.queue[0];
-    if (old && next) {
-      next.fire ||= old.fire;
-      next.reload ||= old.reload;
-      if (next.swap === null) next.swap = old.swap;
-      if (!next.stance) next.stance = old.stance;
-      next.toss ||= old.toss;
-      next.strike ||= old.strike;
-      next.use ||= old.use;
-    }
+    if (old && next) { next.fire ||= old.fire; keepPresses(old, next); }
   }
 
   // ── Items ────────────────────────────────────────────────────────────────
@@ -609,7 +611,9 @@ export class FrontRoom extends Room {
       const r = rows[i];
       this.newsSeq = r.seq;
       const p = this.players.get(r.actor);
-      if (p && r.kind === 'death') p.hurry = true;
+      if (p && (r.kind === 'death' || r.kind === 'pickup')) p.hurry = true;
+      // A price changes hands between whoever paid, whoever carries the head and whoever it hung on.
+      if (r.kind === 'headTaken' || r.kind === 'bountyPaid') for (const o of this.players.values()) o.hurry = true;
       if (!p?.client || !isNews(r)) continue;
       // How far off your killer stood: the browser may never have seen them.
       const by = r.kind === 'death' && r.target ? this.world.soldiers.get(r.target) : undefined;
