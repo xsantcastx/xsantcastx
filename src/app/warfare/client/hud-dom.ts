@@ -10,6 +10,7 @@
  * The map is an item: no minimap in play. It shows only when the soldier carries a compass and has
  * pressed M (game.ts `hasCompass`, false until compasses exist). Nothing here reads layout per frame.
  */
+import { KING } from '../sim/king';
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS } from '../sim/rules';
 import type { Soldier, World } from '../sim/world';
 import { drawMark, type MapMark } from './bounty-art';
@@ -373,6 +374,15 @@ export class WarHud {
   }
 }
 
+/** The King's sign, on the map and over his head: a three-pointed gold crown, `r` = half its width. */
+export function crown(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  g.fillStyle = '#ffc545'; g.strokeStyle = '#1a0d04'; g.lineWidth = 1.5; g.lineJoin = 'round';
+  g.beginPath();
+  g.moveTo(x - r, y + r * 0.7); g.lineTo(x - r, y - r * 0.5); g.lineTo(x - r * 0.5, y + r * 0.05); g.lineTo(x, y - r * 0.85);
+  g.lineTo(x + r * 0.5, y + r * 0.05); g.lineTo(x + r, y - r * 0.5); g.lineTo(x + r, y + r * 0.7); g.closePath();
+  g.stroke(); g.fill();
+}
+
 /**
  * The round map: heat rings, Haven, the outposts (the safe one lit), prices on heads, you; every soldier too when
  * `everyone` (the heartbeat sensor's map; the Judge's own only shows who is wanted).
@@ -421,6 +431,13 @@ export function paintMap(cv: HTMLCanvasElement, world: World, me: Soldier, mates
     const r = 5 + Math.sin(world.time * 5);
     g.fillStyle = '#ff5a36'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(hot.x * k, hot.y * k - r); g.lineTo(hot.x * k + r, hot.y * k); g.lineTo(hot.x * k, hot.y * k + r); g.lineTo(hot.x * k - r, hot.y * k); g.closePath(); g.fill(); g.stroke();
+  }
+  // The Zombie King: a gold crown somewhere in the ring he was last heard in.
+  if (world.king.king) {
+    const { x, y } = world.king.king.mark, up = world.time >= world.king.king.rises;
+    g.fillStyle = 'rgba(255,190,60,0.16)'; g.strokeStyle = '#ffbe3c'; g.lineWidth = 1.5; g.setLineDash([3, 3]);
+    g.beginPath(); g.arc(x * k, y * k, KING.markGrid * 0.7 * k, 0, Math.PI * 2); g.fill(); g.stroke(); g.setLineDash([]);
+    if (up || Math.sin(world.time * 6) > 0) crown(g, x * k, y * k, 6.5);
   }
   g.fillStyle = '#5fd4c4'; g.strokeStyle = '#000'; g.lineWidth = 1;
   for (const m of mates) {

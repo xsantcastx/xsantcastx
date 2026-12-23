@@ -171,9 +171,9 @@ export class WarSound {
 
   /**
    * Play a sound; `at` places it in the world (left out: it is yours, in both ears), `from` names its source,
-   * `vol` scales it. Pitch wanders a little so repeats never sound copied.
+   * `vol` scales it, `rate` below 1 makes it deeper. Pitch wanders a little so repeats never sound copied.
    */
-  private play(name: SoundName, at?: { x: number; y: number }, from = '', vol = 1): void {
+  private play(name: SoundName, at?: { x: number; y: number }, from = '', vol = 1, rate = 1): void {
     const ctx = this.ctx, list = this.takes.get(name);
     if (!ctx || ctx.state !== 'running' || !list?.length || this.settings.muted) return;
     const now = ctx.currentTime, key = `${name}|${from}`;
@@ -196,7 +196,7 @@ export class WarSound {
 
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = list[n].buffer;
-    src.playbackRate.value = 0.95 + Math.random() * 0.1;
+    src.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
     g.gain.value = def.gain * p.gain * vol;
     let tail: AudioNode = src.connect(g);
     if (p.cutoff) {
@@ -260,6 +260,13 @@ export class WarSound {
         if (e.what === 'opened') this.play('crate_open', e, 'crate');
         if (e.what === 'inbound' || e.what === 'opened') this.play('flare', e, 'flare');
         break;
+      // The King's voice is the dead's own, an octave down; it carries like a gunshot.
+      case 'king':
+        if (e.what === 'rose' || e.what === 'roar' || e.what === 'charge') { this.play('hunt', e, 'king', 2.6, 0.5); this.play('gurgle', e, 'king', 2, 0.55); }
+        if (e.what === 'rose') this.play('blast', e, 'king', 0.8, 0.7);
+        if (e.what === 'stun') this.play('door_bang', e, 'king', 1.4, 0.7);
+        if (e.what === 'slain') this.play('zombie_die', e, 'king', 2.6, 0.5);
+        break;
       case 'blast': this.play('blast', e, 'blast'); break;
       case 'throw': case 'swing': this.play('swipe', e.type === 'throw' ? { x: e.x0, y: e.y0 } : e, e.by); break;
       case 'burst': {
@@ -285,6 +292,9 @@ export class WarSound {
       }
     }
   }
+
+  /** The King's fists reach the ground. */
+  slam(at: { x: number; y: number }): void { this.play('blast', at, 'slam', 0.9, 0.75); this.play('splinter', at, 'slam', 0.7, 0.7); }
 
   /** You picked something up that not every crate holds. */
   find(rarity: Rarity): void {
@@ -392,6 +402,7 @@ export class WarSound {
       t.hunting = hunting;
       if (i >= SPEAKERS || (now < t.next && !(found && t.next - now > 0.8))) continue;
       const kind = kindOf(z);
+      if (kind === 'king') { this.play('hunt', z, `z${z.id}`, 1.8, 0.55); t.next = now + 3 + Math.random() * 3; continue; }
       this.play(kind === 'bloater' ? 'gurgle' : !hunting ? 'groan' : kind === 'runner' ? 'screech' : 'hunt', z, `z${z.id}`);
       t.next = now + (hunting ? 2.2 + Math.random() * 2.5 : 5 + Math.random() * 8);
     }

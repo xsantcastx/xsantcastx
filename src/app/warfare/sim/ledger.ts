@@ -45,6 +45,9 @@ export type LedgerKind =
   | 'supplyDrop'
   // Thrown and swung (sim/arms.ts), name = item id: a throw (`dist` = how far), what it did when it went off, a swing.
   | 'throw' | 'burst' | 'swing'
+  // The Zombie King (sim/king.ts): name = warn, rose, slam, charge, roar, stun, slain or gone; `kingSlain` = whoever landed
+  // the killing shot, with their gun: the Hall of Fame's rows.
+  | 'king' | 'kingSlain'
   // The sky turned (sim/weather.ts): name = clear, rain, fog, storm or ash.
   | 'weather'
   // A daily challenge finished (sim/challenges.ts): name = its id, n = Scrap paid.

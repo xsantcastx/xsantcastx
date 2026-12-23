@@ -67,6 +67,9 @@ export const TABLES: Readonly<Record<string, LootTable>> = {
   /** Supply drops (sim/supply.ts): the sure prize, a gun or a top attachment, and a fat purse. */
   supplyPrize: { picks: 1, rolls: [tc('guns', 55), tc('attachEpic', 30), tc('gearEpic', 15)] },
   supplyScrap: { picks: 1, rolls: [it('scrap', 1, [30, 60])] },
+  /** The Zombie King (sim/king.ts): the killing shot takes one Legendary for sure; the rest falls where he did, for anybody. */
+  kingPrize: { picks: 1, rolls: [it('crown', 1), it('thermal', 1)] },
+  king: { picks: 2, rolls: [tc('attachEpic', 25), tc('gearEpic', 10), tc('guns', 25), tc('attachRare', 25), tc('gearGood', 15)] },
   /** Rare-or-better: what the pity counter guarantees. */
   rare: { picks: 1, rolls: [tc('attachRare', 50), tc('gearGood', 30), tc('guns', 12), tc('attachEpic', 6), tc('gearEpic', 2)] },
   crate: {

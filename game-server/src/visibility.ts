@@ -79,6 +79,11 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       case 'challenge': if (e.who === me.id) out.push(e); break;
       // Called out to the whole front, like the prices: a race needs everyone to know (sim/supply.ts).
       case 'supply': out.push(e); break;
+      // The King's comings and goings are for everyone; his attacks for whoever sees him or stands where they land.
+      case 'king':
+        if (e.lands === undefined && e.what !== 'stun') out.push(e);
+        else if (Math.hypot(e.x - me.x, e.y - me.y) < KING_NEAR || canSee(w, me, e.x, e.y)) out.push(e);
+        break;
       case 'hit': {
         const { fromX, fromY, by, dmg, armour, ...hit } = e;
         // Your own hit: how much it did, even on somebody you no longer see. Nobody else learns who fired or how hard.
@@ -126,6 +131,8 @@ export function throwsInSight(w: World, me: Soldier, told: Set<number>): WarEven
   return out;
 }
 
+/** A charge is this long; behind his back you still see the ground light up. */
+const KING_NEAR = 14 * TILE;
 /** How far off a grenade or a Bloater is still heard, and how roughly a shot in the dark is placed. */
 const BLAST_HEARD = 50 * TILE, HEARD_GRID = 4 * TILE;
 /** A shot carries to a listener this many times further than it draws the dead. */

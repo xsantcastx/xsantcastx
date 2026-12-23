@@ -46,6 +46,7 @@ import { ArmsArt } from './arms3d';
 import { LootBeams } from './loot-beams';
 import { weatherNow } from '../sim/weather';
 import { boltLight, skyLight, WeatherArt } from './weather3d';
+import { KingArt } from './king3d';
 import { SupplyArt } from './supply3d';
 
 const WALL_H = 1.35;
@@ -69,6 +70,8 @@ const SHADOW = { desk: { perTile: 36, max: 2048, torch: 1024 }, phone: { perTile
 const SHADOW_BIAS = 0.12;
 /** Figures this far (tiles) past the edge of the screen are still drawn, for the shadows they throw in. */
 const EDGE = 2.5;
+/** Seconds into the King's attack clip that his arms come down. */
+const KING_BLOW_S = 0.7;
 /** The loading cover lifts by now (ms), whatever is still on its way: then the built stand-ins show. */
 const READY_MAX_MS = 20_000;
 /** Time (ms) a frame may spend sending textures to the GPU while new models wait to be shown. */
@@ -164,6 +167,8 @@ export class WarScene {
   private models: WarModels | null = null;
   /** The supply plane, its crate and the flare (client/supply3d.ts). */
   private readonly supply: SupplyArt;
+  /** The Zombie King's attacks on the ground (client/king3d.ts). */
+  readonly king: KingArt;
   /** Grenades, fire and lures (client/arms3d.ts). */
   private readonly arms: ArmsArt;
   private readonly beams = new LootBeams(this.scene);
@@ -213,6 +218,7 @@ export class WarScene {
     this.weather = new WeatherArt(this.scene, world.map, phone);
     const city = this.buildMap(world);
     this.supply = new SupplyArt(this.scene);
+    this.king = new KingArt(this.scene);
     this.arms = new ArmsArt(this.scene, id => this.models?.loose(id) ?? null);
     const soldiers = WarModels.load(phone).then(async m => {
       const me = world.soldiers.get(meId);
@@ -824,9 +830,13 @@ export class WarScene {
 
   private syncWalkers(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     const alive = new Set<number>();
+    let crowned: Zombie | null = null;
     for (const z of world.zombies) {
       alive.add(z.id);
       let fig = this.walkers.get(z.id);
+      const king = kindOf(z) === 'king';
+      // His own model arrives late: swap it in for the stand-in.
+      if (king && this.models?.wake() && fig && !modelRig(fig)) { this.scene.remove(fig); fig = undefined; }
       if (!fig) { fig = this.walkerFigure(kindOf(z)); this.walkers.set(z.id, fig); }
       this.show(fig, this.near(z.x, z.y) && seen(z.x, z.y));
       const last = fig.userData['last'] as { x: number; y: number } | undefined;
@@ -836,9 +846,13 @@ export class WarScene {
       if (modelRig(fig)) {
         const bit = fig.userData['biteAt'] !== undefined && fig.userData['biteAt'] !== z.biteAt;
         fig.userData['biteAt'] = z.biteAt;
-        if (fig.visible) animateUndeadModel(fig, moving, kindOf(z) === 'runner', bit, dt);
+        if (king) crowned = fig.visible ? z : null;
+        if (!fig.visible) continue;
+        if (king) this.kingMoves(fig, t, moving, !!z.targetId, bit, dt); else animateUndeadModel(fig, moving, kindOf(z) === 'runner', bit, dt);
       } else animateZombie(fig, t + z.id * 0.37, true);
     }
+    this.king.update(crowned, t, dt);
+    if (world.king.king) this.models?.wake();
     this.zombieKills = this.zombieKills.filter(k => Math.abs(t - k.at) < 0.6);
     for (const [id, fig] of this.walkers) {
       if (alive.has(id)) continue;
@@ -850,6 +864,18 @@ export class WarScene {
       this.models?.dimEyes(fig);
       this.fall(world, `z:${id}`, fig, x, y, -fig.rotation.y, 'stand', this.zombieKills.splice(kill, 1)[0].by);
     }
+  }
+
+  /** The King's body follows his attack: arms up and down on the slam's own time, a run down the lane, a stagger after a wall. */
+  private kingMoves(fig: Group, t: number, moving: boolean, hunting: boolean, bit: boolean, dt: number): void {
+    const act = this.king.act;
+    if (act && t < act.lands + 0.3) {
+      if (act.move === 'slam') playLegs(fig, 'attack', 0.12, KING_BLOW_S / (act.lands - act.at));
+      else if (act.move === 'roar') playLegs(fig, 'hit', 0.15, 0.4);
+      else playLegs(fig, t < act.lands ? 'idle' : 'run', 0.15, t < act.lands ? 3 : 2.2);
+      modelRig(fig)!.mixer.update(dt);
+    } else if (this.king.dazed) { playLegs(fig, 'hit', 0.1, 0.25); modelRig(fig)!.mixer.update(dt); }
+    else animateUndeadModel(fig, moving, act?.move === 'charge' && hunting, bit, dt);
   }
 
   /** A figure from the zombie factory, or the scene's own Walker when it has none for that kind. */
@@ -974,6 +1000,7 @@ export class WarScene {
   dispose(): void {
     this.disposed = true;
     this.supply.dispose();
+    this.king.dispose();
     this.arms.dispose();
     this.scene.traverse(o => {
       const mesh = o as Mesh;
