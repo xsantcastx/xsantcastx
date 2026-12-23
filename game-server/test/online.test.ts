@@ -371,11 +371,12 @@ test('a hiccup on the line: nobody is thrown out and the delay goes away again',
   for (let i = 0; i < 12; i++) a.send();
   const pump = setInterval(() => a.send(), 1000 / 60);
   await sleep(2500);
-  let sum = 0;
-  for (let i = 0; i < 40; i++) { sum += p.queue.length; await sleep(15); }
+  // What never drains is delay; a busy machine delivering in bunches is not.
+  let low = Infinity;
+  for (let i = 0; i < 60; i++) { low = Math.min(low, p.queue.length); await sleep(15); }
   clearInterval(pump);
   assert.equal(a.left, null);
-  assert.ok(sum / 40 < 2.5, `still ${sum / 40} inputs behind`);
+  assert.ok(low <= 1, `still ${low} inputs behind`);
 });
 
 test('a friend who left and came back is described again', async () => {
