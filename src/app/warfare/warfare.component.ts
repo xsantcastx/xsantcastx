@@ -21,6 +21,16 @@ import { metres, WarfareGame, type LockerView } from './client/game';
 
 export type LockerTab = 'loadout' | 'today' | 'shop' | 'skins' | 'stats' | 'front';
 
+/**
+ * A browser only turns the first finger's tap into a click. With one thumb on the move stick, every button
+ * under the other thumb (Reload, Swap, Heal, Bag…) did nothing, so that tap is clicked here.
+ */
+function secondThumb(e: PointerEvent): void {
+  if (e.pointerType !== 'touch' || e.isPrimary) return;
+  const button = (e.target as Element).closest?.('button');
+  if (button?.contains(document.elementFromPoint(e.clientX, e.clientY))) button.click();
+}
+
 @Component({
   selector: 'app-warfare',
   standalone: true,
@@ -84,6 +94,7 @@ export class WarfareComponent {
         });
         this.game.start();
       });
+      (this.el.nativeElement as HTMLElement).addEventListener('pointerup', secondThumb);
       this.showSound();
       this.started.set(true);
     });

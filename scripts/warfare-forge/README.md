@@ -232,6 +232,9 @@ warm key, cold rim, weak fill on black. forge.py renders the icons of what it bu
   With a `game` block every map is baked at twice its size and filtered down, so detail finer than a
   texel (mail rings, grain) averages out instead of aliasing into noise that costs bytes and shimmers.
   768 colour looks the same as 1024 at the game camera and in close-ups; 512 colour loses the grime.
+  That is for renders and close-ups. What ships in `models/env` and `models/characters` is capped at 512 by
+  `forge.py` (`MAP_PX`; roofs and cars, over 3 m, keep their size): at the game camera, on a 2x screen, the
+  two look the same, and a phone holds a quarter of the texture memory.
 - `tris` (optional): keep the full mesh as a high-poly source, decimate the game mesh to this and bake
   every pass high to low, so the lost geometry survives in the normal map. Good for solid, bulky
   shapes. Do not use it on plate armour: collapse decimation shreds thin lames, fins and cape edges

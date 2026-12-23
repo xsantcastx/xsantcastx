@@ -119,15 +119,22 @@
   bottom: max(12px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: row;
+  /* A small phone on its side has no room for all five between the sticks: the last goes up a row, by the aim thumb. */
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  max-width: calc(100% - 352px);
   gap: 10px;
 }
-.wf-dead .wf-touch-btns { visibility: hidden; }
-.wf-touch-btns .wf-btn { font-size: 0.75rem; padding: 0 10px; letter-spacing: 0.04em; }
+.wf-touch-btns .wf-btn { font-size: 0.75rem; padding: 0 10px; letter-spacing: 0.04em; -webkit-touch-callout: none; }
+/* The dead have no gun, bag or stance, and the death lines need the room: only Use stays for a zombie. */
+.wf-h-dead ~ .wf-touch-btns, .wf-h-risen ~ .wf-touch-btns .wf-btn:not([data-testid='wf-use']) { visibility: hidden; }
 @media (min-height: 600px) {
   .wf-touch-btns {
     right: max(12px, env(safe-area-inset-right));
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 160px);
     flex-direction: column;
+    flex-wrap: nowrap;
+    max-width: none;
   }
 }
 

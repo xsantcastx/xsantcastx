@@ -82,6 +82,16 @@
         ]
       },
       {
+        "source": "/assets/warfare/**/*.@(glb|mp3|json)",
+        "headers": [
+          {
+            "//": "Stable names, so not immutable. Without this Hosting's default hour made a returning player ask again for about 200 files.",
+            "key": "Cache-Control",
+            "value": "public, max-age=86400, stale-while-revalidate=604800"
+          }
+        ]
+      },
+      {
         "source": "**/*.@(html|csr.html)",
         "headers": [
           {
