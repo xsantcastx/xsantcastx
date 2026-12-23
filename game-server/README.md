@@ -9,7 +9,7 @@ The site stays offline-with-bots until `WARFARE_SERVER_URL` in `src/app/warfare/
 - **Same rules as the client:** it compiles and runs `src/app/warfare/sim/` (pure TS) directly. A balance
   change in `sim/rules.ts` changes both sides at once.
 - **The server decides everything.** It steps the sim at a fixed 60 Hz; clients send inputs only
-  (`move`, `aim`, `fire`, `reload`, `swap`, each with a sequence number). Snapshots go out at 20 Hz.
+  (`move`, `aim`, `fire`, `reload`, `swap`, each with a sequence number). Snapshots go out at 15 Hz.
 - **No wallhacks.** Each client's snapshot holds only the soldiers and Walkers that pass the sim's
   `canSee` for that client's soldier (the same cone + walls + awareness circle the client paints).
   Tracers from the dark are cut back to where they enter your sight and lose the shooter's id.
@@ -22,7 +22,15 @@ The site stays offline-with-bots until `WARFARE_SERVER_URL` in `src/app/warfare/
   crossing) is drained every `LEDGER_FLUSH_MS` to a pluggable `LedgerSink`. Today: `JsonlFileSink`, one
   JSON object per line in `LEDGER_DIR/ledger-<region>-<front>-<YYYY-MM-DD>.jsonl`, each row tagged with
   `front` and `region`. A failed write keeps the rows and retries; the last flush runs when a front closes.
-  Later: a Firestore sink (server service account only; clients never write ledger rows).
+  On Google Cloud: `FirestoreLedger` (server service account only; clients never write ledger rows).
+- **Everything else a player sees** (`sim/online.ts`): bags, how others look, loot, prices on heads, the supply drop and
+  your own record are each a whole answer, sent only when it changed, and put into the browser's own `World`. The
+  screens read one world whether the war runs here or there.
+- **Your soldier is kept** (`src/soldier-store.ts`). The browser makes up a secret once; its hash is your id. A save that
+  cannot be read refuses the join instead of handing out a blank soldier. A dropped player's soldier stands where it was
+  for 20 s (you cannot leave a fight by closing the tab) and is picked up again by whoever comes back with the secret; a
+  second tab takes over from the first.
+- **It can sleep:** idle players are let go after 10 minutes and an empty front closes after one.
 - **Chat and parties** (`sim/chat.ts`, `sim/party.ts`): `chat`, `party` and `report` messages. Lines are
   cleaned (control characters out, 140 characters max), rate limited (1 a second, bursts of 3, shared
   with party actions), swear-masked with `***`, and sent to Front (everyone), Nearby (25 tiles) or Party.
@@ -37,12 +45,15 @@ The site stays offline-with-bots until `WARFARE_SERVER_URL` in `src/app/warfare/
 | File | What it does |
 | --- | --- |
 | `src/index.ts` | Boot: env config, `Server` + WebSocket transport, defines the `front` room. |
-| `src/front-room.ts` | The room: input queue, rate limit, fixed 60 Hz step, 20 Hz snapshots, ledger flush. |
+| `src/front-room.ts` | The room: input queue, rate limit, fixed 60 Hz step, 15 Hz snapshots, who is who, saves, ledger flush. |
 | `src/visibility.ts` | Per-client snapshot: `canSee` filter for soldiers, Walkers and events. |
 | `src/ledger-sink.ts` | `LedgerSink` interface, `JsonlFileSink`, `MemorySink` (tests). |
+| `src/soldier-store.ts` | Saved soldiers: files, memory, and the vault that retries. |
+| `src/firestore.ts` | The same three stores in Firestore, for Cloud Run. |
 | `src/moderation-sink.ts` | Chat words and reports, apart from the ledger: `JsonlModerationSink`, `MemoryModerationSink`. |
 | `test/chat.test.ts` | Two clients chat, rate limit, swear mask, party member sent through a wall, no friendly fire, report. |
 | `test/front.test.ts` | Real server + two real clients: hidden-behind-a-wall is not sent, a kill reaches the sink. |
+| `test/online.test.ts` | Dropped lines, second tab, saved soldiers, grenades, bounties, loot, the stores. |
 | `../src/app/warfare/sim/protocol.ts` | Wire format shared with the browser (`InputMsg`, `SnapshotMsg`, `sanitizeInput`). |
 | `../src/app/warfare/client/net.ts` | Browser adapter: own-soldier prediction + replay, 100 ms interpolation for others. |
 
@@ -67,8 +78,13 @@ Point one browser at it (dev server, `npx ng serve`): in the console on the site
 | `WARFARE_BOTS` | 0 | Stand-in bots per front (0–20). |
 | `LEDGER_FLUSH_MS` | 3000 | Ledger drain interval (min 500). |
 | `MODERATION_DIR` | ./moderation | Chat words and player reports (JSON lines; moderators only). |
+| `SOLDIERS_DIR` | ./soldiers | One file per player's soldier. |
+| `FIRESTORE_PROJECT` | (none) | Keep all three in this project's Firestore instead of on disk. |
 
 ## Deploying (instructions only; nothing has been created)
+
+**Recommended: Google Cloud Run, which sleeps when nobody plays: [DEPLOY.md](DEPLOY.md).** An always-on machine
+(about $20 a month) is the alternative:
 
 One small VM per region, one process per VM. A front of 100 at 60 Hz is light (the sim is a few hundred
 soldiers and Walkers); a 2 vCPU / 2 GB VM holds several fronts. Suggested: EU (e.g. Frankfurt) and US
@@ -77,7 +93,7 @@ soldiers and Walkers); a 2 vCPU / 2 GB VM holds several fronts. Suggested: EU (e
 1. Build the image from the repo root: `docker build -f game-server/Dockerfile -t warfare-front .`
    (`game-server/Dockerfile.dockerignore` keeps the context to the server and the sim).
 2. On each VM: install Docker, then
-   `docker run -d --restart=always --name front -p 127.0.0.1:2567:2567 -e REGION=eu -v /srv/ledger:/data/ledger warfare-front`
+   `docker run -d --restart=always --name front -p 127.0.0.1:2567:2567 -e REGION=eu -v /srv/warfare:/data warfare-front`
    (`REGION=us` on the US VM).
 3. TLS in front of it (browsers on https need `wss://`): Caddy is the shortest path, it gets certificates
    by itself:
@@ -93,8 +109,8 @@ soldiers and Walkers); a 2 vCPU / 2 GB VM holds several fronts. Suggested: EU (e
    `node scripts/verify-csp-hashes.js`.
 6. Turn it on: set `WARFARE_SERVER_URL` in `src/app/warfare/client/net.ts` (one region for now; a region
    picker or a ping-based choice is the next step).
-7. Ledger: the JSON-lines files grow on the VM volume. Until the Firestore sink exists, copy them off
-   nightly (e.g. `gsutil rsync /srv/ledger gs://<bucket>/warfare-ledger/`). Never delete them.
+7. Ledger: the JSON-lines files grow on the VM volume. Copy them off
+   nightly (e.g. `gsutil rsync /srv/warfare/ledger gs://<bucket>/warfare-ledger/`). Never delete them.
 8. Updates: rebuild, `docker stop front && docker rm front && docker run ...` (the room flushes its ledger
    on shutdown; players on that VM drop and rejoin).
 
@@ -104,7 +120,6 @@ one VM is full.
 
 ## Known limits (M0)
 
-- A soldier who disconnects is removed at once (no reconnection grace yet).
 - Your own shots, hits and ammo are not predicted: they show when the server confirms them (one round
   trip). Movement is predicted.
 - No lag compensation for hit tests yet (the server tests shots against where targets are now).

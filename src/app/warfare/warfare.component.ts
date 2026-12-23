@@ -212,6 +212,12 @@ export class WarfareComponent {
     this.view.set(this.game?.locker() ?? null);
   }
 
+  rename(box: HTMLInputElement): void {
+    this.game?.rename(box.value);
+    this.view.set(this.game?.locker() ?? null);
+    box.value = this.view()?.name ?? box.value;
+  }
+
   /** Go after someone, and get out there: the arrow leads the way. */
   hunt(id: string, on: boolean): void {
     this.game?.hunt(id);

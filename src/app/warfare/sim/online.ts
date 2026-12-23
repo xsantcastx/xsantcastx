@@ -73,11 +73,13 @@ export interface GroundMsg {
   /** [id, x, y, items, gone at, whose bag]. */
   piles: [number, number, number, ItemView[], number, string?][];
   parts: Record<string, string[]>;
+  /** Whose bags they are, for owners who have left. */
+  names?: Record<string, string>;
   /** Empty crates: [tile, full again at]. */
   crates: [number, number][];
 }
 
-export function groundFor(w: World, me: Soldier): GroundMsg {
+export function groundFor(w: World, me: Soldier, names?: ReadonlyMap<string, string>): GroundMsg {
   const near = (x: number, y: number) => Math.hypot(x - me.x, y - me.y) <= GROUND_RANGE;
   const parts: GroundMsg['parts'] = {}, n = w.map.size;
   const piles = w.loot.piles.filter(p => p.of === me.id || near(p.x, p.y)).map((p): GroundMsg['piles'][number] => {
@@ -86,7 +88,8 @@ export function groundFor(w: World, me: Soldier): GroundMsg {
     return p.of ? [...v, p.of] : v;
   });
   const crates = [...w.loot.crates].filter(([i, at]) => at > w.time && near((i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE)).map(([i, at]): [number, number] => [i, round(at)]);
-  return { piles, parts, crates };
+  const gone = piles.flatMap(p => (p[5] && !w.soldiers.has(p[5]) && names?.has(p[5]) ? [[p[5], names.get(p[5])!]] : []));
+  return { piles, parts, crates, ...(gone.length ? { names: Object.fromEntries(gone) } : {}) };
 }
 
 export function applyGround(w: World, m: GroundMsg): void {

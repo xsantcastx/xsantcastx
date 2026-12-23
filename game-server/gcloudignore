@@ -1,0 +1,15 @@
+**
+!game-server/
+!game-server/Dockerfile
+!game-server/Dockerfile.dockerignore
+!game-server/package.json
+!game-server/package-lock.json
+!game-server/tsconfig.json
+!game-server/tsconfig.build.json
+!game-server/src/
+!game-server/src/**
+!src/
+!src/app/
+!src/app/warfare/
+!src/app/warfare/sim/
+!src/app/warfare/sim/**

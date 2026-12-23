@@ -1,0 +1,7 @@
+# The Warfare server's image, built from the repo root (game-server/DEPLOY.md). BuildKit reads game-server/Dockerfile.dockerignore.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    env: ['DOCKER_BUILDKIT=1']
+    args: ['build', '-f', 'game-server/Dockerfile', '-t', 'gcr.io/xsantcastx-1694b/warfare-front:latest', '.']
+images:
+  - gcr.io/xsantcastx-1694b/warfare-front:latest

@@ -157,6 +157,7 @@ export class FrontRoom extends Room {
     this.onMessage('party', (client: Client, raw: unknown) => this.onParty(client, raw));
     this.onMessage('report', (client: Client, raw: unknown) => this.onReport(client, raw));
     this.onMessage('bag', (client: Client, raw: unknown) => this.onBag(client, raw));
+    this.onMessage('name', (client: Client, raw: unknown) => this.onName(client, raw));
     this.onMessage('record', (client: Client, raw: unknown) => this.onRecord(client, raw));
     this.onMessage('*', () => { /* unknown types are ignored */ });
     this.setSimulationInterval(() => this.update(), 1000 / SIM_HZ);
@@ -165,7 +166,7 @@ export class FrontRoom extends Room {
 
   /** Throwing here refuses the join and the client tries again: better than a stranger's blank soldier over a saved one. */
   async onJoin(client: Client, options?: { name?: unknown; token?: unknown }): Promise<void> {
-    const name = cleanName(options?.name) ?? `Guest ${1000 + Math.floor(Math.random() * 9000)}`;
+    const name = maskProfanity(cleanName(options?.name) ?? '') || `Guest ${1000 + Math.floor(Math.random() * 9000)}`;
     const known = soldierId(options?.token), id = known ?? client.sessionId;
     const saved = known && !this.players.has(id) ? await frontConfig.soldiers.load(id) : null;
     if (!this.clients.includes(client)) return; // gone while we looked
@@ -202,7 +203,9 @@ export class FrontRoom extends Room {
     p.queue = [];
     p.last = { ...IDLE_INPUT, aim: p.last.aim };
     // Without a secret nobody can come back for this soldier.
-    if (!p.keep) this.remove(p);
+    if (!p.keep) { this.remove(p); return; }
+    // Written down now: once the last player is gone the machine may be put to sleep at any moment.
+    this.save(p);
   }
 
   async onDispose(): Promise<void> {
@@ -351,7 +354,7 @@ export class FrontRoom extends Room {
       const groundKey = `${this.world.loot.rev}:${me.invRev ?? 0}:${Math.round(me.x / 64)}:${Math.round(me.y / 64)}`;
       if (groundKey !== p.groundKey || t - p.groundAt > GROUND_S) {
         p.groundKey = groundKey; p.groundAt = t;
-        const ground = groundFor(this.world, me), said = JSON.stringify(ground);
+        const ground = groundFor(this.world, me, this.names), said = JSON.stringify(ground);
         if (said !== p.ground) { p.ground = said; client.send('ground', ground); }
       }
       if (p.news.length) { client.send('news', p.news); p.news = []; }
@@ -374,7 +377,7 @@ export class FrontRoom extends Room {
   private allow(client: Client, p: Player): boolean {
     if (takeToken(p.chat, Date.now() / 1000)) { p.chatOver = 0; return true; }
     if (++p.chatOver >= CHAT_ABUSE_KICK) client.leave(LEAVE.chatFlood, 'chat flood');
-    else if (p.chatOver === 1) this.sys(client.sessionId, 'warfare.chat.slow');
+    else if (p.chatOver === 1) this.sys(p.id, 'warfare.chat.slow');
     return false;
   }
 
@@ -449,6 +452,14 @@ export class FrontRoom extends Room {
     const before = partyOf(this.world, id)?.members.slice() ?? [];
     if (!leave(this.world, id)) return;
     for (const m of before) this.sys(m, m === id ? 'warfare.party.youLeft' : 'warfare.party.left', { name });
+  }
+
+  /** A new name from the Locker. It shares the chat's allowance, so nobody can blink through names. */
+  private onName(client: Client, raw: unknown): void {
+    const p = this.playerOf(client), name = cleanName(raw), s = p && this.world.soldiers.get(p.id);
+    if (!p || !s || !name || !this.allow(client, p)) return;
+    s.name = maskProfanity(name);
+    this.broadcastRoster();
   }
 
   private onReport(client: Client, raw: unknown): void {

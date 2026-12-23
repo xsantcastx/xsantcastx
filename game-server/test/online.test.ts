@@ -1,0 +1,323 @@
+/**
+ * Playing with friends on a server that sleeps: who you are, what is kept, and that the browser's world is told
+ * everything the solo game would show. Real server, real sockets; time is moved by hand where a wait would be long.
+ */
+import { after, before, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { Client, type Room as ClientRoom } from '@colyseus/sdk';
+import { matchMaker, type Server } from '@colyseus/core';
+import { startServer } from '../src/index';
+import { frontConfig, type FrontRoom } from '../src/front-room';
+import { Firestore, FirestoreLedger, FirestoreSoldiers } from '../src/firestore';
+import { MemorySink } from '../src/ledger-sink';
+import { FileSoldiers, MemorySoldiers, soldierId, SoldierVault, type SoldierStore } from '../src/soldier-store';
+import { FRONT_ROOM, LEAVE, type RosterMsg, type SnapshotMsg, type WelcomeMsg } from '../../src/app/warfare/sim/protocol';
+import type { BoardMsg, GroundMsg, LookMsg, RecordMsg, SupplyMsg } from '../../src/app/warfare/sim/online';
+import { postBounty } from '../../src/app/warfare/sim/bounty';
+import { record } from '../../src/app/warfare/sim/ledger';
+import { circleFree } from '../../src/app/warfare/sim/map';
+import { MAP_PX, TILE } from '../../src/app/warfare/sim/rules';
+import { inSafeZone, lineOfSight, type WarEvent } from '../../src/app/warfare/sim/world';
+
+const port = 21000 + Math.floor(Math.random() * 20000);
+let server: Server, store: MemorySoldiers;
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+async function until(what: string, ok: () => boolean, ms = 4000): Promise<void> {
+  for (const end = Date.now() + ms; !ok(); await sleep(15)) if (Date.now() > end) assert.fail(`timed out waiting for: ${what}`);
+}
+const secret = (c: string) => c.repeat(48);
+
+/** One browser: joins, sends inputs, remembers the last of every message. */
+class Tab {
+  room!: ClientRoom;
+  welcome: WelcomeMsg | null = null;
+  readonly got: Record<string, any> = {};
+  readonly looks: LookMsg = {};
+  readonly events: WarEvent[] = [];
+  readonly sent: number[] = [];
+  left: number | null = null;
+  input = { mx: 0, my: 0, aim: 0, fire: false };
+  private seq = 0;
+  private pump: NodeJS.Timeout | null = null;
+  static all: Tab[] = [];
+
+  static async join(name: string, token?: string): Promise<Tab> {
+    const t = new Tab();
+    t.room = await new Client(`ws://127.0.0.1:${port}`).joinOrCreate(FRONT_ROOM, { name, token });
+    t.room.reconnection.enabled = false; // like ours: net.ts comes back by joining again
+    t.room.onMessage('*', (type, m) => {
+      if (type === 'welcome') t.welcome = m as WelcomeMsg;
+      else if (type === 'look') Object.assign(t.looks, m);
+      else t.got[type as string] = m;
+      if (type === 'snap') t.events.push(...(m as SnapshotMsg).e);
+    });
+    t.room.onLeave(code => { t.left = code; t.stop(); });
+    t.pump = setInterval(() => t.send(), 16);
+    Tab.all.push(t);
+    await until('the welcome and the first bag', () => !!t.welcome && !!t.got['bag'] && !!t.got['snap']);
+    return t;
+  }
+  send(extra: object = {}): void { if (this.left === null) this.room.send('input', { seq: ++this.seq, reload: false, swap: null, ...this.input, ...extra }); }
+  stop(): void { if (this.pump) clearInterval(this.pump); this.pump = null; }
+  get id(): string { return this.welcome!.id; }
+  get front(): FrontRoom { return matchMaker.getLocalRoomById(this.room.roomId) as unknown as FrontRoom; }
+  get me() { return this.front.world.soldiers.get(this.id)!; }
+  /** The line breaks: no goodbye. */
+  drop(): void { this.stop(); this.room.connection.close(4999); }
+}
+
+/** Two players side by side in the open, looking at each other, nobody else about. */
+function faceOff(a: Tab, b: Tab): void {
+  const w = a.front.world;
+  w.zombies.length = 0;
+  w.spawnCheckAt = Infinity;
+  const free = (x: number, y: number) => circleFree(w.map, x, y, 14) && !inSafeZone(x, y, w.time) && !inSafeZone(x, y, w.time + 60);
+  for (let y = TILE * 4; ; y += TILE / 2) {
+    if (y > MAP_PX - TILE * 4) assert.fail('no open ground');
+    let x = TILE * 4;
+    while (x < MAP_PX - TILE * 12 && !(free(x, y) && free(x + TILE * 6, y) && lineOfSight(w, x, y, x + TILE * 6, y))) x += TILE / 2;
+    if (x < MAP_PX - TILE * 12) { a.me.x = x; b.me.x = x + TILE * 6; a.me.y = b.me.y = y; break; }
+  }
+  a.input.aim = 0; b.input.aim = Math.PI;
+}
+
+before(async () => {
+  frontConfig.sink = new MemorySink();
+  frontConfig.bots = 0;
+  server = await startServer(port, false);
+});
+beforeEach(() => { store = new MemorySoldiers(); frontConfig.soldiers = new SoldierVault(store); });
+// Every test gets a front of its own.
+test.afterEach(async () => {
+  for (const t of Tab.all.splice(0)) { t.stop(); if (t.left === null) { const f = t.front; await t.room.leave(); await f?.disconnect().catch(() => {}); } }
+});
+after(async () => { await server.gracefullyShutdown(false); });
+
+test('a soldier comes back with everything after the front has closed', async () => {
+  const a = await Tab.join('Ana', secret('a'));
+  assert.equal(a.id, soldierId(secret('a')));
+  a.me.scrap = 777;
+  const serial = a.me.guns[0].serial, front = a.front;
+  await a.room.leave();
+  await front.disconnect();
+  await until('the save', () => store.saves.has(a.id));
+  const again = await Tab.join('Ana', secret('a'));
+  assert.notEqual(again.room.roomId, a.room.roomId, 'a new front');
+  assert.equal(again.id, a.id);
+  assert.equal(again.me.scrap, 777);
+  assert.equal(again.me.guns.length, 2);
+  assert.ok(serial && again.front.world.armory.guns.get(again.me.guns[0].serial)?.holder === again.id, 'the gun is theirs');
+  assert.equal(again.got['bag'].scrap, 777, 'and the browser is told');
+});
+
+test('the secret itself is never stored or sent to anyone', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+  await until('the roster', () => a.id in ((b.got['roster'] as RosterMsg) ?? {}));
+  await a.room.leave();
+  await until('the save', () => store.saves.size > 0);
+  assert.ok(!JSON.stringify([...store.saves, b.got, b.looks]).includes(secret('a')));
+});
+
+test('a dropped line: the soldier stands there, can be hurt, and is picked up again', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+  a.me.x += 90; a.me.scrap = 50;
+  const { x } = a.me, front = a.front;
+  a.drop();
+  await until('the server noticing', () => front.players.get(a.id)?.client === null);
+  assert.ok(front.world.soldiers.has(a.id), 'the body stays');
+  front.world.soldiers.get(a.id)!.hp = 61;
+  const back = await Tab.join('Ana', secret('a'));
+  assert.equal(back.room.roomId, b.room.roomId);
+  assert.ok(Math.abs(back.me.x - x) < 1, 'same place');
+  assert.ok(back.me.hp >= 61 && back.me.hp < 100, 'no free healing');
+  assert.equal(back.me.scrap, 50);
+  assert.equal([...front.world.soldiers.keys()].filter(id => id === a.id).length, 1);
+});
+
+test('nobody comes back: saved and taken off the front after the grace', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+  a.me.scrap = 12;
+  const front = b.front;
+  a.drop();
+  await until('the server noticing', () => front.players.get(a.id)?.client === null);
+  front.players.get(a.id)!.goneAt -= 21_000;
+  await until('the soldier leaving', () => !front.world.soldiers.has(a.id));
+  await until('the roster', () => !(a.id in b.got['roster']));
+  assert.equal((JSON.parse(store.saves.get(a.id)!) as { scrap: number }).scrap, 12);
+  assert.equal([...front.world.armory.guns.values()].filter(g => g.holder === a.id).length, 0, 'their guns went with them');
+});
+
+test('a second tab takes over; the first is told why; nothing is doubled', async () => {
+  const a = await Tab.join('Ana', secret('a'));
+  a.me.scrap = 300;
+  const two = await Tab.join('Ana', secret('a'));
+  await until('the first tab leaving', () => a.left !== null);
+  assert.equal(a.left, LEAVE.elsewhere);
+  assert.equal(two.front.world.soldiers.size, 1);
+  assert.equal(two.me.scrap, 300);
+  await sleep(60);
+  assert.ok(two.front.players.get(two.id)!.client, 'the first tab leaving does not send the second away');
+});
+
+test('two tabs at the very same moment are still one soldier', async () => {
+  const [a, b] = await Promise.all([Tab.join('Ana', secret('a')), Tab.join('Ana', secret('a'))]).catch(() => [null, null]);
+  await sleep(100);
+  const front = [...Tab.all].find(t => t.left === null)!.front;
+  assert.equal(front.world.soldiers.size, 1);
+  assert.ok(!a || !b || (a.left === null) !== (b.left === null), 'exactly one of them plays');
+});
+
+test('when the saved soldiers cannot be read, the join is refused and nothing is overwritten', async () => {
+  let writes = 0;
+  const broken: SoldierStore = { load: async () => { throw new Error('down'); }, save: async () => { writes++; } };
+  frontConfig.soldiers = new SoldierVault(broken);
+  const err = console.error; console.error = () => {};
+  try { await assert.rejects(Tab.join('Ana', secret('a'))); } finally { console.error = err; }
+  await sleep(50);
+  assert.equal(writes, 0);
+});
+
+test('a player with no usable secret plays, unsaved', async () => {
+  const a = await Tab.join('Ana', 'short');
+  assert.equal(a.id, a.room.sessionId);
+  await a.room.leave();
+  await sleep(50);
+  assert.equal(store.saves.size, 0);
+});
+
+test('a forgotten tab is let go', async () => {
+  const a = await Tab.join('Ana', secret('a'));
+  a.front.players.get(a.id)!.activeAt -= 11 * 60_000;
+  await until('being let go', () => a.left !== null);
+  assert.equal(a.left, LEAVE.idle);
+});
+
+test('a silent line stops the soldier instead of walking on', async () => {
+  const a = await Tab.join('Ana', secret('a'));
+  a.input.mx = 1;
+  await sleep(100);
+  a.stop();
+  await sleep(400);
+  const { x, y } = a.me;
+  await sleep(150);
+  assert.deepEqual([a.me.x, a.me.y], [x, y]);
+});
+
+test('others are seen dressed and armed as they are, without what is in their bag', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+  faceOff(a, b);
+  a.front.world.armory.guns.get(b.me.guns[0].serial)!.skin = 'test-skin';
+  await until('the look', () => a.looks[b.id]?.skins[0] === 'test-skin');
+  const l = a.looks[b.id];
+  assert.deepEqual(l.guns, b.me.guns.map(g => g.id));
+  assert.ok(!JSON.stringify(l).includes(b.me.guns[0].serial), 'no serials of other people\'s guns');
+});
+
+test('a grenade and a blade swing reach both players', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+  faceOff(a, b);
+  const uid = 9001;
+  a.me.inv.items.set(uid, { uid, id: 'frag', qty: 2 });
+  a.me.inv.equip.throwable = uid;
+  a.me.invRev = (a.me.invRev ?? 0) + 1;
+  await sleep(120);
+  a.send({ toss: TILE * 4 });
+  await until('the thrower seeing it', () => a.events.some(e => e.type === 'throw'));
+  await until('the other seeing it', () => b.events.some(e => e.type === 'throw'));
+  await until('the blast', () => b.events.some(e => e.type === 'burst'), 6000);
+  a.send({ strike: true });
+  await until('the swing', () => a.events.some(e => e.type === 'swing'));
+});
+
+test('a poster on your head, loot at your feet and your own record arrive', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+  a.me.scrap = 5000;
+  assert.ok(postBounty(a.front.world, a.me, b.id, 500));
+  await until('the price on Ben', () => (b.got['board'] as BoardMsg)?.onMe.some(l => l.pay === 500));
+  await until('Ben wanted, for Ana', () => (a.got['board'] as BoardMsg)?.wanted.some(p => p.id === b.id));
+  a.front.world.loot.piles.push({ id: 77, x: b.me.x + TILE * 6, y: b.me.y, until: a.front.world.time + 100, items: [{ uid: 9100, id: 'bandage', qty: 3 }] });
+  a.front.world.loot.rev++;
+  await until('the loot', () => (b.got['ground'] as GroundMsg)?.piles.some(p => p[0] === 77));
+  b.room.send('record');
+  await until('the record', () => !!(b.got['record'] as RecordMsg));
+  await until('the supply drop', () => 'drop' in ((b.got['supply'] as SupplyMsg) ?? {}));
+});
+
+test('a new name reaches everyone, cleaned', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+  a.room.send('name', '  Santi\u202e\n ');
+  await until('the name', () => b.got['roster'][a.id] === 'Santi');
+  a.room.send('name', { evil: 1 }); a.room.send('name', '   ');
+  await sleep(100);
+  assert.equal(a.me.name, 'Santi');
+});
+
+test('your own news and nobody else\'s', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+  const w = a.front.world;
+  record(w.ledger, { t: w.time, kind: 'kill', actor: a.id, target: b.id, x: 1, y: 1 });
+  await until('the news', () => !!a.got['news']);
+  assert.equal(a.got['news'][0].actor, a.id);
+  await sleep(100);
+  assert.ok(!(b.got['news'] ?? []).some((r: { actor: string }) => r.actor === a.id));
+});
+
+test('the vault keeps a soldier it could not write, hands it back, and writes it later', async () => {
+  let down = true;
+  const under = new MemorySoldiers();
+  const v = new SoldierVault({ load: id => under.load(id), save: async (id, n, j) => { if (down) throw new Error('down'); await under.save(id, n, j); } });
+  const err = console.error; console.error = () => {};
+  await v.save('p1', 'Ana', '{"n":1}');
+  console.error = err;
+  assert.deepEqual(await v.load('p1'), { n: 1 }, 'the newer one, not the empty store');
+  down = false;
+  await v.flush();
+  assert.equal(under.saves.get('p1'), '{"n":1}');
+});
+
+test('the vault writes the newest last', async () => {
+  const order: string[] = [];
+  const v = new SoldierVault({ load: async () => null, save: async (_i, _n, j) => { await sleep(10); order.push(j); } });
+  void v.save('p', 'A', '1'); void v.save('p', 'A', '2');
+  await v.save('p', 'A', '3');
+  assert.deepEqual(order, ['1', '3']);
+});
+
+test('soldiers on disk', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'soldiers-')), f = new FileSoldiers(join(dir, 'new'));
+  assert.equal(await f.load('p1'), null);
+  await f.save('p1', 'Ana', '{"n":2}');
+  assert.deepEqual(await f.load('p1'), { n: 2 });
+  assert.deepEqual(await readdir(join(dir, 'new')), ['p1.json']);
+});
+
+test('Firestore: a soldier goes out and comes back, a missing one is new, an error is not', async () => {
+  const docs = new Map<string, string>();
+  let fail = 0, tokens = 0;
+  const fake = (async (url: string, init: RequestInit) => {
+    if (url.includes('metadata')) { tokens++; return Response.json({ access_token: 't', expires_in: 3600 }); }
+    assert.equal((init.headers as Record<string, string>)['Authorization'], 'Bearer t');
+    if (fail) return new Response('no', { status: fail });
+    if (init.method === 'GET') return docs.has(url) ? new Response(docs.get(url)) : new Response('{}', { status: 404 });
+    docs.set(url, init.body as string);
+    return Response.json({});
+  }) as unknown as typeof fetch;
+  const db = new Firestore('proj', fake), s = new FirestoreSoldiers(db);
+  assert.equal(await s.load('p1'), null);
+  await s.save('p1', 'Ana', '{"scrap":5}');
+  assert.deepEqual(await s.load('p1'), { scrap: 5 });
+  fail = 503;
+  await assert.rejects(s.load('p1'), 'an outage must never look like a new player');
+  fail = 0;
+  const rows = [{ seq: 4 }, { seq: 5 }] as never[];
+  await new FirestoreLedger(db).write(rows, { front: 'f', region: 'eu' });
+  await new FirestoreLedger(db).write(rows, { front: 'f', region: 'eu' });
+  const led = [...docs].filter(([u]) => u.includes('warfare-ledger'));
+  assert.equal(led.length, 1, 'the same batch twice is one document');
+  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(JSON.parse(led[0][1]).fields.rows.bytesValue, 'base64')).toString()), rows);
+  assert.equal(tokens, 1);
+});

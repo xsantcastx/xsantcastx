@@ -93,6 +93,8 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.locker.tab.stats': { en: 'Stats', es: 'Estadísticas' },
   'warfare.locker.back': { en: 'Esc · Back to the fight', es: 'Esc · Volver al combate' },
   'warfare.locker.backTouch': { en: 'Back to the fight', es: 'Volver al combate' },
+  'warfare.locker.name': { en: 'Your name', es: 'Tu nombre' },
+  'warfare.locker.nameNote': { en: 'Tap your name to change it.', es: 'Toca tu nombre para cambiarlo.' },
   'warfare.locker.soldier': { en: 'Your soldier', es: 'Tu soldado' },
   'warfare.locker.main': { en: 'Main', es: 'Principal' },
   'warfare.locker.secondary': { en: 'Secondary', es: 'Secundaria' },

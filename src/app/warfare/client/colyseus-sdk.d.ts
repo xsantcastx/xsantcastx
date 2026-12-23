@@ -2,6 +2,7 @@
 export interface FrontRoomConnection {
   readonly roomId: string;
   readonly sessionId: string;
+  readonly reconnection: { enabled: boolean };
   send(type: string, payload?: unknown): void;
   onMessage<T = unknown>(type: string, cb: (payload: T) => void): () => void;
   onLeave(cb: (code: number) => void): void;

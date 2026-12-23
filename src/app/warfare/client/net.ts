@@ -130,7 +130,7 @@ export class FrontNet {
   private doors: [number, number][] | null = null;
 
   /** `meId` is the local id game.ts uses for you; the server's id for you is mapped onto it. */
-  constructor(private readonly url: string, private readonly name: string, private readonly meId: string) {
+  constructor(private readonly url: string, private name: string, private readonly meId: string) {
     void this.connect();
   }
 
@@ -140,6 +140,7 @@ export class FrontNet {
       const opts = { name: this.name, token: this.token } satisfies JoinOptions;
       const room = await new Client(this.url).joinOrCreate(FRONT_ROOM, opts);
       if (this.closed) { void room.leave(); return; }
+      room.reconnection.enabled = false; // the kit only retries the same seat; joining again also works on a front that restarted
       this.room = room;
       const on = <T>(type: string, take: (m: T) => void) => room.onMessage<T>(type, m => { if (this.room === room) take(m); });
       on<WelcomeMsg>('welcome', m => {
@@ -220,7 +221,9 @@ export class FrontNet {
   /** Your ledger rows since the last call. */
   takeNews(): LedgerEntry[] { return this.news.splice(0); }
   nameOf(id: string): string | null { return this.names[id] ?? this.roster[id] ?? null; }
-  /** The Locker is open: ask for the totals and the guns' papers. */
+  /** A new name from the Locker (also the one we come back with). */
+  rename(name: string): void { this.name = name; this.room?.send('name', name); }
+  /** On joining and while the Locker is open: ask for the totals and the guns' papers. */
   askRecord(): void { this.room?.send('record'); }
 
   /** Send a chat, party or report message (the server checks all of it). */
@@ -250,7 +253,8 @@ export class FrontNet {
     const me = world.soldiers.get(this.meId);
     if (this.offset !== null) world.time = performance.now() / 1000 + this.offset;
     if (!me) return;
-    if (this.status !== 'online' || !this.room) { me.input = idleInput(); drainLedger(world.ledger); return; }
+    // The first bag comes with the first snapshot: until then your guns have no papers here.
+    if (this.status !== 'online' || !this.room || (this.fresh && !this.bagIn)) { me.input = idleInput(); drainLedger(world.ledger); return; }
 
     this.takeIn(world, me);
     const waiting = this.inbox.splice(0);
@@ -280,7 +284,7 @@ export class FrontNet {
 
   /** The slower messages that came in since the last step. */
   private takeIn(world: World, me: Soldier): void {
-    if (this.fresh) { this.fresh = false; world.armory.guns.clear(); for (const id of [...world.soldiers.keys()]) if (id !== this.meId) world.soldiers.delete(id); }
+    if (this.fresh) { this.askRecord(); this.fresh = false; world.armory.guns.clear(); for (const id of [...world.soldiers.keys()]) if (id !== this.meId) world.soldiers.delete(id); }
     if (this.rosterIn) {
       this.rosterIn = false;
       for (const [id, name] of Object.entries(this.roster)) if (id !== this.serverId) (world.soldiers.get(id) ?? this.addOther(world, id)).name = name;
@@ -289,7 +293,7 @@ export class FrontNet {
     for (const [id, look] of Object.entries(this.lookIn)) applyLook(world, world.soldiers.get(id) ?? this.addOther(world, id), look);
     this.lookIn = {};
     if (this.bagIn) { applyBagState(world, me, this.bagIn); this.bagIn = null; }
-    if (this.groundIn) { applyGround(world, this.groundIn); this.groundIn = null; }
+    if (this.groundIn) { applyGround(world, this.groundIn); Object.assign(this.names, this.groundIn.names); this.groundIn = null; }
     if (this.boardIn) { applyBoard(world, this.meId, this.boardIn); this.boardIn = null; }
     if (this.supplyIn) { applySupply(world, this.meId, this.supplyIn); this.supplyIn = null; }
     if (this.recordIn) { applyRecord(world, me, this.recordIn); Object.assign(this.names, this.recordIn.names); this.recordIn = null; }

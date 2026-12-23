@@ -306,7 +306,7 @@ export function gunSummary(a: Armory, serial: string, viewer?: string): GunSumma
     tier: g.tier, tierId: GUN_TIERS[g.tier].id, kp: g.kp, nextTierKp: next ? next.kp : null,
     dmgBonusPct: damageBonusPct(g), playerKills: g.kills.player ?? 0, zombieKills, kills: { ...g.kills },
     shots: g.shots, hits: g.hits, accuracy: g.shots ? g.hits / g.shots : 0, longestKill: g.longestKill,
-    trophies: g.trophies.map(x => ({ ...x })), owners: g.owners.length, firstOwner: g.owners[0].name,
+    trophies: g.trophies.map(x => ({ ...x })), owners: g.owners.length, firstOwner: g.owners[0]?.name ?? '',
     killsThisOwner: g.holder && cur?.id === g.holder ? cur.kills : 0, attachments: g.attachments.map(x => x.id),
   };
 }

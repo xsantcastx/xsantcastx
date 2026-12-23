@@ -13,6 +13,7 @@ import { type Stance, STANCES, VISION_RANGE } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
 import { paintMap, WarHud, type ChipTone } from './hud-dom';
 import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World } from '../sim/world';
+import { cleanName } from '../sim/protocol';
 import { FrontNet, frontServerUrl, goSolo, playingSolo } from './net';
 import { WarScene } from './scene3d';
 import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey } from '../sim/zombies';
@@ -365,6 +366,15 @@ export class WarfareGame {
     const ok = this.bagOp(op);
     if (ok) { this.news.traded ||= op.op === 'buy' || op.op === 'sell' || op.op === 'buySkin'; this.save(); }
     return ok;
+  }
+
+  /** The name others see you by, kept on this device. */
+  rename(raw: string): void {
+    const name = cleanName(raw);
+    if (!name) return;
+    this.me.name = name;
+    try { localStorage.setItem('xw.guest', name); } catch { /* storage blocked: until the page closes */ }
+    this.net?.rename(name);
   }
 
   /** From the board: go after this one (or stop, when it is the one you were after). */
@@ -1369,7 +1379,7 @@ export class WarfareGame {
         if (head) label = t('warfare.bounty.headOf', { name: head.name });
       } else {
         const best = p.items.map(i => itemDef(i.id)?.rarity ?? 'common').sort((a, b) => RARITY_RANK[b] - RARITY_RANK[a])[0] ?? 'common';
-        label = p.of === ME ? t('warfare.loot.yourBag') : p.of ? t('warfare.loot.bagOf', { name: this.world.soldiers.get(p.of)?.name ?? '?' }) : t('warfare.loot.items', { n: p.items.length });
+        label = p.of === ME ? t('warfare.loot.yourBag') : p.of ? t('warfare.loot.bagOf', { name: this.world.soldiers.get(p.of)?.name ?? this.net?.nameOf(p.of) ?? '?' }) : t('warfare.loot.items', { n: p.items.length });
         color = RARITY_COLOR[best];
       }
       g.font = '600 12px Alegreya, Georgia, "Times New Roman", serif';
