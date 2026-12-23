@@ -45,6 +45,8 @@ export type LedgerKind =
   | 'supplyDrop'
   // Thrown and swung (sim/arms.ts), name = item id: a throw (`dist` = how far), what it did when it went off, a swing.
   | 'throw' | 'burst' | 'swing'
+  // Blinded by a flash (sim/arms.ts): actor = who, target = who threw it, `n` = seconds.
+  | 'blinded'
   // A daily challenge finished (sim/challenges.ts): name = its id, n = Scrap paid.
   | 'challenge';
 

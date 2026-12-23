@@ -42,6 +42,11 @@
     <!-- Nearest the aim thumb last: Use and Reload are pressed most. Use keeps its word: the guide and the notices say it. -->
     <div class="wf-touch-btns">
       @if (throwable(); as g) {
+        @if (g.next) {
+          <button type="button" class="wf-btn wf-throw wf-next" data-testid="wf-next-throw" [attr.aria-label]="t('warfare.btn.nextThrow', { what: t('warfare.item.' + g.next) })" (click)="nextThrow()">
+            <img [src]="'/assets/warfare/icons/' + g.next + '.webp'" alt="" decoding="async"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.swap" /></svg>
+          </button>
+        }
         <button type="button" class="wf-btn wf-throw" data-testid="wf-throw" [attr.aria-label]="t('warfare.btn.throw', { what: t('warfare.item.' + g.id), n: g.qty })" (click)="toss()">
           <img [src]="'/assets/warfare/icons/' + g.id + '.webp'" alt="" decoding="async"><span>{{ g.qty }}</span>
         </button>

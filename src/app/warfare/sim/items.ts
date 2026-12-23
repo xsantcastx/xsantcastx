@@ -67,12 +67,12 @@ export interface AttachmentFx {
 export interface ThrowDef {
   /** Furthest it lands. */
   range: number;
-  /** After landing: the frag's fuse, how long the fire burns, how long the lure calls. */
+  /** After landing: the frag's and the flash's fuse, how long the fire burns, the lure calls and the smoke stands. */
   lasts: number;
   radius: number;
-  /** Frag: at the middle. Molotov: every BURN_EVERY_S. Lure: none. */
+  /** Frag: at the middle. Molotov: every BURN_EVERY_S. The others: none. */
   damage: number;
-  does: 'blast' | 'fire' | 'noise';
+  does: 'blast' | 'fire' | 'noise' | 'smoke' | 'flash';
 }
 /** A blade's (or club's) swing. */
 export interface MeleeDef { damage: number; reach: number; every: number; /** How many bodies one swing can hit. */ sweep: number }
@@ -83,10 +83,14 @@ export interface MeleeDef { damage: number; reach: number; every: number; /** Ho
  *   1.6 s on the ground, enough to run out of the circle (3.5 tiles at 5.3 tiles a second) if you react.
  * - Molotov: 24 a second for whoever stays, 7 s of closed doorway. Walkers walk into it.
  * - Lure: reaches 14 tiles, further than a pistol shot, and calls for 10 s.
+ * - Smoke: 12 s is time to cross a street twice or patch up with a medkit (5 s); 3 tiles closes one street, not two.
+ * - Flash: 1 s on the ground is enough to turn your back if you react, and 7 tiles covers a room or a crossing.
  */
 const FRAG: ThrowDef = { does: 'blast', range: 9 * TILE, lasts: 1.6, radius: 3.5 * TILE, damage: 110 };
 const MOLOTOV: ThrowDef = { does: 'fire', range: 8 * TILE, lasts: 7, radius: 2 * TILE, damage: 12 };
 const LURE: ThrowDef = { does: 'noise', range: 10 * TILE, lasts: 10, radius: 14 * TILE, damage: 0 };
+const SMOKE: ThrowDef = { does: 'smoke', range: 9 * TILE, lasts: 12, radius: 3 * TILE, damage: 0 };
+const FLASH: ThrowDef = { does: 'flash', range: 9 * TILE, lasts: 1, radius: 7 * TILE, damage: 0 };
 
 export interface ItemDef {
   id: string;
@@ -221,6 +225,8 @@ const DEFS: ItemDef[] = [
   thrown('frag', 1, 3, 'uncommon', FRAG),
   thrown('molotov', 2, 2, 'uncommon', MOLOTOV),
   thrown('noise_lure', 1, 3, 'common', LURE),
+  thrown('smoke', 1, 3, 'common', SMOKE),
+  thrown('flashbang', 1, 3, 'uncommon', FLASH),
   // A ladder of quick and light to slow and heavy: the knife is out twice before the axe swings once, and the axe
   // fells a Heat 1 or 2 Walker in one. All of them beat the rifle butt (25 every 0.8 s).
   club('knife', 1, 2, 'common', 40, 1.5, 0.45, 1),

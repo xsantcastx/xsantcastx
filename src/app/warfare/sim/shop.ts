@@ -36,6 +36,8 @@ export const STOCK: readonly Offer[] = [
   { id: 'frag', qty: 1, price: 40 },
   { id: 'molotov', qty: 1, price: 40 },
   { id: 'noise_lure', qty: 1, price: 20 },
+  { id: 'smoke', qty: 1, price: 25 },
+  { id: 'flashbang', qty: 1, price: 30 },
   { id: 'knife', qty: 1, price: 40 },
   { id: 'helmet_bump', qty: 1, price: 60 },
   { id: 'vest_soft', qty: 1, price: 165 },
