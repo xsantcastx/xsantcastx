@@ -176,13 +176,13 @@ export async function buildHouseArt(scene: Scene, map: WarMap, plan: HousePlan):
   const roofs = plan.roofs.map(r => {
     const { geo, mat } = parts.get(r.piece.asset)!;
     const own = (mat as MeshStandardMaterial).clone();
-    own.transparent = true;
     const mesh = new Mesh(geo, own);
     mesh.position.set(r.piece.x, 0, r.piece.z);
     mesh.rotation.y = r.piece.rot;
     mesh.scale.setScalar(r.piece.s);
     mesh.castShadow = true;
     mesh.name = 'roof:' + r.house;
+    mesh.renderOrder = -1; // before the rooms under it
     mesh.visible = false;
     scene.add(mesh);
     return { house: r.house, mesh, mat: own, a: 1 };
@@ -209,7 +209,6 @@ export async function buildHouseArt(scene: Scene, map: WarMap, plan: HousePlan):
         if (r.a === target) continue;
         r.a = Math.abs(target - r.a) <= k ? target : r.a + Math.sign(target - r.a) * k;
         r.mat.opacity = r.a;
-        r.mat.depthWrite = r.a > 0.99;
         r.mesh.visible = r.a > 0.01;
         r.mesh.castShadow = r.a > 0.5;
       }

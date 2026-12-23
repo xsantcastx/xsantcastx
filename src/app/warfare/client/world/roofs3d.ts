@@ -14,7 +14,7 @@ import { landmarks, streetLamps } from './landmarks';
 import type { Glow } from './light-map';
 import { lit } from './lit';
 import { GLOW, GLOWS, hash, PAINTS, Pile } from './pile';
-import { SURFACE, SURFACE_GLSL, type Surfaces } from './surfaces';
+import { SURFACE, SURFACE_GLSL, type Surfaces, WOVEN } from './surfaces';
 
 /** Where the walls end (tiles up): the kit's 2.74 m at half a tile a metre. */
 const EAVES = 1.36;
@@ -144,11 +144,7 @@ export function buildRoofs(map: WarMap, sf: Surfaces): Roofs {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nflat varying int rfLayer, rfPaint; flat varying float rfLeft; uniform vec3 rfPaints[${PAINTS.length}], rfGlows[${GLOWS.length}]; vec3 rfN; float rfRough;`)
       .replace('#include <map_fragment>', /* glsl */ `
-        if (rfLeft < 0.99) {
-          // A woven dither: what is left of the roof, evenly thin.
-          float g = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
-          if (g > rfLeft) discard;
-        }
+        ${WOVEN('rfLeft')}
         int rfId = rfLayer < 100 ? rfLayer : 0;
         vec3 at = wlWorld(), face = normalize((wlCam * vec4(normalize(vNormal), 0.0)).xyz);
         // Painted by the flat of the face, so round things take whole bricks; lit by its curve.
@@ -156,7 +152,7 @@ export function buildRoofs(map: WarMap, sf: Surfaces): Roofs {
         vec3 T = abs(side.y) > 0.98 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), side)), B = cross(side, T);
         vec2 p = vec2(dot(T, at), -dot(B, at));
         float k = 1.0 / SF_SPAN[rfId]; vec3 uv = vec3(p * k, float(rfId)); vec2 ux = dFdx(p) * k, uy = dFdy(p) * k;
-        vec4 form = textureGrad(sfForm, uv, ux, uy), n1 = texture2D(sfNoise, at.xz / 13.0), n2 = texture2D(sfNoise, at.xz / 4.3);
+        vec4 form = ${sf.lite ? 'vec4(0.5, 0.5, 0.6, 1.0)' : 'textureGrad(sfForm, uv, ux, uy)'}, n1 = texture2D(sfNoise, at.xz / 13.0), n2 = ${sf.lite ? 'n1.gbar' : 'texture2D(sfNoise, at.xz / 4.3)'};
         vec3 col = textureGrad(sfColor, uv, ux, uy).rgb * (0.6 + 0.75 * n1.g) * (0.75 + 0.35 * form.b);
         // Soot in patches, moss where the wet sits.
         col = mix(col, col * vec3(0.4, 0.37, 0.34), smoothstep(0.5, 0.75, n1.b * 0.6 + n2.r * 0.4));
@@ -185,6 +181,7 @@ export function buildRoofs(map: WarMap, sf: Surfaces): Roofs {
     geo.setAttribute('tag', new BufferAttribute(new Uint16Array(pick(p.tag, 24)), 4));
     const part = new Mesh(geo, mat);
     part.castShadow = part.receiveShadow = true;
+    part.renderOrder = -1; // before the walls and floors under it
     mesh.add(part);
   }
   mesh.name = 'ruin-roofs';

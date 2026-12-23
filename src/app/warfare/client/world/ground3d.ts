@@ -60,9 +60,9 @@ export function buildGround(map: WarMap, sf: Surfaces): Ground {
       .replace('#include <common>', `#include <common>
         ${SURFACE_GLSL}
         uniform sampler2D gdWhat, gdTone; uniform float gdAsh, gdRain;
-        vec3 gdN; float gdRough, gdWet;
+        vec3 gdN; float gdRough, gdWet, gdCloud;
         void gdLay(int id, float w, vec2 p, vec2 px, vec2 py, inout vec4 c, inout vec4 f, inout float sum) {
-          if (w < 0.004) return;
+          if (w < ${sf.lite ? '0.08' : '0.004'}) return;
           float k = 1.0 / SF_SPAN[id];
           vec3 uv = vec3(p * k, float(id));
           vec4 form = textureGrad(sfForm, uv, px * k, py * k);
@@ -78,7 +78,7 @@ export function buildGround(map: WarMap, sf: Surfaces): Ground {
         // What each of the four nearest tiles is made of, the borders between them bent out of true.
         vec2 q = gdP - 0.5 + (vec2(n1.b, n1.a) - 0.5) * 0.7 + (n2.ba - 0.5) * 0.35;
         ivec2 q0 = ivec2(floor(q)), top = ivec2(int(wlK.z) - 1);
-        vec2 qf = smoothstep(0.22, 0.78, fract(q));
+        vec2 qf = smoothstep(${sf.lite ? '0.36, 0.64' : '0.22, 0.78'}, fract(q));
         vec4 a = texelFetch(gdWhat, clamp(q0, ivec2(0), top), 0), b = texelFetch(gdWhat, clamp(q0 + ivec2(1, 0), ivec2(0), top), 0);
         vec4 c = texelFetch(gdWhat, clamp(q0 + ivec2(0, 1), ivec2(0), top), 0), d = texelFetch(gdWhat, clamp(q0 + ivec2(1, 1), ivec2(0), top), 0);
         ivec4 id = ivec4(vec4(a.r, b.r, c.r, d.r) * 255.0 + 0.5);
@@ -98,22 +98,23 @@ export function buildGround(map: WarMap, sf: Surfaces): Ground {
         // What has crept over it: into the joints first, over the stones where it is thick.
         float thick = n1.r * 0.55 + n1.g * 0.3 + n2.b * 0.15 - (1.0 - max(creep, apron * 0.9));
         float cover = smoothstep(-0.02, 0.2, thick + (0.5 - form.b) * 0.22);
-        if (cover > 0.01) {
+        if (cover > ${sf.lite ? '0.06' : '0.01'}) {
           int o = apron > 0.5 ? ${SURFACE.burnt} : int((qf.x < 0.5 ? a.g : b.g) * 255.0 + 0.5);
           vec4 oc = vec4(0.0), of = vec4(0.0); float os = 0.0;
           gdLay(o, 1.0, gdP + 0.31, gdX, gdY, oc, of, os);
           col = mix(col, oc / os, cover); form = mix(form, of / os, cover);
         }
         // Broad light and dark, so no two streets are the same grey.
-        vec3 stone = col.rgb * (0.62 + 0.76 * mix(n1.g, n2.r, 0.4)) * texture2D(gdTone, gdP / wlK.z).rgb * 2.0;
+        vec4 tone = texture2D(gdTone, gdP / wlK.z);
+        vec3 stone = col.rgb * (0.62 + 0.76 * mix(n1.g, n2.r, 0.4)) * tone.rgb * 2.0;
         stone *= 0.72 + 0.4 * form.b;
         // Water stands where the ground is low.
-        float wetness = texture2D(gdTone, gdP / wlK.z).a, deep = max(wetness, gdRain * out_);
+        float wetness = tone.a, deep = max(wetness, gdRain * out_);
         float pool = smoothstep(0.0, 0.16, (n1.g * 0.5 + n2.g * 0.5) - (0.78 - 0.3 * deep) - form.b * 0.12) * out_ * step(0.02, deep) * (1.0 - apron);
         float damp = clamp(deep * 0.45 * out_ + pool, 0.0, 1.0);
         stone *= (1.0 - 0.5 * damp) * (1.0 - 0.35 * pool);
-        gdWet = pool;
-        gdRough = mix(mix(col.a, col.a * 0.62, damp), 0.07, pool);
+        gdWet = pool; gdCloud = n2.a;
+        gdRough = mix(mix(col.a, col.a * 0.62, damp), 0.24, pool);
         // Ash lies in drifts, and the stone still shows through.
         float drift = gdAsh * out_ * smoothstep(0.1, 0.7, n2.r * 0.6 + n1.b * 0.4 + 0.15);
         stone = mix(stone, vec3(0.16, 0.157, 0.155) + stone * 0.4, drift * 0.8);
@@ -122,10 +123,13 @@ export function buildGround(map: WarMap, sf: Surfaces): Ground {
         diffuseColor.rgb = stone * (1.0 - 0.55 * apron);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gdRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gdN, 0.0)).xyz);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += wlSky * (gdWet * (0.2 + 0.45 * texture2D(sfNoise, wlWorld().xz / 5.0 + 0.6).g) + 0.1 * (1.0 - gdRough));');
+      // A lamp in a puddle glints; it does not burn a hole in the street.
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.45));')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += wlSky * (gdWet * (0.2 + 0.45 * gdCloud) + 0.1 * (1.0 - gdRough));');
   });
   const mesh = new Mesh(new PlaneGeometry(n + APRON * 2, n + APRON * 2).rotateX(-Math.PI / 2), mat);
   mesh.position.set(n / 2, 0, n / 2);
   mesh.receiveShadow = true;
+  mesh.renderOrder = 1; // after everything that stands on it, so what they cover is never painted
   return { mesh, ash, rain };
 }

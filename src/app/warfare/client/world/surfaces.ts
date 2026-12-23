@@ -21,7 +21,11 @@ const NATURE: Readonly<Record<Surface, readonly [span: number, rough: number, re
 };
 const NAMES = Object.keys(SURFACE) as Surface[];
 
-export interface Surfaces { color: { value: DataArrayTexture }; form: { value: DataArrayTexture }; noise: { value: DataTexture } }
+export interface Surfaces {
+  color: { value: DataArrayTexture }; form: { value: DataArrayTexture }; noise: { value: DataTexture };
+  /** A phone: the same picture with fewer look-ups. */
+  lite: boolean;
+}
 
 const ROOT = 'assets/warfare/world/';
 
@@ -42,7 +46,7 @@ async function strip(url: string, srgb: boolean): Promise<DataArrayTexture> {
   t.magFilter = LinearFilter;
   t.minFilter = LinearMipmapLinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 4;
+  t.anisotropy = size > 256 ? 2 : 1; // the slant is a mild one, and every step costs a whole look-up more
   t.needsUpdate = true;
   return t;
 }
@@ -50,7 +54,7 @@ async function strip(url: string, srgb: boolean): Promise<DataArrayTexture> {
 export async function loadSurfaces(phone: boolean): Promise<Surfaces> {
   const size = phone ? 256 : 512;
   const [color, form] = await Promise.all([strip(`${ROOT}surfaces-${size}-color.webp`, true), strip(`${ROOT}surfaces-${size}-form.webp`, false)]);
-  return { color: { value: color }, form: { value: form }, noise: { value: noiseTexture() } };
+  return { color: { value: color }, form: { value: form }, noise: { value: noiseTexture() }, lite: phone };
 }
 
 /** Four seamless clouds of noise, coarse to fine: what breaks every straight edge in the city. */
@@ -90,3 +94,6 @@ export const SURFACE_GLSL = /* glsl */ `
   const float SF_SPAN[${NAMES.length}] = float[${NAMES.length}](${list(0)});
   const float SF_ROUGH[${NAMES.length}] = float[${NAMES.length}](${list(1)});
   const float SF_RELIEF[${NAMES.length}] = float[${NAMES.length}](${list(2)});`;
+
+/** Fragment shader: lets `left` (0 to 1) of a thing be drawn, in an even weave: see-through without sorting or blending. */
+export const WOVEN = (left: string): string => `if (${left} < 0.99 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) > ${left}) discard;`;

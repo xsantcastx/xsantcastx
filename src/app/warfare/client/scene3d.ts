@@ -109,7 +109,6 @@ export class WarScene {
   /** The torch on your rifle: lights the cone you can see, and casts its own shadows. */
   private readonly torch = new SpotLight(0xffd9a8, 36, 18, 0.78, 0.6, 0.9);
   private readonly havenFire = new PointLight(0xff9a3c, 60, 16, 1.4);
-  private readonly outpostFire = new PointLight(0xff9a3c, 40, 10, 1.4);
   private readonly soldiers = new Map<string, Group>();
   private readonly walkers = new Map<number, Group>();
   private readonly fx: Fx[] = [];
@@ -231,7 +230,7 @@ export class WarScene {
     if (phone) this.moon.shadow.autoUpdate = this.torch.shadow.autoUpdate = false; // render() takes turns
     this.torch.shadow.bias = -0.002;
     this.scene.add(this.torch, this.torch.target);
-    this.scene.add(this.moon, this.moon.target, this.lantern, this.flash, this.havenFire, this.outpostFire);
+    this.scene.add(this.moon, this.moon.target, this.lantern, this.flash, this.havenFire);
 
     this.mats = {
       blood: new MeshStandardMaterial({ map: bloodTexture(97), roughness: 0.35, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }),
@@ -753,7 +752,12 @@ export class WarScene {
     this.applyDaylight(t, !!me?.alive || !!this.pit);
     this.applyWeather(world);
     if (this.pit) this.lightPit();
-    else this.havenFire.position.set(MAP_PX / 2 / TILE + HAVEN_FIRE[0], 1.6, MAP_PX / 2 / TILE + HAVEN_FIRE[1]);
+    else {
+      // One light does for Haven's fire and the open Outpost's: they are never on screen together.
+      const out = OUTPOSTS[activeOutpost(t).index], hx = MAP_PX / 2 / TILE + HAVEN_FIRE[0], hz = MAP_PX / 2 / TILE + HAVEN_FIRE[1];
+      if (Math.hypot(out.x / TILE - this.focus.x, out.y / TILE - this.focus.z) < Math.hypot(hx - this.focus.x, hz - this.focus.z)) this.havenFire.position.set(out.x / TILE, 2.2, out.y / TILE);
+      else this.havenFire.position.set(hx, 1.6, hz);
+    }
     // The gun torch is a real beam; without one only a weak glow goes ahead of you.
     if (!this.pit && me?.alive && this.day < 0.5) this.torch.intensity = torchLit(world, me) ? 60 : 14;
     this.goggles(me && !lead ? gogglesOn(world, me) : null);
@@ -774,8 +778,6 @@ export class WarScene {
       else if (tagged) setRing(mesh, 0xc0392b, 0.4 + pulse * 0.5);
       else setRing(mesh, closesIn < OUTPOST_WARN_S ? 0xff7a1a : BRASS, closesIn < OUTPOST_WARN_S ? 0.4 + pulse * 0.5 : BRASS_A);
     });
-    const o = OUTPOSTS[index];
-    this.outpostFire.position.set(o.x / TILE, 2.2, o.y / TILE);
 
     this.glows.forEach((g, i) => { const k = 1.5 + Math.sin(t * 11 + i * 1.7) * 0.12 + Math.sin(t * 27 + i) * 0.06; g.scale.set(k, k, 1); });
     if (me) this.cutAway(me.x / TILE, me.y / TILE);

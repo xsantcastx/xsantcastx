@@ -7,7 +7,7 @@
  */
 import type { MeshStandardMaterial } from 'three';
 import { lit } from './lit';
-import { SURFACE, SURFACE_GLSL, type Surface, type Surfaces } from './surfaces';
+import { SURFACE, SURFACE_GLSL, WOVEN, type Surface, type Surfaces } from './surfaces';
 
 /** `trim`: this piece has stone sills and copings to keep apart from its wall. */
 export function skinWall(mat: MeshStandardMaterial, sf: Surfaces, wall: Surface, trim: boolean, roof: Surface = wall): void {
@@ -21,6 +21,7 @@ export function skinWall(mat: MeshStandardMaterial, sf: Surfaces, wall: Surface,
       .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nuniform int wsLayer, wsRoof; float wsRough; vec3 wsN;`)
       // The surface normal is wanted before three.js works it out.
       .replace('#include <map_fragment>', /* glsl */ `
+        ${WOVEN('opacity')}
         vec4 baked = texture2D(map, vMapUv);
         vec3 wsAt = wlWorld(), face = normalize((wlCam * vec4(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0), 0.0)).xyz), aface = abs(face);
         // Each face is painted from the side it looks to.
@@ -32,15 +33,14 @@ export function skinWall(mat: MeshStandardMaterial, sf: Surfaces, wall: Surface,
         float k = 1.0 / SF_SPAN[id];
         vec3 uv = vec3(p * k, float(id)); vec2 ux = dFdx(p) * k, uy = dFdy(p) * k;
         vec3 col = textureGrad(sfColor, uv, ux, uy).rgb;
-        vec4 form = textureGrad(sfForm, uv, ux, uy);
-        vec4 n1 = texture2D(sfNoise, (wsAt.xz + wsAt.y) / 11.0), n2 = texture2D(sfNoise, p / 3.7);
+        vec4 form = ${sf.lite ? 'vec4(0.5, 0.5, 0.6, 1.0)' : 'textureGrad(sfForm, uv, ux, uy)'};
+        vec4 n1 = texture2D(sfNoise, (wsAt.xz + wsAt.y) / 11.0), n2 = ${sf.lite ? 'n1.gbar' : 'texture2D(sfNoise, p / 3.7)'};
         // The kit's own shade in the corners and under the sills is kept.
         col *= mix(1.0, clamp(peak * 2.6, 0.45, 1.35), 0.7) * (0.68 + 0.64 * n1.g);
         // Damp and soot from the ground up, black runs from the top down, moss and dust along it.
         float foot = 1.0 - smoothstep(0.0, 0.75, wsAt.y + (n2.g - 0.5) * 0.7);
         col = mix(col, col * vec3(0.34, 0.33, 0.3), foot * 0.85);
-        float run = smoothstep(0.52, 0.8, texture2D(sfNoise, vec2((p.x + 3.0) / 1.9, p.y / 14.0)).b) * smoothstep(0.3, 1.3, wsAt.y);
-        col *= 1.0 - 0.45 * run;
+        ${sf.lite ? '' : 'col *= 1.0 - 0.45 * smoothstep(0.52, 0.8, texture2D(sfNoise, vec2((p.x + 3.0) / 1.9, p.y / 14.0)).b) * smoothstep(0.3, 1.3, wsAt.y);'}
         float up = smoothstep(0.5, 0.9, face.y);
         col = mix(col, vec3(0.055, 0.066, 0.032) * (0.6 + n2.b), up * smoothstep(0.45, 0.8, n1.b * 0.6 + n2.r * 0.4) * 0.6);
         diffuseColor.rgb = col;
