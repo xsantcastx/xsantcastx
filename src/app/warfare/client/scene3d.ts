@@ -44,6 +44,7 @@ import { equipped } from '../sim/inventory';
 import { KEEPER_REACH } from '../sim/shop';
 import { ArmsArt } from './arms3d';
 import { LootBeams } from './loot-beams';
+import { PetArt } from './pets3d';
 import { weatherNow } from '../sim/weather';
 import { boltLight, skyLight, WeatherArt } from './weather3d';
 import { KingArt } from './king3d';
@@ -77,7 +78,7 @@ const READY_MAX_MS = 20_000;
 /** Time (ms) a frame may spend sending textures to the GPU while new models wait to be shown. */
 const UPLOAD_MS = 6;
 
-const KEEPER_MODEL: Readonly<Record<KeeperId, string>> = { mags: 'trader', ivy: 'doc_ivy', judge: 'bounty_keeper' };
+const KEEPER_MODEL: Readonly<Record<KeeperId, string>> = { mags: 'trader', ivy: 'doc_ivy', judge: 'bounty_keeper', broker: 'broker' };
 
 interface Fx { mesh: Object3D; age: number; life: number }
 
@@ -172,6 +173,8 @@ export class WarScene {
   /** Grenades, fire and lures (client/arms3d.ts). */
   private readonly arms: ArmsArt;
   private readonly beams = new LootBeams(this.scene);
+  /** The small ones that follow soldiers (client/pets3d.ts). */
+  readonly pets = new PetArt(this.scene);
   /** Rain, ash, wet streets and footprints (client/weather3d.ts). */
   private weather!: WeatherArt;
 
@@ -735,6 +738,7 @@ export class WarScene {
     this.syncWalkers(world, t, seen, dt);
     this.syncRisen(world, t, seen, dt);
     this.syncKeepers(me, dt);
+    this.pets.update(world, this.models, dt, id => !!this.soldiers.get(id)?.visible);
     this.syncFallen(seen, dt);
     this.supply.update(world);
     this.arms.update(t, seen);

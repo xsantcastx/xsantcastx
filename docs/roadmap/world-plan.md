@@ -211,6 +211,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > when possible"):** the live site plays on a real server. It runs on Vercel, sleeps when nobody plays, and is woken by the
 > first player (`game-server/api/front.ts`; how it works, its limits and how to switch it off: `game-server/DEPLOY.md`).
 > When it cannot be reached the game plays the bots. Localhost, tests and previews always play the bots.
+>
+> **2026-12-23, Warfare pets and the Exchange (approved on the ideas board):** a Stray, a Crow and a Drone follow you, found
+> by killing the dead, killing soldiers and opening supply crates (looks only, odds shown). The Broker in Haven runs the
+> Exchange: buy, sell and place orders with other soldiers for Scrap, 2% tax, one book for all fronts; alone, the other
+> traders are bots. Cards `docs/warfare/design/pets.md` and `exchange.md`. Not built: the outposts' terminal.
 
 ---
 

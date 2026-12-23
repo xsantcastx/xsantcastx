@@ -7,7 +7,7 @@
  * over the middle half of the world; on phones the two thumb sticks sit in the bottom corners.
  */
 import {
-  activeOutpost, AWARENESS, HAVEN_KEEPERS, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
+  activeOutpost, AWARENESS, HAVEN_KEEPERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
 } from '../sim/rules';
 import { SOLDIER_RADIUS, type Stance, STANCES, VISION_RANGE } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
@@ -16,6 +16,8 @@ import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, head
 import { cleanName } from '../sim/protocol';
 import { FrontNet, frontServerUrl, goSolo, playingSolo } from './net';
 import { WarScene } from './scene3d';
+import { givePet, type PetId } from '../sim/pets';
+import { goodsName, marketView, type MarketView, petsView, type PetView } from './market-view';
 import { litByBolt, type Sky, skySight, WEATHER, weatherAt, weatherNow } from '../sim/weather';
 import { boltLight } from './weather3d';
 import { KING, kingBody, kingTick, newKing } from '../sim/king';
@@ -96,6 +98,8 @@ export interface GameHost {
   onStance: (s: Stance) => void;
   /** You spoke to the Judge: open the Locker on his page. */
   onJudge: () => void;
+  /** You spoke to the Broker: open the Exchange. */
+  onBroker: () => void;
   /** Where the DOM HUD plates go (hud-dom.ts). */
   hud: HTMLElement;
   /** Where the chat window and invite chip go (chat-ui.ts). */
@@ -136,6 +140,9 @@ export interface LockerView {
   party: PartyInfo | null;
   shop: ShopView;
   bounties: BountyView;
+  /** The Exchange, only beside the Broker; null until a front server has sent its book. */
+  market: MarketView | null;
+  pets: PetView[];
   /** Null on a front server: it doesn't send them yet. */
   today: TodayView | null;
   /** The skins of the gun in each hand, and the kills to buy the next (sim/skins.ts). */
@@ -388,6 +395,8 @@ export class WarfareGame {
       party: this.social.party(),
       shop: this.shop(),
       bounties: bountyView(this.world, this.me, this.hunting),
+      market: canTrade(this.me) ? marketView(this.world, this.me, !!this.net) : null,
+      pets: petsView(this.me),
       today: this.todayView(),
       guiding: this.guide.step !== null,
     };
@@ -444,16 +453,17 @@ export class WarfareGame {
     writeProfile(saveSoldier(this.world, this.me));
   }
 
-  /** Mags or the Judge, when you stand with them: the use key talks instead of using the nearest door or crate. */
-  private atKeeper(): 'mags' | 'judge' | null {
+  /** Mags, the Judge or the Broker, when you stand with them: the use key talks instead of using the nearest door or crate. */
+  private atKeeper(): Exclude<KeeperId, 'ivy'> | null {
     if (!canTrade(this.me)) return null;
     for (const k of KEEPERS) if (k.id !== 'ivy' && Math.hypot(this.me.x - k.x, this.me.y - k.y) < KEEPER_REACH) return k.id;
     return null;
   }
 
-  private talk(to: 'mags' | 'judge'): void {
+  private talk(to: Exclude<KeeperId, 'ivy'>): void {
     this.keys.clear();
     if (to === 'judge') { this.host.onJudge(); return; }
+    if (to === 'broker') { this.host.onBroker(); return; }
     this.news.traded = true;
     // Mags' goods open beside your Bag (D2's vendor screen). On a phone the tap that talked would also land
     // on what opens under it, so it opens a beat later.
@@ -708,11 +718,13 @@ export class WarfareGame {
           if (this.hitArcs.length > 6) this.hitArcs.shift();
         }
       } else if (e.type === 'zombieKill') {
+        this.view.pets.cheer(e.killer);
         this.view.addBlood(e.x, e.y);
         this.view.addZombieFallen(this.world, e.x, e.y, e.killer);
         if (e.killer === ME) { this.today = addTodayKill('zombies'); this.feedback.kill(e.x, e.y); const n = this.gunKills(); if (n) this.feedback.note(n === 1 ? this.host.t('warfare.feed.gunKill1') : this.host.t('warfare.feed.gunKills', { n })); }
       } else if (e.type === 'kill') {
         const victim = this.world.soldiers.get(e.victim);
+        this.view.pets.cheer(e.killer);
         if (victim) this.view.addBlood(victim.x, victim.y);
         const t = this.host.t;
         const name = (id: string, n: string) => id === ME ? t('warfare.you') : n;
@@ -735,6 +747,10 @@ export class WarfareGame {
         this.kingNews(e);
       } else if (e.type === 'challenge') {
         if (e.who === ME) { this.tell(this.host.t('warfare.today.done', { what: this.goal(e.id), n: e.pay })); this.save(); }
+      } else if (e.type === 'pet') {
+        if (e.who === ME) { this.tell(this.host.t(e.first ? 'warfare.pet.found' : 'warfare.pet.spare', { name: this.host.t(`warfare.pet.${e.id}`) })); this.save(); }
+      } else if (e.type === 'market') {
+        if (e.who === ME) { this.say(`warfare.market.news.${e.what}`, { what: this.host.t(goodsName(e.id)), n: e.n.toLocaleString() }); this.save(); }
       } else if (e.type === 'opening') {
         this.view.refreshOpening(e.i);
       } else if (e.type === 'blinded') {
@@ -1411,11 +1427,11 @@ export class WarfareGame {
     return true;
   }
 
-  /** Beside Mags or the Judge: the word is under their feet. */
+  /** Beside a keeper you can talk to: the word is under their feet. */
   private drawTalkHint(): boolean {
     const id = this.atKeeper(), k = KEEPERS.find(q => q.id === id);
     if (!k) return false;
-    if (!this.bag.isTrading) this.prompt(k.x, k.y, -0.45, 'E', this.host.t(id === 'mags' ? 'warfare.shop.talk' : 'warfare.bounty.talk'));
+    if (!this.bag.isTrading) this.prompt(k.x, k.y, -0.45, 'E', this.host.t(TALK[id!]));
     return true;
   }
 
@@ -2081,6 +2097,12 @@ export class WarfareGame {
       /** Lose this much health (medicine tests). */
       hurt: (n: number) => { this.me.hp = Math.max(1, this.me.hp - n); },
       bagOp: (op: BagOp) => this.bagOp(op),
+      /** A pet of your own (and out), as if you had just found it. */
+      pet: (id: PetId) => { givePet(this.world, this.me, id); applyBagOp(this.world, this.me, { op: 'pet', id }); },
+      /** Stand beside a keeper in Haven. */
+      goKeeper: (id: KeeperId) => { const k = KEEPERS.find(q => q.id === id)!; Object.assign(this.me, { x: k.x + TILE * 0.9, y: k.y - TILE * 0.5, inSafe: true, combatUntil: 0 }); this.camX = this.me.x; this.camY = this.me.y; },
+      scrap: (n: number) => { this.me.scrap = n; },
+      market: () => marketView(this.world, this.me, !!this.net),
       /** Call the supply plane now, landing in `lands` seconds on the street `dx` tiles east of you; bots stay out of it. */
       stageSupply: (lands: number, dx = 2) => {
         const w = this.world, me = this.me, x = MAP_PX / 2 + 640, y = MAP_PX / 2;
@@ -2133,6 +2155,7 @@ export class WarfareGame {
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
+const TALK: Readonly<Record<Exclude<KeeperId, 'ivy'>, string>> = { mags: 'warfare.shop.talk', judge: 'warfare.bounty.talk', broker: 'warfare.market.talk' };
 const KEEPERS = HAVEN_KEEPERS.map(k => ({ id: k.id, x: MAP_PX / 2 + k.dx * TILE, y: MAP_PX / 2 + k.dy * TILE }));
 
 function stickVector(s: Stick): { x: number; y: number; len: number } {

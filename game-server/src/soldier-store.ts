@@ -57,6 +57,9 @@ export class SoldierVault {
     return w ? JSON.parse(w.json) : this.store.load(id);
   }
 
+  /** Something of theirs is still not written. */
+  has(id: string): boolean { return this.waiting.has(id); }
+
   save(id: string, name: string, json: string): Promise<void> {
     this.waiting.set(id, { name, json });
     let run = this.writing.get(id);

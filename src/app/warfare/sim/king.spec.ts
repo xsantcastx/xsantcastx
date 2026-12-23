@@ -1,5 +1,5 @@
 import { itemDef } from './items';
-import { KING, KING_PRIZE, kingBody, kingTick, newKing } from './king';
+import { kingFalls, KING, KING_PRIZE, kingBody, kingTick, newKing } from './king';
 import { TABLES } from './loot';
 import { attachCover } from './map';
 import { applyKing, kingNow } from './online';
@@ -172,6 +172,20 @@ describe('Zombie King', () => {
     for (let i = 0; i < 3; i++) { me.nextShotAt = 0; me.aim = 0; me.input.fire = true; me.shieldUntil = Infinity; step(w, DT); z.x = me.x + 3 * TILE; z.y = me.y; }
     expect(z.hp).toBeGreaterThanOrEqual(z.maxHp * KING.botLeaves);
     expect(kingBody(w)).toBeDefined();
+  });
+
+  it('one killing shot in five wins a stray, whoever is dead or alive; a bot or a fire wins none', () => {
+    const { w, me, z } = duel(3), king = w.king.king!;
+    const falls = (by: typeof me | null, n: number) => { for (let i = 0; i < n; i++) { w.king.king = king; w.loot.piles = []; kingFalls(w, z, by); } };
+    falls(me, 1000);
+    const won = me.pets?.own.stray ?? 0;
+    expect(won).toBeGreaterThan(150);
+    expect(won).toBeLessThan(250);
+    me.pets = undefined;
+    falls(null, 50);
+    me.bot = true;
+    falls(me, 50);
+    expect(me.pets).toBeUndefined();
   });
 
   it('every prize is Legendary', () => {

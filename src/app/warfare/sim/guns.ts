@@ -55,7 +55,7 @@ export function playerKillKp(victimLevel: number, victimGunTier: number, bounty 
 
 // ── The record ─────────────────────────────────────────────────────────────
 
-export type HandOver = 'start' | 'found' | 'taken';
+export type HandOver = 'start' | 'found' | 'taken' | 'bought';
 
 export interface OwnerSpan {
   id: string;
@@ -66,10 +66,10 @@ export interface OwnerSpan {
   kills: number;
   kp: number;
   how: HandOver;
-  /** For 'taken': whose dead hands it came from. */
+  /** For 'taken': whose dead hands it came from. For 'bought': who sold it. */
   fromOwner?: string;
-  /** How it left them: taken by their killer, dropped (they died or kept a better gun), or still held. */
-  end?: 'taken' | 'dropped';
+  /** How it left them: taken by their killer, dropped (they died or kept a better gun), sold on the Exchange, or still held. */
+  end?: 'taken' | 'dropped' | 'sold';
 }
 
 export interface Trophy { victim: string; victimName: string; kp: number; level: number; victimTier: number; t: number; dist: number }
