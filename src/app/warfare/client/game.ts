@@ -9,7 +9,7 @@
 import {
   activeOutpost, AWARENESS, HAVEN_KEEPERS, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
 } from '../sim/rules';
-import { type Stance, STANCES, VISION_RANGE } from '../sim/rules';
+import { SOLDIER_RADIUS, type Stance, STANCES, VISION_RANGE } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
 import { paintMap, WarHud, type ChipTone } from './hud-dom';
 import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World } from '../sim/world';
@@ -548,8 +548,7 @@ export class WarfareGame {
       }
       fire = v.len > 0.35; // auto-fire while the aim stick is pushed
     } else if (!this.host.touch) {
-      const p = this.foeUnder(this.mouseX, this.mouseY) ?? this.view.groundPoint(this.mouseX, this.mouseY, GUN_H);
-      if (p) aim = Math.atan2(p.y - this.me.y, p.x - this.me.x);
+      aim = this.mouseAim() ?? aim;
     } else if (mx || my) {
       aim = Math.atan2(my, mx); // no aim stick: face where you walk
     }
@@ -588,12 +587,28 @@ export class WarfareGame {
     return best;
   }
 
-  /** The nearest body you can see and hurt within `reach` and `half` radians of `aim`, or null. */
-  private foeAhead(aim: number, reach: number, half: number): { x: number; y: number } | null {
+  /**
+   * Where the mouse points: the body under it; else the height of the gun, where the shot is seen to pass. Some point
+   * at the feet instead, so anyone standing between the two readings is who you meant. Never wider than that.
+   */
+  private mouseAim(): number | null {
+    const to = (p: { x: number; y: number } | null) => p && Math.atan2(p.y - this.me.y, p.x - this.me.x);
+    const on = to(this.foeUnder(this.mouseX, this.mouseY));
+    if (on !== null) return on;
+    const high = to(this.view.groundPoint(this.mouseX, this.mouseY, GUN_H)), low = to(this.view.groundPoint(this.mouseX, this.mouseY));
+    if (high === null || low === null) return high;
+    const half = Math.atan2(Math.sin(low - high), Math.cos(low - high)) / 2;
+    // Close to your own feet the two readings point apart: no guessing there.
+    const foe = Math.abs(half) < 0.8 && this.me.alive && !this.me.risen && !this.me.inSafe ? this.foeAhead(high + half, handStats(this.world, this.me).range, Math.abs(half), true) : null;
+    return to(foe) ?? high;
+  }
+
+  /** The nearest body you can see and hurt within `reach` and `half` radians of `aim`, or null. `wide` counts a body's own width. */
+  private foeAhead(aim: number, reach: number, half: number, wide = false): { x: number; y: number } | null {
     let best: { x: number; y: number } | null = null, bd = reach;
     const look = (o: { x: number; y: number }, head?: number) => {
       const d = Math.hypot(o.x - this.me.x, o.y - this.me.y), off = Math.atan2(o.y - this.me.y, o.x - this.me.x) - aim;
-      if (d < bd && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= half && this.sees(o.x, o.y, head)) { best = o; bd = d; }
+      if (d < bd && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= half + (wide ? Math.asin(Math.min(1, SOLDIER_RADIUS / Math.max(1, d))) : 0) && this.sees(o.x, o.y, head)) { best = o; bd = d; }
     };
     for (const z of this.world.zombies) look(z);
     for (const s of this.world.soldiers.values()) if (s !== this.me && s.alive && !s.inSafe && !this.social.inParty(s.id)) look(s, headOf(s));

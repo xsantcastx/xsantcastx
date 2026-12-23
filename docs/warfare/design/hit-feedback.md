@@ -27,7 +27,8 @@ look stays dark Diablo 2.)
    beside you it lists what is in it. A rare find has its own chime.
 4. The key and one or two words sit on the crate, pile, door or trader itself. On a phone that plate is the button.
 5. A thumb aiming close to an enemy in sight is nudged onto them. A mouse never is, but it means what it points
-   at: a crosshair on someone's chest shoots them, not the ground behind them.
+   at: a crosshair on someone's chest shoots them, not the ground behind them,
+   and one at their feet does too.
 
 ## Rules and numbers
 
