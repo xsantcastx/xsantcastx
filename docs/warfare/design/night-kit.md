@@ -1,6 +1,6 @@
 ---
 id: night-kit
-title: The night kit, and gun finishes for Scrap
+title: The night kit
 team: Gameplay
 owner-call: Yes
 status: Done
@@ -8,7 +8,7 @@ board-row: ""
 date: 2026-12-22
 ---
 
-# The night kit, and gun finishes for Scrap
+# The night kit
 
 ## Player fantasy
 
@@ -28,8 +28,6 @@ already be found, but did nothing. Rule: every item needs a meaning.)
    Goggles come down on their own at night and go up by day and in the safe zones, so there is no key to learn.
 5. **Laser:** a red line from the muzzle to the first thing you would hit. Others see it too.
 6. **Scopes:** your cone reaches 15% (4x) or 30% (8x) further while that gun is in hand, and the camera moves out.
-7. **Finishes:** the Locker's Skins tab sells seven for Scrap, in Haven. Once bought, a finish is yours on any gun
-   and survives death. The gun keeps its paint, so whoever takes it carries your colours.
 
 ## Rules and numbers
 
@@ -38,32 +36,29 @@ already be found, but did nothing. Rule: every item needs a meaning.)
 | bareEyes | 0.65 | About ten tiles: some two seconds of warning from a Runner. |
 | thermal | 1.15 | The legendary find beats daylight, but not by a whole screen. |
 | torchSeenByDead | 1.3 | A real price for light, small enough that a torch is still worth it. |
-| Finishes | 750, 750, 1200, 2500, 2500, 6000, 15000 Scrap | The economy model's three price points: 1 to 4 hours for the first. |
 
 ## Meaning
 
 - **Source:** torch, laser and scopes in crates; night vision and thermal are the rarest gear finds, never sold.
 - **Use:** night is when loot doubles, so seeing at night is worth Scrap and risk.
 - **Visible:** the item card says what each one does, in plain words.
-- **Lore:** old army stock; the finishes are what Haven's painters can mix from ash, moss and rust.
+- **Lore:** old army stock.
 
 ## Ledger rows
 
-- `buySkin`: name = finish, n = Scrap paid. `paint`: name = finish, serial = the gun.
+- None of its own: `equip`, `gunDetach` and the shots already say what was worn and fitted.
 
 ## Departments touched
 
-- Gameplay: `sim/world.ts` (`sightRange`, `gogglesOn`, `torchLit`, `aimEnd`), `sim/rules.ts` NIGHT_KIT, `sim/skins.ts`.
-- Netcode and security: `buySkin` / `paint` in the bag sanitizer and fuzz, protocol 6. The server uses the same
+- Gameplay: `sim/world.ts` (`sightRange`, `gogglesOn`, `torchLit`, `aimEnd`), `sim/rules.ts` NIGHT_KIT.
+- Netcode: the server uses the same
   `canSee`, so night sight is not only a picture.
-- Client: `client/game.ts` (laser, torch glare, heat, camera), `client/scene3d.ts` (goggles), `client/models.ts` (paint).
+- Client: `client/game.ts` (laser, torch glare, heat, camera), `client/scene3d.ts` (goggles).
 
 ## Tests
 
-- `sim/night-kit.spec.ts`: sight by hour and kit, torch seen by soldiers and the dead, the laser's end, buying,
-  painting, save and death, hostile messages.
-- `e2e/play-warfare-loop.spec.ts`: buy a finish, reload, still on the gun.
+- `sim/night-kit.spec.ts`: sight by hour and kit, torch seen by soldiers and the dead, the laser's end.
 
 ## Open questions
 
-None. When the game server is on, other players' attachments and finishes need a field in the snapshot.
+Gun skins started here and moved to their own card, `gun-skins.md`. When the game server is on, other players' attachments need a field in the snapshot.

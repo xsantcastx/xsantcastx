@@ -43,7 +43,7 @@ anything on the ground. The mark is the owner's.
 | noise | 600 px | As loud as a Bloater's burst: the dead come too. |
 | bots | 3 | Company at the crate, not the whole front. Measured: they open it 25 to 120 s after it lands. |
 | Loot | prize, rare attachment, good gear, medicine, rounds, 30 to 60 Scrap | About 125 Scrap of value (measured over 4,000 crates). |
-| Cheapest finish | 750 Scrap, was 600 | Drops are new income: a first finish still takes 1 to 4 hours. |
+| Soft vest at Mags | 165 Scrap, was 150 | Drops are new income: first armour still takes a veteran 0.3 hours. Gun skins cost kills, so drops do not touch them. |
 
 ## Meaning
 
@@ -59,7 +59,7 @@ anything on the ground. The mark is the owner's.
 ## Departments touched
 
 - Gameplay: `sim/supply.ts`, tables in `sim/loot.ts`, a goal for bots in `sim/world.ts` think().
-- Economy: `supplyDrop` faucet in the model, finish prices in `sim/skins.ts`.
+- Economy: `supplyDrop` faucet in the model, the soft vest price in `sim/shop.ts`.
 - Client: `client/supply3d.ts`, notice, arrow, hint and marker in `client/game.ts` and `client/hud-dom.ts`.
 - Assets: the Forge's `supply_crate`, and a CC0 An-2 (`scripts/warfare-forge/imports`).
 - Netcode: not sent yet. When the game server goes on, the drop and the mark need a line in the snapshot and

@@ -82,6 +82,12 @@ const DOLL: Readonly<Partial<Record<EquipSlot, readonly [number, number, number,
 /** Layers D2R has no slot for: their wells show only when worn, or while you carry something they take. */
 const EXTRA: ReadonlySet<EquipSlot> = new Set(['shoulders', 'arms', 'torso', 'face', 'cape', 'legs', 'knees']);
 const DOLL_H = 6.6;
+/** Below this height (px) the inventory lies on its side, like the CSS's phone rules. */
+const SHORT_H = 520;
+/** Narrower than this, Mags' page and the bag cannot stand side by side. */
+const NARROW_W = 600;
+/** Rows her goods fill, for sizing the cells on a phone. */
+const VENDOR_ROWS = 6;
 /** The faint silhouette an empty well shows: the plainest thing that goes there. */
 const SIL: Readonly<Partial<Record<EquipSlot, string>>> = {
   gun1: 'ridgeback', gun2: 'ridgeback', sidearm: 'warden', head: 'helmet_combat', vest: 'plate_carrier', belt: 'belt_rig',
@@ -114,8 +120,20 @@ function loadIcons(): Promise<void> {
 }
 
 interface Drag {
+  /** What was pressed: a tap that never moved shows its card on phones. */
+  tgt: HTMLElement;
   cell: BagCell; from: 'bag' | 'slot' | 'ground' | 'mount'; pile?: number; slot?: EquipSlot; mount?: Mount; gunUid?: number;
   rot: boolean; gx: number; gy: number; ghost: HTMLElement; moved: boolean; sx: number; sy: number; pointer: number;
+}
+
+/** What the quick action (right-click, or hold on phones) does with this item where it lies: see `quick`. */
+function quickAction(d: ItemDef, from: string): 'take' | 'detach' | 'use' | 'fit' | 'wear' | 'hold' | null {
+  if (from === 'ground') return 'take';
+  if (from === 'mount') return 'detach';
+  if (d.med) return 'use';
+  if (d.attachment) return 'fit';
+  if (from !== 'bag') return null;
+  return d.gun ? 'hold' : d.gear && d.slot ? 'wear' : null;
 }
 
 export class BagPanel {
@@ -161,7 +179,7 @@ export class BagPanel {
     this.vendorPanel.addEventListener('contextmenu', e => e.preventDefault());
     this.vendorPanel.addEventListener('pointerdown', e => this.buyAt(e));
     this.vendorPanel.addEventListener('pointerover', e => this.hover(e));
-    this.vendorPanel.addEventListener('pointerout', () => { if (!this.drag) this.card.classList.remove('wf-b-card-on'); });
+    this.vendorPanel.addEventListener('pointerout', () => { if (!this.drag && !this.touch) this.card.classList.remove('wf-b-card-on'); });
 
     // What lies at your feet: its own framed panel left of the inventory (where D2R puts the stash).
     this.groundPanel = el('div', 'wf-b-panel wf-b-groundp', stage);
@@ -188,7 +206,7 @@ export class BagPanel {
       p.addEventListener('contextmenu', e => e.preventDefault());
       p.addEventListener('pointerdown', e => this.down(e));
       p.addEventListener('pointerover', e => this.hover(e));
-      p.addEventListener('pointerout', () => { if (!this.drag) this.card.classList.remove('wf-b-card-on'); });
+      p.addEventListener('pointerout', () => { if (!this.drag && !this.touch) this.card.classList.remove('wf-b-card-on'); });
     }
     window.addEventListener('pointermove', this.moveFn);
     window.addEventListener('pointerup', this.upFn);
@@ -262,10 +280,19 @@ export class BagPanel {
   private render(v: BagView): void {
     const t = this.t;
     // One cell size for doll and grid, as big as the screen allows (D2R's cells are ~58 px at 1080p).
-    const fit = Math.floor((innerHeight - 300) / (DOLL_H + 0.6 + v.rows));
-    // Trading puts Mags' page beside yours (D2 never stacks them), so the two share the width.
-    const across = this.trading ? Math.floor((innerWidth - (innerWidth > 900 ? 560 : 92)) / 20.8) : Math.floor((innerWidth - 40) / 10.6);
-    this.cell = Math.max(this.trading ? 20 : this.touch ? 26 : 30, Math.min(58, fit, across));
+    // On a short screen (a phone on its side) the body and the grid stand side by side instead of stacked.
+    // Trading puts Mags' page beside yours (D2); a phone has no room for the body too, so there it is only
+    // her goods and your bag: side by side on its side, one above the other upright.
+    const high = this.root.clientHeight || innerHeight, short = high <= SHORT_H;
+    const small = this.trading && (short || innerWidth < NARROW_W), upright = small && !short;
+    this.root.classList.toggle('wf-b-wide', small || (short && !this.trading));
+    this.root.classList.toggle('wf-b-small', small);
+    this.root.classList.toggle('wf-b-upright', upright);
+    const fit = small ? Math.floor(upright ? (high - 230) / (VENDOR_ROWS + v.rows) : (high - 130) / Math.max(VENDOR_ROWS, v.rows))
+      : short ? Math.floor((high - 150) / (Math.max(DOLL_H, v.rows) + 0.7)) : Math.floor((high - 300) / (DOLL_H + 0.6 + v.rows));
+    const across = upright ? Math.floor((innerWidth - 66) / 10.5) : small ? Math.floor((innerWidth - 130) / 21)
+      : this.trading ? Math.floor((innerWidth - (innerWidth > 900 ? 560 : 92)) / 20.8) : Math.floor((innerWidth - (short ? 70 : 40)) / (short ? 21.2 : 10.6));
+    this.cell = Math.max(this.trading ? 20 : short ? 18 : this.touch ? 26 : 30, Math.min(58, fit, across));
     this.root.style.setProperty('--cell', `${this.cell}px`);
 
     this.doll.replaceChildren();
@@ -363,7 +390,8 @@ export class BagPanel {
       if (o.qty > 1) el('span', 'wf-b-qty', b, String(o.qty));
     }
     // As tall as body + bag beside it, so the two pages stand level (D2's vendor page is 10 x 10).
-    const tall = Math.max(rows, Math.floor(DOLL_H + 0.3 + (this.view?.rows ?? 4)));
+    const bag = this.view?.rows ?? 4, small = this.root.classList.contains('wf-b-small');
+    const tall = this.root.classList.contains('wf-b-upright') ? rows : Math.max(rows, small ? bag : Math.floor(DOLL_H + 0.3 + bag));
     this.vendor.style.setProperty('--cols', String(VENDOR_COLS));
     this.vendor.style.setProperty('--rows', String(tall));
     this.vendor.replaceChildren(...Array.from({ length: VENDOR_COLS * tall }, () => { const c = document.createElement('div'); c.className = 'wf-b-cell'; return c; }), ...Array.from(this.vendor.children));
@@ -454,14 +482,14 @@ export class BagPanel {
     if (this.drag) return;
     const tgt = (e.target as HTMLElement).closest<HTMLElement>('[data-uid], [data-att], [data-buy]');
     if (!tgt) { this.card.classList.remove('wf-b-card-on'); return; }
-    this.showCard(tgt);
+    if (!this.touch) this.showCard(tgt); // on phones a tap shows it (upFn, buyAt)
   }
 
   private showCard(tgt: HTMLElement): void {
     const buy = tgt.dataset['buy'];
     const id = buy ?? tgt.dataset['id'] ?? tgt.dataset['att']!;
     const cell = buy ? undefined : this.find(Number(tgt.dataset['uid']));
-    this.fillCard(id, cell);
+    this.fillCard(id, cell, tgt.dataset['from'] ?? 'mount');
     if (this.trading) this.priceLine(buy, cell, tgt.dataset['from']);
     const r = tgt.getBoundingClientRect();
     if (buy) {
@@ -480,10 +508,16 @@ export class BagPanel {
     const edge = main && tgt.closest('.wf-b-main') ? Math.min(r.left, main.left - PILLAR_W) : r.left;
     const x = edge - cw - 14 >= 6 ? edge - cw - 14 : Math.min(innerWidth - cw - 6, (main?.right ?? r.right) + 14);
     this.card.style.left = `${x}px`;
+    if (this.touch) {
+      // Over the panel, above or below the item, never on it.
+      this.card.style.left = `${Math.max(6, Math.min(innerWidth - cw - 6, r.left + r.width / 2 - cw / 2))}px`;
+      this.card.style.top = `${r.top - ch - 10 >= 6 ? r.top - ch - 10 : Math.min(innerHeight - ch - 6, r.bottom + 10)}px`;
+      return;
+    }
     this.card.style.top = `${Math.max(6, Math.min(innerHeight - ch - 6, r.top + r.height / 2 - ch / 2))}px`;
   }
 
-  private fillCard(id: string, cell: BagCell | undefined): void {
+  private fillCard(id: string, cell: BagCell | undefined, from: string): void {
     const t = this.t, d = itemDef(id);
     this.card.replaceChildren();
     if (!d) return;
@@ -495,6 +529,8 @@ export class BagPanel {
     for (const s of statLines(d, t, cell)) line(s);
     el('div', 'wf-b-c-found', this.card, t('warfare.bag.found', { v: t(`warfare.found.${d.found}`) }));
     el('div', 'wf-b-c-use', this.card, t(`warfare.use.${d.use}`));
+    const act = this.trading ? null : quickAction(d, from); // trading, the card's last line is the price
+    if (act) el('div', 'wf-b-c-act', this.card, t(this.touch ? 'warfare.bag.hold' : 'warfare.bag.rightClick', { act: t(`warfare.bag.act.${act}`) }));
   }
 
   /** D2's last card line at a vendor: what it costs, or what she pays for yours. */
@@ -556,7 +592,7 @@ export class BagPanel {
       cell, from, pile: tgt.dataset['pile'] ? Number(tgt.dataset['pile']) : undefined, slot: tgt.dataset['slot'] as EquipSlot | undefined,
       mount: tgt.dataset['mount'] as Mount | undefined, gunUid, rot: cell.rot,
       gx: from === 'bag' ? Math.floor((e.clientX - r.left) / this.cell) : 0, gy: from === 'bag' ? Math.floor((e.clientY - r.top) / this.cell) : 0,
-      ghost, moved: false, sx: e.clientX, sy: e.clientY, pointer: e.pointerId,
+      ghost, tgt, moved: false, sx: e.clientX, sy: e.clientY, pointer: e.pointerId,
     };
     this.sizeGhost();
     this.placeGhost(e.clientX, e.clientY);
@@ -586,7 +622,7 @@ export class BagPanel {
     if (!d || e.pointerId !== d.pointer) return;
     clearTimeout(this.press);
     this.cancelDrag();
-    if (!d.moved) return;
+    if (!d.moved) { if (this.touch && d.tgt.isConnected) this.showCard(d.tgt); return; }
     const under = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
     this.dropAt(d, under, e.clientX, e.clientY);
     this.drawn = '';

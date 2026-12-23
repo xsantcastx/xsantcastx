@@ -34,15 +34,17 @@ export type LedgerKind =
   | 'search' | 'loot' | 'pickup' | 'drop' | 'equip' | 'gunDetach' | 'use' | 'bank'
   // Mags' store (sim/shop.ts): name = item id, n = Scrap paid or received.
   | 'buy' | 'sell'
+  // Gun skins (sim/skins.ts): one bought (`name`, `n` kills spent, the gun), one put on a gun.
+  | 'buySkin' | 'paint'
+  // Rounds Mags fronted a soldier with none and no Scrap (sim/shop.ts RATION); `n` = rounds.
+  | 'ration'
   // Bounties (sim/bounty.ts), n = Scrap: a price put up (actor 'judge' or whoever paid) and its fee, a head taken off
   // a body, paid for at the Judge, or gone (what was posted is back on the board).
   | 'bountyPost' | 'bountyFee' | 'headTaken' | 'bountyPaid' | 'bountyBack'
   // Supply drops (sim/supply.ts): name = inbound, landed, opened, gone, or how the marked minute ended (kept, lost).
   | 'supplyDrop'
   // A daily challenge finished (sim/challenges.ts): name = its id, n = Scrap paid.
-  | 'challenge'
-  // Gun finishes (sim/skins.ts): one bought (`name`, `n` Scrap), one put on a gun.
-  | 'buySkin' | 'paint';
+  | 'challenge';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

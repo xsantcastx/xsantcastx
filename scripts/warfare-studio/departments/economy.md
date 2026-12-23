@@ -4,18 +4,18 @@
 the money supply healthy.
 
 **Spec:** `scripts/warfare-studio/economy/model.json`: faucets (where Scrap comes from), sinks (where
-it leaves), player types (casual, regular, veteran) with how they play and spend, skin prices and the
-targets. Every faucet and sink names where the owner or the design doc set it. What is live in the
+it leaves), player types (casual, regular, veteran) with how they play and spend, and the
+targets. Prices are read from the sim: `STOCK` (Scrap) and `SKINS` (kills with the gun, never Scrap). Every faucet and sink names where the owner or the design doc set it. What is live in the
 sim: loot and soldier pay (`sim/loot.ts`), Mags' prices (`sim/shop.ts`). The Exchange, Arena and posters
 are still proposals.
 
 **Commands**
-- `npm run studio -- economy report` shows Scrap per hour and day per player type, time to each skin
-  price, and the share of Scrap that leaves the game each day.
+- `npm run studio -- economy report` shows Scrap per hour and day per player type, time to Mags' gear
+  and to the skins, and the share of Scrap that leaves the game each day.
 - `npm run studio -- economy sim [--days 60] [--players 200]` shows the money supply growing over time.
 
-**Gate:** `scrap-model`: every faucet and sink has a source, the cheapest skin takes 1-4 hours, a mid
-skin 4-15 hours for a casual player, sinks remove 55-100% of the Scrap made each day, the Exchange tax
+**Gate:** `scrap-model`: every faucet and sink has a source, the first armour takes 0.3-1.5 hours and
+the dearest gear 0.8-4, the first skin 0.2-1.5 hours and all of one gun's 20-150, sinks remove 55-100% of the Scrap made each day, the Exchange tax
 stays 1-10%, and the Arena pays back under 100%.
 
 **Owner rules:** no real money for anything game-like, no loot boxes, chance games show their odds
