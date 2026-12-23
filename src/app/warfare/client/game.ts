@@ -1319,7 +1319,8 @@ export class WarfareGame {
       hp: me.hp,
       hpMax: me.risen ? RISEN.hp : SOLDIER_HP,
       risen: !!me.risen,
-      infected: inf ? { title: this.host.t('warfare.infected.title', { time: clock(Math.max(0, inf.until - now)) }), sub: this.host.t('warfare.infected.sub') } : null,
+      // Loud when it happens and when time runs out; one small line in between, or it stands in front of the fight for three minutes.
+      infected: inf ? { title: this.host.t('warfare.infected.title', { time: clock(Math.max(0, inf.until - now)) }), sub: this.host.t('warfare.infected.sub'), loud: now - inf.since < 5 || inf.until - now < 30 } : null,
       wear: this.wear(),
       armour: me.armour,
       armourMax: me.maxArmour,
@@ -1396,6 +1397,7 @@ export class WarfareGame {
   /** Where to go: the guide's next step, your dropped bag, and Haven when you are bitten, hurt or carrying Scrap. */
   private pointers(): Pointer[] {
     const me = this.me, t = this.host.t, out: Pointer[] = [];
+    if (this.atKeeper()) return out; // the button to talk to them stands where the arrows would
     const m = (x: number, y: number) => metres(Math.hypot(x - me.x, y - me.y));
     const c = MAP_PX / 2;
     const inHaven = Math.hypot(me.x - c, me.y - c) < HAVEN_RADIUS;
@@ -1403,7 +1405,7 @@ export class WarfareGame {
     if (!inHaven && me.infection) home('150, 220, 90', 'warfare.way.ivy');
     else if (!inHaven && me.hp < HURT_HP) home('240, 120, 90', 'warfare.way.haven');
     // A head in your bag goes to the Judge; otherwise the one you picked at the board: their body, themselves in sight, or the last report.
-    if (!out.length && this.carrying().length && !this.atKeeper()) {
+    if (!out.length && this.carrying().length) {
       out.push({ x: JUDGE.x, y: JUDGE.y, color: MARK_COLOR.head, label: t('warfare.way.judge', { m: m(JUDGE.x, JUDGE.y) }) });
     }
     const prey = this.wanted.find(p => p.id === this.hunting), live = prey && this.world.soldiers.get(prey.id);
@@ -1413,20 +1415,20 @@ export class WarfareGame {
     if (step && !out.length) out.push({ ...step, color: '255, 206, 96', label: `${m(step.x, step.y)} m` });
     const bag = this.myBag();
     if (bag && m(bag.x, bag.y) > 3) out.push({ x: bag.x, y: bag.y, color: '255, 170, 70', label: t('warfare.way.bag', { m: m(bag.x, bag.y), time: clock(bag.until - this.world.time) }) });
-    // The supply drop, then whoever carries it off (never you: you know).
     // The point you picked in the Locker, then one of yours that somebody is pulling down.
-    const now0 = this.world.time;
-    if (this.alarm && now0 > this.alarm.until) this.alarm = null;
+    const now = this.world.time;
+    if (this.alarm && now > this.alarm.until) this.alarm = null;
     const site = TERRITORIES.find(d => d.id === (this.alarm?.site ?? this.going));
     if (site && Math.hypot(site.x - me.x, site.y - me.y) > TERRITORY.radius) out.push({ x: site.x, y: site.y, color: this.alarm ? '240, 90, 70' : '95, 212, 196', label: t(this.alarm ? 'warfare.point.wayAttack' : 'warfare.point.way', { place: t(`warfare.point.${site.id}`), m: m(site.x, site.y) }) });
+    // The supply drop, then whoever carries it off (never you: you know).
     const { drop, mark } = this.world.supply;
     const carrier = mark && mark.id !== ME ? this.world.soldiers.get(mark.id) : null;
-    const now = now0;
-    if (drop && m(drop.x, drop.y) > 3) out.push({ x: drop.x, y: drop.y, color: '255, 110, 80', label: now < drop.lands ? t('warfare.supply.wayIn', { m: m(drop.x, drop.y), time: clock(drop.lands - now) }) : t('warfare.supply.way', { m: m(drop.x, drop.y) }) });
-    else if (mark && carrier) out.push({ x: carrier.x, y: carrier.y, color: '255, 110, 80', label: t('warfare.supply.wayMark', { name: carrier.name, m: m(carrier.x, carrier.y), time: clock(mark.until - now) }) });
+    const { king } = this.world.king, kingNear = !!king && Math.hypot(king.mark.x - me.x, king.mark.y - me.y) <= KING.markGrid * 1.5;
+    // One thing at a time: beside the King, his health bar and the ring under him come first.
+    if (drop && !kingNear && m(drop.x, drop.y) > 3) out.push({ x: drop.x, y: drop.y, color: '255, 110, 80', label: now < drop.lands ? t('warfare.supply.wayIn', { m: m(drop.x, drop.y), time: clock(drop.lands - now) }) : t('warfare.supply.way', { m: m(drop.x, drop.y) }) });
+    else if (mark && carrier && !kingNear) out.push({ x: carrier.x, y: carrier.y, color: '255, 110, 80', label: t('warfare.supply.wayMark', { name: carrier.name, m: m(carrier.x, carrier.y), time: clock(mark.until - now) }) });
     // The King, roughly: only for whoever is out there with him, and only until they could see him for themselves.
-    const { king } = this.world.king;
-    if (king && !me.inSafe && Math.hypot(king.mark.x - me.x, king.mark.y - me.y) > KING.markGrid * 1.5) out.push({ ...king.mark, color: '255, 197, 69', label: t('warfare.king.way', { m: m(king.mark.x, king.mark.y) }) });
+    if (king && !me.inSafe && !kingNear) out.push({ ...king.mark, color: '255, 197, 69', label: t('warfare.king.way', { m: m(king.mark.x, king.mark.y) }) });
     // Scrap is only yours once it is banked: a small bare arrow home while you carry some.
     if (!out.length && !me.inSafe && me.inv.bag.some(p => me.inv.items.get(p.uid)?.id === 'scrap')) home('200, 160, 90', null);
     return out.slice(0, 2);

@@ -128,6 +128,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > soldier takes no orders behind the Locker (`WarfareGame.setMenu`) and takes them again once it shuts; Haven's posters
 > no longer come up blank; no 3D in the browser says so instead of loading for ever; a lost model file is asked for twice.
 >
+> **2026-12-23, Warfare replay with weather, the King, the Exchange and pets:** the infection notice is loud for five
+> seconds and for the last thirty, one small line in between; no arrows over the button beside a keeper, and no supply
+> arrow over the King.
+>
 > **2026-12-23, Warfare smoke and flash grenades (owner: "then why did you stop?"):** a smoke hides you from players, bots
 > and the dead for twelve seconds; a flash blinds whoever looks at it, you too, and dazes the dead. T, or a small button
 > on phones, changes what you throw. Found in crates, sold by Mags; a Heat 4 bot carries smoke. Protocol 11. Card:
