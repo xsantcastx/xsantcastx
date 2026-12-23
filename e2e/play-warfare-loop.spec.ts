@@ -112,6 +112,9 @@ test('V hits a Walker with the blade in your bag, G throws a grenade that kills 
   await expect.poll(async () => { await page.keyboard.press('KeyV'); return call(page, h => h.state().zombieKills); }, slow).toBe(1);
 
   await call(page, h => h.stageZombie());
+  // The camera leans with the mouse: point at the new one, or the grenade goes where the first one was drawn.
+  const next = await call(page, h => { const z = h.zombie()!; return h.screenOf(z.x, z.y); });
+  await page.mouse.move(next.x, next.y);
   await page.keyboard.press('KeyG');
   await expect.poll(() => call(page, h => h.state().zombieKills), slow).toBe(2);
 });
