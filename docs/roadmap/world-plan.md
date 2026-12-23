@@ -128,6 +128,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Killed zombies (Walker, Runner, Bloater, risen) now fall the same way and leave a body with its eyes gone dark,
 > instead of vanishing; one that only walks out of sight leaves none.
 >
+> **2026-12-23, one soldier when you join (owner: "I log in with like two different skins"):** the war zone showed a
+> built stand-in soldier (helmet, vest, pack) until the real models arrived. The "Dropping into Ashfall" cover now
+> stays until your own soldier, in their saved gear, and the city are in (`WarScene.ready`, 20 s at most).
+> `e2e/play-warfare-join.spec.ts` holds it.
+>
 > **2026-12-18, Forge models in the war zone:** soldiers and the undead in `/play/warfare` are the Forge's
 > rigged GLBs now (`client/models.ts`), not the code-built blockouts (those stay only until the models load).
 > A soldier wears what is in their body slots (each piece re-bound to the base body's skeleton by bone name,
