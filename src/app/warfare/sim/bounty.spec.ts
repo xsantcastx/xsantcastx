@@ -238,7 +238,7 @@ describe('Warfare: bounties kept, sent and placed', () => {
     home(me); me.scrap = 1000; postBounty(w, me, 'rook', 300);
     vex.kills = STREAK_KILLS;
     shoot(w, me, vex); takeHead(w, me);
-    w.bounties.posted.set('me', [{ from: 'soldier', pay: 150, by: rook.id, byName: 'rook' }]);
+    w.bounties.posted.set('me', [{ from: 'soldier', pay: 150, by: 'not-here', byName: 'Dan' }]);
     const raw = JSON.parse(JSON.stringify(saveSoldier(w, me)));
     const next = front();
     expect(loadSoldier(next.w, next.me, raw)).toBeTrue();

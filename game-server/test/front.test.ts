@@ -69,6 +69,17 @@ function place(id: string, x: number, y: number): void {
   s.x = x; s.y = y;
 }
 
+/** At once after joining: the first snapshot has the whole soldier, the rest only what changed. */
+function listen(r: ClientRoom): void {
+  r.onMessage('snap', (m: SnapshotMsg) => {
+    // Like the real client: fold your soldier's delta into the full view (sim/protocol.ts).
+    meViews.set(r.sessionId, applyMeDelta(meViews.get(r.sessionId) ?? null, m.me)!);
+    lastSnap.set(r.sessionId, m);
+  });
+  r.onMessage('welcome', () => {});
+  r.onMessage('roster', () => {});
+}
+
 before(async () => {
   frontConfig.sink = sink;
   frontConfig.bots = 0;
@@ -77,17 +88,10 @@ before(async () => {
   const ca = new Client(`ws://127.0.0.1:${port}`);
   const cb = new Client(`ws://127.0.0.1:${port}`);
   a = await ca.joinOrCreate(FRONT_ROOM, { name: 'Alpha' });
+  listen(a);
   b = await cb.joinOrCreate(FRONT_ROOM, { name: 'Bravo' });
+  listen(b);
   assert.equal(a.roomId, b.roomId, 'both clients share one front');
-  for (const r of [a, b]) {
-    r.onMessage('snap', (m: SnapshotMsg) => {
-      // Like the real client: fold your soldier's delta into the full view (sim/protocol.ts).
-      meViews.set(r.sessionId, applyMeDelta(meViews.get(r.sessionId) ?? null, m.me)!);
-      lastSnap.set(r.sessionId, m);
-    });
-    r.onMessage('welcome', () => {});
-    r.onMessage('roster', () => {});
-  }
   room = matchMaker.getLocalRoomById(a.roomId) as unknown as FrontRoom;
   // A quiet front: no Walkers in the way.
   room.world.zombies.length = 0;
