@@ -19,13 +19,14 @@
  * that fails or takes too long. Pieces and guns put on later appear as their files arrive.
  */
 import {
-  AnimationClip, AnimationMixer, type AnimationAction, type Bone, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Material, type Mesh, type MeshStandardMaterial,
-  type Object3D, Skeleton, type SkinnedMesh,
+  AnimationClip, AnimationMixer, type AnimationAction, type Bone, Color, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Material, type Mesh, type MeshStandardMaterial,
+  type Object3D, Quaternion, Skeleton, type SkinnedMesh, Vector3,
 } from 'three';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadTwice } from './city';
+import { type Cast, edgeLit } from './fx/figure-light';
 import { SOLDIER_SPEED, STANCES, TILE } from '../sim/rules';
 import type { UndeadKind } from '../sim/zombies';
 
@@ -37,9 +38,31 @@ const CATALOGUE = 'assets/warfare/items.json';
  * figures are drawn a touch larger, as isometric ARPGs do, so a soldier reads at this camera distance.
  */
 export const MODEL_SCALE = 0.72;
+/**
+ * Living and dead figures alone: taller than the props, and broader than they are tall. Seen from above, true
+ * proportions read as sticks; isometric games thicken everyone (their shoulders stay inside the sim's hit circle).
+ */
+const FIGURE_SCALE = 0.82, FIGURE_WIDE = 1.16;
 
-/** How other players look while their worn gear is not sent to us: a scavenger's light kit (Forge skins). */
-export const OTHER_LOOK = ['tshirt_olive', 'trousers_cargo_jeans', 'boots_combat_black', 'beanie', 'backpack_assault_coyote'];
+/**
+ * What a soldier has on where nothing is worn: the clothes they were found in. Looks only: no slot, no armour, gone
+ * the moment something real covers it. Skins that no item in the catalogue is drawn with, so they are never mistaken
+ * for gear.
+ */
+export const RAGS: Readonly<Record<string, string>> = { torso: 'jacket_field_urban', legs: 'trousers_cargo_urban', feet: 'boots_combat_black', hands: 'gloves_tactical_tan', face: 'mask_shemagh_black' };
+
+/** Strangers' kits, one each by who they are: a street of raiders, not of twins. No plates or helmets, which they may not have. */
+const STRANGERS: readonly (readonly string[])[] = [
+  ['smock_padded_urban', 'trousers_cargo_jeans', 'boots_combat_black', 'beanie_red', 'backpack_assault_coyote', 'gloves_tactical_tan'],
+  ['jacket_field_desert', 'trousers_cargo_desert', 'boots_combat_black', 'mask_shemagh', 'cap_patrol_black', 'backpack_assault_coyote'],
+  ['jacket_field_night', 'trousers_cargo_urban', 'boots_combat_black', 'mask_shemagh_black', 'beanie', 'belt_rig'],
+  ['tshirt_bloodied', 'trousers_cargo_jeans', 'boots_combat_black', 'mask_shemagh_black', 'knee_pads', 'backpack_assault_coyote'],
+];
+export function strangerLook(id: string): readonly string[] {
+  let n = 0;
+  for (const c of id) n = (n * 31 + c.charCodeAt(0)) % 9973;
+  return STRANGERS[n % STRANGERS.length];
+}
 
 /** Guns every soldier spawns with (sim/rules.ts start kit): loaded up front, the rest when first held. */
 const START_GUNS = ['ridgeback', 'warden'];
@@ -56,6 +79,12 @@ const UNDEAD_FILES: Record<UndeadKind, string[]> = {
   king: ['zombie_king', 'brute'],
   foreman: ['foreman', 'brute'],
 };
+/** Who else walks among the common dead, once their files are in: a horde of one man is not a horde. Looks only. */
+const CROWD = ['characters/walker', 'characters/ghoul', 'characters/soldier_zombie'];
+/** Dead a day, a week, drowned, burnt: the colour each body is stained. */
+const STAINS = [0xffffff, 0xaebccd, 0xd6bd8e, 0x9aa88c];
+/** The dead whose LOD1 files carry every clip (scripts/warfare-forge/clips.py). */
+const LIGHT_BODIES = /\/(walker|runner|ghoul|soldier_zombie|bloated|brute)$/;
 /** Bosses few will see today: fetched when one is about (wake), not with the rest. */
 const LATE: readonly UndeadKind[] = ['king', 'foreman'];
 export type Boss = 'king' | 'foreman';
@@ -63,6 +92,8 @@ export type Boss = 'king' | 'foreman';
 /** Bones the upper-body layer owns (aim, reload); the rest (root, hips, legs) belong to the legs layer.
  * Names as three.js keeps them: the loader drops the dots (Blender's `thigh.L` is `thighL`). */
 const UPPER = /^(spine|chest|neck|head|shoulder|upper_arm|forearm|hand|gun|weapon)/;
+
+const UNDEAD_NAMES = new Set(Object.values(UNDEAD_FILES).flat());
 
 export type Stance = 'stand' | 'crouch' | 'prone';
 
@@ -82,6 +113,16 @@ export interface ModelRig {
   gun: string;
   /** A swing or a throw being played, and how long it still has. */
   act?: { clip: Act; left: number; prop: Object3D | null };
+  /** Recoil still in the arms (1 = just fired), and how long a hit still staggers. */
+  recoil: number;
+  stagger: number;
+  /** Tiles its legs cover at one leg length a second (GAIT), and how far the hips are turned to where it goes. */
+  leg: number;
+  twist: number;
+  /** It runs backwards rather than turning its hips all the way round. */
+  back: boolean;
+  /** Bones turned by hand after the clip, as the clip left them: the mixer skips a bone whose key did not change. */
+  own: Map<Object3D, Quaternion>;
 }
 
 /** One-off moves of the upper body: the rifle butt, a blade, a throw. */
@@ -109,17 +150,19 @@ export class WarModels {
 
   /**
    * Loads the body, the undead and the catalogue; resolves once they are in. Gear and guns follow lazily.
-   * `light` (phones): worn pieces and guns come from their LOD1 files, half the triangles and a quarter of
+   * `light` (phones): worn pieces, guns and the common dead come from their LOD1 files, half the triangles and a quarter of
    * the texture memory, on a figure about a centimetre tall.
    */
   static async load(light = false): Promise<WarModels> {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // Forge models are meshopt-compressed
     const catalogue = await fetch(CATALOGUE).then(r => (r.ok ? r.json() : {})).catch(() => ({})) as Catalogue;
     const m = new WarModels(loader, catalogue, light);
-    // The start kit's guns and the stand-in kit come with the body, so the first figures are whole.
-    const [body] = await Promise.all([m.file('characters/player'), ...START_GUNS.map(g => m.file(`guns/${g}`)), ...OTHER_LOOK.map(id => m.file(m.pathFor(id)))]);
+    // The start kit's guns and the clothes underneath come with the body, so the first figures are whole.
+    const [body] = await Promise.all([m.file('characters/player'), ...START_GUNS.map(g => m.file(`guns/${g}`)), ...Object.values(RAGS).map(id => m.file(m.pathFor(id)))]);
     if (!body) throw new Error('Warfare: the player body did not load');
     await Promise.all((Object.keys(UNDEAD_FILES) as UndeadKind[]).filter(k => !LATE.includes(k)).map(k => m.raise(k)));
+    void m.fetch([...new Set(STRANGERS.flat())], []); // the others' clothes, before the first of them is met
+    for (const c of CROWD) void m.file(c).then(f => { if (f) m.noteEyes(f); });
     return m;
   }
 
@@ -128,13 +171,17 @@ export class WarModels {
     for (const id of UNDEAD_FILES[kind]) {
       const f = await this.file(`characters/${id}`);
       if (!f) continue;
-      f.scene.traverse(o => {
-        const mat = (o as Mesh).material as MeshStandardMaterial | undefined;
-        if (mat?.emissiveMap || (mat?.emissiveIntensity && mat.emissive?.getHex())) this.eyeMats.add(mat);
-      });
+      this.noteEyes(f);
       this.undeadFile.set(kind, `characters/${id}`);
       return;
     }
+  }
+
+  private noteEyes(f: GLTF): void {
+    f.scene.traverse(o => {
+      const mat = (o as Mesh).material as MeshStandardMaterial | undefined;
+      if (mat?.emissiveMap || (mat?.emissiveIntensity && mat.emissive?.getHex())) this.eyeMats.add(mat);
+    });
   }
 
   /** A boss is on his way: have his model ready. True once it is. */
@@ -170,11 +217,25 @@ export class WarModels {
     let p = this.pending.get(path);
     if (!p) {
       const full = () => loadTwice(this.loader, `${ROOT}${path}.glb`);
-      const lod = this.light && !path.startsWith('characters/'); // bodies carry the clips, and their LODs don't have them all
-      p = (lod ? this.loader.loadAsync(`${ROOT}${path}_lod1.glb`).catch(full) : full()).then(g => { this.files.set(path, g); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
+      const lod = this.light && (!path.startsWith('characters/') || LIGHT_BODIES.test(path)); // other bodies' LODs don't have all the clips
+      p = (lod ? this.loader.loadAsync(`${ROOT}${path}_lod1.glb`).catch(full) : full()).then(g => { this.light3d(path, g); this.files.set(path, g); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
       this.pending.set(path, p);
     }
     return p;
+  }
+
+  /** Everything a figure is made of gets its edge light (fx/figure-light.ts); scenery does not. */
+  private light3d(path: string, g: GLTF): void {
+    if (!/^(characters|items|guns)\//.test(path)) return;
+    const name = path.split('/')[1], cast: Cast = /^(zombie_king|foreman)/.test(name) ? 'boss' : UNDEAD_NAMES.has(name) ? 'undead' : 'soldier';
+    g.scene.traverse(o => { if ((o as Mesh).isMesh) edgeLit((o as Mesh).material as MeshStandardMaterial, cast); });
+  }
+
+  private readonly tip = new Vector3();
+  /** Where the barrel of the gun in this figure's hands ends, in the scene; null without one. */
+  muzzle(fig: Object3D): Vector3 | null {
+    const end = modelRig(fig)?.bones.get('weapon')?.getObjectByName('socket_muzzle');
+    return end ? end.getWorldPosition(this.tip) : null;
   }
 
   /** The loaded file now, else null (and start loading it). */
@@ -306,6 +367,7 @@ export class WarModels {
     let mat = this.paints.get(key);
     if (!mat) {
       mat = base.clone();
+      edgeLit(mat, 'soldier');
       // Gun textures are dark steel: the finish is lifted so it reads from the camera's height.
       mat.color.set(color).multiplyScalar(PAINT_LIFT);
       mat.metalness = Math.min(mat.metalness, 0.35);
@@ -314,13 +376,37 @@ export class WarModels {
     return mat;
   }
 
+  /** One of the dead's materials in another stain. One per material and colour. */
+  private stained(base: MeshStandardMaterial, stain: number): MeshStandardMaterial {
+    const key = `${base.uuid}:${stain}`;
+    let mat = this.paints.get(key);
+    if (!mat) {
+      mat = base.clone();
+      edgeLit(mat, 'undead');
+      mat.color.multiply(new Color(stain));
+      if (this.eyeMats.has(base)) this.eyeMats.add(mat);
+      this.paints.set(key, mat);
+    }
+    return mat;
+  }
+
   /** One of the undead (Walker, Runner, Bloater, a risen soldier); null if none of its files loaded. */
   undead(kind: UndeadKind): Group | null {
     const path = this.undeadFile.get(kind);
-    const file = path ? this.files.get(path) : undefined;
+    const crowd = kind === 'walker' ? CROWD.filter(c => this.files.has(c)) : [];
+    const file = path ? this.files.get(crowd[Math.floor(Math.random() * crowd.length)] ?? path) : undefined;
     if (!file) return null;
     const fig = this.wrap(cloneSkinned(file.scene), file.animations, false);
-    playLegs(fig, kind === 'runner' ? 'run' : 'walk', 0);
+    // A crowd: each has a walk of its own, and no two are quite the same size.
+    const walks = file.animations.map(c => c.name).filter(n => n.startsWith('walk'));
+    fig.userData['walk'] = walks[Math.floor(Math.random() * walks.length)];
+    if (!LATE.includes(kind)) {
+      fig.scale.setScalar(0.95 + Math.random() * 0.12);
+      const stain = STAINS[Math.floor(Math.random() * STAINS.length)];
+      if (stain !== STAINS[0]) fig.traverse(o => { const m = o as Mesh; if (m.isMesh) m.material = this.stained(m.material as MeshStandardMaterial, stain); });
+    }
+    playLegs(fig, kind === 'runner' ? 'run' : fig.userData['walk'] as string, 0);
+    fig.userData['blood'] = kind === 'bloater' ? 'bile' : 'dead';
     return fig;
   }
 
@@ -369,7 +455,7 @@ export class WarModels {
     });
     const inner = new Group();
     inner.rotation.y = Math.PI / 2; // glTF faces +z; the scene's figures face +x
-    inner.scale.setScalar(MODEL_SCALE);
+    inner.scale.set(FIGURE_SCALE * FIGURE_WIDE, FIGURE_SCALE, FIGURE_SCALE * FIGURE_WIDE);
     inner.add(model);
     const fig = new Group();
     fig.add(inner);
@@ -381,7 +467,8 @@ export class WarModels {
       legs.set(c.name, mixer.clipAction(new AnimationClip(`${c.name}:legs`, c.duration, c.tracks.filter(t => !UPPER.test(bone(t))))));
       upper.set(c.name, mixer.clipAction(new AnimationClip(`${c.name}:upper`, c.duration, c.tracks.filter(t => UPPER.test(bone(t))))));
     }
-    const rig: ModelRig = { mixer, legs, upper, legClip: '', upperClip: '', bones: boneMap(model), sig: '', gun: '' };
+    const rig: ModelRig = { mixer, legs, upper, legClip: '', upperClip: '', bones: boneMap(model), sig: '', gun: '', recoil: 0, stagger: 0, leg: 1, twist: 0, back: false, own: new Map() };
+    rig.leg = (rig.bones.get('hips')?.position.z || 1) * FIGURE_SCALE * FIGURE_WIDE;
     fig.userData['model'] = rig;
     if (layered) { playLegs(fig, 'idle', 0); playUpper(fig, 'aim', 0); }
     return fig;
@@ -451,33 +538,102 @@ export function playUpper(fig: Object3D, clip: string, fade = 0.15, speed = 1): 
 }
 
 /**
- * How fast (tiles a second) each ground-covering clip carries the body when played as made, measured on the
+ * How fast (tiles a second) the low crawl clips carry the body when played as made, measured on the
  * planted foot or hand. Played at the soldier's real speed over this, nothing slides.
  */
 const CROUCH_WALK_PACE = 0.45, CRAWL_PACE = 0.6;
 const PACE = SOLDIER_SPEED / TILE;
+/** The same for the recorded walks and runs, in leg lengths a second, so it fits every body (ModelRig.leg). */
+const GAIT: Readonly<Record<string, number>> = { walk: 1.16, run: 2.88 };
+const DEAD_GAIT: Readonly<Record<string, number>> = { walk: 1, walk2: 0.79, walk3: 0.8, run: 2.81 };
+/** Faster than this and steps blur into a flicker; the last bit of speed is let slide. */
+const FASTEST = 1.9;
+const step = (gait: Readonly<Record<string, number>>, clip: string, rig: ModelRig, fig: Object3D, speed: number) =>
+  Math.min(FASTEST, Math.max(0.55, speed / ((gait[clip] ?? 1) * rig.leg * fig.scale.x)));
+
+/** How a figure is really moving: tiles a second, and which way against where it looks (radians, 0 = straight ahead). */
+export interface Going { speed: number; turn: number }
+
+const UP = new Vector3(0, 1, 0), spin = new Quaternion(), before = new Quaternion(), lie = new Quaternion();
+const wrapped = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Put back what was turned by hand last frame, then play the clips on. */
+function advance(rig: ModelRig, dt: number): void {
+  for (const [bone, q] of rig.own) bone.quaternion.copy(q);
+  rig.own.clear();
+  rig.mixer.update(dt);
+}
+function bend(rig: ModelRig, name: string, x: number): void {
+  const bone = rig.bones.get(name);
+  if (!bone) return;
+  if (!rig.own.has(bone)) rig.own.set(bone, bone.quaternion.clone());
+  bone.rotateX(x);
+}
 
 /**
- * One frame of a soldier model. Standing: legs idle / walk, upper body aim or reload. Crouched and
- * prone: one motion for the whole body, still or moving, and a reload that takes over the upper body.
+ * Turn the hips and legs to where the body goes while the chest and gun keep to where it aims (what shooters call
+ * orientation warping): one recorded run serves every direction. Past a side step it runs backwards instead.
+ */
+function warp(rig: ModelRig, turn: number, dt: number): void {
+  if (Math.abs(turn) > (rig.back ? 1.45 : 1.75)) rig.back = true; else rig.back = false;
+  const want = rig.back ? wrapped(turn - Math.PI) : turn;
+  rig.twist += (Math.max(-1.35, Math.min(1.35, want)) - rig.twist) * (1 - Math.exp(-dt * 12));
+  const hips = rig.bones.get('hips'), spine = rig.bones.get('spine');
+  if (!hips?.parent || !spine || Math.abs(rig.twist) < 0.01) return;
+  rig.own.set(hips, hips.quaternion.clone()); rig.own.set(spine, spine.quaternion.clone());
+  before.copy(hips.quaternion);
+  hips.parent.getWorldQuaternion(lie);
+  spin.setFromAxisAngle(up.copy(UP).applyQuaternion(lie.invert()), -rig.twist);
+  hips.quaternion.premultiply(spin);
+  spine.quaternion.premultiply(before).premultiply(lie.copy(hips.quaternion).invert());
+}
+const up = new Vector3();
+
+/**
+ * One frame of a soldier model. On their feet: a recorded stand, walk or run, hips to where they go and gun to where
+ * they aim. Crouched and prone: one motion for the whole body, still or moving. A reload takes over the upper body.
  * `acting`: a swing or a throw has the upper body (WarModels.act), the legs go on.
  */
-export function animateSoldierModel(fig: Group, moving: boolean, stance: Stance, reloading: boolean, dt: number, acting = false): void {
+export function animateSoldierModel(fig: Group, going: Going | null, stance: Stance, reloading: boolean, dt: number, acting = false): void {
   const rig = modelRig(fig)!;
   if (stance === 'stand') {
-    const up = rig.legClip !== 'idle' && rig.legClip !== 'walk'; // getting up takes a moment longer than a step
-    playLegs(fig, moving ? 'walk' : 'idle', up ? 0.3 : 0.2);
-    if (!acting) playUpper(fig, reloading ? 'reload' : 'aim', up ? 0.3 : 0.15);
+    const up = !['idle', 'walk', 'run'].includes(rig.legClip); // getting up takes a moment longer than a step
+    const clip = !going ? 'idle' : going.speed < 2 ? 'walk' : 'run', still = clip === 'idle';
+    const speed = still ? 1 : step(GAIT, clip, rig, fig, going!.speed) * (rig.back ? -1 : 1);
+    playLegs(fig, clip, up ? 0.3 : 0.16, speed);
+    if (!acting) playUpper(fig, reloading ? 'reload' : still ? 'aim' : clip, up ? 0.3 : 0.16, reloading ? 1 : speed);
   } else {
     const [still, go] = stance === 'crouch' ? ['crouch', 'crouch_walk'] : ['prone', 'crawl'];
-    const clip = moving ? go : still;
-    const speed = moving ? PACE * STANCES[stance].speed / (stance === 'crouch' ? CROUCH_WALK_PACE : CRAWL_PACE) : 1;
+    const clip = going ? go : still;
+    const speed = going ? PACE * STANCES[stance].speed / (stance === 'crouch' ? CROUCH_WALK_PACE : CRAWL_PACE) : 1;
     playLegs(fig, clip, 0.3, speed);
     if (!acting) playUpper(fig, reloading ? `${stance}_reload` : clip, 0.3, reloading ? 1 : speed);
-    // The two halves of one motion keep the same beat, also when a reload ends mid-stride.
-    if (rig.upperClip === rig.legClip) rig.upper.get(clip)!.time = rig.legs.get(clip)!.time;
   }
-  rig.mixer.update(dt);
+  // The two halves of one motion keep the same beat, also when a reload ends mid-stride.
+  if (rig.upperClip === rig.legClip) rig.upper.get(rig.upperClip)!.time = rig.legs.get(rig.legClip)!.time;
+  advance(rig, dt);
+  warp(rig, stance === 'stand' && going ? going.turn : 0, dt);
+  if (rig.recoil > 0) {
+    // On top of the clip: the shoulder takes it, the barrel climbs.
+    const k = rig.recoil * rig.recoil;
+    bend(rig, 'chest', -0.16 * k);
+    bend(rig, 'head', 0.1 * k);
+    bend(rig, 'upper_armR', -0.1 * k);
+    rig.recoil = Math.max(0, rig.recoil - dt * 9);
+  }
+}
+
+/** The kick of a shot, heavier for the big guns. */
+export function kick(fig: Object3D, weapon: string): void {
+  const rig = modelRig(fig);
+  if (rig) rig.recoil = KICK[weapon] ?? 0.8;
+}
+const KICK: Readonly<Record<string, number>> = { longreach: 1.7, mule12: 1.6, stag: 1.3, vigil: 1.1, gravedigger: 0.9, hornet: 0.6, warden: 0.8 };
+
+/** A bullet hit one of the dead: it reels for a moment, and keeps coming. */
+export function flinch(fig: Object3D): void {
+  const rig = modelRig(fig);
+  if (rig && rig.stagger < -0.25) rig.stagger = 0.26;
 }
 
 /**
@@ -496,10 +652,13 @@ export function fallModel(fig: Group, stance: Stance, fromFront: boolean): void 
 /**
  * One frame of an undead model: walk / run when moving, idle when still, and a lunge each time it
  * bites (`bit` is true on the frame a bite landed; the lunge plays once, then the walk takes over).
+ * `speed` (tiles a second) keeps the feet on the ground.
  */
-export function animateUndeadModel(fig: Group, moving: boolean, running: boolean, bit: boolean, dt: number): void {
+export function animateUndeadModel(fig: Group, moving: boolean, running: boolean, bit: boolean, dt: number, speed = 0): void {
   const rig = modelRig(fig)!;
   const lunge = rig.legs.get('attack');
+  rig.stagger -= dt;
+  if (rig.stagger > 0 && !bit && rig.legs.has('hit')) { playLegs(fig, 'hit', 0.05, 2.2); rig.mixer.update(dt); return; }
   if (bit && lunge) {
     const prev = rig.legs.get(rig.legClip);
     lunge.reset().setLoop(LoopOnce, 1).play();
@@ -507,7 +666,8 @@ export function animateUndeadModel(fig: Group, moving: boolean, running: boolean
     if (prev && prev !== lunge) prev.crossFadeTo(lunge, 0.08, false);
     rig.legClip = 'attack';
   } else if (rig.legClip !== 'attack' || !lunge?.isRunning()) {
-    playLegs(fig, moving ? (running ? 'run' : 'walk') : 'idle');
+    const clip = !moving ? 'idle' : running ? 'run' : (fig.userData['walk'] as string | undefined) ?? 'walk';
+    playLegs(fig, clip, 0.2, moving && speed ? step(DEAD_GAIT, clip, rig, fig, speed) : 1);
   }
   rig.mixer.update(dt);
 }
