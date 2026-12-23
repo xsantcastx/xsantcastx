@@ -1485,9 +1485,6 @@ export class WarfareGame {
     if (!root) return;
     const base = this.canvas.getBoundingClientRect();
     this.keepOut = [];
-    // On a phone on its side the power cards hang under the news, however many lines it takes.
-    const news = this.host.touch && this.h <= 520 ? root.querySelector('.wf-h-notes')?.getBoundingClientRect().bottom ?? 0 : 0;
-    this.host.rank.style.setProperty('--wf-r-under', `${Math.round(news - base.top)}px`);
     root.querySelectorAll<HTMLElement>('.wf-h-notes > *, .wf-btn, .wf-b-toggle, .wf-r-card').forEach(e => {
       const r = e.getBoundingClientRect();
       if (r.width < 1 || r.height < 1 || getComputedStyle(e).visibility === 'hidden') return;
@@ -1587,7 +1584,7 @@ export class WarfareGame {
       marks: this.hasMap() && this.mapOpen ? mapMarks(this.world, me, this.hunting) : [],
     }, this.world, me, me.alive);
 
-    this.feedback.low = !!me.growth?.offer.length && !(this.host.touch && this.w > this.h); // on its side a phone has the cards at the top
+    this.feedback.low = !!me.growth?.offer.length;
     this.cards.update(living && !this.pit && !this.bag.isOpen ? me.growth?.offer ?? [] : [], lifeRank(me));
     this.drawHitArcs();
     this.prompts = [];

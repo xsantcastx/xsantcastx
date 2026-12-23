@@ -21,7 +21,7 @@ at Rank 1, kills raise it to Rank 10, death takes it all.)
 
 1. Every kill gives points. A gold ring round the health orb fills; the number on it is your rank.
 2. At a new rank your wounds close a little, the gun in your hands is full, and three powers are offered at the foot
-   of the screen (under the notice on a phone). Press 4, 5 or 6, or click or tap one. The war goes on meanwhile, and the
+   of the screen (on a phone on its side over the buttons, upright under Locker and Bag). Press 4, 5 or 6, or click or tap one. The war goes on meanwhile, and the
    choice waits as long as you like.
 3. Twelve powers, nine in a full life: Quick hands, Deep magazines, Hot trigger, Steady aim, Long legs, Thick hide, Blood
    drinker, Clean blood, Hollow points, Piercing rounds, Grave burst, Deep pockets.
