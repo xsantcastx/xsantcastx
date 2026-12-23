@@ -261,6 +261,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > 4, 5, 6). Out in the streets a horde comes for you every couple of minutes and leaves loot when it is beaten
 > (`sim/horde.ts`). A bite infects only below 50 health. Cards `docs/warfare/design/ranks-and-powers.md`, `hordes.md`.
 > Watch: how often real players beat a horde; only simulated newcomers are measured.
+>
+> **2026-12-23, Warfare: the look of Ashfall (owner: "still looks bad, keep trying go hard", "hallucinate make a marvelous
+> game"):** Haven and the eight districts each have their own scanned ground and walls, roofs, lamp colours, mist, grade and
+> landmark (`client/world/`). Lamps are baked once into a map of the city from above. House walls, doors and windows stand
+> full height again (they were cut off a metre up). Out of sight is dim, not black; people there are still hidden. Card
+> `docs/warfare/design/world-look.md`; CC0 sources in `scripts/warfare-world/`.
+> Watch: frame rate on a real phone, never measured.
 
 ---
 
