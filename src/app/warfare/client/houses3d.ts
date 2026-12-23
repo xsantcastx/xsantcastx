@@ -15,7 +15,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { DOOR_HP, type House, type Opening, WINDOW_HP } from '../sim/houses';
 import type { WarMap } from '../sim/map';
 import { TILE } from '../sim/rules';
-import type { KitPiece } from './city';
+import { type KitPiece, loadTwice } from './city';
 
 const KIT = 'assets/warfare/models/env/';
 const PREFABS = 'assets/warfare/prefabs/';
@@ -115,7 +115,7 @@ export async function buildHouseArt(scene: Scene, map: WarMap, plan: HousePlan):
   const parts = new Map<string, { geo: BufferGeometry; mat: Material }>();
   const want = [...new Set([...OPENING_ASSETS, ...plan.roofs.map(r => r.piece.asset)])];
   await Promise.all(want.map(async id => {
-    const gltf = await loader.loadAsync(KIT + id + '.glb');
+    const gltf = await loadTwice(loader, KIT + id + '.glb');
     gltf.scene.updateMatrixWorld(true);
     let found: Mesh | null = null;
     gltf.scene.traverse(o => { if (!found && (o as Mesh).isMesh) found = o as Mesh; });

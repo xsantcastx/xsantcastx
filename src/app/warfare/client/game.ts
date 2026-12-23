@@ -182,6 +182,8 @@ export class WarfareGame {
   private mouseX = 0;
   private mouseY = 0;
   private mouseDown = false;
+  /** The Locker is up: the war goes on, but your soldier takes no orders until it shuts. */
+  private menu = false;
   private pressedReload = false;
   private pressedSwap: 0 | 1 | null = null;
   /** Hit-direction arcs: world bearing toward the shooter, seconds shown, vague for a silenced gun. */
@@ -265,7 +267,7 @@ export class WarfareGame {
     this.dom = new WarHud(host.hud);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
     this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
-    this.chat = new ChatPanel(host.chat, this.social, host.t, host.touch, typing => { if (typing) { this.keys.clear(); this.mouseDown = false; } });
+    this.chat = new ChatPanel(host.chat, this.social, host.t, host.touch, typing => { if (typing) this.letGo(); });
     this.bag = new BagPanel(host.bag, {
       view: () => this.bagView(),
       rev: () => this.bagRev(),
@@ -288,12 +290,29 @@ export class WarfareGame {
     this.last = performance.now();
     const frame = (now: number) => {
       if (!this.running) return;
-      this.tick(Math.min(0.25, (now - this.last) / 1000));
-      this.last = now;
+      // Asked for first, so one bad frame is one bad frame and not the end of the war.
       this.raf = requestAnimationFrame(frame);
+      const dt = Math.min(0.25, (now - this.last) / 1000);
+      this.last = now;
+      this.tick(dt);
     };
     this.raf = requestAnimationFrame(frame);
     if (navigator.webdriver) this.exposeTestHooks();
+  }
+
+  /** The Locker opened or shut: let go of everything held, so nothing walks or fires on behind it. */
+  setMenu(open: boolean): void {
+    this.menu = open;
+    this.letGo();
+    if (open) this.bag.setOpen(false);
+    // The button that opened it keeps the focus, and a focused button swallows the game's keys.
+    else (document.activeElement as HTMLElement | null)?.blur?.();
+  }
+
+  private letGo(): void {
+    this.keys.clear();
+    this.mouseDown = false;
+    this.moveStick = this.aimStick = null;
   }
 
   stop(): void {
@@ -1582,7 +1601,8 @@ export class WarfareGame {
     on(window, 'keydown', e => {
       // Esc closes the inventory first (owner, 2026-12-19); only with nothing open does it bring up the menu.
       if (e.code === 'Escape') { if (this.bag.isOpen) { e.preventDefault(); this.bag.setOpen(false); } else this.host.onMenu(); return; }
-      if ((e.target as HTMLElement)?.closest?.('button, a, input')) return;
+      if ((e.target as HTMLElement)?.closest?.('button, a, input, select')) return;
+      if (this.menu) return;
       if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); this.keys.clear(); this.chat.open(); return; }
       this.keys.add(e.code);
       if (e.code === 'Digit1') this.pressedSwap = 0;
@@ -1604,7 +1624,7 @@ export class WarfareGame {
     });
     on(window, 'keyup', e => this.keys.delete(e.code));
     on(window, 'pagehide', () => this.save());
-    on(window, 'blur', () => { this.keys.clear(); this.mouseDown = false; });
+    on(window, 'blur', () => this.letGo());
 
     const c = this.canvas;
     on(c, 'contextmenu', e => e.preventDefault());
@@ -1633,8 +1653,9 @@ export class WarfareGame {
       if (this.aimStick?.id === e.pointerId) this.aimStick = null;
       if (e.pointerType !== 'touch' && e.button === 0) this.mouseDown = false;
     };
-    on(c, 'pointerup', up);
-    on(c, 'pointercancel', up);
+    // On the window: a button pressed over the street may be let go over a panel.
+    on(window, 'pointerup', up);
+    on(window, 'pointercancel', up);
   }
 
   // ── Playwright hooks (only when a browser is driven by automation) ──────
