@@ -583,10 +583,10 @@ export class WarfareGame {
     mx = move.x; my = move.y;
     if (this.aimStick) {
       const v = stickVector(this.aimStick);
-      const d = this.view.screenToWorldDir(v.x, v.y);
+      const d = this.view.screenToGroundDir(v.x, v.y); // at the enemy you see, not beside them
       if (v.len > 0.2) {
         aim = Math.atan2(d.y, d.x);
-        const foe = this.me.alive && !this.me.risen && !this.me.inSafe ? this.foeAhead(aim, handStats(this.world, this.me).range, THUMB_AIM) : null;
+        const foe = this.me.alive && !this.me.risen && !this.me.inSafe ? this.foeAhead(aim, handStats(this.world, this.me).range, THUMB_AIM, true) : null;
         if (foe) aim = Math.atan2(foe.y - this.me.y, foe.x - this.me.x);
       }
       fire = v.len > 0.35; // auto-fire while the aim stick is pushed
