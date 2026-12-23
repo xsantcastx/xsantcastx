@@ -39,7 +39,23 @@ export interface BagHost {
   /** Worn armour now and its cap: refilled every frame without redrawing the Bag (it regenerates). */
   armour?(): { n: number; max: number };
   op(op: BagOp): boolean;
+  /** Mags' side of the counter while you trade with her (the D2 vendor screen). */
+  shop?(): VendorView;
+  /** Buy or sell with Mags: the same ops as `op`, counted as trade (news, save). */
+  trade?(op: BagOp): boolean;
 }
+
+/** What the vendor panel shows: her stock, your Scrap and what she pays for each thing in your bag. */
+export interface VendorView {
+  scrap: number;
+  /** Close enough to deal: anywhere inside Haven. */
+  open: boolean;
+  offers: readonly { id: string; qty: number; price: number }[];
+  sells: readonly { uid: number; price: number }[];
+}
+
+/** Columns of Mags' grid: the same width as your bag, like a D2 vendor's page. */
+const VENDOR_COLS = 10;
 
 export const RARITY_COLOR: Readonly<Record<Rarity, string>> = {
   common: '#b8ae9a', uncommon: '#7fbf6a', rare: '#7fb2ff', epic: '#b884ff', legendary: '#ffb23f',
@@ -111,6 +127,12 @@ export class BagPanel {
   private readonly foot: HTMLElement;
   private readonly card: HTMLElement;
   private readonly toggle: HTMLButtonElement;
+  private readonly vendorPanel: HTMLElement;
+  private readonly vendor: HTMLElement;
+  private trading = false;
+  private shopView: VendorView | null = null;
+  /** Phones: the first tap on a vendor item shows its card, the second buys it. */
+  private armed = '';
   private opened = false;
   private painted = false;
   private drawn = '';
@@ -127,6 +149,19 @@ export class BagPanel {
     this.toggle.dataset['testid'] = 'wf-bag-toggle';
     this.toggle.addEventListener('click', () => this.setOpen(!this.opened));
     const stage = el('div', 'wf-b-stage', root);
+
+    // Trading with Mags: her goods on the left, your bag on the right (Diablo II's vendor screen).
+    this.vendorPanel = el('div', 'wf-b-panel wf-b-vendor', stage);
+    this.vendorPanel.setAttribute('role', 'dialog');
+    this.vendorPanel.setAttribute('aria-label', t('warfare.shop.title'));
+    this.vendorPanel.dataset['testid'] = 'wf-shop';
+    el('h2', 'wf-b-plaque', this.vendorPanel, t('warfare.shop.title'));
+    this.vendor = el('div', 'wf-b-grid wf-b-vgrid', this.vendorPanel);
+    this.vendor.dataset['zone'] = 'vendor';
+    this.vendorPanel.addEventListener('contextmenu', e => e.preventDefault());
+    this.vendorPanel.addEventListener('pointerdown', e => this.buyAt(e));
+    this.vendorPanel.addEventListener('pointerover', e => this.hover(e));
+    this.vendorPanel.addEventListener('pointerout', () => { if (!this.drag) this.card.classList.remove('wf-b-card-on'); });
 
     // What lies at your feet: its own framed panel left of the inventory (where D2R puts the stash).
     this.groundPanel = el('div', 'wf-b-panel wf-b-groundp', stage);
@@ -170,12 +205,22 @@ export class BagPanel {
       void loadStonePhoto().then(() => { for (const [k, v] of Object.entries(bagArtVars())) this.root.style.setProperty(k, v); });
     }
     this.opened = on;
+    if (!on) { this.trading = false; this.armed = ''; }
     this.root.classList.toggle('wf-b-open', on);
+    this.root.classList.toggle('wf-b-trading', this.trading);
     this.toggle.setAttribute('aria-expanded', String(on));
     this.card.classList.remove('wf-b-card-on');
     this.drawn = '';
     if (on) this.update();
   }
+
+  /** Talk to Mags: the Bag opens with her goods beside it. */
+  openTrade(): void {
+    this.trading = !!this.host.shop;
+    this.setOpen(true);
+  }
+
+  get isTrading(): boolean { return this.trading; }
 
   /** R while dragging turns the item. Returns true when the key was used. */
   key(code: string): boolean {
@@ -186,6 +231,8 @@ export class BagPanel {
   /** Each frame: redraw only when the bag or the ground nearby changed. */
   update(): void {
     if (!this.opened || this.drag) return;
+    // Walk out of Haven and Mags stops trading: back to the plain Bag.
+    if (this.trading && !this.host.shop!().open) { this.trading = false; this.root.classList.remove('wf-b-trading'); this.drawn = ''; }
     const rev = this.host.rev();
     if (rev === this.drawn) { this.refreshArmour(); return; }
     this.drawn = rev;
@@ -216,7 +263,9 @@ export class BagPanel {
     const t = this.t;
     // One cell size for doll and grid, as big as the screen allows (D2R's cells are ~58 px at 1080p).
     const fit = Math.floor((innerHeight - 300) / (DOLL_H + 0.6 + v.rows));
-    this.cell = Math.max(this.touch ? 26 : 30, Math.min(58, fit, Math.floor((innerWidth - 40) / 10.6)));
+    // Trading puts Mags' page beside yours (D2 never stacks them), so the two share the width.
+    const across = this.trading ? Math.floor((innerWidth - (innerWidth > 900 ? 560 : 92)) / 20.8) : Math.floor((innerWidth - 40) / 10.6);
+    this.cell = Math.max(this.trading ? 20 : this.touch ? 26 : 30, Math.min(58, fit, across));
     this.root.style.setProperty('--cell', `${this.cell}px`);
 
     this.doll.replaceChildren();
@@ -268,15 +317,73 @@ export class BagPanel {
       all.addEventListener('click', () => { this.host.op({ op: 'take', pile: p.pile }); this.drawn = ''; this.update(); });
     }
 
+    if (this.trading) this.renderVendor();
+
     this.foot.replaceChildren();
     const gold = el('div', 'wf-b-gold', this.foot);
     el('span', 'wf-b-coin', gold);
-    el('span', 'wf-b-scrap', gold, v.scrap.toLocaleString());
+    el('span', 'wf-b-scrap', gold, v.scrap.toLocaleString()).dataset['testid'] = 'wf-scrap';
     gold.title = t('warfare.bag.scrap', { n: v.scrap });
     this.armourShown = `${Math.round(v.armour)} / ${v.armourMax}`;
     const arm = this.armourEl = el('div', 'wf-b-armour', this.foot, t('warfare.bag.armour', { n: this.armourShown }));
     arm.title = t('warfare.bag.armour', { n: '' });
     if (v.using) el('div', 'wf-b-using', this.foot, t('warfare.bag.using', { name: t(`warfare.item.${v.using}`) }));
+  }
+
+  /** Mags' goods packed into her grid at their real sizes; what you can't afford sits on red, as in D2. */
+  private renderVendor(): void {
+    const v = this.shopView = this.host.shop!();
+    this.vendor.replaceChildren();
+    const used: boolean[][] = [];
+    const free = (x: number, y: number, w: number, h: number) => {
+      if (x + w > VENDOR_COLS) return false;
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (used[j]?.[i]) return false;
+      return true;
+    };
+    let rows = 0;
+    for (const o of v.offers) {
+      const d = itemDef(o.id);
+      if (!d) continue;
+      let x = 0, y = 0;
+      while (!free(x, y, d.w, d.h)) { x++; if (x >= VENDOR_COLS) { x = 0; y++; } }
+      for (let j = y; j < y + d.h; j++) for (let i = x; i < x + d.w; i++) (used[j] ??= [])[i] = true;
+      rows = Math.max(rows, y + d.h);
+      const b = el('div', `wf-b-item wf-b-r-${d.rarity}`, this.vendor);
+      b.dataset['buy'] = o.id;
+      b.dataset['testid'] = `wf-buy-${o.id}`;
+      b.setAttribute('role', 'button');
+      b.setAttribute('aria-label', `${this.t(`warfare.item.${o.id}`)} · ${this.t('warfare.shop.price', { n: o.price })}`);
+      const poor = !v.open || v.scrap < o.price;
+      b.setAttribute('aria-disabled', String(poor));
+      if (poor) b.classList.add('wf-b-nofit');
+      b.style.setProperty('--rar', RARITY_COLOR[d.rarity]);
+      b.style.left = `calc(var(--cell) * ${x})`; b.style.top = `calc(var(--cell) * ${y})`;
+      b.style.width = `calc(var(--cell) * ${d.w})`; b.style.height = `calc(var(--cell) * ${d.h})`;
+      this.face(b, o.id, d.w);
+      if (o.qty > 1) el('span', 'wf-b-qty', b, String(o.qty));
+    }
+    // As tall as body + bag beside it, so the two pages stand level (D2's vendor page is 10 x 10).
+    const tall = Math.max(rows, Math.floor(DOLL_H + 0.3 + (this.view?.rows ?? 4)));
+    this.vendor.style.setProperty('--cols', String(VENDOR_COLS));
+    this.vendor.style.setProperty('--rows', String(tall));
+    this.vendor.replaceChildren(...Array.from({ length: VENDOR_COLS * tall }, () => { const c = document.createElement('div'); c.className = 'wf-b-cell'; return c; }), ...Array.from(this.vendor.children));
+  }
+
+  /** Click (or tap twice on a phone) a vendor item to buy it. */
+  private buyAt(e: PointerEvent): void {
+    const tgt = (e.target as HTMLElement).closest<HTMLElement>('[data-buy]');
+    if (!tgt || !this.host.trade) return;
+    e.preventDefault();
+    const id = tgt.dataset['buy']!;
+    if (this.touch && this.armed !== id) { this.armed = id; this.showCard(tgt); return; }
+    this.armed = '';
+    if (tgt.getAttribute('aria-disabled') === 'true' || !this.host.trade({ op: 'buy', id })) {
+      tgt.classList.remove('wf-b-shake'); void tgt.offsetWidth; tgt.classList.add('wf-b-shake');
+      return;
+    }
+    this.card.classList.remove('wf-b-card-on');
+    this.drawn = '';
+    this.update();
   }
 
   private slotBox(parent: HTMLElement, slot: EquipSlot, it: BagCell | undefined, [x, y, w, h]: readonly [number, number, number, number]): void {
@@ -345,12 +452,26 @@ export class BagPanel {
 
   private hover(e: PointerEvent): void {
     if (this.drag) return;
-    const tgt = (e.target as HTMLElement).closest<HTMLElement>('[data-uid], [data-att]');
+    const tgt = (e.target as HTMLElement).closest<HTMLElement>('[data-uid], [data-att], [data-buy]');
     if (!tgt) { this.card.classList.remove('wf-b-card-on'); return; }
-    const id = tgt.dataset['id'] ?? tgt.dataset['att']!;
-    const cell = this.find(Number(tgt.dataset['uid']));
+    this.showCard(tgt);
+  }
+
+  private showCard(tgt: HTMLElement): void {
+    const buy = tgt.dataset['buy'];
+    const id = buy ?? tgt.dataset['id'] ?? tgt.dataset['att']!;
+    const cell = buy ? undefined : this.find(Number(tgt.dataset['uid']));
     this.fillCard(id, cell);
+    if (this.trading) this.priceLine(buy, cell, tgt.dataset['from']);
     const r = tgt.getBoundingClientRect();
+    if (buy) {
+      // Mags' goods: the card stands to the right of the item, over her panel's edge, never on your bag.
+      this.card.classList.add('wf-b-card-on');
+      const cw = this.card.offsetWidth, ch = this.card.offsetHeight;
+      this.card.style.left = `${Math.max(6, Math.min(innerWidth - cw - 6, r.right + 14))}px`;
+      this.card.style.top = `${Math.max(6, Math.min(innerHeight - ch - 6, r.top + r.height / 2 - ch / 2))}px`;
+      return;
+    }
     // D2R places the card beside the item, on whichever side has room, kept on screen.
     this.card.classList.add('wf-b-card-on');
     const cw = this.card.offsetWidth, ch = this.card.offsetHeight;
@@ -374,6 +495,23 @@ export class BagPanel {
     for (const s of statLines(d, t, cell)) line(s);
     el('div', 'wf-b-c-found', this.card, t('warfare.bag.found', { v: t(`warfare.found.${d.found}`) }));
     el('div', 'wf-b-c-use', this.card, t(`warfare.use.${d.use}`));
+  }
+
+  /** D2's last card line at a vendor: what it costs, or what she pays for yours. */
+  private priceLine(buy: string | undefined, cell: BagCell | undefined, from: string | undefined): void {
+    const v = this.shopView, t = this.t;
+    if (!v) return;
+    if (buy) {
+      const o = v.offers.find(x => x.id === buy);
+      if (!o) return;
+      el('div', `wf-b-c-cost${v.scrap < o.price ? ' wf-b-c-poor' : ''}`, this.card, t('warfare.shop.cost', { n: o.price }));
+      el('div', 'wf-b-c-act', this.card, t(this.touch ? 'warfare.shop.tapBuy' : 'warfare.shop.clickBuy'));
+      return;
+    }
+    if (!cell || from !== 'bag') return;
+    const price = v.sells.find(x => x.uid === cell.uid)?.price ?? 0;
+    el('div', `wf-b-c-cost${price ? '' : ' wf-b-c-poor'}`, this.card, price ? t('warfare.shop.value', { n: price }) : t('warfare.shop.noSale'));
+    if (price) el('div', 'wf-b-c-act', this.card, t('warfare.shop.dragSell'));
   }
 
   private find(uid: number): BagCell | undefined {
@@ -483,6 +621,11 @@ export class BagPanel {
     const inPanel = !!under?.closest('.wf-b-main');
     const def = itemDef(d.cell.id);
 
+    // Onto Mags' panel while trading: sold (D2's vendor takes what you drop on her page).
+    if (this.trading && under?.closest('.wf-b-vendor')) {
+      if (d.from === 'bag') this.host.trade?.({ op: 'sell', uid: d.cell.uid });
+      return;
+    }
     if (d.from === 'mount') {
       // Off a socket: into the bag (anywhere on the panel).
       if (d.gunUid !== undefined && d.mount && inPanel) op({ op: 'detach', gun: d.gunUid, mount: d.mount });

@@ -56,6 +56,8 @@ const NEWS_LINE_S = 5;
 const SAVE_S = 5;
 /** Below this health, out in the war, the way to Haven shows. */
 const HURT_HP = 40;
+/** The sight mask's pixels per CSS pixel. */
+const MASK_SCALE = 0.5;
 /** "The dead got you" stays this long over the start of the zombie minute. */
 const ROSE_LINE_S = 5;
 
@@ -63,8 +65,8 @@ export interface GameHost {
   t: (key: string, vars?: Record<string, string | number>) => string;
   touch: boolean;
   onMenu: () => void;
-  /** You spoke to a keeper: open the Locker on their page (Mags' store, the Judge's bounties). */
-  onTalk: (to: 'shop' | 'bounties') => void;
+  /** You spoke to the Judge: open the Locker on his page. */
+  onJudge: () => void;
   /** Where the DOM HUD plates go (hud-dom.ts). */
   hud: HTMLElement;
   /** Where the chat window and invite chip go (chat-ui.ts). */
@@ -202,6 +204,7 @@ export class WarfareGame {
   private today: TodayKills = readToday();
   private readonly cleanups: (() => void)[] = [];
   private readonly mask = document.createElement('canvas');
+  private readonly soft = document.createElement('canvas');
   private readonly dom: WarHud;
   /** Chat and parties (social.ts), offline against bots or through the front server. */
   readonly social: Social;
@@ -230,7 +233,7 @@ export class WarfareGame {
     this.me = addSoldier(this.world, ME, guestName(), false);
     if (!server) { const saved = readProfile(); if (saved) loadSoldier(this.world, this.me, saved); }
     this.net = server ? new FrontNet(server, this.me.name, ME) : null;
-    this.view = new WarScene(glCanvas, this.world, ME);
+    this.view = new WarScene(glCanvas, this.world, ME, host.touch);
     this.dom = new WarHud(host.hud);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
     this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
@@ -240,6 +243,8 @@ export class WarfareGame {
       rev: () => this.bagRev(),
       armour: () => ({ n: this.me.armour, max: this.me.maxArmour ?? 0 }),
       op: (o: BagOp) => this.bagOp(o),
+      shop: () => this.shop(),
+      trade: (o: BagOp) => this.trade(o),
     }, host.t, host.touch);
   }
 
@@ -359,8 +364,11 @@ export class WarfareGame {
 
   private talk(to: 'mags' | 'judge'): void {
     this.keys.clear();
-    if (to === 'mags') this.news.traded = true;
-    this.host.onTalk(to === 'mags' ? 'shop' : 'bounties');
+    if (to === 'judge') { this.host.onJudge(); return; }
+    this.news.traded = true;
+    // Mags' goods open beside your Bag (D2's vendor screen). On a phone the tap that talked would also land
+    // on what opens under it, so it opens a beat later.
+    if (this.host.touch) setTimeout(() => this.bag.openTrade(), 300); else this.bag.openTrade();
   }
 
   /** The heal key: start the right medicine from the bag (sim/bag.ts bestMedicine). */
@@ -639,7 +647,7 @@ export class WarfareGame {
   // ── View ─────────────────────────────────────────────────────────────────
 
   private resize(): void {
-    this.dpr = Math.min(3, window.devicePixelRatio || 1);
+    this.dpr = Math.min(2, window.devicePixelRatio || 1); // like the world under it: a third pixel costs twice as much and shows nothing
     this.w = this.canvas.clientWidth || window.innerWidth;
     this.h = this.canvas.clientHeight || window.innerHeight;
     this.canvas.width = Math.round(this.w * this.dpr);
@@ -664,9 +672,11 @@ export class WarfareGame {
   private drawDarkness(): void {
     if (!this.me.alive) return;
     const m = this.mask;
-    if (m.width !== this.canvas.width || m.height !== this.canvas.height) { m.width = this.canvas.width; m.height = this.canvas.height; }
+    // Painted small and stretched: its edges are soft anyway, and a full-size mask was the HUD's biggest cost.
+    const mw = Math.ceil(this.w * MASK_SCALE), mh = Math.ceil(this.h * MASK_SCALE);
+    if (m.width !== mw || m.height !== mh) { m.width = mw; m.height = mh; }
     const g = m.getContext('2d')!;
-    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    g.setTransform(MASK_SCALE, 0, 0, MASK_SCALE, 0, 0);
     g.globalCompositeOperation = 'source-over';
     g.clearRect(0, 0, this.w, this.h);
     // Outside your sight: at night it is near black. By day the world stays lit and only a light ash veil
@@ -716,9 +726,18 @@ export class WarfareGame {
     g.globalCompositeOperation = 'source-over';
     const hud = this.ctx;
     hud.save();
-    hud.setTransform(1, 0, 0, 1, 0, 0);
-    if (!this.host.touch) hud.filter = 'blur(5px)';
-    hud.drawImage(m, 0, 0);
+    hud.imageSmoothingQuality = 'medium';
+    if (this.host.touch) hud.drawImage(m, 0, 0, this.w, this.h);
+    else {
+      // The soft edge, blurred at mask size too.
+      const s = this.soft;
+      if (s.width !== mw || s.height !== mh) { s.width = mw; s.height = mh; }
+      const b = s.getContext('2d')!;
+      b.globalCompositeOperation = 'copy';
+      b.filter = `blur(${5 * MASK_SCALE}px)`;
+      b.drawImage(m, 0, 0);
+      hud.drawImage(s, 0, 0, this.w, this.h);
+    }
     hud.restore();
   }
 
@@ -1034,6 +1053,7 @@ export class WarfareGame {
   private drawTalkHint(): boolean {
     const k = this.atKeeper();
     if (!k) return false;
+    if (this.bag.isTrading) return true; // already at her counter
     const [tap, press] = k === 'mags' ? ['warfare.shop.tap', 'warfare.shop.talk'] : ['warfare.bounty.tap', 'warfare.bounty.talk'];
     text(this.ctx, this.host.t(this.host.touch ? tap : press), this.w / 2, this.hintY(), 14, '#f0d6a0', 'center');
     return true;
@@ -1352,6 +1372,7 @@ export class WarfareGame {
       const ox = s ? s.ox : this.w - 90, oy = s ? s.oy : this.h - 90;
       ring = 58;
       x = ox - ring - 8; y = oy + 5;
+      if (this.h < 600) { x = ox + 26; y = oy - ring - 10; } // on its side, the buttons fill the space beside the stick
       if (!alive) return;
       if (reload !== null) this.ring(ox, oy, ring, reload);
     } else {

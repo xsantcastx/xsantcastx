@@ -100,6 +100,9 @@ export async function planHouses(map: WarMap): Promise<HousePlan> {
 }
 
 export interface HouseArt {
+  /** The doors, windows and roofs drawn now; all hidden until `show`. */
+  meshes(): Mesh[];
+  show(): void;
   /** A door or window changed in the sim: redraw it. */
   refresh(tile: number): void;
   /** Each frame: fade the roof of the house you are in (px, py in world pixels; -1 when dead). */
@@ -121,34 +124,50 @@ export async function buildHouseArt(scene: Scene, map: WarMap, plan: HousePlan):
     parts.set(id, { geo: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), mat: mesh.material as Material });
   }));
 
-  // Openings: one InstancedMesh per state piece, a slot per opening; the slot of every state but the
-  // current one is scaled to nothing.
+  // Openings: one InstancedMesh per state piece per house, holding only the openings in that state, so
+  // a house off screen is skipped and a state nobody is in costs nothing. (One mesh per state for the
+  // whole city, spare slots scaled to nothing, drew 7 of the 9 million triangles of every frame.)
   const tiles = [...plan.openings.keys()];
-  const slot = new Map(tiles.map((t, i) => [t, i]));
-  const meshes = new Map<string, InstancedMesh>();
+  const houseOf = (tile: number) => map.houseOf?.[tile] ?? 0;
+  const perHouse = new Map<number, number>();
+  for (const t of tiles) perHouse.set(houseOf(t), (perHouse.get(houseOf(t)) ?? 0) + 1);
+  const meshes = new Map<string, { mesh: InstancedMesh; tiles: number[] }>();
   const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), pos = new Vector3(), scl = new Vector3();
-  const zero = new Matrix4().makeScale(0, 0, 0);
-  for (const id of OPENING_ASSETS) {
-    const { geo, mat } = parts.get(id)!;
-    const mesh = new InstancedMesh(geo, mat, Math.max(1, tiles.length));
-    for (let i = 0; i < mesh.count; i++) mesh.setMatrixAt(i, zero);
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
-    mesh.name = 'house:' + id;
-    meshes.set(id, mesh);
-    scene.add(mesh);
-  }
+  const group = (id: string, house: number) => {
+    const key = `${id}@${house}`;
+    let g = meshes.get(key);
+    if (!g) {
+      const { geo, mat } = parts.get(id)!;
+      const mesh = new InstancedMesh(geo, mat, perHouse.get(house)!);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      mesh.name = 'house:' + key;
+      scene.add(mesh);
+      meshes.set(key, g = { mesh, tiles: [] });
+    }
+    return g;
+  };
+  let on = false;
+  const redraw = (g: { mesh: InstancedMesh; tiles: number[] }) => {
+    g.tiles.forEach((tile, i) => {
+      const at = plan.openings.get(tile)!;
+      g.mesh.setMatrixAt(i, m.compose(pos.set(at.x, 0, at.z), q.setFromAxisAngle(up, at.rot), scl.set(M, M, M)));
+    });
+    g.mesh.count = g.tiles.length;
+    g.mesh.visible = on && g.tiles.length > 0;
+    g.mesh.instanceMatrix.needsUpdate = true;
+    g.mesh.computeBoundingSphere();
+  };
   const shown = new Map<number, string>();
   const refresh = (tile: number) => {
-    const o = map.openings?.get(tile), at = plan.openings.get(tile), i = slot.get(tile);
-    if (!o || !at || i === undefined) return;
+    const o = map.openings?.get(tile);
+    if (!o || !plan.openings.has(tile)) return;
     const id = openingAsset(o);
     const was = shown.get(tile);
     if (was === id) return;
-    if (was) { const old = meshes.get(was)!; old.setMatrixAt(i, zero); old.instanceMatrix.needsUpdate = true; }
-    const mesh = meshes.get(id)!;
-    mesh.setMatrixAt(i, m.compose(pos.set(at.x, 0, at.z), q.setFromAxisAngle(up, at.rot), scl.set(M, M, M)));
-    mesh.instanceMatrix.needsUpdate = true;
+    if (was) { const old = group(was, houseOf(tile)); old.tiles = old.tiles.filter(t => t !== tile); redraw(old); }
+    const now = group(id, houseOf(tile));
+    now.tiles.push(tile);
+    redraw(now);
     shown.set(tile, id);
   };
   for (const t of tiles) refresh(t);
@@ -164,11 +183,18 @@ export async function buildHouseArt(scene: Scene, map: WarMap, plan: HousePlan):
     mesh.scale.setScalar(r.piece.s);
     mesh.castShadow = true;
     mesh.name = 'roof:' + r.house;
+    mesh.visible = false;
     scene.add(mesh);
     return { house: r.house, mesh, mat: own, a: 1 };
   });
 
   return {
+    meshes: () => [...[...meshes.values()].map(g => g.mesh), ...roofs.map(r => r.mesh)],
+    show(): void {
+      on = true;
+      for (const g of meshes.values()) g.mesh.visible = g.tiles.length > 0;
+      for (const r of roofs) r.mesh.visible = true;
+    },
     refresh,
     update(px: number, py: number, dt: number): void {
       const tx = Math.floor(px / TILE), ty = Math.floor(py / TILE);

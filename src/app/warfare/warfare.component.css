@@ -119,14 +119,22 @@
   bottom: max(12px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: row;
+  /* A small phone on its side has no room for all five between the sticks: the last goes up a row, by the aim thumb. */
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  max-width: calc(100% - 352px);
   gap: 10px;
 }
-.wf-touch-btns .wf-btn { font-size: 0.75rem; padding: 0 10px; letter-spacing: 0.04em; }
+.wf-touch-btns .wf-btn { font-size: 0.75rem; padding: 0 10px; letter-spacing: 0.04em; -webkit-touch-callout: none; }
+/* The dead have no gun, bag or stance, and the death lines need the room: only Use stays for a zombie. */
+.wf-h-dead ~ .wf-touch-btns, .wf-h-risen ~ .wf-touch-btns .wf-btn:not([data-testid='wf-use']) { visibility: hidden; }
 @media (min-height: 600px) {
   .wf-touch-btns {
     right: max(12px, env(safe-area-inset-right));
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 160px);
     flex-direction: column;
+    flex-wrap: nowrap;
+    max-width: none;
   }
 }
 
@@ -800,6 +808,23 @@
 :host ::ng-deep .wf-b-armour { position: absolute; right: 2px; font-size: 14px; color: rgb(168 196 230); text-shadow: 0 1px 2px rgb(0 0 0); }
 :host ::ng-deep .wf-b-using { position: absolute; left: 2px; font-size: 14px; color: var(--wf-good); }
 
+/* Mags' vendor panel (D2's vendor screen): her page on the left, your bag on the right, only while trading. */
+:host ::ng-deep .wf-b-vendor { display: none; padding: calc(var(--cell) * 0.75) calc(var(--cell) * 0.2) calc(var(--cell) * 0.2); }
+:host ::ng-deep .wf-b-trading .wf-b-vendor { display: block; }
+/* Her goods are grid cells, sized like the Bag's: the site's 44 px touch floor would make them overlap. */
+:host ::ng-deep .wf-b-vgrid .wf-b-item { min-width: 0; min-height: 0; }
+:host ::ng-deep .wf-b-trading .wf-b-groundp { display: none; }
+:host ::ng-deep .wf-b-trading .wf-b-stage { justify-content: center; padding-right: 12px; }
+:host ::ng-deep .wf-b-vgrid > .wf-b-item { position: absolute; cursor: pointer; }
+:host ::ng-deep .wf-b-vgrid > .wf-b-item:hover { filter: brightness(1.25); }
+:host ::ng-deep .wf-b-shake { animation: wf-b-shake 0.36s linear; }
+@keyframes wf-b-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+@media (prefers-reduced-motion: reduce) { :host ::ng-deep .wf-b-shake { animation: none; } }
+/* D2's last card line at a vendor: the price in gold, red when you can't pay (or she won't buy). */
+:host ::ng-deep .wf-b-c-cost { margin-top: 8px; font-size: 18px; color: var(--wf-coin); }
+:host ::ng-deep .wf-b-c-poor { color: rgb(230 80 64); }
+:host ::ng-deep .wf-b-c-act { font-size: 14px; color: rgb(170 160 140); }
+
 /* The ground panel (left of the inventory, only when something lies at your feet). */
 :host ::ng-deep .wf-b-groundp { display: none; padding: calc(var(--cell) * 0.7) 8px 8px; max-width: calc(var(--cell) * 7.5); max-height: calc(100vh - 80px); }
 :host ::ng-deep .wf-b-groundp.wf-b-has { display: block; }
@@ -837,6 +862,7 @@
   :host ::ng-deep .wf-b-main::after { display: none; }
   :host ::ng-deep .wf-b-plaque { width: 280px; height: 66px; top: -42px; padding-top: 24px; font-size: 17px; }
   :host ::ng-deep .wf-b-panel { border-width: 16px; border-image-width: 16px; }
+  :host ::ng-deep .wf-b-trading .wf-b-stage { flex-direction: row; align-items: flex-start; gap: 8px; padding: 56px 8px 12px; }
 }
 
 /* Phones: the Bag button never sits on the armour orb (it did, top right). Tall: under the orb, mirroring

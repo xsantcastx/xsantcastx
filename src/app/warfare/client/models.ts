@@ -18,7 +18,7 @@
  * blockouts until `WarModels.load` resolves, and worn pieces and guns appear as their files arrive.
  */
 import {
-  AnimationClip, AnimationMixer, type AnimationAction, type Bone, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Mesh, type MeshStandardMaterial,
+  AnimationClip, AnimationMixer, type AnimationAction, type Bone, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Material, type Mesh, type MeshStandardMaterial,
   type Object3D, Skeleton, type SkinnedMesh,
 } from 'three';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -86,13 +86,17 @@ export class WarModels {
   /** Undead kind -> the file that actually loaded for it. */
   private readonly undeadFile = new Map<UndeadKind, string>();
 
-  private constructor(private readonly loader: GLTFLoader, private readonly catalogue: Catalogue) {}
+  private constructor(private readonly loader: GLTFLoader, private readonly catalogue: Catalogue, private readonly light: boolean) {}
 
-  /** Loads the body, the undead and the catalogue; resolves once they are in. Gear and guns follow lazily. */
-  static async load(): Promise<WarModels> {
+  /**
+   * Loads the body, the undead and the catalogue; resolves once they are in. Gear and guns follow lazily.
+   * `light` (phones): worn pieces and guns come from their LOD1 files, half the triangles and a quarter of
+   * the texture memory, on a figure about a centimetre tall.
+   */
+  static async load(light = false): Promise<WarModels> {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // Forge models are meshopt-compressed
     const catalogue = await fetch(CATALOGUE).then(r => (r.ok ? r.json() : {})).catch(() => ({})) as Catalogue;
-    const m = new WarModels(loader, catalogue);
+    const m = new WarModels(loader, catalogue, light);
     // The start kit's guns and the stand-in kit come with the body, so the first figures are whole.
     const [body] = await Promise.all([m.file('characters/player'), ...START_GUNS.map(g => m.file(`guns/${g}`)), ...OTHER_LOOK.map(id => m.file(m.pathFor(id)))]);
     if (!body) throw new Error('Warfare: the player body did not load');
@@ -117,6 +121,13 @@ export class WarModels {
     return `items/${id}`;
   }
 
+  /** The materials of everything loaded so far (to send their textures to the GPU ahead of time). */
+  materials(): Material[] {
+    const out: Material[] = [];
+    for (const f of this.files.values()) f.scene.traverse(o => { if ((o as Mesh).isMesh) out.push((o as Mesh).material as Material); });
+    return out;
+  }
+
   /** Does this worn item have a model? */
   wearable(id: string): boolean {
     const c = this.catalogue[id];
@@ -128,7 +139,9 @@ export class WarModels {
     if (have) return Promise.resolve(have);
     let p = this.pending.get(path);
     if (!p) {
-      p = this.loader.loadAsync(`${ROOT}${path}.glb`).then(g => { this.files.set(path, g); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
+      const full = () => this.loader.loadAsync(`${ROOT}${path}.glb`);
+      const lod = this.light && !path.startsWith('characters/'); // bodies carry the clips, and their LODs don't have them all
+      p = (lod ? this.loader.loadAsync(`${ROOT}${path}_lod1.glb`).catch(full) : full()).then(g => { this.files.set(path, g); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
       this.pending.set(path, p);
     }
     return p;

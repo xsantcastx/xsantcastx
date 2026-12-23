@@ -21,7 +21,17 @@ import { posterFee } from './sim/bounty';
 import { SKINS } from './sim/skins';
 import { metres, WarfareGame, type LockerView } from './client/game';
 
-export type LockerTab = 'loadout' | 'today' | 'shop' | 'bounties' | 'skins' | 'stats' | 'front';
+export type LockerTab = 'loadout' | 'today' | 'bounties' | 'skins' | 'stats' | 'front';
+
+/**
+ * A browser only turns the first finger's tap into a click. With one thumb on the move stick, every button
+ * under the other thumb (Reload, Swap, Heal, Bag…) did nothing, so that tap is clicked here.
+ */
+function secondThumb(e: PointerEvent): void {
+  if (e.pointerType !== 'touch' || e.isPrimary) return;
+  const button = (e.target as Element).closest?.('button');
+  if (button?.contains(document.elementFromPoint(e.clientX, e.clientY))) button.click();
+}
 
 @Component({
   selector: 'app-warfare',
@@ -52,11 +62,9 @@ export class WarfareComponent {
   /** The war paper's painted layers (client/grime.ts), made the first time the Locker opens. */
   readonly paperBg = signal('');
   readonly skins = SKINS;
-  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'shop', 'bounties', 'skins', 'stats', 'front'];
+  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'bounties', 'skins', 'stats', 'front'];
   /** The finish just bought. */
   readonly skinSays = signal<string | null>(null);
-  /** What Mags last said: the i18n key and the item it is about. */
-  readonly shopSays = signal<{ key: string; id: string; bad: boolean } | null>(null);
   readonly metres = metres;
   private game: WarfareGame | null = null;
   private refresh = 0;
@@ -80,13 +88,14 @@ export class WarfareComponent {
           touch: this.touch(),
           onMenu: () => this.zone.run(() => this.toggleMenu()),
           // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
-          onTalk: to => setTimeout(() => this.zone.run(() => { this.tab.set(to); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
+          onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
           hud: this.hud().nativeElement,
           chat: this.chat().nativeElement,
           bag: this.bagHost().nativeElement,
         });
         this.game.start();
       });
+      (this.el.nativeElement as HTMLElement).addEventListener('pointerup', secondThumb);
       this.showSound();
       this.started.set(true);
     });
@@ -105,7 +114,6 @@ export class WarfareComponent {
     const open = !this.menuOpen();
     this.menuOpen.set(open);
     clearInterval(this.refresh);
-    this.shopSays.set(null);
     this.judgeSays.set(null);
     this.skinSays.set(null);
     if (!open) return;
@@ -153,17 +161,6 @@ export class WarfareComponent {
   mute(name: string, on: boolean): void { this.game?.mute(name, on); this.view.set(this.game?.locker() ?? null); }
   report(id: string): void { this.game?.report(id); }
   leaveParty(): void { this.game?.leaveParty(); this.view.set(this.game?.locker() ?? null); }
-
-  buy(id: string): void {
-    const ok = this.game?.trade({ op: 'buy', id }) ?? false;
-    this.shopSays.set({ key: ok ? 'warfare.shop.bought' : 'warfare.shop.noRoom', id, bad: !ok });
-    this.view.set(this.game?.locker() ?? null);
-  }
-
-  sell(uid: number, id: string): void {
-    if (this.game?.trade({ op: 'sell', uid })) this.shopSays.set({ key: 'warfare.shop.sold', id, bad: false });
-    this.view.set(this.game?.locker() ?? null);
-  }
 
   // ── The Judge's board ────────────────────────────────────────────────────
   readonly amounts = posterAmounts;
@@ -259,18 +256,14 @@ export class WarfareComponent {
   }
 
   /** Phone "Use": a tap opens or shuts the nearest door; held past a moment, it boards up instead. */
-  private useAt = 0;
   useDown(): void {
-    this.useAt = performance.now();
-    this.useTimer = setTimeout(() => this.game?.holdUse(true), 300);
+    this.useTimer = setTimeout(() => { this.useTimer = null; this.useHeld = true; this.game?.holdUse(true); }, 300);
   }
   private useTimer: ReturnType<typeof setTimeout> | null = null;
+  private useHeld = false;
+  /** Asks whether the hold began, not how long it was: on a slow phone the timer runs late, and a press between the two did nothing. */
   useUp(): void {
-    if (!this.useAt) return;
-    if (this.useTimer) clearTimeout(this.useTimer);
-    this.useTimer = null;
-    if (performance.now() - this.useAt < 300) this.game?.press('use');
-    this.game?.holdUse(false);
-    this.useAt = 0;
+    if (this.useTimer) { clearTimeout(this.useTimer); this.useTimer = null; this.game?.press('use'); }
+    if (this.useHeld) { this.useHeld = false; this.game?.holdUse(false); }
   }
 }
