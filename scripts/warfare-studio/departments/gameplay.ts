@@ -6,7 +6,9 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { type DuelRow, runDuels } from '../lib/duel';
 import { runMatch, type MatchReport } from '../lib/match';
+import { playNewcomer } from '../lib/newcomer';
 import { camel, fail, fmt, listFiles, num, pascal, pass, read, rel, ROOT, scaffold, SIM, slug, table, warn, type Department } from '../lib/kit';
 
 /** Add a row kind to the LedgerKind union in sim/ledger.ts, so the new system's rows type-check. */
@@ -36,6 +38,11 @@ export function printReport(r: MatchReport): void {
     ['ledger rows', `${r.rows} (${Object.entries(r.rowsByKind).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `${k} ${n}`).join(', ')})`],
   ]));
 }
+
+const duelTable = (rows: DuelRow[]) => table([
+  ['heat', 'first shot', 'time to die if you do nothing', 'a beginner wins'],
+  ...rows.map(r => [String(r.heat), `${fmt(r.firstShot, 2)} s`, `${fmt(r.death)} s`, `${Math.round(r.beginnerWins * 100)}%`]),
+]);
 
 export const gameplay: Department = {
   id: 'gameplay',
@@ -67,6 +74,31 @@ export const gameplay: Department = {
         printReport(report);
       },
     },
+    newcomer: {
+      help: 'Play the first hour as someone new (slow, wide aim): how long they live, what kills them, what a trip earns.',
+      usage: '[--minutes 60] [--seeds 3] [--night]',
+      run(a) {
+        const minutes = num(a, 'minutes', 60);
+        for (let seed = 1; seed <= num(a, 'seeds', 3); seed++) {
+          const r = playNewcomer({ minutes, seed, startTime: a['night'] ? 31 * 60 : 600 });
+          const mid = (xs: number[]) => (xs.length ? [...xs].sort((x, y) => x - y)[xs.length >> 1] : 0);
+          console.log(table([
+            [`newcomer ${seed}`, `${minutes} min of play`],
+            ['deaths', `${r.deaths}; first after ${r.firstDeathS ?? '-'} s; median life ${mid(r.lives)} s`],
+            ['killed by', Object.entries(r.killedBy).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ${n}`).join(', ') || '-'],
+            ['kills', `${r.kills} soldiers, ${r.zombieKills} of the dead`],
+            ['bitten / cured', `${r.infections} / ${r.cured}`],
+            ['crates, trips home', `${r.crates}, ${r.trips} (median ${mid(r.scrapPerTrip)} Scrap a trip; ${r.spent} spent, ${r.scrap} left)`],
+            ['stuck / out of rounds', `${r.stuckS} s / ${r.dryS} s`],
+          ]));
+        }
+      },
+    },
+    duels: {
+      help: 'How hard the bots are at each Heat: time to their first shot, time to die, how often a beginner wins.',
+      usage: '[--n 40] [--seed 1]',
+      run(a) { console.log(duelTable(runDuels(num(a, 'n', 40), num(a, 'seed', 1)))); },
+    },
   },
   gates: [
     {
@@ -78,6 +110,20 @@ export const gameplay: Department = {
         if (!r.shots || !r.hits) return fail(line, 'nobody hit anything: the bots or the guns are broken');
         if (!r.playerKills && !r.zombieKills) return fail(line, 'no kills at all in 3 minutes');
         return pass(line);
+      },
+    },
+    {
+      id: 'bots-fair',
+      what: 'Bots give you time to react, get deadlier from Heat 1 to 5, and a beginner can win near Haven',
+      run() {
+        const rows = runDuels(16), one = rows[0], five = rows[4];
+        const line = rows.map(r => `heat ${r.heat}: ${fmt(r.firstShot, 2)} s / ${fmt(r.death)} s / ${Math.round(r.beginnerWins * 100)}%`).join(', ');
+        const wrong = rows.some(r => !(r.firstShot >= 0.3)) ? 'a bot shoots faster than a person can react'
+          : !(one.death >= 6) ? 'Heat 1 kills someone who does nothing in under 6 s'
+          : !(five.death <= one.death * 0.6) ? 'Heat 5 is hardly deadlier than Heat 1'
+          : one.beginnerWins < 0.5 ? 'a beginner loses most duels in Heat 1'
+          : five.beginnerWins >= one.beginnerWins ? 'a beginner does as well in Heat 5 as in Heat 1' : '';
+        return wrong ? fail(line, wrong, 'numbers: BOT_SKILL in sim/bots.ts; try: npm run studio -- gameplay duels') : pass(`first shot / death / beginner wins: ${line}`);
       },
     },
     {

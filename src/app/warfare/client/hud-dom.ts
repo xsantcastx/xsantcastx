@@ -12,6 +12,7 @@
  */
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS } from '../sim/rules';
 import type { Soldier, World } from '../sim/world';
+import { drawMark, type MapMark } from './bounty-art';
 import { paintRot, paintWear } from './grime';
 
 export type ChipTone = 'info' | 'warn' | 'alert';
@@ -34,6 +35,8 @@ export interface HudFrame {
   map: boolean;
   /** Your party (not you): teal on the map wherever they are (client/social.ts). */
   mates?: readonly { id: string; x: number; y: number }[];
+  /** Prices on heads, on everyone's map (client/bounty-view.ts). */
+  marks?: readonly MapMark[];
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement): HTMLElementTagNameMap[K] {
@@ -276,7 +279,6 @@ export class WarHud {
   private readonly cache = new Map<HTMLElement, string>();
   private readonly props = new Map<HTMLElement, Record<string, string>>();
   private readonly map: HTMLCanvasElement;
-  private readonly mapCtx: CanvasRenderingContext2D;
   private mapAt = -1;
   private readonly chip: HTMLElement;
   private readonly kill: HTMLElement;
@@ -305,7 +307,6 @@ export class WarHud {
     // TODO(compass): the map is an item. A found or bought compass sets game.ts `hasCompass`; M opens this.
     this.map = el('canvas', 'wf-h-map', root);
     this.map.style.display = 'none';
-    this.mapCtx = this.map.getContext('2d')!;
     this.health = new Orb(root, 'wf-h-orb-hp', true, 3);
     this.armour = new Orb(root, 'wf-h-orb-ar', false, 8);
   }
@@ -328,6 +329,7 @@ export class WarHud {
 
   update(f: HudFrame, world: World, me: Soldier, alive: boolean): void {
     this.prop(this.root, 'dead', String(!alive), () => this.root.classList.toggle('wf-h-dead', !alive));
+    this.prop(this.root, 'risen', String(f.risen), () => this.root.classList.toggle('wf-h-risen', f.risen));
     if (f.chip) {
       this.set(this.chip, f.chip.text);
       const tone = f.chip.tone;
@@ -366,66 +368,76 @@ export class WarHud {
     this.prop(this.map, 'show', String(f.map), () => { this.map.style.display = f.map ? '' : 'none'; });
     if (f.map && (world.time - this.mapAt >= 0.1 || world.time < this.mapAt)) {
       this.mapAt = world.time;
-      this.drawMap(world, me, f.mates ?? []);
+      paintMap(this.map, world, me, f.mates ?? [], f.marks ?? [], true);
     }
   }
+}
 
-  /** The round map: heat rings, Haven, the outposts (the safe one lit), soldiers, you. */
-  private drawMap(world: World, me: Soldier, mates: readonly { id: string; x: number; y: number }[]): void {
-    const cv = this.map;
-    const size = cv.clientWidth;
-    if (!size) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const px = Math.round(size * dpr);
-    if (cv.width !== px) { cv.width = px; cv.height = px; }
-    const g = this.mapCtx;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, size, size);
-    const k = size / MAP_PX;
-    const c = MAP_PX / 2;
-    g.save();
-    g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); g.clip();
-    const heat = ['#1b1712', '#211812', '#281813', '#2f1714', '#371514'];
-    for (let h = 5; h >= 1; h--) {
-      g.fillStyle = heat[h - 1];
-      g.beginPath(); g.arc(c * k, c * k, (h / 5) * c * Math.SQRT2 * k, 0, Math.PI * 2); g.fill();
-    }
-    g.strokeStyle = 'rgba(176,138,74,0.08)'; g.lineWidth = 1;
-    for (let i = 1; i < 8; i++) {
-      const p = Math.round((i / 8) * size) + 0.5;
-      g.beginPath(); g.moveTo(p, 0); g.lineTo(p, size); g.moveTo(0, p); g.lineTo(size, p); g.stroke();
-    }
-    const ring = (x: number, y: number, r: number, stroke: string, dashed: boolean) => {
-      g.fillStyle = 'rgba(127,178,255,0.12)'; g.strokeStyle = stroke; g.lineWidth = 1.5;
-      g.setLineDash(dashed ? [3, 3] : []);
-      g.beginPath(); g.arc(x * k, y * k, Math.max(4, r * k), 0, Math.PI * 2); g.fill(); g.stroke();
-      g.setLineDash([]);
-    };
-    ring(c, c, HAVEN_RADIUS, '#7fb2ff', false);
-    const { index } = activeOutpost(world.time);
-    OUTPOSTS.forEach((o, i) => ring(o.x, o.y, OUTPOST_RADIUS, i === index ? '#7fb2ff' : 'rgba(154,140,120,0.5)', i !== index));
-    g.fillStyle = '#c0392b';
-    const team = new Set(mates.map(m => m.id));
-    for (const s of world.soldiers.values()) {
-      if (!s.alive || s.id === me.id || team.has(s.id)) continue;
-      g.beginPath(); g.arc(s.x * k, s.y * k, 2, 0, Math.PI * 2); g.fill();
-    }
-    g.fillStyle = '#5fd4c4'; g.strokeStyle = '#000'; g.lineWidth = 1;
-    for (const m of mates) {
-      g.beginPath(); g.arc(m.x * k, m.y * k, 3.5, 0, Math.PI * 2); g.fill(); g.stroke();
-    }
-    if (me.alive) {
-      g.save();
-      g.translate(me.x * k, me.y * k);
-      g.rotate(me.aim);
-      g.fillStyle = '#e8dcc4'; g.strokeStyle = '#000'; g.lineWidth = 1;
-      g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -4); g.lineTo(-2, 0); g.lineTo(-4, 4); g.closePath(); g.fill(); g.stroke();
-      g.restore();
-    }
-    g.restore();
-    const v = g.createRadialGradient(size / 2, size / 2, size * 0.36, size / 2, size / 2, size / 2);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)');
-    g.fillStyle = v;
-    g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); g.fill();
+/**
+ * The round map: heat rings, Haven, the outposts (the safe one lit), prices on heads, you; every soldier too when
+ * `everyone` (the heartbeat sensor's map; the Judge's own only shows who is wanted).
+ */
+export function paintMap(cv: HTMLCanvasElement, world: World, me: Soldier, mates: readonly { id: string; x: number; y: number }[], marks: readonly MapMark[], everyone: boolean): void {
+  const size = cv.clientWidth;
+  if (!size) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const px = Math.round(size * dpr);
+  if (cv.width !== px) { cv.width = px; cv.height = px; }
+  const g = cv.getContext('2d')!;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, size, size);
+  const k = size / MAP_PX;
+  const c = MAP_PX / 2;
+  g.save();
+  g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); g.clip();
+  const heat = ['#1b1712', '#211812', '#281813', '#2f1714', '#371514'];
+  for (let h = 5; h >= 1; h--) {
+    g.fillStyle = heat[h - 1];
+    g.beginPath(); g.arc(c * k, c * k, (h / 5) * c * Math.SQRT2 * k, 0, Math.PI * 2); g.fill();
   }
+  g.strokeStyle = 'rgba(176,138,74,0.08)'; g.lineWidth = 1;
+  for (let i = 1; i < 8; i++) {
+    const p = Math.round((i / 8) * size) + 0.5;
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, size); g.moveTo(0, p); g.lineTo(size, p); g.stroke();
+  }
+  const ring = (x: number, y: number, r: number, stroke: string, dashed: boolean) => {
+    g.fillStyle = 'rgba(127,178,255,0.12)'; g.strokeStyle = stroke; g.lineWidth = 1.5;
+    g.setLineDash(dashed ? [3, 3] : []);
+    g.beginPath(); g.arc(x * k, y * k, Math.max(4, r * k), 0, Math.PI * 2); g.fill(); g.stroke();
+    g.setLineDash([]);
+  };
+  ring(c, c, HAVEN_RADIUS, '#7fb2ff', false);
+  const { index } = activeOutpost(world.time);
+  OUTPOSTS.forEach((o, i) => ring(o.x, o.y, OUTPOST_RADIUS, i === index ? '#7fb2ff' : 'rgba(154,140,120,0.5)', i !== index));
+  g.fillStyle = '#c0392b';
+  const team = new Set(mates.map(m => m.id));
+  if (everyone) for (const s of world.soldiers.values()) {
+    if (!s.alive || s.id === me.id || team.has(s.id)) continue;
+    g.beginPath(); g.arc(s.x * k, s.y * k, 2, 0, Math.PI * 2); g.fill();
+  }
+  // The supply drop, or whoever carries it off: a red diamond nobody misses.
+  const hot = everyone ? world.supply.drop ?? (world.supply.mark ? world.soldiers.get(world.supply.mark.id) : null) : null;
+  if (hot) {
+    const r = 5 + Math.sin(world.time * 5);
+    g.fillStyle = '#ff5a36'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(hot.x * k, hot.y * k - r); g.lineTo(hot.x * k + r, hot.y * k); g.lineTo(hot.x * k, hot.y * k + r); g.lineTo(hot.x * k - r, hot.y * k); g.closePath(); g.fill(); g.stroke();
+  }
+  g.fillStyle = '#5fd4c4'; g.strokeStyle = '#000'; g.lineWidth = 1;
+  for (const m of mates) {
+    g.beginPath(); g.arc(m.x * k, m.y * k, 3.5, 0, Math.PI * 2); g.fill(); g.stroke();
+  }
+  for (const m of [...marks].sort((a, b) => a.pay - b.pay)) drawMark(g, m.x * k, m.y * k, m);
+  if (me.alive) {
+    g.save();
+    g.translate(me.x * k, me.y * k);
+    g.rotate(me.aim);
+    g.fillStyle = '#e8dcc4'; g.strokeStyle = '#000'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, -4); g.lineTo(-2, 0); g.lineTo(-4, 4); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+  }
+  g.restore();
+  const v = g.createRadialGradient(size / 2, size / 2, size * 0.36, size / 2, size / 2, size / 2);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.6)');
+  g.fillStyle = v;
+  g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); g.fill();
 }

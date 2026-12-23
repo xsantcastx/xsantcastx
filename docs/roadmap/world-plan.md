@@ -58,6 +58,74 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > crates, zombie drops and death bags (`sim/loot.ts`), reloads from the bag, armour from gear, and the
 > heartbeat sensor that replaces the compass. Design card `docs/warfare/design/items-and-loot.md`.
 >
+> **2026-12-22, Warfare playable loop, round 1 (owner: "loop until its fully playable"; "Bots only for now", so no
+> game server is deployed):** Mags and Doc Ivy stand in Haven; Mags sells supplies for Scrap and buys loot
+> (`sim/shop.ts`, the Locker's Store tab), your soldier is saved on the device (`sim/save.ts`,
+> `client/profile.ts`), a first-steps guide with arrows (`client/guide.ts`), H / Heal, the way home, your bag after a
+> death, a death screen, and the zombie minute can be given up. Cards `docs/warfare/design/haven-store.md` and
+> `first-steps.md`.
+>
+> **2026-12-22, Warfare bounties and Most Wanted (owner: "mark an enemy… bring in his head"; bots only):**
+> `sim/bounty.ts`. The Judge (third Haven keeper) keeps two contracts up, three kills in one life put a growing price
+> on you, and whoever holds an Elite gun or better is Most Wanted: one bot at a time carries such a named gun, and
+> killing it makes the gun, and the mark, yours. Hold E 2 s over the body for the head, carry it to Haven (everyone
+> sees the carrier; it drops on death), be paid by the Judge. Wanted posters cost banked Scrap plus a 10% fee that
+> leaves the game and stay up until claimed, over a reload too. The Bounties tab, Haven's live 3D board, the map
+> marks and the arrow all read `client/bounty-view.ts`. Card: `docs/warfare/design/bounties.md`. Waiting for real
+> players: the owner's 1,000 Scrap floor for posters (100 while solo) and offline targets.
+
+> **2026-12-22, Warfare supply drops and daily challenges (owner: "loop until its fully playable"):** every ten
+> minutes a plane drops a crate in Heat 4 or 5; three seconds on E (hold Use on a phone) opens it, then the opener is
+> marked for a minute and shut out of the safe zones, with three bots after them (`sim/supply.ts`,
+> `client/supply3d.ts`, a CC0 An-2 from `scripts/warfare-forge/imports`). Three challenges a day, read from the war
+> ledger and paid in Scrap, in the Locker's new Today tab (`sim/challenges.ts`). Drops are new income, so the soft vest
+> costs 165 Scrap, was 150. Bot front only: the game server does not send either yet. Cards
+> `docs/warfare/design/supply-drops.md` and `daily-challenges.md`.
+>
+> **2026-12-22, Warfare playable loop, round 2:** items that did nothing now work. Nights cut bare eyes to two
+> thirds; a gun torch, night vision or thermal goggles give the view back, each at its own price; lasers draw a
+> line, scopes reach further (`sim/world.ts` `sightRange`, NIGHT_KIT). Seven gun finishes for Scrap in the Skins
+> tab, kept through death and shown on the gun (`sim/skins.ts`). Card `docs/warfare/design/night-kit.md`. Supply
+> drops and daily challenges have their own thread.
+>
+> **2026-12-23, Warfare gun skins cost kills (owner):** every kill with a gun is one to spend on that gun's next skin
+> (25, 50, 100, 200, 400, 800, 1500), bought in order in the Locker. Kills and skins are kept per gun model and
+> survive death; Scrap no longer buys looks, only Mags' gear, and the economy gate checks both paces. Card:
+> `docs/warfare/design/gun-skins.md`.
+>
+> **2026-12-23, Warfare grenades and melee (owner: "we need it ready for tomorrow"):** frags, fire bottles and noise
+> lures are thrown with G, blades and the rifle butt hit with V, both on phone buttons; real throw and swing motion;
+> two new slots in the Bag; found in crates, some at Mags. Phone buttons are signs now, half the size, so more of the
+> world shows and none covers another. Card: `docs/warfare/design/grenades-and-melee.md`. Next: bots that throw.
+>
+> **2026-12-22, Warfare playable loop, first replay as a new player:** the studio can now play whole hours as a
+> clumsy newcomer (`npm run studio -- gameplay newcomer`). Found and fixed: a survivor with no rounds and no Scrap
+> was stuck (Mags fronts two magazines, `sim/shop.ts` RATION); one visit in four began in the dark (a front played
+> alone starts in the morning); on a phone on its side the Bag ran off the top of the screen, and the consent bar
+> took 40% of it; pickups said nothing; a full bag blocked the crate beside it. Gear picked up or bought goes on
+> by itself when its slot is empty (never replacing what you wear; a backpack even with a full bag), and item cards name the quick action (use, wear,
+> fit); on phones a tap now shows that card. With the new bots (PR 116) four simulated newcomers over 30 minutes
+> each died 5 to 9 times, first after 6 to 12 minutes; before, about every 30 s. Second replay: on a phone held
+> upright the buttons covered the death lines (hidden while dead now, long lines wrap) and arrow labels dropped under
+> the sticks (they slide beside the buttons now); bots no longer take loot in Haven or near a player. The combat
+> tag that shuts Haven for 10 s now comes only from a fight between soldiers, not from shooting Walkers or their bites.
+> Mags' vendor page on a phone shows only her goods and your bag, so both and the close button fit, and the first tap keeps its price card.
+>
+> **2026-12-22, Warfare smooth on phones (owner: "loop until its fully playable"):** the scene drew every wall, door
+> state and prop of the whole city in every pass. Now only what is near the camera is sent (`client/instance-field.ts`),
+> off-screen figures are detached, phones use the lighter item models and smaller shadow maps, city and body textures
+> ship at 512 px (roofs and cars 1024; the Forge caps them), and `client/frame-governor.ts` lowers the drawing
+> resolution when frames run slow. In a fight of 24 on a phone screen (counted, software WebGL): 736 to about 212 draw
+> calls, 8.9M to 0.6M triangles, about 630 to 286 MB of textures, 10.7 to 6.0 MB downloaded. Real phone frame rate
+> is not measured (no GPU here). Buttons now answer the second thumb while the first holds a stick, and fit phones
+> on their side. `e2e/play-warfare-phone.spec.ts` holds the drawing budget.
+>
+> **2026-12-22, bot soldiers worth fighting (owner: "Bots only for now", "loop until its fully playable"):** bots have a
+> real brain (`sim/bots.ts`) and real pathfinding (`sim/nav.ts`). They used to fire 0.02 s after seeing you and kill in
+> 2 s everywhere; now reaction, aim and how many shoot at once follow one table by Heat, the first burst at you misses,
+> nobody opens fire at the gates, and they use cover, bandages, houses and loot and patrol all five rings. New
+> `studio gameplay duels`, gate `bots-fair`, soak rule `bots-move`. Card `docs/warfare/design/bot-soldiers.md`.
+>
 > **2026-12-22, real crouch, crawl and death (owner: "loop until its fully playable"):** soldiers crouch, crouch-walk,
 > lie prone, crawl, reload low and die with real motion (Mesh2Motion, CC0) baked onto the Forge rig for both bodies
 > (`scripts/warfare-forge/clips.py`); the hand-posed bones in `client/models.ts` are gone. A soldier who is shot
@@ -81,7 +149,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > the Bloater's blast, loot, low health, nightfall, and day, night and Haven ambience. `client/sound.ts` places them:
 > quieter and duller with distance, muffled behind walls, left or right as on screen. Volume and mute are in the
 > Locker's footer (`xw.sound`). Known limit: online, another player's suppressor is not on the wire yet, so theirs
-> sounds unsuppressed until `shot` carries it.
+> sounds unsuppressed until `shot` carries it. Later that day the guns, the dead, reloads, steps, doors and loot were
+> replaced with CC0 recordings (sources in `scripts/warfare-sound/README.md`).
 
 ---
 

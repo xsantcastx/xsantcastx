@@ -11,6 +11,7 @@
  * - Right-click (long-press on a phone) to use medicine, to fit, or to take from the ground.
  * Pure TypeScript, no DOM: the server runs it too.
  */
+import { readyThrowable } from './arms';
 import { gunRecord } from './guns';
 import {
   addToBag, blockFree, createInventory, equip, equipped, inBag, type Inventory, type ItemInst, moveInBag, newItem, release, slotOf,
@@ -19,8 +20,11 @@ import { ammoFor, ARMOUR_CAP, type EquipSlot, EQUIP_SLOTS, fits, GEAR_SLOTS, gun
 import { sameParty } from './party';
 import { record } from './ledger';
 import { dropItem, LOOT_REACH, sizer, spill, takeFromPile } from './loot';
+import { buy, sell } from './shop';
+import { postBounty, turnIn } from './bounty';
+import { buySkin, paintGun, wearSkins } from './skins';
 import type { BagStateMsg, ItemView } from './protocol';
-import type { WeaponId } from './rules';
+import { SOLDIER_HP, type WeaponId } from './rules';
 import type { Soldier, World } from './world';
 
 export type BagOp =
@@ -30,13 +34,19 @@ export type BagOp =
   | { op: 'detach'; gun: number; mount: Mount }
   | { op: 'drop'; uid: number }
   | { op: 'take'; pile: number; uid?: number }
-  | { op: 'use'; uid: number };
+  | { op: 'use'; uid: number }
+  | { op: 'buy'; id: string }
+  | { op: 'sell'; uid: number }
+  | { op: 'post'; target: string; pay: number }
+  | { op: 'turnin' }
+  | { op: 'buySkin'; hand: 0 | 1; id: string }
+  | { op: 'paint'; hand: 0 | 1; id: string };
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
 
-/** The start kit a fresh soldier carries besides the two guns (enough for two fights, then loot). */
-export const START_BAG: readonly [string, number][] = [['ammo_rifle', 90], ['ammo_pistol', 36], ['bandage', 2]];
+/** The start kit a fresh soldier carries besides the two guns (enough for two fights, then loot; one frag shows what the throw key is for). */
+export const START_BAG: readonly [string, number][] = [['ammo_rifle', 90], ['ammo_pistol', 36], ['bandage', 2], ['frag', 1]];
 
 /** A fresh bag for a new or respawned soldier, with the start kit. */
 export function freshBag(w: World, s: Soldier): Inventory {
@@ -44,6 +54,7 @@ export function freshBag(w: World, s: Soldier): Inventory {
   s.inv = inv;
   handsToBag(w, s);
   for (const [id, n] of START_BAG) addToBag(inv, sizer(w), id, n);
+  readyThrowable(w, s);
   return inv;
 }
 
@@ -79,6 +90,7 @@ function bagToHands(w: World, s: Soldier): void {
     s.guns[k] = { id: itemDef(inst.id)!.gun!.weapon, ammo: inst.ammo ?? 0, serial: inst.serial };
     if (s.active === k) { s.reloadUntil = 0; s.nextShotAt = Math.max(s.nextShotAt, w.time + 0.5); }
   });
+  wearSkins(w, s);
 }
 
 /** Armour, bag rows and goggles from what is worn. */
@@ -131,6 +143,22 @@ function gunItem(s: Soldier, uid: number): ItemInst | undefined {
   return inst?.serial ? inst : undefined;
 }
 
+/**
+ * Gear just put in the bag that fills an empty place goes straight on: a helmet on a bare head, a backpack on a
+ * bare back (the PUBG and Apex rule). A better find never replaces what you chose to wear. True if it went on.
+ */
+export function wearIfBare(w: World, s: Soldier, uid: number): boolean {
+  const slot = bareSlot(s, s.inv.items.get(uid)?.id ?? '');
+  return !!slot && applyBagOp(w, s, { op: 'equip', uid, slot });
+}
+
+/** The empty body slot this gear would fill, or null. */
+export function bareSlot(s: Soldier, id: string): EquipSlot | null {
+  const d = itemDef(id);
+  const slot = d?.gear || d?.melee ? d.slot as EquipSlot : null;
+  return slot && !equipped(s.inv, slot) ? slot : null;
+}
+
 /** Apply one action from the Bag screen. False (and nothing changed) when it is not allowed. */
 export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
   if (!s.alive || s.risen) return false;
@@ -169,6 +197,12 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
       break;
     }
     case 'use': ok = startUse(w, s, op.uid); break;
+    case 'buy': ok = buy(w, s, op.id); break;
+    case 'sell': ok = sell(w, s, op.uid); break;
+    case 'post': ok = postBounty(w, s, op.target, op.pay); break;
+    case 'turnin': ok = turnIn(w, s) > 0; break;
+    case 'buySkin': ok = buySkin(w, s, op.hand, op.id); break;
+    case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
   }
   if (ok) s.invRev = (s.invRev ?? 0) + 1;
   return ok;
@@ -227,6 +261,17 @@ function clampMagazine(w: World, s: Soldier): void {
     const mag = handStats(w, s, k).magazine;
     if (g.ammo > mag) { if (!s.bot) addToBag(s.inv, sizer(w), ammoFor(g.id), g.ammo - mag); g.ammo = mag; }
   }
+}
+
+/** The medicine the heal key takes: the antidote when infected, else the smallest thing that covers the wound. */
+export function bestMedicine(s: Soldier): ItemInst | null {
+  const have = s.inv.bag.map(p => s.inv.items.get(p.uid)!).filter(i => itemDef(i.id)?.med);
+  if (s.infection) { const a = have.find(i => itemDef(i.id)!.med!.cures); if (a) return a; }
+  const missing = SOLDIER_HP - s.hp;
+  if (missing < 1) return null;
+  const heal = (i: ItemInst) => itemDef(i.id)!.med!.heal;
+  const heals = have.filter(i => heal(i) > 0).sort((a, b) => heal(a) - heal(b));
+  return heals.find(i => heal(i) >= missing) ?? heals[heals.length - 1] ?? null;
 }
 
 // ── Medicine ───────────────────────────────────────────────────────────────
@@ -291,13 +336,16 @@ const itemView = (i: ItemInst): ItemView => (i.serial ? [i.uid, i.id, i.qty, i.s
 export function bagState(w: World, s: Soldier): BagStateMsg {
   const atts: Record<string, string[]> = {};
   for (const i of s.inv.items.values()) if (i.serial) atts[i.serial] = gunRecord(w.armory, i.serial)?.attachments.map(a => a.id) ?? [];
+  const paint: Record<string, string> = {};
+  for (const g of s.guns) { const skin = gunRecord(w.armory, g.serial)?.skin; if (skin) paint[g.serial] = skin; }
   const piles = w.loot.piles.filter(p => Math.hypot(p.x - s.x, p.y - s.y) <= LOOT_REACH * 1.5).map(p => {
     for (const i of p.items) if (i.serial) atts[i.serial] = gunRecord(w.armory, i.serial)?.attachments.map(a => a.id) ?? [];
     return { id: p.id, x: p.x, y: p.y, ...(p.of ? { of: p.of } : {}), items: p.items.map(itemView) };
   });
   return {
+    skins: s.skins ?? {}, paint,
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
-    equip: { ...s.inv.equip }, atts, scrap: s.scrap ?? 0, piles,
+    equip: { ...s.inv.equip }, atts, scrap: s.scrap ?? 0, piles, ...(s.using ? { using: [s.using.id, s.using.until] as [string, number] } : {}),
   };
 }
 
@@ -308,6 +356,7 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
   s.inv.bag = m.bag.map(([uid, x, y, rot]) => ({ uid, x, y, rot: rot === 1 }));
   s.inv.equip = { ...m.equip };
   s.scrap = m.scrap;
+  s.using = m.using ? { id: m.using[0], until: m.using[1] } : null;
   for (const [serial, ids] of Object.entries(m.atts)) {
     const g = w.armory.guns.get(serial);
     const list = ids.map(id => ({ id, dmgPct: itemDef(id)?.attachment?.fx.dmgPct ?? 0 }));
@@ -320,6 +369,8 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
       });
     }
   }
+  s.skins = m.skins;
+  for (const g of s.guns) { const r = w.armory.guns.get(g.serial); if (r) r.skin = m.paint[g.serial]; }
   // Loot within reach: replace the piles near you, keep the rest (they are out of reach anyway).
   const ids = new Set(m.piles.map(p => p.id));
   w.loot.piles = w.loot.piles.filter(p => !ids.has(p.id) && Math.hypot(p.x - s.x, p.y - s.y) > LOOT_REACH * 1.5)

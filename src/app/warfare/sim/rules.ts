@@ -48,7 +48,24 @@ export const EXIT_MAX = 4;
 export const EXIT_MIN_APART = Math.PI / 4;
 export const DOOR_CLEAR = 1.2 * TILE;
 
-/** Shooting or being shot outside a safe zone tags you: the Haven border blocks you while tagged. */
+/**
+ * Haven's keepers, in tiles from its centre: Mags (sells and buys, sim/shop.ts) by the supply stack, Doc Ivy (cures
+ * and heals) by the west tent, the Judge (pays for heads, sim/bounty.ts) by his board. All stand clear of the exit lanes (collision.spec.ts) and in sight of the fire.
+ */
+export const HAVEN_KEEPERS = [
+  { id: 'mags', dx: 3.86, dy: 2.11 },
+  { id: 'ivy', dx: -2.9, dy: 1.75 },
+  { id: 'judge', dx: 2.35, dy: -2.65 },
+] as const;
+export type KeeperId = (typeof HAVEN_KEEPERS)[number]['id'];
+/** The Wanted board, in tiles from Haven's centre: across the camp from the gates' lanes, its face to the camera. */
+export const HAVEN_BOARD = { dx: 3.3, dy: -4.1, rot: Math.PI / 4 } as const;
+
+/**
+ * A fight between soldiers (a hit given or taken, or a risen player's bite) tags both: the Haven border blocks you
+ * while tagged, so nobody shoots and ducks inside. The ordinary dead never tag: with them behind you, Haven is where
+ * you run (a simulated newcomer spent 4 to 5 minutes of every 30 shut out at the gate over Walkers).
+ */
 export const COMBAT_TAG_S = 10;
 /** Protection after walking out of Haven, cancelled when you fire. */
 export const SPAWN_SHIELD_S = 3;
@@ -137,12 +154,16 @@ export const VISION_RANGE = 15 * TILE;
 export const VISION_FOV = (100 * Math.PI) / 180;
 export const AWARENESS = 1.6 * TILE;
 
-/** Stand-in soldiers so a front feels alive before the multiplayer server is live. */
+/**
+ * Night sight (docs/warfare/design/night-kit.md). Bare eyes reach two thirds as far in full night, so a Walker
+ * shows about ten tiles out: still two seconds of warning at a run. A gun torch gives the whole cone back and
+ * shows you to everyone (the dead notice you 1.3 times as far off, players see you at full range). Night vision
+ * gives it back with nothing shown. Thermal reaches a little further than daylight and body heat glows.
+ */
+export const NIGHT_KIT = { bareEyes: 0.65, thermal: 1.15, torchSeenByDead: 1.3 } as const;
+
+/** Bot soldiers on a front with no server; how they see, shoot and move is in sim/bots.ts. */
 export const BOT_COUNT = 7;
-export const BOT_SIGHT = 430;
-/** Radians of aim error a bot adds to every shot. */
-export const BOT_AIM_ERROR = 0.18;
-export const BOT_RETREAT_HP = 35;
 
 /** Heat 1 next to Haven up to 5 in the far corners. */
 export function heatAt(x: number, y: number): number {

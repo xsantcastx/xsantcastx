@@ -130,7 +130,7 @@ export class FrontNet {
     if (!me) return;
 
     if (this.room && this.serverId) {
-      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: input.reload, swap: input.swap, stance: input.stance ?? null, use: !!input.use, barricade: !!input.barricade };
+      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: input.reload, swap: input.swap, stance: input.stance ?? null, use: !!input.use, barricade: !!input.barricade, toss: input.toss ?? 0, strike: !!input.strike };
       this.room.send('input', msg);
       this.pending.push(msg);
       if (this.pending.length > SIM_HZ * 2) this.pending.shift();
@@ -194,6 +194,7 @@ export class FrontNet {
       case 'zombieKill': return { ...e, killer: id(e.killer) };
       case 'death': return { ...e, victim: id(e.victim), by: id(e.by) };
       case 'bite': return { ...e, target: id(e.target) };
+      case 'throw': case 'swing': return { ...e, by: id(e.by) };
       default: return e;
     }
   }

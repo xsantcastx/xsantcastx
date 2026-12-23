@@ -8,29 +8,33 @@
  * Esc (or the Locker button) opens the Locker: loadout, skins and your ledger stats, with the war zone still
  * running behind it. The Locker and the phone buttons are plain DOM so they are real, focusable, ≥ 44 px buttons.
  */
+import { ICONS } from './client/icons';
+import type { Stance } from './sim/rules';
+import { bagArtVars, loadStonePhoto } from './client/bag-art';
 import { cornerUrl, ironUrl, paperBloodUrl, paperUrl, wearUrl } from './client/grime';
 import {
-  afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, NgZone, signal, viewChild,
+  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, NgZone, signal, viewChild, viewChildren,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslationService } from '../translation.service';
 import { WARFARE_I18N } from './warfare.i18n';
 import { WARFARE_ITEMS_I18N } from './warfare-items.i18n';
+import { posterAmounts } from './client/bounty-view';
+import { posterFee } from './sim/bounty';
+import { SKINS } from './sim/skins';
 import { metres, WarfareGame, type LockerView } from './client/game';
 
-export type LockerTab = 'loadout' | 'skins' | 'stats' | 'front';
+export type LockerTab = 'loadout' | 'today' | 'bounties' | 'skins' | 'stats' | 'front';
 
-/** Placeholder skins: cosmetic only, never sold for real money. Only Factory is owned today. */
-export const SKINS = [
-  { id: 'factory', color: '#5b544a', owned: true },
-  { id: 'ash', color: '#8d877c', owned: false },
-  { id: 'rust', color: '#8a3f1e', owned: false },
-  { id: 'bone', color: '#d9ccb0', owned: false },
-  { id: 'night', color: '#1f2633', owned: false },
-  { id: 'ember', color: '#c4541f', owned: false },
-  { id: 'moss', color: '#4e5a32', owned: false },
-  { id: 'blood', color: '#6e1717', owned: false },
-] as const;
+/**
+ * A browser only turns the first finger's tap into a click. With one thumb on the move stick, every button
+ * under the other thumb (Reload, Swap, Heal, Bag…) did nothing, so that tap is clicked here.
+ */
+function secondThumb(e: PointerEvent): void {
+  if (e.pointerType !== 'touch' || e.isPrimary) return;
+  const button = (e.target as Element).closest?.('button');
+  if (button?.contains(document.elementFromPoint(e.clientX, e.clientY))) button.click();
+}
 
 @Component({
   selector: 'app-warfare',
@@ -52,6 +56,12 @@ export class WarfareComponent {
   readonly started = signal(false);
   readonly menuOpen = signal(false);
   readonly touch = signal(false);
+  /** What the phone's throw button throws; null hides it. */
+  readonly throwable = signal<{ id: string; qty: number } | null>(null);
+  readonly icons = ICONS;
+  /** The stance button's figure: standing, half as tall, or lying down, as you are now. */
+  readonly posture = signal<Stance>('stand');
+  readonly figure = computed(() => ({ stand: null, crouch: 'translate(0 8.8) scale(1 .6)', prone: 'rotate(-90 12 12) translate(-7 0)' })[this.posture()]);
   readonly tab = signal<LockerTab>('loadout');
   /** Which gun the Locker's detail card shows (0 main, 1 secondary). */
   readonly pick = signal<0 | 1>(0);
@@ -61,6 +71,7 @@ export class WarfareComponent {
   /** The war paper's painted layers (client/grime.ts), made the first time the Locker opens. */
   readonly paperBg = signal('');
   readonly skins = SKINS;
+  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'bounties', 'skins', 'stats', 'front'];
   readonly metres = metres;
   private game: WarfareGame | null = null;
   private refresh = 0;
@@ -75,17 +86,28 @@ export class WarfareComponent {
       this.touch.set(matchMedia('(pointer: coarse)').matches);
       // Site chrome that docks around the game (the consent bar) dresses in Warfare iron while this is mounted.
       document.documentElement.classList.add('wf-on');
+      // The HUD canvas draws in Cinzel and Alegreya: fetch both now so its first labels are not drawn in a fallback face.
+      void document.fonts?.load('700 11px Cinzel');
+      void document.fonts?.load('600 13px Alegreya');
+      // The Locker wears the Bag's stone, iron frame and plaque (one look for every page).
+      const host = this.el.nativeElement as HTMLElement;
+      void loadStonePhoto().then(() => { for (const [k, v] of Object.entries(bagArtVars())) host.style.setProperty(k, v); });
       this.zone.runOutsideAngular(() => {
         this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
           t: (key, vars) => this.t(key, vars),
           touch: this.touch(),
           onMenu: () => this.zone.run(() => this.toggleMenu()),
+          // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
+          onThrowable: held => this.throwable.set(held),
+          onStance: s => this.posture.set(s),
+          onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
           hud: this.hud().nativeElement,
           chat: this.chat().nativeElement,
           bag: this.bagHost().nativeElement,
         });
         this.game.start();
       });
+      (this.el.nativeElement as HTMLElement).addEventListener('pointerup', secondThumb);
       this.showSound();
       this.started.set(true);
     });
@@ -104,6 +126,7 @@ export class WarfareComponent {
     const open = !this.menuOpen();
     this.menuOpen.set(open);
     clearInterval(this.refresh);
+    this.judgeSays.set(null);
     if (!open) return;
     // The fight goes on behind the Locker, so its numbers refresh once a second while it is open.
     this.paint();
@@ -150,6 +173,75 @@ export class WarfareComponent {
   report(id: string): void { this.game?.report(id); }
   leaveParty(): void { this.game?.leaveParty(); this.view.set(this.game?.locker() ?? null); }
 
+  // ── The Judge's board ────────────────────────────────────────────────────
+  readonly amounts = posterAmounts;
+  readonly fee = posterFee;
+  readonly target = signal('');
+  readonly price = signal(0);
+  /** What the Judge last said. */
+  readonly judgeSays = signal<{ key: string; vars: Record<string, string | number>; bad: boolean } | null>(null);
+  private readonly posters = viewChildren<ElementRef<HTMLCanvasElement>>('poster');
+  private readonly judgeMap = viewChild<ElementRef<HTMLCanvasElement>>('judgeMap');
+  private readonly drawn = new WeakMap<HTMLCanvasElement, string>();
+
+  /** Posters and the map are painted when what they show has changed. */
+  private readonly paintBoard = effect(() => {
+    const b = this.view()?.bounties, game = this.game;
+    if (!b || !game) return;
+    this.posters().forEach((ref, i) => {
+      const who = b.wanted[i], cv = ref.nativeElement;
+      if (!who) return;
+      const sig = `${who.id}:${who.pay}:${who.gun?.tier ?? ''}:${game.hasFace(who.id)}`;
+      if (this.drawn.get(cv) === sig) return;
+      this.drawn.set(cv, sig);
+      game.poster(cv, who);
+    });
+    const map = this.judgeMap();
+    if (map) game.bountyMap(map.nativeElement);
+  });
+
+  headNames(heads: readonly { name: string }[]): string { return heads.map(h => h.name).join(', '); }
+  seconds(s: number): number { return Math.round(s); }
+  /** The one picked, or whoever killed you most. */
+  targetOf<T extends { id: string }>(list: readonly T[]): T { return list.find(s => s.id === this.target()) ?? list[0]; }
+  payOf(scrap: number): number { const can = posterAmounts(scrap); return can.includes(this.price()) ? this.price() : can[0]; }
+
+  turnIn(due: number): void {
+    const ok = this.game?.trade({ op: 'turnin' }) ?? false;
+    this.judgeSays.set(ok ? { key: 'warfare.bounty.says.paid', vars: { n: due.toLocaleString() }, bad: false } : { key: 'warfare.bounty.says.no', vars: {}, bad: true });
+    this.view.set(this.game?.locker() ?? null);
+  }
+
+  /** Go after someone, and get out there: the arrow leads the way. */
+  hunt(id: string, on: boolean): void {
+    this.game?.hunt(id);
+    if (on) this.toggleMenu(); else this.view.set(this.game?.locker() ?? null);
+  }
+
+  post(id: string, name: string, pay: number): void {
+    const ok = this.game?.trade({ op: 'post', target: id, pay }) ?? false;
+    this.judgeSays.set({ key: ok ? 'warfare.bounty.says.posted' : 'warfare.bounty.says.no', vars: { name, n: pay.toLocaleString() }, bad: !ok });
+    this.view.set(this.game?.locker() ?? null);
+  }
+
+  /** A skin in the Skins tab: put it on the picked gun, buying it with that gun's kills when it is not yours yet. */
+  skin(id: string): void {
+    const g = this.game;
+    if (!g) return;
+    g.trade({ op: g.locker().skins[this.pick()].owned.includes(id) ? 'paint' : 'buySkin', hand: this.pick(), id });
+    this.view.set(g.locker());
+  }
+
+  /** Skip the first-steps guide, or start it again (and go and see it). */
+  guide(on: boolean): void {
+    this.game?.setGuide(on);
+    this.toggleMenu();
+  }
+
+  heal(): void {
+    this.game?.press('heal');
+  }
+
   /** Locker footer: sound on/off and how loud. Moving the slider while muted turns the sound back on. */
   toggleSound(): void { this.game?.sound.set({ muted: !this.muted() }); this.showSound(); }
   setVolume(percent: number): void { this.game?.sound.set({ volume: percent / 100, muted: percent === 0 }); this.showSound(); }
@@ -170,19 +262,18 @@ export class WarfareComponent {
     this.game?.press('swap');
   }
 
+  toss(): void { this.game?.press('throw'); }
+  hit(): void { this.game?.press('hit'); }
+
   /** Phone "Use": a tap opens or shuts the nearest door; held past a moment, it boards up instead. */
-  private useAt = 0;
   useDown(): void {
-    this.useAt = performance.now();
-    this.useTimer = setTimeout(() => this.game?.holdUse(true), 300);
+    this.useTimer = setTimeout(() => { this.useTimer = null; this.useHeld = true; this.game?.holdUse(true); }, 300);
   }
   private useTimer: ReturnType<typeof setTimeout> | null = null;
+  private useHeld = false;
+  /** Asks whether the hold began, not how long it was: on a slow phone the timer runs late, and a press between the two did nothing. */
   useUp(): void {
-    if (!this.useAt) return;
-    if (this.useTimer) clearTimeout(this.useTimer);
-    this.useTimer = null;
-    if (performance.now() - this.useAt < 300) this.game?.press('use');
-    this.game?.holdUse(false);
-    this.useAt = 0;
+    if (this.useTimer) { clearTimeout(this.useTimer); this.useTimer = null; this.game?.press('use'); }
+    if (this.useHeld) { this.useHeld = false; this.game?.holdUse(false); }
   }
 }

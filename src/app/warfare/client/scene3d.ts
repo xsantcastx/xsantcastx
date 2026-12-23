@@ -13,34 +13,63 @@ import {
   Color, CylinderGeometry, DirectionalLight, DynamicDrawUsage, Group, HemisphereLight,
   InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
   OrthographicCamera, PCFShadowMap, Plane, PlaneGeometry, PointLight, Raycaster, RingGeometry, Scene, SphereGeometry,
-  Sprite, SpotLight, SpriteMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material,
+  Sprite, SpotLight, SpriteMaterial, SRGBColorSpace, type Texture, Vector2, Vector3, WebGLRenderer, type Material,
 } from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { Tile, tileAt, type WarMap } from '../sim/map';
-import { activeOutpost, EXIT_WIDTH, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
-import type { Soldier, World, Zombie } from '../sim/world';
+import { activeOutpost, EXIT_WIDTH, HAVEN_KEEPERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, STANCES, TILE } from '../sim/rules';
+import { gogglesOn, type Goggles, type Soldier, torchLit, type World, type Zombie, type WarEvent } from '../sim/world';
+import { gunRecord } from '../sim/guns';
+import { skinDef } from '../sim/skins';
 import { buildCity, type CityKit } from './city';
 import { buildHouseArt, planHouses, type HouseArt } from './houses3d';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
+import { carried } from '../sim/bounty';
+import { BountyBoard, mugshot } from './board3d';
+import type { Wanted } from './bounty-view';
 import { exitLanes, placeProps, safeZones } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
 import { bloodTexture, brickTexture, FLOOR_SPAN, floorTextures, glowTexture, stoneTopTexture, woodTexture } from './textures';
 import { clockAt, kindOf } from '../sim/zombies';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
-import { animateSoldierModel, animateUndeadModel, fallModel, modelRig, OTHER_LOOK, type Stance, WarModels } from './models';
-import { GEAR_SLOTS } from '../sim/items';
+import { FrameGovernor } from './frame-governor';
+import { InstanceFields } from './instance-field';
+import { animateSoldierModel, animateUndeadModel, fallModel, modelRig, OTHER_LOOK, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
+import { GEAR_SLOTS, itemDef } from '../sim/items';
+import { BUTT } from '../sim/arms';
 import { equipped } from '../sim/inventory';
+import { KEEPER_REACH } from '../sim/shop';
+import { ArmsArt } from './arms3d';
+import { SupplyArt } from './supply3d';
 
 const WALL_H = 1.35;
 const CRATE_H = 0.6;
 const CHEST = FIGURE_CHEST;
 /** How long a fallen soldier or zombie lies there (s), and how many bodies at once. */
 const FALLEN_S = 20, FALLEN_MAX = 16;
+/** The longest fall clip, with a margin. */
+const FALLING_S = 4;
 /** Camera direction: 45° round, about 30° down, like the classic isometric ARPGs. */
 const CAM_DIR = new Vector3(1, 0.82, 1).normalize();
+/** Screen right and screen depth (toward the camera), along the ground. */
+const GROUND_RIGHT = new Vector3(1, 0, -1).normalize(), GROUND_NEAR = new Vector3(1, 0, 1).normalize();
+/** How far a tile of height moves a point up the screen, counted in ground depth. */
+const HEIGHT_DEPTH = Math.hypot(CAM_DIR.x, CAM_DIR.z) / CAM_DIR.y;
+/** The tallest thing that shows a shadow on itself (roof ridges), in tiles. */
+const TALLEST = 3;
+/** Moon shadow sharpness (map texels per tile), and the largest map side; phones get a lighter one. */
+const SHADOW = { desk: { perTile: 36, max: 2048, torch: 1024 }, phone: { perTile: 26, max: 1024, torch: 512 } };
+/** Moon shadow bias, in tiles. */
+const SHADOW_BIAS = 0.12;
+/** Figures this far (tiles) past the edge of the screen are still drawn, for the shadows they throw in. */
+const EDGE = 2.5;
+/** Time (ms) a frame may spend sending textures to the GPU while new models wait to be shown. */
+const UPLOAD_MS = 6;
+
+const KEEPER_MODEL: Readonly<Record<KeeperId, string>> = { mags: 'trader', ivy: 'doc_ivy', judge: 'bounty_keeper' };
 
 interface Fx { mesh: Object3D; age: number; life: number }
 
@@ -74,6 +103,7 @@ export class WarScene {
   private w = 1;
   private h = 1;
   private flashAt = -1;
+  private eyes: Goggles = null;
   private readonly focus = new Vector3();
   private readonly glows: Sprite[] = [];
   /** Wall instances, by tile, so the ones between the camera and you can be cut down. */
@@ -85,6 +115,11 @@ export class WarScene {
   /** Builds Runners, Bloaters and risen soldiers (Walkers when it returns null use walkerFigure). Swap for real models. */
   zombieFactory: ZombieFigureFactory = placeholderZombieFigure;
   private readonly risen = new Map<string, Group>();
+  /** Mags and Doc Ivy at their posts (sim/rules.ts HAVEN_KEEPERS), once their models are in. */
+  private readonly keepers: Group[] = [];
+  /** The Wanted board by the Judge, and every face photographed for it (null: their clothes are still loading). */
+  private board: BountyBoard | null = null;
+  private readonly faces = new Map<string, HTMLCanvasElement>();
   /** Soldiers and zombies who just died: the body falls where it stood, lies there a while, then sinks away. */
   private readonly fallen: { id: string; fig: Group; x: number; y: number; age: number }[] = [];
   /** Zombie kills whose zombie is still drawn: online it leaves the snapshots a moment after the news. */
@@ -94,16 +129,37 @@ export class WarScene {
   /** Daylight 0 (night) … 1 (full day), from applyDaylight. */
   private day = 0;
   private readonly sunOffset = new Vector3();
+  /** The moon's shadow box, fitted to what the camera sees (fitMoon): its axes, texel size, and the day it was fitted for. */
+  private readonly moonX = new Vector3();
+  private readonly moonY = new Vector3();
+  private moonTexel = 1;
+  private moonDay = -1;
+  /** Half the ground the camera sees, in tiles: across the screen, and in depth. */
+  private readonly view = { x: 10, z: 10 };
+  private frameNo = 0;
+  private disposed = false;
+  private dpr = 1;
+  private readonly governor = new FrameGovernor();
+  /** Automated browsers draw on the CPU: they would always end at the smallest picture, so they keep the full one. */
+  private readonly governed = typeof navigator !== 'undefined' && !navigator.webdriver;
   private dressing: Dressing | null = null;
+  /** The city's walls, props and decals, packed to what the camera sees. */
+  private readonly fields = new InstanceFields(this.scene);
   /** The Forge city kit once loaded: it replaces the box walls, crates and built-in props. */
   private city: CityKit | null = null;
   /** Doors, windows and roofs of the enterable houses (client/houses3d.ts) once loaded. */
   private houses: HouseArt | null = null;
   /** The Forge's soldier and undead models once loaded (client/models.ts); built figures until then. */
   private models: WarModels | null = null;
+  /** The supply plane, its crate and the flare (client/supply3d.ts). */
+  private readonly supply: SupplyArt;
+  /** Grenades, fire and lures (client/arms3d.ts). */
+  private readonly arms: ArmsArt;
 
-  constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  /** `phone`: lighter shadow maps, each redrawn every other frame, and the smaller model files. */
+  constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string, private readonly phone = false) {
+    // No MSAA on the canvas: the scene is drawn into the composer's own targets, and only a flat copy lands here.
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -124,12 +180,10 @@ export class WarScene {
 
     this.scene.add(this.ambient, this.hemi);
     this.moon.castShadow = true;
-    this.moon.shadow.mapSize.set(1536, 1536);
-    const sc = this.moon.shadow.camera;
-    sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 80;
-    this.moon.shadow.bias = -0.0015;
+    this.moon.shadow.camera.up.copy(GROUND_NEAR); // the box turns with the screen, so it can hug it
     this.torch.castShadow = true;
-    this.torch.shadow.mapSize.set(1024, 1024);
+    this.torch.shadow.mapSize.setScalar(SHADOW[phone ? 'phone' : 'desk'].torch);
+    if (phone) this.moon.shadow.autoUpdate = this.torch.shadow.autoUpdate = false; // render() takes turns
     this.torch.shadow.bias = -0.002;
     this.scene.add(this.torch, this.torch.target);
     this.scene.add(this.moon, this.moon.target, this.lantern, this.flash, this.havenFire, this.outpostFire);
@@ -143,9 +197,14 @@ export class WarScene {
     };
 
     this.buildMap(world);
-    WarModels.load().then(m => {
+    this.supply = new SupplyArt(this.scene);
+    this.arms = new ArmsArt(this.scene, id => this.models?.loose(id) ?? null);
+    WarModels.load(phone).then(async m => {
+      await this.upload(m.materials());
       this.models = m;
       this.dropFigures();
+      void this.addKeepers(m);
+      void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
     }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));
     this.rings = this.buildSafeZones(world.map);
@@ -240,16 +299,23 @@ export class WarScene {
     crateMesh.count = crates.length;
     crateMesh.castShadow = true; crateMesh.receiveShadow = true;
     this.scene.add(crateMesh);
-    this.dressing = buildDressing(this.scene, map);
+    this.dressing = buildDressing(this.scene, this.fields, map);
     // The city kit streams in after the first frame; the boxes stand in until it has (or if it fails).
     planHouses(map).then(async houses => {
-      const city = await buildCity(this.scene, map, placeProps(map, 7), houses.statics);
-      this.houses = await buildHouseArt(this.scene, map, houses).catch(err => { console.warn('Warfare house art did not load.', err); return null; });
+      const [city, art] = await Promise.all([
+        buildCity(this.fields, map, placeProps(map, 7), houses.statics),
+        buildHouseArt(this.scene, map, houses).catch(err => { console.warn('Warfare house art did not load.', err); return null; }),
+      ]);
+      await this.upload([...city.fields.map(f => f.mesh), ...(art?.meshes() ?? [])].map(mesh => mesh.material as Material));
+      for (const f of city.fields) this.fields.show(f, true);
+      art?.show();
+      this.houses = art;
       this.city = city;
       wallMesh.visible = false;
       crateMesh.visible = false;
-      for (const mesh of this.dressing?.kitted ?? []) mesh.visible = false;
+      for (const f of this.dressing?.kitted ?? []) this.fields.show(f, false);
       city.cut(this.cutaway);
+      if (!this.governed) (window as unknown as Record<string, unknown>)['__warfareCity'] = true;
     }).catch(err => console.warn('Warfare city kit did not load; keeping the plain walls.', err));
   }
 
@@ -323,9 +389,7 @@ export class WarScene {
   // ── Figures ───────────────────────────────────────────────────────────────
 
   private soldierFigure(s: Soldier): Group {
-    const g = this.models ? this.models.soldier(this.models.loaded(this.worn(s))) : makeSoldierMesh(s.id === this.meId);
-    this.scene.add(g);
-    return g;
+    return this.models ? this.models.soldier(this.models.loaded(this.worn(s))) : makeSoldierMesh(s.id === this.meId);
   }
 
   /** The Forge pieces a soldier is drawn in: what they wear, or a scavenger's kit when their body isn't sent to us. */
@@ -337,13 +401,63 @@ export class WarScene {
       if (it && this.models?.wearable(it.id)) ids.push(it.id);
     }
     // Players start in the base body (undershirt and shorts); a bot with nothing on wears the scavenger kit.
-    return ids.length || !s.bot ? ids : OTHER_LOOK;
+    const look = ids.length || !s.bot ? ids : OTHER_LOOK;
+    return this.sacks.has(s.id) ? [...look, 'bounty_sack_worn'] : look;
+  }
+
+  /** Who carries a head right now: the sack hangs from their belt. */
+  private sacks = new Set<string>();
+
+  /** News for the board, about once a second: who is wanted, and who walks about with a head. */
+  bounties(world: World, list: readonly Wanted[], t: (key: string, vars?: Record<string, string | number>) => string): void {
+    this.sacks = new Set([...world.soldiers.values()].filter(s => s.alive && carried(world, s).length).map(s => s.id));
+    const c = MAP_PX / 2 / TILE;
+    if (Math.hypot(this.focus.x - c, this.focus.z - c) < 30) this.board?.show(list, t, id => this.face(world, id));
+  }
+
+  /** This soldier's mugshot for their poster, taken once; null while their models load. */
+  face(world: World, id: string): HTMLCanvasElement | null {
+    const have = this.faces.get(id), s = world.soldiers.get(id);
+    if (have || !s || !this.models) return have ?? null;
+    const look = this.worn(s).filter(p => p !== 'bounty_sack_worn'), ready = this.models.loaded(look);
+    if (ready.length < look.length) return null;
+    let turn = 0;
+    for (const ch of id + s.name) turn = (turn * 31 + ch.charCodeAt(0)) % 1000;
+    const cv = mugshot(this.renderer, this.models.soldier(ready), (turn / 1000 - 0.5) * 1.1);
+    if (cv) this.faces.set(id, cv);
+    return cv;
   }
 
   private walkerFigure(type: string): Group {
-    const g = this.models?.undead(type as Parameters<WarModels['undead']>[0]) ?? makeZombieMesh(type);
-    this.scene.add(g);
-    return g;
+    return this.models?.undead(type as Parameters<WarModels['undead']>[0]) ?? makeZombieMesh(type);
+  }
+
+  /** A figure in or out of the scene: out of it, its bones cost nothing. */
+  private show(fig: Group, on: boolean): void {
+    fig.visible = on;
+    if (on && !fig.parent) this.scene.add(fig);
+    else if (!on && fig.parent) this.scene.remove(fig);
+  }
+
+  /** Is sim point (x, y) on screen, or close enough that a figure there could reach in? */
+  private near(x: number, y: number): boolean {
+    const dx = x / TILE - this.focus.x, dz = y / TILE - this.focus.z;
+    return Math.abs(dx - dz) * Math.SQRT1_2 < this.view.x + EDGE && Math.abs(dx + dz) * Math.SQRT1_2 < this.view.z + EDGE * HEIGHT_DEPTH;
+  }
+
+  /** Send these materials' textures to the GPU a few a frame, so nothing freezes when their models appear. */
+  private async upload(materials: Iterable<Material>): Promise<void> {
+    const maps = new Set<Texture>();
+    for (const m of new Set(materials)) for (const v of Object.values(m)) if ((v as Texture | null)?.isTexture) maps.add(v as Texture);
+    let from = performance.now();
+    for (const t of maps) {
+      if (this.disposed) return;
+      this.renderer.initTexture(t);
+      if (this.governed && performance.now() - from > UPLOAD_MS) {
+        await new Promise(r => requestAnimationFrame(r));
+        from = performance.now();
+      }
+    }
   }
 
   /** Models arrived: drop every built figure; each is made again, as a model, on the next frame. */
@@ -378,6 +492,36 @@ export class WarScene {
     }
   }
 
+  /** The supply crate broken open: planks fly. */
+  addBurst(x: number, y: number): void {
+    const mat = new MeshBasicMaterial({ color: 0x6a4a2a });
+    for (let i = 0; i < 16; i++) {
+      const s = new Mesh(this.geos['spark'], mat);
+      s.scale.set(5, 1, 1.6);
+      s.rotation.set(Math.random() * 3, Math.random() * 6, Math.random() * 3);
+      s.position.set(x / TILE, 0.4, y / TILE);
+      s.userData['v'] = new Vector3((Math.random() - 0.5) * 5, 2 + Math.random() * 2.5, (Math.random() - 0.5) * 5);
+      this.scene.add(s);
+      this.fx.push({ mesh: s, age: 0, life: 0.7 });
+    }
+  }
+
+  /** A throw, a burst or a swing, as the sim tells it (sim/arms.ts). */
+  addArms(e: Extract<WarEvent, { type: 'throw' | 'burst' | 'swing' }>, now: number): void {
+    if (e.type === 'burst') {
+      this.arms.burst(e.item, e.x, e.y, now);
+      if (itemDef(e.item)?.throwable?.does !== 'blast') return;
+      this.flash.position.set(e.x / TILE, 1, e.y / TILE);
+      this.flashAt = 0;
+      return;
+    }
+    if (e.type === 'throw') this.arms.thrown(e);
+    const fig = this.soldiers.get(e.by);
+    if (!fig?.visible) return;
+    if (e.type === 'throw') this.models?.act(fig, 'throw', e.item, THROW_CLIP_S);
+    else this.models?.act(fig, e.item === 'butt' ? 'butt' : 'swing', e.item, Math.min(0.6, (itemDef(e.item)?.melee ?? BUTT).every));
+  }
+
   addBlood(x: number, y: number): void {
     const d = new Mesh(this.geos['blood'], this.mats['blood']);
     d.rotation.y = Math.random() * Math.PI * 2;
@@ -409,28 +553,30 @@ export class WarScene {
     const killer = world.soldiers.get(by);
     const fromFront = !killer || Math.cos(Math.atan2(killer.y - y, killer.x - x) - aim) > 0;
     fallModel(fig, stance, fromFront);
+    this.show(fig, true);
     this.fallen.push({ id, fig, x, y, age: 0 });
     if (this.fallen.length > FALLEN_MAX) this.scene.remove(this.fallen.shift()!.fig);
   }
 
-  private syncFallen(seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
+  private syncFallen(seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     for (let i = this.fallen.length - 1; i >= 0; i--) {
       const f = this.fallen[i];
       f.age += dt;
       if (f.age > FALLEN_S) { this.scene.remove(f.fig); this.fallen.splice(i, 1); continue; }
-      f.fig.visible = seen(f.x, f.y, STANCES.prone.head);
+      this.show(f.fig, this.near(f.x, f.y) && seen(f.x, f.y, STANCES.prone.head));
       f.fig.position.y = -0.5 * Math.max(0, 1 - (FALLEN_S - f.age) / 2);
-      modelRig(f.fig)!.mixer.update(dt);
+      if (f.age < FALLING_S) modelRig(f.fig)!.mixer.update(dt); // then it lies still
     }
   }
 
   // ── Frame ─────────────────────────────────────────────────────────────────
 
   resize(w: number, h: number, dpr: number): void {
-    this.w = w; this.h = h;
-    this.renderer.setPixelRatio(Math.min(dpr, 2));
+    this.w = w; this.h = h; this.dpr = dpr;
+    const ratio = Math.min(dpr, 2) * this.governor.scale;
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
-    this.composer.setPixelRatio(Math.min(dpr, 2));
+    this.composer.setPixelRatio(ratio);
     this.composer.setSize(w, h);
     this.bloom.resolution.set(w / 2, h / 2);
     // About 11 tiles across the short side.
@@ -438,35 +584,93 @@ export class WarScene {
     this.camera.left = -w / 2 / this.ppu; this.camera.right = w / 2 / this.ppu;
     this.camera.top = h / 2 / this.ppu; this.camera.bottom = -h / 2 / this.ppu;
     this.camera.updateProjectionMatrix();
+    this.view.x = this.camera.right;
+    this.view.z = this.camera.top / CAM_DIR.y;
+    this.fitMoon(true);
   }
 
-  /** `seen(x, y)`: is that point in your sight? Soldiers and Walkers outside it are not drawn. */
+  /**
+   * Fit the moon's shadow box to the ground on screen (and roofs above it), so every texel is spent on
+   * something you see and the shadow pass skips the walls you don't. `resized` also picks the map size.
+   */
+  private fitMoon(resized = false): void {
+    if (!resized && Math.abs(this.day - this.moonDay) < 0.01) return;
+    this.moonDay = this.day;
+    const sh = this.moon.shadow, cam = sh.camera, q = SHADOW[this.phone ? 'phone' : 'desk'];
+    const at = this.sunAt(new Vector3());
+    const m = new Matrix4().lookAt(at, new Vector3(), GROUND_NEAR);
+    const back = new Vector3().setFromMatrixColumn(m, 2);
+    this.moonX.setFromMatrixColumn(m, 0); this.moonY.setFromMatrixColumn(m, 1);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, far = 0;
+    const p = new Vector3();
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, TALLEST]) {
+      p.set(0, y, 0).addScaledVector(GROUND_RIGHT, sx * this.view.x).addScaledVector(GROUND_NEAR, sz * this.view.z + y * HEIGHT_DEPTH);
+      const x = p.dot(this.moonX), v = p.dot(this.moonY);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, v); y1 = Math.max(y1, v);
+      far = Math.max(far, at.length() - p.dot(back));
+    }
+    // A little over, for the frame the phone draws with the shadow of the frame before.
+    const PAD = 0.5;
+    cam.left = x0 - PAD; cam.right = x1 + PAD; cam.bottom = y0 - PAD; cam.top = y1 + PAD;
+    cam.near = 1; cam.far = far + PAD;
+    cam.updateProjectionMatrix();
+    sh.bias = -SHADOW_BIAS / (cam.far - cam.near);
+    const w = cam.right - cam.left, h = cam.top - cam.bottom;
+    if (resized) {
+      const side = (tiles: number) => Math.min(q.max, Math.ceil((tiles * q.perTile) / 128) * 128);
+      if (sh.mapSize.x !== side(w) || sh.mapSize.y !== side(h)) {
+        sh.mapSize.set(side(w), side(h));
+        sh.map?.dispose();
+        sh.map = null;
+        sh.needsUpdate = true;
+      }
+    }
+    this.moonTexel = Math.max(w / sh.mapSize.x, h / sh.mapSize.y);
+  }
+
+  /** The key light from the ground it lights: a high moon, by day a low sun (long shadows, the D2R daylight ref). */
+  private sunAt(out: Vector3): Vector3 {
+    return out.set(-14 - 8 * this.day, 26 - 10 * this.day, 8 + 4 * this.day);
+  }
+
   /** A door or window changed (WarEvent 'opening'): redraw it. */
   refreshOpening(tile: number): void {
     this.houses?.refresh(tile);
   }
 
-  render(world: World, camX: number, camY: number, dt: number, seen: (x: number, y: number, head?: number) => boolean): void {
+  /** `seen(x, y)`: is that point in your sight? Soldiers and Walkers outside it are not drawn. */
+  render(world: World, camX: number, camY: number, dt: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean): void {
     const t = world.time;
     this.renderer.info.reset();
+    if (this.governed && this.governor.frame(dt)) this.resize(this.w, this.h, this.dpr);
     this.focus.set(camX / TILE, 0, camY / TILE);
     this.camera.position.copy(this.focus).addScaledVector(CAM_DIR, 40);
     this.camera.lookAt(this.focus);
-    // By day the key light is a low sun, so walls and soldiers throw long shadows (D2R daylight ref).
-    this.moon.position.copy(this.focus).add(this.sunOffset.set(-14 - 8 * this.day, 26 - 10 * this.day, 8 + 4 * this.day));
-    this.moon.target.position.copy(this.focus);
+    // The shadow box moves in whole texels, so shadow edges hold still while you walk.
+    this.fitMoon();
+    const snap = (v: number) => Math.round(v / this.moonTexel) * this.moonTexel - v;
+    const lit = this.moon.target.position.copy(this.focus);
+    const sx = snap(this.focus.dot(this.moonX)), sy = snap(this.focus.dot(this.moonY));
+    lit.addScaledVector(this.moonX, sx).addScaledVector(this.moonY, sy);
+    this.moon.position.copy(lit).add(this.sunAt(this.sunOffset));
+    if (this.phone) {
+      this.frameNo++;
+      if (this.frameNo % 2) this.moon.shadow.needsUpdate = true; else this.torch.shadow.needsUpdate = true;
+    }
 
     const me = world.soldiers.get(this.meId);
     if (me) {
       // The lantern hangs on the camera side of you, so your own figure is lit where we see it.
       this.lantern.position.set(me.x / TILE + 1.3, 2.3, me.y / TILE + 1.3);
-      this.torch.visible = me.alive;
       this.torch.position.set(me.x / TILE + Math.cos(me.aim) * 0.3, 1.1, me.y / TILE + Math.sin(me.aim) * 0.3);
       this.torch.target.position.set(me.x / TILE + Math.cos(me.aim) * 6, 0, me.y / TILE + Math.sin(me.aim) * 6);
     }
     this.lantern.intensity = 30 + Math.sin(t * 9) * 1.4 + Math.sin(t * 23) * 0.8;
     this.havenFire.intensity = 55 + Math.sin(t * 7) * 4;
-    this.applyDaylight(t);
+    this.applyDaylight(t, !!me?.alive);
+    // The gun torch is a real beam; without one only a weak glow goes ahead of you.
+    if (me?.alive && this.day < 0.5) this.torch.intensity = torchLit(world, me) ? 60 : 14;
+    this.goggles(me ? gogglesOn(world, me) : null);
 
     // Safe-zone rings: old brass when safe, grey when closed, pulsing red while you are tagged. The resting
     // ring is a worn inlay in the stone (D2R refs: no glowing UI lines in the world), not a neon stroke.
@@ -489,12 +693,16 @@ export class WarScene {
 
     this.glows.forEach((g, i) => { const k = 1.5 + Math.sin(t * 11 + i * 1.7) * 0.12 + Math.sin(t * 27 + i) * 0.06; g.scale.set(k, k, 1); });
     if (me) this.cutAway(me.x / TILE, me.y / TILE);
+    this.fields.update(this.focus.x, this.focus.z, this.view.x, this.view.z);
     this.houses?.update(me && me.alive ? me.x : -1, me && me.alive ? me.y : -1, dt);
     this.dressing?.update(t, dt, this.focus.x, this.focus.z, this.day);
     this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen, dt);
     this.syncRisen(world, t, seen, dt);
+    this.syncKeepers(me, dt);
     this.syncFallen(seen, dt);
+    this.supply.update(world);
+    this.arms.update(t, seen);
 
     // Effects.
     for (let i = 0; i < 64; i++) {
@@ -520,7 +728,7 @@ export class WarScene {
     this.composer.render(dt);
   }
 
-  private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
+  private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     for (const s of world.soldiers.values()) {
       // Online the death arrives before the last drawn steps run out: the body already lies there.
       if (this.fallen.some(f => f.id === s.id && f.age < 1)) continue;
@@ -531,13 +739,16 @@ export class WarScene {
         fig = undefined;
       }
       if (!fig) { fig = this.soldierFigure(s); this.soldiers.set(s.id, fig); }
-      fig.visible = s.alive && !s.risen && (s.id === this.meId || seen(s.x, s.y, STANCES[s.stance].head));
+      this.show(fig, s.alive && !s.risen && (s.id === this.meId || (this.near(s.x, s.y) && seen(s.x, s.y, STANCES[s.stance].head, torchLit(world, s)))));
       if (!s.alive) continue;
       this.place(fig, s.x, s.y, s.aim);
+      if (!fig.visible) continue;
       const moving = s.input.mx !== 0 || s.input.my !== 0;
       if (this.models && modelRig(fig)) {
-        this.models.holdGun(fig, s.guns[s.active].id);
-        animateSoldierModel(fig, moving, s.stance, t < s.reloadUntil, dt);
+        // What they could swing or throw next loads ahead, so the first swing already has its blade.
+        if (s.inv) this.models.loaded([equipped(s.inv, 'melee')?.id, equipped(s.inv, 'throwable')?.id].filter(i => i !== undefined));
+        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gunRecord(world.armory, s.guns[s.active].serial)?.skin)?.color);
+        animateSoldierModel(fig, moving, s.stance, t < s.reloadUntil, dt, this.models.acting(fig, dt));
         continue;
       }
       animateSoldier(fig, t, moving, s.stance, dt);
@@ -546,13 +757,47 @@ export class WarScene {
     }
   }
 
-  private syncWalkers(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
+  private async addKeepers(models: WarModels): Promise<void> {
+    await Promise.all(HAVEN_KEEPERS.map(async k => {
+      const fig = await models.person(KEEPER_MODEL[k.id]);
+      if (!fig) return;
+      // They face the middle of the camp, where you come from.
+      this.place(fig, MAP_PX / 2 + k.dx * TILE, MAP_PX / 2 + k.dy * TILE, Math.atan2(-k.dy, -k.dx));
+      this.keepers.push(fig);
+    }));
+  }
+
+  /** Keepers idle, and turn to talk when you stand with them. */
+  private syncKeepers(me: Soldier | undefined, dt: number): void {
+    for (const fig of this.keepers) {
+      const dx = me ? me.x / TILE - fig.position.x : 99, dy = me ? me.y / TILE - fig.position.z : 99;
+      const near = !!me?.alive && Math.hypot(dx, dy) * TILE < KEEPER_REACH;
+      this.show(fig, this.near(fig.position.x * TILE, fig.position.z * TILE));
+      if (!fig.visible) continue;
+      if (near) {
+        const turn = Math.atan2(Math.sin(-Math.atan2(dy, dx) - fig.rotation.y), Math.cos(-Math.atan2(dy, dx) - fig.rotation.y));
+        fig.rotation.y += turn * (1 - Math.exp(-dt * 6));
+      }
+      playLegs(fig, near ? 'talk' : 'idle', 0.3);
+      modelRig(fig)!.mixer.update(dt);
+    }
+  }
+
+  /** What the goggles do to the picture: green tube glass, or a cold grey world for thermal (heat is drawn by game.ts). */
+  private goggles(on: Goggles): void {
+    if (on === this.eyes) return;
+    this.eyes = on;
+    this.renderer.domElement.style.filter = on === 'night' ? 'grayscale(1) brightness(2.6) contrast(1.05) sepia(1) hue-rotate(62deg) saturate(3)'
+      : on === 'thermal' ? 'grayscale(1) brightness(1.7) contrast(0.8) sepia(0.6) hue-rotate(185deg) saturate(1.4)' : '';
+  }
+
+  private syncWalkers(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     const alive = new Set<number>();
     for (const z of world.zombies) {
       alive.add(z.id);
       let fig = this.walkers.get(z.id);
       if (!fig) { fig = this.walkerFigure(kindOf(z)); this.walkers.set(z.id, fig); }
-      fig.visible = seen(z.x, z.y);
+      this.show(fig, this.near(z.x, z.y) && seen(z.x, z.y));
       const last = fig.userData['last'] as { x: number; y: number } | undefined;
       const moving = !last || Math.hypot(z.x - last.x, z.y - last.y) > 0.05;
       const facing = this.walkerFacing(world, z, fig);
@@ -560,7 +805,7 @@ export class WarScene {
       if (modelRig(fig)) {
         const bit = fig.userData['biteAt'] !== undefined && fig.userData['biteAt'] !== z.biteAt;
         fig.userData['biteAt'] = z.biteAt;
-        animateUndeadModel(fig, moving, kindOf(z) === 'runner', bit, fig.visible ? dt : 0);
+        if (fig.visible) animateUndeadModel(fig, moving, kindOf(z) === 'runner', bit, dt);
       } else animateZombie(fig, t + z.id * 0.37, true);
     }
     this.zombieKills = this.zombieKills.filter(k => Math.abs(t - k.at) < 0.6);
@@ -578,19 +823,16 @@ export class WarScene {
 
   /** A figure from the zombie factory, or the scene's own Walker when it has none for that kind. */
   private zombieFigure(kind: Parameters<ZombieFigureFactory>[0]): Group {
-    const fig = this.models?.undead(kind) ?? this.zombieFactory(kind);
-    if (!fig) return this.walkerFigure(kind);
-    this.scene.add(fig);
-    return fig;
+    return this.models?.undead(kind) ?? this.zombieFactory(kind) ?? this.walkerFigure(kind);
   }
 
   /** Soldiers playing a zombie for their risen minute: the soldier figure hides, this one shows. */
-  private syncRisen(world: World, t: number, seen: (x: number, y: number, head?: number) => boolean, dt: number): void {
+  private syncRisen(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     for (const s of world.soldiers.values()) {
       let fig = this.risen.get(s.id);
       if (!s.alive || !s.risen) { if (fig) { this.scene.remove(fig); this.risen.delete(s.id); } continue; }
       if (!fig) { fig = this.zombieFigure('risen'); this.risen.set(s.id, fig); }
-      fig.visible = s.id === this.meId || seen(s.x, s.y);
+      this.show(fig, s.id === this.meId || (this.near(s.x, s.y) && seen(s.x, s.y)));
       this.place(fig, s.x, s.y, s.aim);
       // Every swipe plays the claw, hit or miss, so the button always answers.
       const swings = s.risen.swings ?? 0;
@@ -604,7 +846,7 @@ export class WarScene {
    * The 40-minute day on the wall clock (sim/zombies.ts): a cold moonlit night, and by day a flat grey
    * light through the ash, still dim and dirty. Dusk and dawn blend between them.
    */
-  private applyDaylight(t: number): void {
+  private applyDaylight(t: number, alive: boolean): void {
     const day = clockAt(t).daylight;
     this.day = day;
     const mix = (night: number, dayHex: number, out: Color) => out.setHex(night).lerp(new Color(dayHex), day);
@@ -620,7 +862,8 @@ export class WarScene {
     mix(0x050507, 0x2a2219, this.scene.background as Color);
     this.renderer.toneMappingExposure = 1.05 + 0.45 * day;
     this.lantern.intensity *= 1 - 0.7 * day;
-    this.torch.intensity = 30 * (1 - 0.6 * day);
+    // Out when you are dead, by brightness: hiding a light makes every material compile again.
+    this.torch.intensity = alive ? 30 * (1 - 0.6 * day) : 0;
     this.bloom.strength = 0.6 - 0.2 * day;
     setZombieEyeGlow(1 - day);
     this.models?.setEyeGlow(1 - day);
@@ -682,6 +925,9 @@ export class WarScene {
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.supply.dispose();
+    this.arms.dispose();
     this.scene.traverse(o => {
       const mesh = o as Mesh;
       mesh.geometry?.dispose();

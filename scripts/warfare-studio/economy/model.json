@@ -1,32 +1,36 @@
 {
-  "note": "The Scrap economy model. Scrap is not in the sim yet: these are PROPOSED numbers from the design doc. When Scrap lands, the faucet and sink values move to src/app/warfare/sim/economy.ts and this file keeps only the player archetypes and targets.",
+  "note": "The Scrap economy model. In the sim today: Scrap in crates and on the dead (sim/loot.ts), a soldier's pay (SOLDIER_PAY), selling loot to Mags and buying supplies from her (sim/shop.ts STOCK, SELL_VALUE), daily challenges (sim/challenges.ts), supply drops (sim/supply.ts), bounties (sim/bounty.ts: the Judge's contracts, streaks and feared guns pay in, the poster fee takes out), and Scrap lost on death. Still proposed: the Exchange and Arena. What each player type does per hour is an estimate until real play is measured.",
   "currency": "Scrap",
   "faucets": [
     { "id": "zombieKill", "scrap": 2, "doc": "Design doc: Scrap from kills (zombies worth far less than players)" },
     { "id": "playerKill", "scrap": 25, "doc": "Design doc: Scrap from kills; owner: player >> zombie" },
     { "id": "scrapPile", "scrap": 8, "doc": "Owner: Scrap found on the map (piles)" },
     { "id": "cashBox", "scrap": 40, "doc": "Owner: Scrap found on the map (cash boxes, safes)" },
-    { "id": "dailyChallenge", "scrap": 150, "doc": "Design doc: daily challenges" }
+    { "id": "soldLoot", "scrap": 12, "doc": "sim/shop.ts SELL_VALUE: what Mags pays per thing sold, mostly common (8) with some uncommon (25)" },
+    { "id": "bountyHead", "scrap": 100, "doc": "sim/bounty.ts: a head turned in to the Judge. JUDGE_PAY 40-160, streaks from 75, feared guns from 150. One hunt and the trip home take about 10 minutes (estimate), so the other rates of each player type are lowered by that share of the hour. Posters by players are not here: that Scrap only changes hands" },
+    { "id": "dailyChallenge", "scrap": 150, "doc": "sim/challenges.ts CHALLENGE_PAY: three a day, 30 + 45 + 75" },
+    { "id": "supplyDrop", "scrap": 125, "doc": "sim/supply.ts SUPPLY_LOOT, measured over 4,000 crates: 45 Scrap inside, and 159 for the rest if all of it were sold (half assumed)" }
   ],
   "sinks": [
-    { "id": "lockerStore", "kind": "spend", "doc": "Mags' store in Haven sells skins for Scrap (cosmetic only)" },
+    { "id": "magsSupplies", "kind": "spend", "doc": "sim/shop.ts STOCK: rounds, medicine, light armour, attachments and guns bought from Mags for the next trip out. The one thing Scrap buys since skins cost kills (owner, 2026-12-23), and all of it is lost on death" },
     { "id": "exchangeTax", "kind": "fee", "rate": 0.02, "doc": "Design doc: Exchange 2% tax" },
     { "id": "arenaRake", "kind": "fee", "rate": 0.05, "doc": "Owner: Haven Arena pool betting, 5% sink, odds shown" },
     { "id": "posterFee", "kind": "fee", "rate": 0.10, "doc": "Owner: wanted posters, +10% fee" },
     { "id": "lostOnDeath", "kind": "fee", "rate": 0.25, "doc": "Bank-it-or-lose-it: unbanked Scrap a killer does not pick up is lost (share of carried Scrap)" }
   ],
   "players": [
-    { "id": "casual", "share": 0.6, "hoursPerDay": 0.5, "perHour": { "zombieKill": 30, "playerKill": 0.5, "scrapPile": 6, "cashBox": 0.5 }, "dailyChallenge": 0.5,
-      "spendShare": { "lockerStore": 0.55, "exchangeTax": 0.1, "arenaRake": 0.1, "posterFee": 0.0, "lostOnDeath": 0.4 } },
-    { "id": "regular", "share": 0.3, "hoursPerDay": 1.5, "perHour": { "zombieKill": 45, "playerKill": 2, "scrapPile": 8, "cashBox": 1 }, "dailyChallenge": 1,
-      "spendShare": { "lockerStore": 0.5, "exchangeTax": 0.3, "arenaRake": 0.2, "posterFee": 0.05, "lostOnDeath": 0.3 } },
-    { "id": "veteran", "share": 0.1, "hoursPerDay": 3, "perHour": { "zombieKill": 60, "playerKill": 5, "scrapPile": 8, "cashBox": 1.5 }, "dailyChallenge": 1,
-      "spendShare": { "lockerStore": 0.45, "exchangeTax": 0.6, "arenaRake": 0.3, "posterFee": 0.15, "lostOnDeath": 0.2 } }
+    { "id": "casual", "share": 0.6, "hoursPerDay": 0.5, "perHour": { "zombieKill": 29, "playerKill": 0.5, "scrapPile": 5.8, "cashBox": 0.5, "soldLoot": 7.7, "bountyHead": 0.2, "supplyDrop": 0.2 }, "dailyChallenge": 0.5,
+      "spendShare": { "magsSupplies": 0.6, "exchangeTax": 0.1, "arenaRake": 0.1, "posterFee": 0.0, "lostOnDeath": 0.4 } },
+    { "id": "regular", "share": 0.3, "hoursPerDay": 1.5, "perHour": { "zombieKill": 40, "playerKill": 1.8, "scrapPile": 7.2, "cashBox": 0.9, "soldLoot": 10.8, "bountyHead": 0.6, "supplyDrop": 0.5 }, "dailyChallenge": 1,
+      "spendShare": { "magsSupplies": 0.6, "exchangeTax": 0.3, "arenaRake": 0.2, "posterFee": 0.05, "lostOnDeath": 0.3 } },
+    { "id": "veteran", "share": 0.1, "hoursPerDay": 3, "perHour": { "zombieKill": 52, "playerKill": 4.3, "scrapPile": 6.9, "cashBox": 1.3, "soldLoot": 12.1, "bountyHead": 0.8, "supplyDrop": 0.9 }, "dailyChallenge": 1,
+      "spendShare": { "magsSupplies": 0.6, "exchangeTax": 0.6, "arenaRake": 0.3, "posterFee": 0.15, "lostOnDeath": 0.2 } }
   ],
-  "prices": { "cheapestSkin": 600, "midSkin": 2500, "topSkin": 15000 },
   "targets": {
-    "hoursToCheapestSkin": [1, 4],
-    "hoursToMidSkin": [4, 15],
+    "hoursToStarterArmour": [0.3, 1.5],
+    "hoursToDearest": [0.8, 4],
+    "hoursToFirstSkin": [0.2, 1.5],
+    "hoursToAllSkins": [20, 150],
     "sinkShare": [0.55, 1.0],
     "exchangeTax": [0.01, 0.1],
     "arenaRtpMax": 0.99

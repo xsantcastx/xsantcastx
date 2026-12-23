@@ -17,8 +17,10 @@
   /* Your party: teal tags, minimap dots and chat lines. */
   --wf-team: rgb(95 212 196);
   --wf-coin: rgb(217 166 64);
-  --wf-serif: 'DejaVu Serif', Georgia, 'Times New Roman', serif;
-  --wf-sans: 'DejaVu Sans', system-ui, sans-serif;
+  /* One reading face for every sentence, price, prompt and chat line (Alegreya, self-hosted);
+     --wf-sans is kept as a name only, so older rules land on the same face. */
+  --wf-serif: 'Alegreya', Georgia, 'Times New Roman', serif;
+  --wf-sans: var(--wf-serif);
   /* Carved caps for every label a player reads at a glance (buttons, tabs, headings, notices, names):
      the D2R reference look in a free OFL face (Cinzel, self-hosted in assets/fonts). */
   --wf-display: 'Cinzel', var(--wf-serif);
@@ -29,7 +31,7 @@
   --wf-face: linear-gradient(180deg, rgb(40 34 28 / 0.96), rgb(16 13 11 / 0.97) 70%, rgb(10 8 7 / 0.97));
   background: rgb(5 5 7);
   color: var(--wf-bone);
-  font-family: var(--font-body, system-ui, sans-serif);
+  font-family: var(--wf-serif);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -117,14 +119,23 @@
   bottom: max(12px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: row;
-  gap: 10px;
+  /* A small phone on its side has no room for all of them between the sticks: the last go up a row, by the aim thumb. */
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  max-width: calc(100% - 352px);
+  gap: 6px;
 }
-.wf-touch-btns .wf-btn { font-size: 0.75rem; padding: 0 10px; letter-spacing: 0.04em; }
+.wf-touch-btns .wf-btn { position: relative; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; font-size: 0.75rem; -webkit-touch-callout: none; }
+.wf-touch-btns svg { width: 26px; height: 26px; fill: currentColor; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.9)); }
+.wf-throw img { width: 30px; height: 34px; object-fit: contain; }
+.wf-throw span { position: absolute; right: 5px; bottom: 2px; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+/* The dead have no gun, bag or stance, and the death lines need the room: only Use stays for a zombie. */
+.wf-h-dead ~ .wf-touch-btns, .wf-h-risen ~ .wf-touch-btns .wf-btn:not([data-testid='wf-use']) { visibility: hidden; }
 @media (min-height: 600px) {
   .wf-touch-btns {
     right: max(12px, env(safe-area-inset-right));
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 160px);
-    flex-direction: column;
+    max-width: 98px; /* two abreast */
   }
 }
 
@@ -136,7 +147,7 @@
 
 .wf-h { position: absolute; inset: 0; pointer-events: none; font-family: var(--wf-sans); }
 /* The Locker covers the war zone; the HUD steps aside while it is open. */
-.wf-h.wf-h-off { visibility: hidden; }
+.wf-h.wf-h-off, .wf-bag.wf-h-off { visibility: hidden; }
 /* The HUD canvas draws its own crosshair at the mouse. */
 .wf-hud { cursor: none; }
 :host ::ng-deep .wf-h-plate {
@@ -232,7 +243,7 @@
     top: auto;
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 138px);
     left: max(8px, env(safe-area-inset-left));
-    right: 104px;
+    right: calc(max(12px, env(safe-area-inset-right)) + 106px);
     transform: none;
     max-width: none;
   }
@@ -243,7 +254,7 @@
 @media (max-height: 520px) {
   .wf-menu-btn { top: max(8px, env(safe-area-inset-top)); left: calc(max(8px, env(safe-area-inset-left)) + 100px); }
   :host ::ng-deep .wf-h-notes { top: max(8px, env(safe-area-inset-top)); bottom: auto; left: 212px; right: 212px; }
-  :host ::ng-deep .wf-h-chip { white-space: nowrap; }
+  :host ::ng-deep .wf-h-chip, :host ::ng-deep .wf-h-kill { white-space: normal; text-wrap: balance; }
 }
 
 /* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */
@@ -489,7 +500,6 @@
 }
 .wf-l-skin b { color: var(--wf-bone); font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 600; }
 .wf-l-skin.on { opacity: 1; border-color: var(--wf-ember); }
-.wf-l-swatch { width: 64px; height: 40px; border: 1px solid rgb(0 0 0); border-radius: 2px; box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.12), inset 0 -6px 10px rgb(0 0 0 / 0.4); }
 
 .wf-l-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .wf-l-tiles div { padding: 10px 12px; border: 1px solid rgb(42 34 25); background: rgb(13 11 9); display: flex; flex-direction: column; gap: 4px; }
@@ -502,6 +512,30 @@
 .wf-l-sound { display: flex; align-items: center; gap: 12px; flex: none; }
 .wf-l-sound .wf-btn { min-width: 130px; }
 .wf-l-sound input { width: 150px; height: 44px; margin: 0; accent-color: var(--wf-ember); cursor: pointer; }
+/* The volume slider as a sunken iron groove with a brass knob (no browser-default orange bar). */
+.wf-l-sound input[type='range'] { -webkit-appearance: none; appearance: none; background: none; }
+.wf-l-sound input[type='range']::-webkit-slider-runnable-track {
+  height: 8px; border: 1px solid rgb(0 0 0); border-radius: 0;
+  background: linear-gradient(180deg, rgb(4 3 2), rgb(30 24 18));
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.9), 0 1px 0 rgb(128 104 72 / 0.45);
+}
+.wf-l-sound input[type='range']::-moz-range-track {
+  height: 8px; border: 1px solid rgb(0 0 0);
+  background: linear-gradient(180deg, rgb(4 3 2), rgb(30 24 18));
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.9), 0 1px 0 rgb(128 104 72 / 0.45);
+}
+.wf-l-sound input[type='range']::-moz-range-progress { height: 8px; background: linear-gradient(180deg, rgb(150 70 24), rgb(90 36 12)); }
+.wf-l-sound input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 26px; margin-top: -10px;
+  border: 1px solid rgb(0 0 0); border-radius: 2px;
+  background: linear-gradient(180deg, rgb(214 176 110), rgb(150 112 56) 55%, rgb(86 62 30));
+  box-shadow: inset 0 1px 0 rgb(255 230 180 / 0.6), 0 2px 4px rgb(0 0 0 / 0.8);
+}
+.wf-l-sound input[type='range']::-moz-range-thumb {
+  width: 18px; height: 26px; border: 1px solid rgb(0 0 0); border-radius: 2px;
+  background: linear-gradient(180deg, rgb(214 176 110), rgb(150 112 56) 55%, rgb(86 62 30));
+  box-shadow: inset 0 1px 0 rgb(255 230 180 / 0.6), 0 2px 4px rgb(0 0 0 / 0.8);
+}
 .wf-l-sound input:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
 
 @media (max-width: 900px) {
@@ -686,6 +720,10 @@
 /* The vest and belt fill their wells like D2R's armour and sash. */
 :host ::ng-deep .wf-b-slot-vest > .wf-b-item .wf-b-icon { transform: scale(1.35); }
 :host ::ng-deep .wf-b-slot-belt > .wf-b-item .wf-b-icon { transform: scale(1.2); }
+/* A blade is drawn upright for the Bag's grid; in its well it lies along like the guns. */
+:host ::ng-deep .wf-b-slot-melee > .wf-b-item .wf-b-icon, :host ::ng-deep .wf-b-slot-melee > .wf-b-sil {
+  position: absolute; inset: auto; left: 50%; top: 50%; width: calc(var(--cell) * 0.95); height: calc(var(--cell) * 2.1); max-width: none; max-height: none; transform: translate(-50%, -50%) rotate(90deg);
+}
 :host ::ng-deep .wf-b-slot > .wf-b-item.wf-b-r-common, :host ::ng-deep .wf-b-slot > .wf-b-item.wf-b-r-uncommon { outline: none; }
 /* A cold rim light so dark gear (a black helmet) still reads against the black well, as D2R lights its items. */
 :host ::ng-deep .wf-b-slot > .wf-b-item .wf-b-icon { filter: brightness(1.35) contrast(1.15) drop-shadow(0 0 1px rgb(214 216 226 / 0.7)) drop-shadow(0 0 4px rgb(150 160 186 / 0.35)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.95)); }
@@ -774,6 +812,23 @@
 :host ::ng-deep .wf-b-armour { position: absolute; right: 2px; font-size: 14px; color: rgb(168 196 230); text-shadow: 0 1px 2px rgb(0 0 0); }
 :host ::ng-deep .wf-b-using { position: absolute; left: 2px; font-size: 14px; color: var(--wf-good); }
 
+/* Mags' vendor panel (D2's vendor screen): her page on the left, your bag on the right, only while trading. */
+:host ::ng-deep .wf-b-vendor { display: none; padding: calc(var(--cell) * 0.75) calc(var(--cell) * 0.2) calc(var(--cell) * 0.2); }
+:host ::ng-deep .wf-b-trading .wf-b-vendor { display: block; }
+/* Her goods are grid cells, sized like the Bag's: the site's 44 px touch floor would make them overlap. */
+:host ::ng-deep .wf-b-vgrid .wf-b-item { min-width: 0; min-height: 0; }
+:host ::ng-deep .wf-b-trading .wf-b-groundp { display: none; }
+:host ::ng-deep .wf-b-trading .wf-b-stage { justify-content: center; padding-right: 12px; }
+:host ::ng-deep .wf-b-vgrid > .wf-b-item { position: absolute; cursor: pointer; }
+:host ::ng-deep .wf-b-vgrid > .wf-b-item:hover { filter: brightness(1.25); }
+:host ::ng-deep .wf-b-shake { animation: wf-b-shake 0.36s linear; }
+@keyframes wf-b-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+@media (prefers-reduced-motion: reduce) { :host ::ng-deep .wf-b-shake { animation: none; } }
+/* D2's last card line at a vendor: the price in gold, red when you can't pay (or she won't buy). */
+:host ::ng-deep .wf-b-c-cost { margin-top: 8px; font-size: 18px; color: var(--wf-coin); }
+:host ::ng-deep .wf-b-c-poor { color: rgb(230 80 64); }
+:host ::ng-deep .wf-b-c-act { font-size: 14px; color: rgb(170 160 140); }
+
 /* The ground panel (left of the inventory, only when something lies at your feet). */
 :host ::ng-deep .wf-b-groundp { display: none; padding: calc(var(--cell) * 0.7) 8px 8px; max-width: calc(var(--cell) * 7.5); max-height: calc(100vh - 80px); }
 :host ::ng-deep .wf-b-groundp.wf-b-has { display: block; }
@@ -805,13 +860,33 @@
 :host ::ng-deep .wf-b-c-lines li { margin: 1px 0; }
 :host ::ng-deep .wf-b-c-found { font-size: 15px; color: rgb(136 150 255); }
 :host ::ng-deep .wf-b-c-use { font-size: 15px; color: rgb(200 184 150); }
+:host ::ng-deep .wf-b-c-act { margin-top: 8px; padding-top: 7px; border-top: 1px solid rgb(60 54 46); font-size: 15px; color: rgb(240 214 160); }
 
 @media (max-width: 900px) {
-  :host ::ng-deep .wf-b-stage { flex-direction: column-reverse; justify-content: flex-start; align-items: center; gap: 56px; padding: 56px 8px 12px; overflow: auto; pointer-events: auto; }
+  :host ::ng-deep .wf-b-stage { flex-direction: column; justify-content: flex-start; align-items: center; gap: 56px; padding: 56px 8px 12px; overflow: auto; pointer-events: auto; }
+  /* At the bottom, by the thumbs, when it fits; from its top edge, close button first, when it does not. */
+  :host ::ng-deep .wf-b-main { margin-top: auto; }
+  :host ::ng-deep .wf-b-groundp { order: 1; }
   :host ::ng-deep .wf-b-main::after { display: none; }
   :host ::ng-deep .wf-b-plaque { width: 280px; height: 66px; top: -42px; padding-top: 24px; font-size: 17px; }
   :host ::ng-deep .wf-b-panel { border-width: 16px; border-image-width: 16px; }
+  :host ::ng-deep .wf-b-trading .wf-b-stage { flex-direction: row; align-items: flex-start; gap: 8px; padding: 56px 8px 12px; }
 }
+
+/* A phone on its side: the body left, the grid right, the whole panel on one screen. */
+:host ::ng-deep .wf-b-wide .wf-b-stage { padding: 34px 40px 6px; gap: 44px; }
+:host ::ng-deep .wf-b-wide .wf-b-main { margin: auto 0; flex: none; padding: 20px 8px 4px; }
+:host ::ng-deep .wf-b-wide .wf-b-main::after { display: none; }
+:host ::ng-deep .wf-b-wide .wf-b-inner { flex-direction: row; align-items: center; gap: calc(var(--cell) * 0.6); }
+:host ::ng-deep .wf-b-wide .wf-b-panel { border-width: 12px; border-image-width: 12px; }
+:host ::ng-deep .wf-b-wide .wf-b-plaque { width: 230px; height: 48px; top: -34px; padding-top: 14px; font-size: 15px; }
+:host ::ng-deep .wf-b-wide .wf-b-foot { margin-top: 4px; min-height: 34px; }
+:host ::ng-deep .wf-b-wide .wf-b-gold { height: 34px; width: 200px; }
+/* Trading on a phone: only her goods and your bag, side by side, or one above the other when upright. */
+:host ::ng-deep .wf-b-small .wf-b-doll { display: none; }
+:host ::ng-deep .wf-b-small .wf-b-stage { flex-direction: row; justify-content: center; align-items: center; gap: 12px; }
+:host ::ng-deep .wf-b-small .wf-b-vendor { padding: 20px 8px 8px; }
+:host ::ng-deep .wf-b-upright .wf-b-stage { flex-direction: column; justify-content: flex-end; gap: 40px; padding: 40px 4px 8px; }
 
 /* Phones: the Bag button never sits on the armour orb (it did, top right). Tall: under the orb, mirroring
    the Locker under the health orb. On its side: beside the orb. After the base rule above, so it wins. */
@@ -853,7 +928,6 @@
 .wf-l-skin.locked .wf-l-skin-art img { filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.9)) brightness(0.8); }
 .wf-l-skin.on .wf-l-skin-art { box-shadow: inset 0 0 0 1px rgb(0 0 0), inset 0 0 0 2px rgb(176 138 74 / 0.8), inset 0 0 18px rgb(255 122 42 / 0.25); }
 .wf-l-skin b { font-family: var(--wf-display); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 13px; }
-.wf-l-skin .wf-l-swatch { width: 100%; height: 4px; border: 0; border-radius: 0; box-shadow: 0 0 0 1px rgb(0 0 0); }
 
 /* Stats: D2R character sheet, a carved label over a recessed black value well. */
 .wf-l-tiles { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
@@ -875,3 +949,148 @@
 .wf-l-plate .wf-l-rows td:first-child { font-family: var(--wf-display); font-weight: 700; letter-spacing: 0.04em; }
 .wf-l-plate .wf-l-rows tr:hover td { background: rgb(30 22 16 / 0.85); }
 .wf-l-front td.n { width: 1%; }
+
+/* Mags' store: each offer is one button, its price in the well; dimmed when you can't. */
+.wf-l-offer { font-family: inherit; cursor: pointer; }
+.wf-l-offer:hover:enabled, .wf-l-offer:focus-visible { border-color: var(--wf-ember); }
+.wf-l-offer:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
+.wf-l-offer:disabled { cursor: default; opacity: 0.45; }
+.wf-l-price { color: var(--wf-coin); font-size: 15px; font-weight: 700; letter-spacing: 0.02em; text-transform: none; font-variant-numeric: tabular-nums; }
+.wf-l-price.gain { color: rgb(160 200 120); }
+/* The Judge's page: posters, his map, and the poster you can put up. */
+.wf-l-turnin { display: block; width: 100%; margin: 10px 0 4px; }
+.wf-l-onme { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 12px 0 0; padding: 10px 12px; font-size: 14px; border-left: 4px solid rgb(176 24 18); background: rgb(60 10 6 / 0.45); }
+.wf-l-onme b { color: rgb(255 170 140); }
+.wf-l-posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px 14px; align-items: start; }
+.wf-l-poster { display: flex; flex-direction: column; gap: 6px; height: 100%; }
+.wf-l-poster canvas { width: 100%; aspect-ratio: 384 / 510; box-shadow: 0 6px 14px rgb(0 0 0 / 0.7); transform: rotate(-0.8deg); }
+.wf-l-poster:nth-child(even) canvas { transform: rotate(0.9deg); }
+.wf-l-poster.on canvas { outline: 3px solid rgb(232 62 44); }
+.wf-l-poster p { flex: 1; display: flex; flex-direction: column; margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: var(--wf-bone); }
+.wf-l-judge { display: grid; grid-template-columns: 220px 1fr; gap: 22px; margin-top: 18px; align-items: start; }
+.wf-l-judge figure { margin: 0; text-align: center; }
+.wf-l-map { width: 220px; height: 220px; }
+.wf-l-post { display: grid; gap: 10px; }
+.wf-l-post label { display: grid; gap: 4px; font-size: 13px; color: var(--wf-dim); }
+.wf-l-post select { min-height: 44px; padding: 0 10px; font: inherit; font-size: 16px; color: var(--wf-bone); background: rgb(10 8 7); border: 1px solid rgb(74 60 44); }
+.wf-l-post .wf-btn:disabled, .wf-l-turnin:disabled { opacity: 0.45; cursor: default; }
+.wf-l-amounts { display: flex; flex-wrap: wrap; gap: 8px; }
+.wf-l-amounts button { min-height: 44px; min-width: 64px; padding: 0 12px; font: inherit; font-variant-numeric: tabular-nums; color: var(--wf-bone); background: rgb(10 8 7); border: 1px solid rgb(74 60 44); cursor: pointer; }
+.wf-l-amounts button[aria-pressed='true'] { border-color: var(--wf-ember); color: var(--wf-ember); }
+@media (max-width: 640px) {
+  .wf-l-posters { grid-template-columns: 1fr 1fr; }
+  .wf-l-judge { grid-template-columns: 1fr; }
+}
+/* What you have and what she said stay in view while the shelves scroll. */
+.wf-l-counter { position: sticky; top: -1px; z-index: 1; margin: 0 -6px; padding: 8px 6px; background: linear-gradient(180deg, rgb(12 10 8) 80%, rgb(12 10 8 / 0)); }
+.wf-l-purse { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin: 0; color: var(--wf-dim); text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; }
+.wf-l-purse b { font-size: 26px; color: rgb(240 214 160); font-variant-numeric: tabular-nums; }
+.wf-l-says { margin: 6px 0 0; text-align: center; font-size: 15px; color: var(--wf-bone); min-height: 1.45em; }
+.wf-l-says.bad { color: rgb(255 170 140); }
+
+/* Skins: which gun, its kills, then the ladder. The one your kills can buy is lit; the rest wait on red. */
+.wf-l-hands { display: flex; justify-content: center; gap: 10px; margin-bottom: 12px; }
+.wf-l-hands .wf-btn.on { border-color: var(--wf-ember); color: var(--wf-ember); }
+.wf-l-ladder { margin-top: 14px; }
+@media (min-width: 600px) { .wf-l-ladder { grid-template-columns: repeat(4, 1fr); max-width: 760px; margin-inline: auto; } }
+.wf-l-skin.ready { border-color: var(--wf-coin); box-shadow: 0 0 16px rgb(240 200 110 / 0.35); }
+.wf-l-ladder .locked:disabled { opacity: 0.75; }
+
+/* The skin on your gun is a disabled button only because it is already on: it stays fully lit. */
+.wf-l-skin.on:disabled { opacity: 1; }
+/* Today: three challenges, each a line with what it pays and a bar of ember filling up. */
+.wf-l-goals { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wf-l-goals li {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 16px; padding: 12px 14px;
+  background: rgb(8 6 5 / 0.72); box-shadow: inset 0 1px 0 rgb(0 0 0), inset 0 -1px 0 rgb(74 60 44 / 0.35);
+}
+.wf-l-goals b { font-family: var(--wf-display); font-size: 16px; letter-spacing: 0.03em; }
+.wf-l-goals .wf-l-price { justify-self: end; }
+.wf-l-goals li.done b { color: var(--wf-dim); }
+.wf-l-goals .wf-l-count { color: var(--wf-dim); font-variant-numeric: tabular-nums; text-align: right; min-width: 128px; }
+.wf-l-goals progress { appearance: none; width: 100%; height: 8px; border: 0; background: rgb(0 0 0 / 0.8); box-shadow: 0 0 0 1px rgb(74 60 44 / 0.6); }
+.wf-l-goals progress::-webkit-progress-bar { background: transparent; }
+.wf-l-goals progress::-webkit-progress-value { background: linear-gradient(180deg, rgb(240 150 70), rgb(150 60 20)); }
+.wf-l-goals progress::-moz-progress-bar { background: linear-gradient(180deg, rgb(240 150 70), rgb(150 60 20)); }
+.wf-l-goals li.done progress::-webkit-progress-value { background: rgb(110 140 70); }
+.wf-l-goals li.done progress::-moz-progress-bar { background: rgb(110 140 70); }
+.wf-l-drop { margin: 0; font-family: var(--wf-display); font-size: 18px; color: rgb(240 214 160); }
+
+/* ── Review 6: the Locker as one D2 page, like Mags' store and the Bag ─────────────────────────
+   One stone page in the iron frame (bag-art.ts vars on :host), title plaque over the frame, a close
+   stone at the corner, D2 stash tabs inside. The plates inside are plain recessed sockets: no second
+   iron, no thorned corners, no repeated titles. */
+.wf-l-page {
+  position: relative; width: min(1240px, 100%); margin: 30px auto 0; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 18px; flex: 1 0 auto;
+  padding: 26px 22px 22px;
+  border: 40px solid transparent; border-image: var(--wf-b-frame) 44 / 40px round;
+  background: radial-gradient(ellipse at 50% 45%, rgb(0 0 0 / 0) 22%, rgb(0 0 0 / 0.88) 100%), var(--wf-b-stone);
+  background-size: auto, 384px; background-clip: padding-box;
+  box-shadow: 0 0 0 2px rgb(0 0 0), 0 0 0 5px rgb(92 90 84), 0 0 0 6px rgb(150 146 138 / 0.5), 0 0 0 9px rgb(40 39 36), 0 0 0 10px rgb(0 0 0), 0 18px 60px rgb(0 0 0 / 0.85);
+}
+.wf-l-plaque {
+  position: absolute; left: 50%; top: -70px; width: 330px; height: 54px; margin: 0; transform: translateX(-50%);
+  background: var(--wf-b-plaque) center / 100% 100% no-repeat; pointer-events: none;
+  display: grid; place-items: center; padding-top: 2px; box-sizing: border-box;
+  font: 400 20px var(--wf-serif); font-variant: small-caps; letter-spacing: 0.2em; text-indent: 0.2em; white-space: nowrap;
+  color: rgb(228 190 116); text-shadow: 0 -1px 0 rgb(0 0 0 / 0.95), 0 1px 0 rgb(255 236 200 / 0.28), 0 0 6px rgb(0 0 0 / 0.7);
+}
+.wf-l-x {
+  position: absolute; top: -72px; right: -72px; width: 44px; height: 44px; padding: 0; cursor: pointer;
+  background: linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.55)), var(--wf-b-stone); background-size: auto, 128px;
+  border: 3px solid rgb(120 116 108); border-right-color: rgb(40 38 34); border-bottom-color: rgb(40 38 34); outline: 1px solid rgb(0 0 0);
+  color: rgb(214 180 120); font: 700 20px var(--wf-serif); box-shadow: inset 0 0 8px rgb(0 0 0);
+}
+.wf-l-x::before { content: '\2715'; }
+.wf-l-x:focus-visible { outline: 3px solid var(--wf-ember); }
+/* D2 stash tabs: carved stone, the open one lit and joined to the page. */
+.wf-l-page .wf-l-tabs { gap: 4px; justify-content: center; border-bottom: 2px solid rgb(0 0 0); box-shadow: 0 1px 0 rgb(120 116 108 / 0.35); }
+.wf-l-page .wf-l-tab {
+  min-height: 44px; padding: 0 26px; border: 2px solid rgb(100 96 88); border-bottom: 0; border-right-color: rgb(40 38 34);
+  background: linear-gradient(rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.7)), var(--wf-b-stone); background-size: auto, 128px;
+  box-shadow: inset 0 0 10px rgb(0 0 0); color: rgb(150 140 120); font-size: 14px;
+}
+.wf-l-page .wf-l-tab:hover { color: rgb(214 192 150); }
+.wf-l-page .wf-l-tab.on {
+  background: linear-gradient(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.3)), var(--wf-b-stone); background-size: auto, 128px;
+  color: rgb(240 214 160); box-shadow: inset 0 0 6px rgb(0 0 0), 0 2px 0 rgb(0 0 0 / 0);
+}
+.wf-l-page .wf-l-body { gap: 22px; }
+.wf-l-page .wf-l-body .wf-l-plate {
+  background: rgb(0 0 0 / 0.55); border: 1px solid rgb(0 0 0); border-radius: 0;
+  box-shadow: inset 0 0 18px rgb(0 0 0 / 0.9), 0 1px 0 rgb(120 116 108 / 0.3);
+}
+.wf-l-page .wf-l-plate::before, .wf-l-page .wf-l-plate::after { display: none; }
+.wf-l-page .wf-l-cart { display: none; }
+.wf-l-page .wf-l-body .wf-l-wide { max-width: none; }
+.wf-locker > .wf-l-foot { width: min(1240px, 100%); margin: 0 auto; }
+@media (max-width: 900px) {
+  .wf-l-page { border-width: 16px; border-image-width: 16px; margin-top: 52px; padding: 14px 10px 12px; }
+  .wf-l-plaque { width: 260px; height: 50px; top: -54px; font-size: 17px; }
+  .wf-l-x { top: -48px; right: -10px; }
+  .wf-l-page .wf-l-tab { padding: 0 12px; }
+}
+/* The site's purple hover glow and lift are not Warfare's: D2 controls just brighten (rules above). */
+:host ::ng-deep :is(button, [role='button']):not(.wf-b-item):hover { filter: none !important; translate: 0 0 !important; }
+/* Upright phone: the tabs stay one row (D2's stash tabs never stack) and slide sideways if they must. */
+@media (max-width: 600px) {
+  .wf-l-page .wf-l-tabs { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .wf-l-page .wf-l-tab { flex: none; padding: 0 10px; font-size: 12px; letter-spacing: 0.04em; }
+}
+
+/* Skins as D2 vendor cells: black sockets in a row, the gun inside each. Red = not yet (D2's "can't use"),
+   blue = your kills can buy it now, gold rim = worn. No glow, no rounded cards. */
+.wf-l-page .wf-l-ladder { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 4px; }
+.wf-l-page .wf-l-ladder .wf-l-skin {
+  border: 1px solid rgb(0 0 0); border-radius: 0; padding: 6px 6px 8px; gap: 4px;
+  background: rgb(0 0 0 / 0.7); box-shadow: inset 0 0 0 1px rgb(60 58 54 / 0.6), inset 0 0 14px rgb(0 0 0 / 0.9);
+}
+.wf-l-page .wf-l-ladder .wf-l-skin-art { background: rgb(6 6 8); }
+.wf-l-page .wf-l-ladder .wf-l-skin.ready .wf-l-skin-art { background: rgb(40 48 150 / 0.55); }
+.wf-l-page .wf-l-ladder .wf-l-skin.ready { box-shadow: inset 0 0 0 1px rgb(90 100 200 / 0.6), inset 0 0 14px rgb(0 0 0 / 0.9); }
+.wf-l-page .wf-l-ladder .wf-l-skin.locked .wf-l-skin-art { background: rgb(120 20 16 / 0.55); }
+.wf-l-page .wf-l-ladder .wf-l-skin.locked b, .wf-l-page .wf-l-ladder .wf-l-skin.locked .wf-l-price { color: rgb(200 70 60); }
+.wf-l-page .wf-l-ladder .wf-l-skin.on { box-shadow: inset 0 0 0 2px rgb(200 160 90), inset 0 0 14px rgb(0 0 0 / 0.9); }
+.wf-l-page .wf-l-ladder .wf-l-skin.on .wf-l-skin-art { box-shadow: none; }
+.wf-l-page .wf-l-ladder .wf-l-skin:not(:disabled):hover { filter: brightness(1.25) !important; }

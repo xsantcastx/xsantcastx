@@ -14,8 +14,11 @@
  *
  * Every pickup, drop, search and bank is a ledger row. Pure TypeScript, no DOM: the server runs it too.
  */
+import { readyThrowable } from './arms';
+import { bareSlot, wearIfBare } from './bag';
+import { ration } from './shop';
 import { dropGun, issueGun, transferGun } from './guns';
-import { addToBag, allItems, equipped, type ItemInst, release, type UidSource, placeInBag } from './inventory';
+import { findSpot, addToBag, allItems, equipped, type ItemInst, release, type UidSource, placeInBag } from './inventory';
 import { gunSize, type ItemDef, itemDef, type Rarity, RARITIES } from './items';
 import { record } from './ledger';
 import { Tile } from './map';
@@ -58,10 +61,16 @@ export const TABLES: Readonly<Record<string, LootTable>> = {
   },
   gearEpic: { picks: 1, rolls: [it('nvg', 10), it('helmet_heavy', 6), it('plate_heavy', 5), it('thermal', 1)] },
   guns: { picks: 1, rolls: [it('hornet', 30), it('mule12', 25), it('stag', 20), it('vigil', 10), it('gravedigger', 7), it('longreach', 8)] },
+  /** Thrown and swung (sim/arms.ts). The axe is the event; a knife is what most people find first. */
+  throwables: { picks: 1, rolls: [it('frag', 40, [1, 2]), it('molotov', 30), it('noise_lure', 30, [1, 2])] },
+  melee: { picks: 1, rolls: [it('knife', 35), it('crowbar', 30), it('machete', 15), it('spiked_bat', 14), it('fire_axe', 6)] },
+  /** Supply drops (sim/supply.ts): the sure prize, a gun or a top attachment, and a fat purse. */
+  supplyPrize: { picks: 1, rolls: [tc('guns', 55), tc('attachEpic', 30), tc('gearEpic', 15)] },
+  supplyScrap: { picks: 1, rolls: [it('scrap', 1, [30, 60])] },
   /** Rare-or-better: what the pity counter guarantees. */
   rare: { picks: 1, rolls: [tc('attachRare', 50), tc('gearGood', 30), tc('guns', 12), tc('attachEpic', 6), tc('gearEpic', 2)] },
   crate: {
-    picks: 2, rolls: [none(20), tc('ammo', 30), tc('meds', 15), tc('scrap', 15), tc('attachCommon', 8), tc('gearCommon', 8),
+    picks: 2, rolls: [none(12), tc('throwables', 6), tc('melee', 2), tc('ammo', 30), tc('meds', 15), tc('scrap', 15), tc('attachCommon', 8), tc('gearCommon', 8),
       tc('gearGood', 3), tc('attachRare', 3), tc('guns', 2), tc('attachEpic', 0.5), tc('gearEpic', 0.15)],
   },
   walker: { picks: 1, rolls: [none(70), it('scrap', 15, [1, 8]), tc('ammo', 8), it('bandage', 5), tc('attachCommon', 1.5), tc('gearCommon', 0.5)] },
@@ -133,6 +142,8 @@ export const createLoot = (): LootState => ({ piles: [], nextPile: 1, crates: ne
 /** Loose loot lies this long; a dead soldier's bag twice as long (time to come back for it). */
 export const PILE_S = 5 * 60;
 export const DEATH_BAG_S = 10 * 60;
+/** Every soldier carries their pay: Scrap in the bag they drop (owner: players pay far more than the dead do). */
+export const SOLDIER_PAY = 25;
 /** A searched crate fills again after this long. */
 export const CRATE_RESTOCK_S = 10 * 60;
 /** Reach for searching a crate or taking from a pile (a little more than a door's). */
@@ -221,6 +232,13 @@ export function zombieDrop(w: World, kind: string, x: number, y: number): Pile |
   return spill(w, x, y, materialise(w, drops, { x, y }));
 }
 
+/** Is there room in the bag, or an empty place on the body, for anything lying in this pile? */
+export function hasRoomFor(w: World, s: Soldier, pile: Pile): boolean {
+  const size = sizer(w);
+  return pile.items.some(i => !!findSpot(s.inv, size, i) || !!bareSlot(s, i.id)
+    || s.inv.bag.some(p => { const have = s.inv.items.get(p.uid)!; return have.id === i.id && have.qty < (itemDef(i.id)?.stack ?? 1); }));
+}
+
 /**
  * Take items from a pile into the bag: one item by uid, or everything that fits. A gun picked up is
  * 'found' (its record says so). Returns how many items moved.
@@ -236,13 +254,17 @@ export function takeFromPile(w: World, s: Soldier, pile: Pile, uid?: number): nu
       if (left === inst.qty) continue;
       record(w.ledger, { t: w.time, kind: 'pickup', actor: s.id, name: inst.id, n: inst.qty - left, x: s.x, y: s.y });
       inst.qty = left;
+      if (def.throwable) readyThrowable(w, s);
       if (!left) pile.items.splice(pile.items.indexOf(inst), 1);
       moved++;
     } else {
-      if (!placeInBag(s.inv, sizer(w), inst)) { s.inv.items.delete(inst.uid); continue; }
+      // No room in the bag, but gear can still go straight on an empty slot (a full bag is when you want a backpack).
+      const placed = placeInBag(s.inv, sizer(w), inst);
+      if (!placed && !wearIfBare(w, s, inst.uid)) { s.inv.items.delete(inst.uid); continue; }
       pile.items.splice(pile.items.indexOf(inst), 1);
       if (inst.serial) transferGun(w.armory, w.ledger, w.time, inst.serial, s, 'found');
       record(w.ledger, { t: w.time, kind: 'pickup', actor: s.id, name: inst.id, n: 1, serial: inst.serial, x: s.x, y: s.y });
+      if (placed) wearIfBare(w, s, inst.uid);
       moved++;
     }
   }
@@ -283,6 +305,7 @@ export function deathDrop(w: World, s: Soldier): Pile | null {
     if (rec && rec.holder !== null) continue; // taken by the killer: it is in their hands now
     items.push(inst);
   }
+  items.push(...materialise(w, [{ id: 'scrap', qty: SOLDIER_PAY }], s));
   return spill(w, s.x, s.y, items, DEATH_BAG_S, s.id);
 }
 
@@ -308,12 +331,12 @@ export function lootTick(w: World): void {
   if (w.loot.piles.length !== before) w.loot.rev++;
   for (const s of w.soldiers.values()) {
     if (!s.alive || s.risen) continue;
-    if (s.inSafe) bankValuables(w, s);
+    if (s.inSafe) { bankValuables(w, s); ration(w, s); }
     const p = nearestPile(w, s.x, s.y, TILE * 0.7);
     if (!p || p.of) continue; // a dead soldier's bag is opened on purpose (use, or the Bag screen)
     for (const inst of [...p.items]) {
       const kind = itemDef(inst.id)?.kind;
-      if (kind && AUTO_PICKUP.has(kind)) takeFromPile(w, s, p, inst.uid);
+      if (kind && AUTO_PICKUP.has(kind) && inst.head === undefined) takeFromPile(w, s, p, inst.uid);
       if (!w.loot.piles.includes(p)) break;
     }
   }

@@ -231,6 +231,18 @@
   "stack": 1,
   "w": 1
  },
+ "crowbar": {
+  "glb": "assets/warfare/models/loot/crowbar.glb",
+  "glb_female": null,
+  "h": 4,
+  "held": "assets/warfare/models/items/crowbar_held.glb",
+  "held_female": "assets/warfare/models/items/crowbar_held@base_female.glb",
+  "icon": "assets/warfare/icons/crowbar.webp",
+  "lods": [],
+  "slot": "melee",
+  "stack": 1,
+  "w": 1
+ },
  "dog_tags": {
   "glb": "assets/warfare/models/loot/dog_tags.glb",
   "glb_female": null,
@@ -312,6 +324,18 @@
   "stack": 1,
   "w": 1
  },
+ "fire_axe": {
+  "glb": "assets/warfare/models/loot/fire_axe.glb",
+  "glb_female": null,
+  "h": 4,
+  "held": "assets/warfare/models/items/fire_axe_held.glb",
+  "held_female": "assets/warfare/models/items/fire_axe_held@base_female.glb",
+  "icon": "assets/warfare/icons/fire_axe.webp",
+  "lods": [],
+  "slot": "melee",
+  "stack": 1,
+  "w": 2
+ },
  "foregrip": {
   "fits": [
    "assault_rifle",
@@ -331,6 +355,16 @@
   "mount": "under",
   "slot": "attachment",
   "stack": 1,
+  "w": 1
+ },
+ "frag": {
+  "glb": "assets/warfare/models/loot/frag.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/frag.webp",
+  "lods": [],
+  "slot": "throwable",
+  "stack": 3,
   "w": 1
  },
  "gloves_tactical": {
@@ -712,6 +746,18 @@
   "stack": 1,
   "w": 2
  },
+ "knife": {
+  "glb": "assets/warfare/models/loot/knife.glb",
+  "glb_female": null,
+  "h": 2,
+  "held": "assets/warfare/models/items/knife_held.glb",
+  "held_female": "assets/warfare/models/items/knife_held@base_female.glb",
+  "icon": "assets/warfare/icons/knife.webp",
+  "lods": [],
+  "slot": "melee",
+  "stack": 1,
+  "w": 1
+ },
  "laser": {
   "fits": [
    "pistol",
@@ -776,6 +822,18 @@
   "stack": 1,
   "w": 5
  },
+ "machete": {
+  "glb": "assets/warfare/models/loot/machete.glb",
+  "glb_female": null,
+  "h": 3,
+  "held": "assets/warfare/models/items/machete_held.glb",
+  "held_female": "assets/warfare/models/items/machete_held@base_female.glb",
+  "icon": "assets/warfare/icons/machete.webp",
+  "lods": [],
+  "slot": "melee",
+  "stack": 1,
+  "w": 1
+ },
  "mask_shemagh": {
   "glb": "assets/warfare/models/items/mask_shemagh.glb",
   "glb_female": "assets/warfare/models/items/mask_shemagh@base_female.glb",
@@ -803,6 +861,16 @@
   "lods": [],
   "slot": "bag",
   "stack": 1,
+  "w": 1
+ },
+ "molotov": {
+  "glb": "assets/warfare/models/loot/molotov.glb",
+  "glb_female": null,
+  "h": 2,
+  "icon": "assets/warfare/icons/molotov.webp",
+  "lods": [],
+  "slot": "throwable",
+  "stack": 2,
   "w": 1
  },
  "mule12": {
@@ -844,6 +912,16 @@
   "mount": "muzzle",
   "slot": "attachment",
   "stack": 1,
+  "w": 1
+ },
+ "noise_lure": {
+  "glb": "assets/warfare/models/loot/noise_lure.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/noise_lure.webp",
+  "lods": [],
+  "slot": "throwable",
+  "stack": 3,
   "w": 1
  },
  "nvg": {
@@ -1051,6 +1129,18 @@
   "stack": 1,
   "tier": 2,
   "w": 2
+ },
+ "spiked_bat": {
+  "glb": "assets/warfare/models/loot/spiked_bat.glb",
+  "glb_female": null,
+  "h": 4,
+  "held": "assets/warfare/models/items/spiked_bat_held.glb",
+  "held_female": "assets/warfare/models/items/spiked_bat_held@base_female.glb",
+  "icon": "assets/warfare/icons/spiked_bat.webp",
+  "lods": [],
+  "slot": "melee",
+  "stack": 1,
+  "w": 1
  },
  "stag": {
   "class": "sniper",

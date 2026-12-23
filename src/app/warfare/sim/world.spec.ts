@@ -37,8 +37,8 @@ describe('Warfare sim', () => {
     for (let i = 0; i < 60 && me.zombieKills === 0; i++) step(w, 1 / 60);
     expect(me.zombieKills).toBe(1);
     expect(drainEvents(w).some(e => e.type === 'zombieKill')).toBeTrue();
-    // Shooting tagged you: the Haven border now blocks you.
-    expect(me.combatUntil).toBeGreaterThan(w.time);
+    // Only a fight between soldiers shuts Haven: you may run home from the dead.
+    expect(me.combatUntil).toBeLessThanOrEqual(w.time);
     // The ledger kept every shot, hit and the kill, with the gun, and the totals agree with the rows.
     const st = statsOf(w.ledger, 'me');
     const rows = drainLedger(w.ledger).filter(r => r.actor === 'me');
@@ -52,6 +52,21 @@ describe('Warfare sim', () => {
     expect(kill.target).toBe('z:1');
     expect(kill.weapon).toBe('ridgeback');
     expect(rows.map(r => r.seq)).toEqual([...rows.map(r => r.seq)].sort((a, b) => a - b));
+  });
+
+  it('shuts Haven to both soldiers for a while after a hit', () => {
+    const w = createWorld(1, 0);
+    const me = addSoldier(w, 'me', 'Tester', false), foe = addSoldier(w, 'foe', 'Other', false);
+    let x = MAP_PX / 2 + HAVEN_RADIUS + 3 * TILE, y = MAP_PX / 2;
+    while (!circleFree(w.map, x, y, 12) || !circleFree(w.map, x + 80, y, 12)) y += TILE;
+    Object.assign(me, { x, y, inSafe: false });
+    Object.assign(foe, { x: x + 80, y, inSafe: false });
+    w.zombies.length = 0;
+    me.input = input({ fire: true, aim: 0 });
+    for (let i = 0; i < 60 && foe.hp === 100; i++) step(w, 1 / 60);
+    expect(foe.hp).toBeLessThan(100);
+    expect(me.combatUntil).toBeGreaterThan(w.time);
+    expect(foe.combatUntil).toBeGreaterThan(w.time);
   });
 
   it('keeps exactly one Outpost safe at a time and rotates it on the hour', () => {
@@ -90,7 +105,7 @@ describe('Warfare sim', () => {
   const at = (tx: number) => ({ x: (tx + 0.5) * TILE, y: 20.5 * TILE });
 
   it('crates are low cover: standing you see over them, crouched or prone behind one you are hidden', () => {
-    const w = createWorld(1, 0);
+    const w = createWorld(1, 0, 600); // broad daylight: at night bare eyes reach less far (NIGHT_KIT)
     crateStreet(w);
     const me = addSoldier(w, 'me', 'Tester', false);
     const foe = addSoldier(w, 'foe', 'Foe', false);

@@ -11,9 +11,12 @@
 import { audioHidden, guardAudioContext } from '../../shared/sound/audio-visibility';
 import { handStats } from '../sim/bag';
 import { HAVEN_RADIUS, MAP_PX, TILE, WEAPONS } from '../sim/rules';
+import { itemDef } from '../sim/items';
+import type { SupplyDrop } from '../sim/supply';
 import { inHaven, lineOfSight, type Soldier, type WarEvent, type World, type Zombie } from '../sim/world';
 import { clockAt, kindOf } from '../sim/zombies';
 import { BED_LOOP_S, place, SOUNDS, shotSound, type SoundDef, type SoundName } from './sound-bank';
+import { FALL_S } from './supply3d';
 
 const KEY = 'xw.sound';
 const BEDS = ['bed_day', 'bed_night', 'bed_haven'] as const;
@@ -32,6 +35,9 @@ const LOW_HP = 30;
 /** When each part of a reload is heard, as a share of the reload. */
 const RELOAD_PARTS: readonly (readonly [number, SoundName])[] = [[0.04, 'mag_out'], [0.55, 'mag_in'], [0.85, 'bolt']];
 const SHELL_PARTS: readonly (readonly [number, SoundName])[] = [[0.1, 'shell_in'], [0.28, 'shell_in'], [0.46, 'shell_in'], [0.64, 'shell_in'], [0.88, 'bolt']];
+
+/** The plane's recording is loudest this far in; it passes over as it lets the crate go (client/supply3d.ts). */
+const PLANE_NEAR_S = 4.5;
 
 export interface SoundSettings { volume: number; muted: boolean }
 
@@ -58,6 +64,8 @@ export class WarSound {
   private readonly ears = new Map<string, Ear>();
   private readonly throats = new Map<number, Throat>();
   private voices = 0;
+  /** The drop whose plane has been heard. */
+  private flown: SupplyDrop | null = null;
   private closed = false;
   private mine: { alive: boolean; active: number; dry: boolean; rev: number; items: number; scrap: number; using: boolean; heartAt: number; night: boolean } | null = null;
   /** Names played, newest last (browser tests read it). */
@@ -233,7 +241,27 @@ export class WarSound {
       }
       case 'bitten': if (e.victim === me) this.play('infected'); break;
       case 'cured': if (e.victim === me) this.play('cured'); break;
+      case 'supply':
+        // The flare is struck as the plane is called, and again when its dye catches on whoever opened the crate.
+        if (e.what === 'landed') this.play('crate_land', e, 'crate');
+        if (e.what === 'opened') this.play('crate_open', e, 'crate');
+        if (e.what === 'inbound' || e.what === 'opened') this.play('flare', e, 'flare');
+        break;
       case 'blast': this.play('blast', e, 'blast'); break;
+      case 'throw': case 'swing': this.play('swipe', e.type === 'throw' ? { x: e.x0, y: e.y0 } : e, e.by); break;
+      case 'burst': {
+        const does = itemDef(e.item)?.throwable?.does;
+        if (does === 'blast') { this.play('blast', e, 'frag', 1.3); this.play('splinter', e, 'frag', 0.6); }
+        else if (does === 'fire') { this.play('glass', e, 'fire', 1.4); this.play('flare', e, 'fire', 1.5); }
+        else this.lure = { x: e.x, y: e.y, next: this.world.time, ends: this.world.time + itemDef(e.item)!.throwable!.lasts };
+        break;
+      }
+      case 'bounty': {
+        const by = e.by ? who(e.by) : undefined;
+        if (e.what === 'taken' && by) this.play('hit_flesh', by, 'head');
+        else if (e.target === me && (e.what === 'posted' || e.what === 'streak')) this.play('infected');
+        break;
+      }
       case 'opening': {
         const n = this.world.map.size, o = this.world.map.openings?.get(e.i);
         const at = { x: (e.i % n + 0.5) * TILE, y: (Math.floor(e.i / n) + 0.5) * TILE };
@@ -250,6 +278,8 @@ export class WarSound {
   update(): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
     this.ambience();
+    this.flyover();
+    this.calling();
     for (const s of this.world.soldiers.values()) this.soldier(s);
     this.dead();
     this.myself();
@@ -264,6 +294,23 @@ export class WarSound {
     for (const [name, k] of [['bed_day', day * (1 - haven * 0.5)], ['bed_night', (1 - day) * (1 - haven * 0.6)], ['bed_haven', haven]] as const) {
       this.beds.get(name)?.gain.setTargetAtTime(SOUNDS[name].gain * k, now, 0.5);
     }
+  }
+
+  private flyover(): void {
+    const d = this.world.supply.drop, t = this.world.time;
+    if (!d || d === this.flown || t < d.lands - FALL_S - PLANE_NEAR_S) return;
+    this.flown = d;
+    if (t < d.lands - FALL_S) this.play('plane', d, 'plane');
+  }
+
+  /** A noise lure bangs away once a second until it runs down. */
+  private lure: { x: number; y: number; next: number; ends: number } | null = null;
+  private calling(): void {
+    const l = this.lure, t = this.world.time;
+    if (!l || t < l.next) return;
+    if (t >= l.ends) { this.lure = null; return; }
+    l.next = t + 1;
+    this.play('door_bang', l, 'lure', 0.8);
   }
 
   private soldier(s: Soldier): void {

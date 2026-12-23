@@ -54,6 +54,9 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       case 'kill': case 'death': out.push(e); break;
       // Doors and windows are part of the map everyone shares (sim/houses.ts): every client keeps them in step.
       case 'opening': out.push(e); break;
+      case 'ration': case 'skinReady': if (e.victim === me.id) out.push(e); break;
+      // Prices on heads are public: that is the point of them.
+      case 'bounty': out.push(e); break;
       case 'bite': if (e.target === me.id) out.push(e); break;
       case 'hit': {
         if (!canSee(w, me, e.x, e.y)) break;
@@ -67,6 +70,13 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
         break;
       }
       case 'zombieKill': if (e.killer === me.id || canSee(w, me, e.x, e.y)) out.push(e); break;
+      // A grenade is seen where it lands; who threw it only by those who see the thrower.
+      case 'throw':
+        if (e.by === me.id || canSee(w, me, e.x0, e.y0)) out.push(e);
+        else if (canSee(w, me, e.x, e.y)) out.push({ ...e, by: '', x0: e.x, y0: e.y });
+        break;
+      case 'burst': if (canSee(w, me, e.x, e.y)) out.push(e); break;
+      case 'swing': if (e.by === me.id || canSee(w, me, e.x, e.y)) out.push(e); break;
       case 'shot': {
         if (e.by === me.id || canSee(w, me, e.x1, e.y1)) { out.push(e); break; }
         const clipped = clipShot(w, me, e.x1, e.y1, e.x2, e.y2);

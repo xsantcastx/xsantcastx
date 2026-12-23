@@ -41,7 +41,7 @@ function junk(r: () => number, depth = 0): unknown {
 function junkInput(r: () => number): unknown {
   if (r() < 0.1) return junk(r);
   const o: Record<string, unknown> = {};
-  for (const k of ['seq', 'mx', 'my', 'aim', 'fire', 'reload', 'swap', 'stance', 'extra']) if (r() < 0.85) o[k] = junk(r);
+  for (const k of ['seq', 'mx', 'my', 'aim', 'fire', 'reload', 'swap', 'stance', 'toss', 'strike', 'extra']) if (r() < 0.85) o[k] = junk(r);
   if (r() < 0.5) o['seq'] = Math.floor(r() * 1000);
   return o;
 }
@@ -64,6 +64,7 @@ export function fuzz(cases: number, seed = 1): GateResult {
         accepted++;
         if (!Number.isSafeInteger(m.seq) || m.seq < 0) bad('sanitizeInput let a bad seq through', raw);
         if (!(Math.hypot(m.mx, m.my) <= 1 + 1e-9)) bad('sanitizeInput let a speed hack through (|move| > 1)', raw);
+        if (m.toss !== undefined && !(m.toss >= 0 && m.toss <= 2000)) bad('sanitizeInput let a bad throw through', raw);
         if (!Number.isFinite(m.aim) || Math.abs(m.aim) > Math.PI + 1e-9) bad('sanitizeInput let a bad aim through', raw);
         if (typeof m.fire !== 'boolean' || typeof m.reload !== 'boolean') bad('sanitizeInput let a non-boolean through', raw);
         if (!(m.swap === null || m.swap === 0 || m.swap === 1)) bad('sanitizeInput let a bad swap through', raw);
@@ -71,13 +72,14 @@ export function fuzz(cases: number, seed = 1): GateResult {
       }
     } catch (e) { bad(`sanitizeInput threw ${(e as Error).message}`, raw); }
     // Bag actions: the same junk with an op name glued on, so every branch gets hostile values.
-    const ops = ['move', 'equip', 'attach', 'detach', 'drop', 'use', 'take', 'boom'];
-    const bagRaw = raw && typeof raw === 'object' ? { ...(raw as object), op: ops[Math.floor(r() * ops.length)], uid: junk(r), x: junk(r), y: junk(r), slot: junk(r), mount: junk(r), gun: junk(r), pile: junk(r) } : raw;
+    const ops = ['move', 'equip', 'attach', 'detach', 'drop', 'use', 'take', 'buy', 'sell', 'buySkin', 'paint', 'post', 'turnin', 'boom'];
+    const bagRaw = raw && typeof raw === 'object' ? { ...(raw as object), op: ops[Math.floor(r() * ops.length)], uid: junk(r), x: junk(r), y: junk(r), slot: junk(r), mount: junk(r), gun: junk(r), pile: junk(r), id: junk(r), hand: junk(r), target: junk(r), pay: junk(r) } : raw;
     try {
       const b = sanitizeBagOp(bagRaw) as Record<string, unknown> | null;
       if (b) {
-        for (const k of ['uid', 'x', 'y', 'gun', 'pile']) if (k in b && !(Number.isInteger(b[k]) && (b[k] as number) >= 0)) bad(`sanitizeBagOp let a bad ${k} through`, bagRaw);
-        if (Object.keys(b).some(k => !['op', 'uid', 'x', 'y', 'rot', 'slot', 'gun', 'mount', 'pile'].includes(k))) bad('sanitizeBagOp copied unknown keys', bagRaw);
+        for (const k of ['uid', 'x', 'y', 'gun', 'pile', 'pay']) if (k in b && !(Number.isInteger(b[k]) && (b[k] as number) >= 0)) bad(`sanitizeBagOp let a bad ${k} through`, bagRaw);
+        if ('hand' in b && b['hand'] !== 0 && b['hand'] !== 1) bad('sanitizeBagOp let a bad hand through', bagRaw);
+        if (Object.keys(b).some(k => !['op', 'uid', 'x', 'y', 'rot', 'slot', 'gun', 'mount', 'pile', 'id', 'hand', 'target', 'pay'].includes(k))) bad('sanitizeBagOp copied unknown keys', bagRaw);
       }
     } catch (e) { bad(`sanitizeBagOp threw ${(e as Error).message}`, bagRaw); }
     const s = junk(r);

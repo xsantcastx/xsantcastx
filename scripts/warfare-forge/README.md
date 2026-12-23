@@ -232,6 +232,9 @@ warm key, cold rim, weak fill on black. forge.py renders the icons of what it bu
   With a `game` block every map is baked at twice its size and filtered down, so detail finer than a
   texel (mail rings, grain) averages out instead of aliasing into noise that costs bytes and shimmers.
   768 colour looks the same as 1024 at the game camera and in close-ups; 512 colour loses the grime.
+  That is for renders and close-ups. What ships in `models/env` and `models/characters` is capped at 512 by
+  `forge.py` (`MAP_PX`; roofs and cars, over 3 m, keep their size): at the game camera, on a 2x screen, the
+  two look the same, and a phone holds a quarter of the texture memory.
 - `tris` (optional): keep the full mesh as a high-poly source, decimate the game mesh to this and bake
   every pass high to low, so the lost geometry survives in the normal map. Good for solid, bulky
   shapes. Do not use it on plate armour: collapse decimation shreds thin lames, fins and cape edges
@@ -405,6 +408,7 @@ Crouch, crouch-walk, prone, crawl and both deaths are real motion from
 3. `clips.py [body ...]` bakes them straight into the shipped soldiers and undead in seconds, meshes and
    textures untouched. A full `forge.py` build of a body bakes them too.
 
+`throw` and `swing` (one-handed, `grip` turns the fist so a blade lies along it) come the same way; `butt` is hand-posed.
 `crouch crouch_walk crouch_reload prone crawl prone_reload die die_front`: `die` falls on the back,
 `die_front` on the face. The undead share both falls, empty-handed (`anim.undead_falls`; heavy bodies go
 down slower); the crawler keeps its own. If a walk or crawl changes, measure its pace again (`*_PACE` in

@@ -12,13 +12,14 @@
  *   Attachments:  short pieces 1x1; every scope and can 2x1; bipod 2x1; every mag 1x2; drum 2x2.
  *   Gear:         head 2x2 · eyes 2x1 · face 2x1 · torso 2x3 · vest 3x3 · shoulders 2x2 · arms 2x2 ·
  *                 hands 2x1 · belt 2x1 · legs 2x2 · knees 2x1 · feet 2x2 · cape 2x3 · back 3x3.
+ *   Throwables:   grenade-shaped 1x1, a bottle 1x2. Melee: knife 1x2, machete 1x3, crowbar and bat 1x4, axe 2x4.
  *   Loot:         ammo, bandage, antidote, Scrap 1x1 · medkit, cash box 1x2 · goggles 2x1 ·
  *                 bounty sack 2x2.
  *
  * Every item has a meaning (where it is found, what it is for) shown on its hover card.
  * Pure TypeScript, no DOM: the server runs it too.
  */
-import { type Calibre, type WeaponId, WEAPONS } from './rules';
+import { type Calibre, TILE, type WeaponId, WEAPONS } from './rules';
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 export const RARITIES: readonly Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
@@ -30,11 +31,11 @@ export const MOUNTS: readonly Mount[] = ['optic', 'muzzle', 'under', 'side', 'ma
 
 /** Body slots (the Forge's spec slots) plus the game's own: two long guns (I/II) and a sidearm. */
 export type GearSlot = 'head' | 'eyes' | 'face' | 'torso' | 'vest' | 'shoulders' | 'arms' | 'hands' | 'belt' | 'legs' | 'knees' | 'feet' | 'cape' | 'back';
-export type EquipSlot = GearSlot | 'gun1' | 'gun2' | 'sidearm';
+export type EquipSlot = GearSlot | 'gun1' | 'gun2' | 'sidearm' | 'melee' | 'throwable';
 export const GEAR_SLOTS: readonly GearSlot[] = ['head', 'eyes', 'face', 'torso', 'vest', 'shoulders', 'arms', 'hands', 'belt', 'legs', 'knees', 'feet', 'cape', 'back'];
-export const EQUIP_SLOTS: readonly EquipSlot[] = [...GEAR_SLOTS, 'gun1', 'gun2', 'sidearm'];
+export const EQUIP_SLOTS: readonly EquipSlot[] = [...GEAR_SLOTS, 'gun1', 'gun2', 'sidearm', 'melee', 'throwable'];
 
-export type ItemKind = 'gun' | 'attachment' | 'gear' | 'ammo' | 'med' | 'valuable';
+export type ItemKind = 'gun' | 'attachment' | 'gear' | 'ammo' | 'med' | 'valuable' | 'throwable' | 'melee';
 
 /** What an attachment changes on the gun it is fitted to. Multipliers are 1 when missing. */
 export interface AttachmentFx {
@@ -62,6 +63,31 @@ export interface AttachmentFx {
   heartbeat?: boolean;
 }
 
+/** What a throwable does (sim/items.ts gives each item one). Distances in pixels, times in seconds. */
+export interface ThrowDef {
+  /** Furthest it lands. */
+  range: number;
+  /** After landing: the frag's fuse, how long the fire burns, how long the lure calls. */
+  lasts: number;
+  radius: number;
+  /** Frag: at the middle. Molotov: every BURN_EVERY_S. Lure: none. */
+  damage: number;
+  does: 'blast' | 'fire' | 'noise';
+}
+/** A blade's (or club's) swing. */
+export interface MeleeDef { damage: number; reach: number; every: number; /** How many bodies one swing can hit. */ sweep: number }
+
+/**
+ * What each throwable does. Reasons:
+ * - Frag: 110 kills an unarmoured soldier within a tile and leaves a quarter of that at the edge; the fuse leaves
+ *   1.6 s on the ground, enough to run out of the circle (3.5 tiles at 5.3 tiles a second) if you react.
+ * - Molotov: 24 a second for whoever stays, 7 s of closed doorway. Walkers walk into it.
+ * - Lure: reaches 14 tiles, further than a pistol shot, and calls for 10 s.
+ */
+const FRAG: ThrowDef = { does: 'blast', range: 9 * TILE, lasts: 1.6, radius: 3.5 * TILE, damage: 110 };
+const MOLOTOV: ThrowDef = { does: 'fire', range: 8 * TILE, lasts: 7, radius: 2 * TILE, damage: 12 };
+const LURE: ThrowDef = { does: 'noise', range: 10 * TILE, lasts: 10, radius: 14 * TILE, damage: 0 };
+
 export interface ItemDef {
   id: string;
   kind: ItemKind;
@@ -72,12 +98,14 @@ export interface ItemDef {
   stack: number;
   rarity: Rarity;
   /** Where it can be worn or held, if anywhere. */
-  slot?: GearSlot | 'gun' | 'sidearm';
+  slot?: GearSlot | 'gun' | 'sidearm' | 'melee' | 'throwable';
   gun?: { weapon: WeaponId; cls: GunClass };
   attachment?: { mount: Mount; fits: readonly GunClass[]; fx: AttachmentFx };
   gear?: { armour?: number; bagRows?: number; nightVision?: boolean; thermal?: boolean };
   ammo?: Calibre;
   med?: { heal: number; useS: number; cures?: boolean };
+  throwable?: ThrowDef;
+  melee?: MeleeDef;
   /** Scrap it is worth when banked in a safe zone (valuables) . */
   scrap?: number;
   /** Player-visible meaning: where it is found and what it is for (i18n keys warfare.item.<id>.*). */
@@ -111,6 +139,12 @@ const gear = (id: string, slot: GearSlot, rarity: Rarity, extra: ItemDef['gear']
   const [w, h] = GEAR_SIZE[slot];
   return { id, kind: 'gear', w, h, stack: 1, rarity, slot, gear: extra, found: 'houses', use: 'wear' };
 };
+
+const thrown = (id: string, h: number, stack: number, rarity: Rarity, throwable: ThrowDef): ItemDef =>
+  ({ id, kind: 'throwable', w: 1, h, stack, rarity, slot: 'throwable', throwable, found: 'crates', use: throwable.does });
+/** reach in tiles; `every` = seconds between swings. */
+const club = (id: string, w: number, h: number, rarity: Rarity, damage: number, reach: number, every: number, sweep: number): ItemDef =>
+  ({ id, kind: 'melee', w, h, stack: 1, rarity, slot: 'melee', melee: { damage, reach: reach * TILE, every, sweep }, found: 'houses', use: 'melee' });
 
 /** Gear size by slot (the Forge's icon renderer reads the same table). */
 export const GEAR_SIZE: Readonly<Record<GearSlot, [number, number]>> = {
@@ -183,6 +217,18 @@ const DEFS: ItemDef[] = [
   ...(['pistol', 'rifle', 'shell', 'heavy'] as Calibre[]).map((c): ItemDef =>
     ({ id: `ammo_${c}`, kind: 'ammo', w: 1, h: 1, stack: AMMO_STACK[c], rarity: c === 'heavy' ? 'uncommon' : 'common', ammo: c, found: 'ammoBoxes', use: 'reload' })),
 
+  // ── Thrown and swung (sim/arms.ts) ──
+  thrown('frag', 1, 3, 'uncommon', FRAG),
+  thrown('molotov', 2, 2, 'uncommon', MOLOTOV),
+  thrown('noise_lure', 1, 3, 'common', LURE),
+  // A ladder of quick and light to slow and heavy: the knife is out twice before the axe swings once, and the axe
+  // fells a Heat 1 or 2 Walker in one. All of them beat the rifle butt (25 every 0.8 s).
+  club('knife', 1, 2, 'common', 40, 1.5, 0.45, 1),
+  club('crowbar', 1, 4, 'common', 50, 1.7, 0.65, 1),
+  club('machete', 1, 3, 'uncommon', 55, 1.7, 0.6, 2),
+  club('spiked_bat', 1, 4, 'uncommon', 65, 1.8, 0.8, 2),
+  club('fire_axe', 2, 4, 'rare', 90, 1.9, 1, 3),
+
   // ── Medicine ──
   { id: 'bandage', kind: 'med', w: 1, h: 1, stack: 5, rarity: 'common', med: { heal: 25, useS: 2 }, found: 'houses', use: 'heal' },
   { id: 'medkit', kind: 'med', w: 1, h: 2, stack: 1, rarity: 'uncommon', med: { heal: 100, useS: 5 }, found: 'clinics', use: 'heal' },
@@ -191,7 +237,8 @@ const DEFS: ItemDef[] = [
   // ── Valuables: carried until banked in a safe zone, lost on death (bank it or lose it) ──
   { id: 'scrap', kind: 'valuable', w: 1, h: 1, stack: 500, rarity: 'common', scrap: 1, found: 'everywhere', use: 'bank' },
   { id: 'cash_box', kind: 'valuable', w: 1, h: 2, stack: 1, rarity: 'rare', scrap: 150, found: 'houses', use: 'bank' },
-  { id: 'bounty_sack', kind: 'valuable', w: 2, h: 2, stack: 1, rarity: 'epic', scrap: 400, found: 'bounties', use: 'bank' },
+  // A head, worth whatever was on it: only the Judge in Haven pays for one (sim/bounty.ts).
+  { id: 'bounty_sack', kind: 'valuable', w: 2, h: 2, stack: 1, rarity: 'epic', found: 'bounties', use: 'bounty' },
 ];
 
 export const ITEMS: ReadonlyMap<string, ItemDef> = new Map(DEFS.map(d => [d.id, d]));

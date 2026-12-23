@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { gunRecord } from '../../../src/app/warfare/sim/guns';
 import type { LedgerEntry } from '../../../src/app/warfare/sim/ledger';
-import { MAP_PX, SOLDIER_HP } from '../../../src/app/warfare/sim/rules';
+import { MAP_PX, SOLDIER_HP, TILE } from '../../../src/app/warfare/sim/rules';
 import { RISEN } from '../../../src/app/warfare/sim/zombies';
 import type { World } from '../../../src/app/warfare/sim/world';
 import { runMatch } from '../lib/match';
@@ -24,12 +24,15 @@ export const INVARIANTS: Invariant[] = [
   { id: 'ledger-order', what: 'ledger rows arrive in strictly rising order, never reused' },
   { id: 'kill-death', what: 'every kill row has the victim\'s death row in the same step' },
   { id: 'guns-held', what: 'every living soldier holds guns the armory says are theirs' },
+  { id: 'heads', what: 'every bounty head is in exactly one place (a body, a bag or a pile on the ground), and no price is below zero' },
+  { id: 'bots-move', what: 'no bot that wants to walk stays on the same spot for 8 seconds' },
 ];
 
 class Broken extends Error {}
 
 export function soak(seconds: number, seed: number, bots: number, startTime = 0): GateResult & { ms: number; steps: number } {
   const prevHp = new Map<string, number>();
+  const spot = new Map<string, { x: number; y: number; t: number }>();
   let lastSeq = 0;
   let stepNo = 0;
   const t0 = Date.now();
@@ -42,6 +45,10 @@ export function soak(seconds: number, seed: number, bots: number, startTime = 0)
       const before = prevHp.get(s.id);
       if (s.alive && s.inSafe && !s.risen && before !== undefined && s.hp < before - 1e-9) throw new Broken(`safe-zones: ${s.id} lost ${fmt(before - s.hp)} hp inside a safe zone [${at(w)}]`);
       prevHp.set(s.id, s.alive && s.inSafe && !s.risen ? s.hp : Number.NEGATIVE_INFINITY);
+      const at0 = spot.get(s.id);
+      const walking = s.alive && !s.risen && s.bot && Math.hypot(s.input.mx, s.input.my) > 0.3;
+      if (!walking || !at0 || Math.hypot(s.x - at0.x, s.y - at0.y) > TILE / 2) spot.set(s.id, { x: s.x, y: s.y, t: w.time });
+      else if (w.time - at0.t > 8) throw new Broken(`bots-move: ${s.id} walks on the spot at (${fmt(s.x)}, ${fmt(s.y)}) [${at(w)}]`);
       if (s.alive && !s.risen) for (const g of s.guns) {
         const rec = gunRecord(w.armory, g.serial);
         if (!rec || rec.holder !== s.id) throw new Broken(`guns-held: ${s.id} holds ${g.serial} but the armory says ${rec ? `holder ${rec.holder}` : 'no such gun'} [${at(w)}]`);
@@ -50,6 +57,18 @@ export function soak(seconds: number, seed: number, bots: number, startTime = 0)
     for (const z of w.zombies) {
       if (!Number.isFinite(z.x) || !Number.isFinite(z.y) || z.x < 0 || z.y < 0 || z.x > MAP_PX || z.y > MAP_PX) throw new Broken(`positions: zombie ${z.id} at (${z.x}, ${z.y}) [${at(w)}]`);
       if (!(z.hp <= z.maxHp)) throw new Broken(`health: zombie ${z.id} hp ${z.hp} of ${z.maxHp} [${at(w)}]`);
+    }
+    if (stepNo % 60 === 0) {
+      const seen = new Map<number, number>();
+      const put = (id?: number) => { if (id !== undefined) seen.set(id, (seen.get(id) ?? 0) + 1); };
+      for (const q of w.bounties.bodies) put(q.head);
+      for (const s of w.soldiers.values()) for (const i of s.inv.items.values()) put(i.head);
+      for (const p of w.loot.piles.values()) for (const i of p.items) put(i.head);
+      for (const [id, h] of w.bounties.heads) {
+        if (seen.get(id) !== 1) throw new Broken(`heads: head ${id} of ${h.target} is in ${seen.get(id) ?? 0} places [${at(w)}]`);
+        if (h.lines.some(l => !(l.pay > 0))) throw new Broken(`heads: head ${id} has a price of zero or less [${at(w)}]`);
+      }
+      for (const id of seen.keys()) if (!w.bounties.heads.has(id)) throw new Broken(`heads: head ${id} lies about but pays nobody [${at(w)}]`);
     }
     const deaths = new Set<string>();
     for (const r of rows) {

@@ -1,0 +1,95 @@
+/**
+ * skins.ts — gun skins, bought with kills: every kill with a gun is one to spend on that gun's next skin.
+ *
+ * (Owner, 2026-12-23: "skins needs to be purchased by gun kills to upgrade the skin of the gun".) Each gun model has
+ * its own ladder and its own count, as Call of Duty's camos do, because the gun in your hands is lost when you die:
+ * the kills and the skins are yours for good, and every such gun you pick up unpainted wears the skin you chose.
+ * A painted gun keeps its paint, so whoever takes it off your body carries your colours. Looks only: a skin never
+ * changes a number in a fight. Pure TypeScript, no DOM: the server runs it too.
+ */
+import { gunRecord } from './guns';
+import { record } from './ledger';
+import { WEAPONS, type WeaponId } from './rules';
+import type { Soldier, World } from './world';
+
+export interface Skin { id: string; color: string; kills: number }
+
+/** In the order you buy them. The first comes on the first evening; all seven on one gun take 3,075 kills. */
+export const SKINS: readonly Skin[] = [
+  { id: 'factory', color: '#5b544a', kills: 0 },
+  { id: 'ash', color: '#8d877c', kills: 25 },
+  { id: 'moss', color: '#4e5a32', kills: 50 },
+  { id: 'rust', color: '#8a3f1e', kills: 100 },
+  { id: 'bone', color: '#d9ccb0', kills: 200 },
+  { id: 'night', color: '#1f2633', kills: 400 },
+  { id: 'ember', color: '#c4541f', kills: 800 },
+  { id: 'blood', color: '#6e1717', kills: 1500 },
+];
+
+/** One soldier's skins for one gun model: kills left to spend, how many skins are bought, and the one they wear. */
+export interface GunSkins { kills: number; bought: number; on: string }
+export type SkinBook = Partial<Record<WeaponId, GunSkins>>;
+
+export const skinDef = (id: string | undefined): Skin | undefined => SKINS.find(s => s.id === id);
+
+const bookOf = (s: Soldier, weapon: WeaponId): GunSkins => s.skins?.[weapon] ?? { kills: 0, bought: 0, on: 'factory' };
+
+/** What the Skins screen shows for the gun in a hand. */
+export interface SkinView { kills: number; owned: readonly string[]; on: string; next: Skin | null }
+export function skinView(w: World, s: Soldier, hand: 0 | 1): SkinView {
+  const b = bookOf(s, s.guns[hand].id);
+  return { kills: b.kills, owned: SKINS.slice(0, b.bought + 1).map(k => k.id), on: gunRecord(w.armory, s.guns[hand].serial)?.skin ?? 'factory', next: SKINS[b.bought + 1] ?? null };
+}
+
+/** A kill with this gun that counted: one more to spend. Says so once, when the next skin comes within reach. */
+export function skinKill(w: World, s: Soldier, serial: string): void {
+  const g = gunRecord(w.armory, serial);
+  if (!g || s.bot) return;
+  const b = bookOf(s, g.weapon), next = SKINS[b.bought + 1];
+  s.skins = { ...s.skins, [g.weapon]: { ...b, kills: b.kills + 1 } };
+  if (next && b.kills + 1 === next.kills) w.events.push({ type: 'skinReady', victim: s.id, weapon: g.weapon, name: next.id });
+}
+
+/** Buy the next skin for the gun in a hand, and put it on. False, with nothing changed, for any other or too few kills. */
+export function buySkin(w: World, s: Soldier, hand: 0 | 1, id: string): boolean {
+  const { id: weapon, serial } = s.guns[hand], b = bookOf(s, weapon), next = SKINS[b.bought + 1];
+  if (!s.alive || s.risen || !next || next.id !== id || b.kills < next.kills) return false;
+  s.skins = { ...s.skins, [weapon]: { ...b, kills: b.kills - next.kills, bought: b.bought + 1 } };
+  record(w.ledger, { t: w.time, kind: 'buySkin', actor: s.id, name: id, n: next.kills, weapon, serial, x: s.x, y: s.y });
+  return paintGun(w, s, hand, id);
+}
+
+/** Paint the gun in a hand (0 main, 1 sidearm) with a skin you own for it; the next one you pick up wears it too. */
+export function paintGun(w: World, s: Soldier, hand: 0 | 1, id: string): boolean {
+  const g = gunRecord(w.armory, s.guns[hand].serial);
+  if (!g || !s.alive || s.risen || (g.skin ?? 'factory') === id) return false;
+  const b = bookOf(s, g.weapon), at = SKINS.findIndex(k => k.id === id);
+  if (at < 0 || at > b.bought) return false;
+  s.skins = { ...s.skins, [g.weapon]: { ...b, on: id } };
+  if (id === 'factory') delete g.skin; else g.skin = id;
+  record(w.ledger, { t: w.time, kind: 'paint', actor: s.id, name: id, serial: g.serial, weapon: g.weapon, x: s.x, y: s.y });
+  return true;
+}
+
+/** An unpainted gun that comes into your hands wears the skin you chose for that model. */
+export function wearSkins(w: World, s: Soldier): void {
+  for (const { id, serial } of s.guns) {
+    const g = gunRecord(w.armory, serial), on = bookOf(s, id).on;
+    if (g && !g.skin && on !== 'factory') g.skin = on;
+  }
+}
+
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+
+/** A saved book (untrusted): known guns, whole counts, and never a skin that was not bought. */
+export function readSkins(raw: unknown): SkinBook {
+  const out: SkinBook = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const weapon of Object.keys(WEAPONS) as WeaponId[]) {
+    const b = (raw as Record<string, Partial<GunSkins> | undefined>)[weapon];
+    if (!b || typeof b !== 'object') continue;
+    const bought = Math.min(count(b.bought), SKINS.length - 1), at = SKINS.findIndex(k => k.id === b.on);
+    out[weapon] = { kills: count(b.kills), bought, on: at > 0 && at <= bought ? SKINS[at].id : 'factory' };
+  }
+  return out;
+}

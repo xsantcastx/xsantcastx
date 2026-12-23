@@ -96,6 +96,8 @@ export interface GunRecord {
   /** The three most valuable kills, best first. */
   trophies: Trophy[];
   attachments: Attachment[];
+  /** Its finish (sim/skins.ts), or none for factory. Stays on the gun when it changes hands. */
+  skin?: string;
   owners: OwnerSpan[];
   /** Current holder, or null when it lies dropped. */
   holder: string | null;
@@ -197,7 +199,7 @@ export function gunZombieKill(a: Armory, l: Ledger, t: number, serial: string, t
  * A player kill. KP from the victim's level and gun; the same victim pays once per 10 minutes (the kill
  * still counts). Returns the KP paid.
  */
-export function gunPlayerKill(a: Armory, l: Ledger, t: number, serial: string, victim: Holder, victimGunTier: number, dist: number): number {
+export function gunPlayerKill(a: Armory, l: Ledger, t: number, serial: string, victim: Holder, victimGunTier: number, dist: number, bounty = false): number {
   const g = a.guns.get(serial);
   if (!g) return 0;
   g.kills.player = (g.kills.player ?? 0) + 1;
@@ -205,7 +207,7 @@ export function gunPlayerKill(a: Armory, l: Ledger, t: number, serial: string, v
   g.longestKill = Math.max(g.longestKill, dist);
   const last = g.lastPaid[victim.id];
   const level = victim.level ?? 1;
-  const kp = last !== undefined && t - last < SAME_VICTIM_COOLDOWN_S ? 0 : playerKillKp(level, victimGunTier);
+  const kp = last !== undefined && t - last < SAME_VICTIM_COOLDOWN_S ? 0 : playerKillKp(level, victimGunTier, bounty);
   if (kp > 0) g.lastPaid[victim.id] = t;
   addKp(a, l, t, g, kp, victim);
   if (kp > 0) {

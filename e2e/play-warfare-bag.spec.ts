@@ -57,11 +57,11 @@ test('the Bag: drag a suppressor onto the rifle, heal with a medkit, take loot, 
   await expect.poll(() => call(page, h => h.state().gun?.attachments ?? [])).toEqual(['suppressor']);
   expect(await call(page, h => h.bag().equip['gun1']!.w)).toBe(5); // a can makes the rifle one cell longer
 
-  // Ground loot: Take all takes what fits (the 3x3 backpack does not, so it stays: nothing is ever deleted).
+  // Ground loot: Take all takes everything; the helmet and the backpack go straight on (nothing worn there yet).
   await expect(page.getByTestId('wf-take-all')).toBeVisible();
   await page.getByTestId('wf-take-all').click();
-  await expect.poll(() => call(page, h => h.bag().items.some(i => i.id === 'helmet_combat'))).toBe(true);
-  expect(await call(page, h => h.bag().ground.flatMap(p => p.items as { id: string }[]).map(i => i.id))).toEqual(['backpack_assault']);
+  await expect.poll(() => call(page, h => !!h.bag().equip['head'] && !!h.bag().equip['back'])).toBe(true);
+  expect(await call(page, h => h.bag().ground.flatMap(p => p.items as { id: string }[]).map(i => i.id))).toEqual([]);
 
   // Medkit from the bag: right-click uses it.
   // Out of Haven (it heals you by itself) and hurt.
