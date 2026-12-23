@@ -273,6 +273,7 @@ export class WarfareGame {
       op: (o: BagOp) => this.bagOp(o),
       shop: () => this.shop(),
       trade: (o: BagOp) => this.trade(o),
+      hand: (i: 0 | 1) => { this.pressedSwap = i; },
     }, host.t, host.touch);
   }
 
@@ -1252,7 +1253,8 @@ export class WarfareGame {
       const atts: Partial<Record<Mount, string>> = {};
       for (const a of rec?.attachments ?? []) { const m = itemDef(a.id)?.attachment?.mount; if (m) atts[m] = a.id; }
       const held = me.guns.find(g => g.serial === inst.serial);
-      return { serial: inst.serial, ammo: held ? held.ammo : inst.ammo, atts };
+      const kills = Object.values(rec?.kills ?? {}).reduce((a, b) => a + (b ?? 0), 0);
+      return { serial: inst.serial, ammo: held ? held.ammo : inst.ammo, atts, kills };
     };
     const { items, equip } = cellsOf(me.inv, uid => size(me.inv.items.get(uid)!), uid => extra(me.inv.items.get(uid)!));
     const ground: BagPile[] = this.nearPiles().map(p => ({

@@ -274,9 +274,13 @@ export function takeFromPile(w: World, s: Soldier, pile: Pile, uid?: number): nu
 }
 
 /** Drop an item from the bag or body at the soldier's feet (joins a pile there if there is one). */
+/** Dropped on purpose: walking over it does not pick it straight back up (only taking it does). */
+const letGo = new WeakSet<object>();
+
 export function dropItem(w: World, s: Soldier, uid: number): boolean {
   const inst = release(s.inv, uid);
   if (!inst) return false;
+  letGo.add(inst);
   if (inst.serial) dropGun(w.armory, w.ledger, w.time, inst.serial, s);
   record(w.ledger, { t: w.time, kind: 'drop', actor: s.id, name: inst.id, n: inst.qty, serial: inst.serial, x: s.x, y: s.y });
   const here = nearestPile(w, s.x, s.y, TILE * 0.6);
@@ -336,7 +340,7 @@ export function lootTick(w: World): void {
     if (!p || p.of) continue; // a dead soldier's bag is opened on purpose (use, or the Bag screen)
     for (const inst of [...p.items]) {
       const kind = itemDef(inst.id)?.kind;
-      if (kind && AUTO_PICKUP.has(kind) && inst.head === undefined) takeFromPile(w, s, p, inst.uid);
+      if (kind && AUTO_PICKUP.has(kind) && inst.head === undefined && !letGo.has(inst)) takeFromPile(w, s, p, inst.uid);
       if (!w.loot.piles.includes(p)) break;
     }
   }
