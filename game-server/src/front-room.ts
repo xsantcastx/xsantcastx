@@ -22,7 +22,7 @@ import {
 import { openingState } from '../../src/app/warfare/sim/houses';
 import { applyBagOp, bagState, heartbeat } from '../../src/app/warfare/sim/bag';
 import { HEARTBEAT_PULSE_S } from '../../src/app/warfare/sim/items';
-import { boardFor, boardKey, groundFor, isNews, lookOf, recordOf, supplyNow, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
+import { boardFor, boardKey, groundFor, isNews, lookOf, recordOf, supplyNow, tracksInSight, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
 import { loadSoldier, saveSoldier } from '../../src/app/warfare/sim/save';
 import { addSoldier, createWorld, drainEvents, setInput, step, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
 import { MemorySink, type LedgerSink } from './ledger-sink';
@@ -126,6 +126,8 @@ interface Player {
   /** What this client was last told, so only changes are sent (sim/online.ts). */
   looks: Map<string, string>;
   thrown: Set<number>;
+  /** Footprints in the ash they have seen. */
+  tracks: Set<number>;
   /** Loot on the ground they have seen. */
   piles: Set<number>;
   groundAt: number;
@@ -138,7 +140,7 @@ interface Player {
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', news: [] as LedgerEntry[], recordAt: 0, queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', news: [] as LedgerEntry[], recordAt: 0, queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -421,6 +423,7 @@ export class FrontRoom extends Room {
         if (said !== p.ground) { p.ground = said; client.send('ground', ground); }
       }
       if (p.news.length) { client.send('news', p.news); p.news = []; }
+      if (slow) { const tracks = tracksInSight(this.world, me, p.tracks); if (tracks.length) client.send('tracks', tracks); }
       if (slow || !p.supply) {
         if (supplyKey !== p.supply && supply) { p.supply = supplyKey; client.send('supply', supply); }
         const board = boardFor(this.world, me), said = boardKey(board);

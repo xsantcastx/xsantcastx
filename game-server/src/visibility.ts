@@ -8,6 +8,7 @@ import { handStats } from '../../src/app/warfare/sim/bag';
 import { dailyOf } from '../../src/app/warfare/sim/challenges';
 import { itemDef } from '../../src/app/warfare/sim/items';
 import { TILE } from '../../src/app/warfare/sim/rules';
+import { skyNoise } from '../../src/app/warfare/sim/weather';
 import { GUN_NOISE } from '../../src/app/warfare/sim/zombies';
 import { partyOf } from '../../src/app/warfare/sim/party';
 import { meDelta, type MeView, type PartyView, type SnapshotMsg, type SoldierView, type ZombieView } from '../../src/app/warfare/sim/protocol';
@@ -141,7 +142,7 @@ const sees = (w: World, me: Soldier, id: string): boolean => { const o = w.soldi
 /** A shot from out of sight, if the gun is loud enough to be heard from here: which gun, and roughly where. */
 function heard(w: World, me: Soldier, e: Extract<WarEvent, { type: 'shot' }>): WarEvent | null {
   const s = w.soldiers.get(e.by), gun = s ? handStats(w, s) : null;
-  if (Math.hypot(e.x1 - me.x, e.y1 - me.y) > GUN_NOISE[e.weapon] * (gun?.noiseMul ?? 1) * EARS) return null;
+  if (Math.hypot(e.x1 - me.x, e.y1 - me.y) > GUN_NOISE[e.weapon] * (gun?.noiseMul ?? 1) * skyNoise(w) * EARS) return null;
   const rough = (v: number) => (Math.floor(v / HEARD_GRID) + 0.5) * HEARD_GRID;
   return { type: 'heard', weapon: e.weapon, silenced: !!gun?.silenced, x: rough(e.x1), y: rough(e.y1) };
 }

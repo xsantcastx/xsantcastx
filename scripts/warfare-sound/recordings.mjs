@@ -3,7 +3,7 @@
  * SOURCES: file name in the download folder → page (licence checked there). CUTS: name → takes
  * [source file, from s, to s, options]. Options: `rate` (1.2 = higher and shorter), `hp` / `lp` filter Hz,
  * `drive` how hard peaks are held
- * down, `fade` seconds of fade-out.
+ * down, `fade` seconds of fade-out, `loop` an ambience bed (12 s in, a seamless 10 s out).
  */
 export const SOURCES = {
   'moans.ogg': 'https://opengameart.org/content/zombie-moans',
@@ -22,6 +22,11 @@ export const SOURCES = {
   'openA.mp3': 'https://freesound.org/people/DeltaCode/sounds/667652/',
   'openB.mp3': 'https://freesound.org/people/DeltaCode/sounds/667653/',
   'flare.mp3': 'https://freesound.org/people/frankelmedico/sounds/348766/',
+  'rainB.mp3': 'https://freesound.org/people/animationIsaac/sounds/162190/',
+  'thunderA.mp3': 'https://freesound.org/people/Pingel/sounds/2689/',
+  'thunderB.mp3': 'https://freesound.org/people/jzielke011/sounds/338088/',
+  'thunderC.mp3': 'https://freesound.org/people/mikala_oidua/sounds/347562/',
+  'splashA.mp3': 'https://freesound.org/people/patchytherat/sounds/531566/',
 };
 
 /**
@@ -64,5 +69,9 @@ export const CUTS = {
   plane: [['plane.mp3', 0, 11.5, { fade: 4 }]], // overhead at about 4.5 s (client/sound.ts PLANE_NEAR_S)
   crate_land: [['landA.mp3', 0, 1, { rate: 0.8, fade: 0.1 }]],
   crate_open: [['openA.mp3', 0, 2, { fade: 0.2 }], ['openB.mp3', 0, 2, { fade: 0.1 }]],
+  // The weather (sim/weather.ts): steady rain, thunder near and far, and a boot in a puddle.
+  bed_rain: [['rainB.mp3', 18, 30, { hp: 120, loop: true }]],
+  thunder: [['thunderA.mp3', 0.45, 5.5, { fade: 2.5 }], ['thunderB.mp3', 0.05, 6, { fade: 3 }], ['thunderC.mp3', 0.45, 6.5, { fade: 2.5 }]],
+  splash: [['splashA.mp3', 1.92, 2.35, { fade: 0.15 }], ['splashA.mp3', 2.52, 3.05, { fade: 0.15 }], ['splashA.mp3', 3.75, 4.1, { fade: 0.12 }]],
   flare: [['flare.mp3', 0, 2.8, { hp: 200, drive: 5, fade: 1.2 }]],
 };

@@ -47,6 +47,8 @@ export type LedgerKind =
   | 'throw' | 'burst' | 'swing'
   // Blinded by a flash (sim/arms.ts): actor = who, target = who threw it, `n` = seconds.
   | 'blinded'
+  // The sky turned (sim/weather.ts): name = clear, rain, fog, storm or ash.
+  | 'weather'
   // A daily challenge finished (sim/challenges.ts): name = its id, n = Scrap paid.
   | 'challenge';
 

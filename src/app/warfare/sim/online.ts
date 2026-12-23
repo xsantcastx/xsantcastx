@@ -15,8 +15,9 @@ import { EQUIP_SLOTS, type EquipSlot } from './items';
 import { type LedgerEntry, type LedgerKind, type SoldierStats, statsOf } from './ledger';
 import { attachCover } from './map';
 import type { ItemView } from './protocol';
-import { TILE, type WeaponId } from './rules';
+import { TILE, VISION_RANGE, type WeaponId } from './rules';
 import { SUPPLY, type SupplyDrop } from './supply';
+import { WEATHER } from './weather';
 import { type Wanted, wantedList } from './wanted';
 import { canSee, type Soldier, type World } from './world';
 
@@ -165,6 +166,29 @@ export function applySupply(w: World, meId: string, m: SupplyMsg): void {
   w.supply.mark = m.mark && { id: m.mark[0], until: m.mark[1], hunters: [] };
   const s = m.mark && m.mark[0] !== meId ? w.soldiers.get(m.mark[0]) : undefined;
   if (s && !s.alive) { s.x = m.mark![2]; s.y = m.mark![3]; } // out of sight: the last report
+}
+
+// ── Footprints in the ash ('tracks': each one once, when it is first in your sight; never whose it is) ──
+
+/** [id, x, y, way it points, when it was pressed, 1 = left foot]. */
+export type TracksMsg = [number, number, number, number, number, 0 | 1][];
+
+export function tracksInSight(w: World, me: Soldier, told: Set<number>): TracksMsg {
+  const { tracks } = w.weather, out: TracksMsg = [];
+  if (!tracks.length) { told.clear(); return out; }
+  for (const id of told) if (id < tracks[0].id) told.delete(id);
+  for (const t of tracks) {
+    if (told.has(t.id) || Math.hypot(t.x - me.x, t.y - me.y) > VISION_RANGE * 2 || !canSee(w, me, t.x, t.y, 0.1)) continue;
+    told.add(t.id);
+    out.push([t.id, round(t.x), round(t.y), Math.round(t.a * 100) / 100, Math.round(t.at * 10) / 10, t.left ? 1 : 0]);
+  }
+  return out;
+}
+
+export function applyTracks(w: World, m: TracksMsg): void {
+  const fresh = m.map(([id, x, y, a, at, left]) => ({ id, x, y, a, at, left: left === 1 }));
+  const have = new Set(w.weather.tracks.map(t => t.id));
+  w.weather.tracks = [...w.weather.tracks, ...fresh.filter(t => !have.has(t.id))].filter(t => w.time - t.at < WEATHER.trackS).sort((a, b) => a.at - b.at);
 }
 
 // ── Your own story ('news': your ledger rows as they happen; 'record': the Locker's totals, when it asks) ──

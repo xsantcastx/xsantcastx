@@ -15,6 +15,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const out = join(root, 'src/assets/warfare/sounds');
 /** Everything a player downloads for sound, on the first click. */
 const BUDGET_KB = 900;
+/** The sounds marked `later` in sound-bank.ts: fetched when the weather or the night first calls for them. */
+const LATER_KB = 400;
 const files = Object.entries(RECIPES).flatMap(([name, [takes]]) => Array.from({ length: takes }, (_, i) => `${name}-${i}.mp3`));
 
 if (process.argv.includes('--check')) {
@@ -25,10 +27,13 @@ if (process.argv.includes('--check')) {
   for (const f of files) if (!existsSync(join(out, f))) wrong.push(`${f} is missing: run node scripts/warfare-sound/build.mjs`);
   const have = existsSync(out) ? readdirSync(out).filter(f => f.endsWith('.mp3')) : [];
   for (const f of have) if (!files.includes(f)) wrong.push(`${f} has no recipe`);
-  const kb = Math.round(have.reduce((n, f) => n + statSync(join(out, f)).size, 0) / 1024);
+  const late = new Set([...bank.matchAll(/^ {2}(\w+): \{.*\blater: '/gm)].map(m => m[1]));
+  const size = later => Math.round(have.filter(f => late.has(f.replace(/-\d+\.mp3$/, '')) === later).reduce((n, f) => n + statSync(join(out, f)).size, 0) / 1024);
+  const kb = size(false), lateKb = size(true);
+  if (lateKb > LATER_KB) wrong.push(`${lateKb} KB of later sounds is over their ${LATER_KB} KB budget`);
   if (kb > BUDGET_KB) wrong.push(`${kb} KB of sound is over the ${BUDGET_KB} KB budget`);
   if (wrong.length) { console.error(`✗ warfare-sound\n  ${wrong.join('\n  ')}`); process.exit(1); }
-  console.log(`✓ warfare-sound: ${files.length} files, ${kb} KB of ${BUDGET_KB}`);
+  console.log(`✓ warfare-sound: ${files.length} files, ${kb} KB of ${BUDGET_KB}, ${lateKb} KB of ${LATER_KB} fetched later`);
   process.exit(0);
 }
 
