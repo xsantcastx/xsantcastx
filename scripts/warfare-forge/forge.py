@@ -20,6 +20,7 @@ Runs on Blender-as-a-module (`pip install bpy`, Python 3.13). Writes to src/asse
 `npx @gltf-transform/cli` (the game loads them with MeshoptDecoder)."""
 import json
 import os
+import struct
 import subprocess
 import sys
 
@@ -29,13 +30,28 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 OUT = os.path.join(ROOT, 'src', 'assets', 'warfare', 'models')
 
 
+# Largest maps of what the game draws, by model folder. The camera never comes closer than about 160 pixels
+# to a tile (2 m), so more is memory a phone pays for and nobody sees. Pieces longer than BIG_M spread one
+# map over a whole roof or car and keep what they were baked at (at 512 the roof tiles blur away).
+MAP_PX = {'env': 512, 'characters': 512}
+BIG_M = 3.0
 WEBP_QUALITY = 80      # lossy colour/normal/roughness; alpha (specular) stays lossless
+
+
+def longest_side(path):
+    """Longest side (m) of an uncompressed GLB, from its POSITION bounds."""
+    raw = open(path, 'rb').read()
+    doc = json.loads(raw[20:20 + struct.unpack_from('<I', raw, 12)[0]])
+    pos = [doc['accessors'][p['attributes']['POSITION']] for m in doc['meshes'] for p in m['primitives']]
+    return max(max(a['max'][i] for a in pos) - min(a['min'][i] for a in pos) for i in range(3))
 
 
 def compress(path, meshopt=True):
     """Textures to WebP, then meshopt geometry. Both via gltf-transform (WebP through sharp)."""
     tmp = path + '.tmp.glb'
-    for step in (['webp', '--quality', str(WEBP_QUALITY)], ['meshopt'])[:2 if meshopt else 1]:
+    px = MAP_PX.get(os.path.basename(os.path.dirname(path)))
+    cap = [['resize', '--width', str(px), '--height', str(px)]] if px and longest_side(path) <= BIG_M else []
+    for step in cap + [['webp', '--quality', str(WEBP_QUALITY)], ['meshopt']][:2 if meshopt else 1]:
         r = subprocess.run(['npx', '-y', '@gltf-transform/cli@4', step[0], path, tmp, *step[1:]],
                            capture_output=True, text=True)
         if r.returncode != 0 or not os.path.exists(tmp):
@@ -53,7 +69,6 @@ def main(argv):
     from forge import character, guns, util, modular, bake, lod
     only = next((a.split('=', 1)[1].split(',') for a in argv if a.startswith('--bases=')), None)
     built = []
-    raw = set()
     webp_only = set()                      # loot: WebP textures (no WASM needed), geometry left plain
     lods = {}                              # built path -> (model type, spec "lods" block or None)
     base_spec = modular.load('base', 'players')
@@ -93,7 +108,8 @@ def main(argv):
             path = os.path.join(OUT, kind, spec['id'] + '.glb')
             os.makedirs(os.path.dirname(path), exist_ok=True)
             obj = env.build(full, path)
-            (webp_only if kind == 'loot' or spec.get('swap_image') else raw).add(path)   # env GLBs ship uncompressed: the site's CSP has no 'wasm-unsafe-eval' for MeshoptDecoder
+            if kind == 'loot' or spec.get('swap_image'):
+                webp_only.add(path)
             built.append(path); print(f'{spec["id"]}: {util.tri_count(obj)} tris (env)')
             continue
         if kind == 'loadout':
@@ -128,7 +144,7 @@ def main(argv):
                 built.append(lp)
                 print(f'  {os.path.basename(lp)}: {t} tris')
     for path in built:
-        if do_compress and path not in raw:
+        if do_compress:
             compress(path, meshopt=path not in webp_only)
         print(f'  {os.path.relpath(path, ROOT)}  {os.path.getsize(path) // 1024} KB')
     if '--no-icons' not in argv:

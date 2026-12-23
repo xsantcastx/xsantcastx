@@ -16,6 +16,7 @@ import type { WarMap } from '../sim/map';
 import { placeProps, type Placed } from '../sim/props';
 import { TILE } from '../sim/rules';
 import { bakeParts, type Part } from './figures';
+import type { Field, InstanceFields } from './instance-field';
 import { ashTexture, bloodTexture, flakeTexture, fogTexture, puddleTexture, scorchTexture } from './textures';
 
 const BLOCK = 12, ROAD = 3;
@@ -186,64 +187,46 @@ export { HAVEN_FIRE } from '../sim/props';
 // ── Placement ────────────────────────────────────────────────────────────────
 
 
-/** Sector size in tiles: props are split into sectors so the frustum (and shadow) culling skips far ones. */
-const SECTOR = 20;
-
-function instanced(scene: Scene, geo: BufferGeometry, mat: MeshStandardMaterial | MeshBasicMaterial, list: Placed[], shadows = true, y = 0): InstancedMesh[] {
-  const made: InstancedMesh[] = [];
-  const sectors = new Map<number, Placed[]>();
-  for (const p of list) {
-    const k = Math.floor(p.x / SECTOR) * 1000 + Math.floor(p.z / SECTOR);
-    if (!sectors.has(k)) sectors.set(k, []);
-    sectors.get(k)!.push(p);
-  }
-  const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0);
-  for (const part of sectors.values()) {
-    const mesh = new InstancedMesh(geo, mat, part.length);
-    part.forEach((p, i) => { m.compose(new Vector3(p.x, y, p.z), q.setFromAxisAngle(up, p.rot), new Vector3(p.s, p.s, p.s)); mesh.setMatrixAt(i, m); });
-    mesh.computeBoundingSphere();
-    mesh.castShadow = shadows; mesh.receiveShadow = true;
-    scene.add(mesh);
-    made.push(mesh);
-  }
-  return made;
+function instanced(fields: InstanceFields, geo: BufferGeometry, mat: MeshStandardMaterial | MeshBasicMaterial, list: Placed[], shadows = true, y = 0): Field {
+  const q = new Quaternion(), up = new Vector3(0, 1, 0);
+  return fields.add(geo, mat, list.map(p => new Matrix4().compose(new Vector3(p.x, y, p.z), q.setFromAxisAngle(up, p.rot), new Vector3(p.s, p.s, p.s))), { cast: shadows });
 }
 
-function decalMesh(scene: Scene, tex: Texture, list: Placed[], opts: { roughness?: number; metalness?: number; y: number; opacity?: number }): void {
+function decalMesh(fields: InstanceFields, tex: Texture, list: Placed[], opts: { roughness?: number; metalness?: number; y: number; opacity?: number }): void {
   const mat = new MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: opts.roughness ?? 0.9, metalness: opts.metalness ?? 0, opacity: opts.opacity ?? 1, polygonOffset: true, polygonOffsetFactor: -2 });
-  instanced(scene, new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, list, false, opts.y);
+  instanced(fields, new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, list, false, opts.y);
 }
 
 export interface Dressing {
   /** Lamp flicker, drifting ash, embers and fog, centred on the camera focus (tile units). */
   /** `day` 0 (night) … 1 (full day): street lamps fade out by day; the fire pit keeps burning. */
   update(t: number, dt: number, fx: number, fz: number, day?: number): void;
-  /** The built-in car, sandbag and lamp meshes, hidden once the city kit (city.ts) draws those props. */
-  readonly kitted: InstancedMesh[];
+  /** The built-in cars, sandbags and lamps, hidden once the city kit (city.ts) draws those props. */
+  readonly kitted: readonly Field[];
 }
 
-export function buildDressing(scene: Scene, map: WarMap, seed = 7): Dressing {
+export function buildDressing(scene: Scene, fields: InstanceFields, map: WarMap, seed = 7): Dressing {
   const { debris, bones, cars, bags, hogs, lamps, blood, puddles, scorch, ash, kerbs, camps, tents, pit, r } = placeProps(map, seed);
   const paint = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
   const metal = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.6, metalness: 0.4 });
-  instanced(scene, tentGeo(), paint, tents);
-  instanced(scene, firePitGeo(), paint, [pit]);
-  instanced(scene, kerbGeo(), paint, kerbs, false);
+  instanced(fields, tentGeo(), paint, tents);
+  instanced(fields, firePitGeo(), paint, [pit]);
+  instanced(fields, kerbGeo(), paint, kerbs, false);
   // Alternate the camp stacks round Haven: ammo and bedroll, then barrels and split logs.
-  instanced(scene, campGeo(), paint, camps.filter((_, i) => i % 2 === 0));
-  instanced(scene, barrelsGeo(), paint, camps.filter((_, i) => i % 2 === 1));
-  instanced(scene, debrisGeo(), paint, debris);
-  instanced(scene, bonesGeo(), paint, bones, false);
+  instanced(fields, campGeo(), paint, camps.filter((_, i) => i % 2 === 0));
+  instanced(fields, barrelsGeo(), paint, camps.filter((_, i) => i % 2 === 1));
+  instanced(fields, debrisGeo(), paint, debris);
+  instanced(fields, bonesGeo(), paint, bones, false);
   const kitted = [
-    ...instanced(scene, carGeo(), metal, cars),
-    ...instanced(scene, sandbagGeo(), paint, bags),
-    ...instanced(scene, lampGeo(), metal, lamps),
+    instanced(fields, carGeo(), metal, cars),
+    instanced(fields, sandbagGeo(), paint, bags),
+    instanced(fields, lampGeo(), metal, lamps),
   ];
-  instanced(scene, hedgehogGeo(), metal, hogs);
-  decalMesh(scene, ashTexture(), ash, { y: 0.004 });
-  decalMesh(scene, scorchTexture(), scorch, { y: 0.006 });
-  decalMesh(scene, puddleTexture(), puddles, { y: 0.008, roughness: 0.08, metalness: 0.6 });
-  decalMesh(scene, bloodTexture(), blood, { y: 0.01, roughness: 0.3 });
+  instanced(fields, hedgehogGeo(), metal, hogs);
+  decalMesh(fields, ashTexture(), ash, { y: 0.004 });
+  decalMesh(fields, scorchTexture(), scorch, { y: 0.006 });
+  decalMesh(fields, puddleTexture(), puddles, { y: 0.008, roughness: 0.08, metalness: 0.6 });
+  decalMesh(fields, bloodTexture(), blood, { y: 0.01, roughness: 0.3 });
 
   // Lamps: two of three still burn. A glow on the lantern and a warm pool on the ground, flickering.
   const lit = lamps.filter(() => r() < 0.66).map(l => {
