@@ -22,6 +22,7 @@ import { type BoxItem, EXCHANGE, type Goods, type Offer, tradeable, tradeOf, typ
 import { type PetBook, readPets } from './pets';
 import { type Growth, readGrowth } from './ranks';
 import { readSeason, type SeasonBook } from './season';
+import { loadStash, saveStash, type StashSave } from './stash';
 import { readSkins, type SkinBook, wearSkins } from './skins';
 import { type BannerState, readBanner } from './territory';
 import type { GunState, Soldier, World } from './world';
@@ -50,25 +51,26 @@ export interface SoldierSave {
   trade?: TradeSave;
   pitDay?: PitDay;
   season?: SeasonBook;
+  stash?: StashSave;
 }
 
 /** What stays up while you are away: what you paid to have others hunted, what others paid for you, and the heads in your bag. */
 export interface BountySave { mine: { target: string; pay: number }[]; onMe: PriceLine[]; heads: Head[] }
 
-/** What outlives a death: banked Scrap, gun skins and the kills to buy them, the luck counter, the totals, today's challenges, the banner and the days won. Written while dead, so closing the page never undoes one. */
-export interface FallenSave { v: number; dead: true; scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave; pitDay?: PitDay; season?: SeasonBook }
+/** What outlives a death: banked Scrap, gun skins and the kills to buy them, the luck counter, the totals, today's challenges, the banner, the days won and the stash. Written while dead, so closing the page never undoes one. */
+export interface FallenSave { v: number; dead: true; scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave; pitDay?: PitDay; season?: SeasonBook; stash?: StashSave }
 
 /** Everything, while alive; only what outlives a death otherwise. */
 export function saveSoldier(w: World, now: Soldier): SoldierSave | FallenSave {
   // In the Arena's pit: what is theirs, not what they were lent. A bet they could still take back is theirs too.
   const s: Soldier = { ...now, ...(now.pit ? { ...now.pit, alive: true } : {}), scrap: (now.scrap ?? 0) + openStake(w, now.id) };
-  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, []), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s), pitDay: s.pitDay, season: s.season };
+  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, []), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s), pitDay: s.pitDay, season: s.season, stash: saveStash(w, s) };
   handsToBag(w, s); // the rounds in the magazine
   const items = [...s.inv.items.values()];
   const serials = new Set([...items.map(i => i.serial), ...s.guns.map(g => g.serial)]);
   return {
     v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active, growth: s.growth,
-    records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, items), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s), pitDay: s.pitDay, season: s.season,
+    records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, items), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s), pitDay: s.pitDay, season: s.season, stash: saveStash(w, s),
   };
 }
 
@@ -107,8 +109,8 @@ const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 
 /** Put a save (parsed JSON, untrusted) onto a freshly spawned soldier. False, and nothing changed, when it is unusable. */
 export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
-  const { inv, guns, active, scrap, pity, skins, daily, banner, days, pets, pitDay, season } = s, kit = guns.map(g => gunRecord(w.armory, g.serial));
-  const was = { inv: { ...inv }, guns, active, scrap, pity, skins, daily, banner, days, pets, pitDay, season }, stats = w.ledger.stats.get(s.id);
+  const { inv, guns, active, scrap, pity, skins, daily, banner, days, pets, pitDay, season, stash } = s, kit = guns.map(g => gunRecord(w.armory, g.serial));
+  const was = { inv: { ...inv }, guns, active, scrap, pity, skins, daily, banner, days, pets, pitDay, season, stash }, stats = w.ledger.stats.get(s.id);
   try { return load(w, s, raw); } catch (err) {
     // A damaged save must never lock its owner out: they start again with the fresh kit.
     console.warn('[warfare] this save could not be read', err);
@@ -213,7 +215,7 @@ function load(w: World, s: Soldier, raw: unknown): boolean {
   return true;
 }
 
-function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave; pitDay?: PitDay; season?: SeasonBook }): void {
+function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: SkinBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave; pitDay?: PitDay; season?: SeasonBook; stash?: StashSave }): void {
   s.scrap = count(m.scrap);
   s.pity = count(m.pity);
   s.days = readDays(m.days, dayOf(w.time));
@@ -225,6 +227,7 @@ function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: Sk
   s.daily = readDaily(w, m.daily);
   s.pets = readPets(m.pets);
   readTrade(w, s, m.trade);
+  loadStash(w, s, m.stash, g => (isGun(g) ? cleanGun(g, w.time, s) : null));
   w.ledger.stats.set(s.id, { ...emptyStats(), ...(m.stats ?? {}) });
   const b = m.bounties;
   for (const p of Array.isArray(b?.mine) ? b.mine : []) {
