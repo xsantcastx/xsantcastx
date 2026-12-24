@@ -13,6 +13,7 @@ import { GUN_NAME_MAX } from './guns';
 import { tradeables } from './exchange';
 import { ARENA } from './arena';
 import { STOCK } from './shop';
+import { type Kit, KITS } from './kits';
 import { STASH_PAGES } from './stash';
 import { isBuild } from './builds';
 import type { SkillBook } from './skills';
@@ -266,7 +267,7 @@ export interface BagStateMsg {
   days?: number[];
 }
 /** Server → its owner only, when their stash changed (sim/stash.ts): what lies where on each page, and the parts and skins on its guns. An older browser ignores it. */
-export interface StashMsg { pages: [number, number, number, 0 | 1][][]; items: ItemView[]; atts: Record<string, string[]>; paint?: Record<string, string> }
+export interface StashMsg { pages: [number, number, number, 0 | 1][][]; items: ItemView[]; atts: Record<string, string[]>; paint?: Record<string, string>; /** A server from before saved kits sends none. */ kits?: (Kit | null)[] }
 /** Server → its owner, once per heartbeat-sensor pulse: [x, y, 1 = the dead]. */
 export interface BeatMsg { b: [number, number, 0 | 1][] }
 
@@ -350,6 +351,10 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       return cell ? { op: 'stashMove', uid, page, ...cell } : null;
     }
     case 'stashAll': case 'stashSort': case 'stashPage': return { op: r['op'] };
+    case 'kitSave': case 'kitWear': {
+      const n = int(r['n'], 0, KITS - 1);
+      return n !== null ? { op: r['op'], n } : null;
+    }
     case 'take': {
       const pile = int(r['pile'], 1, 1e9);
       if (pile === null) return null;

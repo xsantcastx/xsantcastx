@@ -332,7 +332,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > tree with a rule-changer each, six more one-tap builds, a few bots in Heat 4 and 5 who turn too. Off in the Arena and in
 > Zombies vs Humans. Rules `sim/forms.ts`, looks `client/forms3d.ts`, card `docs/warfare/design/creature-forms.md`. Watch: never
 > played by a person yet, sounds never heard by ear, frame rate on a real phone unmeasured.
-
+>
+> **2026-12-24, Warfare saved kits (idea 81, owner: Yes):** "Kits" at the stash keeps three lists of what you wear and
+> carry; one click puts one on again from the stash (`sim/kits.ts`). Card `docs/warfare/design/saved-kits.md`.
+>
 > **2026-12-24, Warfare's skill tree (owner: "the skills should be like a skill tree like path of exile", "created for like
 > 10-year-olds just to click here, here, here"):** kills raise a level (1 to 40), and each level
 > gives a point for one web of 120 skills on six roads. Six ready-made builds need one press and spend their own points;

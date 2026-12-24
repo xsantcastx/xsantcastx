@@ -2,6 +2,7 @@ import { applyBagOp } from './bag';
 import { addToBag, equipped, inBag, newItem, placeInBag } from './inventory';
 import { circleFree } from './map';
 import { sizer } from './loot';
+import { kitNow, kitView, readKits } from './kits';
 import { sanitizeBagOp } from './protocol';
 import { HAVEN_KEEPERS, HAVEN_STASH, MAP_PX, TILE } from './rules';
 import { loadSoldier, saveSoldier } from './save';
@@ -145,7 +146,7 @@ describe('the stash', () => {
         const mine = [...me.inv.items.keys()], theirs = stored(me).map(q => q.uid);
         const a = mine[rnd(mine.length)], b = theirs.length ? theirs[rnd(theirs.length)] : 999999;
         const at = { x: rnd(11), y: rnd(8), rot: !rnd(2) }, page = rnd(3);
-        switch (rnd(9)) {
+        switch (rnd(11)) {
           case 0: case 1: applyBagOp(w, me, { op: 'stash', uid: a, page, ...at }); break;
           case 2: applyBagOp(w, me, { op: 'stash', uid: a, page }); break;
           case 3: applyBagOp(w, me, { op: 'unstash', uid: b, ...at }); break;
@@ -154,6 +155,8 @@ describe('the stash', () => {
           case 6: applyBagOp(w, me, { op: 'move', uid: a, ...at }); break;
           case 7: applyBagOp(w, me, { op: rnd(3) ? 'stashSort' : 'stashAll' }); break;
           case 8: applyBagOp(w, me, { op: 'stash', uid: b, page }); break; // it is in there already
+          case 9: applyBagOp(w, me, { op: 'kitSave', n: rnd(3) }); break;
+          case 10: applyBagOp(w, me, { op: 'kitWear', n: rnd(3) }); break;
         }
         if (i % 25 === 0) sound(w, me);
       }
@@ -219,5 +222,88 @@ describe('the stash', () => {
     const { w } = home(), x = MAP_PX / 2 + HAVEN_STASH.dx * TILE, y = MAP_PX / 2 + HAVEN_STASH.dy * TILE;
     expect(circleFree(w.map, x, y + TILE, 11)).toBeTrue();
     for (const k of HAVEN_KEEPERS) expect(Math.hypot(k.dx - HAVEN_STASH.dx, k.dy - HAVEN_STASH.dy)).toBeGreaterThan(2);
+  });
+
+  describe('saved kits', () => {
+    const kit = (w: World, s: Soldier, n = 0) => kitView(w, s, s.stash!, s.stash!.kits![n]!);
+    /** Dressed for a fight, saved as kit 1, and all of it back in the stash with the plain start guns in hand. */
+    function saved(): { w: World; me: Soldier; serial: string } {
+      const { w, me } = home(), plain = me.inv.items.get(me.inv.equip.gun1!)!;
+      const gun = giveGun(w, me, plain.id), serial = me.inv.items.get(gun)!.serial!;
+      Object.assign(w.armory.guns.get(serial)!, { kp: 40, name: 'Betsy', attachments: [{ id: 'red_dot', dmgPct: 0 }] });
+      expect(applyBagOp(w, me, { op: 'equip', uid: gun, slot: 'gun1' })).toBeTrue();
+      for (const [id, slot] of [['helmet_combat', 'head'], ['plate_carrier', 'vest'], ['backpack_assault', 'back']] as const) if (!me.inv.equip[slot]) applyBagOp(w, me, { op: 'equip', uid: give(w, me, id), slot });
+      expect(applyBagOp(w, me, { op: 'kitSave', n: 0 })).toBeTrue();
+      applyBagOp(w, me, { op: 'equip', uid: plain.uid, slot: 'gun1' });
+      for (const uid of [...me.inv.items.keys()]) applyBagOp(w, me, { op: 'stash', uid, page: 0 });
+      return { w, me, serial };
+    }
+
+    it('one click puts all of it back on: your own named gun, the gear and the rounds to the number', () => {
+      const { w, me, serial } = saved(), before = owned(me);
+      give(w, me, 'suppressor'); before['suppressor'] = 1;
+      give(w, me, 'ammo_shell', 7); before['ammo_shell'] = 7;
+      expect(kit(w, me).on).toBeFalse();
+      expect(applyBagOp(w, me, { op: 'kitWear', n: 0 })).toBeTrue();
+      expect(kit(w, me).on).toBeTrue();
+      expect(equipped(me.inv, 'gun1')!.serial).toBe(serial);
+      expect(me.guns[0].serial).toBe(serial);
+      expect([equipped(me.inv, 'head')?.id, equipped(me.inv, 'vest')?.id, equipped(me.inv, 'back')?.id]).toEqual(['helmet_combat', 'plate_carrier', 'backpack_assault']);
+      expect(kitNow(w, me)).toEqual(me.stash!.kits![0]!);
+      expect(me.inv.bag.some(p => ['suppressor', 'ammo_shell'].includes(me.inv.items.get(p.uid)!.id))).toBeFalse();
+      expect(owned(me)).toEqual(before);
+      sound(w, me);
+      // Again changes nothing.
+      applyBagOp(w, me, { op: 'kitWear', n: 0 });
+      expect(owned(me)).toEqual(before);
+      expect(kit(w, me).on).toBeTrue();
+    });
+
+    it('says what you no longer own, puts on the rest, and fits a loose part to another gun of the model', () => {
+      const { w, me, serial } = saved();
+      for (const p of me.stash!.pages) for (const [uid, i] of p.items) if (i.serial === serial || i.id === 'helmet_combat') { p.items.delete(uid); p.bag = p.bag.filter(q => q.uid !== uid); }
+      expect(kit(w, me).lines.filter(l => l.lack).map(l => l.id).sort()).toEqual(['helmet_combat', 'red_dot']);
+      applyBagOp(w, me, { op: 'stash', uid: give(w, me, 'red_dot'), page: 0 });
+      expect(kit(w, me).lines.filter(l => l.lack).map(l => l.id)).toEqual(['helmet_combat']);
+      applyBagOp(w, me, { op: 'kitWear', n: 0 });
+      expect(w.armory.guns.get(me.guns[0].serial)!.attachments.map(a => a.id)).toEqual(['red_dot']);
+      expect(equipped(me.inv, 'vest')?.id).toBe('plate_carrier');
+      expect(equipped(me.inv, 'head')).toBeUndefined();
+      expect(kit(w, me).on).toBeTrue();
+      sound(w, me);
+    });
+
+    it('changing between two kits swaps packs, and with a full stash nothing is lost', () => {
+      const { w, me } = saved();
+      applyBagOp(w, me, { op: 'kitSave', n: 1 }); // the plain one
+      const before = owned(me);
+      for (const n of [0, 1, 0, 1]) { applyBagOp(w, me, { op: 'kitWear', n }); sound(w, me); expect(kit(w, me, n).on).toBeTrue(); }
+      expect(owned(me)).toEqual(before);
+      applyBagOp(w, me, { op: 'kitWear', n: 0 });
+      for (const p of me.stash!.pages) while (placeInBag(p, sizer(w), newItem(p, 'red_dot'))) { /* fill it */ }
+      for (const p of me.stash!.pages) for (const uid of [...p.items.keys()]) if (!inBag(p, uid)) p.items.delete(uid);
+      const full = owned(me);
+      for (const n of [1, 0]) { applyBagOp(w, me, { op: 'kitWear', n }); sound(w, me); }
+      expect(owned(me)).toEqual(full);
+    });
+
+    it('only in Haven, only a kit that is there, and kits are kept through a save and over the wire', () => {
+      const { w, me } = saved(), rows = me.stash!.kits!;
+      expect(applyBagOp(w, me, { op: 'kitWear', n: 2 })).toBeFalse();
+      me.x += 640;
+      expect(applyBagOp(w, me, { op: 'kitWear', n: 0 })).toBeFalse();
+      me.x -= 640;
+      const { w: w2, me: back } = home();
+      loadSoldier(w2, back, JSON.parse(JSON.stringify(saveSoldier(w, me))));
+      expect(back.stash!.kits).toEqual(rows);
+      applyBagOp(w2, back, { op: 'kitWear', n: 0 });
+      expect(w2.armory.guns.get(back.guns[0].serial)!.name).toBe('Betsy');
+      const { w: w3, me: far } = home();
+      applyStash(w3, far, JSON.parse(JSON.stringify(stashState(w, me))));
+      expect(far.stash!.kits).toEqual(rows);
+      expect(readKits([{ wear: { head: 'hornet', vest: 'nope', gun1: 5 }, bag: { scrap: 9 } }, 7, { wear: { head: 'helmet_combat' }, parts: { head: ['x'] }, bag: { bandage: 1e9, ammo_rifle: -4 } }])).toEqual([null, null, { wear: { head: 'helmet_combat' }, parts: {}, bag: { bandage: 999 } }]);
+      expect(sanitizeBagOp({ op: 'kitWear', n: 1, x: 1 })).toEqual({ op: 'kitWear', n: 1 });
+      for (const n of [-1, 3, 0.5, 'a', undefined]) expect(sanitizeBagOp({ op: 'kitSave', n })).toBeNull();
+    });
   });
 });
