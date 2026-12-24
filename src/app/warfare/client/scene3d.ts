@@ -329,6 +329,7 @@ export class WarScene {
       if (dress) {
         for (const f of this.fields.fields) dress.dress(f.mesh.material as Material, f.mesh.name.replace('city:', ''));
         for (const mesh of art?.meshes() ?? []) dress.dress(mesh.material as Material, mesh.name, mesh.position.x, mesh.position.z);
+        this.pitArt.group.traverse(o => { if ((o as Mesh).isMesh) dress.dress((o as Mesh).material as Material); });
         this.look3d = dress;
         this.dressModels();
         bare.visible = false;
@@ -998,10 +999,10 @@ export class WarScene {
     mix(0x7ea2f2, 0xffe0b4, this.moon.color);
     this.moon.intensity = 3.4 + 3.8 * day;
     mix(0x34406a, 0x5a6680, this.ambient.color);
-    this.ambient.intensity = 1.5;
+    this.ambient.intensity = 2.1 - 0.6 * day; // moonlight finds its way into every shadow: dark blue, never black
     mix(0x5a6688, 0xa9bcd6, this.hemi.color);
     mix(0x1a120c, 0x3a2a1a, this.hemi.groundColor);
-    this.hemi.intensity = 1 + 1.15 * day;
+    this.hemi.intensity = 1.6 + 0.55 * day;
     mix(0x050507, 0x2a2219, this.scene.background as Color);
     this.exposure = 1.2 + 0.3 * day;
     this.lantern.intensity *= 1 - 0.7 * day;

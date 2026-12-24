@@ -287,6 +287,9 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > landmark (`client/world/`). Lamps are baked once into a map of the city from above. House walls, doors and windows stand
 > full height again (they were cut off a metre up). Out of sight is dim, not black; people there are still hidden. Card
 > `docs/warfare/world-look.md`; CC0 sources in `scripts/warfare-world/`.
+>
+> **Warfare world look, second pass (2026-12-24).** Painted streets, the Rail Yard's tracks, lanterns in ruins, a dressed
+> Arena, a greener Military Base, and nights that are dark blue instead of black. Drawing cost flat. Same notes file.
 > Watch: frame rate on a real phone, never measured.
 
 ---
