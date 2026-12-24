@@ -18,7 +18,7 @@ export const KEEP_ON_DEATH: boolean = true;
 
 /** Points a kill is worth: a soldier is six of the dead; the King and the Foreman are an evening's work. */
 export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, risen: 2, king: 25, foreman: 25, soldier: 6 };
-/** The last level, and so 39 points for the 121 skills: about two roads of the six, so no two soldiers are alike. */
+/** The last level, and so 39 points for the 120 skills: about two roads of the six, so no two soldiers are alike. */
 export const MAX_LEVEL = 40;
 /**
  * Points to reach each level, from Level 1: 4, 11, 20, 33, 49… A newcomer makes about eight a minute (studio `gameplay
