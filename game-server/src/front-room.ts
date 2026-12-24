@@ -28,6 +28,7 @@ import { HEARTBEAT_PULSE_S } from '../../src/app/warfare/sim/items';
 import { canTrade } from '../../src/app/warfare/sim/shop';
 import { battleNews, boardFor, boardKey, groundFor, isNews, lookOf, pointsNow, recordOf, kingNow, supplyNow, tracksInSight, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
 import { siegeView } from '../../src/app/warfare/sim/siege';
+import { raidView } from '../../src/app/warfare/sim/raid';
 import { loadSoldier, saveSoldier } from '../../src/app/warfare/sim/save';
 import { stashOf, stashState } from '../../src/app/warfare/sim/stash';
 import { leaveTerritory } from '../../src/app/warfare/sim/territory';
@@ -110,9 +111,9 @@ function hall(vault: SoldierVault): Promise<Fame> {
   return f;
 }
 /** Which front has each saved soldier, across the whole server. */
-const live = new Map<string, FrontRoom>();
+export const live = new Map<string, FrontRoom>();
 
-interface Player {
+export interface Player {
   /** Their soldier's id: a hash of their secret, or the session's for somebody without one (played unsaved). */
   id: string;
   /** Null while they are away (GRACE_S). */
@@ -172,6 +173,7 @@ interface Player {
   points: string;
   arena: string;
   siege: string;
+  raid: string;
   /** The zone battle, part by part (sim/online.ts battleNews). */
   battle: Map<string, string>;
   fame: string;
@@ -188,7 +190,7 @@ interface Player {
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', siege: '', battle: new Map<string, string>(), fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', siege: '', raid: '', battle: new Map<string, string>(), fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -227,7 +229,7 @@ export class FrontRoom extends Room {
   private fameRev = 0;
   private fameSavedAt = 0;
   private emptySince = Date.now();
-  private closing = false;
+  protected closing = false;
   /** Everyone who has been on this front, for the names in old records. */
   private readonly names = new Map<string, string>();
 
@@ -357,12 +359,15 @@ export class FrontRoom extends Room {
     if (names && typeof names === 'object') for (const [id, n] of Object.entries(names)) { const ok = cleanName(n); if (ok && !this.names.has(id)) this.names.set(id, ok); }
   }
 
+  /** Not to be written down now: their raid is not over (raid-room.ts). */
+  protected withheld(_s: Soldier): boolean { return false; }
+
   /** Write the soldier down when something changed. `leaving`: they or the front go, so what they paid for heads nobody has claimed is written too. `deal`: with the Broker's book. */
-  private save(p: Player, leaving = false, deal = false): void {
+  protected save(p: Player, leaving = false, deal = false): void {
     p.savedAt = Date.now();
     p.hurry = false;
     const s = p.keep && this.keeps && this.world.soldiers.get(p.id);
-    if (!s) return;
+    if (!s || this.withheld(s)) return;
     const save = saveSoldier(this.world, s);
     // While the front lives, a poster on a head stays with the head, wherever it lies: written down as well, it would be paid twice.
     if (!leaving && save.bounties) {
@@ -386,7 +391,7 @@ export class FrontRoom extends Room {
   }
 
   /** Take a soldier off the front, with everything that is theirs: it comes back with them, so none of it may stay behind. */
-  private remove(p: Player): void {
+  protected remove(p: Player): void {
     const w = this.world, s = w.soldiers.get(p.id);
     leaveTerritory(w, p.id);
     arenaGone(w, p.id);
@@ -543,7 +548,8 @@ export class FrontRoom extends Room {
       const stash = stashOf(this.world, me).rev;
       if (stash !== p.stashSent) { p.stashSent = stash; client.send('stash', stashState(this.world, me)); }
       const groundKey = `${this.world.loot.rev}:${me.invRev ?? 0}:${Math.round(me.x / 64)}:${Math.round(me.y / 64)}:${Math.round(me.aim * 3)}`;
-      if (groundKey !== p.groundKey || t - p.groundAt > GROUND_S) {
+      const out = !!this.world.raid && !me.alive; // between raids nobody looks round in there
+      if (!out && (groundKey !== p.groundKey || t - p.groundAt > GROUND_S)) {
         p.groundKey = groundKey; p.groundAt = t;
         const ground = groundFor(this.world, me, this.names, p.piles), said = JSON.stringify(ground);
         if (said !== p.ground) { p.ground = said; client.send('ground', ground); }
@@ -555,9 +561,10 @@ export class FrontRoom extends Room {
       } else p.arena = '';
       this.sendScreen(p, me, client);
       if (this.world.siege && (slow || !p.siege)) { const v = siegeView(this.world, p.id), said = JSON.stringify(v); if (said !== p.siege) { p.siege = said; client.send('siege', v); } }
+      if (this.world.raid && (slow || !p.raid)) { const v = raidView(this.world, p.id), said = JSON.stringify(v); if (said !== p.raid) { p.raid = said; client.send('raid', v); } }
       if (this.world.battle && (slow || !p.battle.size)) { const v = battleNews(this.world, p.id, p.battle); if (v) client.send('battle', v); }
       if (p.news.length) { client.send('news', p.news); p.news = []; }
-      if (slow) { const tracks = tracksInSight(this.world, me, p.tracks); if (tracks.length) client.send('tracks', tracks); }
+      if (slow && !out) { const tracks = tracksInSight(this.world, me, p.tracks); if (tracks.length) client.send('tracks', tracks); }
       if (slow || !p.supply) {
         if (supplyKey !== p.supply && supply) { p.supply = supplyKey; client.send('supply', supply); }
         if (pointsKey !== p.points && points) { p.points = pointsKey; client.send('points', points); }

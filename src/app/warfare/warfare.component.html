@@ -104,6 +104,9 @@
   @if (siege(); as s) {
     @if (started() && !menuOpen() && !making()) { <app-warfare-siege [view]="s" [touch]="touch()" [act]="siegeOp" /> }
   }
+  @if (raid(); as r) {
+    @if (started() && !menuOpen()) { <app-warfare-raid [view]="r" [act]="raidOp" /> }
+  }
   @if (battle(); as b) {
     @if (started() && !menuOpen() && inspecting() === null) { <app-warfare-battle [view]="b" [touch]="touch()" [act]="battleOp" /> }
   }

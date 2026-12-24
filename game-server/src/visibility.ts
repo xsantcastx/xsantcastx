@@ -20,6 +20,10 @@ import { meDelta, type MeView, type PartyView, type SnapshotMsg, type SoldierVie
 const r1 = (v: number) => Math.round(v * 10) / 10;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
+/** Between raids (sim/raid.ts) a soldier is out of the world: nobody sees them, and it is no window on those inside. */
+const outside = (w: World, me: Soldier): boolean => !!w.raid && !me.alive;
+const FOR_ALL: ReadonlySet<WarEvent['type']> = new Set(['kill', 'death', 'opening', 'raid'] as const);
+
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
@@ -44,6 +48,7 @@ export function meView(w: World, s: Soldier): MeView {
 
 /** Soldiers (alive, not `me`) and Walkers that `me` can see right now. */
 export function visibleTo(w: World, me: Soldier): { s: SoldierView[]; z: ZombieView[] } {
+  if (outside(w, me)) return { s: [], z: [] };
   const s: SoldierView[] = [];
   for (const o of everybody(w)) {
     if (o === me || !o.alive || !canSeeSoldier(w, me, o)) continue;
@@ -70,8 +75,9 @@ export function visibleTo(w: World, me: Soldier): { s: SoldierView[]; z: ZombieV
  * your sight, so a shot from the dark does not give away where the shooter stands.
  */
 export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): WarEvent[] {
-  const out: WarEvent[] = [];
+  const out: WarEvent[] = [], gone = outside(w, me);
   for (const e of events) {
+    if (gone && !FOR_ALL.has(e.type) && !Object.values(e).includes(me.id)) continue; // the shot that got them they still see
     switch (e.type) {
       case 'kill': case 'death': out.push(e); break;
       // Doors and windows are part of the map everyone shares (sim/houses.ts): every client keeps them in step.
@@ -94,6 +100,8 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       case 'siege': out.push(e); break;
       // What the night hides: each step is said to everybody, the small things to whoever stands near.
       case 'secret': if (LOUD.has(e.what) || e.who === me.id || Math.hypot(e.x - me.x, e.y - me.y) < KING_NEAR) out.push(e); break;
+      // The Raid (sim/raid.ts): who went in, got out or fell.
+      case 'raid': out.push(e); break;
       case 'howl': if (Math.hypot(e.x - me.x, e.y - me.y) < BLAST_HEARD) out.push(e); break;
       // The zone battle (sim/battle.ts): who holds what is on everybody's map; a gun and a fall for whoever is near or sees it.
       case 'battle': out.push(e); break;
@@ -152,6 +160,7 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
  */
 export function throwsInSight(w: World, me: Soldier, told: Set<number>): WarEvent[] {
   const out: WarEvent[] = [];
+  if (outside(w, me)) return out;
   for (const id of told) if (!w.arms.live.some(t => t.id === id)) told.delete(id);
   for (const t of w.arms.live) {
     if (told.has(t.id)) continue;

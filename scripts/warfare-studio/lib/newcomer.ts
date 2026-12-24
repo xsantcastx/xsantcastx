@@ -34,7 +34,7 @@ export interface NewcomerReport {
 }
 
 /** Steps to walk from every tile to the goal tile, breadth first over tiles a soldier fits in. */
-function flow(w: World, gx: number, gy: number): Int32Array {
+export function flow(w: World, gx: number, gy: number): Int32Array {
   const n = w.map.size, dist = new Int32Array(n * n).fill(-1), q: number[] = [];
   // Doors count as open: whoever walks up to one opens it.
   const open = (i: number) => w.map.tiles[i] === Tile.Door || circleFree(w.map, (i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE, SOLDIER_RADIUS);

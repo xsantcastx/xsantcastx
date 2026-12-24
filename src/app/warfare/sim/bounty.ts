@@ -153,7 +153,7 @@ export function leaveBoard(w: World, id: string): void {
 
 /** Heads on a body, on the ground or with a bot: until a player bags one, its price is still the payer's. */
 export function unclaimed(w: World): Head[] {
-  const bagged = new Set([...w.soldiers.values()].filter(o => !o.bot && o.alive && !o.risen).flatMap(o => carried(w, o)));
+  const bagged = new Set([...w.soldiers.values()].filter(o => !o.bot && (o.raid || (o.alive && !o.risen))).flatMap(o => carried(w, o.raid?.away ? { ...o, inv: o.raid.away.inv } : o))); // at the raid's gate, or with their own things at home (sim/raid.ts), it is still theirs
   return [...w.bounties.heads.values()].filter(h => !bagged.has(h));
 }
 

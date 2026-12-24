@@ -71,6 +71,7 @@ import { MeltArt } from './melt3d';
 import { MachineArt } from './machines3d';
 import { isMachine } from '../sim/machines';
 import { SiegeArt } from './siege3d';
+import { RaidArt } from './raid3d';
 import { SupplyArt } from './supply3d';
 import { stashArt } from './stash3d';
 import { FameArt } from './fame3d';
@@ -223,6 +224,8 @@ export class WarScene {
   /** The points' poles and banners, and Haven's wall of today's best with the Hall of Fame. */
   private readonly territory: TerritoryArt;
   private fame: FameArt | null = null;
+  /** The Raid's ways out (client/raid3d.ts), in that mode only: the war's own things in Haven and the streets are not there. */
+  private readonly raid: RaidArt | null;
   private readonly screen = new ScreenArt();
   /** The Zombie King's attacks on the ground (client/king3d.ts). */
   readonly king: KingArt;
@@ -290,8 +293,10 @@ export class WarScene {
     this.supply = new SupplyArt(this.scene);
     // What belongs to the war stands in a scene nobody draws while a zone battle is on.
     const war = world.map.battle ? new Scene() : this.scene;
-    this.territory = new TerritoryArt(war, !!world.siege);
-    war.add(this.screen.group);
+    this.territory = new TerritoryArt(war, !!world.siege || !!world.raid);
+    this.raid = world.raid ? new RaidArt(this.scene, this.fields) : null;
+    if (this.raid) for (const ring of [this.rings.haven, ...this.rings.outposts]) ring.visible = false;
+    else war.add(this.screen.group);
     this.king = new KingArt(this.scene);
     this.forms = new FormArt(this.scene, this.combat, world, meId, (x, y) => this.blasts.push({ x, y, at: world.time }));
     this.melt = new MeltArt(war);
@@ -308,7 +313,8 @@ export class WarScene {
       this.models = m;
       this.dressModels();
       this.dropFigures();
-      if (!world.map.battle) {
+      if (this.raid) void this.pitArt.furnish(m);
+      else if (!world.map.battle) {
         void this.addKeepers(m);
         void this.pitArt.furnish(m);
         void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
@@ -462,6 +468,7 @@ export class WarScene {
       const side = Math.abs((tx + 0.5 - ty - 0.5) - (px - py));
       if (ahead > 0.2 && ahead < 5 && side < 2.6) want.add(ty * n + tx);
     }
+    for (const k of this.raid?.border ?? []) want.add(k); // its own wall stands there
     const m = new Matrix4();
     const set = (k: number, low: boolean) => {
       const w = this.wallIndex.get(k);
@@ -926,7 +933,8 @@ export class WarScene {
     this.havenFire.intensity = 11 + Math.sin(t * 7) * 2;
     this.applyDaylight(t, !!me?.alive || !!this.pit);
     this.applyWeather(world);
-    if (this.pit) this.lightPit();
+    if (this.raid) this.raid.update(world, this.meId, this.focus.x, this.focus.z, this.day, dt, this.havenFire);
+    else if (this.pit) this.lightPit();
     else if (this.map.battle) this.lightHeart(t);
     else {
       // One light does for Haven's fire and the open Outpost's: they are never on screen together.
@@ -977,9 +985,9 @@ export class WarScene {
     this.syncKeepers(lead ? undefined : me, dt);
     this.pets.update(world, this.models, dt, id => !!this.soldiers.get(id)?.visible);
     this.syncFallen(seen, dt);
-    this.supply.update(world);
+    if (!world.raid) this.supply.update(world);
     this.forms.update(t);
-    if (!world.siege) this.territory.update(world, this.meId);
+    if (!world.siege && !world.raid) this.territory.update(world, this.meId);
     this.battle?.update(world, sideIn(world, this.meId), t, dt);
     this.siege?.update(this.round, t, dt, seen);
     this.arms.update(t, seen);
@@ -1304,6 +1312,7 @@ export class WarScene {
     this.look3d?.dispose();
     this.supply.dispose();
     this.territory.dispose();
+    this.raid?.dispose();
     this.fame?.dispose();
     this.screen.dispose();
     this.king.dispose();

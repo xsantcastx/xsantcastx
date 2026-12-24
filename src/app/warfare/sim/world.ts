@@ -55,6 +55,7 @@ import { type Building, BUILDING, type BuildKind, hurtBuilding } from './buildin
 import { createSiege, DEAD, fence, howl, maul, type Siege, SIEGE, siegeAgain, type SiegeHooks, siegeKit, type SiegeNews, type SiegeSide, siegeSpeed, siegeTick, siegeTurn, siegeWay } from './siege';
 import { ANVIL, ashForHit, ashForKill, forgedOf, roundAnvil, useAnvil } from './anvil';
 import { lightLantern, type SecretNews, secretFall, secretShot } from './secret';
+import { createRaid, type Raid, raidAgain, raidDead, raidFalls, raidGate, type RaidHooks, raidLost, type RaidNews, raidOp, raidQuit, type RaidSelf, raidTick, sealOff } from './raid';
 import { bringGun } from './bring';
 import type { GunBuild } from './gun-build';
 import type { ZombieLook } from './zombie-look';
@@ -127,6 +128,8 @@ export interface Soldier {
   inSafe: boolean;
   /** Standing, crouched or prone: sets speed, how far you see, and whether low cover hides you. */
   stance: Stance;
+  /** On a raid, or between two (sim/raid.ts). */
+  raid?: RaidSelf;
   /** Zombies vs Humans (sim/siege.ts): held by the legs until then, and last hurt. */
   slowUntil?: number;
   /** Zone battle (sim/buildings.ts): being healed by a building, this much a second. */
@@ -303,6 +306,8 @@ export type WarEvent =
   | { type: 'razed'; build: BuildKind; x: number; y: number }
   // Its Anvil and its secret (sim/anvil.ts, sim/secret.ts): `n` = the gun's new level, or how many so far.
   | { type: 'secret'; what: SecretNews; who?: string; name?: string; n: number; x: number; y: number }
+  // The Raid (sim/raid.ts): somebody went in, runs out of air, got out or fell.
+  | { type: 'raid'; what: RaidNews; who: string; name: string }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
 
@@ -369,6 +374,8 @@ export interface World {
   told?: Told;
   /** This is a round of Zombies vs Humans, not the war (sim/siege.ts). */
   siege?: Siege;
+  /** This is the sealed district of the Raid, not the war (sim/raid.ts). */
+  raid?: Raid;
   /** This is a zone battle on the big map (sim/battle.ts). */
   battle?: Battle;
   /** What a player's battle orders need of this file: sim/bag.ts, which passes them on, cannot import it. */
@@ -385,10 +392,10 @@ export const idleInput = (): SoldierInput => ({ mx: 0, my: 0, aim: 0, fire: fals
  * `startTime` is the world clock in seconds. Clients pass wall-clock time so the Outpost rotation
  * is the same for everyone (and matches the server once fronts are live).
  */
-export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0, mode: 'war' | 'siege' | 'battle' = 'war'): World {
+export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0, mode: 'war' | 'siege' | 'battle' | 'raid' = 'war'): World {
   const w: World = {
     time: startTime,
-    map: withCover(mode === 'battle' ? buildBattleMap(seed).map : mode === 'siege' ? fence(buildAshfall(seed)) : buildAshfall(seed)),
+    map: withCover(mode === 'battle' ? buildBattleMap(seed).map : mode === 'siege' ? fence(buildAshfall(seed)) : mode === 'raid' ? sealOff(buildAshfall(seed)) : buildAshfall(seed)),
     soldiers: new Map(),
     zombies: [],
     events: [],
@@ -416,6 +423,12 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0, mode:
     tape: createTape(),
     recap: createRecap(startTime),
   };
+  if (mode === 'raid') {
+    w.raid = createRaid();
+    for (let i = 0; i < bots; i++) addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true);
+    raidDead(w, raidHooks);
+    return w;
+  }
   if (mode !== 'war') {
     if (mode === 'battle') { w.battle = createBattle(startTime, w); w.battleHooks = battleHooks; } else w.siege = createSiege(startTime, w.map);
     for (let i = 0; i < bots; i++) addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true);
@@ -462,6 +475,7 @@ export function addSoldier(w: World, id: string, name: string, bot: boolean): So
   rearm(w, s);
   freshBag(w, s);
   if (w.siege) siegeKit(w, s);
+  if (w.raid) raidGate(w, s, raidHooks);
   if (w.battle) battleKit(w, s);
   return s;
 }
@@ -487,7 +501,7 @@ export function step(w: World, dt: number): void {
   for (const s of w.soldiers.values()) {
     if (s.pit) continue; // the Arena moves them (sim/arena.ts)
     if (!s.alive) {
-      if (w.time >= s.respawnAt) { if (w.siege) siegeAgain(w, s, siegeHooks); else if (w.battle) battleAgain(w, s, battleHooks); else respawn(w, s); }
+      if (w.time >= s.respawnAt) { if (w.siege) siegeAgain(w, s, siegeHooks); else if (w.battle) battleAgain(w, s, battleHooks); else if (w.raid) raidAgain(w, s, raidHooks); else respawn(w, s); }
       continue;
     }
     if (s.risen) { risenStep(w, s, dt, undeadHooks); continue; }
@@ -507,6 +521,16 @@ export function step(w: World, dt: number): void {
     if (s.infection && !docIvyCures(w, s) && w.time >= s.infection.until) turn(w, s);
     const toll = s.alive && !w.battle ? radiation(w, s, dt) : 0;
     if (toll) damageSoldier(w, s, toll, null, null, 0, undefined, undefined, 'radiation');
+  }
+  if (w.raid) {
+    for (const [id, op] of w.raid.asked) { const s = w.soldiers.get(id); if (s) raidOp(w, s, op, raidHooks); }
+    w.raid.asked.clear();
+    for (const z of w.zombies) moveZombie(w, z, dt);
+    armsTick(w, armsHooks);
+    lootTick(w);
+    websTick(w, beastHooks);
+    raidTick(w, raidHooks);
+    return;
   }
   if (w.siege || w.battle) {
     if ((w.siege ?? w.battle!).phase !== 'over') for (const z of w.zombies) moveZombie(w, z, dt);
@@ -637,6 +661,17 @@ export const battleHooks: BattleHooks = {
   },
 };
 
+const raidHooks: RaidHooks = {
+  sees: (w, s, x, y) => canSee(w, s, x, y),
+  fresh: respawn,
+  choke: (w, s) => {
+    if (s.beast?.on) s.beast = { ...s.beast, on: undefined }; // no creature breathes for you
+    damageSoldier(w, s, s.hp, null, null, 0, undefined, undefined, 'radiation');
+  },
+};
+/** Gone from the page in the middle of a raid (game-server/src/raid-room.ts). */
+export const quitRaid = (w: World, s: Soldier): void => raidQuit(w, s, raidHooks);
+
 function respawn(w: World, s: Soldier): void {
   s.alive = true;
   s.hp = SOLDIER_HP;
@@ -665,7 +700,7 @@ function respawn(w: World, s: Soldier): void {
   s.blindUntil = 0;
   s.slowUntil = 0;
   placeInHaven(w, s);
-  if (s.bot && !w.siege) deployBot(w, s);
+  if (s.bot && !w.siege && !w.raid) deployBot(w, s);
   freshBag(w, s);
   bringGun(w, s);
   if (w.siege) siegeKit(w, s);
@@ -978,7 +1013,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
     record(w.ledger, { t: w.time, kind: 'kill', actor: by.id, target: s.id, x: s.x, y: s.y, dist, asZombie: true, zombieType: 'risen' });
     dropGun(w.armory, w.ledger, w.time, lost.serial, s);
   } else if (by) {
-    const wanted = bountyDeath(w, s, by);
+    const wanted = !w.raid && bountyDeath(w, s, by); // heads are for the war
     by.kills++;
     if (by.alive) by.hp = Math.min(SOLDIER_HP, by.hp + skillsOf(by).leechman);
     ranked(w, by, POINTS.soldier);
@@ -1001,15 +1036,17 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
     dropGun(w.armory, w.ledger, w.time, lost.serial, s);
   }
   // Bank it or lose it: the bag and worn gear fall in a drop bag here, with a gun that left their hands.
+  raidFalls(w, s);
   deathDrop(w, s, !by && !!tool);
   const killer = by ? by.id : turned ? turned.by : tool ? s.id : `z:${zombie?.id ?? 0}`; // no one else and a tool: their own grenade
   record(w.ledger, { t: w.time, kind: 'death', actor: s.id, target: killer, weapon: weapon ?? undefined, ...(tool || machine ? { name: tool ?? machine } : {}), x: s.x, y: s.y, ...(undead ? { zombieType: undead } : {}) });
   w.events.push({ type: 'death', victim: s.id, by: by && (tool || !by.risen) ? by.id : tool ? s.id : machine ? 'machine' : 'zombie' });
   // Killed by the dead: you rise and play a zombie for a minute (not when you were already one).
   // In Zombies vs Humans every death does it, and for good.
-  if ((undead || w.siege) && !wasRisen && !w.battle) rise(w, s, killer, undead ?? 'risen');
+  if ((undead || w.siege) && !wasRisen && !w.battle && !w.raid) rise(w, s, killer, undead ?? 'risen');
   if (w.siege && !wasRisen) siegeTurn(w, s);
   if (w.siege && wasRisen && by) ashForKill(w, by, 'risen');
+  raidLost(w, s, raidHooks, tool === 'radiation' && w.time >= (s.raid?.until ?? Infinity));
 }
 
 /** The infection ran out: you die where you stand and rise as the dead (shields and safe zones don't help). */

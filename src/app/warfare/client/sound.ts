@@ -16,12 +16,14 @@ import { irradiated, MELTDOWN } from '../sim/meltdown';
 import { HAVEN_RADIUS, inPit, MAP_PX, PIT, TILE, WEAPONS, type WeaponId } from '../sim/rules';
 import { type FormId, formOf } from '../sim/forms';
 import { itemDef, type Rarity } from '../sim/items';
+import { RAID } from '../sim/raid';
 import type { SupplyDrop } from '../sim/supply';
 import { holdsIt, TERRITORIES } from '../sim/territory';
 import { inHaven, lineOfSight, type Soldier, type WarEvent, type World, type Zombie } from '../sim/world';
 import { clockAt, kindOf } from '../sim/zombies';
 import { indoors, lastBolt, rainOf, skyNoise, WEATHER, weatherNow } from '../sim/weather';
 import { BED_LOOP_S, type Later, place, type Placement, SOUNDS, shotSound, type SoundDef, type SoundName } from './sound-bank';
+import { holdOf, raidNow } from './raid3d';
 import { FALL_S } from './supply3d';
 import { isMachine, MachineSound } from './machine-sound';
 
@@ -402,6 +404,15 @@ export class WarSound {
         else if (e.what === 'turned') this.play('infected', undefined, 'siege', 0.7);
         else this.play(e.win === (bodyOf(this.world, me)?.risen ? 'dead' : 'humans') ? 'find_epic' : 'drum');
         break;
+      // The Raid (sim/raid.ts): yours alone, and the last minute opens with the siren.
+      case 'raid':
+        if (e.who !== me) break;
+        void this.need('night');
+        if (e.what === 'late') this.play('siren');
+        else if (e.what === 'home') this.play('find_epic', undefined, '', 1.2);
+        else if (e.what === 'lost') this.play('drum', undefined, '', 1.2, 0.6);
+        else { void this.need('war'); this.soon(0.5, 'drum'); } // going in may be the first press of all: the speakers need a moment
+        break;
       // The zone battle (sim/battle.ts): what buildings do is heard where they stand.
       case 'battle': {
         const side = this.world.battle && sideIn(this.world, me);
@@ -551,6 +562,7 @@ export class WarSound {
     this.flyover();
     this.calling();
     this.geiger();
+    this.raid();
     for (const s of everybody(this.world)) this.soldier(s);
     this.dead();
     this.myself();
@@ -623,6 +635,23 @@ export class WarSound {
     gain.gain.exponentialRampToValueAtTime(0.0004, now + 0.012);
     click.connect(gain).connect(this.bus);
     click.start(now); click.stop(now + 0.016);
+  }
+
+  /** On a raid: the mask whistles as its filter runs dry (the dead hear it too), and the hatch winds open while you hold a way out. */
+  private whistleAt = 0;
+  private crankAt = 0;
+  private raid(): void {
+    const r = raidNow(this.world, this.me.id), t = this.world.time;
+    if (r?.phase !== 'in' || !this.me.alive) { this.whistleAt = this.crankAt = 0; return; }
+    // On the beat of the noise the sim makes of it, counted from the same moment.
+    const late = RAID.warnS - (r.until - t), beat = late < 0 ? 0 : Math.floor(late / RAID.whistleS) + 1;
+    if (beat !== this.whistleAt) { this.whistleAt = beat; if (beat) this.play('steam', undefined, 'mask', 0.3, 2.1); }
+    if (!r.outAt) { this.crankAt = 0; return; }
+    if (t < this.crankAt) return;
+    // Each turn of the wheel a little higher and sooner than the last.
+    const k = holdOf(r, t);
+    this.play(this.crankAt ? 'bolt' : 'door_open', undefined, 'hatch', 1.1, this.crankAt ? 0.6 + 0.5 * k : 0.7);
+    this.crankAt = t + 0.75 - 0.4 * k;
   }
 
   /** The vent bursts (client/game.ts tells when). */

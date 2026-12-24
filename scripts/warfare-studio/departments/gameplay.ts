@@ -13,6 +13,7 @@ import { playBattle } from '../lib/battles';
 import { SIDES } from '../../../src/app/warfare/sim/battle';
 import { runMatch, type MatchReport } from '../lib/match';
 import { playNewcomer } from '../lib/newcomer';
+import { playRaids } from '../lib/raider';
 import { camel, fail, fmt, listFiles, num, pascal, pass, read, rel, ROOT, scaffold, SIM, slug, table, warn, type Department } from '../lib/kit';
 
 /** Add a row kind to the LedgerKind union in sim/ledger.ts, so the new system's rows type-check. */
@@ -98,6 +99,25 @@ export const gameplay: Department = {
             ['bitten / cured', `${r.infections} / ${r.cured}`],
             ['crates, trips home', `${r.crates}, ${r.trips} (median ${mid(r.scrapPerTrip)} Scrap a trip; ${r.spent} spent, ${r.scrap} left)`],
             ['stuck / out of rounds', `${r.stuckS} s / ${r.dryS} s`],
+          ]));
+        }
+      },
+    },
+    raid: {
+      help: 'Go on raids as someone new with the free kit: how often they get out, what stops them, what a raid pays.',
+      usage: '[--raids 20] [--seeds 4] [--night]',
+      run(a) {
+        const mid = (xs: number[]) => (xs.length ? [...xs].sort((x, y) => x - y)[xs.length >> 1] : 0);
+        for (let seed = 1; seed <= num(a, 'seeds', 4); seed++) {
+          const runs = playRaids({ seed, raids: num(a, 'raids', 20), startTime: a['night'] ? 31 * 60 : 600 }), out = runs.filter(r => r.out), lost = runs.filter(r => !r.out);
+          const by = lost.reduce<Record<string, number>>((n, r) => ({ ...n, [r.by]: (n[r.by] ?? 0) + 1 }), {});
+          console.log(table([
+            [`raider ${seed}`, `${runs.length} raids`],
+            ['got out', `${out.length} (${Math.round(out.length / runs.length * 100)}%), after ${mid(out.map(r => r.secs))} s`],
+            ['stopped by', `${Object.entries(by).map(([k, n]) => `${k} ${n}`).join(', ') || '-'}; after ${mid(lost.map(r => r.secs))} s`],
+            ['came home with', `${mid(out.map(r => r.finds))} kinds of things to sell, all worth ${mid(out.map(r => r.worth))} Scrap (${mid(out.map(r => r.scrap))} of it Scrap); ${mid(runs.map(r => r.crates))} crates a raid`],
+            ['Scrap per raid, lost ones counted as none', `${Math.round(out.reduce((n, r) => n + r.worth, 0) / runs.length)}`],
+            ['kills per raid', `${fmt(runs.reduce((n, r) => n + r.soldiers, 0) / runs.length)} soldiers, ${fmt(runs.reduce((n, r) => n + r.dead, 0) / runs.length)} of the dead`],
           ]));
         }
       },

@@ -17,6 +17,7 @@ import { siegeArms, type SiegeOp, siegeOp } from './siege';
 import { type BattleOp, battleOp, topUp } from './battle';
 import { type BringOp, bringOp } from './bring';
 import { tempered } from './anvil';
+import type { RaidOp } from './raid';
 import { readyThrowable } from './arms';
 import { gunRecord, nameGun } from './guns';
 import {
@@ -76,6 +77,8 @@ export type BagOp =
   | ArenaOp
   // Zombies vs Humans: be the first zombie, or play the next night now (sim/siege.ts).
   | SiegeOp
+  // The Raid: go in, or back to the choice after the result (sim/raid.ts).
+  | RaidOp
   // The zone battle: pick a side, build, order the monsters about (sim/battle.ts).
   | BattleOp;
 
@@ -218,6 +221,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
   if (w.battle && !FIELD_OPS.has(op.op)) return false;
   if (op.op === 'arena') return arenaOp(w, s, op);
   if (op.op === 'siege') return siegeOp(w, s, op);
+  if (op.op === 'raid') { if (!w.raid || !s.raid || s.raid.phase === 'in') return false; w.raid.asked.set(s.id, op); return true; }
   if (!s.alive || s.risen || s.pit) return false;
   const size = sizer(w);
   let ok = false;
