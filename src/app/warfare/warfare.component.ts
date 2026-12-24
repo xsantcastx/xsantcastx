@@ -20,6 +20,7 @@ import { RouterLink } from '@angular/router';
 import { TranslationService } from '../translation.service';
 import { WARFARE_I18N } from './warfare.i18n';
 import { WARFARE_ITEMS_I18N } from './warfare-items.i18n';
+import { WARFARE_SKILLS_I18N } from './warfare-skills.i18n';
 import { posterAmounts } from './client/bounty-view';
 import { posterFee } from './sim/bounty';
 import { SKINS } from './sim/skins';
@@ -59,7 +60,7 @@ function secondThumb(e: PointerEvent): void {
   host: { '[class.wf-siege]': "mode() === 'siege'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
-  styleUrl: './warfare.component.css',
+  styleUrls: ['./warfare.component.css', './warfare-skills.css'],
 })
 export class WarfareComponent {
   private readonly i18n = inject(TranslationService);
@@ -69,7 +70,8 @@ export class WarfareComponent {
   private readonly hud = viewChild.required<ElementRef<HTMLElement>>('hud');
   private readonly chat = viewChild.required<ElementRef<HTMLElement>>('chat');
   private readonly bagHost = viewChild.required<ElementRef<HTMLElement>>('bag');
-  private readonly rankHost = viewChild.required<ElementRef<HTMLElement>>('rank');
+  private readonly cardsHost = viewChild.required<ElementRef<HTMLElement>>('cards');
+  private readonly skillsHost = viewChild.required<ElementRef<HTMLElement>>('skills');
 
   readonly started = signal(false);
   /** What is being played; null until you say (`asking`: in the browser, with nothing in the address). */
@@ -132,6 +134,7 @@ export class WarfareComponent {
   constructor() {
     this.i18n.register(WARFARE_I18N);
     this.i18n.register(WARFARE_ITEMS_I18N);
+    this.i18n.register(WARFARE_SKILLS_I18N);
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.touch.set(matchMedia('(pointer: coarse)').matches);
@@ -182,7 +185,8 @@ export class WarfareComponent {
           hud: this.hud().nativeElement,
           chat: this.chat().nativeElement,
           bag: this.bagHost().nativeElement,
-          rank: this.rankHost().nativeElement,
+          cards: this.cardsHost().nativeElement,
+          skills: this.skillsHost().nativeElement,
         });
         this.game.start();
       } catch (err) {
@@ -195,6 +199,12 @@ export class WarfareComponent {
 
   t(key: string, vars?: Record<string, string | number>): string {
     return this.i18n.translate(key, vars);
+  }
+
+  /** From the Locker to the skill tree; on a phone once the tap that asked is over. */
+  openSkills(): void {
+    if (this.menuOpen()) this.toggleMenu();
+    setTimeout(() => this.game?.setSkills(true), this.touch() ? 300 : 0);
   }
 
   /** From the Locker to the gun screen, and back to a page of the Locker from it. */

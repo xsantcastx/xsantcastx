@@ -34,7 +34,7 @@ minute and spent the game walking home; now it is what happens when you let a fi
 | Number | Value | Why |
 | --- | --- | --- |
 | HORDE.first / every | 45 s, then 60 to 100 s in the open | The clock stands still in safe zones, below 50 health, bitten or fighting soldiers, so in real time they are about as far apart as Left 4 Dead's 90 to 180 s. |
-| HORDE.size | 4, + 1 for every second rank, + 2 per friend near, 18 at most | Grows with your power, so it stays a fight. |
+| HORDE.size | 4, + 1 for every four levels (5 at most), + 2 per friend near, 18 at most | Grows with your power, so it stays a fight. |
 | HORDE.speed / health | 112 px/s, 45% | Always slower than you. Over ten seeds a simulated newcomer beats 46 of 84; at 60% and one more for every rank it was 29 of 84. |
 | HORDE.heat | 2 | The streets round Haven stay for finding your feet. |
 | HORDE_LOOT | 12 to 25 Scrap and one find | The best minute of a trip pays more than a crate. |
@@ -47,7 +47,7 @@ take as long to earn as before.
 ## Meaning
 
 - **Source:** the dead of Ashfall, drawn by whoever stays out in the open.
-- **Use:** the high point of a trip: rank points, Scrap and a find.
+- **Use:** the high point of a trip: points to the next level, Scrap and a find.
 - **Visible:** the warning line, the arc, the scream, the banner when it is beaten.
 - **Lore:** the city notices those who linger.
 

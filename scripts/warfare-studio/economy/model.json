@@ -2,7 +2,7 @@
   "note": "The Scrap economy model. In the sim today: Scrap in crates and on the dead (sim/loot.ts), a soldier's pay (SOLDIER_PAY), selling loot to Mags and buying supplies from her (sim/shop.ts STOCK, SELL_VALUE), daily challenges (sim/challenges.ts), supply drops (sim/supply.ts), territories (sim/territory.ts), bounties (sim/bounty.ts: the Judge's contracts, streaks and feared guns pay in, the poster fee takes out), and Scrap lost on death. The Exchange (sim/exchange.ts) moves Scrap between soldiers less 2%, and its bot traders pay a little in. The Arena (sim/arena.ts) moves bets between soldiers less 5% and pays a small prize for beating the house. What each player type does per hour is an estimate until real play is measured.",
   "currency": "Scrap",
   "faucets": [
-    { "id": "zombieKill", "scrap": 2, "doc": "Design doc: Scrap from kills (zombies worth far less than players)" },
+    { "id": "zombieKill", "scrap": 2, "doc": "Design doc: Scrap from kills (zombies worth far less than players). The skill tree's loot skills (sim/skill-tree.ts) make the dead drop up to 75% more: at most about 100 Scrap an hour for the few who take them all, not counted here" },
     { "id": "playerKill", "scrap": 25, "doc": "Design doc: Scrap from kills; owner: player >> zombie" },
     { "id": "scrapPile", "scrap": 8, "doc": "Owner: Scrap found on the map (piles)" },
     { "id": "cashBox", "scrap": 40, "doc": "Owner: Scrap found on the map (cash boxes, safes)" },
