@@ -46,6 +46,9 @@ const LIGHTS = /* glsl */ `
   }
   #include <lights_fragment_end>`;
 
+/** Fragment shader: a torch held against a wall lights it; it does not burn it white. */
+export const CAP = 'reflectedLight.directDiffuse = min(reflectedLight.directDiffuse, material.diffuseColor * 2.4); reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.5));';
+
 const done = new WeakSet<MeshStandardMaterial>();
 
 /** `extra` may change the shader further; give each different one its own `key`. */

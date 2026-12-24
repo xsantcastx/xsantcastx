@@ -6,7 +6,7 @@
  * Everything stands on wall tiles, above head height, so nothing solid is added that the sim does not know of.
  */
 import { Tile, tileAt, type WarMap } from '../../sim/map';
-import { inPit, TILE } from '../../sim/rules';
+import { inPit, PIT, TILE } from '../../sim/rules';
 import { TERRITORIES } from '../../sim/territory';
 import { districtAt } from './districts';
 import type { Glow } from './light-map';
@@ -16,7 +16,7 @@ import { SURFACE } from './surfaces';
 
 /** Wall tops (tiles up). */
 const TOP = 1.36;
-const { tin, planks, brick, slate, wall_concrete: concrete } = SURFACE;
+const { tin, planks, brick, slate, plaster, wall_concrete: concrete } = SURFACE;
 
 /** Pixel letters five high, a row to a digit (4 left, 2 middle, 1 right); M is five wide, so its rows are written out. */
 const LETTERS: Readonly<Record<string, string>> = {
@@ -270,5 +270,101 @@ export function streetLamps(map: WarMap, rooms: Room[], p: Pile, glows: Glow[]):
     own(rooms, x + 0.5, y + 0.5, 0.4, -0.2);
     glows.push({ x: x + 0.5 + (south ? 0 : 0.62), y: y + 0.5 + (south ? 0.62 : 0), h: 0.95, color, power: 18 * even(color), reach: 6 });
   }
+  p.from(0, 0, 0); p.paint = 0;
+}
+
+/** Never fades: for what lies on the floor and hides nobody. */
+function flat(rooms: Room[], p: Pile): void { p.room = rooms.length; rooms.push({ x0: -99, y0: -99, x1: -99, y1: -99, high: 0 }); }
+
+/** Somebody was here: a lantern or the embers of a fire on the floor of two ruins in three, so light falls out of doors and rafters. */
+export function hearths(map: WarMap, rooms: Room[], walkIn: number, p: Pile, glows: Glow[]): void {
+  flat(rooms, p);
+  for (const r of rooms.slice(0, walkIn)) {
+    if (hash(r.x0, r.y0, 121) > 0.68) continue;
+    const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
+    let spot: number[] | null = null, near = Infinity;
+    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+      const off = Math.hypot(x - cx, y - cy);
+      if (tileAt(map, x, y) === Tile.Floor && off < near) { near = off; spot = [x + 0.5, y + 0.5]; }
+    }
+    if (!spot) continue;
+    const fire = hash(r.x0, r.y0, 122) < 0.45;
+    p.from(spot[0], 0, spot[1], hash(r.x0, r.y0, 123) * 3);
+    if (fire) {
+      p.paint = PAINT.iron;
+      for (let i = 0; i < 7; i++) { const a = i * 0.9; p.box(Math.cos(a) * 0.24 - 0.06, 0, Math.sin(a) * 0.24 - 0.06, Math.cos(a) * 0.24 + 0.06, 0.08, Math.sin(a) * 0.24 + 0.06, concrete); }
+      p.box(-0.14, 0.01, -0.14, 0.14, 0.05, 0.14, GLOW.sodium);
+      p.paint = PAINT.bark;
+      p.beam([-0.22, 0.04, -0.1], [0.2, 0.12, 0.1], 0.06, planks); p.beam([-0.16, 0.05, 0.16], [0.16, 0.13, -0.16], 0.06, planks);
+    } else {
+      p.paint = PAINT.iron;
+      p.box(-0.08, 0, -0.08, 0.08, 0.04, 0.08, tin); p.box(-0.055, 0.04, -0.055, 0.055, 0.19, 0.055, GLOW.warm); p.box(-0.08, 0.19, -0.08, 0.08, 0.23, 0.08, tin);
+    }
+    glows.push({ x: spot[0], y: spot[1], h: 0.5, color: fire ? 0xff7a2a : 0xffb060, power: fire ? 15 : 20, reach: 6.5, fire });
+  }
+  p.from(0, 0, 0); p.paint = 0;
+}
+
+/** The line that gave the Rail Yard its name, down the middle of its main street. Low enough to walk over. */
+export function rails(map: WarMap, rooms: Room[], p: Pile): void {
+  const home = TERRITORIES.find(t => t.id === 'rail');
+  if (!home) return;
+  const y = Math.floor(home.y / TILE / 12) * 12 + 1, on = (x: number) => tileAt(map, x, y) === Tile.Road && districtAt(x + 0.5, y + 0.5).id === 'rail';
+  flat(rooms, p);
+  for (let x = 0; x < map.size; x++) {
+    if (!on(x)) continue;
+    p.from(x, 0, y + 0.5);
+    p.paint = PAINT.bark;
+    for (const s of [0.08, 0.58]) if (hash(x, s > 0.5 ? 1 : 0, 131) > 0.08) { const o = (hash(x, s > 0.5 ? 1 : 0, 132) - 0.5) * 0.12; p.box(s, 0, -0.92 + o, s + 0.24, 0.035, 0.92 + o, planks); }
+    p.paint = PAINT.none;
+    for (const z of [-0.6, 0.55]) p.box(0, 0.03, z, 1, 0.09, z + 0.055, tin);
+  }
+  p.from(0, 0, 0); p.paint = 0;
+}
+
+/** The Arena: pillars of banded stone where the sim has a wall tile standing alone, torches and war cloths on the two back walls, its name in bulbs. */
+export function arena(map: WarMap, rooms: Room[], p: Pile, glows: Glow[]): void {
+  const end = PIT.size - 1;
+  for (let y = 1; y < end; y++) for (let x = 1; x < end; x++) {
+    if (tileAt(map, PIT.x + x, PIT.y + y) !== Tile.Wall) continue;
+    p.room = rooms.length;
+    rooms.push({ x0: PIT.x + x, y0: PIT.y + y, x1: PIT.x + x, y1: PIT.y + y, high: 1.5 });
+    p.from(PIT.x + x + 0.5, 0, PIT.y + y + 0.5).paint = PAINT.none;
+    p.box(-0.5, 0, -0.5, 0.5, 0.16, 0.5, concrete); p.box(-0.41, 0.16, -0.41, 0.41, 1.2, 0.41, brick); p.box(-0.47, 1.2, -0.47, 0.47, 1.4, 0.47, concrete);
+    p.paint = PAINT.iron;
+    for (const h of [0.34, 0.98]) p.box(-0.43, h, -0.43, 0.43, h + 0.07, 0.43, tin);
+    // A cloth on each face you see: red one side, blue the other.
+    p.paint = PAINT.red; p.box(-0.22, 0.3, 0.44, 0.22, 1.24, 0.46, plaster);
+    p.paint = PAINT.blue; p.box(0.44, 0.3, -0.22, 0.46, 1.24, 0.22, plaster);
+  }
+  // North wall looks down +z, west wall down +x.
+  for (const north of [true, false]) {
+    p.room = rooms.length;
+    rooms.push(north ? { x0: PIT.x, y0: PIT.y, x1: PIT.x + end, y1: PIT.y, high: 1.9 } : { x0: PIT.x, y0: PIT.y, x1: PIT.x, y1: PIT.y + end, high: 1.9 });
+    for (let k = 1; k < end; k++) {
+      const x = PIT.x + (north ? k + 0.5 : 0.5), z = PIT.y + (north ? 0.5 : k + 0.5);
+      if (tileAt(map, Math.floor(x), Math.floor(z)) !== Tile.Wall) continue;
+      p.from(x, 0, z, north ? 0 : Math.PI / 2).paint = PAINT.iron;
+      for (const s of [-0.25, 0.25]) p.limb([s, 1.3, 0], [s + 0.05, 1.72, 0.1], 0.035, 0.005, tin, 4);
+      if (k % 3 === 2) { // a torch in its ring
+        p.beam([0, 0.8, 0.12], [0, 1.0, 0.34], 0.06, planks);
+        p.box(-0.07, 0.98, 0.27, 0.07, 1.07, 0.41, tin); p.box(-0.05, 1.07, 0.29, 0.05, 1.24, 0.39, GLOW.sodium);
+        glows.push({ x: x + (north ? 0 : 0.6), y: z + (north ? 0.6 : 0), h: 1, color: 0xff8f3c, power: 6, reach: 6, fire: true });
+      } else {
+        p.box(-0.36, 1.2, 0.17, 0.36, 1.25, 0.22, tin);
+        p.paint = k % 3 ? PAINT.red : PAINT.yellow;
+        // Cut to two tails, with a pale stripe.
+        p.box(-0.3, 0.62, 0.18, 0.3, 1.2, 0.2, plaster);
+        for (const s of [-0.3, 0]) p.quad([s, 0.62, 0.2], [s + (s ? 0.02 : 0.28), 0.32, 0.2], [s + (s ? 0.02 : 0.28) + 0.001, 0.32, 0.2], [s + 0.3, 0.62, 0.2], plaster);
+        p.paint = PAINT.white; p.box(-0.3, 1.0, 0.2, 0.3, 1.06, 0.205, plaster);
+      }
+    }
+  }
+  for (const [x, z] of [[1.25, 1.25], [PIT.size - 1.25, PIT.size - 1.25]]) glows.push({ x: PIT.x + x, y: PIT.y + z, h: 0.9, color: 0xff8f3c, power: 7.5, reach: 8, fire: true });
+  p.room = rooms.length;
+  p.from(PIT.x + 0.5, TOP, PIT.y + 0.5, Math.PI / 4).paint = PAINT.iron;
+  for (const x of [-1, 1]) p.box(x - 0.04, 0, -0.12, x + 0.04, 0.6, -0.05, tin);
+  p.shift(0, 0.4, () => sign(p, 'ARENA', GLOW.warm, 0.13, GLOW.red));
+  own(rooms, PIT.x + 0.5, PIT.y + 0.5, 1, 1.4);
   p.from(0, 0, 0); p.paint = 0;
 }
