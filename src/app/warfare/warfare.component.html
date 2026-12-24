@@ -86,6 +86,9 @@
   @if (siege(); as s) {
     @if (started() && !menuOpen() && !making()) { <app-warfare-siege [view]="s" [touch]="touch()" [act]="siegeOp" /> }
   }
+  @if (raid(); as r) {
+    @if (started() && !menuOpen()) { <app-warfare-raid [view]="r" [act]="raidOp" /> }
+  }
   @if (!ended() && inspecting(); as uid) {
     <app-warfare-gunsmith [game]="game!" [uid]="uid" [touch]="touch()" (leave)="leaveGun()" (other)="game!.inspect($event)" (record)="leaveGun('loadout', $event)" (skins)="leaveGun('skins', $event)" />
   }

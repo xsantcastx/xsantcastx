@@ -15,6 +15,7 @@ import type { BuildId } from './builds';
 import { type ArenaOp, arenaOp } from './arena';
 import { type SiegeOp, siegeOp } from './siege';
 import { tempered } from './anvil';
+import type { RaidOp } from './raid';
 import { readyThrowable } from './arms';
 import { gunRecord, nameGun } from './guns';
 import {
@@ -71,7 +72,9 @@ export type BagOp =
   | StashOp
   | ArenaOp
   // Zombies vs Humans: be the first zombie, or play the next night now (sim/siege.ts).
-  | SiegeOp;
+  | SiegeOp
+  // The Raid: go in, or back to the choice after the result (sim/raid.ts).
+  | RaidOp;
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
@@ -206,6 +209,7 @@ export function bareSlot(s: Soldier, id: string): EquipSlot | null {
 export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
   if (op.op === 'arena') return arenaOp(w, s, op);
   if (op.op === 'siege') return siegeOp(w, s, op);
+  if (op.op === 'raid') { if (!w.raid || !s.raid || s.raid.phase === 'in') return false; w.raid.asked.set(s.id, op); return true; }
   if (!s.alive || s.risen || s.pit) return false;
   const size = sizer(w);
   let ok = false;

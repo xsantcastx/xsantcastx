@@ -81,7 +81,9 @@ export type LedgerKind =
   // Zombies vs Humans (sim/siege.ts): name = first, turned, wave, last or over:<who won>, `n` = the wave or the humans left; a howler's scream.
   | 'siege' | 'howl'
   // Its Anvil (sim/anvil.ts): a gun made level `n`; its secret (sim/secret.ts): name = the step, `n` = how many so far.
-  | 'gunForged' | 'secret';
+  | 'gunForged' | 'secret'
+  // The Raid (sim/raid.ts): name = in, late, home or lost, `n` = the Scrap that came home or was lost.
+  | 'raid';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

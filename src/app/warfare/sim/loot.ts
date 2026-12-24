@@ -83,6 +83,8 @@ export const TABLES: Readonly<Record<string, LootTable>> = {
     picks: 2, rolls: [none(12), tc('throwables', 6), tc('melee', 2), tc('ammo', 30), tc('meds', 15), tc('scrap', 15), tc('attachCommon', 8), tc('gearCommon', 8),
       tc('gearGood', 3), tc('attachRare', 3), tc('guns', 2), tc('attachEpic', 0.5), tc('gearEpic', 0.15)],
   },
+  /** The Raid (sim/raid.ts): what you go in for. Never empty, two finds a crate, and about one crate in five has something rare. */
+  raidCrate: { picks: 2, rolls: [tc('scrap', 5), tc('ammo', 25), tc('meds', 21), tc('throwables', 15), tc('gearCommon', 10), tc('attachCommon', 10), tc('melee', 4), tc('attachRare', 4), tc('gearGood', 3.5), tc('guns', 1.5), tc('attachEpic', 0.7), tc('gearEpic', 0.3)] },
   /** Zombies vs Humans (sim/siege.ts): no Scrap in it, and nothing goes home. A crate always has something, the dead now and then. */
   siegeCrate: { picks: 2, rolls: [tc('throwables', 25), tc('ammo', 20), tc('meds', 15), tc('guns', 14), tc('gearGood', 10), tc('melee', 8), tc('attachRare', 8)] },
   siegeDead: { picks: 1, rolls: [none(82), tc('ammo', 10), it('bandage', 5), tc('throwables', 3)] },
@@ -246,7 +248,7 @@ export function searchCrate(w: World, s: Soldier, tile: number): Pile | null {
   w.loot.crates.set(tile, w.time + CRATE_RESTOCK_S);
   const times = (clockAt(w.time).night ? 2 : 1) + (irradiated(w.time, x, y) ? MELTDOWN.crates : 0);
   const stash = w.map.stash?.get(tile);
-  const roll = w.siege ? rollTable(w.rand, stash ? 'siegeHome' : 'siegeCrate') : rollTable(w.rand, stash ?? 'crate', times);
+  const roll = w.siege ? rollTable(w.rand, stash ? 'siegeHome' : 'siegeCrate') : w.raid && !stash ? rollTable(w.rand, 'raidCrate', irradiated(w.time, x, y) ? 2 : 1) : rollTable(w.rand, stash ?? 'crate', times);
   let drops = roll.drops;
   if (!stash) s.pity = roll.rare ? 0 : (s.pity ?? 0) + 1;
   if (!stash && s.pity! >= RARE_PITY) { drops = drops.concat(rollTable(w.rand, 'rare').drops); s.pity = 0; }

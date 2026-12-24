@@ -114,7 +114,7 @@ export class LocalSocial extends Social {
   constructor(private readonly world: World, t: Translate, meId: string) {
     super(t, meId);
     this.botLineAt = world.time + 25 + Math.random() * 20;
-    this.sys(world.siege ? 'warfare.siege.hello' : 'warfare.chat.hello');
+    this.sys(world.siege ? 'warfare.siege.hello' : world.raid ? 'warfare.raid.hello' : 'warfare.chat.hello');
   }
 
   chat(ch: ChatChannel, raw: string): void {

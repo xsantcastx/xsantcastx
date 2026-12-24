@@ -285,6 +285,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > alive at dawn wins it. Rules `sim/siege.ts`, server room `game-server/src/siege-room.ts`, card
 > `docs/warfare/design/zombies-vs-humans.md`. Nothing of it touches the soldier of the war. Next: the zone battle with
 > turrets and a hive.
+>
+> **2026-12-24, Warfare: the Raid (owner's Yes on the ideas board, a third mode beside the war):** go into the sealed east
+> side of Ashfall, fill your bag, reach one of your two ways out within five minutes, or lose what you found (`?mode=raid`).
+> With the free kit your own gear and skills stay home; with your own you risk them. It is the war's soldier who goes, so
+> finds land in the stash. Rules `sim/raid.ts`, server room `game-server/src/raid-room.ts`, card
+> `docs/warfare/design/raids.md`. Measure it with `npm run studio -- gameplay raid`. Watch: a server that crashes (not one
+> that shuts down) while somebody is inside puts them back as they went in, so gear they had dropped could exist twice.
 
 > **2026-12-23, Warfare: ranks, powers and hordes (owner: "now make it fun!"):** kills raise your rank during a life
 > (1 to 10) and every new rank offers one of three powers, all lost on death (`sim/ranks.ts`, `client/rank-ui.ts`, keys

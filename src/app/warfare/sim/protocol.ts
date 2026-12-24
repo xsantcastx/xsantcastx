@@ -31,6 +31,8 @@ export const PROTOCOL_VERSION = 13;
 export const FRONT_ROOM = 'front';
 /** One round after another of Zombies vs Humans (sim/siege.ts). Servers before it have no such room: no new version number. */
 export const SIEGE_ROOM = 'siege';
+/** The Raid (sim/raid.ts). Servers before it have no such room either. */
+export const RAID_ROOM = 'raid';
 export const MAX_FRONT_PLAYERS = 100;
 /** Same seed as client/game.ts ASHFALL_SEED: every client and the server build the same Ashfall. */
 export const FRONT_SEED = 20261218;
@@ -305,6 +307,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       default: return null;
     }
     case 'siege': return r['do'] === 'again' ? { op: 'siege', do: 'again' } : r['do'] === 'first' && typeof r['on'] === 'boolean' ? { op: 'siege', do: 'first', on: r['on'] } : null;
+    case 'raid': return r['do'] === 'ready' ? { op: 'raid', do: 'ready' } : r['do'] === 'go' && typeof r['own'] === 'boolean' ? { op: 'raid', do: 'go', own: r['own'] } : null;
     case 'banner': return BANNERS.some(b => b.id === r['id']) ? { op: 'banner', id: r['id'] as string } : null;
     case 'sell': return uid !== null ? { op: 'sell', uid } : null;
     case 'buy': return typeof r['id'] === 'string' && STOCK.some(o => o.id === r['id']) ? { op: 'buy', id: r['id'] } : null;
