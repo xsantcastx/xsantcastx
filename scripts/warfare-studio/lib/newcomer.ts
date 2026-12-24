@@ -9,6 +9,7 @@ import { drainLedger, type LedgerEntry } from '../../../src/app/warfare/sim/ledg
 import { applyBagOp, bestMedicine, reserveAmmo } from '../../../src/app/warfare/sim/bag';
 import { circleFree, holdsLoot } from '../../../src/app/warfare/sim/map';
 import { BOT_COUNT, HAVEN_KEEPERS, HAVEN_RADIUS, MAP_PX, SOLDIER_RADIUS, TILE, WEAPONS } from '../../../src/app/warfare/sim/rules';
+import { levelOf, pointsLeft, suggest } from '../../../src/app/warfare/sim/skills';
 import { sellPrice, STOCK } from '../../../src/app/warfare/sim/shop';
 import { addSoldier, canSee, canSeeSoldier, createWorld, idleInput, setInput, step, type Soldier, type World } from '../../../src/app/warfare/sim/world';
 import { FRONT_SEED } from '../../../src/app/warfare/sim/protocol';
@@ -19,8 +20,8 @@ const C = MAP_PX / 2;
 export interface NewcomerReport {
   minutes: number; deaths: number; killedBy: Record<string, number>; lives: number[]; firstDeathS: number | null;
   kills: number; zombieKills: number; crates: number; trips: number; scrap: number; scrapPerTrip: number[]; infections: number; cured: number; stuckS: number; dryS: number; spent: number;
-  /** The best rank of each life, seconds alive to the first new rank, and hordes met and beaten. */
-  ranks: number[]; firstRankS: number[]; hordes: number; beaten: number;
+  /** The skill level at each death and at the end, seconds to the second level, and hordes met and beaten. */
+  levels: number[]; firstLevelS: number | null; hordes: number; beaten: number;
 }
 
 /** Steps to walk from every tile to the goal tile, breadth first over tiles a soldier fits in. */
@@ -39,13 +40,13 @@ function flow(w: World, gx: number, gy: number): Int32Array {
 export function playNewcomer(o: { seed?: number; minutes: number; startTime?: number }): NewcomerReport {
   const w = createWorld(o.seed ?? FRONT_SEED, BOT_COUNT, o.startTime ?? 600), n = w.map.size;
   const me = addSoldier(w, 'new', 'Newcomer', false);
-  const r: NewcomerReport = { minutes: o.minutes, deaths: 0, killedBy: {}, lives: [], firstDeathS: null, kills: 0, zombieKills: 0, crates: 0, trips: 0, scrap: 0, scrapPerTrip: [], infections: 0, cured: 0, stuckS: 0, dryS: 0, spent: 0, ranks: [], firstRankS: [], hordes: 0, beaten: 0 };
+  const r: NewcomerReport = { minutes: o.minutes, deaths: 0, killedBy: {}, lives: [], firstDeathS: null, kills: 0, zombieKills: 0, crates: 0, trips: 0, scrap: 0, scrapPerTrip: [], infections: 0, cured: 0, stuckS: 0, dryS: 0, spent: 0, levels: [], firstLevelS: null, hordes: 0, beaten: 0 };
   const crates: { x: number; y: number; i: number }[] = [];
   w.map.tiles.forEach((_t, i) => { if (holdsLoot(w.map, i)) crates.push({ x: (i % n + 0.5) * TILE, y: (Math.floor(i / n) + 0.5) * TILE, i }); });
   const maps = new Map<string, Int32Array>();
   const to = (x: number, y: number) => { const k = `${Math.floor(x / TILE)},${Math.floor(y / TILE)}`; let f = maps.get(k); if (!f) { if (maps.size > 60) maps.clear(); maps.set(k, f = flow(w, x, y)); } return f; };
   const input = idleInput();
-  let left = w.time, born = w.time, home = false, foeSeen = -1, looted = 0, lastX = me.x, lastY = me.y, goal: { x: number; y: number; i: number } | null = null, goalAt = 0, scrapWas = 0, rank = 1;
+  let left = w.time, born = w.time, home = false, foeSeen = -1, looted = 0, lastX = me.x, lastY = me.y, goal: { x: number; y: number; i: number } | null = null, goalAt = 0, scrapWas = 0;
   const skip = new Map<number, number>();
 
   const go = (x: number, y: number): boolean => {
@@ -70,9 +71,8 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
         r.killedBy[by] = (r.killedBy[by] ?? 0) + 1;
       }
       if (e.kind === 'spawn') { born = e.t; left = e.t; home = false; goal = null; looted = 0; }
-      if (e.kind === 'rank' && e.n === 2) r.firstRankS.push(Math.round(e.t - born));
-      if (e.kind === 'rank') rank = e.n!;
-      if (e.kind === 'spawn') { if (r.deaths) r.ranks.push(rank); rank = 1; }
+      if (e.kind === 'rank') r.firstLevelS ??= Math.round(e.t - (o.startTime ?? 600));
+      if (e.kind === 'death') r.levels.push(levelOf(me));
       if (e.kind === 'horde') r[e.name === 'coming' ? 'hordes' : 'beaten']++;
       if (e.kind === 'kill') r.kills++;
       if (e.kind === 'zombieKill') r.zombieKills++;
@@ -94,7 +94,7 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
       if (!foe) foeSeen = -1; else if (foeSeen < 0) foeSeen = w.time;
       const gun = me.guns[me.active], rounds = gun.ammo + reserveAmmo(me, me.active);
       const med = me.hp < 55 && !me.using ? bestMedicine(me) : null;
-      if (me.growth?.offer.length) applyBagOp(w, me, { op: 'perk', id: me.growth.offer[0] });
+      if (pointsLeft(me) > 0) applyBagOp(w, me, { op: 'skill', id: suggest(me.skills!.got)! });
       if (med) applyBagOp(w, me, { op: 'use', uid: med.uid });
       if (!me.inSafe && (me.infection || me.hp < 40 && !bestMedicine(me) || looted >= FULL || w.time - left > TRIP_S || rounds < 15)) home = true;
 
@@ -142,7 +142,7 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
     w.events.length = 0;
     read(drainLedger(w.ledger));
   }
-  r.ranks.push(rank);
+  r.levels.push(levelOf(me));
   r.scrap = me.scrap ?? 0; r.stuckS = Math.round(r.stuckS); r.dryS = Math.round(r.dryS);
   return r;
 }

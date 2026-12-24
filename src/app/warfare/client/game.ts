@@ -58,9 +58,10 @@ import { carried, HEAD_S, headFits } from '../sim/bounty';
 import { type BountyView, bountyView, headHere, JUDGE, mapMarks, type Wanted, wantedList } from './bounty-view';
 import { drawPoster, MARK_COLOR } from './bounty-art';
 import { HitFeedback } from './feedback';
-import { has, PERKS, type PerkId, rankOf as lifeRank, RANKS, toNext, grow } from '../sim/ranks';
+import { grow, levelOf, LEVELS, MAX_LEVEL, pointsLeft, toNext, wayTo } from '../sim/skills';
 import { HORDE, hordeTick } from '../sim/horde';
-import { PERK_KEYS, RankCards } from './rank-ui';
+import { SkillChip } from './skill-chip';
+import type { SkillTreeScreen } from './skill-ui';
 import { bestRarity } from './loot-beams';
 import { WarSound } from './sound';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
@@ -129,8 +130,9 @@ export interface GameHost {
   chat: HTMLElement;
   /** Where the Bag screen and its phone button go (bag-ui.ts). */
   bag: HTMLElement;
-  /** Where the powers a new rank offers go (rank-ui.ts). */
-  rank: HTMLElement;
+  /** Where the word that you have skill points goes (skill-chip.ts), and the skill tree's screen (skill-ui.ts). */
+  chip: HTMLElement;
+  skills: HTMLElement;
 }
 
 /** One gun's war record, printed on the Locker's war paper (sim/guns.ts GunRecord, read-only). */
@@ -199,7 +201,7 @@ export interface TodayView {
 }
 
 /** How this life ended, for the death screen. */
-interface Recap { by: string | null; weapon: string | null; distM: number; rank: number; kills: number; dead: number; livedS: number; dropped: number; at: number; /** Their own grenade. */ own: boolean }
+interface Recap { by: string | null; weapon: string | null; distM: number; level: number; kills: number; dead: number; livedS: number; dropped: number; at: number; /** Their own grenade. */ own: boolean }
 
 /** How long a pickup line stays. */
 const GAIN_S = 2.4;
@@ -301,7 +303,10 @@ export class WarfareGame {
   private seq = 0;
   private recap: Recap | null = null;
   private savedAt = 0;
-  private readonly cards: RankCards;
+  private readonly chip: SkillChip;
+  /** The skill tree's screen, loaded the first time it is opened. */
+  private tree: SkillTreeScreen | null = null;
+  private treeOpen = false;
   /** Your hits and kills, said back to you (feedback.ts). */
   private readonly feedback = new HitFeedback();
   /** Key prompts drawn this frame (screen px): on a phone they are the button. */
@@ -350,7 +355,8 @@ export class WarfareGame {
       trade: (o: BagOp) => this.trade(o),
       hand: (i: 0 | 1) => { this.pressedSwap = i; },
     }, host.t, host.touch);
-    this.cards = new RankCards(host.rank, host.t, host.touch, id => this.bagOp({ op: 'perk', id }));
+    // On a phone the page waits out the tap that asked for it, or its click lands on what opens under the thumb.
+    this.chip = new SkillChip(host.chip, host.t, host.touch, () => setTimeout(() => this.setSkills(true), host.touch ? 300 : 0));
   }
 
   start(): void {
@@ -386,6 +392,23 @@ export class WarfareGame {
     else (document.activeElement as HTMLElement | null)?.blur?.();
   }
 
+  /** The skill tree, open or shut. Not while you are down, one of the dead or in the pit. */
+  setSkills(open: boolean): void {
+    open &&= this.running && this.me.alive && !this.me.risen && !this.pit;
+    if (open === this.treeOpen) return;
+    this.treeOpen = open;
+    this.host.skills.hidden = !open;
+    this.letGo();
+    if (!open) { (document.activeElement as HTMLElement | null)?.blur?.(); return; }
+    this.stopWatch();
+    this.bag.setOpen(false);
+    if (this.tree) { this.tree.opened(); return; }
+    void import('./skill-ui').then(m => {
+      if (!this.running || this.tree) return;
+      this.tree = new m.SkillTreeScreen(this.host.skills, { t: this.host.t, touch: this.host.touch, close: () => this.setSkills(false), act: op => { if (this.bagOp(op)) { this.sound.find(op.op === 'skill' ? 'epic' : 'common'); this.save(); } } });
+    }).catch(err => { console.warn('[warfare] the skill tree did not load', err); this.setSkills(false); });
+  }
+
   private letGo(): void {
     this.keys.clear();
     this.mouseDown = false;
@@ -394,6 +417,7 @@ export class WarfareGame {
 
   stop(): void {
     this.running = false;
+    this.tree?.stop();
     this.save();
     this.net?.close();
     cancelAnimationFrame(this.raf);
@@ -998,7 +1022,7 @@ export class WarfareGame {
       } else if (e.type === 'blinded') {
         if (e.victim === ME) this.me.blindUntil = e.until;
       } else if (e.type === 'rank') {
-        if (e.who === ME) { this.view.addBurst(e.x, e.y, 'glory'); this.feedback.won(this.host.t('warfare.rank.up', { n: e.n }), e.n === RANKS.length ? this.host.t('warfare.rank.top') : ''); }
+        if (e.who === ME) { this.view.addBurst(e.x, e.y, 'glory'); this.feedback.won(this.host.t('warfare.skills.up', { n: e.n }), this.host.t(e.n === MAX_LEVEL ? 'warfare.skills.top' : 'warfare.skills.upSub')); }
       } else if (e.type === 'horde') {
         this.hordeNews(e);
       } else if (e.type === 'pop') {
@@ -1165,7 +1189,7 @@ export class WarfareGame {
         this.feedback.hush();
         this.recap = {
           by: r.zombieType ? null : this.me.killedBy, weapon: r.zombieType ? null : r.weapon ?? r.name ?? null, own: r.target === ME,
-          distM: r.dist ? metres(r.dist) : by ? metres(Math.hypot(by.x - r.x, by.y - r.y)) : 0, kills: this.me.kills, dead: this.me.zombieKills, rank: lifeRank(this.me),
+          distM: r.dist ? metres(r.dist) : by ? metres(Math.hypot(by.x - r.x, by.y - r.y)) : 0, kills: this.me.kills, dead: this.me.zombieKills, level: levelOf(this.me),
           livedS: r.t - this.lifeStart, dropped: this.myBag()?.items.length ?? 0, at: r.t,
         };
         this.save(); // a death stands, page closed or not
@@ -1598,7 +1622,7 @@ export class WarfareGame {
       // Loud when it happens and when time runs out; one small line in between, or it stands in front of the fight for three minutes.
       infected: inf ? { title: this.host.t('warfare.infected.title', { time: clock(Math.max(0, inf.until - now)) }), sub: this.host.t('warfare.infected.sub'), loud: now - inf.since < 5 || inf.until - now < 30 } : null,
       wear: this.wear(),
-      rank: me.risen ? null : { n: lifeRank(me), k: toNext(me) },
+      rank: me.risen ? null : { n: levelOf(me), k: toNext(me) },
       armour: me.armour,
       armourMax: me.maxArmour,
       map: this.hasMap() && this.mapOpen,
@@ -1606,8 +1630,11 @@ export class WarfareGame {
       marks: this.hasMap() && this.mapOpen ? mapMarks(this.world, me, this.hunting) : [],
     }, this.world, me, me.alive);
 
-    this.feedback.low = !!me.growth?.offer.length;
-    this.cards.update(living && !this.pit && !this.bag.isOpen ? me.growth?.offer ?? [] : [], lifeRank(me));
+    const points = pointsLeft(me);
+    this.feedback.low = points > 0;
+    if (this.treeOpen && (!living || this.pit)) this.setSkills(false);
+    if (this.treeOpen) this.tree?.update(me.skills, me.inSafe);
+    this.chip.update(living && !this.pit && !this.bag.isOpen && !this.treeOpen ? points : 0);
     this.drawHitArcs();
     this.prompts = [];
     const pit = this.pit;
@@ -1680,7 +1707,7 @@ export class WarfareGame {
     };
     if (r) {
       if (r.weapon && r.weapon !== 'radiation') put(t('warfare.dead.how', { gun: t(`warfare.item.${r.weapon}`), m: r.distM }), '#e8dcc4');
-      put(t('warfare.dead.life', { r: r.rank, time: clock(r.livedS), k: r.kills, z: r.dead }), '#c9b48a');
+      put(t('warfare.dead.life', { r: r.level, time: clock(r.livedS), k: r.kills, z: r.dead }), '#c9b48a');
       if (r.dropped) put(t('warfare.dead.bag', { n: r.dropped }), '#c9b48a');
     }
     put(foot, '#ffffff');
@@ -1839,7 +1866,7 @@ export class WarfareGame {
     // Haven heals you by itself: no need to spend a bandage there.
     if (this.host.touch || (me.hp >= SOLDIER_HP * 0.7 && !me.infection) || me.inSafe) return;
     const med = bestMedicine(me);
-    if (med) text(this.ctx, t('warfare.heal.hint', { what: t(`warfare.item.${med.id}`) }), this.w / 2, this.h - (me.growth?.offer.length ? 150 : 40), 14, '#e8dcc4', 'center');
+    if (med) text(this.ctx, t('warfare.heal.hint', { what: t(`warfare.item.${med.id}`) }), this.w / 2, this.h - (pointsLeft(me) > 0 ? 90 : 40), 14, '#e8dcc4', 'center');
   }
 
   /** Beside a door or window: what the keys do there, and the hammering progress while boarding up. */
@@ -2254,10 +2281,11 @@ export class WarfareGame {
       if (e.code === 'Escape' && this.watching) { e.preventDefault(); this.stopWatch(); return; }
       const pit = this.pit;
       if (e.code === 'Escape' && pit) { e.preventDefault(); if (pit === 'watch') this.arena({ op: 'arena', do: 'leave' }); return; }
+      if (this.treeOpen && (e.code === 'Escape' || (e.code === 'KeyK' && !e.repeat))) { e.preventDefault(); this.setSkills(false); return; }
       if (e.code === 'Escape') { if (this.bag.isOpen) { e.preventDefault(); this.bag.setOpen(false); } else this.host.onMenu(); return; }
       if ((e.target as HTMLElement)?.closest?.('button, a, input, select')) return;
       this.net?.comeBack();
-      if (this.menu) return;
+      if (this.menu || this.treeOpen) return;
       if (this.watching) {
         if (e.repeat) return;
         if (e.code === 'KeyE') this.stopWatch();
@@ -2271,8 +2299,7 @@ export class WarfareGame {
       if (e.code === 'Digit1') this.pressedSwap = 0;
       if (e.code === 'Digit2') this.pressedSwap = 1;
       if (e.code === 'Digit3' && !e.repeat) this.drawSpare();
-      const power = this.me.growth?.offer[(PERK_KEYS as readonly string[]).indexOf(e.code)];
-      if (power && !e.repeat) { this.bagOp({ op: 'perk', id: power }); return; }
+      if (e.code === 'KeyK' && !e.repeat) { this.setSkills(true); return; }
       // Kept until the next step, so a quick press counts on a slow frame too.
       if (e.code === 'KeyG' && !e.repeat) this.pressedThrow = true;
       if (e.code === 'KeyT' && !e.repeat) this.nextThrow();
@@ -2502,11 +2529,11 @@ export class WarfareGame {
         return !s.alive;
       },
       hunt: (id: string) => this.hunt(id),
-      /** Rank points out of nowhere, and what they came to. */
+      /** Points of kills out of nowhere, and what they came to. */
       grow: (points: number) => { grow(this.world, this.me, points); },
-      growth: () => ({ rank: lifeRank(this.me), perks: PERKS.filter(p => has(this.me, p)), offer: this.me.growth?.offer ?? [] }),
-      /** Take this power, offered or not (screenshots and playtests). */
-      power: (id: PerkId) => { (this.me.growth ??= { points: 0, perks: [], offer: [] }).perks.push(id); },
+      skills: () => ({ level: levelOf(this.me), left: pointsLeft(this.me), got: [...this.me.skills?.got ?? []] }),
+      /** Take this skill and the way to it, paid for or not (screenshots and playtests). */
+      skill: (id: string) => { const got = this.me.skills?.got ?? [], way = wayTo(got, id); this.me.skills = { xp: Math.max(this.me.skills?.xp ?? 0, LEVELS[Math.min(MAX_LEVEL - 1, got.length + way.length)]), got: [...got, ...way] }; },
       /** Stand in the street east of Haven, bots away, with a horde about to rise. */
       stageHorde: () => {
         const w = this.world, me = this.me, x = MAP_PX / 2 + 800, y = MAP_PX / 2;

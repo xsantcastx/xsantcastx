@@ -34,7 +34,7 @@ export function meView(w: World, s: Soldier): MeView {
     infectedUntil: s.infection ? r2(s.infection.until) : 0,
     stance: s.stance, armour: r1(s.armour), maxArmour: s.maxArmour, planks: s.planks,
     risen: s.risen ? [r2(s.risen.until), s.risen.swings ?? 0, s.risen.kills] : null,
-    busy: busy.some(n => n > 0) ? busy : null, daily: [daily.day, ...daily.n], growth: s.growth ? structuredClone(s.growth) : null,
+    busy: busy.some(n => n > 0) ? busy : null, daily: [daily.day, ...daily.n], skills: s.skills ?? null,
   };
 }
 

@@ -25,7 +25,7 @@ import { buy, sell } from './shop';
 import { postBounty, turnIn } from './bounty';
 import { buyOffer, cancelOffer, collectBox, offerBuy, offerSell } from './exchange';
 import { callPet, type PetId } from './pets';
-import { type PerkId, POWER, has, takePerk } from './ranks';
+import { learn, less, more, skillsOf, unlearn } from './skills';
 import { buySkin, paintGun, wearSkins } from './skins';
 import { setBanner } from './territory';
 import type { BagStateMsg, ItemView } from './protocol';
@@ -44,8 +44,9 @@ export type BagOp =
   | { op: 'sell'; uid: number }
   | { op: 'post'; target: string; pay: number }
   | { op: 'turnin' }
-  // The power taken for a new rank (sim/ranks.ts).
-  | { op: 'perk'; id: PerkId }
+  // A skill taken, with the steps to it, or taken back (null: all of them) (sim/skills.ts).
+  | { op: 'skill'; id: string }
+  | { op: 'unskill'; id: string | null }
   | { op: 'buySkin'; hand: 0 | 1; id: string }
   | { op: 'paint'; hand: 0 | 1; id: string }
   | { op: 'banner'; id: string }
@@ -116,7 +117,7 @@ export function refreshGear(s: Soldier): void {
     const inst = equipped(s.inv, slot);
     armour += (inst && itemDef(inst.id)?.gear?.armour) || 0;
   }
-  s.maxArmour = Math.min(ARMOUR_CAP, armour);
+  s.maxArmour = Math.min(ARMOUR_CAP, armour + skillsOf(s).armour);
   s.armour = Math.min(s.armour, s.maxArmour);
 }
 
@@ -126,8 +127,12 @@ export function handStats(w: World, s: Soldier, k: 0 | 1 = s.active): GunStats {
   if (inPit(s.x, s.y)) return gunStats(g.id, []); // lent by the Arena
   const rec = gunRecord(w.armory, g.serial);
   const st = gunStats(g.id, rec ? rec.attachments.map(a => a.id) : []);
-  if (!s.growth?.perks.length) return st;
-  return { ...st, reloadS: st.reloadS * (has(s, 'hands') ? POWER.hands : 1), spread: st.spread * (has(s, 'steady') ? POWER.steady : 1), magazine: Math.round(st.magazine * (has(s, 'drum') ? POWER.drum : 1)) };
+  if (!s.skills?.got.length || s.pit) return st;
+  const sk = skillsOf(s);
+  return {
+    ...st, reloadS: st.reloadS * less(sk.reload), spread: st.spread * less(sk.tight), range: st.range * more(sk.range), noiseMul: st.noiseMul * less(sk.quiet),
+    magazine: Math.max(1, Math.round(st.magazine * more(sk.mag))),
+  };
 }
 
 /** Rounds of this gun's calibre in the bag (bots carry endless rounds). */
@@ -226,7 +231,8 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'sell': ok = sell(w, s, op.uid); break;
     case 'post': ok = postBounty(w, s, op.target, op.pay); break;
     case 'turnin': ok = turnIn(w, s) > 0; break;
-    case 'perk': return takePerk(w, s, op.id);
+    case 'skill': if (!learn(w, s, op.id)) return false; refreshGear(s); return true;
+    case 'unskill': if (!unlearn(w, s, op.id)) return false; refreshGear(s); return true;
     case 'buySkin': ok = buySkin(w, s, op.hand, op.id); break;
     case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
     case 'banner': ok = setBanner(w, s, op.id); break;
@@ -319,7 +325,7 @@ function startUse(w: World, s: Soldier, uid: number): boolean {
   if (!inst || !med || s.using) return false;
   if (!med.cures && s.hp >= 100) return false;
   if (med.cures && !s.infection) return false;
-  s.using = { id: inst.id, until: w.time + med.useS };
+  s.using = { id: inst.id, until: w.time + med.useS * less(skillsOf(s).quickmed) };
   if (--inst.qty <= 0) release(s.inv, uid);
   return true;
 }
@@ -331,7 +337,7 @@ export function bagTick(w: World, s: Soldier): void {
   s.using = null;
   const med = itemDef(u.id)?.med;
   if (!med) return;
-  s.hp = Math.min(100, s.hp + med.heal);
+  s.hp = Math.min(100, s.hp + med.heal * more(skillsOf(s).heal));
   if (med.cures && s.infection) {
     s.infection = null;
     record(w.ledger, { t: w.time, kind: 'cured', actor: s.id, name: u.id, x: s.x, y: s.y });

@@ -8,7 +8,7 @@
 import * as path from 'node:path';
 import { cleanName, sanitizeBagOp, sanitizeInput, sanitizeWatch } from '../../../src/app/warfare/sim/protocol';
 import { CHAT_MAX, cleanChat } from '../../../src/app/warfare/sim/chat';
-import { PERKS } from '../../../src/app/warfare/sim/ranks';
+import { SKILLS } from '../../../src/app/warfare/sim/skill-tree';
 import { petDef } from '../../../src/app/warfare/sim/pets';
 import { tradeables } from '../../../src/app/warfare/sim/exchange';
 import { fail, listFiles, num, pass, read, rel, ROOT, seeded, SIM, worst, type Department, type GateResult } from '../lib/kit';
@@ -75,7 +75,7 @@ export function fuzz(cases: number, seed = 1): GateResult {
       }
     } catch (e) { bad(`sanitizeInput threw ${(e as Error).message}`, raw); }
     // Bag actions: the same junk with an op name glued on, so every branch gets hostile values.
-    const ops = ['move', 'equip', 'attach', 'detach', 'drop', 'use', 'take', 'buy', 'sell', 'buySkin', 'paint', 'banner', 'post', 'turnin', 'pet', 'xsell', 'xbuy', 'xwish', 'xback', 'xcollect', 'arena', 'perk', 'boom'];
+    const ops = ['move', 'equip', 'attach', 'detach', 'drop', 'use', 'take', 'buy', 'sell', 'buySkin', 'paint', 'banner', 'post', 'turnin', 'pet', 'xsell', 'xbuy', 'xwish', 'xback', 'xcollect', 'arena', 'skill', 'unskill', 'boom'];
     const bagRaw = raw && typeof raw === 'object' ? { ...(raw as object), op: ops[Math.floor(r() * ops.length)], uid: junk(r), x: junk(r), y: junk(r), slot: junk(r), mount: junk(r), gun: junk(r), pile: junk(r), id: junk(r), hand: junk(r), target: junk(r), pay: junk(r), price: junk(r), n: junk(r), pet: junk(r), do: r() < 0.5 ? ['watch', 'leave', 'fight', 'bet'][Math.floor(r() * 4)] : junk(r), side: junk(r), size: junk(r) } : raw;
     try {
       const b = sanitizeBagOp(bagRaw) as Record<string, unknown> | null;
@@ -86,7 +86,7 @@ export function fuzz(cases: number, seed = 1): GateResult {
         if ('hand' in b && b['hand'] !== 0 && b['hand'] !== 1) bad('sanitizeBagOp let a bad hand through', bagRaw);
         if (Object.keys(b).some(k => !['op', 'uid', 'x', 'y', 'rot', 'slot', 'gun', 'mount', 'pile', 'id', 'hand', 'target', 'pay', 'price', 'n', 'pet', 'do', 'side', 'size'].includes(k))) bad('sanitizeBagOp copied unknown keys', bagRaw);
         for (const k of ['pet', ...(b['op'] === 'pet' ? ['id'] : [])]) if (k in b && b[k] !== null && !petDef(b[k])) bad('sanitizeBagOp let an unknown pet through', bagRaw);
-        if (b['op'] === 'perk' && !(PERKS as readonly unknown[]).includes(b['id'])) bad('sanitizeBagOp let an unknown power through', bagRaw);
+        if ((b['op'] === 'skill' || b['op'] === 'unskill') && !(SKILLS.has(b['id'] as string) || (b['op'] === 'unskill' && b['id'] === null))) bad('sanitizeBagOp let an unknown skill through', bagRaw);
         if (b['op'] === 'xwish' && !tradeables().includes(b['id'] as string)) bad('sanitizeBagOp let an order for nothing we trade through', bagRaw);
       }
     } catch (e) { bad(`sanitizeBagOp threw ${(e as Error).message}`, bagRaw); }

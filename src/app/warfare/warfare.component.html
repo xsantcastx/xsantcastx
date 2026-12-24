@@ -26,8 +26,9 @@
   <!-- The Bag screen and its phone button, built and updated by client/bag-ui.ts outside Angular. -->
   <div #bag class="wf-bag" [class.wf-h-off]="menuOpen() || watch()"></div>
 
-  <!-- The powers a new rank offers, built and updated by client/rank-ui.ts outside Angular. -->
-  <div #rank class="wf-rank" role="group" [class.wf-h-off]="menuOpen()" [attr.aria-label]="t('warfare.rank.title')" data-testid="wf-rank" hidden></div>
+  <!-- "You have a skill point" and the skill tree's screen, built and updated by client/skill-chip.ts and skill-ui.ts outside Angular. -->
+  <div #chip class="wf-t-spot" [class.wf-h-off]="menuOpen()" hidden></div>
+  <div #skills class="wf-tree" role="dialog" [attr.aria-label]="t('warfare.skills.title')" data-testid="wf-skills" hidden></div>
 
   @if (broken()) {
     <div class="wf-loading wf-no3d" role="alert" data-testid="wf-no3d">
@@ -467,6 +468,7 @@
               </div>
               <!-- On a phone held upright the Locker's foot lives here, so every other tab gets the height. -->
               <div class="wf-l-settings">
+                <button type="button" class="wf-btn" (click)="openSkills()">{{ t('warfare.skills.title') }}</button>
                 <button type="button" class="wf-btn" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button>
                 <button type="button" class="wf-btn" [attr.aria-pressed]="!muted()" (click)="toggleSound()">{{ t(muted() ? 'warfare.sound.off' : 'warfare.sound.on') }}</button>
                 <a class="wf-btn" routerLink="/play">{{ t('warfare.menu.library') }}</a>
@@ -533,6 +535,7 @@
       <div class="wf-l-foot">
         <p class="wf-l-note">{{ touch() ? t('warfare.menu.touch') : t('warfare.menu.keys') }} · {{ t('warfare.menu.running') }}</p>
         @if (view(); as v) {
+          <button type="button" class="wf-btn" data-testid="wf-skills-open" (click)="openSkills()">{{ t('warfare.skills.title') }}</button>
           <button type="button" class="wf-btn" data-testid="wf-guide" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button>
         }
         <div class="wf-l-sound">
