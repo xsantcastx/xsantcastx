@@ -379,6 +379,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > **2026-12-24, Warfare invite link (ideas board 83, owner: yes):** Invite a friend in Haven shares or copies a link; whoever
 > opens it lands in your party (`sim/party.ts` `join`), and waits for you if you are away. Online only, no new protocol
 > number. Card `docs/warfare/design/party-link.md`.
+> Made easier the same day (PR 181): the health orb opens the tree, roads carry their style's name, and on phones the steps
+> you can take wear a ring and the main buttons come back after learning.
 
 ---
 
