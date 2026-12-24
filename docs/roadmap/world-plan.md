@@ -281,6 +281,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > full height again (they were cut off a metre up). Out of sight is dim, not black; people there are still hidden. Card
 > `docs/warfare/world-look.md`; CC0 sources in `scripts/warfare-world/`.
 > Watch: frame rate on a real phone, never measured.
+>
+> **2026-12-24, Warfare, the first half hour (owner: "gogo send 100 more agents!"):** eight simulated newcomers spent 14 of
+> their first 30 minutes with nothing happening, because the city had 22 crates and one player empties that in seven.
+> Cupboards, fridges and car wrecks can be searched now (162 places), and that is 4 minutes with fewer deaths (5.4 to 4)
+> and no more Scrap. After the first steps the guide names the Arena, the Judge and the nearest territory, and shows how
+> to team up with a friend who is in Haven. Cards: items-and-loot, first-steps, bot-soldiers.
 
 ---
 
