@@ -911,12 +911,20 @@
 :host ::ng-deep .wf-b-c-act { font-size: 14px; color: rgb(170 160 140); }
 
 /* The ground panel (left of the inventory, only when something lies at your feet). */
-:host ::ng-deep .wf-b-groundp { display: none; padding: calc(var(--cell) * 0.7) 8px 8px; max-width: calc(var(--cell) * 7.5); max-height: calc(100vh - 80px); }
+:host ::ng-deep .wf-b-groundp { display: none; padding: calc(var(--cell) * 0.7) 8px 8px; max-height: calc(100vh - 80px); }
 :host ::ng-deep .wf-b-groundp.wf-b-has { display: block; }
-:host ::ng-deep .wf-b-ground { display: flex; flex-direction: column; gap: 14px; overflow: auto; max-height: calc(100vh - 170px); }
+:host ::ng-deep .wf-b-ground { display: flex; flex-direction: column; gap: 10px; }
+:host ::ng-deep .wf-b-pnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+:host ::ng-deep .wf-b-pstep {
+  min-width: 44px; min-height: 44px; cursor: pointer; font-size: 18px; color: var(--wf-ink, rgb(220 210 190));
+  background: linear-gradient(rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.6)), var(--wf-b-stone); background-size: auto, 128px;
+  border: 2px solid rgb(90 86 80); border-top-color: rgb(140 134 124);
+}
+:host ::ng-deep .wf-b-pnav .wf-b-takeall { flex: 1 1 auto; min-width: 0; padding: 0 10px; white-space: nowrap; }
+:host ::ng-deep .wf-b-pcount { font-family: var(--wf-serif); font-size: 15px; color: rgb(200 190 170); }
 :host ::ng-deep .wf-b-pile { display: flex; flex-direction: column; gap: 8px; }
 :host ::ng-deep .wf-b-pile-items {
-  display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; background: rgb(3 4 10);
+  display: grid; grid-template-columns: repeat(var(--pcols, 6), var(--cell)); grid-auto-rows: var(--cell); grid-auto-flow: dense; gap: 2px; padding: 6px; background: rgb(3 4 10);
   border: 3px solid rgb(54 52 48); border-top-color: rgb(128 124 116); border-left-color: rgb(112 108 100); box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 0 12px rgb(0 0 0);
 }
 :host ::ng-deep .wf-b-pile-of { font-size: 15px; color: rgb(220 70 60); text-shadow: 0 1px 2px rgb(0 0 0); }
@@ -996,6 +1004,9 @@
 :host ::ng-deep .wf-b-upright .wf-b-close { right: -12px; }
 :host ::ng-deep .wf-b-small .wf-b-vendor { padding: 20px 8px 8px; }
 :host ::ng-deep .wf-b-small .wf-b-stash { padding: 20px 8px 2px; }
+:host ::ng-deep .wf-b-small .wf-b-groundp { --pcols: 8; order: 0; max-width: none; padding: 20px 8px 6px; }
+:host ::ng-deep .wf-b-small .wf-b-ground { gap: 6px; }
+:host ::ng-deep .wf-b-small:not(.wf-b-upright) .wf-b-groundp { --pcols: 10; }
 :host ::ng-deep .wf-b-small .wf-b-stab { padding: 0 5px; }
 :host ::ng-deep .wf-b-small .wf-b-stabs { gap: 2px; margin: 0 -8px 6px; }
 :host ::ng-deep .wf-b-small :is(.wf-b-sort, .wf-b-snew) { font-size: 14px; letter-spacing: 0; }

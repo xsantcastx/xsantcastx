@@ -340,8 +340,12 @@ export class BagPanel {
     // On a short screen (a phone on its side) the body and the grid stand side by side instead of stacked.
     // Trading puts Mags' page beside yours (D2); a phone has no room for the body too, so there it is only
     // her goods and your bag: side by side on its side, one above the other upright.
-    const high = this.root.clientHeight || innerHeight, short = high <= SHORT_H, two = this.trading || this.stashing;
+    // Loot at your feet counts as a second page too: on a phone it stands beside your bag instead of under it,
+    // so nothing scrolls (the owner's "why do I have to scroll down?").
+    const loot = v.ground.length > 0 && !this.trading && !this.stashing;
+    const high = this.root.clientHeight || innerHeight, short = high <= SHORT_H, two = this.trading || this.stashing || loot;
     const small = two && (short || innerWidth < NARROW_W), upright = small && !short;
+    this.root.classList.toggle('wf-b-looting', loot);
     this.root.classList.toggle('wf-b-wide', small || (short && !two));
     this.root.classList.toggle('wf-b-small', small);
     this.root.classList.toggle('wf-b-upright', upright);
@@ -389,7 +393,26 @@ export class BagPanel {
 
     this.ground.replaceChildren();
     this.groundPanel.classList.toggle('wf-b-has', v.ground.length > 0);
-    for (const p of v.ground) {
+    // One pile at a time, so the panel never scrolls: nearest first, arrows to the others (Fortnite's loot list).
+    const at = Math.max(0, v.ground.findIndex(p => p.pile === this.pileShown));
+    const p0 = v.ground[at];
+    this.pileShown = p0?.pile ?? -1;
+    let nav: HTMLElement | null = null;
+    if (v.ground.length > 1) {
+      nav = el('div', 'wf-b-pnav', this.ground);
+      const step = (dir: number, label: string, key: string) => {
+        const b = el('button', 'wf-b-pstep', nav!, label);
+        b.type = 'button';
+        b.setAttribute('aria-label', t(key));
+        b.dataset['testid'] = `wf-pile-${dir > 0 ? 'next' : 'prev'}`;
+        b.addEventListener('click', () => { this.pileShown = v.ground[(at + dir + v.ground.length) % v.ground.length].pile; this.drawn = ''; this.update(); });
+      };
+      step(-1, '◀', 'warfare.bag.pilePrev');
+      el('span', 'wf-b-pcount', nav, t('warfare.bag.pileOf', { n: at + 1, of: v.ground.length }));
+      step(1, '▶', 'warfare.bag.pileNext');
+      nav.title = t('warfare.bag.pileOf', { n: at + 1, of: v.ground.length });
+    }
+    for (const p of p0 ? [p0] : []) {
       const row = el('div', 'wf-b-pile', this.ground);
       if (p.of) el('span', 'wf-b-pile-of', row, t('warfare.loot.bagOf', { name: p.of }));
       const items = el('div', 'wf-b-pile-items', row);
@@ -401,9 +424,11 @@ export class BagPanel {
       // A dead soldier's bag is a lot: one click takes what you need (a loot filter), the rest is one click each.
       const need = p.items.filter(it => wanted(it, v, guns)).map(it => it.uid);
       if (!need.length) continue;
+      // With arrows, the button stands between them (one row, so a phone on its side has room for it).
       const all = el('button', 'wf-b-btn wf-b-takeall', row, t(need.length === p.items.length ? 'warfare.bag.takeAll' : 'warfare.bag.takeNeed'));
       all.type = 'button';
       all.dataset['testid'] = 'wf-take-all';
+      if (nav) { nav.querySelector('.wf-b-pcount')?.remove(); nav.insertBefore(all, nav.lastChild); }
       all.addEventListener('click', () => {
         if (need.length === p.items.length) { this.take(p.pile); return; }
         // One move at a time, under the server's ten bag moves a second.
@@ -595,7 +620,8 @@ export class BagPanel {
     b.dataset['uid'] = String(it.uid);
     b.dataset['id'] = it.id;
     b.style.setProperty('--rar', RARITY_COLOR[d?.rarity ?? 'common']);
-    if (small) { b.style.width = `calc(var(--cell) * ${Math.min(it.w, 4)})`; b.style.height = `calc(var(--cell) * ${Math.min(it.h, 3)})`; }
+    // On the ground: packed into a grid (CSS grid-auto-flow: dense), so a dead soldier's whole bag fits without scrolling.
+    if (small) { b.style.gridColumn = `span ${Math.min(it.w, 4)}`; b.style.gridRow = `span ${Math.min(it.h, 3)}`; }
     this.face(b, it.id, it.w);
     if (it.qty > 1) el('span', 'wf-b-qty', b, String(it.qty));
     return b;
@@ -652,6 +678,8 @@ export class BagPanel {
   }
 
   private side: HTMLElement | null = null;
+  /** The ground pile the panel shows (one at a time). */
+  private pileShown = -1;
 
   private fillCard(id: string, cell: BagCell | undefined, from: string): void {
     const t = this.t, d = itemDef(id);

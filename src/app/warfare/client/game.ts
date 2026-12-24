@@ -1967,7 +1967,9 @@ export class WarfareGame {
   }
 
   private nearPiles() {
-    return this.world.loot.piles.filter(p => Math.hypot(p.x - this.me.x, p.y - this.me.y) <= LOOT_REACH);
+    // Nearest first: the Bag's ground panel shows one pile at a time, starting with the one at your feet.
+    const d = (p: { x: number; y: number }) => Math.hypot(p.x - this.me.x, p.y - this.me.y);
+    return this.world.loot.piles.filter(p => d(p) <= LOOT_REACH).sort((a, b) => d(a) - d(b));
   }
 
   /** What a gun's square and card show beyond the item itself. */
