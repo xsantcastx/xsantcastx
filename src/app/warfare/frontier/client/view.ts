@@ -12,6 +12,7 @@ import { baseOf, type Building, canPlace, formOf, type Frontier, type FrontierEv
 import { BUILDINGS, type BuildingKind, comboOn, HALF, has, type Side, TILE, UNITS, type UnitKind } from '../sim/kit';
 import { animate, building } from './buildings3d';
 import { type Figure, figure } from './figures3d';
+import { graftKey, grafts } from './grafts3d';
 import { corners, ground, Patch, ruins } from './land3d';
 import { loadParts, props } from './parts';
 import { Sparks } from './sparks';
@@ -25,7 +26,7 @@ const MINE = 0x5fd4c4, THEIRS = 0xff5038, CAN = 0x8fe07a, CANNOT = 0xff4a30;
 
 let opened: Promise<unknown> | null = null;
 
-interface Shown { fig: Figure; kind: UnitKind; dead: number; seen: boolean; x: number; y: number }
+interface Shown { fig: Figure; kind: UnitKind; dead: number; seen: boolean; x: number; y: number; graft?: Object3D | null; look?: string }
 interface Stand { o: Group; b: Building; dust: number }
 export type Mode = 'claim' | 'walk' | 'build' | 'map';
 /** What is being placed, and where it would go. */
@@ -288,7 +289,7 @@ export class FrontierView {
 
   private syncUnits(w: Frontier, dt: number): void {
     let rings = 0;
-    const c = new Color();
+    const c = new Color(), looks = new Map(w.bases.map(b => [b.id, graftKey(b.mutations)]));
     for (const s of this.units.values()) s.seen = false;
     for (const u of w.units) {
       const kind = formOf(w, u);
@@ -304,6 +305,14 @@ export class FrontierView {
       o.position.set(u.x, 0, u.y);
       o.rotation.y = Math.PI / 2 - u.face;
       if (o.userData['size'] !== size) { o.scale.multiplyScalar(size / ((o.userData['size'] as number) ?? 1)); o.userData['size'] = size; }
+      const look = looks.get(u.owner) ?? '';
+      if (s.look !== look) {
+        if (s.graft) o.remove(s.graft);
+        s.graft = look ? grafts(baseOf(w, u.owner)!.mutations, s.fig.tall, UNITS[kind].r, u.id) : null;
+        // The part is in metres, inside a body with its own scale: undo that one, keep the unit's size.
+        if (s.graft) { s.graft.scale.setScalar(size / o.scale.x); o.add(s.graft); }
+        s.look = look;
+      }
       s.fig.pose(dt, { moving: u.moving, shotAge: w.time - u.shotAt, aim: this.aim(w, u) });
       if (rings < 80) {
         const r = UNITS[kind].r * size + 0.28;
@@ -313,6 +322,7 @@ export class FrontierView {
     }
     for (const [id, s] of this.units) {
       if (s.seen) continue;
+      if (s.graft) s.graft.visible = false;
       s.dead += dt;
       s.fig.pose(dt, { moving: 0, shotAge: 9, aim: 0 });
       if (s.dead > 2.6) s.fig.o.position.y -= dt * 0.6;
@@ -455,6 +465,7 @@ export class FrontierView {
       mid = f.tall * 0.5;
       if (what === 'tank') wide = 1.9;
       if (what === 'colossus') wide = 4;
+      if (what === 'behemoth') wide = 4.6;
       if (what === 'juggernaut') wide = 2.5;
       o.rotation.y = 0.45;
     }

@@ -6,6 +6,7 @@ import { AnimationMixer, type AnimationAction, LoopOnce, type Material, type Mes
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Side, UnitKind } from '../sim/kit';
 import { type BodyName, bodies, clothes, rifle } from './parts';
+import { behemoth, brute } from './beasts3d';
 import { colossus, drone, juggernaut, sentinel, tank } from './machines3d';
 import { uTime } from './tools';
 
@@ -122,8 +123,8 @@ export function figure(kind: UnitKind, side: Side, mini = false): Figure {
   switch (kind) {
     case 'rifle': return rigged('player', 1.35, 2.6, 'fire', 'aim');
     case 'runner': return mini ? rigged('crawler', 1.6, 1.2, 'attack', 'idle') : rigged('runner', 1.35, 2.5, 'attack', 'idle');
-    case 'brute': return rigged('brute', 1.6, 3.4, 'attack', 'idle');
-    case 'behemoth': return rigged('zombie_king', 2.5, 5.9, 'attack', 'idle');
+    case 'brute': return brute();
+    case 'behemoth': return behemoth();
     case 'drone': return machine(drone(), 2.2, 0);
     case 'sentinel': return machine(sentinel(), 2.3, 2.6);
     case 'colossus': return machine(colossus(), 6, 1.2);

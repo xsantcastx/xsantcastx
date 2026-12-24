@@ -56,6 +56,16 @@ Nothing here can be bought, and nothing here reaches the war's Scrap.
 Nothing on the server, no protocol, no ledger rows: you against bots, in the browser. `sim/frontier.ts` is pure, with
 its own seeded randomness and clock, so it can move to the game server as it is.
 
+## Ledger rows
+
+None yet. The Frontier is played alone in one browser and never touches the war, so nothing here belongs in the war's
+ledger. When real players raid each other, a raid, a fallen heart and a card picked each become a row.
+
+## Departments touched
+
+Gameplay (rules in `src/app/warfare/frontier/sim/`), interface (one row of picture buttons), 3D (hive monsters,
+machines, buildings and the parts each power grows, all built in code), sound (synthesised in the browser).
+
 ## Tests
 
 - `sim/frontier.spec.ts`: placing, making, winning, losing, being away, saving, every power at full.

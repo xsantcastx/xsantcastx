@@ -14,7 +14,7 @@ const PROPS = [
   'rubble_heap', 'debris_concrete', 'tyre_stack', 'ammo_box',
 ] as const;
 export type Prop = (typeof PROPS)[number];
-const BODIES = ['player', 'runner', 'crawler', 'brute', 'soldier_zombie', 'zombie_king'] as const;
+const BODIES = ['player', 'runner', 'crawler', 'soldier_zombie'] as const;
 export type BodyName = (typeof BODIES)[number];
 const CLOTHES = ['jacket_field_urban', 'trousers_cargo_urban', 'boots_combat_black', 'helmet_combat'] as const;
 
