@@ -291,6 +291,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > **Warfare world look, second pass (2026-12-24).** Painted streets, the Rail Yard's tracks, lanterns in ruins, a dressed
 > Arena, a greener Military Base, and nights that are dark blue instead of black. Drawing cost flat. Same notes file.
 > Watch: frame rate on a real phone, never measured.
+>
+> **2026-12-24, Warfare, the first half hour (owner: "gogo send 100 more agents!"):** eight simulated newcomers spent 14 of
+> their first 30 minutes with nothing happening, because the city had 22 crates and one player empties that in seven.
+> Cupboards, fridges and car wrecks can be searched now (162 places), and that is 4 minutes with fewer deaths (5.4 to 4)
+> and no more Scrap. After the first steps the guide names the Arena, the Judge and the nearest territory, and shows how
+> to team up with a friend who is in Haven. Cards: items-and-loot, first-steps, bot-soldiers.
 
 ---
 
