@@ -15,6 +15,8 @@
 import { blinded, dangerNear, inHand, OVER_COVER, smoked } from './arms';
 import { applyBagOp, bestMedicine, handStats } from './bag';
 import { botErrand, botHunt, botWants } from './bounty';
+import { beastPlan, dealBeast, doneBeast, shoots, tooNear, wantsBeast } from './form-bots';
+import { type BeastOn, FORMS } from './forms';
 import { equipped } from './inventory';
 import { itemDef } from './items';
 import { LOOT_REACH, nearestCrate, nearestPile, type Pile } from './loot';
@@ -194,6 +196,7 @@ function toSafeEdge(w: World, x: number, y: number): number {
  */
 export function deployBot(w: World, s: Soldier, opening = false): void {
   const b = brainOf(w, s), held = inHand(s);
+  dealBeast(w, s, b.beat);
   if (b.beat === SMOKER && held?.id === 'frag') held.id = 'smoke';
   if (!opening && b.beat < 3) return;
   for (let tries = 0; tries < 8; tries++) {
@@ -252,7 +255,7 @@ export function botsHear(w: World, by: Soldier, radius: number): void {
 export function botStep(w: World, s: Soldier, dt: number, hooks: BotHooks): void {
   const b = brainOf(w, s), k = skillAgainst(w, s, b.foe?.id), inp = s.input;
   const wasFiring = inp.fire;
-  inp.reload = false; inp.swap = null; inp.use = false; inp.fire = false; inp.mx = 0; inp.my = 0; inp.toss = 0; inp.stance = 'stand';
+  inp.reload = false; inp.swap = null; inp.use = false; inp.fire = false; inp.mx = 0; inp.my = 0; inp.toss = 0; inp.morph = false; inp.stance = 'stand';
   if (w.time >= b.senseAt) { b.senseAt = w.time + 0.1; sense(w, s, b, k, hooks); }
   if (b.alarm && w.time > b.alarm.until) b.alarm = null;
   if (blinded(w, s)) {
@@ -264,6 +267,7 @@ export function botStep(w: World, s: Soldier, dt: number, hooks: BotHooks): void
     return;
   }
 
+  if (s.beast?.on && doneBeast(w, s, b.foe)) inp.morph = true;
   if (b.foe && !s.inSafe) fight(w, s, b, k, dt, wasFiring);
   else calm(w, s, b, dt);
   // A live frag or a fire at their feet comes before everything else.
@@ -291,7 +295,7 @@ function sense(w: World, s: Soldier, b: BotBrain, k: BotSkill, hooks: BotHooks):
       if (!o.risen && !mad && toSafeEdge(w, o.x, o.y) < GATE_TRUCE) continue;
       // Bots leave each other be in Heat 1: they are on their way out, and it keeps Haven's streets for beginners.
       if (o.bot && !o.risen && !mad && heatAt(o.x, o.y) < 2) continue;
-      consider(o.id, o.x, o.y, o.risen ? ZOMBIE_HEAD : STANCES[o.stance].head, !!o.risen, mad ? 0.5 : botWants(w, o.id) ? 0.75 : 1, () => hooks.canSeeSoldier(w, s, o));
+      consider(o.id, o.x, o.y, o.risen || o.beast?.on ? ZOMBIE_HEAD : STANCES[o.stance].head, !!o.risen, mad ? 0.5 : botWants(w, o.id) ? 0.75 : 1, () => hooks.canSeeSoldier(w, s, o));
     }
   }
   if (!id) {
@@ -323,6 +327,9 @@ function fight(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, wasFi
   const hurt = s.hp + s.armour / 2 < HURT;
   turnTo(s, Math.atan2(foe.y - s.y, foe.x - s.x), k.turn, dt);
 
+  if (s.beast?.on) { maul(w, s, b, k, dt, s.beast.on, d); return; }
+  if (wantsBeast(w, s, foe, b.readyAt) && toSafeEdge(w, foe.x, foe.y) > GATE_TRUCE) inp.morph = true;
+
   // Dry with someone close: draw the other gun instead of standing there reloading.
   if (s.active === 0 && s.reloadUntil && d < 220 && s.guns[1].ammo > 0) inp.swap = 1;
   if (s.active === 1 && s.reloadUntil && s.guns[0].ammo > 0) inp.swap = 0;
@@ -342,6 +349,12 @@ function fight(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, wasFi
   if (hurt && (!foe.seen || w.time - foe.seenAt > 0.5)) patchUp(s, w);
 
   if (hurt && foe.seen) smokeScreen(w, s, d);
+  // A creature that bites: no cover helps against that, only room and lead.
+  if (foe.seen && tooNear(w.soldiers.get(foe.id), d)) {
+    backOff(w, s, foe);
+    if (!crowded) trigger(w, s, b, k, def.auto, def.interval, wasFiring, d);
+    return;
+  }
   if (!foe.seen && lob(w, s, b, k, d)) return;
   if (!foe.seen && !hide) {
     // Slipped out of sight: go to where they were last, gun up; `sense` gives up after a while.
@@ -365,6 +378,26 @@ function fight(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, wasFi
     inp.mx += Math.cos(to) * push; inp.my += Math.sin(to) * push;
   }
   if (!crowded && inp.stance !== 'crouch' && foe.seen) trigger(w, s, b, k, def.auto, def.interval, wasFiring, d);
+}
+
+/** As a creature: straight at them, or at arm's length for one that spits. It bites in bouts with the same rests as a gun's, and waits its turn. */
+function maul(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, on: BeastOn, d: number): void {
+  const foe = b.foe!, inp = s.input, { hit } = FORMS[on.id], plan = beastPlan(on, d);
+  const crowded = !foe.dead && shootersAt(w, s, foe.id) >= k.shooters && !w.soldiers.get(foe.id)?.bot;
+  if (foe.seen && crowded) { sway(w, s, foe, 0.5); return; }
+  if (!foe.seen || d > (plan.stay || hit.reach * 0.7)) go(w, s, b, foe.x, foe.y, dt, 1);
+  else if (plan.stay && d < plan.stay * 0.6) backOff(w, s, foe);
+  else sway(w, s, foe, 0.5);
+  if (!foe.seen || w.time < b.readyAt || Math.abs(angle(Math.atan2(foe.y - s.y, foe.x - s.x) - inp.aim)) > 0.15) return;
+  if (plan.big && w.time >= on.moveAt) { inp.toss = d; b.shootingUntil = w.time + 1.5; b.readyAt = w.time + k.rest; return; }
+  if (d > hit.reach) return;
+  // As long as a burst of a rifle (0.1 s a round): two or three claws, then a breath to run or answer in.
+  b.burstEnds ||= w.time + Math.max(hit.every, k.burst * 0.1);
+  b.shootingUntil = w.time + 1.5;
+  if (w.time < b.burstEnds) { inp.fire = true; return; }
+  b.burstEnds = 0;
+  if (shoots(on.id)) b.warned = foe.id;
+  b.readyAt = w.time + k.rest * (0.7 + w.rand() * 0.6);
 }
 
 /** Pull the trigger when ready and on target, in bursts. */
