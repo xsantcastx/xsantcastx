@@ -5,7 +5,7 @@
  * (owner's playtest: zombies walked through the cover he hid behind).
  */
 import { isSolid, rng, Tile, tileAt, type WarMap } from './map';
-import { DOOR_CLEAR, EXIT_MAX, EXIT_MIN_APART, EXIT_RUN, EXIT_WIDTH, HAVEN_BOARD, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, HAVEN_SCREEN, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, PIT, TILE } from './rules';
+import { DOOR_CLEAR, EXIT_MAX, EXIT_MIN_APART, EXIT_RUN, EXIT_WIDTH, HAVEN_BOARD, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, HAVEN_SCREEN, HAVEN_STASH, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, PIT, TILE } from './rules';
 
 const BLOCK = 12, ROAD = 3;
 
@@ -227,10 +227,11 @@ export function coverOf(p: Props): Cover[] {
   add('keeper', HAVEN_KEEPERS.map(k => ({ x: MAP_PX / 2 / TILE + k.dx, z: MAP_PX / 2 / TILE + k.dy, rot: 0, s: 1 })));
   add('board', [HAVEN_BOARD, HAVEN_LEADERS, HAVEN_SCREEN].map(b => ({ x: MAP_PX / 2 / TILE + b.dx, z: MAP_PX / 2 / TILE + b.dy, rot: b.rot, s: 1 })));
   add('statue', [{ x: MAP_PX / 2 / TILE + HAVEN_HALL.dx, z: MAP_PX / 2 / TILE + HAVEN_HALL.dy, rot: HAVEN_HALL.rot, s: 1 }]);
+  add('stash', [{ x: MAP_PX / 2 / TILE + HAVEN_STASH.dx, z: MAP_PX / 2 / TILE + HAVEN_STASH.dy, rot: HAVEN_STASH.rot, s: 1 }]);
   return out;
 }
 
-type PropKind = 'car' | 'bags' | 'hog' | 'lamp' | 'tent' | 'camp' | 'pit' | 'keeper' | 'board' | 'statue';
+type PropKind = 'car' | 'bags' | 'hog' | 'lamp' | 'tent' | 'camp' | 'pit' | 'keeper' | 'board' | 'statue' | 'stash';
 
 /** One solid prop's circles, sized to what is drawn: a body bumps what it can see, never air beside it. */
 function circlesOf(kind: PropKind, q: Placed): Cover[] {
@@ -251,5 +252,6 @@ function circlesOf(kind: PropKind, q: Placed): Cover[] {
     case 'keeper': return along([0], 0.3, 0.95);
     case 'board': return along([-0.75, -0.25, 0.25, 0.75], 0.22, 2);
     case 'statue': return along([0], 0.65, 1.9);
+    case 'stash': return along([-0.28, 0.28], 0.3, 0.45);
   }
 }

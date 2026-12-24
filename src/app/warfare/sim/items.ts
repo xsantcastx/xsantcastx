@@ -156,8 +156,12 @@ export const GEAR_SIZE: Readonly<Record<GearSlot, [number, number]>> = {
   hands: [2, 1], belt: [2, 1], legs: [2, 2], knees: [2, 1], feet: [2, 2], cape: [2, 3], back: [3, 3],
 };
 
-/** Rounds a gun's calibre loads; one ammo box cell holds this many. */
-export const AMMO_STACK: Readonly<Record<Calibre, number>> = { pistol: 60, rifle: 60, shell: 20, heavy: 40 };
+/**
+ * Rounds a gun's calibre loads; one ammo box cell holds this many. Owner playtest (2026-12-24): bullets
+ * took too much of the Bag, so one cell is about a whole trip's worth (Fortnite keeps ammo out of the
+ * slots altogether; here one box per calibre is the same in practice and the grid keeps its rules).
+ */
+export const AMMO_STACK: Readonly<Record<Calibre, number>> = { pistol: 300, rifle: 300, shell: 100, heavy: 200 };
 
 const DEFS: ItemDef[] = [
   // ── Guns (the Forge's six; WEAPONS holds their numbers) ──
