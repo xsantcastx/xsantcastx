@@ -451,14 +451,14 @@
                 @for (s of skins; track s.id) {
                   @let own = mine.owned.includes(s.id);
                   @let on = mine.on === s.id;
-                  @let can = own || (mine.next?.id === s.id && mine.kills >= s.kills);
+                  @let can = own || (mine.next.includes(s.id) && mine.kills >= s.kills);
                   <button type="button" [class]="'wf-l-skin wf-l-offer r-' + s.rarity" [style]="s.glow" [class.gs-glows]="s.glow" [class.on]="on" [class.locked]="!can" [class.ready]="can && !own" [attr.aria-pressed]="on" [attr.data-testid]="'wf-skin-' + s.id"
                     [disabled]="on || !can" (click)="skin(s.id)">
                     <!-- The picked gun's Forge icon, recoloured by the skin (keeps the icon's light, takes the skin's hue). -->
                     <span class="wf-l-skin-art" aria-hidden="true">
                       <img [src]="'/assets/warfare/icons/' + v.guns[pick()].id + '.webp'" alt="" decoding="async">
                       @if (s.id !== 'factory') {
-                        <i class="gs-coat" [style.--gs-skin]="s.color" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
+                        <i class="gs-coat" [class.pat]="s.pattern" [style.--gs-skin]="s.color" [style.background-image]="s.pattern ? game!.skinArt(s.id) : null" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
                       }
                       @if (s.glow) {
                         <i class="gs-shine" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>

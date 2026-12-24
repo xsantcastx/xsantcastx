@@ -1,6 +1,6 @@
 """Warfare Forge front door: build any spec (character or gun) into a compressed GLB.
 
-    python scripts/warfare-forge/forge.py specs/characters/soldier.json specs/guns/*.json [--attachments]
+    python scripts/warfare-forge/forge.py specs/characters/soldier.json specs/guns/*.json [--attachments[=id,id]]
         [--preview out.png] [--no-compress] [--lods] [--bases=base,base_female] [--no-icons]
 
 Items are built once per base body in forge/modular.BASES (items/<id>.glb for the default male base,
@@ -63,7 +63,8 @@ def compress(path, meshopt=True):
 
 def main(argv):
     do_compress = '--no-compress' not in argv
-    attachments = '--attachments' in argv
+    some = next((a.split('=', 1)[1].split(',') for a in argv if a.startswith('--attachments=')), None)
+    attachments = some or '--attachments' in argv
     all_lods = '--lods' in argv
     specs = [a for a in argv if a.endswith('.json')]
     from forge import character, guns, util, modular, bake, lod
@@ -130,7 +131,7 @@ def main(argv):
             for bp in built[n_before:]:
                 lods[bp] = (t, spec.get('lods') if isinstance(spec.get('lods'), dict) else None)
     if attachments:
-        for name in guns.ATTACHMENTS:
+        for name in some or guns.ATTACHMENTS:
             util.reset()
             obj, emp = guns.build_attachment(name)
             path = os.path.join(OUT, 'guns', 'attachments', name + '.glb')

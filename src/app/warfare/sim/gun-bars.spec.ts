@@ -1,9 +1,9 @@
-import { gunView, mountsOf, numbersWith } from '../client/gun-view';
+import { gunView, numbersWith } from '../client/gun-view';
 import { applyBagOp, applyBagState, bagState } from './bag';
 import { barFill, GUN_BARS, type GunBar, gunNumbers } from './gun-bars';
 import { gunRecord } from './guns';
 import { addToBag, equipped } from './inventory';
-import { GUN_CLASS, ITEMS } from './items';
+import { GUN_CLASS, ITEMS, mountsOf } from './items';
 import { sizer } from './loot';
 import { sanitizeBagOp } from './protocol';
 import { type WeaponId, WEAPONS } from './rules';
@@ -40,14 +40,14 @@ describe('Warfare: the gun screen', () => {
     const change = (b: GunBar, n = numbersWith(w, me, gun.uid, 'muzzle', 'suppressor')!) => barFill(b, n[b]) - barFill(b, before.now[b]);
     expect(change('quiet')).toBeGreaterThan(0);
     expect(change('range')).toBeLessThan(0);
-    expect(before.mounts.find(m => m.mount === 'muzzle')!.options[0]).toEqual({ id: 'suppressor', uid });
+    expect(before.mounts.find(m => m.mount === 'muzzle')!.options[0]).toEqual({ id: 'suppressor', uid, does: [{ what: 'quiet', up: true }, { what: 'range', up: false }] });
     const said = numbersWith(w, me, gun.uid, 'muzzle', 'suppressor');
     expect(applyBagOp(w, me, { op: 'attach', uid, gun: gun.uid })).toBeTrue();
     const after = gunView(w, me, gun.uid)!;
     expect(after.now).toEqual(said!);
     expect(after.bare).toEqual(before.now);
     expect(after.fitted).toBe(1);
-    expect(after.mounts.map(m => m.mount)).toEqual(mountsOf(GUN_CLASS['ridgeback']));
+    expect(after.mounts.map(m => m.mount)).toEqual(mountsOf('ridgeback'));
   });
 
   it('names your own gun and no other, and an online owner reads the name in their bag', () => {
