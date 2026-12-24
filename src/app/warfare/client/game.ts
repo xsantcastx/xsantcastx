@@ -3056,7 +3056,8 @@ export class WarfareGame {
         w.king.king = newKing({ x: x + dx * TILE, y }, w.time + (up ? 0 : KING.warn), w.time + 600);
         if (up) kingTick(w);
         const z = kingBody(w);
-        if (z && hp) z.hp = hp;
+        // With `hp` he stands alone: his horde would take the bullets, or kill you first.
+        if (z && hp) { z.hp = hp; w.zombies = [z]; }
       },
       /** In the melted plant, `r` tiles from its middle, with the Foreman `dx` tiles east of you (or none); bots and the other dead away. */
       stageMelt: (r = 0, dx: number | null = 3, hp?: number) => {

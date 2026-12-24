@@ -228,6 +228,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > shared by every front and saved beside the soldiers. Cards `docs/warfare/design/territories.md`, `war-banners.md`,
 > `daily-board.md`, `hall-of-fame.md`; held by `e2e/play-warfare-war.spec.ts` and the soak rule `points`. Waiting:
 > trading banners on the Exchange, season champions (seasons).
+> 2026-12-24: his browser test failed about half the time. The test only: its soldier had made-up health, levelling up put it
+> back to 100, and the horde killed him. `stageKing` with a health now stages the King alone (15 of 15 runs pass).
 
 > **2026-12-23, Warfare answers what you do (owner: "Has to be like Fortnite. Has to be good, interactive, easy"):**
 > your hits show a running number, ticks at the crosshair and their own sound; a kill says the name, the gun and its
