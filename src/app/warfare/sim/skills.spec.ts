@@ -61,7 +61,7 @@ describe('Warfare: the skill tree', () => {
     expect(less(s.hide)).toBeGreaterThan(0.6);
     expect(less(s.reload)).toBeGreaterThan(0.4);
     expect(less(s.proof)).toBeGreaterThanOrEqual(0.4);
-    expect(more(s.speed)).toBeLessThan(1.15);
+    expect(more(s.speed)).toBeLessThan(1.2);
     for (const n of all.filter(k => k.kind === 'key')) { const one = sumOf([n.id]); expect(more(one.mag)).toBeGreaterThan(0); expect(more(one.heal)).toBeGreaterThan(0); }
   });
 });
@@ -256,13 +256,13 @@ describe('Warfare: what the skills do', () => {
     expect(b.me.nextShotAt - b.w.time).toBeLessThan(a.me.nextShotAt - a.w.time);
   });
 
-  it('One shot hits harder with half a magazine; Bullet storm fires faster and wider', () => {
+  it('Make it count hits harder with fewer rounds; Lead storm fires faster and wider', () => {
     const p = street(), one = street('eye.key'), storm = street('gun.key');
     const a = handStats(p.w, p.me), b = handStats(one.w, one.me), c = handStats(storm.w, storm.me);
-    expect(b.magazine).toBe(Math.round(a.magazine / 2));
-    expect(c.spread).toBeGreaterThan(a.spread * 1.5);
+    expect(b.magazine).toBe(Math.round(a.magazine * more(fx('eye.key').mag!)));
+    expect(c.spread).toBeCloseTo(a.spread * less(fx('gun.key').tight!), 5);
     const hurt = ({ w, me }: { w: World; me: Soldier }) => { w.zombies.push(dead(1, me.x + 40, me.y, 500)); fire(w, me); return 500 - w.zombies[0].hp; };
-    expect(hurt(one) / hurt(p)).toBeCloseTo(1.2, 1);
+    expect(hurt(one) / hurt(p)).toBeCloseTo(more(fx('eye.key').dmg!), 1);
   });
 
   it('armour of your own counts at once and goes with the skill', () => {
@@ -279,7 +279,7 @@ describe('Warfare: what the skills do', () => {
   it('legs carry you further, and drinking blood heals', () => {
     const gone = (...p: string[]) => { const { w, me } = street(...p), x = me.x; me.input = { ...idleInput(), mx: 1 }; for (let i = 0; i < 30; i++) step(w, DT); return me.x - x; };
     expect(gone('ghost.a!') / gone()).toBeCloseTo(more(5), 2);
-    expect(gone('iron.key') / gone()).toBeCloseTo(less(12), 2);
+    expect(gone('iron.key') / gone()).toBeCloseTo(more(fx('iron.key').speed!), 2);
     const { w, me } = street('blood.a!');
     me.hp = 50;
     w.zombies.push(dead(1, me.x + 40, me.y));

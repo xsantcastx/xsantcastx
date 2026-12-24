@@ -106,7 +106,7 @@ const DEFS: Readonly<Record<Road, RoadDef>> = {
     a: { step: { speed: 1, dead: 4 }, big: { name: 'legs', fx: { speed: 5 } } },
     b: { step: { quiet: 6 }, big: { name: 'soft', fx: { quiet: 30 } } },
     c: { step: { loot: 5, dead: 3 }, big: { name: 'pockets', fx: { loot: 50 } } },
-    key: { name: 'unseen', fx: { speed: 12, quiet: 30, hide: -10 } },
+    key: { name: 'unseen', fx: { speed: 10, quiet: 30, hide: -10 } },
   },
 };
 
