@@ -44,6 +44,7 @@ import { FrameGovernor } from './frame-governor';
 import { InstanceFields } from './instance-field';
 import { bodyOf, everybody, GLADIATORS } from '../sim/arena';
 import { PIT_MID, PitArt, pitCut, type PitFrame } from './pit3d';
+import { outlineOf } from './gun-parts';
 import { animateSoldierModel, animateUndeadModel, fallModel, flinch, kick, modelRig, RAGS, strangerLook, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
 import { GEAR_SLOTS, itemDef, type Mount } from '../sim/items';
 import { BUTT } from '../sim/arms';
@@ -905,7 +906,7 @@ export class WarScene {
         // What they could swing or throw next loads ahead, so the first swing already has its blade.
         if (s.inv) this.models.loaded([equipped(s.inv, 'melee')?.id, equipped(s.inv, 'throwable')?.id].filter(i => i !== undefined));
         const gun = gunRecord(world.armory, s.guns[s.active].serial);
-        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gun?.skin)?.color, gun?.attachments);
+        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gun?.skin)?.color, this.light && s.id !== this.meId ? outlineOf(gun?.attachments) : gun?.attachments);
         const pace = this.pace(fig, dt), turn = Math.atan2(s.input.my, s.input.mx) - s.aim;
         // Dust off the boots, twice a stride.
         if (moving && s.stance === 'stand' && (fig.userData['dust'] = (fig.userData['dust'] as number ?? 0) + pace * dt) > 1.1) { fig.userData['dust'] = 0; this.combat.step(fig.position.x, fig.position.z); }
