@@ -10,10 +10,10 @@
  * The map is an item: no minimap in play. It shows only when the soldier carries a compass and has
  * pressed M (game.ts `hasCompass`, false until compasses exist). Nothing here reads layout per frame.
  */
-import { drawPoints } from './war-art';
+import { drawBattle, drawPoints } from './war-art';
 import { KING } from '../sim/king';
 import { melted, MELTDOWN } from '../sim/meltdown';
-import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS } from '../sim/rules';
+import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, TILE } from '../sim/rules';
 import type { Soldier, World } from '../sim/world';
 import { drawMark, type MapMark } from './bounty-art';
 import { paintRot, paintWear } from './grime';
@@ -426,7 +426,7 @@ export function trefoil(g: CanvasRenderingContext2D, x: number, y: number, r: nu
 }
 
 /**
- * The round map: heat rings, Haven, the outposts (the safe one lit), prices on heads, you; every soldier too when
+ * The round map (a zone battle has its own ground, war-art.ts `drawBattle`): heat rings, Haven, the outposts (the safe one lit), prices on heads, you; every soldier too when
  * `everyone` (the heartbeat sensor's map; the Judge's own only shows who is wanted).
  */
 export function paintMap(cv: HTMLCanvasElement, world: World, me: Soldier, mates: readonly { id: string; x: number; y: number }[], marks: readonly MapMark[], everyone: boolean): void {
@@ -438,10 +438,11 @@ export function paintMap(cv: HTMLCanvasElement, world: World, me: Soldier, mates
   const g = cv.getContext('2d')!;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, size, size);
-  const k = size / MAP_PX;
-  const c = MAP_PX / 2;
+  const across = world.map.size * TILE, view = world.map.battle?.round, k = view ? size / (view.r * 2.06) : size / across, c = across / 2;
   g.save();
   g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); g.clip();
+  if (view) g.translate(size / 2 - view.x * k, size / 2 - view.y * k);
+  if (world.map.battle) drawBattle(g, world.map.battle, k, size); else {
   const heat = ['#1b1712', '#211812', '#281813', '#2f1714', '#371514'];
   for (let h = 5; h >= 1; h--) {
     g.fillStyle = heat[h - 1];
@@ -468,6 +469,7 @@ export function paintMap(cv: HTMLCanvasElement, world: World, me: Soldier, mates
     trefoil(g, x, y - r, Math.max(6, r * 0.36));
   }
   drawPoints(g, world, me.id, k);
+  }
   g.fillStyle = '#c0392b';
   const team = new Set(mates.map(m => m.id));
   if (everyone) for (const s of world.soldiers.values()) {

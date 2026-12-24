@@ -20,14 +20,14 @@
   <canvas #gl class="wf-canvas" [attr.aria-label]="t('warfare.canvasLabel')"></canvas>
   <canvas #cv class="wf-canvas wf-hud" aria-hidden="true"></canvas>
   <!-- HUD plates, built and updated by client/hud-dom.ts outside Angular. -->
-  <div #hud class="wf-h" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null || ended()" aria-hidden="true"></div>
+  <div #hud class="wf-h" [class.wf-h-off]="menuOpen() || watch() || ended() || inspecting() !== null" aria-hidden="true"></div>
   <!-- Chat window and party invite chip, built and updated by client/chat-ui.ts outside Angular. -->
-  <div #chat class="wf-chat" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null || ended()"></div>
+  <div #chat class="wf-chat" [class.wf-h-off]="menuOpen() || watch() || ended() || inspecting() !== null"></div>
   <!-- The Bag screen and its phone button, built and updated by client/bag-ui.ts outside Angular. -->
-  <div #bag class="wf-bag" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null || ended()"></div>
+  <div #bag class="wf-bag" [class.wf-h-off]="menuOpen() || watch() || ended() || inspecting() !== null"></div>
 
   <!-- The powers a new rank offers, built and updated by client/rank-ui.ts outside Angular. -->
-  <div #rank class="wf-rank" role="group" [class.wf-h-off]="menuOpen() || inspecting() !== null || ended()" [attr.aria-label]="t('warfare.rank.title')" data-testid="wf-rank" hidden></div>
+  <div #rank class="wf-rank" role="group" [class.wf-h-off]="menuOpen() || ended() || inspecting() !== null" [attr.aria-label]="t('warfare.rank.title')" data-testid="wf-rank" hidden></div>
 
   @if (broken()) {
     <div class="wf-loading wf-no3d" role="alert" data-testid="wf-no3d">
@@ -43,11 +43,14 @@
     <app-warfare-watch [view]="v" [touch]="touch()" [sheet]="paperBg()" (next)="nextWatch()" (leave)="stopWatch()" />
   }
 
-  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch() || inspecting() !== null || ended()" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
+  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch() || ended() || inspecting() !== null" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
     {{ t('warfare.btn.menu') }}
   </button>
+  @if (canShare()) {
+    <button type="button" class="wf-btn wf-share" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null" data-testid="wf-share" (click)="share($event)">{{ t('warfare.party.share') }}</button>
+  }
 
-  @if (touch() && !watch() && inspecting() === null && !ended()) {
+  @if (touch() && !watch() && !ended() && inspecting() === null) {
     <!-- Nearest the aim thumb last: Use and Reload are pressed most. Use keeps its word: the guide and the notices say it. -->
     <div class="wf-touch-btns">
       @if (throwable(); as g) {
@@ -79,11 +82,11 @@
     </div>
   }
 
-  @if (inspecting(); as uid) {
-    <app-warfare-gunsmith [game]="game!" [uid]="uid" [touch]="touch()" (leave)="leaveGun()" (other)="game!.inspect($event)" (record)="leaveGun('loadout', $event)" (skins)="leaveGun('skins', $event)" />
-  }
   @if (siege(); as s) {
     @if (started() && !menuOpen()) { <app-warfare-siege [view]="s" [touch]="touch()" [act]="siegeOp" /> }
+  }
+  @if (!ended() && inspecting(); as uid) {
+    <app-warfare-gunsmith [game]="game!" [uid]="uid" [touch]="touch()" (leave)="leaveGun()" (other)="game!.inspect($event)" (record)="leaveGun('loadout', $event)" (skins)="leaveGun('skins', $event)" />
   }
   @if (arena(); as a) {
     <app-warfare-arena [view]="a" [act]="arenaOp" />
@@ -448,6 +451,9 @@
           @if (tab() === 'front') {
             <section class="wf-l-plate wf-l-wide" data-testid="wf-front">
               <h2 class="wf-l-cart">{{ t('warfare.locker.tab.front') }}</h2>
+              @if (canShare()) {
+                <button type="button" class="wf-btn" data-testid="wf-share-front" (click)="share($event)">{{ t('warfare.party.share') }}</button>
+              }
               @if (v.party; as p) {
                 <h3>{{ t('warfare.party.title', { n: p.members.length }) }}</h3>
                 <p class="wf-l-note">{{ t('warfare.party.line', { n: p.members.length, k: p.kills, z: p.zombieKills }) }}</p>

@@ -12,6 +12,7 @@ import {
 import { SOLDIER_RADIUS, type Stance, STANCES, VISION_RANGE } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
 import { crown, paintMap, trefoil, WarHud, type ChipTone } from './hud-dom';
+import { buildBattleMap } from '../sim/battle-map';
 import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, lineOfSight, lootAtHand, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 import { ARENA, type ArenaOp, bodyOf, everybody, seatOf } from '../sim/arena';
 import { arenaView, type ArenaView, type Returned } from './arena-view';
@@ -71,7 +72,7 @@ import { WarSound } from './sound';
 import { siegeNotice, type SiegeScreen, siegeScreen } from './siege-view';
 import { SIEGE, siegeStart, type SiegeView, siegeView } from '../sim/siege';
 import { FRONT_ROOM, SIEGE_ROOM } from '../sim/protocol';
-import { sameParty } from '../sim/party';
+import { PARTY_MAX, sameParty } from '../sim/party';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
 
 /** Same seed for everyone, so every client and the server build the same Ashfall. */
@@ -132,6 +133,8 @@ export interface GameHost {
   /** What is in the throwing hand changed (the phone's throw button shows it). */
   onThrowable: (held: { id: string; qty: number; /** The other kind you could switch to. */ next?: string } | null) => void;
   onStance: (s: Stance) => void;
+  /** You stand in Haven on a real front with room in your party: offer the invite link. */
+  onCanShare: (on: boolean) => void;
   /** You spoke to the Judge: open the Locker on his page. */
   onJudge: () => void;
   /** What the Arena shows you, while you stand with Lucky or fight in the pit; null otherwise. */
@@ -345,6 +348,7 @@ export class WarfareGame {
   /** Screen boxes of the DOM chrome (notices, guide line, buttons): name plates step around them. */
   private keepOut: { x0: number; y0: number; x1: number; y1: number; out: true }[] = [];
   private keepOutAt = -1;
+  private sharing = false;
   /** Name tags drawn this frame (screen px): in a safe zone a click on one invites that soldier. */
   private tagHits: { id: string; x0: number; y0: number; x1: number; y1: number }[] = [];
 
@@ -354,6 +358,7 @@ export class WarfareGame {
     const now = Date.now() / 1000, siege = host.mode === 'siege', saved = server || siege ? null : readProfile();
     this.world = siege ? createWorld(ASHFALL_SEED, server ? 0 : SIEGE.seats - 1, siegeStart(now), 'siege')
       : createWorld(ASHFALL_SEED, server ? 0 : undefined, server ? now : saved ? morning(now) : firstMorning(now));
+    if (navigator.webdriver && localStorage.getItem('xw.map') === 'battle') Object.assign(this.world, { map: buildBattleMap(ASHFALL_SEED).map, soldiers: new Map(), zombies: [] }); // tests: a walk round the zone battle's map
     this.me = addSoldier(this.world, ME, guestName(), false);
     if (saved) loadSoldier(this.world, this.me, saved);
     if (!server && !siege) this.world.fame = readFame(readHall()) ?? this.world.fame;
@@ -363,6 +368,7 @@ export class WarfareGame {
     this.dom = new WarHud(host.hud);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
     this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
+    this.social.onNews = line => this.tell(line);
     if (playingSolo()) this.social.sys('warfare.net.solo');
     if (this.net && firstOnline()) this.social.sys('warfare.net.first');
     this.chat = new ChatPanel(host.chat, this.social, host.t, host.touch, typing => { if (typing) this.letGo(); });
@@ -781,6 +787,24 @@ export class WarfareGame {
     };
   }
 
+  /** The address that puts a friend in your party, or null: with bots, before the front answers, or with a full party. */
+  private inviteLink(): string | null {
+    const code = this.net?.status === 'online' && !this.world.siege ? this.net.code : null; // the link leads to the war
+    return code && (this.social.party()?.members.length ?? 1) < PARTY_MAX ? `${location.origin}/play/warfare?party=${code}` : null;
+  }
+
+  /** One tap: a phone's own share sheet, or the link copied on a computer. */
+  async shareInvite(): Promise<void> {
+    const url = this.inviteLink(), t = this.host.t;
+    if (!url) return;
+    if (this.host.touch && navigator.share) {
+      try { await navigator.share({ title: t('warfare.title'), text: t('warfare.party.shareText'), url }); return; } catch (err) {
+        if ((err as Error).name === 'AbortError') return; // closed the sheet
+      }
+    }
+    try { await navigator.clipboard.writeText(url); this.say('warfare.party.linkCopied'); } catch { this.say('warfare.party.linkShown', { url }); }
+  }
+
   /** From the Locker's Front tab. */
   invite(id: string): void { this.social.invite(id); }
   mute(name: string, on: boolean): void { this.social.mute(name, on); }
@@ -971,6 +995,8 @@ export class WarfareGame {
   /** Tell the phone's buttons how you stand and what you would throw. */
   private posture: Stance = 'stand';
   private showHeld(): void {
+    const share = this.me.inSafe && this.me.alive && !this.me.risen && !this.pit && !!this.inviteLink();
+    if (share !== this.sharing) this.host.onCanShare(this.sharing = share);
     if (this.me.stance !== this.posture) this.host.onStance(this.posture = this.me.stance);
     const held = this.me.alive && !this.me.risen ? inHand(this.me) : undefined, next = held && this.otherThrowable()?.id, now = held ? `${held.id}:${held.qty}:${next}` : '';
     if (now === this.held) return;
@@ -2542,6 +2568,12 @@ export class WarfareGame {
       tracks: () => this.world.weather.tracks.map(t => ({ x: t.x, y: t.y })),
       /** Jump the world clock to `phase` seconds into the 40-minute day (0–1800 day, 1800–2400 night). */
       setClock: (phase: number) => { const w = this.world; w.time = Math.floor(w.time / 2400) * 2400 + phase; },
+      /** Stand by a zone or in a base of the zone battle's map (localStorage xw.map = battle). `off`: tiles from its middle, to the right on screen. */
+      goPlace: (id: string, off = 3) => {
+        const { zones, bases } = this.world.map.battle!, at = zones.find(z => z.id === id) ?? bases.find(b => b.side === id)!, x = at.x + off * TILE, y = at.y - off * TILE;
+        Object.assign(this.me, { x, y, inSafe: false, combatUntil: 0, shieldUntil: Infinity }); this.camX = x; this.camY = y;
+        const w = this.world; w.zombies.length = 0; w.spawnCheckAt = Infinity; w.supply.drop = null; w.king.king = null;
+      },
       /** Die to the dead right now and rise as a zombie (screenshots and playtests). */
       infect: () => rise(this.world, this.me, 'z:0', 'walker'),
       /** Get bitten and live: the three-minute infection starts (Doc Ivy in Haven cures it). */

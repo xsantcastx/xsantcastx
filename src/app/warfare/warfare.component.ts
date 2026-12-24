@@ -95,6 +95,8 @@ export class WarfareComponent {
   readonly icons = ICONS;
   /** The stance button's figure: standing, half as tall, or lying down, as you are now. */
   readonly posture = signal<Stance>('stand');
+  /** In Haven online with room in the party: the Invite a friend button shows. */
+  readonly canShare = signal(false);
   readonly figure = computed(() => ({ stand: null, crouch: 'translate(0 8.8) scale(1 .6)', prone: 'rotate(-90 12 12) translate(-7 0)' })[this.posture()]);
   readonly tab = signal<LockerTab>('loadout');
   /** Which gun the Locker's detail card shows (0 main, 1 secondary). */
@@ -168,10 +170,12 @@ export class WarfareComponent {
           // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
           onThrowable: held => this.throwable.set(held),
           onStance: s => this.posture.set(s),
+          onCanShare: on => this.canShare.set(on),
           onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
           onArena: v => this.arena.set(v),
           onWar: page => setTimeout(() => this.zone.run(() => { this.tab.set('war'); this.warPage.set(page); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
           onBroker: () => setTimeout(() => this.zone.run(() => { this.tab.set('exchange'); this.marketTab.set('buy'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
+          onInspect: uid => setTimeout(() => this.zone.run(() => this.inspecting.set(uid)), uid !== null && this.touch() ? 300 : 0),
           onWatch: v => this.zone.run(() => { if (v) this.paint(); this.watch.set(v); }),
           onInspect: uid => setTimeout(() => this.zone.run(() => this.inspecting.set(uid)), uid !== null && this.touch() ? 300 : 0),
           hud: this.hud().nativeElement,
@@ -273,6 +277,10 @@ export class WarfareComponent {
   invite(id: string): void { this.game?.invite(id); this.view.set(this.game?.locker() ?? null); }
   mute(name: string, on: boolean): void { this.game?.mute(name, on); this.view.set(this.game?.locker() ?? null); }
   report(id: string): void { this.game?.report(id); }
+  share(e: Event): void {
+    (e.currentTarget as HTMLElement).blur(); // a focused button swallows the game's keys
+    void this.game?.shareInvite();
+  }
   leaveParty(): void { this.game?.leaveParty(); this.view.set(this.game?.locker() ?? null); }
 
   // ── The Judge's board ────────────────────────────────────────────────────
