@@ -248,6 +248,16 @@ describe('The machines', () => {
     expect(indoors).toBe(0);
   });
 
+  it('a Colossus shoved into an alley too narrow for its own ways finds the way out', () => {
+    // Two tiles wide with a bend: room for its feet down the middle, and for no tile it would plan a way over.
+    const inside = (x: number, y: number) => (x >= 80 && x <= 81 && y >= 27 && y <= 33) || (x >= 82 && x <= 86 && y >= 27 && y <= 28);
+    const walls: [number, number, Tile][] = [];
+    for (let x = 79; x <= 86; x++) for (let y = 26; y <= 34; y++) if (!inside(x, y)) walls.push([x, y, Tile.Wall]);
+    const w = quiet(walls), z = machine(w, 'colossus', 0.5, 2, 0, { do: 'attack', x: X - 12 * TILE, y: Y });
+    run(w, 60, () => apart(z, { x: X - 12 * TILE, y: Y }) < 2);
+    expect(apart(z, { x: X - 12 * TILE, y: Y })).toBeLessThan(2);
+  });
+
   it('an Android opens the door it needs', () => {
     const w = quiet(null), door = [...w.map.openings!.values()].find(o => o.kind === 'door' && openingBlocksMove(o) && o.planks === 0 && !inSafeZone((o.i % MAP_TILES) * TILE, Math.floor(o.i / MAP_TILES) * TILE, w.time))!;
     attachCover(w.map, []);

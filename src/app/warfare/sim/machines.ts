@@ -137,6 +137,8 @@ export interface MachineMind {
   plan: Plan | null; step: number; way: Spot | null; wayAt: number; wayKey: string;
   /** Progress check: where it was and since when, and a sidestep while stuck. */
   markX: number; markY: number; markAt: number; nudge: number; nudgeUntil: number;
+  /** The way out of a tight spot (wriggle), next place first. */
+  out: Spot[];
 }
 /** One way for everybody of a squad (and a size) that goes to the same place. */
 interface Plan { key: string; to: number; path: number[]; at: number }
@@ -194,7 +196,7 @@ function mindOf(w: World, z: Zombie): Machine {
   z.mech ??= {
     ready: w.time, post: { x: z.x, y: z.y }, foe: null, senseAt: w.time + (z.id % 6) * MACHINE.sense / 6, act: null, nextAct: 0, rounds: 0, hurtAt: -99, alarm: null,
     patient: 0, welded: 0, tellAt: 0, squad: '', rank: 0, file: 0, left: 0, plan: null, step: 0, way: null, wayAt: 0, wayKey: '',
-    markX: z.x, markY: z.y, markAt: w.time, nudge: 0, nudgeUntil: 0,
+    markX: z.x, markY: z.y, markAt: w.time, nudge: 0, nudgeUntil: 0, out: [],
   };
   return z as Machine;
 }
@@ -586,6 +588,8 @@ function route(c: Turn, to: Spot, goal: string): Spot | null {
   const { w, st, z, m, hooks } = c, d = far(z, to);
   const key = wide(z) ? `${goal}:w` : goal;
   if (m.wayKey === key && w.time < m.wayAt && m.way && far(m.way, z) > 6) return m.way;
+  while (m.out.length && far(m.out[0], z) < 5) m.out.shift();
+  if (m.out.length) { m.left = d / TILE; m.wayAt = 0; return m.way = m.out[0]; }
   m.wayKey = key;
   m.wayAt = w.time + MACHINE.way;
   if (d < MACHINE.straight * (z.kind === 'drone' ? 1.6 : 1) && clear(w, z, z, to)) { m.left = d / TILE; return m.way = to; }
@@ -639,6 +643,30 @@ function join({ w, z, m }: Turn, p: Plan): boolean {
   return false;
 }
 
+/**
+ * Out of a gap narrower than the tile grid can tell (a wide one shoved between a wall and a parked car): the way, a quarter
+ * tile at a time, to the nearest tile it has room on. Only asked when one is stuck, and never further than eight tiles (an alley's length).
+ */
+function wriggle(w: World, z: Zombie, hooks: MachineHooks): Spot[] {
+  const cell = TILE / 4, half = 32, n = half * 2 + 1, prev = new Int32Array(n * n).fill(-1), at = (i: number): Spot => ({ x: z.x + (i % n - half) * cell, y: z.y + (Math.floor(i / n) - half) * cell });
+  const start = half * n + half, queue = [start];
+  prev[start] = start;
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q], p = at(i), tile = tileOf(w.map, p.x, p.y);
+    if (i !== start && hasRoom(w.map, tile) && clear(w, z, p, centreOf(w.map, tile))) {
+      const out = [centreOf(w.map, tile)];
+      for (let k = i; k !== start; k = prev[k]) out.push(at(k));
+      return out.reverse();
+    }
+    for (const j of [i - 1, i + 1, i - n, i + n]) {
+      if (j < 0 || j >= n * n || Math.abs(j % n - i % n) > 1 || prev[j] >= 0) continue;
+      const s = at(j);
+      if (free(w, z, s.x, s.y, hooks)) { prev[j] = i; queue.push(j); }
+    }
+  }
+  return [];
+}
+
 function face(z: Machine, a: number, most: number): void {
   const off = turned(a - z.aim);
   z.aim = turned(z.aim + Math.max(-most, Math.min(most, off)));
@@ -673,13 +701,20 @@ function walk(c: Turn, to: Spot | null, pace: number, look?: number): void {
     z.x = x; z.y = y; moved = true;
     break;
   }
-  if (to && z.kind !== 'drone' && w.time >= z.biteAt && hooks.door(w, z, go, 25)) { z.biteAt = w.time + 0.6; m.markAt = w.time; }
-  if (!to || pace < 0.3 || pull < 0.6) { m.markAt = w.time; m.markX = z.x; m.markY = z.y; return; }
+  if (to && z.kind !== 'drone' && w.time >= z.biteAt && hooks.door(w, z, go, 25)) {
+    z.biteAt = w.time + 0.6;
+    if (!wide(z)) m.markAt = w.time; // too wide for a doorway, open or not: that one is still stuck
+  }
+  if (!to) { m.markAt = w.time; m.markX = z.x; m.markY = z.y; return; }
+  // Waiting for the column or turning round: the clock for being stuck stands still, but is not wound back.
+  if (pace < 0.3 || pull < 0.6) { m.markAt += dt; return; }
   if (w.time - m.markAt < 1.5) return;
   // A second and a half and hardly a step: sideways for a moment, and another way.
   if (Math.hypot(z.x - m.markX, z.y - m.markY) < t.speed * pace * 0.25 || !moved) {
     m.nudge = go + (w.rand() < 0.5 ? 1 : -1) * (1 + w.rand());
     m.nudgeUntil = w.time + 0.6;
+    m.out = wide(z) ? wriggle(w, z, hooks) : [];
+    if (m.out.length) m.nudgeUntil = 0;
     if (m.plan) { const k = st.plans.indexOf(m.plan); if (k >= 0 && w.time - m.plan.at > 3) st.plans.splice(k, 1); m.plan = null; }
     m.way = null;
   }
