@@ -79,7 +79,7 @@
 .wf-no3d a { display: inline-block; padding: 12px; color: #e0b060; }
 
 .wf-btn,
-:host ::ng-deep .wf-bag .wf-btn {
+:host ::ng-deep :is(.wf-bag, .wf-tree) .wf-btn {
   min-width: 44px;
   min-height: 44px;
   padding: 0 16px;
@@ -101,9 +101,9 @@
   text-decoration: none;
   cursor: pointer;
 }
-.wf-btn:focus-visible, :host ::ng-deep .wf-bag .wf-btn:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
-.wf-btn:hover, :host ::ng-deep .wf-bag .wf-btn:hover { color: var(--wf-bone); box-shadow: var(--wf-rim), 0 0 0 1px rgb(176 138 74 / 0.55), 0 0 14px rgb(255 140 60 / 0.25); }
-.wf-btn:active, :host ::ng-deep .wf-bag .wf-btn:active { transform: translateY(1px); box-shadow: var(--wf-rim), inset 0 3px 10px rgb(0 0 0 / 0.8); }
+.wf-btn:focus-visible, :host ::ng-deep :is(.wf-bag, .wf-tree) .wf-btn:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
+.wf-btn:hover, :host ::ng-deep :is(.wf-bag, .wf-tree) .wf-btn:hover { color: var(--wf-bone); box-shadow: var(--wf-rim), 0 0 0 1px rgb(176 138 74 / 0.55), 0 0 14px rgb(255 140 60 / 0.25); }
+.wf-btn:active, :host ::ng-deep :is(.wf-bag, .wf-tree) .wf-btn:active { transform: translateY(1px); box-shadow: var(--wf-rim), inset 0 3px 10px rgb(0 0 0 / 0.8); }
 
 /* Everything in the DOM sits over both canvases; the Locker over the HUD. */
 .wf-loading { z-index: 1; }
@@ -188,52 +188,12 @@
 :host ::ng-deep .wf-h-orb-ar { right: max(8px, env(safe-area-inset-right)); }
 :host ::ng-deep .wf-h-dead .wf-h-orb { opacity: 0.5; }
 
-/* This life's rank: a gold ring that fills in the stone round the health orb, and its number on a small plate. */
+/* Your skill level: a gold ring that fills in the stone round the health orb, and its number on a small plate. */
 :host ::ng-deep .wf-h-rank circle { fill: none; stroke-width: 7; }
 :host ::ng-deep .wf-h-rank-bed { stroke: rgb(0 0 0 / 0.6); }
 :host ::ng-deep .wf-h-rank-arc { stroke: rgb(236 178 62); filter: drop-shadow(0 0 4px rgb(255 160 40 / 0.8)); transition: stroke-dasharray 0.25s; }
 :host ::ng-deep .wf-h-rank-plate { fill: rgb(28 20 13); stroke: rgb(176 138 74); stroke-width: 2.5; }
 :host ::ng-deep .wf-h-rank text { fill: rgb(255 219 138); font: 700 25px var(--wf-display); }
-
-/* The three powers a new rank offers (client/rank-ui.ts): at the foot of the screen, between the orbs. */
-.wf-rank { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, calc(100% - 390px)); z-index: 2; pointer-events: none; }
-.wf-rank[hidden] { display: none; }
-.wf-rank.wf-h-off { visibility: hidden; }
-:host ::ng-deep .wf-r-title { margin: 0 0 6px; text-align: center; font: 700 15px var(--wf-display); letter-spacing: 0.06em; color: rgb(255 219 138); text-shadow: 0 1px 2px rgb(0 0 0), 0 0 8px rgb(0 0 0); }
-:host ::ng-deep .wf-r-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-:host ::ng-deep .wf-r-card {
-  position: relative; display: grid; grid-template-columns: 34px 1fr; column-gap: 9px; align-content: center; align-items: center; min-height: 66px; padding: 7px 10px; pointer-events: auto; cursor: pointer; text-align: left;
-  border: 1px solid rgb(0 0 0); border-radius: 1px; background: var(--wf-iron-tex, none) center / 256px, var(--wf-face); background-blend-mode: soft-light, normal; box-shadow: var(--wf-rim), 0 4px 14px rgb(0 0 0 / 0.7); animation: wf-r-in 0.28s ease-out both;
-}
-:host ::ng-deep .wf-r-card:nth-child(2) { animation-delay: 0.06s; }
-:host ::ng-deep .wf-r-card:nth-child(3) { animation-delay: 0.12s; }
-@keyframes wf-r-in { from { opacity: 0; transform: translateY(14px); } }
-@media (prefers-reduced-motion: reduce) { :host ::ng-deep .wf-r-card { animation: none; } }
-:host ::ng-deep .wf-r-card:hover, :host ::ng-deep .wf-r-card:focus-visible { outline: none; box-shadow: var(--wf-rim), 0 0 0 2px rgb(236 178 62), 0 0 18px rgb(255 150 50 / 0.45); }
-:host ::ng-deep .wf-r-card svg { grid-row: 1 / 3; width: 34px; height: 34px; fill: rgb(236 178 62); filter: drop-shadow(0 1px 1px rgb(0 0 0)); }
-:host ::ng-deep .wf-r-card b { font: 700 14px/1.15 var(--wf-display); color: rgb(240 214 160); text-shadow: 0 1px 0 rgb(0 0 0); }
-:host ::ng-deep .wf-r-card span { font: 500 14px/1.15 var(--wf-serif); color: rgb(222 208 182); }
-:host ::ng-deep .wf-r-card kbd { position: absolute; top: -9px; right: 8px; min-width: 20px; padding: 1px 5px; text-align: center; font: 700 13px var(--wf-display); color: rgb(28 18 8); background: rgb(224 190 120); border: 1px solid rgb(0 0 0); border-radius: 2px; }
-/* A phone's foot is all sticks and buttons: under the notice instead. */
-.wf-rank.wf-r-touch { bottom: auto; top: calc(max(20px, env(safe-area-inset-top)) + 54px); width: min(500px, calc(100% - 16px)); }
-/* On its side: between the thumb sticks, over the buttons, so your soldier in the middle stays in sight. Upright: under Locker, Bag and Chat. */
-@media (max-height: 520px) { .wf-rank.wf-r-touch { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 52px); left: calc(max(12px, env(safe-area-inset-left)) + 144px); right: calc(max(12px, env(safe-area-inset-right)) + 144px); width: auto; max-width: 500px; margin-inline: auto; transform: none; } }
-/* Where the buttons need two rows, over both. */
-@media (max-height: 520px) and (max-width: 740px) { .wf-rank.wf-r-touch { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 104px); } }
-:host ::ng-deep .wf-r-touch .wf-r-title { display: none; }
-:host ::ng-deep .wf-r-touch .wf-r-row { gap: 6px; }
-:host ::ng-deep .wf-r-touch .wf-r-card { grid-template-columns: 24px 1fr; column-gap: 6px; min-height: 52px; padding: 4px 6px; }
-:host ::ng-deep .wf-r-touch .wf-r-card svg { width: 24px; height: 24px; }
-:host ::ng-deep .wf-r-touch .wf-r-card b, :host ::ng-deep .wf-r-touch .wf-r-card span { font-size: 12.5px; }
-@media (max-width: 700px) and (min-height: 521px) { .wf-rank.wf-r-touch { top: calc(max(4px, env(safe-area-inset-top)) + 196px); } }
-/* Narrow cards: words only. */
-@media (max-width: 740px) { :host ::ng-deep .wf-r-touch .wf-r-card { grid-template-columns: 1fr; justify-items: center; text-align: center; } :host ::ng-deep .wf-r-touch .wf-r-card svg { display: none; } }
-/* A short phone held upright: Use climbs into that row, so the cards take Chat's place until you have chosen. */
-@media (max-width: 700px) and (min-height: 521px) and (max-height: 640px) {
-  .wf-rank.wf-r-touch { top: calc(max(4px, env(safe-area-inset-top)) + 146px); }
-  :host:has(.wf-rank:not([hidden])) ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-toggle { visibility: hidden; }
-  :host:has(.wf-rank:not([hidden])) .wf-share { visibility: hidden; }
-}
 
 /* The one notice that matters now, and the kill line under it. */
 :host ::ng-deep .wf-h-notes {

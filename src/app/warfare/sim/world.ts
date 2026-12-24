@@ -26,7 +26,7 @@ import { attachCover, buildAshfall, circleFree, rayToWall, rng, Tile, tileAt, ty
 import { batter, blockingOpening, shatterAlong, soldierOpenings, zombieWaypoint, nearestOpening } from './openings';
 import { CLIMB_SPEED, PLANKS_CARRIED } from './houses';
 import { createParties, partyKill, sameParty, type Parties } from './party';
-import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo } from './bag';
+import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo, refreshGear } from './bag';
 import { bountyDeath, type BountyState, bountyTick, createBounties, headStep } from './bounty';
 import { botAimOffset, type BotBrain, botHurt, botsHear, botStep, deployBot } from './bots';
 import { createFame, createFameReader, type Fame, type FameReader, fameTick, type FameView } from './fame';
@@ -44,7 +44,7 @@ import {
 } from './rules';
 import type { Told } from './online';
 import { createHordes, hordeFalls, type HordeHooks, type HordeNews, hordeSpeed, type HordeState, hordeTick } from './horde';
-import { type Growth, grow, has, POINTS, POWER } from './ranks';
+import { BURST, grow, less, more, POINTS, type SkillBook, skillsOf, wiped } from './skills';
 import { paintBotGun, type SkinBook, skinKill, wearSkins } from './skins';
 import { createForeman, foremanFalls, foremanMinds, type ForemanNews, type ForemanState, FOREMAN, foremanStep, foremanTick, radiation } from './meltdown';
 import { createSiege, DEAD, fence, howl, maul, type Siege, SIEGE, siegeAgain, type SiegeHooks, siegeKit, type SiegeNews, type SiegeSide, siegeSpeed, siegeTick, siegeTurn, siegeWay } from './siege';
@@ -120,8 +120,8 @@ export interface Soldier {
   /** Kills this life: players and zombies. Reset on death. */
   kills: number;
   zombieKills: number;
-  /** Rank and powers this life (sim/ranks.ts); gone on death. Players only. */
-  growth?: Growth;
+  /** Experience and the skills taken for it (sim/skills.ts). Players only. */
+  skills?: SkillBook;
   killedBy: string | null;
   input: SoldierInput;
   firePressed: boolean;
@@ -211,7 +211,7 @@ export type WarEvent =
   | { type: 'kill'; killer: string; killerName: string; victim: string; victimName: string; weapon: WeaponId; /** What did it when it was not the gun (sim/arms.ts). */ tool?: string; asZombie?: boolean }
   | { type: 'zombieKill'; killer: string; x: number; y: number }
   | { type: 'death'; victim: string; by: string }
-  // A new rank (sim/ranks.ts), and a horde on its way or beaten (sim/horde.ts): `n` = the rank, or how many they were.
+  // A new level (sim/skills.ts), and a horde on its way or beaten (sim/horde.ts): `n` = the level, or how many they were.
   | { type: 'rank'; who: string; n: number; x: number; y: number }
   | { type: 'horde'; what: HordeNews; who: string; x: number; y: number; n: number }
   | { type: 'bite'; target: string }
@@ -222,7 +222,7 @@ export type WarEvent =
   // Your kills now pay for this gun's next skin (sim/skins.ts); `name` = the skin.
   | { type: 'skinReady'; victim: string; weapon: WeaponId; name: string }
   | { type: 'blast'; x: number; y: number }
-  // One of the dead burst over the others (sim/ranks.ts).
+  // One of the dead burst over the others (sim/skill-tree.ts).
   | { type: 'pop'; x: number; y: number }
   // Online only: a shot out of your sight but within earshot, placed roughly (game-server visibility.ts).
   | { type: 'heard'; weapon: WeaponId; silenced: boolean; x: number; y: number }
@@ -556,7 +556,7 @@ function respawn(w: World, s: Soldier): void {
   s.combatUntil = 0;
   s.kills = 0;
   s.zombieKills = 0;
-  s.growth = undefined;
+  s.skills = wiped(s.skills);
   s.killedBy = null;
   s.inSafe = true;
   s.risen = null;
@@ -606,7 +606,7 @@ export function moveSoldier(w: World, s: Soldier, dt: number): void {
     s.stance = want;
     record(w.ledger, { t: w.time, kind: 'stance', actor: s.id, x: s.x, y: s.y, name: want });
   }
-  const speed = SOLDIER_SPEED * dt * (s.risen ? 1 : STANCES[s.stance].speed * (has(s, 'legs') ? POWER.legs : 1) * (w.time < (s.slowUntil ?? 0) ? DEAD.grab : 1)) * climbing(w, s.x, s.y);
+  const speed = SOLDIER_SPEED * dt * (s.risen ? 1 : STANCES[s.stance].speed * more(skillsOf(s).speed) * (w.time < (s.slowUntil ?? 0) ? DEAD.grab : 1)) * climbing(w, s.x, s.y);
   const tagged = w.time < s.combatUntil;
   const tryMove = (nx: number, ny: number) => {
     if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS)) return false;
@@ -669,11 +669,11 @@ function useGun(w: World, s: Soldier): void {
   if (gun.ammo <= 0) { if (canReload) s.reloadUntil = w.time + st.reloadS; return; }
 
   gun.ammo--;
-  s.nextShotAt = w.time + def.interval * (has(s, 'trigger') ? POWER.trigger : 1);
+  s.nextShotAt = w.time + def.interval / more(skillsOf(s).rate);
   s.shieldUntil = 0;
   if (gun.ammo === 0 && reserveAmmo(s) > 0) s.reloadUntil = w.time + st.reloadS;
   gunShot(w.armory, gun.serial);
-  const dmg = gunDamage(w.armory, gun.serial, gun.id);
+  const dmg = gunDamage(w.armory, gun.serial, gun.id) * more(skillsOf(s).dmg);
   // Gunfire draws the dead: the louder the gun, the wider the circle (a can cuts it).
   const loud = GUN_NOISE[gun.id] * st.noiseMul * skyNoise(w);
   makeNoise(w, s.x, s.y, loud);
@@ -710,8 +710,8 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
     const cover = rayToWall(w.map, ox, oy, dx, dy, b.t, eye, b.head);
     if (cover < b.t) { dist = cover; break; }
     met.push(b);
-    // Through the dead and on, with that power (sim/ranks.ts).
-    if (b.z && has(s, 'pierce') && met.length <= POWER.pierce) continue;
+    // Through the dead and on, with that skill (sim/skill-tree.ts).
+    if (b.z && met.length <= skillsOf(s).pierce) continue;
     dist = b.t;
     break;
   }
@@ -727,7 +727,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
 function strike(w: World, s: Soldier, gun: GunState, dmg: number, { t: dist, z: hitZ, o: hitS }: { t: number; z?: Zombie; o?: Soldier }, x2: number, y2: number, silenced: boolean): void {
   if (hitZ) {
     if (!w.zombies.includes(hitZ)) return; // the one before it burst and took it along
-    dmg = kingToll(hitZ, s, dmg * (has(s, 'hollow') ? POWER.hollow : 1));
+    dmg = kingToll(hitZ, s, dmg * more(skillsOf(s).dead));
     hitZ.hp -= dmg;
     gunHit(w.armory, gun.serial, dmg);
     hitZ.targetId = s.id;
@@ -763,29 +763,30 @@ function zombieDies(w: World, z: Zombie, by: Soldier | null, dist: number, gun?:
   const kp = gun ? gunZombieKill(w.armory, w.ledger, w.time, gun.serial, zombieType === 'king' || zombieType === 'foreman' ? 'legendaryZombie' : zombieType, dist, z) : undefined;
   if (gun && by) skinKill(w, by, gun.serial);
   record(w.ledger, { t: w.time, kind: 'zombieKill', actor: by?.id ?? 'world', target: `z:${z.id}`, ...(gun ? { weapon: gun.id, serial: gun.serial, kp } : { name: tool }), x: z.x, y: z.y, dist, zombieType });
-  zombieDrop(w, zombieType, z.x, z.y, by && has(by, 'pockets') ? POWER.pockets : 1);
+  zombieDrop(w, zombieType, z.x, z.y, by ? more(skillsOf(by).loot) : 1);
   if (by && !by.risen) {
-    if (has(by, 'leech') && by.alive) by.hp = Math.min(SOLDIER_HP, by.hp + POWER.leech);
+    if (by.alive) by.hp = Math.min(SOLDIER_HP, by.hp + skillsOf(by).leech);
     ranked(w, by, POINTS[zombieType]);
-    if (gun && has(by, 'burst')) burstDead(w, z, by);
+    if (gun && skillsOf(by).burst) burstDead(w, z, by);
   }
   if (zombieType === 'king') kingFalls(w, z, by, gun);
   if (zombieType === 'foreman') foremanFalls(w, z, by, gun);
-  if (zombieType === 'bloater') bloaterBlast(w, z, (v, d) => damageSoldier(w, v, d, null, null, 0, z), v => canBeHurt(w, v));
+  if (zombieType === 'bloater') bloaterBlast(w, z, (v, d) => damageSoldier(w, v, d * less(skillsOf(v).proof), null, null, 0, z), v => canBeHurt(w, v));
 }
 
-/** Points for a kill; a new rank fills the gun in your hands (sim/ranks.ts). */
+/** Points for a kill; a new level fills the gun in your hands (sim/skills.ts). */
 function ranked(w: World, s: Soldier, points: number): void {
   if (!grow(w, s, points)) return;
+  refreshGear(s); // a build may have taken armour
   s.guns[s.active].ammo = Math.max(s.guns[s.active].ammo, handStats(w, s).magazine);
   s.reloadUntil = 0;
 }
 
-/** That power (sim/ranks.ts): one of the dead you shot bursts over the others round it. Living people only get wet. */
+/** That skill (sim/skill-tree.ts): one of the dead you shot bursts over the others round it. Living people only get wet. */
 function burstDead(w: World, z: Zombie, by: Soldier): void {
   w.events.push({ type: 'pop', x: z.x, y: z.y });
   for (const o of [...w.zombies]) {
-    if (Math.hypot(o.x - z.x, o.y - z.y) < POWER.burstReach * TILE) armsHooks.hurtZombie(w, o, POWER.burst, by, 'burst', 0);
+    if (Math.hypot(o.x - z.x, o.y - z.y) < BURST.reach * TILE) armsHooks.hurtZombie(w, o, BURST.damage, by, 'burst', 0);
   }
 }
 
@@ -821,7 +822,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   // Dead flesh: a risen soldier takes half damage, so the minute is a fight and not a one-second
   // execution by the nearest rifle (owner playtest, 2026-12-19).
   if (s.risen) dmg *= RISEN.hurt;
-  else if (!turned && has(s, 'hide')) dmg *= POWER.hide;
+  else if (!turned) dmg *= less(skillsOf(s).hide) * (tool && itemDef(tool)?.throwable ? less(skillsOf(s).proof) : 1);
   // Worn armour (helmet, plate carrier: sim/items.ts) soaks hits before health; it refills in safe zones.
   const soak = turned || tool === 'radiation' ? 0 : Math.min(s.armour, dmg);
   s.armour -= soak;
@@ -857,7 +858,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   } else if (by) {
     const wanted = bountyDeath(w, s, by);
     by.kills++;
-    if (has(by, 'leech') && by.alive) by.hp = Math.min(SOLDIER_HP, by.hp + POWER.leechSoldier);
+    if (by.alive) by.hp = Math.min(SOLDIER_HP, by.hp + skillsOf(by).leechman);
     ranked(w, by, POINTS.soldier);
     partyKill(w, by.id, false);
     w.events.push({ type: 'kill', killer: by.id, killerName: by.name, victim: s.id, victimName: s.name, weapon: weapon ?? 'ridgeback', ...(tool ? { tool } : {}) });

@@ -585,17 +585,21 @@ test('a territory, its banner and the day\'s board reach a friend, and the board
   await until('the board again', () => (back.got['fame']?.top ?? []).some((r: unknown[]) => r[1] === back.id), 8000);
 });
 
-test('ranks and hordes: your own rank, choice and horde are yours alone, and a power asked for is taken', async () => {
+test('skills and hordes: your level, skills and horde are yours alone, and only what you can pay for is taken', async () => {
   const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
   const w = a.front.world;
-  a.me.growth = { points: 9, perks: [], offer: ['legs', 'hide', 'burst'] };
-  await until('the offer', () => JSON.stringify(a.got).includes('"offer":["legs","hide","burst"]'));
-  assert.ok(!JSON.stringify(b.got).includes('"offer"'), 'nobody else is told');
-  a.room.send('bag', { op: 'perk', id: 'leech' });
-  a.room.send('bag', { op: 'perk', id: 'hide' });
-  await until('the power', () => a.me.growth!.perks.includes('hide'));
-  assert.deepEqual(a.me.growth!.perks, ['hide']);
+  a.me.skills = { xp: 6, got: [] }; // Level 4, three points
+  await until('the level', () => JSON.stringify(a.got).includes('"skills":{"xp":6,"got":[]}'));
+  assert.ok(!JSON.stringify(b.got).includes('"skills":{"xp":6'), 'nobody else is told');
+  a.room.send('bag', { op: 'skill', id: 'iron.key' });
+  a.room.send('bag', { op: 'skill', id: 'reaper.ax1' });
+  await until('the skill', () => a.me.skills!.got.length > 0);
+  assert.deepEqual(a.me.skills!.got, ['reaper.r1', 'reaper.a0', 'reaper.ax1']);
+  await until('the skill at home', () => JSON.stringify(a.got).includes('"reaper.ax1"'));
+  a.me.inSafe = true;
+  a.room.send('bag', { op: 'unskill', id: null });
+  await until('the points back', () => !a.me.skills!.got.length);
   w.events.push({ type: 'rank', who: a.id, n: 3, x: a.me.x, y: a.me.y }, { type: 'horde', what: 'coming', who: a.id, n: 6, x: a.me.x + 400, y: a.me.y });
   await until('the news', () => a.events.some(e => e.type === 'horde') && a.events.some(e => e.type === 'rank'));
-  assert.ok(!b.events.some(e => e.type === 'rank'), 'another soldier\'s rank is not told');
+  assert.ok(!b.events.some(e => e.type === 'rank'), 'another soldier\'s level is not told');
 });
