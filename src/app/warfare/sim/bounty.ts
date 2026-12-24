@@ -361,12 +361,12 @@ function veteran(w: World): void {
   // The record adds up: 10 a soldier, 2 a Runner, 1 a Walker (KILL_KP).
   const player = Math.floor(kp * 0.05), runner = Math.floor(kp * 0.1), walker = kp - player * 10 - runner * 2;
   const others = bots.filter(o => o !== s);
-  g.kp = kp; g.tier = tierFor(kp); g.namer = s.id;
-  g.name = VETERAN_NAMES[Math.floor(w.rand() * VETERAN_NAMES.length)];
+  g.kp = kp; g.tier = tierFor(kp);
+  const name = g.name = VETERAN_NAMES[Math.floor(w.rand() * VETERAN_NAMES.length)];
   g.kills = { player, runner, walker };
   g.hits = (player + runner + walker) * 5; g.shots = g.hits * 3; g.longestKill = 30 * TILE;
   others.slice(0, 3).forEach((o, i) => { g.victims[o.id] = Math.floor(player / (6 + i * 3)); });
-  Object.assign(g.owners[g.owners.length - 1], { kills: player + runner + walker, kp });
+  Object.assign(g.owners[g.owners.length - 1], { named: name, kills: player + runner + walker, kp });
   b.veteran = g.serial;
   record(w.ledger, { t: w.time, kind: 'gunTier', actor: s.id, weapon: g.weapon, serial: g.serial, tier: g.tier, kp, name: GUN_TIERS[g.tier].id, x: s.x, y: s.y });
 }

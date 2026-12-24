@@ -15,7 +15,7 @@ import { type Arena, arenaTick, createArena, everybody, type PitDay, type PitSta
 import { type ArmsHooks, type ArmsState, armsTick, blinded, createArms, dealt, smoked, smokeReach, useArms } from './arms';
 import {
   createArmory, dropGun, gunDamage, gunHit, gunPlayerKill, gunRecord, gunShot, gunSummary, gunZombieKill, issueGun,
-  nameGun, settleKillLoot, type Armory, type GunSummary,
+  settleKillLoot, type Armory, type GunSummary,
 } from './guns';
 import { createRecap, type Recap, recapTick } from './recap';
 import { createTape, screenTick, type Tape } from './warscreen';
@@ -550,13 +550,7 @@ function rearm(w: World, s: Soldier): void {
 /** The HUD's and gun card's view of the gun in this soldier's hands. */
 export function activeGunSummary(w: World, id: string): GunSummary | null {
   const s = w.soldiers.get(id);
-  return s && !s.pit && !inPit(s.x, s.y) ? gunSummary(w.armory, s.guns[s.active].serial, s.id) : null;
-}
-
-/** Name the gun in your hands: only its first Veteran owner, once. */
-export function nameActiveGun(w: World, id: string, name: string): boolean {
-  const s = w.soldiers.get(id);
-  return !!s && nameGun(w.armory, w.ledger, w.time, s.guns[s.active].serial, s, name);
+  return s && !s.pit && !inPit(s.x, s.y) ? gunSummary(w.armory, s.guns[s.active].serial) : null;
 }
 
 export function moveSoldier(w: World, s: Soldier, dt: number): void {
