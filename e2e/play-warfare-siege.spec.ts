@@ -7,6 +7,12 @@ import { devices, expect, type Page, test } from '@playwright/test';
 interface Hooks {
   siege(): { phase: string; side: string; round: number; wave: number; humans: number; win?: string };
   siegeJump(to: 'dusk' | 'wave' | 'last' | 'dawn'): void;
+  ash(n: number): void;
+  forged(): { level: number; ash: number };
+  secret(): { stage: number; lanterns: { lit: boolean }[] } | null;
+  stageSecret(at: 'anvil' | 'lantern', i?: number, off?: number): void;
+  feedAnvil(): void;
+  layBoss(): void;
 }
 const call = <T>(page: Page, fn: (h: Hooks) => T) => page.evaluate(`(${fn.toString()})(window.__warfare)`) as Promise<T>;
 const settle = (page: Page) => page.addInitScript(() => { localStorage.setItem('preferred-language', 'en'); localStorage.setItem('xsantcastx_consent', 'denied'); });
@@ -89,5 +95,30 @@ for (const [name, viewport] of [['upright', { width: 360, height: 600 }], ['on i
       expect(await trouble(page, 'app-warfare-mode-picker')).toEqual([]);
       await wholeNight(page);
     });
+  });
+}
+
+for (const [name, viewport] of [['a small screen', { width: 640, height: 400 }], ['a phone upright', { width: 360, height: 600 }]] as const) {
+  test(`the Anvil and the Lamplighter on ${name}`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize(viewport);
+    await enter(page);
+    await call(page, h => h.siegeJump('dusk'));
+    await call(page, h => { h.stageSecret('anvil'); h.ash(300); });
+    const use = async (done: () => Promise<boolean>) => {
+      await expect.poll(async () => { if (await done()) return true; await page.keyboard.press('KeyE', { delay: 250 }); return done(); }, { timeout: 30_000 }).toBe(true);
+    };
+    await use(async () => (await call(page, h => h.forged())).level === 1);
+    expect((await call(page, h => h.forged())).ash).toBeLessThan(250);
+    for (const i of [0, 1, 2]) {
+      await page.evaluate(n => (window as unknown as { __warfare: Hooks }).__warfare.stageSecret('lantern', n, 1), i);
+      await use(() => page.evaluate(n => (window as unknown as { __warfare: Hooks }).__warfare.secret()!.lanterns[n].lit, i));
+    }
+    expect((await call(page, h => h.secret()))!.stage).toBe(1);
+    await call(page, h => { h.stageSecret('anvil', 0, 3); h.feedAnvil(); });
+    await expect.poll(() => call(page, h => h.secret()!.stage), { timeout: 30_000 }).toBe(2);
+    await call(page, h => h.layBoss());
+    expect((await call(page, h => h.secret()))!.stage).toBe(3);
+    expect((await call(page, h => h.forged())).level).toBe(3);
   });
 }

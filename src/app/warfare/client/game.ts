@@ -1175,7 +1175,7 @@ export class WarfareGame {
     if (at) {
       const cost = nextCost(w, me), ash = ashOf(w, me.id);
       if (cost === null) this.prompt(at.x, at.y, 1.5, 'E', t('warfare.anvil.top'), { off: true });
-      else if (ash < cost) { if (!this.feedback.saying) this.prompt(at.x, at.y, 1.5, 'E', t('warfare.anvil.short', { n: cost - ash }), { off: true }); }
+      else if (ash < cost) { if (this.round?.phase === 'night' && !this.feedback.saying) this.prompt(at.x, at.y, 1.5, 'E', t('warfare.anvil.short', { n: cost - ash }), { off: true }); }
       else this.prompt(at.x, at.y, 1.5, 'E', t('warfare.anvil.use', { k: levelInHand(w, me) + 1, n: cost }));
       return true;
     }
@@ -2631,7 +2631,7 @@ export class WarfareGame {
       forged: (k?: Forged) => { if (k) forge(this.world, this.me, k); return { level: levelInHand(this.world, this.me), ash: ashOf(this.world, ME), mag: handStats(this.world, this.me).magazine }; },
       secret: () => { const q = this.world.siege?.secret; return q ? { ...q, boss: this.world.zombies.find(z => z.id === q.boss) } : null; },
       /** The Anvil has all it wants, and he has fallen: as if you had done it. */
-      feedAnvil: () => { const w = this.world, q = w.siege!.secret!; for (let n = q.need - q.fed; n > 0; n--) secretFall(w, { ...w.zombies[0], id: -1, x: q.anvil.x, y: q.anvil.y }, this.me); },
+      feedAnvil: () => { const w = this.world, q = w.siege!.secret!; for (let n = q.need - q.fed; n > 0; n--) secretFall(w, { id: -1, x: q.anvil.x, y: q.anvil.y } as Zombie, this.me); },
       layBoss: () => { const w = this.world, z = w.zombies.find(o => o.id === w.siege!.secret!.boss); if (z) secretFall(w, z, this.me); },
       /** Stand beside the Anvil, lantern `i`, drummer `i` or the machine. */
       stageSecret: (at: 'anvil' | 'lantern' | 'drummer' | 'machine', i = 0, off = 1.3) => {
