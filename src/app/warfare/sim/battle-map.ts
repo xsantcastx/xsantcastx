@@ -33,7 +33,11 @@ export interface BaseDef {
 }
 /** Open ground kept free of ruins and props for somebody to build on, in tiles, with a street at its gate. */
 export interface Plot { id: string; x: number; y: number; w: number; h: number; gate: { x: number; y: number } }
-export interface BattlePlan { zones: readonly ZoneDef[]; bases: readonly BaseDef[]; plots: readonly Plot[] }
+export interface BattlePlan {
+  zones: readonly ZoneDef[]; bases: readonly BaseDef[]; plots: readonly Plot[];
+  /** The circle that holds all three bases: what a round map shows (two of them stand in the square's corners). */
+  round: { x: number; y: number; r: number };
+}
 
 /** Every place stands on a street crossing: column and row of the street grid. `middle` is first. */
 const ZONES: readonly (readonly [id: string, col: number, row: number, links: readonly string[]])[] = [
@@ -106,7 +110,9 @@ export function buildBattleMap(seed: number, plots: readonly Plot[] = []): { map
   for (const p of plots) for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) paint(x, y, Tile.Ground);
   for (let i = 0; i < n; i++) for (const [x, y] of [[i, 0], [i, n - 1], [0, i], [n - 1, i]]) paint(x, y, Tile.Wall);
 
-  const map: WarMap = { size: n, tiles, ...houses, battle: { zones, bases, plots } };
+  // The humans and the hive are as far left as right of the robots, so the circle through all three has one unknown.
+  const [left, , top] = bases, midY = ((left.x - top.x) ** 2 + left.y ** 2 - top.y ** 2) / (2 * (left.y - top.y));
+  const map: WarMap = { size: n, tiles, ...houses, battle: { zones, bases, plots, round: { x: top.x, y: midY, r: midY - top.y + BASE_RADIUS } } };
   const props = placeProps(map);
   attachCover(map, coverOf(props));
   map.stash = stashesOf(map, props);

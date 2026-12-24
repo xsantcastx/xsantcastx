@@ -51,6 +51,12 @@ describe('the zone battle map', () => {
     expect(bases.map(b => circleFree(map, b.x, b.y, SOLDIER_RADIUS))).toEqual([false, false, true]);
   });
 
+  it('has all three bases on its round map', () => {
+    const { x, y, r } = map.battle!.round;
+    for (const b of bases) expect(Math.hypot(b.x - x, b.y - y) + b.radius).withContext(b.side).toBeCloseTo(r, 3);
+    for (const z of zones) expect(Math.hypot(z.x - x, z.y - y) + z.radius).withContext(z.id).toBeLessThan(r);
+  });
+
   it('lets nobody stand where Ashfall has its Arena', () => {
     const from = tileOf(map, zone('middle').x, zone('middle').y);
     let inside = 0;

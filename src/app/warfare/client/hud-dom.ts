@@ -438,9 +438,10 @@ export function paintMap(cv: HTMLCanvasElement, world: World, me: Soldier, mates
   const g = cv.getContext('2d')!;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, size, size);
-  const across = world.map.size * TILE, k = size / across, c = across / 2;
+  const across = world.map.size * TILE, view = world.map.battle?.round, k = view ? size / (view.r * 2.06) : size / across, c = across / 2;
   g.save();
   g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); g.clip();
+  if (view) g.translate(size / 2 - view.x * k, size / 2 - view.y * k);
   if (world.map.battle) drawBattle(g, world.map.battle, k, size); else {
   const heat = ['#1b1712', '#211812', '#281813', '#2f1714', '#371514'];
   for (let h = 5; h >= 1; h--) {

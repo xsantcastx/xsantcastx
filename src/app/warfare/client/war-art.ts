@@ -61,13 +61,14 @@ export function drawPoints(g: CanvasRenderingContext2D, world: World, me: string
 const BASE_INK: Readonly<Record<Side, string>> = { humans: '#7fb2ff', hive: '#d257e8', robots: '#9aa3a0' };
 
 /** Under everything on a zone battle's round map: the three homes, the zones between them and the streets that join them. */
-export function drawBattle(g: CanvasRenderingContext2D, { zones, bases }: BattlePlan, k: number, size: number): void {
-  g.fillStyle = '#17130f'; g.fillRect(0, 0, size, size);
+export function drawBattle(g: CanvasRenderingContext2D, { zones, bases, round }: BattlePlan, k: number, size: number): void {
+  const wash = () => g.fillRect(round.x * k - size / 2, round.y * k - size / 2, size, size);
+  g.fillStyle = '#17130f'; wash();
   const at = new Map<string, { x: number; y: number }>([...zones.map(z => [z.id, z] as const), ...bases.map(b => [b.side, b] as const)]);
   for (const b of bases) {
     const glow = g.createRadialGradient(b.x * k, b.y * k, 0, b.x * k, b.y * k, size * 0.42);
     glow.addColorStop(0, BASE_INK[b.side] + '55'); glow.addColorStop(1, BASE_INK[b.side] + '00');
-    g.fillStyle = glow; g.fillRect(0, 0, size, size);
+    g.fillStyle = glow; wash();
   }
   g.strokeStyle = 'rgba(176,138,74,0.4)'; g.lineWidth = 1.5;
   for (const from of [...zones, ...bases]) for (const to of from.links) { const b = at.get(to)!; g.beginPath(); g.moveTo(from.x * k, from.y * k); g.lineTo(b.x * k, b.y * k); g.stroke(); }
