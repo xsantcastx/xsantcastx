@@ -30,6 +30,9 @@ button:active { transform: translateY(2px); }
 /* Corners */
 .fr-tr { position: absolute; z-index: 3; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); display: flex; gap: 6px; }
 .fr-icon { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; color: rgb(222 200 158); }
+.fr-icon.named { width: auto; min-width: 46px; padding: 5px 6px 4px; align-content: space-between; }
+.fr-icon.named svg { width: 20px; height: 20px; }
+.fr-icon small { font-size: 13px; line-height: 1; }
 .fr-icon.on { color: rgb(255 214 130); box-shadow: var(--rim), 0 0 12px rgb(255 150 60 / 0.6); }
 .fr-tl { position: absolute; z-index: 2; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); height: 46px; padding: 0 16px; display: flex; align-items: center; gap: 18px; font-size: 19px; pointer-events: none; }
 .fr-tl span { display: flex; align-items: center; gap: 7px; }
@@ -73,6 +76,10 @@ em svg { width: 17px; height: 17px; }
 .fr-n u { text-decoration: none; color: rgb(255 214 110); }
 .fr-prog { position: absolute; left: 8px; right: 8px; bottom: 4px; height: 4px; background: rgb(10 8 7); }
 .fr-prog b { display: block; height: 100%; background: rgb(255 208 110); }
+.fr-card .fr-hard { font-weight: 700; color: rgb(255 176 96); }
+.fr-card .h-1 { color: rgb(170 226 130); }
+.fr-card .h-2 { color: rgb(255 222 120); }
+.fr-card .h-5 { color: rgb(255 128 96); }
 .fr-skulls { display: flex; height: 19px; gap: 1px; color: rgb(240 226 200); }
 .fr-skulls svg { width: 18px; height: 18px; }
 .fr-two { display: grid; gap: 8px; }
@@ -176,7 +183,7 @@ h2 { font-size: 28px; line-height: 1.15; text-align: center; }
   .fr-card { height: 104px; flex-basis: 112px; padding: 5px 4px 6px; }
   .fr-card b { font-size: 13px; }
   .fr-card small { font-size: 14px; }
-  .p-build small { display: none; }
+  .p-build small, .fr-skulls { display: none; }
   .fr-go { height: 58px; font-size: 20px; }
   .fr-hint { font-size: 18px; }
   .fr-foot { gap: 6px; bottom: max(6px, env(safe-area-inset-bottom)); }
