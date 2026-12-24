@@ -7,6 +7,8 @@ import { AdditiveBlending, CanvasTexture, Color, DynamicDrawUsage, InstancedMesh
 import { itemDef, type Rarity, RARITIES } from '../sim/items';
 import type { Pile } from '../sim/loot';
 import { TILE } from '../sim/rules';
+import { gunRecord } from '../sim/guns';
+import { skinDef } from '../sim/skins';
 import type { World } from '../sim/world';
 
 const MAX = 40;
@@ -19,9 +21,10 @@ const BEAM: Readonly<Record<Rarity, { h: number; w: number; color: number; a: nu
   legendary: { h: 3.8, w: 0.66, color: 0xffa62b, a: 0.85 },
 };
 
-export function bestRarity(p: Pile): Rarity {
+/** A gun counts for its skin too: a purple gun calls like any other purple thing. */
+export function bestRarity(w: World, p: Pile): Rarity {
   let best = 0;
-  for (const i of p.items) best = Math.max(best, RARITIES.indexOf(itemDef(i.id)?.rarity ?? 'common'));
+  for (const i of p.items) best = Math.max(best, RARITIES.indexOf(itemDef(i.id)?.rarity ?? 'common'), RARITIES.indexOf(skinDef(i.serial && gunRecord(w.armory, i.serial)?.skin)?.rarity ?? 'common'));
   return RARITIES[best];
 }
 
@@ -64,7 +67,7 @@ export class LootBeams {
     for (const p of world.loot.piles) {
       if (n >= MAX) break;
       if (!near(p.x, p.y)) continue;
-      const b = BEAM[bestRarity(p)];
+      const b = BEAM[bestRarity(world, p)];
       if (!b || !seen(p.x, p.y, 0.2)) continue;
       this.m.makeScale(b.w, b.h, b.w).setPosition(p.x / TILE, 0.02, p.y / TILE);
       this.mesh.setMatrixAt(n, this.m);

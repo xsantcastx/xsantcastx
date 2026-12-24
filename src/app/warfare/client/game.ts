@@ -1978,7 +1978,7 @@ export class WarfareGame {
     for (const a of rec?.attachments ?? []) { const m = itemDef(a.id)?.attachment?.mount; if (m) atts[m] = a.id; }
     const held = this.me.guns.find(g => g.serial === inst.serial);
     const kills = Object.values(rec?.kills ?? {}).reduce((a, b) => a + (b ?? 0), 0);
-    return { serial: inst.serial, ammo: held ? held.ammo : inst.ammo, atts, kills, name: rec?.name ?? undefined };
+    return { serial: inst.serial, ammo: held ? held.ammo : inst.ammo, atts, kills, name: rec?.name ?? undefined, ...(rec?.skin ? { skin: rec.skin } : {}) };
   }
 
   bagView(): BagView {
@@ -2098,7 +2098,7 @@ export class WarfareGame {
 
   /** What a pile is called: its best item, and how many more lie with it; a dead soldier's bag by its owner. */
   private pileName(p: World['loot']['piles'][number]): { label: string; color: string } {
-    const t = this.host.t, rarity = bestRarity(p), color = RARITY_COLOR[rarity];
+    const t = this.host.t, rarity = bestRarity(this.world, p), color = RARITY_COLOR[rarity];
     if (p.of) return { label: p.of === ME ? t('warfare.loot.yourBag') : t('warfare.loot.bagOf', { name: this.world.soldiers.get(p.of)?.name ?? this.net?.nameOf(p.of) ?? '?' }), color };
     const best = p.items.find(i => (itemDef(i.id)?.rarity ?? 'common') === rarity) ?? p.items[0];
     return { label: this.itemName(best) + (p.items.length > 1 ? `  +${p.items.length - 1}` : ''), color };
