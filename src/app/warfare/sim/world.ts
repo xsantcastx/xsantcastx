@@ -45,7 +45,7 @@ import {
 import type { Told } from './online';
 import { createHordes, hordeFalls, type HordeHooks, type HordeNews, hordeSpeed, type HordeState, hordeTick } from './horde';
 import { type Growth, grow, has, POINTS, POWER } from './ranks';
-import { type SkinBook, skinKill, wearSkins } from './skins';
+import { paintBotGun, type SkinBook, skinKill, wearSkins } from './skins';
 import { createForeman, foremanFalls, foremanMinds, type ForemanNews, type ForemanState, FOREMAN, foremanStep, foremanTick, radiation } from './meltdown';
 import { createSiege, DEAD, fence, howl, maul, type Siege, SIEGE, siegeAgain, type SiegeHooks, siegeKit, type SiegeNews, type SiegeSide, siegeSpeed, siegeTick, siegeTurn, siegeWay } from './siege';
 import type { SeasonBook } from './season';
@@ -582,7 +582,9 @@ function rearm(w: World, s: Soldier): void {
   for (const slot of [0, 1] as const) {
     if (gunRecord(w.armory, s.guns[slot].serial)?.holder === s.id) continue;
     const id = START_KIT[slot];
-    s.guns[slot] = { id, ammo: WEAPONS[id].magazine, serial: issueGun(w.armory, w.ledger, w.time, id, s).serial };
+    const g = issueGun(w.armory, w.ledger, w.time, id, s);
+    if (s.bot && slot === 0) paintBotGun(g);
+    s.guns[slot] = { id, ammo: WEAPONS[id].magazine, serial: g.serial };
   }
   wearSkins(w, s);
 }

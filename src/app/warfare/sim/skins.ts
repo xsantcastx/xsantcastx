@@ -7,23 +7,25 @@
  * A painted gun keeps its paint, so whoever takes it off your body carries your colours. Looks only: a skin never
  * changes a number in a fight. Pure TypeScript, no DOM: the server runs it too.
  */
-import { gunRecord } from './guns';
+import { type GunRecord, gunRecord } from './guns';
+import type { Rarity } from './items';
 import { record } from './ledger';
 import { WEAPONS, type WeaponId } from './rules';
 import type { Soldier, World } from './world';
 
-export interface Skin { id: string; color: string; kills: number }
+/** `rarity`: from rare up the paint glows, sparkles and colours its shots (client/fx/gun-skins.ts). */
+export interface Skin { id: string; color: string; kills: number; rarity: Rarity }
 
 /** In the order you buy them. The first comes on the first evening; all seven on one gun take 3,075 kills. */
 export const SKINS: readonly Skin[] = [
-  { id: 'factory', color: '#5b544a', kills: 0 },
-  { id: 'ash', color: '#8d877c', kills: 25 },
-  { id: 'moss', color: '#4e5a32', kills: 50 },
-  { id: 'rust', color: '#8a3f1e', kills: 100 },
-  { id: 'bone', color: '#d9ccb0', kills: 200 },
-  { id: 'night', color: '#1f2633', kills: 400 },
-  { id: 'ember', color: '#c4541f', kills: 800 },
-  { id: 'blood', color: '#6e1717', kills: 1500 },
+  { id: 'factory', color: '#5b544a', kills: 0, rarity: 'common' },
+  { id: 'ash', color: '#8d877c', kills: 25, rarity: 'common' },
+  { id: 'moss', color: '#4e5a32', kills: 50, rarity: 'uncommon' },
+  { id: 'rust', color: '#8a3f1e', kills: 100, rarity: 'rare' },
+  { id: 'bone', color: '#d9ccb0', kills: 200, rarity: 'rare' },
+  { id: 'night', color: '#2a1648', kills: 400, rarity: 'epic' },
+  { id: 'ember', color: '#c4541f', kills: 800, rarity: 'legendary' },
+  { id: 'blood', color: '#6e1717', kills: 1500, rarity: 'legendary' },
 ];
 
 /** One soldier's skins for one gun model: kills left to spend, how many skins are bought, and the one they wear. */
@@ -45,7 +47,7 @@ function dayColour(day: number): string {
 
 export function skinDef(id: string | undefined): Skin | undefined {
   const day = dayOfSkin(id);
-  return day === null ? SKINS.find(s => s.id === id) : { id: daySkin(day), color: dayColour(day), kills: 0 };
+  return day === null ? SKINS.find(s => s.id === id) : { id: daySkin(day), color: dayColour(day), kills: 0, rarity: 'epic' };
 }
 
 const bookOf = (s: Soldier, weapon: WeaponId): GunSkins => s.skins?.[weapon] ?? { kills: 0, bought: 0, on: 'factory' };
@@ -94,6 +96,19 @@ export function wearSkins(w: World, s: Soldier): void {
     const g = gunRecord(w.armory, serial), on = bookOf(s, id).on;
     if (g && !g.skin && on !== 'factory') g.skin = on;
   }
+}
+
+/**
+ * One bot in seven carries a gun that glows: beat them and it is yours until you die, so the best skins are seen, and
+ * held, long before they are earned. Out of a hundred: 5 Rust, 4 Bone, 3 Night, 1 Ember, 1 Blood.
+ */
+const CARRIED: readonly (readonly [string, number])[] = [['rust', 5], ['bone', 4], ['night', 3], ['ember', 1], ['blood', 1]];
+export function paintBotGun(g: GunRecord): void {
+  // From the gun's serial, not the front's dice: the fights that follow stay as they were.
+  let h = 7;
+  for (let i = 0; i < g.serial.length; i++) h = Math.imul(h ^ g.serial.charCodeAt(i), 0x01000193) >>> 0;
+  let roll = ((h ^ (h >>> 15)) >>> 0) % 100;
+  for (const [id, n] of CARRIED) { if (roll < n) { g.skin = id; return; } roll -= n; }
 }
 
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);

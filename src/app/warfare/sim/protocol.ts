@@ -240,7 +240,7 @@ export interface BagStateMsg {
   equip: Partial<Record<EquipSlot, number>>;
   atts: Record<string, string[]>;
   scrap: number;
-  /** Kills to spend and skins bought per gun model, and the skins on the two guns in hand by serial (sim/skins.ts). */
+  /** Kills to spend and skins bought per gun model, and the skins on the guns they carry by serial (sim/skins.ts). */
   skins: SkinBook;
   paint: Record<string, string>;
   /** What your named guns are called, by serial. */
@@ -253,8 +253,8 @@ export interface BagStateMsg {
   banner?: BannerState;
   days?: number[];
 }
-/** Server → its owner only, when their stash changed (sim/stash.ts): what lies where on each page, and the parts on its guns. An older browser ignores it. */
-export interface StashMsg { pages: [number, number, number, 0 | 1][][]; items: ItemView[]; atts: Record<string, string[]> }
+/** Server → its owner only, when their stash changed (sim/stash.ts): what lies where on each page, and the parts and skins on its guns. An older browser ignores it. */
+export interface StashMsg { pages: [number, number, number, 0 | 1][][]; items: ItemView[]; atts: Record<string, string[]>; paint?: Record<string, string> }
 /** Server → its owner, once per heartbeat-sensor pulse: [x, y, 1 = the dead]. */
 export interface BeatMsg { b: [number, number, 0 | 1][] }
 
