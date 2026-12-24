@@ -274,7 +274,7 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > game"):** Haven and the eight districts each have their own scanned ground and walls, roofs, lamp colours, mist, grade and
 > landmark (`client/world/`). Lamps are baked once into a map of the city from above. House walls, doors and windows stand
 > full height again (they were cut off a metre up). Out of sight is dim, not black; people there are still hidden. Card
-> `docs/warfare/design/world-look.md`; CC0 sources in `scripts/warfare-world/`.
+> `docs/warfare/world-look.md`; CC0 sources in `scripts/warfare-world/`.
 > Watch: frame rate on a real phone, never measured.
 
 ---
