@@ -12,6 +12,7 @@
  * Pure TypeScript, no DOM: the server runs it too.
  */
 import { type ArenaOp, arenaOp } from './arena';
+import { type SiegeOp, siegeOp } from './siege';
 import { readyThrowable } from './arms';
 import { gunRecord } from './guns';
 import {
@@ -56,7 +57,9 @@ export type BagOp =
   | { op: 'xwish'; id: string; price: number }
   | { op: 'xback'; n: number }
   | { op: 'xcollect' }
-  | ArenaOp;
+  | ArenaOp
+  // Zombies vs Humans: be the first zombie, or play the next night now (sim/siege.ts).
+  | SiegeOp;
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
@@ -182,6 +185,7 @@ export function bareSlot(s: Soldier, id: string): EquipSlot | null {
 /** Apply one action from the Bag screen. False (and nothing changed) when it is not allowed. */
 export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
   if (op.op === 'arena') return arenaOp(w, s, op);
+  if (op.op === 'siege') return siegeOp(w, s, op);
   if (!s.alive || s.risen || s.pit) return false;
   const size = sizer(w);
   let ok = false;

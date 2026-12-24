@@ -9,6 +9,8 @@
  * tougher, the last survivor given away so nobody can hide the round out), with Left 4 Dead's waves on top: without
  * them the first minutes, one zombie against eleven guns, are dull for both sides.
  *
+ * When the result has been read the next night begins by itself, with the same people: friends stay together.
+ *
  * It runs on the war's own world: `World.siege` is set and world.ts leaves the war's clockwork out. Nothing here is
  * saved or taken home. Pure TypeScript, no DOM; only types come from world.ts, which lends what it needs.
  */
@@ -20,7 +22,7 @@ import { centreOf, clearWalk, floorKind, tileOf } from './nav';
 import { MAP_TILES, SOLDIER_HP, SOLDIER_RADIUS, TILE, WEAPONS, ZOMBIE_RADIUS } from './rules';
 import { gunRecord } from './guns';
 import { sizer } from './loot';
-import { openingBlocksMove } from './houses';
+import { applyOpeningState, openingBlocksMove, openingState } from './houses';
 import { skyOfTurn, WEATHER } from './weather';
 import type { Soldier, World, Zombie } from './world';
 import { DAY_CYCLE_S, kindOf, NIGHT_S, rise, zombieHp, type ZombieKind } from './zombies';
@@ -102,6 +104,8 @@ export interface SiegeView {
 }
 
 export interface Siege {
+  /** Nights since this front opened. */
+  round: number;
   phase: SiegePhase;
   until: number;
   dusk: number;
@@ -121,17 +125,29 @@ export interface Siege {
   board?: SiegeRow[];
   /** Where the bots hold out, and when they move on. */
   camp: { x: number; y: number; until: number } | null;
+  /** Kills on the ledger before this round: [zombies, turned]. */
+  before: Map<string, readonly [number, number]>;
+  /** Doors and windows as the city had them. */
+  doors: readonly (readonly [number, number])[];
   /** Online: what the server said. */
   told?: SiegeView;
 }
 
 export type SiegeNews = 'first' | 'turned' | 'wave' | 'last' | 'over';
-export const createSiege = (time: number): Siege => ({
-  phase: 'ready', until: time + SIEGE.readyS, dusk: time + SIEGE.readyS, wave: 0, waveAt: 0, queue: [], raiseAt: 0,
+export const createSiege = (time: number, map: WarMap): Siege => ({
+  round: 1, before: new Map(), doors: [...(map.openings?.values() ?? [])].map(o => [o.i, openingState(o)] as const), phase: 'ready', until: time + SIEGE.readyS, dusk: time + SIEGE.readyS, wave: 0, waveAt: 0, queue: [], raiseAt: 0,
   field: new Float32Array(MAP_TILES * MAP_TILES).fill(Infinity), fieldAt: 0, eager: new Set(), turned: new Map(), last: null, camp: null,
 });
 
-export interface SiegeHooks { sees: (w: World, s: Soldier, x: number, y: number) => boolean }
+export interface SiegeHooks {
+  sees: (w: World, s: Soldier, x: number, y: number) => boolean;
+  /** Back to the start kit, alive and human. */
+  fresh: (w: World, s: Soldier) => void;
+  /** One more bot. */
+  bot: (w: World) => void;
+}
+/** What a player may ask of the round: to be the first zombie (or not after all), and the next night at once. */
+export type SiegeOp = { op: 'siege'; do: 'first'; on: boolean } | { op: 'siege'; do: 'again' };
 
 /** World time of a round that starts about now: half a minute before a night with a sky you can see through. */
 export function siegeStart(now: number): number {
@@ -328,10 +344,17 @@ export function siegeAgain(w: World, s: Soldier, hooks: SiegeHooks): void {
   rise(w, s, 'siege', 'risen', true);
 }
 
-export function volunteer(w: World, s: Soldier, on: boolean): boolean {
+export function siegeOp(w: World, s: Soldier, op: SiegeOp): boolean {
   const g = w.siege;
-  if (!g || g.phase !== 'ready') return false;
-  if (on) g.eager.add(s.id); else g.eager.delete(s.id);
+  if (!g) return false;
+  if (op.do === 'again') {
+    // Alone among bots nobody else is still reading.
+    if (g.phase !== 'over' || [...w.soldiers.values()].some(o => !o.bot && o !== s)) return false;
+    g.until = w.time;
+    return true;
+  }
+  if (g.phase !== 'ready') return false;
+  if (op.on) g.eager.add(s.id); else g.eager.delete(s.id);
   return true;
 }
 
@@ -351,7 +374,7 @@ function firstOnes(w: World): Soldier[] {
 /** Once per step, after everybody moved. */
 export function siegeTick(w: World, dt: number, hooks: SiegeHooks): void {
   const g = w.siege!;
-  if (g.phase === 'over') return;
+  if (g.phase === 'over') { if (w.time >= g.until) anew(w, g, hooks); return; }
   if (w.time >= g.fieldAt) { g.fieldAt = w.time + 0.4; spread(w, g); }
   for (const s of w.soldiers.values()) if (isHuman(s) && s.hp < SOLDIER_HP && w.time - (s.hurtAt ?? 0) > SIEGE.restS) s.hp = Math.min(SOLDIER_HP, s.hp + SIEGE.healPerS * dt);
   if (g.phase === 'ready') {
@@ -393,9 +416,36 @@ function finish(w: World, g: Siege, win: SiegeSide): void {
   g.win = win;
   g.board = [...w.soldiers.values()].map((s): SiegeRow => {
     const st = statsOf(w.ledger, s.id);
-    return [s.id, s.name, Math.round((g.turned.get(s.id) ?? w.time) - g.dusk), st.zombieKills, st.risenKills];
+    const [z, r] = g.before.get(s.id) ?? [0, 0];
+    return [s.id, s.name, Math.max(0, Math.round((g.turned.get(s.id) ?? w.time) - g.dusk)), st.zombieKills - z, st.risenKills - r];
   }).sort((a, b) => b[2] - a[2] || b[3] + b[4] * 5 - a[3] - a[4] * 5);
   tell(w, 'over', null, humansOf(w).length, win);
+}
+
+/** The next night: everybody human again with the start kit, the places of those who left filled by bots, the city as it was. */
+function anew(w: World, old: Siege, hooks: SiegeHooks): void {
+  let start = siegeStart(w.time);
+  for (let d = 1; start <= w.time; d++) start = siegeStart(w.time + d * DAY_CYCLE_S);
+  w.time = start; // nothing that was running outlives the jump
+  w.zombies.length = 0;
+  w.arms.live = [];
+  w.loot.piles = [];
+  w.loot.crates.clear();
+  w.loot.rev++;
+  for (const [i, state] of old.doors) {
+    const o = w.map.openings?.get(i);
+    if (!o || openingState(o) === state) continue;
+    applyOpeningState(o, state);
+    w.events.push({ type: 'opening', i, s: state, why: 'damage' });
+  }
+  const g = w.siege = { ...createSiege(w.time, w.map), round: old.round + 1, doors: old.doors };
+  w.armory.guns.clear(); // what was found last night is gone
+  for (const s of w.soldiers.values()) {
+    const st = statsOf(w.ledger, s.id);
+    g.before.set(s.id, [st.zombieKills, st.risenKills]);
+    hooks.fresh(w, s);
+  }
+  while (w.soldiers.size < SIEGE.seats) hooks.bot(w);
 }
 
 /** The round as `id` may know it. */

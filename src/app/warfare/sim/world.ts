@@ -364,7 +364,7 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0, mode:
     recap: createRecap(startTime),
   };
   if (mode === 'siege') {
-    w.siege = createSiege(startTime);
+    w.siege = createSiege(startTime, w.map);
     for (let i = 0; i < bots; i++) addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true);
     return w;
   }
@@ -528,7 +528,15 @@ const undeadHooks = {
   },
 };
 
-const siegeHooks: SiegeHooks = { sees: (w, s, x, y) => canSee(w, s, x, y) };
+const siegeHooks: SiegeHooks = {
+  sees: (w, s, x, y) => canSee(w, s, x, y),
+  fresh: respawn,
+  bot: w => {
+    let n = 0;
+    while (w.soldiers.has(`bot-${n}`)) n++;
+    addSoldier(w, `bot-${n}`, BOT_NAMES[n % BOT_NAMES.length], true);
+  },
+};
 
 function respawn(w: World, s: Soldier): void {
   s.alive = true;
@@ -554,9 +562,11 @@ function respawn(w: World, s: Soldier): void {
   s.brain = null;
   s.armsNext = null;
   s.blindUntil = 0;
+  s.slowUntil = 0;
   placeInHaven(w, s);
-  if (s.bot) deployBot(w, s);
+  if (s.bot && !w.siege) deployBot(w, s);
   freshBag(w, s);
+  if (w.siege) siegeKit(w, s);
   record(w.ledger, { t: w.time, kind: 'spawn', actor: s.id, x: s.x, y: s.y });
 }
 
