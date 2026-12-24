@@ -370,6 +370,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > `client/skill-cards.ts`; card `docs/warfare/design/skill-tree.md`. Death takes level and skills (owner: "wipe everything like
 > if it was hardcore"); one tap builds the old build again, level by level. Watch: a Level 40 against a beginner, never measured on
 > people. Next, in its own thread: forms you turn into.
+> Made easier the same day (PR 181): the health orb opens the tree, roads carry their style's name, and on phones the steps
+> you can take wear a ring and the main buttons come back after learning.
 >
 > **2026-12-24, Warfare: a bigger map for zone battles (owner: "we need a bigger map ... Battlefield style"):** 195 x 195
 > tiles beside Ashfall, which is unchanged: seven zones, a safe base for the humans, a hive, and an empty third base for
@@ -379,8 +381,6 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > **2026-12-24, Warfare invite link (ideas board 83, owner: yes):** Invite a friend in Haven shares or copies a link; whoever
 > opens it lands in your party (`sim/party.ts` `join`), and waits for you if you are away. Online only, no new protocol
 > number. Card `docs/warfare/design/party-link.md`.
-> Made easier the same day (PR 181): the health orb opens the tree, roads carry their style's name, and on phones the steps
-> you can take wear a ring and the main buttons come back after learning.
 
 ---
 
