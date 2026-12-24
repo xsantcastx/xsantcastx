@@ -287,6 +287,7 @@ export class BagPanel {
 
   /** Do it and draw what came of it. */
   private act(op: BagOp): boolean {
+    this.stash.kept = op.op === 'stashAll';
     const ok = this.host.op(op);
     this.card.classList.remove('wf-b-card-on');
     this.drawn = '';

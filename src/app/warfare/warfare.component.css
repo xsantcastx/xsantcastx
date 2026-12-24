@@ -940,6 +940,7 @@
 :host ::ng-deep .wf-b-sort { margin-left: auto; }
 :host ::ng-deep .wf-b-safe { margin: 6px 0 0; text-align: center; font: 400 16px var(--wf-serif); color: var(--wf-good); }
 :host ::ng-deep .wf-b-safe.wf-b-c-poor { color: rgb(240 110 92); }
+:host ::ng-deep .wf-b-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font: 400 17px var(--wf-serif); color: rgb(200 184 150); text-align: center; }
 :host ::ng-deep .wf-b-kits { display: none; }
 :host ::ng-deep .wf-b-kitting :is(.wf-b-stabs, .wf-b-grid) { display: none; }
 /* As big as the page it stands in for, so nothing jumps. */

@@ -46,12 +46,14 @@ export class StashPage {
   private readonly kits: HTMLElement;
   private readonly safe: HTMLElement;
   kitsOn = false;
+  /** "Store loot" was pressed: say what it leaves you, until you do something else. */
+  kept = false;
   /** The kit whose Save was pressed once: the next press writes over it. */
   private over = -1;
   private view: StashView | null = null;
   /** A page just bought: shown as soon as it is there. */
   private want = 0;
-  /** Phones: the first tap on the page for sale says what it costs, the second buys it. */
+  /** The first press on the page for sale says what it costs, the second buys it: no single click spends Scrap. */
   private armed = false;
 
   constructor(stage: HTMLElement, private readonly t: Translate, private readonly touch: boolean, private readonly square: (parent: HTMLElement, it: BagCell) => HTMLElement, private readonly op: (op: StashOp) => boolean, private readonly face: (parent: HTMLElement, id: string) => void) {
@@ -74,7 +76,7 @@ export class StashPage {
     this.panel.style.setProperty('--rows', String(v.rows));
     const lack = this.kitsOn && v.kits!.some(k => k?.lines.some(l => l.lack));
     this.safe.classList.toggle('wf-b-c-poor', lack);
-    this.safe.textContent = this.t(lack ? 'warfare.kit.missing' : this.kitsOn ? 'warfare.kit.hint' : 'warfare.stash.safe');
+    this.safe.textContent = this.t(lack ? 'warfare.kit.missing' : this.kitsOn ? 'warfare.kit.hint' : this.kept ? 'warfare.stash.kept' : 'warfare.stash.safe');
     if (this.kitsOn) { this.drawKits(v.kits!); return; }
     if (this.want && v.pages[this.want]) { this.page = this.want; this.want = 0; }
     this.page = Math.min(this.page, v.pages.length - 1);
@@ -82,6 +84,7 @@ export class StashPage {
     this.grid.style.setProperty('--cols', String(v.cols));
     this.grid.style.setProperty('--rows', String(v.rows));
     this.grid.replaceChildren(...Array.from({ length: v.cols * v.rows }, () => { const c = document.createElement('div'); c.className = 'wf-b-cell'; return c; }));
+    if (v.pages.every(p => !p.length)) make('div', 'wf-b-empty', this.grid, this.t(`warfare.stash.empty.${this.touch ? 'tap' : 'click'}`));
     for (const it of v.pages[this.page]) {
       const b = this.square(this.grid, it);
       layAt(b, it);
@@ -134,7 +137,7 @@ export class StashPage {
     const t = this.t;
     this.tabs.replaceChildren();
     v.pages.forEach((_, i) => {
-      const b = make('button', `wf-b-btn wf-b-stab${i === this.page ? ' on' : ''}`, this.tabs, ROMAN[i]);
+      const b = make('button', `wf-b-btn wf-b-stab${i === this.page ? ' on' : ''}`, this.tabs, String(i + 1));
       b.type = 'button';
       b.dataset['page'] = String(i);
       b.setAttribute('aria-label', t('warfare.stash.page', { n: i + 1 }));
@@ -143,14 +146,14 @@ export class StashPage {
     });
     if (v.next !== null && v.pages.length < STASH_PAGES) {
       const poor = v.scrap < v.next;
-      const b = make('button', `wf-b-btn wf-b-stab wf-b-snew${poor ? ' wf-b-c-poor' : ''}`, this.tabs, this.armed ? t('warfare.stash.buyNow', { n: v.next.toLocaleString() }) : `+ ${v.next.toLocaleString()}`);
+      const b = make('button', `wf-b-btn wf-b-stab wf-b-snew${poor ? ' wf-b-c-poor' : ''}`, this.tabs, this.armed ? t('warfare.stash.buyNow', { n: v.next.toLocaleString() }) : t('warfare.stash.more'));
       b.type = 'button';
       b.title = t('warfare.stash.buy', { n: v.next.toLocaleString() });
       b.setAttribute('aria-label', b.title);
       b.setAttribute('aria-disabled', String(poor));
       b.dataset['testid'] = 'wf-stash-buy';
       b.addEventListener('click', () => {
-        if (this.touch && !poor && !this.armed) { this.armed = true; this.drawTabs(v); return; }
+        if (!this.armed) { this.armed = true; this.drawTabs(v); return; }
         this.armed = false;
         this.want = v.pages.length;
         if (poor || !this.op({ op: 'stashPage' })) {
@@ -179,4 +182,3 @@ export class StashPage {
 
 /** Pictures on a kit's one line: what a phone shows at a size you can tell apart. */
 const KIT_PICS = 9;
-const ROMAN = ['I', 'II', 'III', 'IV', 'V'];

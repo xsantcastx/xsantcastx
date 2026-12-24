@@ -24,7 +24,7 @@ die, I die poor out there and rich in here."
 2. One click (or tap) moves a thing across, either way. Dragging puts it on an exact cell, on your body or on a gun.
 3. "Store loot" puts everything away in one press except what the next trip needs: rounds for the guns you carry,
    medicine and grenades. "Sort" joins stacks and tidies up.
-4. Pages I to V are tabs, so nothing scrolls. Two are yours from the start; the next one shows its price.
+4. Pages 1 to 5 are tabs, so nothing scrolls. Two are yours from the start. "+ Page" says its price, a second press buys it.
 5. What is in the stash is yours even if you die. What you carry is not.
 6. "Kits" beside "Store loot" turns the page into three saved kits: see [saved-kits.md](saved-kits.md).
 

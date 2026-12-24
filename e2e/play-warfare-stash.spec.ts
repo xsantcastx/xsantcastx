@@ -59,6 +59,8 @@ test('store loot, take it back, buy a page, and keep it all through a reload and
   expect(await call(page, h => h.bag().items.some(i => i.id === 'ammo_rifle') && h.bag().items.some(i => i.id === 'bandage'))).toBe(true);
 
   await page.getByTestId('wf-stash-buy').click();
+  await expect(page.getByTestId('wf-scrap')).toHaveText('300'); // the first click only says the price
+  await page.getByTestId('wf-stash-buy').click();
   await expect(page.getByTestId('wf-scrap')).toHaveText('50');
   await expect(page.getByTestId('wf-stash').locator('[data-page="2"]')).toHaveAttribute('aria-pressed', 'true');
 
