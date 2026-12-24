@@ -1,9 +1,9 @@
-import { gunView, mountsOf, numbersWith } from '../client/gun-view';
+import { gunView, numbersWith } from '../client/gun-view';
 import { applyBagOp, applyBagState, bagState } from './bag';
 import { barFill, GUN_BARS, type GunBar, gunNumbers } from './gun-bars';
 import { gunRecord } from './guns';
 import { addToBag, equipped } from './inventory';
-import { GUN_CLASS, ITEMS } from './items';
+import { GUN_CLASS, ITEMS, mountsOf } from './items';
 import { sizer } from './loot';
 import { sanitizeBagOp } from './protocol';
 import { type WeaponId, WEAPONS } from './rules';
@@ -47,7 +47,7 @@ describe('Warfare: the gun screen', () => {
     expect(after.now).toEqual(said!);
     expect(after.bare).toEqual(before.now);
     expect(after.fitted).toBe(1);
-    expect(after.mounts.map(m => m.mount)).toEqual(mountsOf(GUN_CLASS['ridgeback']));
+    expect(after.mounts.map(m => m.mount)).toEqual(mountsOf('ridgeback'));
   });
 
   it('names your own gun and no other, and an online owner reads the name in their bag', () => {

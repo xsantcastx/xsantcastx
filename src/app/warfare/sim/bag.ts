@@ -389,7 +389,8 @@ export function gunParts(w: World, items: Iterable<ItemInst>, into: Record<strin
 /** The client side of `gunParts`: a record for each gun it is told about, enough for sizes, cards and stats. */
 export function learnGuns(w: World, atts: Record<string, string[]>, items: readonly ItemView[]): void {
   for (const [serial, ids] of Object.entries(atts)) {
-    const attachments = ids.map(id => ({ id, dmgPct: itemDef(id)?.attachment?.fx.dmgPct ?? 0 }));
+    // A newer server may name a part this browser has not heard of: it is left off, not asked for by a made-up file name.
+    const attachments = ids.flatMap(id => { const a = itemDef(id)?.attachment; return a ? [{ id, dmgPct: a.fx.dmgPct ?? 0 }] : []; });
     const g = w.armory.guns.get(serial);
     if (g) { g.attachments = attachments; continue; }
     const weapon = itemDef(items.find(v => v[3] === serial)?.[1] ?? '')?.gun?.weapon;

@@ -5,7 +5,7 @@
  * and the new part goes on at the joint.
  */
 import { Box3, type BufferGeometry, Group, Matrix4, type Mesh, type Object3D, Vector3 } from 'three';
-import type { Mount } from '../sim/items';
+import { itemDef, type Mount } from '../sim/items';
 import JOINTS from './gun-joints.json';
 
 export type Swap = 'barrel' | 'stock' | 'grip';
@@ -21,6 +21,13 @@ const SLACK = 0.004;
 
 /** Where a part comes off this gun, or undefined when it doesn't (pistols; the Stag's one-piece stock). */
 export const jointOf = (weapon: string, part: string): Joint | undefined => joints[weapon]?.[part as Swap];
+
+/**
+ * What is drawn of somebody else's gun on a phone. Every part is a draw call, and draw calls are what a phone runs out of
+ * first: 24 soldiers with all eight on would cost 192 of the 400 it has. These four change the gun's outline from above.
+ */
+const OUTLINE: readonly Mount[] = ['optic', 'muzzle', 'barrel', 'stock'];
+export const outlineOf = <T extends { id: string }>(atts: readonly T[] = []): T[] => atts.filter(a => OUTLINE.includes(itemDef(a.id)?.attachment?.mount as Mount));
 
 /** The triangles left once every shell inside one of these boxes is gone. `m` takes the file's numbers to metres. */
 export function cutShells(geo: BufferGeometry, m: Matrix4, boxes: readonly number[][]): BufferGeometry {

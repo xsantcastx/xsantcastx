@@ -26,7 +26,7 @@ import { record } from '../../src/app/warfare/sim/ledger';
 import { circleFree } from '../../src/app/warfare/sim/map';
 import { MAP_PX, TILE } from '../../src/app/warfare/sim/rules';
 import { TERRITORIES } from '../../src/app/warfare/sim/territory';
-import { inSafeZone, lineOfSight, type WarEvent } from '../../src/app/warfare/sim/world';
+import { canSeeSoldier, inSafeZone, lineOfSight, type WarEvent } from '../../src/app/warfare/sim/world';
 
 // Below the range the system hands to outgoing connections: a taken port makes the server wait for ever.
 const port = 21000 + Math.floor(Math.random() * 11000);
@@ -249,6 +249,30 @@ test('others are seen dressed and armed as they are, without what is in their ba
   const l = a.looks[b.id];
   assert.deepEqual(l.guns, b.me.guns.map(g => g.id));
   assert.ok(!JSON.stringify(l).includes(b.me.guns[0].serial), 'no serials of other people\'s guns');
+});
+
+test('the parts on a gun are told once, again when one changes, and only to those who see it', async () => {
+  const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
+  faceOff(a, b);
+  let told = 0;
+  a.room.onMessage('look', (m: LookMsg) => { if (b.id in m) told++; Object.assign(a.looks, m); });
+  const rec = a.front.world.armory.guns.get(b.me.guns[0].serial)!;
+  rec.attachments = [{ id: 'barrel_long', dmgPct: 0 }, { id: 'red_dot', dmgPct: 0 }];
+  await until('the parts', () => a.looks[b.id]?.parts[0].length === 2);
+  assert.deepEqual(a.looks[b.id].parts, [['barrel_long', 'red_dot'], []]);
+  const was = told;
+  await sleep(300);
+  assert.equal(told, was, 'nothing changed, nothing sent');
+  // Turned away: what he does to his gun behind your back is not told.
+  const w = a.front.world;
+  a.input.aim = Math.PI;
+  await until('losing sight', () => !canSeeSoldier(w, a.me, b.me));
+  await sleep(150);
+  rec.attachments = [];
+  await sleep(300);
+  assert.equal(a.looks[b.id].parts[0].length, 2);
+  a.input.aim = 0;
+  await until('seeing him again', () => a.looks[b.id].parts[0].length === 0);
 });
 
 test('a grenade and a blade swing reach both players', async () => {
