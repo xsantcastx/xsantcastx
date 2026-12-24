@@ -160,11 +160,12 @@ jobs:
           channelId: live
           projectId: xsantcastx-1694b
 
-  # Deploy preview for pull requests
+  # Deploy preview, only for pull requests labelled "preview" (add the label, then push or re-run).
+  # Firebase keeps a limited number of preview channels; one per pull request ran out and failed every run.
   deploy-preview:
     name: Deploy Preview
     needs: build
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'preview')
     runs-on: ubuntu-latest
     permissions:
       checks: write
