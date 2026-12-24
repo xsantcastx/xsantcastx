@@ -2596,6 +2596,7 @@ export class WarfareGame {
       if (e.code === 'KeyH' && !e.repeat) this.heal();
       const go = e.code === 'KeyE' ? this.useHere() : null;
       if (go) { this.keys.delete(e.code); if (!e.repeat) go(); return; }
+      if (e.code === 'KeyE' && !e.repeat) this.pressedUse = true;
       if (e.code === 'KeyQ') this.pressedSwap = this.me.active === 0 ? 1 : 0;
       if (e.code === 'KeyC') this.pressedStance = this.me.stance === 'crouch' ? 'stand' : 'crouch';
       if (e.code === 'KeyM' && this.hasMap()) this.mapOpen = !this.mapOpen;
