@@ -1797,3 +1797,13 @@
   /* 1366x768: the map no larger than the list beside it, so it clears the note. */
   .wf-l-page .wf-w-points .wf-l-map { width: min(240px, 31vh); height: min(240px, 31vh); }
 }
+/* Upright phones: a long name on the Season board keeps clear of its points, and the gun table's headings stay whole words. */
+@media (max-width: 600px) and (min-height: 521px) {
+  .wf-l-page .wf-w-season .wf-w-top li { grid-template-columns: 14px minmax(0, 1fr) auto; column-gap: 4px; padding: 3px 5px; }
+  .wf-l-page .wf-w-season .wf-w-top i { min-width: 0; }
+  .wf-l-page .wf-w-season .wf-w-top b { overflow-wrap: anywhere; }
+}
+@media (max-width: 380px) and (min-height: 521px) {
+  .wf-l-page [data-testid='wf-stats'] .wf-l-guntable td:first-child { width: 31%; }
+  .wf-l-page [data-testid='wf-stats'] .wf-l-guntable .head td { font-size: 11px; letter-spacing: 0; padding-inline: 2px; }
+}
