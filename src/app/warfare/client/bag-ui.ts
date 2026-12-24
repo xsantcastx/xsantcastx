@@ -394,10 +394,24 @@ export class BagPanel {
         b.dataset['from'] = 'ground';
         b.dataset['pile'] = String(p.pile);
       }
-      const all = el('button', 'wf-b-btn wf-b-takeall', row, t('warfare.bag.takeAll'));
+      // A dead soldier's bag is a lot: one click takes what you need (a loot filter), the rest is one click each.
+      const need = p.items.filter(it => wanted(it, v, guns)).map(it => it.uid);
+      if (!need.length) continue;
+      const all = el('button', 'wf-b-btn wf-b-takeall', row, t(need.length === p.items.length ? 'warfare.bag.takeAll' : 'warfare.bag.takeNeed'));
       all.type = 'button';
       all.dataset['testid'] = 'wf-take-all';
-      all.addEventListener('click', () => { this.host.op({ op: 'take', pile: p.pile }); this.drawn = ''; this.update(); });
+      all.addEventListener('click', () => {
+        if (need.length === p.items.length) { this.host.op({ op: 'take', pile: p.pile }); this.drawn = ''; this.update(); return; }
+        // One move at a time, under the server's ten bag moves a second.
+        const next = () => {
+          const uid = need.shift();
+          if (uid === undefined || !this.opened) return;
+          this.host.op({ op: 'take', pile: p.pile, uid });
+          this.drawn = ''; this.update();
+          if (need.length) window.setTimeout(next, 130);
+        };
+        next();
+      });
     }
 
     if (this.trading) this.renderVendor();
@@ -852,6 +866,23 @@ function usable(id: string, guns: BagCell[]): boolean {
   if (d?.attachment) return guns.some(g => fitsGun(id, g));
   if (d?.kind === 'ammo') return guns.some(g => `ammo_${WEAPONS[itemDef(g.id)!.gun!.weapon].calibre}` === d.id);
   return true;
+}
+
+/**
+ * What "Take what you need" picks up from a pile: rounds, meds, grenades and Scrap; attachments one of your
+ * guns takes; a gun or gear only for an empty slot, or gear with more armour or bag rows than what you wear.
+ */
+export function wanted(it: BagCell, v: BagView, guns: BagCell[]): boolean {
+  const d = itemDef(it.id);
+  if (!d) return false;
+  if (d.kind === 'ammo' || d.kind === 'attachment') return !guns.length || usable(it.id, guns);
+  if (d.gun) return d.slot === 'sidearm' ? !v.equip.sidearm : !v.equip.gun1 || !v.equip.gun2;
+  if ((d.gear || d.melee) && d.slot) {
+    const worn = v.equip[d.slot as EquipSlot], w = worn && itemDef(worn.id);
+    if (!w) return true;
+    return (d.gear?.armour ?? 0) > (w.gear?.armour ?? 0) || (d.gear?.bagRows ?? 0) > (w.gear?.bagRows ?? 0);
+  }
+  return true; // meds, grenades, valuables, sacks
 }
 
 function fitsGun(attId: string, gun: BagCell): boolean {

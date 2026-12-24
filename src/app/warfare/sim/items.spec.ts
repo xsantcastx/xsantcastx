@@ -1,4 +1,5 @@
 import { applyBagOp, refreshGear, reserveAmmo } from './bag';
+import { loadSoldier, saveSoldier } from './save';
 import { addToBag, allItems, bagRows, count, createInventory, defSize, equip, findSpot, moveInBag, newItem, placeInBag, spend } from './inventory';
 import { ARMOUR_CAP, CLASS_SIZE, type EquipSlot, GEAR_SIZE, GUN_CLASS, gunSize, gunStats, ITEMS, itemDef } from './items';
 import { bankValuables, deathDrop, lootTick, materialise, nearestCrate, RARE_PITY, rollTable, searchCrate, sizer, TABLES, tableOdds, takeFromPile } from './loot';
@@ -65,11 +66,11 @@ describe('Warfare bag: Tarkov-style grid', () => {
 
   it('tops up stacks before taking new cells, hands back what does not fit, and spends smallest stacks first', () => {
     const inv = createInventory();
-    expect(addToBag(inv, defSize, 'ammo_rifle', 100)).toBe(0);
+    expect(addToBag(inv, defSize, 'ammo_rifle', 400)).toBe(0);
     expect(inv.bag.length).toBe(2);
-    expect(count(inv, 'ammo_rifle')).toBe(100);
-    expect(spend(inv, 'ammo_rifle', 45)).toBe(45);
-    expect(count(inv, 'ammo_rifle')).toBe(55);
+    expect(count(inv, 'ammo_rifle')).toBe(400);
+    expect(spend(inv, 'ammo_rifle', 145)).toBe(145);
+    expect(count(inv, 'ammo_rifle')).toBe(255);
     // Fill the bag: 40 cells, then the rest comes back.
     expect(addToBag(inv, defSize, 'scrap', 500 * 45)).toBeGreaterThan(0);
   });
@@ -191,7 +192,10 @@ describe('Warfare loot: crates, drops, death bags, Scrap', () => {
     const w = createWorld(3, 0);
     const me = addSoldier(w, 'me', 'Tester', false), pal = addSoldier(w, 'pal', 'Friend', false);
     pal.x = me.x + 40 * TILE; pal.y = me.y;
-    const box = allItems(me.inv).find(i => i.id === 'ammo_rifle')!, n = box.qty, had = count(me.inv, 'ammo_rifle');
+    // Lay down a small second box: the start kit's rounds stay, so Mags has no reason to front you more in Haven.
+    const box = newItem(me.inv, 'ammo_rifle', 10), n = box.qty;
+    placeInBag(me.inv, sizer(w), box);
+    const had = count(me.inv, 'ammo_rifle');
     expect(applyBagOp(w, me, { op: 'drop', uid: box.uid })).toBeTrue();
     lootTick(w);
     expect(count(me.inv, 'ammo_rifle')).toBe(had - n);
@@ -279,3 +283,25 @@ function mulberry(a: number): () => number {
 function rollTableGun(w: World) {
   return materialise(w, [{ id: 'hornet', qty: 1 }], { x: 0, y: 0 })[0];
 }
+
+describe('Warfare ammo: one box per calibre (owner playtest 2026-12-24)', () => {
+  it('fits a whole trip of rounds in one cell', () => {
+    for (const c of ['rifle', 'pistol', 'shell', 'heavy'] as const) {
+      const d = itemDef(`ammo_${c}`)!;
+      expect([d.w, d.h]).toEqual([1, 1]);
+      expect(d.stack).withContext(c).toBeGreaterThanOrEqual(WEAPONS[Object.values(WEAPONS).find(g => g.calibre === c)!.id].magazine * 8);
+    }
+  });
+
+  it('joins boxes saved under the old, smaller size when the save is read, and keeps every round', () => {
+    const w = createWorld(7, 0, 100), me = addSoldier(w, 'me', 'me', false);
+    const before = count(me.inv, 'ammo_rifle');
+    for (let i = 0; i < 5; i++) expect(placeInBag(me.inv, sizer(w), newItem(me.inv, 'ammo_rifle', 60))).toBeTrue();
+    const boxes = (s: typeof me) => s.inv.bag.filter(p => s.inv.items.get(p.uid)!.id === 'ammo_rifle').length;
+    expect(boxes(me)).toBeGreaterThanOrEqual(5);
+    const w2 = createWorld(7, 0, 100), you = addSoldier(w2, 'me', 'me', false);
+    expect(loadSoldier(w2, you, JSON.parse(JSON.stringify(saveSoldier(w, me))))).toBeTrue();
+    expect(count(you.inv, 'ammo_rifle')).toBe(before + 300);
+    expect(boxes(you)).toBe(Math.ceil((before + 300) / itemDef('ammo_rifle')!.stack));
+  });
+});
