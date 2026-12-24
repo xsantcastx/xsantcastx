@@ -7,5 +7,6 @@
 /play
 /play/realms
 /play/warfare
+/play/warfare/frontier
 /apps/decanter/games
 /apps/decanter/gta-6-mac
