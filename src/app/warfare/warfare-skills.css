@@ -7,6 +7,8 @@
 .wf-rank, .wf-tree {
   --wf-t-eye: rgb(122 176 240); --wf-t-gun: rgb(255 158 66); --wf-t-reaper: rgb(158 200 96);
   --wf-t-iron: rgb(196 188 172); --wf-t-blood: rgb(232 76 76); --wf-t-ghost: rgb(172 134 236); --wf-t-side: rgb(214 184 128);
+  /* The creatures: witch-fire, a colour no road has. */
+  --wf-t-form: rgb(72 228 200);
 }
 .wf-rank { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, calc(100% - 390px)); z-index: 2; pointer-events: none; }
 .wf-rank[hidden] { display: none; }
@@ -66,7 +68,7 @@
 :host ::ng-deep .wf-t-wheel { fill: rgb(0 0 0 / 0.38); stroke: rgb(150 122 80 / 0.4); stroke-width: 3; }
 :host ::ng-deep .wf-t-wheel.in { fill: none; stroke: rgb(150 122 80 / 0.22); stroke-width: 2; }
 :host ::ng-deep .wf-t-crest { fill: var(--c); opacity: 0.34; }
-:host ::ng-deep .wf-t-road { fill: var(--c); font: 700 56px var(--wf-display); letter-spacing: 0.08em; paint-order: stroke; stroke: rgb(0 0 0 / 0.85); stroke-width: 10px; }
+:host ::ng-deep .wf-t-road { fill: var(--c); font-family: var(--wf-display); font-weight: 700; letter-spacing: 0.08em; paint-order: stroke; stroke: rgb(0 0 0 / 0.85); stroke-width: 10px; }
 
 /* The ways between them */
 :host ::ng-deep .wf-t-bed { fill: none; stroke: rgb(0 0 0 / 0.85); stroke-width: 16; }
@@ -98,6 +100,17 @@
 :host ::ng-deep .wf-t-n:is(.way, .sel, :focus-visible) .wf-t-halo { stroke: rgb(255 240 204); animation: none; }
 :host ::ng-deep .wf-t-n.new { animation: wf-t-won 0.7s ease-out; }
 @keyframes wf-t-won { 0% { filter: brightness(3.4); } 100% { filter: brightness(1); } }
+
+/* With a mouse the way in to the creatures stands under your points, clear of the tree. */
+:host ::ng-deep .wf-t-head .wf-btn { margin-top: 8px; pointer-events: auto; }
+
+/* The creatures round the middle: a face you see first, and their names once you are close */
+:host ::ng-deep .wf-t-form .wf-t-sign { fill: var(--c); }
+:host ::ng-deep .wf-t-form .wf-t-face { fill: color-mix(in srgb, var(--c) 20%, rgb(10 9 8)); }
+:host ::ng-deep .wf-t-form:not(.got) .wf-t-rim { stroke: color-mix(in srgb, var(--c) 60%, rgb(0 0 0)); }
+:host ::ng-deep .wf-t-names { visibility: hidden; pointer-events: none; }
+:host ::ng-deep .wf-t-names.on { visibility: visible; }
+:host ::ng-deep .wf-t-names text { fill: color-mix(in srgb, var(--wf-t-form) 45%, white); font: 700 30px var(--wf-display); paint-order: stroke; stroke: rgb(0 0 0 / 0.9); stroke-width: 9px; }
 
 /* Round the edge: your level and points, what it adds up to, the buttons */
 :host ::ng-deep .wf-t-head { position: absolute; left: max(36px, env(safe-area-inset-left)); top: 32px; display: grid; justify-items: start; gap: 3px; pointer-events: none; text-shadow: 0 1px 2px rgb(0 0 0), 0 0 8px rgb(0 0 0); }
@@ -131,13 +144,17 @@
 :host ::ng-deep .wf-tree .wf-t-main { color: rgb(255 219 138); box-shadow: var(--wf-rim), 0 0 0 1px rgb(236 178 62 / 0.8), 0 0 16px rgb(255 150 50 / 0.3); }
 :host ::ng-deep .wf-t-credit { position: absolute; right: 36px; bottom: 26px; margin: 0; font-size: 12px; color: rgb(140 128 108); pointer-events: none; }
 
-/* ── "How do you want to play?": six cards, one press ── */
-:host ::ng-deep .wf-t-builds { position: absolute; inset: 0; z-index: 1; padding: 34px 70px 28px; box-sizing: border-box; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; justify-items: center; align-content: center; gap: 8px; text-align: center; background: rgb(6 5 4 / 0.94); }
+/* ── "How do you want to play?": two pages of six cards, one press ── */
+:host ::ng-deep .wf-t-builds { position: absolute; inset: 0; z-index: 1; padding: 34px 70px 28px; box-sizing: border-box; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; justify-items: center; align-content: center; gap: 8px; text-align: center; background: rgb(6 5 4 / 0.94); }
 :host ::ng-deep .wf-t-builds .wf-t-title { font-size: clamp(20px, 4.4vmin, 34px); }
 :host ::ng-deep .wf-t-builds > p { margin: 0; font-size: 17px; color: rgb(214 200 172); }
 :host ::ng-deep .wf-t-more { display: flex; justify-content: center; gap: 12px; }
 :host ::ng-deep .wf-t-builds > .wf-t-away { font-size: 15px; color: rgb(236 178 110); }
 :host ::ng-deep .wf-t-grid { width: 100%; max-width: 860px; max-height: 470px; align-self: center; height: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 12px; }
+:host ::ng-deep .wf-t-tabs { display: flex; justify-content: center; gap: 8px; }
+:host ::ng-deep .wf-t-tabs .wf-btn { min-width: 150px; }
+:host ::ng-deep .wf-t-tabs .wf-btn:not(.wf-t-main) { opacity: 0.75; }
+:host ::ng-deep .wf-t-tabs[hidden] { display: none; }
 :host ::ng-deep .wf-t-build {
   position: relative; min-width: 0; min-height: 0; padding: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
   border: 1px solid rgb(0 0 0); color: var(--wf-bone); font: 500 16px/1.2 var(--wf-serif); box-shadow: var(--wf-rim), 0 6px 18px rgb(0 0 0 / 0.6);
@@ -160,6 +177,8 @@
 }
 :host ::ng-deep .wf-t-card b { display: block; margin-bottom: 3px; font: 700 18px/1.15 var(--wf-display); color: rgb(240 214 160); }
 :host ::ng-deep .wf-t-card.wf-t-key b { color: rgb(255 178 63); }
+:host ::ng-deep .wf-t-card.wf-t-beast b { color: color-mix(in srgb, var(--wf-t-form) 60%, white); }
+:host ::ng-deep .wf-t-card p.keys { margin-top: 4px; color: rgb(255 219 138); }
 :host ::ng-deep .wf-t-card p { margin: 0; font-size: 17px; line-height: 1.25; color: var(--wf-bone); }
 :host ::ng-deep .wf-t-card em { display: block; margin-top: 7px; font-style: normal; font-size: 15px; color: rgb(170 156 132); }
 :host ::ng-deep .wf-t-card em.can { color: rgb(255 219 138); }
@@ -172,9 +191,11 @@
 :host ::ng-deep .wf-t-touch .wf-t-next { display: none; }
 :host ::ng-deep .wf-t-touch .wf-t-points { font-size: 16px; }
 :host ::ng-deep .wf-t-touch .wf-t-points.none { max-width: 150px; font-size: 14px; }
+@media (orientation: portrait) { :host ::ng-deep .wf-t-touch .wf-t-points.auto { max-width: 150px; font-size: 14px; } }
+:host ::ng-deep .wf-tree.wf-t-touch .wf-t-den { position: absolute; top: calc(max(4px, env(safe-area-inset-top)) + 12px); right: calc(max(4px, env(safe-area-inset-right)) + 64px); padding: 0 12px; }
 :host ::ng-deep .wf-tree.wf-t-touch .wf-t-x { top: calc(max(4px, env(safe-area-inset-top)) + 12px); right: calc(max(4px, env(safe-area-inset-right)) + 12px); }
 :host ::ng-deep .wf-t-touch .wf-t-sums { display: none; }
-:host ::ng-deep .wf-t-touch .wf-t-credit { bottom: calc(max(2px, env(safe-area-inset-bottom)) + 12px); right: auto; left: calc(max(8px, env(safe-area-inset-left)) + 12px); font-size: 11px; }
+:host ::ng-deep .wf-t-touch .wf-t-credit { bottom: calc(max(2px, env(safe-area-inset-bottom)) + 12px); right: auto; left: calc(max(8px, env(safe-area-inset-left)) + 12px); font-size: 12px; }
 :host ::ng-deep .wf-t-touch .wf-t-foot { right: calc(max(4px, env(safe-area-inset-right)) + 14px); bottom: calc(max(4px, env(safe-area-inset-bottom)) + 14px); gap: 6px; }
 :host ::ng-deep .wf-t-touch.wf-t-picked :is(.wf-t-credit, .wf-t-foot .wf-btn:not([data-testid='wf-skills-whole'])) { display: none; }
 :host ::ng-deep .wf-t-touch.wf-t-picked .wf-t-foot { bottom: auto; top: calc(max(4px, env(safe-area-inset-top)) + 64px); }
@@ -189,7 +210,7 @@
 :host ::ng-deep .wf-t-touch .wf-t-card em { margin: 0; max-width: 40%; text-align: right; }
 :host ::ng-deep .wf-t-touch .wf-t-card .wf-btn { max-width: 48%; padding: 4px 12px; font-size: 13px; }
 
-/* The six builds on a phone: three across on its side, two across upright. */
+/* The builds on a phone: three across on its side, two across upright. */
 :host ::ng-deep .wf-t-touch .wf-t-builds { padding: calc(max(4px, env(safe-area-inset-top)) + 16px) calc(max(4px, env(safe-area-inset-right)) + 18px) calc(max(4px, env(safe-area-inset-bottom)) + 14px) calc(max(4px, env(safe-area-inset-left)) + 18px); gap: 5px; }
 :host ::ng-deep .wf-t-touch .wf-t-builds > :is(.wf-t-title, p) { padding-inline: 46px; }
 :host ::ng-deep .wf-t-touch .wf-t-builds .wf-t-title { display: block; }
@@ -198,6 +219,15 @@
 :host ::ng-deep .wf-t-touch .wf-t-build { padding: 5px; gap: 2px; font-size: 14px; }
 :host ::ng-deep .wf-t-touch .wf-t-build b { font-size: 17px; }
 
+/* On its side there is no height to spare: the two pages stand beside the title. */
+@media (orientation: landscape) {
+  :host ::ng-deep .wf-t-touch .wf-t-builds { grid-template: auto auto minmax(0, 1fr) auto auto / 1fr auto; column-gap: 10px; }
+  :host ::ng-deep .wf-t-touch .wf-t-builds > :is(.wf-t-title, p) { justify-self: start; padding-inline: 4px 0; text-align: left; }
+  :host ::ng-deep .wf-t-touch .wf-t-tabs { grid-area: 1 / 2 / 3 / 3; align-self: center; margin-right: 46px; gap: 6px; }
+  :host ::ng-deep .wf-t-touch .wf-t-tabs .wf-btn { min-width: 0; padding: 0 12px; }
+  :host ::ng-deep .wf-t-touch .wf-t-builds > :is(.wf-t-grid, .wf-t-away, .wf-btn) { grid-column: 1 / -1; }
+}
+
 @media (orientation: portrait) {
   :host ::ng-deep .wf-t-touch .wf-t-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :host ::ng-deep .wf-t-touch:not(.wf-t-picked) .wf-t-foot { flex-direction: row; left: calc(max(4px, env(safe-area-inset-left)) + 14px); bottom: calc(max(4px, env(safe-area-inset-bottom)) + 32px); }
@@ -205,3 +235,39 @@
 }
 
 @media (prefers-reduced-motion: reduce) { :host ::ng-deep :is(.wf-t-tie, .wf-t-halo, .wf-t-n) { animation: none !important; } }
+
+/* ── The button that turns you into your creature (client/beast-hud.ts): over the armour orb; its ring is the charge, then the time left ── */
+.wf-x { position: absolute; z-index: 2; right: calc(max(8px, env(safe-area-inset-right)) + 46px); bottom: calc(max(6px, env(safe-area-inset-bottom)) + 182px); width: 84px; height: 84px; --wf-t-form: rgb(72 228 200); }
+.wf-x[hidden] { display: none; }
+.wf-x.wf-h-off, .wf-h-dead ~ .wf-x { visibility: hidden; }
+:host ::ng-deep .wf-x-btn { position: relative; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; cursor: pointer; -webkit-touch-callout: none; background: radial-gradient(circle at 50% 35%, rgb(52 45 38), rgb(14 11 9) 72%); box-shadow: 0 0 0 1px rgb(0 0 0), 0 3px 12px rgb(0 0 0 / 0.8); }
+:host ::ng-deep .wf-x-btn > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+:host ::ng-deep .wf-x-btn:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
+:host ::ng-deep .wf-x-bed, :host ::ng-deep .wf-x-arc { fill: none; stroke-width: 9; }
+:host ::ng-deep .wf-x-bed { stroke: rgb(0 0 0 / 0.85); }
+:host ::ng-deep .wf-x-arc { stroke: color-mix(in srgb, var(--wf-t-form) 62%, rgb(70 60 48)); }
+:host ::ng-deep .wf-x-btn path { fill: rgb(150 138 118); }
+:host ::ng-deep .wf-x-btn:is([data-state='ready'], [data-state='on']) .wf-x-arc { stroke: var(--wf-t-form); }
+:host ::ng-deep .wf-x-btn:is([data-state='ready'], [data-state='on']) path { fill: var(--wf-t-form); }
+:host ::ng-deep .wf-x-btn[data-state='on'] { background: radial-gradient(circle at 50% 35%, rgb(30 92 82), rgb(8 26 24) 76%); }
+:host ::ng-deep .wf-x-btn[data-state='ready'] { animation: wf-x-glow 1.8s ease-in-out infinite; }
+@keyframes wf-x-glow { from, to { box-shadow: 0 0 0 1px rgb(0 0 0), 0 0 10px rgb(72 228 200 / 0.45); } 50% { box-shadow: 0 0 0 1px rgb(0 0 0), 0 0 26px 5px rgb(72 228 200 / 0.75); } }
+:host ::ng-deep .wf-x-btn kbd { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); min-width: 24px; padding: 1px 6px; text-align: center; font: 700 15px var(--wf-display); color: rgb(28 18 8); background: rgb(224 190 120); border: 1px solid rgb(0 0 0); border-radius: 2px; }
+/* Small windows and phones have no orb down there. On its side: between the armour orb and the aim thumb. */
+@media (max-width: 700px), (max-height: 520px) { .wf-x { right: max(12px, env(safe-area-inset-right)); bottom: auto; top: calc(max(4px, env(safe-area-inset-top)) + 92px); width: 66px; height: 66px; } }
+/* Upright: at the left edge, over the longest notice and the move thumb. */
+@media (max-width: 700px) and (min-height: 521px) { .wf-x { right: auto; left: max(12px, env(safe-area-inset-left)); top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 268px); } }
+/* At the Arena nobody turns into anything. */
+:host(.wf-pit) .wf-x { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { :host ::ng-deep .wf-x-btn[data-state='ready'] { animation: none; box-shadow: 0 0 0 1px rgb(0 0 0), 0 0 20px 3px rgb(72 228 200 / 0.7); } }
+
+/* Its health, a ring over the health orb (client/hud-dom.ts). */
+:host ::ng-deep .wf-h-beast circle { fill: none; stroke-width: 15; }
+:host ::ng-deep .wf-h-beast-bed { stroke: rgb(0 0 0 / 0.8); }
+:host ::ng-deep .wf-h-beast-arc { stroke: rgb(72 228 200); filter: drop-shadow(0 0 5px rgb(72 228 200 / 0.8)); transition: stroke-dasharray 0.15s; }
+
+/* The big move on the phone's throw button: a shade that drains while it rests. */
+.wf-touch-btns .wf-paw { overflow: hidden; color: rgb(72 228 200); }
+.wf-touch-btns .wf-paw svg { width: 32px; height: 32px; }
+.wf-paw i { position: absolute; inset: 0; background: rgb(0 0 0 / 0.72); transform-origin: top; animation: wf-paw-rest 5s linear forwards; }
+@keyframes wf-paw-rest { to { transform: scaleY(0); } }

@@ -76,7 +76,7 @@ export interface ArmsState { live: Thrown[]; nextId: number }
 export const createArms = (): ArmsState => ({ live: [], nextId: 1 });
 
 export interface ArmsHooks {
-  inSafeZone: (x: number, y: number, t: number) => boolean;
+  safeGround: (w: World, x: number, y: number) => boolean;
   canBeHurt: (w: World, s: Soldier) => boolean;
   /** world.ts's damage paths; `item` names what did it. */
   hurtSoldier: (w: World, victim: Soldier, dmg: number, by: Soldier | null, item: string, dist: number) => void;
@@ -265,7 +265,7 @@ export function smoked(w: World, x1: number, y1: number, x2: number, y2: number)
 /** What a hit event says to the one who made it: the damage, and whether armour took it or gave way. */
 export function dealt(by: string | undefined, dmg: number, o?: Soldier): { by?: string; dmg: number; armour?: 'soak' | 'broke' } {
   const n = o?.risen ? dmg * RISEN.hurt : dmg;
-  return { by, dmg: n, ...(o && o.armour > 0 ? { armour: o.armour > n ? 'soak' as const : 'broke' as const } : {}) };
+  return { by, dmg: n, ...(o && o.armour > 0 && !o.beast?.on ? { armour: o.armour > n ? 'soak' as const : 'broke' as const } : {}) };
 }
 
 /**
@@ -318,7 +318,7 @@ function swing(w: World, s: Soldier, hooks: ArmsHooks): void {
   for (const { d, z, o } of hit.slice(0, def.sweep)) {
     if (z) {
       const nx = z.x + Math.cos(s.aim) * SHOVE, ny = z.y + Math.sin(s.aim) * SHOVE;
-      if (circleFree(w.map, nx, ny, ZOMBIE_RADIUS) && !hooks.inSafeZone(nx, ny, w.time)) { z.x = nx; z.y = ny; }
+      if (circleFree(w.map, nx, ny, ZOMBIE_RADIUS) && !hooks.safeGround(w, nx, ny)) { z.x = nx; z.y = ny; }
       z.biteAt = Math.max(z.biteAt, w.time + STAGGER_S);
       z.targetId = s.id;
       const hurt = Math.round(def.damage * more(skillsOf(s).blade));

@@ -7,7 +7,7 @@
 import { isBuild } from '../../../src/app/warfare/sim/builds';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { type DuelRow, runDuels } from '../lib/duel';
+import { type DuelRow, runBeasts, runDuels } from '../lib/duel';
 import { runMatch, type MatchReport } from '../lib/match';
 import { playNewcomer } from '../lib/newcomer';
 import { camel, fail, fmt, listFiles, num, pascal, pass, read, rel, ROOT, scaffold, SIM, slug, table, warn, type Department } from '../lib/kit';
@@ -77,10 +77,10 @@ export const gameplay: Department = {
     },
     newcomer: {
       help: 'Play the first hour as someone new (slow, wide aim): how long they live, what kills them, what a trip earns.',
-      usage: '[--minutes 60] [--seeds 3] [--night] [--build vampire]',
+      usage: '[--minutes 60] [--seeds 3] [--from 1] [--night] [--build vampire]',
       run(a) {
         const minutes = num(a, 'minutes', 60);
-        for (let seed = 1; seed <= num(a, 'seeds', 3); seed++) {
+        for (let seed = num(a, 'from', 1); seed <= num(a, 'seeds', 3) + num(a, 'from', 1) - 1; seed++) {
           const r = playNewcomer({ minutes, seed, build: isBuild(a['build']) ? a['build'] : undefined, startTime: a['night'] ? 31 * 60 : 600 });
           const mid = (xs: number[]) => (xs.length ? [...xs].sort((x, y) => x - y)[xs.length >> 1] : 0);
           console.log(table([
@@ -88,6 +88,7 @@ export const gameplay: Department = {
             ['deaths', `${r.deaths}; first after ${r.firstDeathS ?? '-'} s; median life ${mid(r.lives)} s`],
             ['killed by', Object.entries(r.killedBy).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ${n}`).join(', ') || '-'],
             ['kills', `${r.kills} soldiers, ${r.zombieKills} of the dead`],
+            ...(r.turns ? [['as a creature', `${r.turns} times, ${Math.round(r.beastS)} s fighting, ${r.beastKills} kills; beaten out of it ${r.broken} times`]] : []),
             ['skill level at each death, and at the end', r.levels.join(', ')],
             ['first skill point after', `${r.firstLevelS ?? '-'} s`],
             ['hordes met / beaten', `${r.hordes} / ${r.beaten}`],
@@ -102,6 +103,11 @@ export const gameplay: Department = {
       help: 'How hard the bots are at each Heat: time to their first shot, time to die, how often a beginner wins.',
       usage: '[--n 40] [--seed 1]',
       run(a) { console.log(duelTable(runDuels(num(a, 'n', 40), num(a, 'seed', 1)))); },
+    },
+    creatures: {
+      help: 'Each creature against a start rifle from 8 tiles: how often the rifle breaks it, and outlives the soldier inside too.',
+      usage: '[--n 60]',
+      run(a) { console.log(table([['creature', 'the rifle breaks it', 'and wins outright', 'decided after'], ...runBeasts(num(a, 'n', 60)).map(r => [r.form, `${Math.round(r.breaks * 100)}%`, `${Math.round(r.wins * 100)}%`, `${fmt(r.seconds)} s`])])); },
     },
   },
   gates: [

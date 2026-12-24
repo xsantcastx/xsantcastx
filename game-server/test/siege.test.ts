@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { Client, type Room as ClientRoom } from '@colyseus/sdk';
 import { matchMaker, type Server } from '@colyseus/core';
-import { SIEGE_ROOM, type RosterMsg, type SnapshotMsg } from '../../src/app/warfare/sim/protocol';
+import { type BagStateMsg, SIEGE_ROOM, type RosterMsg, type SnapshotMsg } from '../../src/app/warfare/sim/protocol';
+import { forge, payAsh } from '../../src/app/warfare/sim/anvil';
+import { lightLantern } from '../../src/app/warfare/sim/secret';
 import { humansOf, SIEGE, type SiegeView } from '../../src/app/warfare/sim/siege';
 import { frontConfig } from '../src/front-room';
 import { startServer } from '../src/index';
@@ -12,17 +14,18 @@ import { MemorySoldiers, soldierId, SoldierVault } from '../src/soldier-store';
 
 const port = 26000 + Math.floor(Math.random() * 2000);
 const token = (c: string) => c.repeat(48);
-interface Seat { room: ClientRoom; id: string; view: SiegeView | null; roster: RosterMsg; events: string[] }
+interface Seat { room: ClientRoom; id: string; view: SiegeView | null; roster: RosterMsg; events: string[]; secret: string[]; bag: BagStateMsg | null }
 let server: Server, room: SiegeRoom, a: Seat, b: Seat;
 
 async function join(name: string, secret: string): Promise<Seat> {
   const r = await new Client(`ws://127.0.0.1:${port}`).joinOrCreate(SIEGE_ROOM, { name, token: secret });
-  const seat: Seat = { room: r, id: '', view: null, roster: {}, events: [] };
+  const seat: Seat = { room: r, id: '', view: null, roster: {}, events: [], secret: [], bag: null };
   r.onMessage('*', () => {});
   r.onMessage('welcome', (m: { id: string }) => { seat.id = m.id; });
   r.onMessage('roster', (m: RosterMsg) => { seat.roster = m; });
   r.onMessage('siege', (m: SiegeView) => { seat.view = m; });
-  r.onMessage('snap', (m: SnapshotMsg) => { for (const e of m.e) if (e.type === 'siege') seat.events.push(e.what); });
+  r.onMessage('snap', (m: SnapshotMsg) => { for (const e of m.e) { if (e.type === 'siege') seat.events.push(e.what); if (e.type === 'secret') seat.secret.push(e.what); } });
+  r.onMessage('bag', (m: BagStateMsg) => { seat.bag = m; });
   return seat;
 }
 async function until(what: string, ok: () => boolean): Promise<void> {
@@ -46,6 +49,21 @@ test('friends share a round, in the places of two bots', async () => {
   assert.equal(a.view!.humans, SIEGE.seats);
   assert.equal(room.world.soldiers.size, SIEGE.seats);
   assert.ok(a.roster[b.id], 'each is on the other\'s roster');
+});
+
+test('each knows their own Ash, the Anvil\'s place, their gun\'s level, and only the secrets near them', async () => {
+  const w = room.world, me = w.soldiers.get(a.id)!, q = w.siege!.secret!;
+  payAsh(w, me, 300);
+  await until('the Ash', () => a.view?.ash === 300 && b.view?.ash === 0);
+  assert.deepEqual(a.view!.anvil, [q.anvil.x, q.anvil.y]);
+  me.x = q.lanterns[0].x; me.y = q.lanterns[0].y;
+  await until('the lantern beside you', () => !!a.view?.secret?.near.some(t => t[0] === 'lantern' && t[1] === q.lanterns[0].x));
+  assert.ok(a.view!.secret!.near.length < 7, 'never the whole list');
+  forge(w, me, 1);
+  await until('the level', () => Object.values(a.bag?.forged ?? {}).includes(1));
+  me.usePressed = false;
+  lightLantern(w, me);
+  await until('everybody hears of a lantern', () => a.secret.includes('lantern') && b.secret.includes('lantern'));
 });
 
 test('whoever asks turns first, and everybody hears it', async () => {

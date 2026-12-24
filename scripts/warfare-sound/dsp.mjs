@@ -97,3 +97,22 @@ export function seamless(b, period, pad = 0.4) {
   }
   return gen(period + pad, (_, i) => one[i % n]);
 }
+
+/** A small stone room round a sound (Schroeder): eight echoes that lose their top as they die, smeared by two more; only the room comes back. */
+export function room(b, decay = 1.2) {
+  let out = new Float32Array(b.length);
+  for (const d of [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617]) {
+    const line = new Float32Array(d), g = 0.001 ** (d / SR / decay);
+    for (let i = 0, low = 0; i < b.length; i++) {
+      const v = line[i % d];
+      low += (v - low) * 0.6;
+      line[i % d] = b[i] + low * g;
+      out[i] += v / 8;
+    }
+  }
+  for (const d of [556, 225]) {
+    const line = new Float32Array(d);
+    out = out.map((x, i) => { const v = line[i % d], y = v - 0.5 * x; line[i % d] = x + 0.5 * y; return y; });
+  }
+  return out;
+}

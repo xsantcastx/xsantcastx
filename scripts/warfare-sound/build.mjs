@@ -15,8 +15,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const out = join(root, 'src/assets/warfare/sounds');
 /** Everything a player downloads for sound, on the first click. */
 const BUDGET_KB = 900;
-/** The sounds marked `later` in sound-bank.ts, a group at a time as the war first calls for them; no one visit meets them all. */
-const LATER_KB = 900;
+/** The sounds marked `later` in sound-bank.ts, a group at a time as the war first calls for them; no one visit meets them all.
+ *  960 since the six creatures: their 50 KB come only when one of them is near. */
+const LATER_KB = 960;
 const files = Object.entries(RECIPES).flatMap(([name, [takes]]) => Array.from({ length: takes }, (_, i) => `${name}-${i}.mp3`));
 
 if (process.argv.includes('--check')) {
@@ -39,24 +40,22 @@ if (process.argv.includes('--check')) {
   process.exit(0);
 }
 
-/** Write samples as `<file>.mp3` beside the other sounds. */
-export function encode(file, pcm, rate = '56k') {
+/** Write samples as `<file>.mp3` beside the other sounds. At 32 kbit and under an mp3 holds nothing past 10 kHz, so it is written at half the rate. */
+export function encode(file, pcm, kbps = 56) {
   mkdirSync(out, { recursive: true });
-  const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'f32le', '-ar', String(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-b:a', rate, join(out, `${file}.mp3`)], { input: Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength) });
+  const r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'f32le', '-ar', String(SR), '-ac', '1', '-i', '-', '-map_metadata', '-1', '-ar', String(kbps > 32 ? SR : SR / 2), '-b:a', `${kbps}k`, join(out, `${file}.mp3`)], { input: Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength) });
   if (r.status !== 0) { console.error(String(r.stderr)); process.exit(1); }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const only = process.argv.slice(2);
   let seed = 1, n = 0;
-  for (const [name, [takes, make]] of Object.entries(RECIPES)) {
+  for (const [name, [takes, make, kbps]] of Object.entries(RECIPES)) {
     for (let i = 0; i < takes; i++) {
       seed += 7919;
       // A null recipe is a recording (recordings.mjs, cut.mjs): never rendered.
       if (!make || (only.length && !only.includes(name))) continue;
-      const bed = name.startsWith('bed_');
-      const pcm = normalise(make(rng(seed), i));
-      encode(`${name}-${i}`, bed ? pcm : fadeOut(pcm), bed ? '40k' : '56k');
+      encode(`${name}-${i}`, fadeOut(normalise(make(rng(seed), i))), kbps);
       n++;
     }
   }

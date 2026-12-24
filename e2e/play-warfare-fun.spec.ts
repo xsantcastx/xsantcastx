@@ -1,6 +1,6 @@
 /**
  * play-warfare-fun.spec.ts — growing: a new level offers three cards you can take with a key, a click or a thumb without
- * anything in the way; the skill tree and the six ready-made builds fit the screen whole; and a horde says it is coming.
+ * anything in the way; the skill tree and both pages of ready-made builds fit the screen whole; and a horde says it is coming.
  */
 import { devices, expect, type Locator, type Page, test } from '@playwright/test';
 
@@ -55,7 +55,7 @@ const treeTrouble = (page: Page) => page.evaluate(() => {
   const box = (e: Element) => e.getBoundingClientRect();
   const buttons = [...tree.querySelectorAll('button')].filter(b => box(b).width);
   const skills = [...tree.querySelectorAll('[data-testid^="wf-skill-"]')].filter(e => /^wf-skill-[a-z-]+\./.test(e.getAttribute('data-testid')!));
-  if (skills.length !== 120) bad.push(`${skills.length} skills`);
+  if (skills.length !== 144) bad.push(`${skills.length} skills`);
   for (const s of skills) {
     const a = box(s), x = a.left + a.width / 2, y = a.top + a.height / 2;
     if (a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight) bad.push(`${s.getAttribute('data-testid')} off screen`);
@@ -65,10 +65,10 @@ const treeTrouble = (page: Page) => page.evaluate(() => {
   for (const b of buttons) if (matchMedia('(pointer: coarse)').matches && box(b).height < 44) bad.push(`small: ${b.textContent}`);
   return bad;
 });
-/** What is wrong with the six builds: off the screen, over one another, cut off or too small. */
+/** What is wrong with the page of six builds: off the screen, over one another, cut off or too small. */
 const buildsTrouble = (page: Page) => page.evaluate(() => {
-  const bad: string[] = [], box = (e: Element) => e.getBoundingClientRect(), all = [...document.querySelectorAll('.wf-t-build, [data-testid="wf-builds-own"], [data-testid="wf-builds-again"], [data-testid="wf-skills-close"]')].filter(e => box(e).width);
-  if (all.length !== 8 && all.length !== 9) bad.push(`${all.length} buttons`);
+  const bad: string[] = [], box = (e: Element) => e.getBoundingClientRect(), all = [...document.querySelectorAll('.wf-t-build, .wf-t-tabs button, [data-testid="wf-builds-own"], [data-testid="wf-builds-again"], [data-testid="wf-skills-close"]')].filter(e => box(e).width);
+  if (all.length !== 10 && all.length !== 11) bad.push(`${all.length} buttons`);
   for (const e of all) {
     const a = box(e), name = e.getAttribute('data-testid');
     if (a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight) bad.push(`${name} off screen`);
@@ -82,14 +82,14 @@ const got = (page: Page) => call(page, h => h.skills().got);
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1000, height: 520 } });
-  test('a new level offers three ways to play; K has all six and the tree; keys and clicks take skills, and a horde is announced', async ({ page }) => {
+  test('a new level offers three ways to play; K has all twelve and the tree; keys and clicks take skills, and a horde is announced', async ({ page }) => {
     test.setTimeout(150_000);
     await enter(page);
     const cards = page.getByTestId('wf-cards').getByRole('button'), tree = page.getByTestId('wf-skills');
     await expect(cards).toHaveCount(0);
     await call(page, h => { h.stageHorde(); h.grow(6); }); // Level 4, three points
     await expect(cards).toHaveCount(3);
-    await expect(cards.first()).toContainText('Vampire');
+    await expect(cards.first()).toContainText('Werewolf');
     await expect.poll(() => call(page, h => h.hordes().length), { timeout: 20_000 }).toBe(1);
     await expect(page.locator('.wf-h-kill')).toContainText('horde');
     await call(page, h => h.stageZombie()); // away from them
@@ -144,6 +144,7 @@ for (const [name, viewport] of [['on its side', { width: 750, height: 342 }], ['
       await expect(page.getByTestId('wf-builds')).toBeVisible();
       expect(await buildsTrouble(page)).toEqual([]);
       expect(await covered(page)).toEqual([]);
+      await tap(page.getByTestId('wf-builds-page1'));
       await tap(page.getByTestId('wf-build-storm'));
       await expect.poll(() => call(page, h => h.skills().build)).toBe('storm');
       await tap(page.getByTestId('wf-skills-go'));

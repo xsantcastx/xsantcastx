@@ -11,12 +11,12 @@
 import { type BuildId, BUILDS, isBuild } from './builds';
 import { record } from './ledger';
 import { SOLDIER_HP } from './rules';
-import { HUB, SKILLS, type Stat, STATS } from './skill-tree';
+import { FORM_IDS, HUB, SKILLS, type Stat, STATS } from './skill-tree';
 import type { Soldier, World } from './world';
 import type { UndeadKind } from './zombies';
 
 /** Points a kill is worth: a soldier is six of the dead; the King and the Foreman are an evening's work. */
-export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, crawler: 1, brute: 6, howler: 3, risen: 2, king: 25, foreman: 25, soldier: 6 };
+export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, crawler: 1, brute: 6, howler: 3, risen: 2, king: 25, foreman: 25, lamplighter: 12, soldier: 6 };
 /** The last level, and so 39 points for the 120 skills: about two roads of the six, so no two soldiers are alike. */
 export const MAX_LEVEL = 40;
 /**
@@ -79,7 +79,7 @@ export const less = (pct: number): number => 1 - pct / 100;
 
 /** `s` killed something worth `points`. True when it was a new level. */
 export function grow(w: World, s: Soldier, points: number): boolean {
-  if (s.bot || !s.alive || s.risen || s.pit) return false;
+  if (s.bot || !s.alive || s.risen || s.pit || w.battle) return false; // a zone battle has a price list of its own (sim/battle.ts)
   const was = levelOf(s);
   s.skills = { ...s.skills, xp: (s.skills?.xp ?? 0) + points, got: s.skills?.got ?? [] };
   const level = levelOf(s);
@@ -229,7 +229,10 @@ export function offers(got: readonly string[], most = 3, not?: Stat): string[] {
     const far = wayTo(got, n.id).length, was = near.get(n.road!);
     if (!was || far < was.far) near.set(n.road!, { id: n.id, far });
   }
-  return [...near.values()].sort((a, b) => a.far - b.far).slice(0, most).map(o => o.id);
+  const out = [...near.values()].sort((a, b) => a.far - b.far).slice(0, most).map(o => o.id);
+  // Whoever is no creature yet is always offered one, another at every level; not in Zombies vs Humans, which has none.
+  if (!not && !got.some(id => SKILLS.get(id)?.kind === 'form')) out.splice(most - 1, 1, `${FORM_IDS[got.length % FORM_IDS.length]}.form`);
+  return out;
 }
 
 /** Where the next point does a beginner most good: one step towards the nearest big skill, on the road they are already on. */

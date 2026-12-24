@@ -9,6 +9,14 @@
       "script": "an2.py",
       "ships": "src/assets/warfare/models/loot/an2.glb"
     },
+    "form_bat": {
+      "what": "The Bat Demon a soldier turns into: rebuilt, repainted and keyed anew from a vampire bat",
+      "source": "https://opengameart.org/content/vampire-bat-animated",
+      "author": "rubberduck",
+      "licence": "CC0",
+      "script": "form_bat.py",
+      "ships": "src/assets/warfare/models/characters/form_bat.glb"
+    },
     "hall_statue": {
       "what": "The crowned statue over Haven's Hall of Fame",
       "source": "https://polyhaven.com/a/gothic_statue",

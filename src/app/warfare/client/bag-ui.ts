@@ -204,7 +204,7 @@ export class BagPanel {
     this.vendorPanel.addEventListener('pointerover', e => this.hover(e));
     this.vendorPanel.addEventListener('pointerout', () => { if (!this.drag && !this.touch) this.card.classList.remove('wf-b-card-on'); });
 
-    this.stash = new StashPage(stage, t, touch, (p, it) => this.itemBox(p, it), op => this.act(op));
+    this.stash = new StashPage(stage, t, touch, (p, it) => this.itemBox(p, it), op => this.act(op), (p, id) => this.face(p, id, 1));
 
     // What lies at your feet: its own framed panel left of the inventory (where D2R puts the stash).
     this.groundPanel = el('div', 'wf-b-panel wf-b-groundp', stage);
@@ -276,6 +276,7 @@ export class BagPanel {
   /** Your stash: the Bag opens with it alongside, where Mags' goods would be. */
   openStash(): void {
     this.stashing = !!this.host.stash;
+    this.stash.showKits(false);
     this.trading = false;
     this.setOpen(true);
   }
@@ -290,6 +291,7 @@ export class BagPanel {
 
   /** Do it and draw what came of it. */
   private act(op: BagOp): boolean {
+    this.stash.kept = op.op === 'stashAll';
     const ok = this.host.op(op);
     this.card.classList.remove('wf-b-card-on');
     this.drawn = '';
@@ -452,10 +454,25 @@ export class BagPanel {
 
     this.foot.replaceChildren();
     if (this.stashing) {
+      if (this.stash.hasKits) {
+        const kits = el('button', `wf-b-btn wf-b-store wf-b-kitsb${this.stash.kitsOn ? ' on' : ''}`, this.foot, t('warfare.kit.title'));
+        kits.type = 'button';
+        kits.dataset['testid'] = 'wf-kits-open';
+        kits.setAttribute('aria-pressed', String(this.stash.kitsOn));
+        kits.addEventListener('click', () => { this.stash.showKits(!this.stash.kitsOn); this.drawn = ''; this.update(); });
+      }
       const all = el('button', 'wf-b-btn wf-b-store', this.foot, t('warfare.stash.all'));
       all.type = 'button';
       all.dataset['testid'] = 'wf-stash-all';
-      all.addEventListener('click', () => { if (!this.act({ op: 'stashAll' })) this.shake(this.foot.querySelector('.wf-b-store')); });
+      all.addEventListener('click', () => { if (!this.act({ op: 'stashAll' })) this.shake(this.foot.querySelector('[data-testid="wf-stash-all"]')); });
+    }
+    // The way to the gun screen, in words (a click on the gun does the same). It opens on the gun in hand.
+    const held = (v.hand === 1 && v.equip.sidearm) || v.equip.gun1 || v.equip.gun2 || v.equip.sidearm;
+    if (held && !v.using && !this.trading && !this.stashing && this.host.inspect) {
+      const go = el('button', 'wf-b-btn wf-b-smith', this.foot, t('warfare.bag.customize'));
+      go.type = 'button';
+      go.dataset['testid'] = 'wf-b-smith';
+      go.addEventListener('click', () => { this.card.classList.remove('wf-b-card-on'); this.host.inspect!(held.uid); });
     }
     const gold = el('div', 'wf-b-gold', this.foot);
     el('span', 'wf-b-coin', gold);
@@ -590,13 +607,6 @@ export class BagPanel {
       b.dataset['from'] = 'slot';
       b.dataset['slot'] = slot;
       if (it.serial) b.dataset['gun'] = String(it.uid);
-    }
-    // The way to the gun screen, in words: a click anywhere on the gun does the same.
-    if (it && (slot === 'gun1' || slot === 'gun2') && !this.trading && this.host.inspect) {
-      const go = el('button', 'wf-b-smith', s, this.t('warfare.bag.customize'));
-      go.type = 'button';
-      go.dataset['testid'] = `wf-b-smith-${slot}`;
-      go.addEventListener('click', () => { this.card.classList.remove('wf-b-card-on'); this.host.inspect!(it.uid); });
     }
     // Sockets on a gun, D2R-style: holes over the weapon, filled with what is fitted.
     if (gun && it) {

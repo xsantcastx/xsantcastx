@@ -15,6 +15,8 @@
 import { blinded, dangerNear, inHand, OVER_COVER, smoked } from './arms';
 import { applyBagOp, bestMedicine, handStats } from './bag';
 import { botErrand, botHunt, botWants } from './bounty';
+import { beastPlan, dealBeast, doneBeast, shoots, tooNear, wantsBeast } from './form-bots';
+import { type BeastOn, FORMS } from './forms';
 import { equipped } from './inventory';
 import { itemDef } from './items';
 import { LOOT_REACH, nearestCrate, nearestPile, type Pile } from './loot';
@@ -26,6 +28,8 @@ import { partyOf, sameParty } from './party';
 import {
   activeOutpost, HAVEN_RADIUS, heatAt, inPit, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, SOLDIER_RADIUS, SOLDIER_SPEED, STANCES, TILE, type WeaponId, WEAPONS, ZOMBIE_HEAD,
 } from './rules';
+import { battleGoal, buildingInReach, sideIn, wayTo } from './battle';
+import { anvilAt, ashOf, atAnvil, nextCost, useAnvil } from './anvil';
 import { siegeCamp } from './siege';
 import { supplyGoal } from './supply';
 import { TERRITORY, territoryGoal } from './territory';
@@ -150,7 +154,6 @@ export interface BotBrain {
 
 /** What world.ts lends (its sight rules), so this file needs only types from it. */
 export interface BotHooks {
-  inSafeZone(x: number, y: number, t: number): boolean;
   canSee(w: World, s: Soldier, x: number, y: number): boolean;
   canSeeSoldier(w: World, s: Soldier, o: Soldier): boolean;
 }
@@ -161,7 +164,7 @@ export const skillAt = (x: number, y: number): BotSkill => BOT_SKILL[heatAt(x, y
 function skillAgainst(w: World, s: Soldier, id: string | undefined): BotSkill {
   const you = id ? w.soldiers.get(id) : undefined;
   const fresh = !!you && !you.bot && (w.ledger.stats.get(you.id)?.kills ?? 0) < NEW_KILLS;
-  const heat = heatAt(s.x, s.y);
+  const heat = w.battle ? 3 : heatAt(s.x, s.y);
   return BOT_SKILL[fresh && heat > 1 && heat < 4 ? heat - 1 : heat];
 }
 
@@ -183,6 +186,7 @@ const line = (w: World, x1: number, y1: number, h1: number, x2: number, y2: numb
 
 /** Distance to the edge of the nearest safe zone open now (negative inside). */
 function toSafeEdge(w: World, x: number, y: number): number {
+  if (w.battle) return Infinity;
   const o = OUTPOSTS[activeOutpost(w.time).index];
   return Math.min(Math.hypot(x - MAP_PX / 2, y - MAP_PX / 2) - HAVEN_RADIUS, Math.hypot(x - o.x, y - o.y) - OUTPOST_RADIUS);
 }
@@ -194,6 +198,7 @@ function toSafeEdge(w: World, x: number, y: number): number {
  */
 export function deployBot(w: World, s: Soldier, opening = false): void {
   const b = brainOf(w, s), held = inHand(s);
+  dealBeast(w, s, b.beat);
   if (b.beat === SMOKER && held?.id === 'frag') held.id = 'smoke';
   if (!opening && b.beat < 3) return;
   for (let tries = 0; tries < 8; tries++) {
@@ -252,7 +257,7 @@ export function botsHear(w: World, by: Soldier, radius: number): void {
 export function botStep(w: World, s: Soldier, dt: number, hooks: BotHooks): void {
   const b = brainOf(w, s), k = skillAgainst(w, s, b.foe?.id), inp = s.input;
   const wasFiring = inp.fire;
-  inp.reload = false; inp.swap = null; inp.use = false; inp.fire = false; inp.mx = 0; inp.my = 0; inp.toss = 0; inp.stance = 'stand';
+  inp.reload = false; inp.swap = null; inp.use = false; inp.fire = false; inp.mx = 0; inp.my = 0; inp.toss = 0; inp.morph = false; inp.stance = 'stand';
   if (w.time >= b.senseAt) { b.senseAt = w.time + 0.1; sense(w, s, b, k, hooks); }
   if (b.alarm && w.time > b.alarm.until) b.alarm = null;
   if (blinded(w, s)) {
@@ -264,6 +269,7 @@ export function botStep(w: World, s: Soldier, dt: number, hooks: BotHooks): void
     return;
   }
 
+  if (s.beast?.on && doneBeast(w, s, b.foe)) inp.morph = true;
   if (b.foe && !s.inSafe) fight(w, s, b, k, dt, wasFiring);
   else calm(w, s, b, dt);
   // A live frag or a fire at their feet comes before everything else.
@@ -290,8 +296,8 @@ function sense(w: World, s: Soldier, b: BotBrain, k: BotSkill, hooks: BotHooks):
       const mad = (b.hurtBy === o.id && w.time - b.hurtAt < 10) || w.supply.mark?.id === o.id;
       if (!o.risen && !mad && toSafeEdge(w, o.x, o.y) < GATE_TRUCE) continue;
       // Bots leave each other be in Heat 1: they are on their way out, and it keeps Haven's streets for beginners.
-      if (o.bot && !o.risen && !mad && heatAt(o.x, o.y) < 2) continue;
-      consider(o.id, o.x, o.y, o.risen ? ZOMBIE_HEAD : STANCES[o.stance].head, !!o.risen, mad ? 0.5 : botWants(w, o.id) ? 0.75 : 1, () => hooks.canSeeSoldier(w, s, o));
+      if (o.bot && !o.risen && !mad && !w.battle && heatAt(o.x, o.y) < 2) continue;
+      consider(o.id, o.x, o.y, o.risen || o.beast?.on ? ZOMBIE_HEAD : STANCES[o.stance].head, !!o.risen, mad ? 0.5 : botWants(w, o.id) ? 0.75 : 1, () => hooks.canSeeSoldier(w, s, o));
     }
   }
   if (!id) {
@@ -323,6 +329,9 @@ function fight(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, wasFi
   const hurt = s.hp + s.armour / 2 < HURT;
   turnTo(s, Math.atan2(foe.y - s.y, foe.x - s.x), k.turn, dt);
 
+  if (s.beast?.on) { maul(w, s, b, k, dt, s.beast.on, d); return; }
+  if (wantsBeast(w, s, foe, b.readyAt) && toSafeEdge(w, foe.x, foe.y) > GATE_TRUCE) inp.morph = true;
+
   // Dry with someone close: draw the other gun instead of standing there reloading.
   if (s.active === 0 && s.reloadUntil && d < 220 && s.guns[1].ammo > 0) inp.swap = 1;
   if (s.active === 1 && s.reloadUntil && s.guns[0].ammo > 0) inp.swap = 0;
@@ -342,6 +351,12 @@ function fight(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, wasFi
   if (hurt && (!foe.seen || w.time - foe.seenAt > 0.5)) patchUp(s, w);
 
   if (hurt && foe.seen) smokeScreen(w, s, d);
+  // A creature that bites: no cover helps against that, only room and lead.
+  if (foe.seen && tooNear(w.soldiers.get(foe.id), d)) {
+    backOff(w, s, foe);
+    if (!crowded) trigger(w, s, b, k, def.auto, def.interval, wasFiring, d);
+    return;
+  }
   if (!foe.seen && lob(w, s, b, k, d)) return;
   if (!foe.seen && !hide) {
     // Slipped out of sight: go to where they were last, gun up; `sense` gives up after a while.
@@ -365,6 +380,26 @@ function fight(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, wasFi
     inp.mx += Math.cos(to) * push; inp.my += Math.sin(to) * push;
   }
   if (!crowded && inp.stance !== 'crouch' && foe.seen) trigger(w, s, b, k, def.auto, def.interval, wasFiring, d);
+}
+
+/** As a creature: straight at them, or at arm's length for one that spits. It bites in bouts with the same rests as a gun's, and waits its turn. */
+function maul(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, on: BeastOn, d: number): void {
+  const foe = b.foe!, inp = s.input, { hit } = FORMS[on.id], plan = beastPlan(on, d);
+  const crowded = !foe.dead && shootersAt(w, s, foe.id) >= k.shooters && !w.soldiers.get(foe.id)?.bot;
+  if (foe.seen && crowded) { sway(w, s, foe, 0.5); return; }
+  if (!foe.seen || d > (plan.stay || hit.reach * 0.7)) go(w, s, b, foe.x, foe.y, dt, 1);
+  else if (plan.stay && d < plan.stay * 0.6) backOff(w, s, foe);
+  else sway(w, s, foe, 0.5);
+  if (!foe.seen || w.time < b.readyAt || Math.abs(angle(Math.atan2(foe.y - s.y, foe.x - s.x) - inp.aim)) > 0.15) return;
+  if (plan.big && w.time >= on.moveAt) { inp.toss = d; b.shootingUntil = w.time + 1.5; b.readyAt = w.time + k.rest; return; }
+  if (d > hit.reach) return;
+  // As long as a burst of a rifle (0.1 s a round): two or three claws, then a breath to run or answer in.
+  b.burstEnds ||= w.time + Math.max(hit.every, k.burst * 0.1);
+  b.shootingUntil = w.time + 1.5;
+  if (w.time < b.burstEnds) { inp.fire = true; return; }
+  b.burstEnds = 0;
+  if (shoots(on.id)) b.warned = foe.id;
+  b.readyAt = w.time + k.rest * (0.7 + w.rand() * 0.6);
 }
 
 /** Pull the trigger when ready and on target, in bursts. */
@@ -477,6 +512,7 @@ function calm(w: World, s: Soldier, b: BotBrain, dt: number): void {
     if (s.hp < 100) b.waitUntil = Math.max(b.waitUntil, w.time + 1);
   }
   if (w.siege) { holdOut(w, s, b, dt); return; }
+  if (w.battle) { takeZone(w, s, b, dt); return; }
   const lead = leaderOf(w, s);
   if (lead && inPit(lead.x, lead.y)) { lookRound(w, s, b, dt); return; } // no way in there: wait
   if (lead) {
@@ -553,6 +589,11 @@ function calm(w: World, s: Soldier, b: BotBrain, dt: number): void {
 function holdOut(w: World, s: Soldier, b: BotBrain, dt: number): void {
   const camp = siegeCamp(w, s);
   if (s.hp < 60 && patchUp(s, w)) { s.input.stance = 'crouch'; lookRound(w, s, b, dt); return; }
+  // Enough Ash for the gun in hand: to the Anvil with it, between two fights (sim/anvil.ts).
+  const anvil = anvilAt(w), cost = nextCost(w, s);
+  if (anvil && cost !== null && ashOf(w, s.id) >= cost && w.siege!.phase === 'night') {
+    if (atAnvil(w, s)) useAnvil(w, s); else { go(w, s, b, anvil.x, anvil.y, dt, 1); return; }
+  }
   if (b.goal && dist(b.goal, camp) > 6 * TILE) { b.goal = null; b.waitUntil = 0; }
   if (w.time < b.waitUntil) { lookRound(w, s, b, dt); return; }
   if (!b.goal) {
@@ -562,6 +603,27 @@ function holdOut(w: World, s: Soldier, b: BotBrain, dt: number): void {
     }
   }
   if (!b.goal || go(w, s, b, b.goal.x, b.goal.y, dt, dist(s, camp) > 6 * TILE ? 1 : 0.6)) { b.waitUntil = w.time + (b.goal?.hold ?? 1); b.goal = null; }
+}
+
+/** A zone battle: patch up, then into the zone that needs it and about its circle until it is ours (sim/battle.ts). */
+function takeZone(w: World, s: Soldier, b: BotBrain, dt: number): void {
+  if (s.hp < 50 && !s.inSafe && patchUp(s, w)) { s.input.stance = 'crouch'; lookRound(w, s, b, dt); return; }
+  const nest = buildingInReach(w, sideIn(w, s.id), s.x, s.y, 8 * TILE);
+  if (nest && line(w, s.x, s.y, STANCES.stand.eye, nest.x + Math.sign(s.x - nest.x) * TILE, nest.y + Math.sign(s.y - nest.y) * TILE, STANCES.stand.eye)) {
+    const a = Math.atan2(nest.y - s.y, nest.x - s.x);
+    turnTo(s, a, 6, dt);
+    s.input.fire = Math.abs(angle(a - s.input.aim)) < 0.1 && Math.floor(w.time * 2) % 3 !== 0;
+    return;
+  }
+  const z = battleGoal(w, s), k = s.name.length;
+  if (dist(s, z) > z.radius * 0.8) {
+    b.goal = null;
+    const to = wayTo(w, z.id, s);
+    if (to) { const a = Math.atan2(to.y - s.y, to.x - s.x); s.input.mx = Math.cos(a); s.input.my = Math.sin(a); turnTo(s, a, 6, dt); openAhead(w, s, a); }
+    return;
+  }
+  if (!b.goal || w.time > b.waitUntil) { const a = k * 2 + w.time; b.goal = { x: z.x + Math.cos(a) * z.radius * 0.6, y: z.y + Math.sin(a) * z.radius * 0.6, hold: 0 }; b.waitUntil = w.time + 3 + w.rand() * 3; }
+  if (go(w, s, b, b.goal.x, b.goal.y, dt, 0.7)) lookRound(w, s, b, dt);
 }
 
 /** The player this bot follows, when a player leads its party. */
@@ -640,7 +702,7 @@ function go(w: World, s: Soldier, b: BotBrain, x: number, y: number, dt: number,
     // Round the safe zones, not through them, unless that is where you are going; shut to you while tagged.
     const tagged = w.time < s.combatUntil && !s.inSafe;
     const o = OUTPOSTS[activeOutpost(w.time).index];
-    const zones = [[MAP_PX / 2, HAVEN_RADIUS, MAP_PX / 2], [o.x, OUTPOST_RADIUS, o.y]];
+    const zones = w.battle ? [] : [[MAP_PX / 2, HAVEN_RADIUS, MAP_PX / 2], [o.x, OUTPOST_RADIUS, o.y]];
     const cost = (i: number) => {
       const cx = (i % n + 0.5) * TILE, cy = (Math.floor(i / n) + 0.5) * TILE;
       for (const [zx, r, zy] of zones) if ((cx - zx) ** 2 + (cy - zy) ** 2 < (r + TILE) ** 2) return tagged ? Infinity : 3;
@@ -665,11 +727,15 @@ function go(w: World, s: Soldier, b: BotBrain, x: number, y: number, dt: number,
   const v = Math.min(pace, left / (SOLDIER_SPEED * dt));
   s.input.mx = Math.cos(a) * v; s.input.my = Math.sin(a) * v;
   if (!b.foe && !b.alarm) turnTo(s, a, 6, dt);
-  if (!circleFree(map, s.x + Math.cos(a) * 8, s.y + Math.sin(a) * 8, SOLDIER_RADIUS)) {
-    const door = nearestOpening(w, s.x + Math.cos(a) * 14, s.y + Math.sin(a) * 14, q => q.kind === 'door' && !q.open && !q.broken && q.planks === 0);
-    if (door) toggleDoor(w, door, s.id);
-  }
+  openAhead(w, s, a);
   return false;
+}
+
+/** A shut door in the way. */
+function openAhead(w: World, s: Soldier, a: number): void {
+  if (circleFree(w.map, s.x + Math.cos(a) * 8, s.y + Math.sin(a) * 8, SOLDIER_RADIUS)) return;
+  const door = nearestOpening(w, s.x + Math.cos(a) * 14, s.y + Math.sin(a) * 14, q => q.kind === 'door' && !q.open && !q.broken && q.planks === 0);
+  if (door) toggleDoor(w, door, s.id);
 }
 
 /** Walking but getting nowhere for a second: step aside and find another way. */

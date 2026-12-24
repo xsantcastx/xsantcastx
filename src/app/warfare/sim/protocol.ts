@@ -13,6 +13,7 @@ import { GUN_NAME_MAX } from './guns';
 import { tradeables } from './exchange';
 import { ARENA } from './arena';
 import { STOCK } from './shop';
+import { type Kit, KITS } from './kits';
 import { STASH_PAGES } from './stash';
 import { isBuild } from './builds';
 import type { SkillBook } from './skills';
@@ -22,14 +23,19 @@ import { type SkinBook, skinDef } from './skins';
 import { type BannerState, BANNERS } from './territory';
 import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
+import type { BattleOp } from './battle';
+import { ZONE_IDS } from './battle-map';
+import { BUILD_KINDS, type BuildKind } from './buildings';
 import type { ZombieKind } from './zombies';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. The same for hordes and skills (MeView.skills, the skill, unskill, build and again ops, the rank, horde and pop events), and for the stash (the stash ops and message). 13: the Arena (you can be put in the pit) and seasons. */
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. The same for hordes and skills (MeView.skills, the skill, unskill, build and again ops, the rank, horde and pop events), and for the stash (the stash ops and message) and creatures (morph, MeView.beast, the ninth part of SoldierView, the beast event). 13: the Arena (you can be put in the pit) and seasons. */
 export const PROTOCOL_VERSION = 13;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
 /** One round after another of Zombies vs Humans (sim/siege.ts). Servers before it have no such room: no new version number. */
 export const SIEGE_ROOM = 'siege';
+/** The zone battle (sim/battle.ts). */
+export const BATTLE_ROOM = 'battle';
 export const MAX_FRONT_PLAYERS = 100;
 /** Same seed as client/game.ts ASHFALL_SEED: every client and the server build the same Ashfall. */
 export const FRONT_SEED = 20261218;
@@ -58,6 +64,8 @@ export interface InputMsg {
   /** Throw this many pixels ahead, and swing (sim/arms.ts). */
   toss?: number;
   strike?: boolean;
+  /** Turn into your creature, or back (sim/forms.ts). */
+  morph?: boolean;
 }
 
 /** Server → client once, right after joining. */
@@ -79,6 +87,9 @@ export interface WelcomeMsg {
 /** Server → everyone when someone joins or leaves: id → name. */
 export type RosterMsg = Record<string, string>;
 
+/** Your creature: [charge 0 to 50, webbed until], and as one: [which, until (or minus the seconds left while its clock waits), health, most, next hit, next big move, hits, big moves, and in the middle of a leap: which way, how far still]. */
+export type BeastView = [number, number, [number, number, number, number, number, number, number, number, number?, number?]?];
+
 /** Your own soldier, in full (only you get this). */
 export interface MeView {
   x: number; y: number; aim: number; hp: number; alive: boolean; respawnAt: number;
@@ -99,6 +110,8 @@ export interface MeView {
   skills?: SkillBook | null;
   /** Zombies vs Humans: held by the legs until then (left out when not). */
   slowUntil?: number;
+  /** Your creature (sim/forms.ts): how charged in fiftieths, what holds you, and the creature while you are one; missing from an older server. */
+  beast?: BeastView | null;
 }
 
 /** Your soldier's fields that changed since the last snapshot (see SnapshotMsg.me). */
@@ -120,6 +133,7 @@ export function meDelta(prev: MeView | null, next: MeView): MeDelta {
   }
   if (JSON.stringify(prev.skills ?? null) !== JSON.stringify(next.skills ?? null)) d['skills'] = next.skills ?? null;
   if ((prev.slowUntil ?? 0) !== (next.slowUntil ?? 0)) d['slowUntil'] = next.slowUntil ?? 0;
+  if (JSON.stringify(prev.beast ?? null) !== JSON.stringify(next.beast ?? null)) d['beast'] = next.beast ?? null;
   return d as MeDelta;
 }
 
@@ -133,7 +147,9 @@ export function applyMeDelta(prev: MeView | null, d: MeDelta): MeView | null {
  * Another soldier you can see: [id, x, y, aim, hp, active gun, stance, doing]. The last two are left out for one who
  * stands and does nothing special; doing: 1 = reloading, 2 + swipes = playing a zombie. Dead or unseen soldiers are left out.
  */
-export type SoldierView = [string, number, number, number, number, 0 | 1, Stance?, number?];
+export type SoldierView = [string, number, number, number, number, 0 | 1, Stance?, number?, OtherBeast?];
+/** Somebody else's creature: [which, health in twentieths, hits, big moves]. */
+export type OtherBeast = [number, number, number, number];
 /** One of the dead you can see: [id, x, y, hp, maxHp, heat, kind (left out for a Walker), 1 = after someone]. */
 export type ZombieView = [number, number, number, number, number, number, ZombieKind?, 1?];
 
@@ -222,7 +238,7 @@ export function sanitizeInput(raw: unknown): InputMsg | null {
   const aim = typeof a === 'number' && Number.isFinite(a) ? Math.atan2(Math.sin(a), Math.cos(a)) : 0;
   const sw = r['swap'], far = r['toss'];
   const toss = typeof far === 'number' && Number.isFinite(far) ? Math.max(0, Math.min(TOSS_MAX, far)) : 0;
-  return { seq, mx, my, aim, fire: r['fire'] === true, reload: r['reload'] === true, swap: sw === 0 || sw === 1 ? sw : null, stance: r['stance'] === 'stand' || r['stance'] === 'crouch' || r['stance'] === 'prone' ? r['stance'] : null, use: r['use'] === true, barricade: r['barricade'] === true, toss, strike: r['strike'] === true };
+  return { seq, mx, my, aim, fire: r['fire'] === true, reload: r['reload'] === true, swap: sw === 0 || sw === 1 ? sw : null, stance: r['stance'] === 'stand' || r['stance'] === 'crouch' || r['stance'] === 'prone' ? r['stance'] : null, use: r['use'] === true, barricade: r['barricade'] === true, toss, strike: r['strike'] === true, morph: r['morph'] === true };
 }
 
 // ── Items (sim/bag.ts) ─────────────────────────────────────────────────────
@@ -247,6 +263,8 @@ export interface BagStateMsg {
   paint: Record<string, string>;
   /** What your named guns are called, by serial. */
   names?: Record<string, string>;
+  /** Zombies vs Humans: what the Anvil made of your guns, by serial (sim/anvil.ts). */
+  forged?: Record<string, 1 | 2 | 3>;
   /** Their pets (sim/pets.ts). */
   pets?: PetBook;
   /** Medicine being used: [item id, sim time it takes effect]. */
@@ -256,7 +274,7 @@ export interface BagStateMsg {
   days?: number[];
 }
 /** Server → its owner only, when their stash changed (sim/stash.ts): what lies where on each page, and the parts and skins on its guns. An older browser ignores it. */
-export interface StashMsg { pages: [number, number, number, 0 | 1][][]; items: ItemView[]; atts: Record<string, string[]>; paint?: Record<string, string> }
+export interface StashMsg { pages: [number, number, number, 0 | 1][][]; items: ItemView[]; atts: Record<string, string[]>; paint?: Record<string, string>; /** A server from before saved kits sends none. */ kits?: (Kit | null)[] }
 /** Server → its owner, once per heartbeat-sensor pulse: [x, y, 1 = the dead]. */
 export interface BeatMsg { b: [number, number, 0 | 1][] }
 
@@ -268,6 +286,30 @@ export interface WatchMsg { on: boolean; next: boolean }
 export function sanitizeWatch(raw: unknown): WatchMsg | null {
   const r = raw as Record<string, unknown> | null;
   return r && typeof r === 'object' && typeof r['on'] === 'boolean' ? { on: r['on'], next: r['next'] === true } : null;
+}
+
+/** A spot to build on: a zone or a base, and which of its spots. */
+const SOCKET = new RegExp(`^(${[...ZONE_IDS, 'humans', 'hive'].join('|')}):[0-7]$`);
+function sanitizeBattleOp(r: Record<string, unknown>): BattleOp | null {
+  switch (r['do']) {
+    case 'side': return r['side'] === 'humans' || r['side'] === 'hive' ? { op: 'battle', do: 'side', side: r['side'] } : null;
+    case 'build': {
+      const at = r['at'], kind = r['kind'];
+      return typeof at === 'string' && SOCKET.test(at) && (BUILD_KINDS as readonly unknown[]).includes(kind) ? { op: 'battle', do: 'build', at, kind: kind as BuildKind } : null;
+    }
+    case 'better': {
+      const id = int(r['id'], 1, 1e9);
+      return id !== null ? { op: 'battle', do: 'better', id } : null;
+    }
+    case 'order': {
+      const order = r['order'], zone = r['zone'];
+      if (order !== 'attack' && order !== 'follow' && order !== 'guard') return null;
+      if (zone === undefined) return { op: 'battle', do: 'order', order };
+      return typeof zone === 'string' && ZONE_IDS.includes(zone) ? { op: 'battle', do: 'order', order, zone } : null;
+    }
+    case 'boost': case 'again': return { op: 'battle', do: r['do'] };
+    default: return null;
+  }
 }
 
 /** A Bag action from the wire, or null: only known ops, integer ids, real slots and mounts. */
@@ -302,6 +344,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       default: return null;
     }
     case 'siege': return r['do'] === 'again' ? { op: 'siege', do: 'again' } : r['do'] === 'first' && typeof r['on'] === 'boolean' ? { op: 'siege', do: 'first', on: r['on'] } : null;
+    case 'battle': return sanitizeBattleOp(r);
     case 'banner': return BANNERS.some(b => b.id === r['id']) ? { op: 'banner', id: r['id'] as string } : null;
     case 'sell': return uid !== null ? { op: 'sell', uid } : null;
     case 'buy': return typeof r['id'] === 'string' && STOCK.some(o => o.id === r['id']) ? { op: 'buy', id: r['id'] } : null;
@@ -340,6 +383,10 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       return cell ? { op: 'stashMove', uid, page, ...cell } : null;
     }
     case 'stashAll': case 'stashSort': case 'stashPage': return { op: r['op'] };
+    case 'kitSave': case 'kitWear': {
+      const n = int(r['n'], 0, KITS - 1);
+      return n !== null ? { op: r['op'], n } : null;
+    }
     case 'take': {
       const pile = int(r['pile'], 1, 1e9);
       if (pile === null) return null;

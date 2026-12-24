@@ -34,8 +34,8 @@ export type LedgerKind =
   | 'search' | 'loot' | 'pickup' | 'drop' | 'equip' | 'gunDetach' | 'use' | 'bank'
   // Mags' store (sim/shop.ts): name = item id, n = Scrap paid or received.
   | 'buy' | 'sell'
-  // The stash (sim/stash.ts): put in and taken out (name = item id, `n` = how many), and a page bought (`n` = Scrap).
-  | 'stash' | 'unstash' | 'stashPage'
+  // The stash (sim/stash.ts): put in and taken out (name = item id, `n` = how many), a page bought (`n` = Scrap), a saved kit put on (`n` = which).
+  | 'stash' | 'unstash' | 'stashPage' | 'kit'
   // Gun skins (sim/skins.ts): one bought (`name`, `n` kills spent, the gun), one put on a gun.
   | 'buySkin' | 'paint'
   // Rounds Mags fronted a soldier with none and no Scrap (sim/shop.ts RATION); `n` = rounds.
@@ -68,6 +68,8 @@ export type LedgerKind =
   | 'offer' | 'deal' | 'dealTax' | 'offerBack'
   // A new level (`n`), a skill taken (name) and one taken back (name, or all) (sim/skills.ts).
   | 'rank' | 'perk' | 'unlearn' | 'build'
+  // Creatures (sim/forms.ts), name = which: turned into one, its big move, and back (`how` = time, key or broke; `n` = hits made).
+  | 'form' | 'formMove' | 'formEnd'
   // A horde on its way or beaten (sim/horde.ts): name = which, `n` = how many of the dead.
   | 'horde'
   // The Arena (sim/arena.ts), n = Scrap: a bet put down, paid out or handed back; a fight begun and a round won (`n` =
@@ -79,7 +81,11 @@ export type LedgerKind =
   // whoever landed the killing shot, with their gun.
   | 'radiation' | 'foreman' | 'foremanSlain'
   // Zombies vs Humans (sim/siege.ts): name = first, turned, wave, last or over:<who won>, `n` = the wave or the humans left; a howler's scream.
-  | 'siege' | 'howl';
+  | 'siege' | 'howl'
+  // Its Anvil (sim/anvil.ts): a gun made level `n`; its secret (sim/secret.ts): name = the step, `n` = how many so far.
+  | 'gunForged' | 'secret'
+  // The zone battle (sim/battle.ts): name = start, taken:<zone> or over:<who won>, `n` = zones held. A building put up or made better (`n` = its level), and brought down.
+  | 'battle' | 'build' | 'razed';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */
@@ -153,6 +159,8 @@ export interface SoldierStats {
   turned: number;
   /** As a risen zombie: players bitten to death, bites landed, damage done. */
   risenKills: number;
+  /** Buildings put up and made better (sim/buildings.ts). */
+  built?: number;
   risenBites: number;
   risenDamage: number;
   blastsTaken: number;
@@ -265,6 +273,7 @@ export function record(l: Ledger, e: Omit<LedgerEntry, 'seq'>): void {
     case 'restless': a.restless++; break;
     case 'bountyPaid': a.headsPaid++; a.bountyScrap += e.n ?? 0; break;
     case 'gunIssued': case 'gunTaken': case 'gunDropped': case 'gunTier': case 'gunNamed': case 'gunAttach': break;
+    case 'build': if (e.name !== 'boost') a.built = (a.built ?? 0) + 1; break;
     case 'stance': break;
     case 'enterSafe': case 'leaveSafe': case 'riseEnd': case 'nightfall': case 'dawn': break;
     case 'partyCreate': case 'partyInvite': case 'partyJoin': case 'partyLeave': case 'chat': break;

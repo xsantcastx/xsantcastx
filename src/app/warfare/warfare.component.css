@@ -248,6 +248,9 @@
 :host ::ng-deep .wf-h-infect.quiet .wf-h-infect-s { display: none; }
 @media (prefers-reduced-motion: reduce) { :host ::ng-deep .wf-h-rot { animation: none; } }
 
+/* A zone battle keeps its score at the top (battle.component.css): the notices go under it. */
+:host(.wf-battle) ::ng-deep .wf-h-notes { top: calc(max(20px, env(safe-area-inset-top)) + 42px); }
+
 /* The map, only with a compass (M). */
 :host ::ng-deep .wf-h-map {
   position: absolute;
@@ -260,6 +263,9 @@
   box-shadow: 0 0 0 2px var(--wf-brass), 0 0 0 4px rgb(0 0 0), 0 10px 30px rgb(0 0 0);
   background: rgb(18 15 12);
 }
+
+/* In a zone battle it is always there, so it makes room for the Bag's button. */
+:host(.wf-battle) ::ng-deep .wf-h-map { top: calc(max(20px, env(safe-area-inset-top)) + 50px); }
 
 /*
  * Phones and small windows: the thumbs own the bottom corners, so the orbs go small into the top
@@ -290,6 +296,13 @@
   .wf-share { top: calc(max(8px, env(safe-area-inset-top)) + 52px); right: calc(max(8px, env(safe-area-inset-right)) + 100px); }
   :host ::ng-deep .wf-h-notes { top: max(8px, env(safe-area-inset-top)); bottom: auto; left: 212px; right: 212px; }
   :host ::ng-deep .wf-h-chip { text-wrap: balance; }
+}
+
+/* A zone battle on a phone: a smaller map, under the armour orb or (upright, where the buttons stand there) under Chat; the notices over the cards. */
+@media (max-width: 700px), (max-height: 520px) { :host(.wf-battle) ::ng-deep .wf-h-map { width: 96px; height: 96px; border-width: 3px; top: calc(max(4px, env(safe-area-inset-top)) + 90px); } }
+@media (max-width: 700px) and (min-height: 521px) {
+  :host(.wf-battle) ::ng-deep .wf-h-map { right: auto; left: max(9px, env(safe-area-inset-left)); top: calc(max(4px, env(safe-area-inset-top)) + 186px); }
+  :host(.wf-battle) ::ng-deep .wf-h-notes { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 228px); }
 }
 
 /* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */
@@ -781,12 +794,6 @@
 :host ::ng-deep .wf-b-tab { cursor: pointer; min-width: 0; min-height: 0; }
 :host ::ng-deep .wf-b-tabs { pointer-events: auto; z-index: 2; }
 :host ::ng-deep .wf-b-tab.on { color: rgb(226 190 120); background: linear-gradient(rgb(70 66 60), rgb(30 28 26)); }
-/* The way to the gun screen, along the foot of the gun's well. */
-:host ::ng-deep .wf-b-smith {
-  position: absolute; z-index: 2; left: 6px; right: 6px; bottom: 6px; min-width: 0; min-height: 0; padding: 1px 0 2px; border: 0; cursor: pointer;
-  background: linear-gradient(rgb(58 46 28 / 0.94), rgb(26 21 14 / 0.94)); box-shadow: inset 0 1px rgb(200 160 90 / 0.4); color: rgb(232 198 128); font: 600 13px/1.15 var(--wf-display); text-align: center;
-}
-:host ::ng-deep .wf-b-smith:hover { color: rgb(255 236 190); background: rgb(92 70 36); }
 /* Gun sockets: dark holes over the weapon; fitted ones show the attachment. */
 :host ::ng-deep .wf-b-socks {
   position: absolute; top: 5px; bottom: 5px; left: 4px;
@@ -898,6 +905,13 @@
 }
 :host ::ng-deep .wf-b-btn:hover, :host ::ng-deep .wf-b-btn:focus-visible { color: rgb(255 255 255); border-color: var(--wf-ember); }
 
+/* The way to the gun screen, at the foot, across from your armour: big enough for a thumb, and off the picture of the gun. */
+:host ::ng-deep .wf-b-foot:has(.wf-b-smith) { justify-content: space-between; gap: 6px; width: 0; min-width: 100%; min-height: 44px; }
+:host ::ng-deep .wf-b-smith { padding: 0 10px; font-size: 14px; font-weight: 700; line-height: 1.1; color: rgb(244 206 130); border-color: rgb(150 116 58); }
+:host ::ng-deep .wf-b-smith ~ .wf-b-gold { flex: 1; min-width: 0; max-width: 200px; padding: 0 8px; }
+:host ::ng-deep .wf-b-smith ~ .wf-b-armour { position: static; }
+@media (max-width: 600px) { :host ::ng-deep .wf-b-smith { padding: 0 6px; font-size: 12px; } }
+
 /* Your stash beside the Bag, where Mags' goods stand while trading. */
 :host ::ng-deep .wf-b-stash { display: none; padding: calc(var(--cell) * 0.75) calc(var(--cell) * 0.2) calc(var(--cell) * 0.1); }
 :host ::ng-deep .wf-b-stashing .wf-b-stash { display: block; }
@@ -909,7 +923,30 @@
 :host ::ng-deep .wf-b-snew.wf-b-c-poor { color: rgb(230 80 64); }
 :host ::ng-deep .wf-b-sort { margin-left: auto; }
 :host ::ng-deep .wf-b-safe { margin: 6px 0 0; text-align: center; font: 400 16px var(--wf-serif); color: var(--wf-good); }
-:host ::ng-deep .wf-b-store { min-height: 44px; margin-right: 12px; white-space: nowrap; }
+:host ::ng-deep .wf-b-safe.wf-b-c-poor { color: rgb(240 110 92); }
+:host ::ng-deep .wf-b-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font: 400 17px var(--wf-serif); color: rgb(200 184 150); text-align: center; }
+:host ::ng-deep .wf-b-kits { display: none; }
+:host ::ng-deep .wf-b-kitting :is(.wf-b-stabs, .wf-b-grid) { display: none; }
+/* As big as the page it stands in for, so nothing jumps. */
+:host ::ng-deep .wf-b-kitting .wf-b-kits { display: flex; flex-direction: column; gap: 4px; width: calc(var(--cell) * 10 + 12px); height: calc(var(--cell) * var(--rows) + 62px); }
+:host ::ng-deep .wf-b-kit { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 4px; background: rgb(3 4 10 / 0.75); border: 1px solid rgb(84 80 72); }
+:host ::ng-deep .wf-b-kpics { display: flex; gap: 2px; height: min(var(--cell), 38px); }
+:host ::ng-deep .wf-b-kpics:empty { display: none; }
+:host ::ng-deep .wf-b-kpic { position: relative; flex: 0 0 calc((100% - 16px) / 9); display: grid; place-items: center; overflow: hidden; background: rgb(16 20 60 / 0.75); border: 1px solid rgb(50 58 120); box-sizing: border-box; }
+:host ::ng-deep .wf-b-kwide { flex-basis: calc((100% - 16px) / 4.5 + 2px); }
+:host ::ng-deep .wf-b-kpic .wf-b-icon { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+:host ::ng-deep .wf-b-kpic .wf-b-qty { font-size: 12px; }
+:host ::ng-deep .wf-b-kmore { font: 400 14px var(--wf-serif); color: rgb(220 186 124); }
+:host ::ng-deep .wf-b-lack { background: rgb(90 12 10 / 0.85); border-color: rgb(200 60 48); }
+:host ::ng-deep .wf-b-lack .wf-b-icon { opacity: 0.45; }
+:host ::ng-deep .wf-b-kfoot { display: flex; align-items: center; gap: 4px; }
+:host ::ng-deep .wf-b-kname { margin-right: auto; font: 400 16px var(--wf-display); color: rgb(226 190 120); white-space: nowrap; }
+:host ::ng-deep .wf-b-kfoot .wf-b-btn { min-width: 44px; padding: 0 12px; white-space: nowrap; }
+:host ::ng-deep .wf-b-kwear { border-color: rgb(196 158 92); }
+:host ::ng-deep .wf-b-kwear.on { color: var(--wf-good); }
+:host ::ng-deep .wf-b-kitsb.on { color: rgb(255 255 255); border-color: rgb(196 158 92); }
+:host ::ng-deep .wf-b-store { min-height: 44px; margin-right: 6px; padding: 0 9px; letter-spacing: 0.02em; white-space: nowrap; }
+:host ::ng-deep .wf-b-stashing .wf-b-gold { width: 120px; }
 
 /* Hover card, D2R-style: black glass, centred lines, the name in its rarity colour. */
 :host ::ng-deep .wf-b-card {
@@ -973,7 +1010,9 @@
 :host ::ng-deep .wf-b-small .wf-b-stabs { gap: 2px; margin: 0 -8px 6px; }
 :host ::ng-deep .wf-b-small :is(.wf-b-sort, .wf-b-snew) { font-size: 14px; letter-spacing: 0; }
 :host ::ng-deep .wf-b-small .wf-b-safe { margin-top: 3px; font-size: 14px; line-height: 17px; }
-:host ::ng-deep .wf-b-small.wf-b-stashing .wf-b-gold { width: 130px; }
+:host ::ng-deep .wf-b-small.wf-b-stashing .wf-b-gold { width: 96px; }
+:host ::ng-deep .wf-b-small .wf-b-store { margin-right: 4px; padding: 0 7px; font-size: 15px; letter-spacing: 0; }
+:host ::ng-deep .wf-b-small .wf-b-kfoot .wf-b-btn { padding: 0 8px; font-size: 15px; letter-spacing: 0; }
 :host ::ng-deep .wf-b-upright .wf-b-stage { flex-direction: column; justify-content: flex-end; gap: 40px; padding: 40px 4px 8px; }
 
 /* Phones: the Bag button never sits on the armour orb (it did, top right). Tall: under the orb, mirroring
@@ -1079,6 +1118,10 @@
 /* Skins: which gun, its kills, then the ladder. The one your kills can buy is lit; the rest wait on red. */
 .wf-l-hands { display: flex; justify-content: center; gap: 10px; margin-bottom: 12px; }
 .wf-l-hands .wf-btn.on { border-color: var(--wf-ember); color: var(--wf-ember); }
+/* Not a third gun: the way to the zombie maker. */
+.wf-l-zombie { gap: 8px; margin-left: 14px; }
+.wf-l-zombie svg { flex: none; width: 20px; height: 20px; fill: currentColor; }
+@media (max-width: 600px) { .wf-l-zombie { margin-left: 0; } .wf-l-zombie svg { display: none; } }
 .wf-l-ladder { margin-top: 14px; }
 @media (min-width: 600px) { .wf-l-ladder { grid-template-columns: repeat(4, 1fr); max-width: 760px; margin-inline: auto; } }
 .wf-l-skin.ready { border-color: var(--wf-coin); box-shadow: 0 0 16px rgb(240 200 110 / 0.35); }

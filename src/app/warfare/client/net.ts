@@ -34,11 +34,13 @@ import type { RecapView } from '../sim/recap';
 import type { CamMsg } from '../sim/warscreen';
 import { gunRecord } from '../sim/guns';
 import {
-  applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, applyKing, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg, type KingMsg, type TracksMsg,
+  applyBattle, type BattleMsg, applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, applyKing, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg, type KingMsg, type TracksMsg,
 } from '../sim/online';
 import { TILE } from '../sim/rules';
+import { applyBeast, applyOther, beastAhead, bigKey } from '../sim/forms';
+import { isBuild } from '../sim/builds';
 import { risenWalk } from '../sim/zombies';
-import { addSoldier, idleInput, inSafeZone, moveSoldier, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
+import { addSoldier, idleInput, moveSoldier, safeGround, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 
 /**
  * Where the live site finds its front server; empty = offline with bots. Everywhere else (your own machine, tests,
@@ -144,9 +146,12 @@ export class FrontNet {
   private serverId: string | null = null;
   private seq = 0;
   private pending: InputMsg[] = [];
+  /** The last input the server has applied: which keys were down already. And its clock when it said so. */
+  private acked: InputMsg | null = null;
+  private toldAt = 0;
   private readonly unsaid: [type: string, msg: object][] = [];
   /** Presses made while the line was quiet, for the first message after it. */
-  private held: Pick<SoldierInput, 'reload' | 'swap' | 'toss' | 'strike'> = { reload: false, swap: null };
+  private held: Pick<SoldierInput, 'reload' | 'swap' | 'toss' | 'strike' | 'morph'> = { reload: false, swap: null };
   /** When the held throw or blow was pressed: a grenade nobody expects any more stays in the hand. */
   private heldAt = 0;
   private inbox: SnapshotMsg[] = [];
@@ -161,6 +166,8 @@ export class FrontNet {
   private marketIn: MarketMsg | null = null;
   private arenaIn: ArenaMsg | null = null;
   private siegeIn: SiegeView | null = null;
+  /** Each holds only what changed, so none may be skipped. */
+  private battleIn: BattleMsg[] = [];
   /** Undefined = no news; null = he is not about. */
   private kingIn: KingMsg | undefined;
   private readonly tracksIn: TracksMsg = [];
@@ -227,7 +234,7 @@ export class FrontNet {
         this.serverId = m.id;
         this.code = m.code ?? null;
         this.meView = null;
-        this.pending = []; this.inbox = []; this.frames = [];
+        this.acked = null; this.pending = []; this.inbox = []; this.frames = []; this.battleIn = [];
         this.offset = m.time - performance.now() / 1000;
         this.fresh = true;
         this.heardAt = performance.now() / 1000;
@@ -253,6 +260,7 @@ export class FrontNet {
       on<PointsMsg>('points', m => { this.pointsIn = this.mine(m); });
       on<ArenaMsg>('arena', m => { this.arenaIn = this.mine(m); });
       on<SiegeView>('siege', m => { this.siegeIn = this.mine(m); });
+      on<BattleMsg>('battle', m => { this.battleIn.push(this.mine(m)); });
       on<FameView>('fame', m => { this.fameIn = this.mine(m); });
       on<MarketMsg>('market', m => { this.marketIn = m; });
       on<CamMsg>('cam', m => { this.cam.push(this.mine(m)); if (this.cam.length > 40) this.cam.shift(); });
@@ -386,13 +394,13 @@ export class FrontNet {
     }
     const quiet = performance.now() / 1000 - this.heardAt;
     if (quiet > DEAD_S) { const room = this.room; this.room = null; void room.leave(); this.dropped(); }
-    if (input.toss || input.strike) this.heldAt = performance.now() / 1000;
-    if (performance.now() / 1000 - this.heldAt > STALE_S) { this.held.toss = 0; this.held.strike = false; }
-    const { reload, swap, toss, strike } = this.held;
-    const press = { reload: reload || input.reload, swap: input.swap ?? swap, toss: input.toss || toss, strike: strike || input.strike };
+    if (input.toss || input.strike || input.morph) this.heldAt = performance.now() / 1000;
+    if (performance.now() / 1000 - this.heldAt > STALE_S) { this.held.toss = 0; this.held.strike = false; this.held.morph = false; }
+    const { reload, swap, toss, strike, morph } = this.held;
+    const press = { reload: reload || input.reload, swap: input.swap ?? swap, toss: input.toss || toss, strike: strike || input.strike, morph: input.morph || morph };
     if (quiet > QUIET_S || !this.room) { this.held = press; me.input = { ...idleInput(), aim: input.aim }; this.interpolate(world); drainLedger(world.ledger); return; }
     if (this.meView) {
-      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: press.reload, swap: press.swap, stance: input.stance ?? null, use: !!input.use, barricade: !!input.barricade, toss: press.toss ?? 0, strike: !!press.strike };
+      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: press.reload, swap: press.swap, stance: input.stance ?? null, use: !!input.use, barricade: !!input.barricade, toss: press.toss ?? 0, strike: !!press.strike, morph: !!press.morph };
       this.held = { reload: false, swap: null };
       this.room.send('input', msg);
       this.pending.push(msg);
@@ -400,15 +408,22 @@ export class FrontNet {
     }
     for (const [type, msg] of this.unsaid.splice(0)) this.room.send(type, msg);
     // Predict your own movement now; guns, hits and kills wait for the server.
-    me.input = input;
-    this.walk(world, me);
+    me.input = { ...input, toss: press.toss, strike: press.strike, morph: press.morph };
+    this.walk(world, me, this.pending.length);
     this.interpolate(world);
     drainLedger(world.ledger); // the server keeps the real ledger; your own rows come as news
   }
 
-  private walk(world: World, me: Soldier): void {
+  /** One step of your own soldier, at the time the server will take its `n`th input from here: what a leap waits for and a web lasts until is on the server's clock. */
+  private walk(world: World, me: Soldier, n: number): void {
     if (!me.alive) return;
-    if (me.risen) risenWalk(world, me, STEP, inSafeZone); else moveSoldier(world, me, STEP);
+    const now = world.time;
+    if (this.meView) world.time = this.toldAt + n * STEP;
+    if (me.risen) {
+      risenWalk(world, me, STEP, safeGround);
+      if (world.battle) me.inSafe = safeGround(world, me.x, me.y); // the hive has a home of its own
+    } else { moveSoldier(world, me, STEP); beastAhead(world, me, STEP, safeGround); }
+    world.time = now;
   }
 
   /** The slower messages that came in since the last step. */
@@ -429,6 +444,7 @@ export class FrontNet {
     if (this.supplyIn) { applySupply(world, this.meId, this.supplyIn); this.supplyIn = null; }
     if (this.pointsIn) { applyPoints(world, this.pointsIn); this.pointsIn = null; }
     if (this.siegeIn && world.siege) { world.siege.told = this.siegeIn; world.siege.phase = this.siegeIn.phase; world.siege.wave = this.siegeIn.wave; this.siegeIn = null; }
+    for (const m of this.battleIn.splice(0)) applyBattle(world, this.meId, m);
     if (this.fameIn) { world.fameTold = this.fameIn; me.season = this.fameIn.season.mine; this.fameIn = null; }
     if (this.marketIn) { world.market = this.marketIn; this.marketIn = null; }
     if (this.arenaIn) {
@@ -464,14 +480,19 @@ export class FrontNet {
       me.risen = v.risen ? risenState(v.risen[0], v.risen[1], v.risen[2]) : null;
       me.prying = v.busy?.[0] ?? 0; me.cutting = v.busy?.[1] ?? 0; me.boarding = v.busy?.[2] ?? 0;
       me.daily = { day: v.daily[0], n: v.daily.slice(1) };
-      me.skills = v.skills ?? undefined;
+      // A build from a newer server than this page: the skills count, the plan is unknown here.
+      me.skills = v.skills ? { ...v.skills, build: isBuild(v.skills.build) ? v.skills.build : undefined } : undefined;
       me.slowUntil = v.slowUntil ?? 0;
+      applyBeast(me, v.beast, m.t);
       // Replay what the server has not applied yet.
+      this.toldAt = m.t;
+      this.acked = this.pending.filter(p => p.seq <= m.ack).pop() ?? this.acked;
       this.pending = this.pending.filter(p => p.seq > m.ack);
-      for (const p of this.pending) {
-        me.input = { mx: p.mx, my: p.my, aim: p.aim, fire: p.fire, reload: false, swap: null, stance: p.stance };
-        this.walk(world, me);
-      }
+      if (me.beast && this.acked) { me.beast.pressed = this.acked.morph; me.beast.moved = bigKey(this.acked); }
+      this.pending.forEach((p, i) => {
+        me.input = { mx: p.mx, my: p.my, aim: p.aim, fire: p.fire, reload: false, swap: null, stance: p.stance, toss: p.toss, strike: p.strike, morph: p.morph };
+        this.walk(world, me, i + 1);
+      });
     }
 
     this.partyView = m.party ?? null;
@@ -485,6 +506,9 @@ export class FrontNet {
       else if (e.type === 'throw' && itemDef(e.item)?.throwable?.does === 'smoke') this.cloud(world, e);
       else if (!fresh && e.type !== 'death') continue; // the tab slept: no volley of old shots
       if (e.type === 'bite') this.bitten(world, e);
+      // A gun looks where it shot last (sim/online.ts BattleMsg).
+      const gun = e.type === 'fired' && world.battle?.buildings.list.find(b => Math.hypot(b.x - e.x1, b.y - e.y1) < TILE);
+      if (gun && e.type === 'fired') gun.rot = Math.atan2(e.y2 - e.y1, e.x2 - e.x1);
       if (me && (e.type === 'zombieKill' || (e.type === 'kill' && !e.tool && !e.asZombie)) && e.killer === this.meId) this.counted(world, me, e.type);
       world.events.push(e);
     }
@@ -532,9 +556,10 @@ export class FrontNet {
       const x = lerp(va[1], vb[1]), y = lerp(va[2], vb[2]);
       s.input.mx = x - s.x; s.input.my = y - s.y; // walking animation
       s.x = x; s.y = y; s.aim = lerpAngle(va[3], vb[3]); s.hp = vb[4]; s.active = vb[5]; s.stance = vb[6] ?? 'stand'; s.alive = true;
-      s.inSafe = inSafeZone(x, y, world.time);
+      s.inSafe = safeGround(world, x, y);
       const doing = vb[7] ?? 0;
       s.risen = doing >= 2 ? risenState(Infinity, doing - 2, 0) : null;
+      applyOther(s, vb[8]);
       if (doing !== 1) s.reloadUntil = 0;
       else if (s.reloadUntil <= world.time) s.reloadUntil = world.time + handStats(world, s).reloadS;
     }

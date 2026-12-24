@@ -5,7 +5,7 @@ import { circleFree } from './map';
 import { sanitizeBagOp } from './protocol';
 import { HAVEN_RADIUS, MAP_PX, SOLDIER_HP, TILE } from './rules';
 import { loadSoldier, saveSoldier } from './save';
-import { HUB, ROADS, type SkillNode, SKILLS, STATS, WHEELS } from './skill-tree';
+import { FORM_IDS, HUB, ROADS, type SkillNode, SKILLS, STATS, WHEELS } from './skill-tree';
 import { BURST, follow, grow, isLoose, learn, less, LEVEL_HEAL, levelAt, levelOf, LEVELS, MAX_LEVEL, more, offers, planFor, planOf, POINTS, pointsLeft, readSkills, rebuild, skillsOf, suggest, sumOf, toNext, unlearn, wayTo, wiped, WORTH } from './skills';
 import { addSoldier, createWorld, drainEvents, idleInput, type Soldier, step, type World, type Zombie } from './world';
 
@@ -29,16 +29,16 @@ describe('Warfare: the skill tree', () => {
   const all = [...SKILLS.values()], place = (n: SkillNode) => [n.at[0] + n.off[0], n.at[1] + n.off[1]];
 
   it('is one web: every skill can be reached, every way goes both ways, and it is about the size we say', () => {
-    expect(all.length).toBe(120 + 1);
+    expect(all.length).toBe(120 + 4 * FORM_IDS.length + 1);
     for (const n of all) {
       expect(new Set(n.links).size).withContext(n.id).toBe(n.links.length);
       for (const l of n.links) expect(SKILLS.get(l)!.links).withContext(`${n.id} to ${l}`).toContain(n.id);
       if (n.id !== HUB) expect(wayTo([], n.id).at(-1)).withContext(n.id).toBe(n.id);
     }
     expect(all.filter(n => n.kind === 'big').length).toBe(18);
-    expect(all.filter(n => n.kind === 'key').length).toBe(ROADS.length);
+    expect(all.filter(n => n.kind === 'key').length).toBe(ROADS.length + FORM_IDS.length);
     expect(WHEELS.length).toBe(18);
-    expect(SKILLS.get(HUB)!.links.length).toBe(ROADS.length);
+    expect(SKILLS.get(HUB)!.links.length).toBe(ROADS.length + FORM_IDS.length);
   });
 
   it('every skill gives something, nothing is out of a beginner\'s reach, and no two lie on each other', () => {
@@ -179,11 +179,12 @@ describe('Warfare: levels and skill points', () => {
     for (const p of ['hands', 'drum', 'trigger', 'steady', 'legs', 'hide', 'leech', 'clean', 'hollow', 'pierce', 'burst', 'pockets']) expect(big).toContain(p);
   });
 
-  it('a quick choice is between big skills of three different roads', () => {
+  it('a quick choice is between big skills of three different roads, one of them a creature until you are one', () => {
     for (const got of [['iron.r1'], planOf('storm', []).slice(0, 10), planOf('vampire', [])]) {
       const o = offers(got);
       expect(o.length).toBe(3);
       expect(new Set(o.map(id => SKILLS.get(id)!.road)).size).toBe(3);
+      expect(o.filter(id => SKILLS.get(id)!.kind === 'form').length).toBe(1);
       for (const id of o) expect(got).not.toContain(id);
     }
   });
@@ -194,17 +195,18 @@ describe('Warfare: levels and skill points', () => {
     for (let i = 1; i < MAX_LEVEL; i++) expect(learn(w, me, suggest(me.skills!.got)!)).withContext(`point ${i}`).toBeTrue();
     expect(pointsLeft(me)).toBe(0);
     expect(me.skills!.got.filter(id => SKILLS.get(id)!.kind === 'big').length).toBeGreaterThanOrEqual(6);
+    expect(offers(planOf('wolf', [])).some(id => SKILLS.get(id)!.kind === 'form')).toBeFalse();
     expect(suggest([...SKILLS.keys()].filter(id => id !== HUB))).toBeNull();
   });
 });
 
 describe('Warfare: ready-made builds', () => {
-  it('each makes for real skills, has its big one at Level 5 and its rule-changer by Level 13, and uses every point', () => {
+  it('each makes for real skills, has its big one at Level 5 (its creature at Level 2) and its rule-changer by Level 13, and uses every point', () => {
     for (const id of BUILD_IDS) {
-      const { road, goals } = BUILDS[id], plan = planOf(id, []);
-      for (const g of goals) expect(SKILLS.get(g)?.kind).withContext(g).toMatch(/big|key/);
-      expect(SKILLS.get(plan[3])!.kind).withContext(id).toBe('big');
-      expect(plan.indexOf(`${road}.key`)).withContext(id).toBeLessThan(12);
+      const { road, form, goals } = BUILDS[id], plan = planOf(id, []);
+      for (const g of goals) expect(SKILLS.get(g)?.kind).withContext(g).toMatch(form && g.startsWith(form) ? /form|small|key/ : /big|key/);
+      expect(SKILLS.get(plan[form ? 0 : 3])!.kind).withContext(id).toBe(form ? 'form' : 'big');
+      expect(plan.indexOf(`${form ?? road}.key`)).withContext(id).toBeLessThan(12);
       expect(new Set(plan).size).withContext(id).toBe(MAX_LEVEL - 1);
       for (const g of goals.slice(0, 5)) expect(plan).withContext(`${id} ${g}`).toContain(g);
     }

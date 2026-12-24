@@ -18,11 +18,12 @@ import { ammoFor } from './items';
 import { addToBag } from './inventory';
 import { record, statsOf } from './ledger';
 import { circleFree, Tile, type WarMap } from './map';
-import { centreOf, clearWalk, floorKind, tileOf } from './nav';
+import { centreOf, clearWalk, downhill, floorKind, flow, tileOf } from './nav';
 import { MAP_TILES, SOLDIER_HP, SOLDIER_RADIUS, TILE, WEAPONS, ZOMBIE_RADIUS } from './rules';
 import { gunRecord } from './guns';
 import { sizer } from './loot';
 import { applyOpeningState, openingBlocksMove, openingState } from './houses';
+import { hide, type Secret, secretHint, secretTick, type SecretView, secretView } from './secret';
 import { skyOfTurn, WEATHER } from './weather';
 import type { Soldier, World, Zombie } from './world';
 import { DAY_CYCLE_S, kindOf, NIGHT_S, rise, zombieHp, type ZombieKind } from './zombies';
@@ -41,7 +42,7 @@ export const SIEGE = {
   /** Health of the first ones, until they fall: alone against everybody, they need it. */
   firstHp: 250,
   /** Health of everybody else who turned, and what their bite takes: there is no end of them, so each is worth less than the war's risen. */
-  hp: 90, bite: 15,
+  hp: 130, bite: 15,
   /** Shot down, the dead are back after this. */
   againS: 8,
   /** A wave this often. How many: `size` and `grow` more each time, for a full round of humans; fewer for fewer. */
@@ -52,8 +53,8 @@ export const SIEGE = {
   trickleS: 0.5,
   /** They climb out this far away along the streets (tiles), and out of every human's sight. */
   near: 11, far: 28,
-  /** Each wave is this much tougher than the one before. */
-  tougher: 0.12,
+  /** Each wave is this much tougher than the one before: the pace the Anvil sets (sim/anvil.ts); without it bots win 5 nights in 48, with it 28. */
+  tougher: 0.45,
   /** Humans heal after this long without a scratch, this fast. */
   restS: 5, healPerS: 12,
   /** Rounds every human is topped up to when a wave starts, in magazines, for each gun. */
@@ -96,6 +97,10 @@ export interface SiegeView {
   dead: number;
   /** Asked to be the first zombie. */
   eager?: boolean;
+  /** Yours to spend at the Anvil, where it stands (sim/anvil.ts), and what the night hides (sim/secret.ts). */
+  ash?: number;
+  anvil?: [number, number];
+  secret?: SecretView;
   /** For the dead: roughly where the nearest human is. For everyone, when only one is left: who, and where. */
   scent?: [number, number];
   last?: { id: string; name: string; at: [number, number] };
@@ -129,6 +134,9 @@ export interface Siege {
   before: Map<string, readonly [number, number]>;
   /** Doors and windows as the city had them. */
   doors: readonly (readonly [number, number])[];
+  /** Ash by soldier (sim/anvil.ts), and what the night hides; laid out in its first step. */
+  ash: Map<string, number>;
+  secret?: Secret;
   /** Online: what the server said. */
   told?: SiegeView;
 }
@@ -136,7 +144,7 @@ export interface Siege {
 export type SiegeNews = 'first' | 'turned' | 'wave' | 'last' | 'over';
 export const createSiege = (time: number, map: WarMap): Siege => ({
   round: 1, before: new Map(), doors: [...(map.openings?.values() ?? [])].map(o => [o.i, openingState(o)] as const), phase: 'ready', until: time + SIEGE.readyS, dusk: time + SIEGE.readyS, wave: 0, waveAt: 0, queue: [], raiseAt: 0,
-  field: new Float32Array(MAP_TILES * MAP_TILES).fill(Infinity), fieldAt: 0, eager: new Set(), turned: new Map(), last: null, camp: null,
+  field: new Float32Array(MAP_TILES * MAP_TILES).fill(Infinity), fieldAt: 0, eager: new Set(), turned: new Map(), last: null, camp: null, ash: new Map(),
 });
 
 export interface SiegeHooks {
@@ -175,46 +183,13 @@ export const humansOf = (w: World): Soldier[] => [...w.soldiers.values()].filter
 
 // ── The way to the humans ──────────────────────────────────────────────────
 
-/** Steps to the nearest human, for every tile at once: one search serves all of the dead (a "flow field"). Doors cost what it takes to break them. */
-function spread(w: World, g: Siege): void {
-  const map = w.map, n = map.size, f = g.field;
-  f.fill(Infinity);
-  const line: number[] = [];
-  for (const s of humansOf(w)) { const i = tileOf(map, s.x, s.y); f[i] = 0; line.push(i); }
-  for (let k = 0; k < line.length; k++) {
-    const i = line[k], x = i % n, y = Math.floor(i / n), d = f[i];
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      if ((!dx && !dy) || !within(x + dx, y + dy)) continue;
-      const j = i + dy * n + dx, c = d + stepCost(w, i, j, dx, dy);
-      if (c < f[j] - 0.01) { f[j] = c; line.push(j); }
-    }
-  }
-}
-
-/** From tile i to its neighbour j, or Infinity. No cutting corners; doors and windows straight through. */
-function stepCost(w: World, i: number, j: number, dx: number, dy: number): number {
-  const map = w.map, kind = floorKind(map, j);
-  if (!kind) return Infinity;
-  if (dx && dy && (kind === 2 || floorKind(map, i) !== 1 || floorKind(map, i + dx) !== 1 || floorKind(map, i + dy * map.size) !== 1)) return Infinity;
-  const o = kind === 2 ? map.openings?.get(j) : undefined;
-  return (dx && dy ? 1.4142 : 1) + (o ? (openingBlocksMove(o) ? 5 + 4 * o.planks : o.kind === 'window' ? 3 : 0) : 0);
-}
-
-/** The next place to walk to on the way to the nearest human, or null when there is none. */
-function downhill(w: World, x: number, y: number): { x: number; y: number } | null {
-  const map = w.map, n = map.size, i = tileOf(map, x, y), f = w.siege!.field;
-  let best = -1, bd = f[i];
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    const j = i + dy * n + dx;
-    if ((dx || dy) && f[j] < bd && stepCost(w, i, j, dx, dy) < Infinity) { bd = f[j]; best = j; }
-  }
-  return best < 0 ? null : centreOf(map, best);
-}
+/** Steps to the nearest human, for every tile at once: one search serves all of the dead. */
+const spread = (w: World, g: Siege): void => void flow(w.map, g.field, humansOf(w).map(s => tileOf(w.map, s.x, s.y)), within);
 
 /** Where one of the dead walks: straight at a human it can walk straight to, along the field otherwise. */
 export function siegeWay(w: World, at: { x: number; y: number }, prey: Soldier | null): { x: number; y: number } | null {
   if (prey && far(prey, at) < 6 * TILE && clearWalk(w.map, at.x, at.y, prey.x, prey.y)) return prey;
-  return downhill(w, at.x, at.y) ?? prey;
+  return downhill(w.map, w.siege!.field, at.x, at.y) ?? prey;
 }
 
 // ── The dead ───────────────────────────────────────────────────────────────
@@ -376,6 +351,8 @@ export function siegeTick(w: World, dt: number, hooks: SiegeHooks): void {
   const g = w.siege!;
   if (g.phase === 'over') { if (w.time >= g.until) anew(w, g, hooks); return; }
   if (w.time >= g.fieldAt) { g.fieldAt = w.time + 0.4; spread(w, g); }
+  g.secret ??= hide(w);
+  secretTick(w, () => grave(w, g, hooks));
   for (const s of w.soldiers.values()) if (isHuman(s) && s.hp < SOLDIER_HP && w.time - (s.hurtAt ?? 0) > SIEGE.restS) s.hp = Math.min(SOLDIER_HP, s.hp + SIEGE.healPerS * dt);
   if (g.phase === 'ready') {
     if (w.time < g.until || w.soldiers.size < 2) return;
@@ -402,6 +379,7 @@ export function siegeTick(w: World, dt: number, hooks: SiegeHooks): void {
     g.queue.push(...waveOf(g.wave, humans.length, w.rand));
     for (const s of humans) topUp(w, s);
     tell(w, 'wave', null, g.wave);
+    secretHint(w, g.wave);
   }
   if (g.queue.length && w.time >= g.raiseAt && w.zombies.length < SIEGE.crowd) { g.raiseAt = w.time + SIEGE.trickleS; raise(w, g, hooks); }
   if (humans.length > 1) { g.last = null; return; }
@@ -459,6 +437,8 @@ export function siegeView(w: World, id: string): SiegeView | null {
   return {
     phase: g.phase, until: g.until, wave: g.wave, humans: humans.length, dead: w.soldiers.size - humans.length,
     ...(g.eager.has(id) ? { eager: true } : {}),
+    ...(me && isHuman(me) ? { ash: Math.floor(g.ash.get(id) ?? 0) } : {}),
+    ...(g.secret ? { anvil: [g.secret.anvil.x, g.secret.anvil.y] as [number, number], secret: secretView(w, me) } : {}),
     ...(near ? { scent: [rough(near.x), rough(near.y)] as [number, number] } : {}),
     ...(lone && g.phase === 'night' ? { last: { id: lone.id, name: lone.name, at: [Math.round(g.last!.at[0]), Math.round(g.last!.at[1])] as [number, number] } } : {}),
     ...(g.win ? { win: g.win, board: g.board } : {}),

@@ -414,7 +414,8 @@ of an undead body). `mocap.py` clips keep their feet when played at `GAIT`/`DEAD
 
 `throw` and `swing` (one-handed, `grip` turns the fist so a blade lies along it) come the same way; `butt` is hand-posed.
 `crouch crouch_walk crouch_reload prone crawl prone_reload die die_front`: `die` falls on the back,
-`die_front` on the face. The undead share both falls, empty-handed (`anim.undead_falls`; heavy bodies go
+`die_front` on the face. The undead share both falls, and add `die_blown`, `die_spin` and
+`die_drop`, empty-handed (`anim.undead_falls`; heavy bodies go
 down slower); the crawler keeps its own. If a walk or crawl changes, measure its pace again (`*_PACE` in
 `client/models.ts`) or the feet slide.
 

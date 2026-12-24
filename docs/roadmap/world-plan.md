@@ -121,6 +121,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > before they land. The killing shot takes a Legendary (his crown, or thermal goggles); bots wear him down but leave
 > the kill to players. `sim/king.ts`, `client/king3d.ts`, card `docs/warfare/design/zombie-king.md`. The protocol number
 > stays. Lore line waits for the owner's review.
+> 2026-12-24: his browser test failed about half the time. The test only: its soldier had made-up health, levelling up put it
+> back to 100, and the horde killed him. `stageKing` with a health now stages the King alone (15 of 15 runs pass).
 >
 > **2026-12-23, Warfare with friends (owner: "I'm dying to test this with my friends"):** the server now sends everything
 > the solo game shows: how others are dressed and armed, loot on the ground, prices on heads, the supply drop, your own
@@ -273,12 +275,23 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Exchange: buy, sell and place orders with other soldiers for Scrap, 2% tax, one book for all fronts; alone, the other
 > traders are bots. Cards `docs/warfare/design/pets.md` and `exchange.md`. Not built: the outposts' terminal.
 >
+> **2026-12-24, Warfare: guns upgraded in the match, and a secret (owner: "like the guns get upgraded", "easter eggs"):** in
+> Zombies vs Humans, shooting the dead pays Ash; the Black Anvil, somewhere else each night, makes the gun in hand
+> stronger three times (`sim/anvil.ts`). Three dark lanterns start the Lamplighter's quest, whose end burns every zombie
+> and takes every human's gun to the last level; tin drummers and a drinks machine are there to be found
+> (`sim/secret.ts`). Waves were made tougher to match: bots win 28 of 48 nights. Cards `black-anvil.md`, `lamplighter.md`.
+>
 > **2026-12-24, Warfare: Zombies vs Humans (owner: "zombies vs humans", as a second mode beside the war):** pressing play
 > asks what to play (`mode-picker.component.ts`; `?mode=war`, `?mode=zombies`). A round is one night for twelve, bots in
 > the empty places: one or two turn at dusk, whoever dies joins the dead, a bigger wave comes every minute, and one human
 > alive at dawn wins it. Rules `sim/siege.ts`, server room `game-server/src/siege-room.ts`, card
-> `docs/warfare/design/zombies-vs-humans.md`. Nothing of it touches the soldier of the war. Next: the zone battle with
-> turrets and a hive.
+> `docs/warfare/design/zombies-vs-humans.md`. Nothing of it touches the soldier of the war.
+>
+> **2026-12-24, Warfare: Zone Battle and the hive (owner: "Battlefield style", "Zergs", "click here, here, here"):** the third
+> choice when you press play (`?mode=battle`). Eight against eight on the big map: pick Humans or the Hive, take seven zones,
+> and one press builds what a card says. Nests hatch monsters that attack, follow or guard. Rules `sim/battle.ts` and
+> `sim/buildings.ts`, server room `game-server/src/battle-room.ts`, card `docs/warfare/design/zone-battle.md`. Watch: the
+> balance, measured with bots only. Next, in its own thread: the robots in the third base.
 
 > **2026-12-23, Warfare: ranks, powers and hordes (owner: "now make it fun!"):** kills raise your rank during a life
 > (1 to 10) and every new rank offers one of three powers, all lost on death (`sim/ranks.ts`, `client/rank-ui.ts`, keys
@@ -293,6 +306,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > aim. The common dead come in three bodies, four stains and several walks. At night whoever is in sight is cut whole out
 > of the dark, and so is what a shot lights. Every screen holds 11 tiles. Watch: frame rate on a real phone, never
 > measured (the drawing budget holds).
+>
+> **2026-12-24, Warfare fighters, second pass:** the dead are dressed in the shader: one texture gives folds and blood, an
+> outfit gives skin, top and trousers by bone (`OUTFITS` in `client/models.ts`, `zones` in `fx/figure-light.ts`), so three
+> bodies make a crowd at no extra draw. Runners are flayed red, bloaters big and yellow. Your own soldier is lit warm, in a
+> brown jacket and red scarf. Bodies flare and jolt when hit; three more recorded falls (`die_blown`, `die_spin`,
+> `die_drop`), picked by gun, distance and luck. Every material copy goes through `WarModels.copy`.
 >
 > **2026-12-23, Warfare: the look of Ashfall (owner: "still looks bad, keep trying go hard", "hallucinate make a marvelous
 > game"):** Haven and the eight districts each have their own scanned ground and walls, roofs, lamp colours, mist, grade and
@@ -309,6 +328,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Cupboards, fridges and car wrecks can be searched now (162 places), and that is 4 minutes with fewer deaths (5.4 to 4)
 > and no more Scrap. After the first steps the guide names the Arena, the Judge and the nearest territory, and shows how
 > to team up with a friend who is in Haven. Cards: items-and-loot, first-steps, bot-soldiers.
+>
+> **2026-12-24, Warfare: build your own zombie (owner: "make the guns and zombies really nice, like very customizable"):**
+> Locker, Skins tab, Your zombie (`zombie-maker.component.ts`). Ten choices, each a short id (`sim/zombie-look.ts`): any body,
+> head and arms on the one skeleton (`models.ts` cuts them by bone), horns to wings (`fx/growths.ts`), skin, clothes, eyes,
+> blood and light under the skin. Kept in the browser (`xw.zombie`), worn whenever you rise as a zombie; looks only. Everybody
+> else gets a look drawn from their id until looks travel online. The Howler (bone white, cold light) and the Brute (raw, spined,
+> embers) have looks of their own, and Crawlers wear the townsfolk's clothes.
 
 > **2026-12-24, Warfare's gun screen (owner: "the guns should have the stats like this", with Modern Warfare's gunsmith):**
 > click your gun in the Bag ("Customize") or in the Locker. The gun large with its attachments on it, a label at every
@@ -319,6 +345,16 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > **2026-12-24, Warfare stash (owner: "we should also make it feel like torkav have a stash for loot"):** two boxes in
 > Haven keep what you store, also when you die (`sim/stash.ts`). Five pages of 10 x 6, two free, the rest for Scrap. Online
 > it is a message of its own and needs no new protocol number. Card `docs/warfare/design/stash.md`.
+>
+> **2026-12-24, Warfare's creatures (owner: "crazy ass builds that people could just build ... from zombies to who knows what
+> else they could transform into"):** one skill, one key (X, or one round button on a phone) and you are a Werewolf, Spider, Bat
+> Demon, Ghoul, Brute or War Machine for about 25 seconds, with its own health, bite and big move. Six skills round Haven on the
+> tree with a rule-changer each, six more one-tap builds, a few bots in Heat 4 and 5 who turn too. Off in the Arena and in
+> Zombies vs Humans. Rules `sim/forms.ts`, looks `client/forms3d.ts`, card `docs/warfare/design/creature-forms.md`. Watch: never
+> played by a person yet, sounds never heard by ear, frame rate on a real phone unmeasured.
+>
+> **2026-12-24, Warfare saved kits (idea 81, owner: Yes):** "Kits" at the stash keeps three lists of what you wear and
+> carry; one click puts one on again from the stash (`sim/kits.ts`). Card `docs/warfare/design/saved-kits.md`.
 >
 > **2026-12-24, Warfare's skill tree (owner: "the skills should be like a skill tree like path of exile", "created for like
 > 10-year-olds just to click here, here, here"):** kills raise a level (1 to 40), and each level
@@ -331,8 +367,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 >
 > **2026-12-24, Warfare: a bigger map for zone battles (owner: "we need a bigger map ... Battlefield style"):** 195 x 195
 > tiles beside Ashfall, which is unchanged: seven zones, a safe base for the humans, a hive, and an empty third base for
-> the robots (`sim/battle-map.ts`). Not in the game yet: the Zombies vs Humans mode brings the rules that open it. Notes
-> and numbers `docs/warfare/battle-map.md`.
+> the robots (`sim/battle-map.ts`). Opened by the Zone Battle above. Notes and
+> numbers `docs/warfare/battle-map.md`.
 >
 > **2026-12-24, Warfare invite link (ideas board 83, owner: yes):** Invite a friend in Haven shares or copies a link; whoever
 > opens it lands in your party (`sim/party.ts` `join`), and waits for you if you are away. Online only, no new protocol
