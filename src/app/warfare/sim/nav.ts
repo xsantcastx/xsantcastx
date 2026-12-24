@@ -30,6 +30,7 @@ function floorOf(map: WarMap): Uint8Array {
 
 /** 1 = floor to stand on, 2 = a door or window (whatever its state), 0 = neither. */
 export const floorKind = (map: WarMap, i: number): number => floorOf(map)[i];
+
 const footing = (map: WarMap, i: number): number => {
   const n = map.size, t = map.tiles[i];
   return t === Tile.Door || t === Tile.Window ? 2 : circleFree(map, (i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE, SOLDIER_RADIUS) ? 1 : 0;
@@ -122,4 +123,42 @@ export function clearWalk(map: WarMap, x1: number, y1: number, x2: number, y2: n
   const d = Math.hypot(x2 - x1, y2 - y1), steps = Math.ceil(d / 8);
   for (let k = 1; k <= steps; k++) if (!circleFree(map, x1 + (x2 - x1) * k / steps, y1 + (y2 - y1) * k / steps, SOLDIER_RADIUS + 1)) return false;
   return true;
+}
+
+// ── One search for a whole crowd ("flow field") ────────────────────────────
+
+/** From tile i to its neighbour j for something that breaks what is shut, or Infinity. No cutting corners; doors and windows straight through. */
+function crowdStep(map: WarMap, i: number, j: number, dx: number, dy: number): number {
+  const kind = floorKind(map, j);
+  if (!kind) return Infinity;
+  if (dx && dy && (kind === 2 || floorKind(map, i) !== 1 || floorKind(map, i + dx) !== 1 || floorKind(map, i + dy * map.size) !== 1)) return Infinity;
+  const o = kind === 2 ? map.openings?.get(j) : undefined;
+  return (dx && dy ? 1.4142 : 1) + (o ? (openingBlocksMove(o) ? 5 + 4 * o.planks : o.kind === 'window' ? 3 : 0) : 0);
+}
+
+/** Steps to the nearest of `goals` (tiles), for every tile at once, written into `f`. Doors cost what it takes to break them. */
+export function flow(map: WarMap, f: Float32Array, goals: readonly number[], within: (tx: number, ty: number) => boolean): Float32Array {
+  const n = map.size, line = [...goals];
+  f.fill(Infinity);
+  for (const i of goals) f[i] = 0;
+  for (let k = 0; k < line.length; k++) {
+    const i = line[k], x = i % n, y = Math.floor(i / n), d = f[i];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if ((!dx && !dy) || !within(x + dx, y + dy)) continue;
+      const j = i + dy * n + dx, c = d + crowdStep(map, i, j, dx, dy);
+      if (c < f[j] - 0.01) { f[j] = c; line.push(j); }
+    }
+  }
+  return f;
+}
+
+/** The next place to walk to down a flow field, or null when there is none. */
+export function downhill(map: WarMap, f: Float32Array, x: number, y: number): { x: number; y: number } | null {
+  const n = map.size, i = tileOf(map, x, y);
+  let best = -1, bd = f[i];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const j = i + dy * n + dx;
+    if ((dx || dy) && f[j] < bd && crowdStep(map, i, j, dx, dy) < Infinity) { bd = f[j]; best = j; }
+  }
+  return best < 0 ? null : centreOf(map, best);
 }

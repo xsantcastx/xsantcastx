@@ -64,11 +64,10 @@ test('on a phone: the zone battle map, almost four times the size, keeps to the 
   test.setTimeout(90_000);
   await page.addInitScript(() => {
     localStorage.setItem('preferred-language', 'en');
-    localStorage.setItem('xw.map', 'battle');
     const gl = WebGL2RenderingContext.prototype as unknown as Record<string, () => void>;
     for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) gl[f] = () => undefined;
   });
-  await page.goto('/play/warfare');
+  await page.goto('/play/warfare?mode=battle');
   await page.waitForFunction(() => { const w = window as unknown as Win; return w.__warfare && w.__warfareCity && w.__warfareModels; }, null, { timeout: 60_000 });
   // The overgrown zone by the hive draws the most, and the hive itself is the biggest thing on the map.
   for (const id of ['gate_hive', 'hive', 'humans']) {

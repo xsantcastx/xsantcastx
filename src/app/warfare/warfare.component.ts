@@ -19,6 +19,10 @@ import {
 import { RouterLink } from '@angular/router';
 import { TranslationService } from '../translation.service';
 import { WARFARE_I18N } from './warfare.i18n';
+import { WARFARE_BATTLE_I18N } from './warfare-battle.i18n';
+import { WarfareBattleComponent } from './battle.component';
+import type { BattleScreen } from './client/battle-view';
+import type { BattleOp } from './sim/battle';
 import { WARFARE_ITEMS_I18N } from './warfare-items.i18n';
 import { WARFARE_SKILLS_I18N } from './warfare-skills.i18n';
 import { posterAmounts } from './client/bounty-view';
@@ -56,8 +60,8 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareArenaComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareModePickerComponent, WarfareSiegeComponent, WarfareWatchComponent],
-  host: { '[class.wf-siege]': "mode() === 'siege'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
+  imports: [RouterLink, WarfareArenaComponent, WarfareBattleComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareModePickerComponent, WarfareSiegeComponent, WarfareWatchComponent],
+  host: { '[class.wf-siege]': "mode() === 'siege' || mode() === 'battle'", '[class.wf-battle]': "mode() === 'battle'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
   styleUrls: ['./warfare.component.css', './warfare-skills.css'],
@@ -78,14 +82,16 @@ export class WarfareComponent {
   readonly mode = signal<Mode | null>(null);
   readonly asking = signal(false);
   readonly siege = signal<SiegeScreen | null>(null);
+  readonly battle = signal<BattleScreen | null>(null);
   /** The night is over: its result has the screen. */
-  readonly ended = computed(() => this.siege()?.phase === 'over');
+  readonly ended = computed(() => (this.siege() ?? this.battle())?.phase === 'over');
   readonly changeMode = askMode;
   /** This browser gives us no 3D: say so instead of loading for ever. */
   readonly broken = signal(false);
   readonly menuOpen = signal(false);
   /** Lucky's screen, while you are at the Arena. */
   readonly arena = signal<ArenaView | null>(null);
+  readonly battleOp = (op: BattleOp): void => { this.game?.bagOp(op); };
   readonly siegeOp = (op: SiegeOp): void => { this.game?.bagOp(op); };
   readonly arenaOp = (op: ArenaOp): void => { this.game?.arena(op); };
   /** Standing at the war screen: what it shows. */
@@ -121,7 +127,7 @@ export class WarfareComponent {
   /** `glow`: its colours as CSS, for the skins that shine (null for plain paint). */
   readonly skins = SKINS.map(s => ({ ...s, glow: gunGlow(s.id) }));
   /** The other mode has no war, prices or purse: only what you carry, how you did and who is there. */
-  readonly tabs = computed((): readonly LockerTab[] => this.mode() === 'siege' ? ['loadout', 'stats', 'front'] : ['loadout', 'today', 'war', 'bounties', 'skins', 'pets', 'stats', 'front']);
+  readonly tabs = computed((): readonly LockerTab[] => this.mode() === 'siege' || this.mode() === 'battle' ? ['loadout', 'stats', 'front'] : ['loadout', 'today', 'war', 'bounties', 'skins', 'pets', 'stats', 'front']);
   /** At the Broker the tabs are his: Buy, Sell, My offers. */
   readonly marketTabs = MARKET_TABS;
   readonly marketTab = signal<MarketTab>('buy');
@@ -135,6 +141,7 @@ export class WarfareComponent {
     this.i18n.register(WARFARE_I18N);
     this.i18n.register(WARFARE_ITEMS_I18N);
     this.i18n.register(WARFARE_SKILLS_I18N);
+    this.i18n.register(WARFARE_BATTLE_I18N);
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.touch.set(matchMedia('(pointer: coarse)').matches);
@@ -167,6 +174,7 @@ export class WarfareComponent {
       try {
         this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
           mode,
+          onBattle: v => this.zone.run(() => this.battle.set(v)),
           onSiege: v => this.zone.run(() => this.siege.set(v)),
           t: (key, vars) => this.t(key, vars),
           touch: this.touch(),
