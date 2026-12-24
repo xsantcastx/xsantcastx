@@ -11,6 +11,7 @@
 import { ICONS } from './client/icons';
 import type { Stance } from './sim/rules';
 import { bagArtVars, loadStonePhoto } from './client/bag-art';
+import { gunGlow } from './client/gun-style';
 import { cornerUrl, ironUrl, paperBloodUrl, paperUrl, wearUrl } from './client/grime';
 import {
   afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, NgZone, signal, viewChild, viewChildren,
@@ -105,7 +106,8 @@ export class WarfareComponent {
   readonly muted = signal(false);
   /** The war paper's painted layers (client/grime.ts), made the first time the Locker opens. */
   readonly paperBg = signal('');
-  readonly skins = SKINS;
+  /** `glow`: its colours as CSS, for the skins that shine (null for plain paint). */
+  readonly skins = SKINS.map(s => ({ ...s, glow: gunGlow(s.id) }));
   readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'war', 'bounties', 'skins', 'pets', 'stats', 'front'];
   /** At the Broker the tabs are his: Buy, Sell, My offers. */
   readonly marketTabs = MARKET_TABS;

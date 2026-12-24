@@ -129,6 +129,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.skin.on': { en: 'On', es: 'Puesto' },
   'warfare.skin.ready': { en: '{{gun}}: your kills now buy the {{skin}} skin, in the Locker', es: '{{gun}}: tus bajas ya compran el aspecto {{skin}}, en la Taquilla' },
   'warfare.skin.factory': { en: 'Factory', es: 'Original' },
+  'warfare.skin.day': { en: 'Daily winner', es: 'Ganador del día' },
   'warfare.skin.ash': { en: 'Ash', es: 'Ceniza' },
   'warfare.skin.rust': { en: 'Rust', es: 'Óxido' },
   'warfare.skin.bone': { en: 'Bone', es: 'Hueso' },
