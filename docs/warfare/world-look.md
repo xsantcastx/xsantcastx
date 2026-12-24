@@ -38,6 +38,8 @@ the crane I turn left for home."
 - A roof or landmark goes see-through when you are under or behind it, or when someone you can see is.
 - Budget: under 400 draws and 1.5 M triangles on a phone (`e2e/play-warfare-phone.spec.ts`). Roofs are one mesh per 12
   tiles, plants go through `instance-field.ts`, phones get half-size scans and two thirds of the plants.
+- Phones, and computers that draw without a graphics card, skip the bump maps on walls and roofs (`WarScene.light`).
+  Test browsers have no card, so they show that lighter look: set `xw.full` in localStorage to picture the full one.
 
 ## Sources
 

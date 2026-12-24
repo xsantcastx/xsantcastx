@@ -23,7 +23,7 @@ const NAMES = Object.keys(SURFACE) as Surface[];
 
 export interface Surfaces {
   color: { value: DataArrayTexture }; form: { value: DataArrayTexture }; noise: { value: DataTexture };
-  /** A phone: the same picture with fewer look-ups. */
+  /** Phones and weak computers: the same picture with fewer look-ups. */
   lite: boolean;
 }
 
@@ -51,10 +51,10 @@ async function strip(url: string, srgb: boolean): Promise<DataArrayTexture> {
   return t;
 }
 
-export async function loadSurfaces(phone: boolean): Promise<Surfaces> {
-  const size = phone ? 256 : 512;
+export async function loadSurfaces(lite: boolean): Promise<Surfaces> {
+  const size = lite ? 256 : 512;
   const [color, form] = await Promise.all([strip(`${ROOT}surfaces-${size}-color.webp`, true), strip(`${ROOT}surfaces-${size}-form.webp`, false)]);
-  return { color: { value: color }, form: { value: form }, noise: { value: noiseTexture() }, lite: phone };
+  return { color: { value: color }, form: { value: form }, noise: { value: noiseTexture() }, lite };
 }
 
 /** Four seamless clouds of noise, coarse to fine: what breaks every straight edge in the city. */

@@ -93,6 +93,15 @@ const UPLOAD_MS = 6;
 
 const KEEPER_MODEL: Readonly<Record<KeeperId, string>> = { mags: 'trader', ivy: 'doc_ivy', judge: 'bounty_keeper', broker: 'broker', lucky: 'lucky' };
 
+/** No graphics card behind the page: the browser draws every pixel on the processor. `xw.full` in the browser's storage
+ * says no, to take pictures of the full look on such a machine. */
+function drawnBySoftware(r: WebGLRenderer): boolean {
+  const gl = r.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  try { if (localStorage.getItem('xw.full')) return false; } catch { /* storage is shut */ }
+  return /swiftshader|llvmpipe|softpipe|basic render/i.test(name);
+}
+
 export class WarScene {
   readonly renderer: WebGLRenderer;
   /** Render → bloom (fire, muzzle flashes, eyes glow into the dark) → tone map. */
@@ -101,6 +110,8 @@ export class WarScene {
   /** Tone mapping and the district's colour cast (client/world/grade.ts). */
   private readonly grade = new GradePass();
   private exposure = 1;
+  /** Fewer look-ups a pixel and rougher edges: phones, and computers without a graphics card. */
+  private readonly light: boolean;
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(-10, 10, 10, -10, 0.1, 200);
   private readonly moon = new DirectionalLight(0x9db4e6, 1.15);
@@ -203,6 +214,7 @@ export class WarScene {
     this.map = world.map;
     // No MSAA on the canvas: the scene is drawn into the composer's own targets, and only a flat copy lands here.
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.light = phone || drawnBySoftware(this.renderer);
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     // PCFSoftShadowMap is gone from Three.js (it fell back to this with a warning on every load).
@@ -305,7 +317,7 @@ export class WarScene {
     this.scene.add(crateMesh);
     const props = placeProps(map, 7);
     this.dressing = buildDressing(this.scene, this.fields, map, props);
-    const look = WorldArt.load(this.scene, map, [...this.fires, ...this.dressing.glows], this.phone).catch(err => { console.warn('Warfare ground did not load; keeping bare earth.', err); return null; });
+    const look = WorldArt.load(this.scene, map, [...this.fires, ...this.dressing.glows], this.light).catch(err => { console.warn('Warfare ground did not load; keeping bare earth.', err); return null; });
     // The city kit streams in after the first frame; the boxes stand in until it has (or if it fails).
     return planHouses(map).then(async houses => {
       const [city, art, dress] = await Promise.all([
@@ -638,7 +650,7 @@ export class WarScene {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     // The first thing a struggling device gives up is the smoothing of edges, which costs more than it shows there.
-    const samples = this.governor.scale < 1 ? 0 : this.phone ? 2 : 4;
+    const samples = this.governor.scale < 1 ? 0 : this.light ? 2 : 4;
     for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== samples) { t.samples = samples; t.dispose(); }
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(w, h);

@@ -26,8 +26,8 @@ export class WorldArt {
   mistK = 0;
   private constructor(private readonly surfaces: Surfaces, private readonly ground: Ground, private readonly roofs: Roofs) {}
 
-  static async load(scene: Scene, map: WarMap, glows: readonly Glow[], phone: boolean): Promise<WorldArt> {
-    const surfaces = await loadSurfaces(phone);
+  static async load(scene: Scene, map: WarMap, glows: readonly Glow[], lite: boolean): Promise<WorldArt> {
+    const surfaces = await loadSurfaces(lite);
     const roofs = buildRoofs(map, surfaces);
     const baked = bakeLight(map, [...glows, ...roofs.glows]);
     LIGHT.wlColor.value = baked.color;
