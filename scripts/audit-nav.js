@@ -63,7 +63,7 @@ function loadTs(file, cache = new Map()) {
 const routingSrc = fs.readFileSync(path.join(APP, 'app-routing.module.ts'), 'utf8');
 // apps/decanter/games: Decanter's "Which games work?" page (2026-11-19).
 // play/realms + play/warfare: the games library at /play (Warfare design doc, 2026-12-18).
-const ALLOWED_PATHS = new Set(['play', 'play/realms', 'play/warfare', 'admin', '**', '', 'home', 'apps/decanter/games']);
+const ALLOWED_PATHS = new Set(['play', 'play/realms', 'play/warfare', 'play/warfare/frontier', 'admin', '**', '', 'home', 'apps/decanter/games']);
 const extraRoutes = [...routingSrc.matchAll(/\bpath:\s*'([^']*)'/g)].map(m => m[1]).filter(p => !ALLOWED_PATHS.has(p));
 if (!/\.\.\.CANONICAL_REDIRECTS/.test(routingSrc)) extraRoutes.push('(CANONICAL_REDIRECTS is not spread into APP_ROUTES)');
 const { CANONICAL_REDIRECTS, INTO_PLAY, intoPlay } = loadTs(path.join(APP, 'shared/canonical-routes.ts'));
@@ -145,7 +145,7 @@ for (const [f, targets] of linksIn) {
   if (NOT_NAV.has(r)) continue;
   for (const t of targets) {
     const p = t.split(/[?#]/)[0].replace(/\/$/, '') || '/';
-    if (p === '/play' || p === '/play/realms' || p === '/play/warfare') continue;
+    if (p === '/play' || p === '/play/realms' || p === '/play/warfare' || p === '/play/warfare/frontier') continue;
     if (r.startsWith('store/') && (p === '/' || p.startsWith('/apps/'))) continue; // the store links to itself
     if (r.startsWith('store/') && p === '/carnet') continue; // the store links to Teórico DGT, a static app in src/carnet/ (2026-12-16)
     if (r.startsWith('games/') && p === '/') continue; // the games library links back to the projects store (2026-12-18)
