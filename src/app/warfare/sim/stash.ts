@@ -176,6 +176,21 @@ function take(w: World, s: Soldier, st: Stash, op: Extract<StashOp, { op: 'unsta
   return true;
 }
 
+/** Something that came home by itself (sim/raid.ts): into the stash, else into the bag. Null, with what is left of it still in `it`, when neither has room. */
+export function stow(w: World, s: Soldier, it: ItemInst): 'stash' | 'bag' | null {
+  const st = stashOf(w, s), size = sizer(w);
+  for (const [grids, name] of [[st.pages, 'stash'], [[s.inv], 'bag']] as const) {
+    if (name === 'stash' && !stashable(it.id)) continue;
+    if (topUp(grids, it)) st.rev++;
+    if (!it.qty) return name;
+    for (const inv of grids) {
+      if (placeInBag(inv, size, it)) { st.rev++; return name; }
+      inv.items.delete(it.uid);
+    }
+  }
+  return null;
+}
+
 /** "Store loot" leaves you what the next trip needs: rounds for the guns you carry, medicine and what you throw. */
 function isLoot(s: Soldier, it: ItemInst): boolean {
   const d = itemDef(it.id);

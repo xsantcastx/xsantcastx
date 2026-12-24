@@ -84,6 +84,8 @@ export type LedgerKind =
   | 'siege' | 'howl'
   // Its Anvil (sim/anvil.ts): a gun made level `n`; its secret (sim/secret.ts): name = the step, `n` = how many so far.
   | 'gunForged' | 'secret'
+  // The Raid (sim/raid.ts): name = in, late, home or lost, `n` = the Scrap that came home or was lost.
+  | 'raid'
   // The zone battle (sim/battle.ts): name = start, taken:<zone> or over:<who won>, `n` = zones held. A building put up or made better (`n` = its level), and brought down.
   | 'battle' | 'build' | 'razed';
 

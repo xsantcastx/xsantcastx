@@ -22,6 +22,8 @@ import { frontConfig, FrontRoom } from './front-room';
 import { JsonlFileSink } from './ledger-sink';
 import { JsonlModerationSink } from './moderation-sink';
 import { SiegeRoom } from './siege-room';
+import { RAID_ROOM } from '../../src/app/warfare/sim/protocol';
+import { backToTheirRaid, RaidRoom } from './raid-room';
 import { FileSoldiers, SoldierVault } from './soldier-store';
 
 export async function startServer(port: number, gracefullyShutdown = true): Promise<Server> {
@@ -34,6 +36,8 @@ export async function startServer(port: number, gracefullyShutdown = true): Prom
   server.define(FRONT_ROOM, FrontRoom);
   server.define(SIEGE_ROOM, SiegeRoom);
   server.define(BATTLE_ROOM, BattleRoom);
+  server.define(RAID_ROOM, RaidRoom);
+  backToTheirRaid();
   // Players are put on a front; nobody opens or picks one.
   matchMaker.controller.exposedMethods = ['joinOrCreate'];
   await server.listen(port);

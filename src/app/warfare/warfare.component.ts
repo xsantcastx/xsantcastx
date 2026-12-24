@@ -46,6 +46,9 @@ import type { ArenaOp } from './sim/arena';
 import { askMode, keepMode, type Mode, modeFromUrl, WarfareModePickerComponent } from './mode-picker.component';
 import { WarfareSiegeComponent } from './siege.component';
 import type { SiegeScreen } from './client/siege-view';
+import type { RaidOp } from './sim/raid';
+import type { RaidScreen } from './client/raid-view';
+import { WarfareRaidComponent } from './raid.component';
 import { paintBanner } from './client/war-art';
 
 export type LockerTab = 'loadout' | 'today' | 'war' | 'bounties' | 'skins' | 'pets' | 'stats' | 'front' | 'exchange';
@@ -63,7 +66,7 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareArenaComponent, WarfareBattleComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareModePickerComponent, WarfareSiegeComponent, WarfareWatchComponent, WarfareZombieMakerComponent],
+  imports: [RouterLink, WarfareArenaComponent, WarfareBattleComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareModePickerComponent, WarfareRaidComponent, WarfareSiegeComponent, WarfareWatchComponent, WarfareZombieMakerComponent],
   host: { '[class.wf-siege]': "mode() === 'siege' || mode() === 'battle'", '[class.wf-battle]': "mode() === 'battle'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
@@ -88,8 +91,10 @@ export class WarfareComponent {
   readonly asking = signal(false);
   readonly siege = signal<SiegeScreen | null>(null);
   readonly battle = signal<BattleScreen | null>(null);
-  /** The night is over: its result has the screen. */
-  readonly ended = computed(() => (this.siege() ?? this.battle())?.phase === 'over');
+  /** The Raid: the choice before it or its result; null while you are in there. */
+  readonly raid = signal<RaidScreen | null>(null);
+  /** The night is over, or you are not on a raid: that page has the screen. */
+  readonly ended = computed(() => (this.siege() ?? this.battle())?.phase === 'over' || !!this.raid());
   readonly changeMode = askMode;
   /** This browser gives us no 3D: say so instead of loading for ever. */
   readonly broken = signal(false);
@@ -98,6 +103,7 @@ export class WarfareComponent {
   readonly arena = signal<ArenaView | null>(null);
   readonly battleOp = (op: BattleOp): void => { this.game?.bagOp(op); };
   readonly siegeOp = (op: SiegeOp): void => { this.game?.bagOp(op); };
+  readonly raidOp = (op: RaidOp): void => { this.game?.bagOp(op); };
   readonly arenaOp = (op: ArenaOp): void => { this.game?.arena(op); };
   /** Standing at the war screen: what it shows. */
   readonly watch = signal<WatchView | null>(null);
@@ -137,8 +143,8 @@ export class WarfareComponent {
   readonly paperBg = signal('');
   /** `glow`: its colours as CSS, for the skins that shine (null for plain paint). */
   readonly skins = SKINS.map(s => ({ ...s, glow: gunGlow(s.id) }));
-  /** The other mode has no war, prices or purse: only what you carry, how you did and who is there. */
-  readonly tabs = computed((): readonly LockerTab[] => this.mode() === 'siege' || this.mode() === 'battle' ? ['loadout', 'stats', 'front'] : ['loadout', 'today', 'war', 'bounties', 'skins', 'pets', 'stats', 'front']);
+  /** The other modes have no war, prices or purse: only what you carry, how you did and who is there. */
+  readonly tabs = computed((): readonly LockerTab[] => this.mode() !== 'war' ? ['loadout', 'stats', 'front'] : ['loadout', 'today', 'war', 'bounties', 'skins', 'pets', 'stats', 'front']);
   /** At the Broker the tabs are his: Buy, Sell, My offers. */
   readonly marketTabs = MARKET_TABS;
   readonly marketTab = signal<MarketTab>('buy');
@@ -188,6 +194,8 @@ export class WarfareComponent {
           mode,
           onBattle: v => this.zone.run(() => this.battle.set(v)),
           onSiege: v => this.zone.run(() => this.siege.set(v)),
+          // Home or down with the Locker open: it makes way for the news.
+          onRaid: v => this.zone.run(() => { this.raid.set(v); if (v && this.menuOpen()) this.toggleMenu(); }),
           t: (key, vars) => this.t(key, vars),
           touch: this.touch(),
           onMenu: () => this.zone.run(() => this.toggleMenu()),

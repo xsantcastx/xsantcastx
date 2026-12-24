@@ -29,6 +29,7 @@ import {
 } from '../sim/protocol';
 import { applyBagState, type Blip, handStats } from '../sim/bag';
 import type { SiegeView } from '../sim/siege';
+import type { RaidView } from '../sim/raid';
 import type { MarketMsg } from '../sim/exchange';
 import type { RecapView } from '../sim/recap';
 import type { CamMsg } from '../sim/warscreen';
@@ -166,6 +167,7 @@ export class FrontNet {
   private marketIn: MarketMsg | null = null;
   private arenaIn: ArenaMsg | null = null;
   private siegeIn: SiegeView | null = null;
+  private raidIn: RaidView | null = null;
   /** Each holds only what changed, so none may be skipped. */
   private battleIn: BattleMsg[] = [];
   /** Undefined = no news; null = he is not about. */
@@ -264,6 +266,7 @@ export class FrontNet {
       on<PointsMsg>('points', m => { this.pointsIn = this.mine(m); });
       on<ArenaMsg>('arena', m => { this.arenaIn = this.mine(m); });
       on<SiegeView>('siege', m => { this.siegeIn = this.mine(m); });
+      on<RaidView>('raid', m => { this.raidIn = this.mine(m); });
       on<BattleMsg>('battle', m => { this.battleIn.push(this.mine(m)); });
       on<FameView>('fame', m => { this.fameIn = this.mine(m); });
       on<MarketMsg>('market', m => { this.marketIn = m; });
@@ -448,6 +451,7 @@ export class FrontNet {
     if (this.supplyIn) { applySupply(world, this.meId, this.supplyIn); this.supplyIn = null; }
     if (this.pointsIn) { applyPoints(world, this.pointsIn); this.pointsIn = null; }
     if (this.siegeIn && world.siege) { world.siege.told = this.siegeIn; world.siege.phase = this.siegeIn.phase; world.siege.wave = this.siegeIn.wave; this.siegeIn = null; }
+    if (this.raidIn && world.raid) { world.raid.told = this.raidIn; this.raidIn = null; }
     for (const m of this.battleIn.splice(0)) applyBattle(world, this.meId, m);
     if (this.fameIn) { world.fameTold = this.fameIn; me.season = this.fameIn.season.mine; this.fameIn = null; }
     if (this.marketIn) { world.market = this.marketIn; this.marketIn = null; }

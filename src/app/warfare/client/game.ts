@@ -86,7 +86,9 @@ import { BOSSES, secretNews, siegeNotice, type SiegeScreen, siegeScreen } from '
 import { ANVIL, anvilAt, ashOf, atAnvil, type Forged, forge, levelInHand, nextCost, payAsh } from '../sim/anvil';
 import { lanternHere, secretFall } from '../sim/secret';
 import { SIEGE, siegeStart, type SiegeView, siegeView } from '../sim/siege';
-import { BATTLE_ROOM, FRONT_ROOM, SIEGE_ROOM } from '../sim/protocol';
+import { BATTLE_ROOM, FRONT_ROOM, RAID_ROOM, SIEGE_ROOM } from '../sim/protocol';
+import { raidNotice, type RaidScreen, raidScreen, waysOut } from './raid-view';
+import { RAID, type RaidPhase, type RaidView, raidView, unsettled } from '../sim/raid';
 import { PARTY_MAX, sameParty } from '../sim/party';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
 
@@ -130,6 +132,8 @@ const PILE_LINES = 5;
 const VEIL = { night: 0.42, day: 0.24 } as const;
 /** The sight mask's pixels per CSS pixel. */
 const MASK_SCALE = 0.5;
+/** The Raid: how long the big lines on the way in and at the whistle stay. */
+const RAID_LINE_S = 4;
 /** Zombies vs Humans: the wave a new kind of the dead comes with, and the line that says so. */
 const NEW_DEAD: Readonly<Record<number, string>> = { 2: 'new.runner', 3: 'new.howler', 4: 'new.bloater', 5: 'new.brute' };
 /** The keys that still do something in the pit. */
@@ -138,12 +142,14 @@ const PIT_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown'
 const ROSE_LINE_S = 5;
 
 export interface GameHost {
-  /** The war, or Zombies vs Humans (sim/siege.ts): a world of its own that nothing is saved from. */
+  /** The war; a round of Zombies vs Humans (sim/siege.ts) or a zone battle (sim/battle.ts), worlds of their own that nothing is saved from; or the Raid (sim/raid.ts: the soldier of the war, elsewhere). */
   mode: Mode;
   /** Zombies vs Humans: the choice before dusk and the result; null in between. */
   onSiege: (v: SiegeScreen | null) => void;
   /** A zone battle: the sides, the score and what you can press, the result. */
   onBattle: (v: BattleScreen | null) => void;
+  /** The Raid: the choice before it and the result; null while you are in there. */
+  onRaid: (v: RaidScreen | null) => void;
   t: (key: string, vars?: Record<string, string | number>) => string;
   touch: boolean;
   onMenu: () => void;
@@ -391,14 +397,15 @@ export class WarfareGame {
   constructor(glCanvas: HTMLCanvasElement, private readonly canvas: HTMLCanvasElement, private readonly host: GameHost) {
     this.ctx = canvas.getContext('2d')!;
     const server = frontServerUrl();
-    const now = Date.now() / 1000, round = host.mode !== 'war', saved = server || round ? null : readProfile();
+    const now = Date.now() / 1000, raid = host.mode === 'raid', round = host.mode !== 'war' && !raid, saved = server || round ? null : readProfile();
     this.world = host.mode === 'siege' ? createWorld(ASHFALL_SEED, server ? 0 : SIEGE.seats - 1, siegeStart(now), 'siege')
       : host.mode === 'battle' ? createWorld(ASHFALL_SEED, server ? 0 : BATTLE.team * 2 - 1, battleStart(now), 'battle')
-      : createWorld(ASHFALL_SEED, server ? 0 : undefined, server ? now : saved ? morning(now) : firstMorning(now));
+      : createWorld(ASHFALL_SEED, server ? 0 : raid ? RAID.raiders - 1 : undefined, server ? now : saved ? morning(now) : firstMorning(now), raid ? 'raid' : 'war');
     this.me = addSoldier(this.world, ME, guestName(), false);
     if (saved) loadSoldier(this.world, this.me, saved);
+    if (raid) this.me.alive = false; // at the gate until they go in (sim/raid.ts)
     if (!server && !round) this.world.fame = readFame(readHall()) ?? this.world.fame;
-    this.net = server ? new FrontNet(server, this.me.name, ME, host.mode === 'siege' ? SIEGE_ROOM : host.mode === 'battle' ? BATTLE_ROOM : FRONT_ROOM) : null;
+    this.net = server ? new FrontNet(server, this.me.name, ME, { war: FRONT_ROOM, siege: SIEGE_ROOM, battle: BATTLE_ROOM, raid: RAID_ROOM }[host.mode]) : null;
     if (this.net) this.net.onWelcome = () => this.bring(); else this.bring();
     this.view = new WarScene(glCanvas, this.world, ME, host.touch);
     void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => { this.shown = true; host.onReady(); this.sayGun(); }); }); // one frame later, so it is drawn
@@ -613,10 +620,10 @@ export class WarfareGame {
 
   /** Offline, your soldier lives on this device (profile.ts). */
   private save(): void {
-    if (this.net || !this.war) return;
+    if (this.net || !this.war || unsettled(this.me)) return; // on a raid nothing is written until it is over
     this.savedAt = this.world.time;
     writeProfile(saveSoldier(this.world, this.me));
-    writeHall(this.world.fame);
+    if (!this.world.raid) writeHall(this.world.fame);
   }
 
   /** Mags, the Judge, the Broker or Lucky, when you stand with them: the use key talks instead of using the nearest door or crate. */
@@ -951,6 +958,7 @@ export class WarfareGame {
     this.skyNews();
     if (this.net) this.world.ledger.pending = [];
     if (this.world.siege) this.showSiege();
+    else if (this.world.raid) this.showRaid();
     else if (this.world.battle) this.showBattle();
     // Not before there is something to see: online the server first puts you where you stand, which is not walking.
     else if (this.shown && (!this.net || this.net.status === 'online')) {
@@ -959,7 +967,7 @@ export class WarfareGame {
     }
     this.formHints.update(dt, canTurn(this.world, this.me), !!beastOn(this.me), this.shown && !this.treeOpen && !this.bag.isOpen && !this.menu && !this.watching && !this.inspecting);
     this.news = { killed: false, looted: false, traded: false };
-    if (this.war && this.world.time - this.keptAt >= 2) { this.keptAt = this.world.time; keepBuild(this.world, this.me); }
+    if (this.war && !this.world.raid && this.world.time - this.keptAt >= 2) { this.keptAt = this.world.time; keepBuild(this.world, this.me); }
     if (this.world.time - this.savedAt >= SAVE_S || this.world.time < this.savedAt) this.save();
     this.readBounties();
     this.social.update(this.world.time);
@@ -1124,6 +1132,7 @@ export class WarfareGame {
       if (e.type === 'battle') { this.battleNews(e); this.sound.event(e); continue; }
       if (e.type === 'fired' || e.type === 'razed') { this.live?.battleEvent(e); this.sound.event(e); continue; }
       if (e.type === 'secret') { this.secretSaid(e); this.live?.siege?.event(e); this.sound.event(e); continue; }
+      if (e.type === 'raid') { this.raidNews(e); this.sound.event(e); continue; }
       this.social.onEvent(e);
       this.sound.event(e);
       if (e.type === 'heard') continue; // only a sound
@@ -1131,6 +1140,8 @@ export class WarfareGame {
       if (e.type === 'ration' && e.victim === ME) this.rationUntil = this.world.time + 8;
       if (e.type === 'skinReady' && e.victim === ME) this.skinReady = { gun: e.weapon, skin: e.name, until: this.world.time + 10 };
       if (e.type === 'death') { const at = this.diedAt(e.victim); if (at) this.live?.addFallen(this.world, e.victim, e.by, at); }
+      // The sim only speaks of players (raidNews): a bot who falls is told here.
+      if (e.type === 'death' && this.world.raid && e.by !== ME && e.victim.startsWith('bot-')) this.tell(this.host.t('warfare.raid.fell', { name: this.world.soldiers.get(e.victim)?.name ?? '?' }));
       if (e.type === 'shot') {
         if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.live?.addTracer(e.x1, e.y1, e.x2, e.y2, e.by, e.weapon);
       } else if (e.type === 'hit') {
@@ -1361,6 +1372,82 @@ export class WarfareGame {
     return [{ x, y, color: '255, 206, 96', label: this.host.t('warfare.siege.way', { name: last.name, m: metres(Math.hypot(x - me.x, y - me.y)) }) }];
   }
 
+  // ── The Raid (sim/raid.ts, client/raid-view.ts) ──────────────────────────
+
+  /** Your raid as you may know it, looked up once a frame. */
+  private trip: RaidView | null = null;
+  private tripWas: RaidPhase = 'ready';
+  private tripSaid = '';
+  /** The big lines in the middle: going in, and the filter running out. */
+  private tripLine: { text: string; sub: string; age: number } | null = null;
+
+  private showRaid(): void {
+    const { me, net, world } = this, away = net && (net.status !== 'online' || !world.raid!.told);
+    this.trip = raidView(world, ME);
+    const now = this.trip?.phase ?? 'ready';
+    if (now !== this.tripWas) {
+      this.letGo();
+      this.bag.setOpen(false);
+      if (now === 'in') {
+        // A clean start: nothing from the raid before is still on the screen, and the view does not fly across the city.
+        this.feedback.clear(); this.gains = []; this.hitArcs = []; this.killLine = null; this.nextLines.length = 0;
+        this.camX = me.x; this.camY = me.y;
+        this.view.jump();
+      } else if (this.tripWas === 'in') { this.tripLine = null; this.save(); }
+      this.tripWas = now;
+    }
+    const v: RaidScreen | null = now !== 'in' && away ? { phase: 'wait', text: this.host.t(`warfare.net.${net.loss ?? (net.status === 'online' ? 'connecting' : net.status)}`, { s: net.waited }) } : raidScreen(this.trip, me);
+    const said = JSON.stringify(v);
+    if (said === this.tripSaid) return;
+    this.tripSaid = said;
+    this.host.onRaid(v);
+  }
+
+  /** Not in there: only the choice or the result is on the screen. */
+  private get atGate(): boolean { return !!this.world.raid && (this.trip?.phase !== 'in' || !this.me.alive); }
+
+  private raidNews(e: Extract<WarEvent, { type: 'raid' }>): void {
+    const t = this.host.t;
+    if (e.who !== ME) { if (e.what === 'home' || e.what === 'lost') this.tell(t(e.what === 'home' ? 'warfare.raid.gotOut' : 'warfare.raid.fell', { name: e.name })); return; }
+    if (e.what === 'in') this.tripLine = { text: t('warfare.raid.in'), sub: t('warfare.raid.inSub'), age: 0 };
+    else if (e.what === 'late') { this.tripLine = { text: t('warfare.raid.late'), sub: t('warfare.raid.lateSub'), age: 0 }; this.shake = Math.max(this.shake, SHAKE_PX * 0.4); }
+  }
+
+  /** The count in a way out, or the big lines, above your soldier. */
+  private drawRaid(): void {
+    const at = this.trip?.outAt, big = this.tripLine, t = this.host.t;
+    if (big && (big.age += this.lastFrameDt) > RAID_LINE_S) this.tripLine = null;
+    if ((at || big) && (this.host.touch || this.h < 480)) this.feedback.hush(); // a small screen has one place for big lines
+    if (at) this.drawBig(t('warfare.raid.hold', { s: Math.max(1, Math.ceil(at - this.world.time)) }), t('warfare.raid.holdSub'), '#9be36a', 1);
+    else if (big) this.drawBig(big.text, big.sub, this.trip && this.trip.until - this.world.time < RAID.warnS ? '#ff6a4a' : '#ffcf5a', Math.min(1, (RAID_LINE_S - big.age) / 0.5));
+  }
+
+  private drawBig(title: string, sub: string, color: string, alpha: number): void {
+    const g = this.ctx, small = this.h < 480, tall = this.w < this.h, x = this.w / 2;
+    // Between the buttons of a phone: under Chat and beside Use upright, between the two rows on its side.
+    const y = tall ? Math.max(218, this.h * 0.3) : small ? this.h * 0.33 : this.h * 0.26, room = this.w - (tall ? 32 : small && this.host.touch ? 420 : 330);
+    const put = (s: string, px: number, dy: number, c: string, room: number) => {
+      do g.font = `700 ${px}px Cinzel, Georgia, "Times New Roman", serif`; while (g.measureText(s).width > room && --px > 13);
+      g.lineWidth = px > 20 ? 6 : 4; g.strokeStyle = 'rgba(8,4,3,0.85)';
+      g.strokeText(s, x, y + dy); g.fillStyle = c; g.fillText(s, x, y + dy);
+    };
+    g.save();
+    g.globalAlpha = Math.max(0, alpha); g.textAlign = 'center'; g.lineJoin = 'round';
+    put(title, small || tall ? 28 : 42, 0, color, room);
+    put(sub, small || tall ? 14 : 18, small || tall ? 21 : 29, '#f0e2c2', tall ? this.w - 124 : room);
+    g.restore();
+  }
+
+  /** The two ways out, the nearer one first; then a friend who is off the screen. */
+  private raidWays(): Pointer[] {
+    if (!this.trip || this.trip.outAt) return [];
+    const me = this.me, out = waysOut(this.trip, me, metres, this.host.t);
+    if (this.tripLine) return out.slice(0, 1).map(p => ({ ...p, label: '' })); // the big lines need the room
+    const mate = this.social.party()?.members.find(q => !q.me && q.alive && metres(Math.hypot(q.x - me.x, q.y - me.y)) > MATE_FAR_M);
+    if (mate) out.push({ x: mate.x, y: mate.y, color: '95, 212, 196', label: this.host.t('warfare.way.prey', { name: mate.name, m: metres(Math.hypot(mate.x - me.x, mate.y - me.y)) }) });
+    return out;
+  }
+
   /** Every kill the gun in your hands has made, whoever held it. */
   private gunKills(): number {
     const g = this.me.risen || beastOn(this.me) ? null : gunRecord(this.world.armory, this.me.guns[this.me.active].serial);
@@ -1393,7 +1480,7 @@ export class WarfareGame {
 
   /** Twice a second: who is wanted, for the arrow, the tags, the map and the board by the Judge. */
   private readBounties(): void {
-    if (!this.war) return;
+    if (!this.war || this.world.raid) return;
     const now = this.world.time;
     if (now - this.wantedAt < 0.5 && now >= this.wantedAt) return;
     this.wantedAt = now;
@@ -1923,6 +2010,7 @@ export class WarfareGame {
     const g = this.ctx;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
+    if (this.atGate) { this.living = false; this.showLevel(0, false); this.prompts = []; this.tagHits = []; g.fillStyle = 'rgba(8,6,5,0.6)'; g.fillRect(0, 0, this.w, this.h); return; }
     // The dark closes in at the edges.
     const v = g.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.3, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
     v.addColorStop(0, 'rgba(0,0,0,0)');
@@ -1965,7 +2053,7 @@ export class WarfareGame {
     this.feedback.low = points > 0 || this.fieldShown?.phase === 'fight' && this.fieldShown.cards.length > 0;
     if (this.treeOpen && (!living || this.pit)) this.setSkills(false);
     if (this.treeOpen) this.tree?.update(me.skills, me.inSafe);
-    this.cards.update(living && !this.pit && !this.world.battle && !this.bag.isOpen && !this.treeOpen && !this.inspecting ? points : null, me.skills, !!this.world.siege);
+    this.cards.update(living && !this.pit && !this.world.battle && !this.bag.isOpen && !this.treeOpen && !this.inspecting && !this.trip?.outAt ? points : null, me.skills, !!this.world.siege);
     this.showLevel(living && !this.pit && !this.world.battle ? levelOf(me) : 0, points > 0);
     if (!me.alive) this.cards.died();
     this.showBeast(living && !this.pit && this.war);
@@ -1983,7 +2071,7 @@ export class WarfareGame {
     this.drawLoot();
     if (me.alive && !me.risen) {
       if (!me.inSafe) this.drawStashes();
-      if (this.war) this.drawPoint();
+      if (this.war && !this.world.raid) this.drawPoint();
       this.drawHunger();
       if (!this.drawAnvilHint() && !this.drawTalkHint() && !this.drawStashHint() && !this.drawWallHint() && !this.drawCrateHint() && !this.drawHeadHint() && !this.drawLootHint()) this.drawDoorHint();
       this.drawHeal();
@@ -2000,6 +2088,7 @@ export class WarfareGame {
       this.drawStick(this.aimStick, this.w - 90, this.h - 90);
     }
     this.drawAmmo(me.alive && !me.risen); // a zombie has no gun
+    if (this.world.raid) this.drawRaid();
     this.feedback.draw(g, this.lastFrameDt, (x, y, h) => this.view.toScreen(x, y, h), this.host.touch ? null : { x: this.mouseX, y: this.mouseY }, this.w, this.h);
 
     if (!me.alive) {
@@ -2028,8 +2117,9 @@ export class WarfareGame {
   /** The arrows, with their words. */
   private drawWays(now: number): void {
     for (const p of this.pointers()) {
-      const at = drawPointer(this.ctx, p, this.me, (x, y) => this.view.toScreen(x, y), { w: this.w, h: this.h }, now);
-      if (at) this.tag(p.label, at.x, at.y, `rgb(${p.color})`);
+      const at = drawPointer(this.ctx, p, this.me, (x, y) => this.view.toScreen(x, y), { w: this.w, h: this.h }, now)
+        ?? (this.world.raid && p.label && this.onScreen(p.x, p.y) ? this.view.toScreen(p.x, p.y, 1) : null); // a way out in sight still says what it is
+      if (at && p.label) this.tag(p.label, this.world.raid ? this.within(p.label, at.x) : at.x, at.y, `rgb(${p.color})`);
     }
   }
 
@@ -2074,6 +2164,7 @@ export class WarfareGame {
   private pointers(): Pointer[] {
     const me = this.me, t = this.host.t, out: Pointer[] = [];
     if (this.world.siege) return [...this.anvilWay(), ...this.lastHuman()];
+    if (this.world.raid) return this.raidWays();
     if (this.world.battle) {
       const z = this.field && battleWay(this.world, this.field, me);
       return z ? [{ x: z.x, y: z.y, color: z.ours ? '240, 90, 70' : '255, 206, 96', label: t('warfare.battle.way', { place: t(`warfare.zone.${z.id}`), m: metres(Math.hypot(z.x - me.x, z.y - me.y)) }) }] : [];
@@ -2524,6 +2615,8 @@ export class WarfareGame {
     if (this.net && this.net.status !== 'online') return { text: t(`warfare.net.${this.net.loss ?? this.net.status}`, { s: this.net.waited }), tone: 'warn' };
     if (this.field) return battleNotice(this.world, this.field, me, t);
     if (this.round) return siegeNotice(this.round, me, now, t);
+    // In the plant's glow without a mask nothing else matters; otherwise the clock and the bag.
+    if (this.trip) return irradiated(now, me.x, me.y) && !masked(me) ? { text: t('warfare.melt.in'), tone: 'alert' } : raidNotice(this.trip, now, t);
     if (me.risen) return { text: t(this.host.touch ? 'warfare.risenTouch' : 'warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), tone: 'alert' };
     const { drop, mark } = this.world.supply;
     if (mark?.id === ME) return { text: t('warfare.supply.marked', { time: clock(mark.until - now) }), tone: 'alert' };
@@ -2756,7 +2849,7 @@ export class WarfareGame {
       if (e.code === 'Escape') { if (this.bag.isOpen) { e.preventDefault(); this.bag.setOpen(false); } else this.host.onMenu(); return; }
       if ((e.target as HTMLElement)?.closest?.('button, a, input, select')) return;
       this.net?.comeBack();
-      if (this.menu || this.treeOpen) return;
+      if (this.menu || this.treeOpen || this.atGate) return;
       if (this.watching) {
         if (e.repeat) return;
         if (e.code === 'KeyE') this.stopWatch();
@@ -2878,6 +2971,16 @@ export class WarfareGame {
           const x = o.x + Math.cos(a) * off * TILE, y = o.y + Math.sin(a) * off * TILE;
           if (circleFree(this.world.map, x, y, SOLDIER_RADIUS)) { this.me.x = x; this.me.y = y; return; }
         }
+      },
+      /** The Raid as you know it, going in, and jumps in it (offline): into your nearest exit, the last 20 s, no air left, or a zombie that kills you. */
+      raid: () => ({ ...raidView(this.world, ME), x: this.me.x, y: this.me.y, time: this.world.time }),
+      raidGo: (own: boolean) => this.bagOp({ op: 'raid', do: 'go', own }),
+      raidJump: (to: 'exit' | 'late' | 'out' | 'dead') => {
+        const w = this.world, me = this.me, r = me.raid!, far = ([x, y]: readonly [number, number]) => Math.hypot(x - me.x, y - me.y);
+        if (to === 'exit') { [me.x, me.y] = [...r.exits].sort((a, b) => far(a) - far(b))[0]; this.camX = me.x; this.camY = me.y; }
+        else if (to === 'late') r.until = w.time + 20;
+        else if (to === 'out') r.until = w.time;
+        else { Object.assign(me, { hp: 1, armour: 0, shieldUntil: 0 }); w.zombies.push({ id: 999998, x: me.x + 20, y: me.y, hp: 900, maxHp: 900, heat: 3, targetId: ME, biteAt: 0, wander: 0, noiseX: 0, noiseY: 0, noiseUntil: 0 }); }
       },
       state: () => ({
         x: this.me.x, y: this.me.y, alive: this.me.alive, inSafe: this.me.inSafe, hp: this.me.hp,

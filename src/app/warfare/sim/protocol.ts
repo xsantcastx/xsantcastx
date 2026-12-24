@@ -36,6 +36,8 @@ export const PROTOCOL_VERSION = 13;
 export const FRONT_ROOM = 'front';
 /** One round after another of Zombies vs Humans (sim/siege.ts). Servers before it have no such room: no new version number. */
 export const SIEGE_ROOM = 'siege';
+/** The Raid (sim/raid.ts). Servers before it have no such room either. */
+export const RAID_ROOM = 'raid';
 /** The zone battle (sim/battle.ts). */
 export const BATTLE_ROOM = 'battle';
 export const MAX_FRONT_PLAYERS = 100;
@@ -346,6 +348,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       default: return null;
     }
     case 'siege': return r['do'] === 'again' ? { op: 'siege', do: 'again' } : r['do'] === 'first' && typeof r['on'] === 'boolean' ? { op: 'siege', do: 'first', on: r['on'] } : null;
+    case 'raid': return r['do'] === 'ready' ? { op: 'raid', do: 'ready' } : r['do'] === 'go' && typeof r['own'] === 'boolean' ? { op: 'raid', do: 'go', own: r['own'] } : null;
     case 'battle': return sanitizeBattleOp(r);
     case 'bring': return { op: 'bring', ...(r['gun'] ? { gun: cleanBuild(r['gun']) } : {}), ...(r['look'] ? { look: cleanLook(r['look']) } : {}) };
     case 'banner': return BANNERS.some(b => b.id === r['id']) ? { op: 'banner', id: r['id'] as string } : null;

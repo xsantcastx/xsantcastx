@@ -31,6 +31,7 @@ import {
 import { battleGoal, buildingInReach, sideIn, wayTo } from './battle';
 import { anvilAt, ashOf, atAnvil, nextCost, useAnvil } from './anvil';
 import { siegeCamp } from './siege';
+import { atExit, inDistrict, RAID } from './raid';
 import { supplyGoal } from './supply';
 import { TERRITORY, territoryGoal } from './territory';
 import type { Soldier, World } from './world';
@@ -164,7 +165,7 @@ export const skillAt = (x: number, y: number): BotSkill => BOT_SKILL[heatAt(x, y
 function skillAgainst(w: World, s: Soldier, id: string | undefined): BotSkill {
   const you = id ? w.soldiers.get(id) : undefined;
   const fresh = !!you && !you.bot && (w.ledger.stats.get(you.id)?.kills ?? 0) < NEW_KILLS;
-  const heat = w.battle ? 3 : heatAt(s.x, s.y);
+  const heat = w.raid ? (you?.raid?.own ? RAID.heat.own : RAID.heat.kit) : w.battle ? 3 : heatAt(s.x, s.y);
   return BOT_SKILL[fresh && heat > 1 && heat < 4 ? heat - 1 : heat];
 }
 
@@ -186,7 +187,7 @@ const line = (w: World, x1: number, y1: number, h1: number, x2: number, y2: numb
 
 /** Distance to the edge of the nearest safe zone open now (negative inside). */
 function toSafeEdge(w: World, x: number, y: number): number {
-  if (w.battle) return Infinity;
+  if (w.battle || w.raid) return Infinity; // nowhere is safe in there
   const o = OUTPOSTS[activeOutpost(w.time).index];
   return Math.min(Math.hypot(x - MAP_PX / 2, y - MAP_PX / 2) - HAVEN_RADIUS, Math.hypot(x - o.x, y - o.y) - OUTPOST_RADIUS);
 }
@@ -296,7 +297,8 @@ function sense(w: World, s: Soldier, b: BotBrain, k: BotSkill, hooks: BotHooks):
       const mad = (b.hurtBy === o.id && w.time - b.hurtAt < 10) || w.supply.mark?.id === o.id;
       if (!o.risen && !mad && toSafeEdge(w, o.x, o.y) < GATE_TRUCE) continue;
       // Bots leave each other be in Heat 1: they are on their way out, and it keeps Haven's streets for beginners.
-      if (o.bot && !o.risen && !mad && !w.battle && heatAt(o.x, o.y) < 2) continue;
+      // On a raid everybody would rather get out than fight, or half of them were down within the first minute.
+      if (o.bot && !o.risen && !mad && !w.battle && (w.raid ? dist(s, o) > RAID.shy : heatAt(o.x, o.y) < 2)) continue;
       consider(o.id, o.x, o.y, o.risen || o.beast?.on ? ZOMBIE_HEAD : STANCES[o.stance].head, !!o.risen, mad ? 0.5 : botWants(w, o.id) ? 0.75 : 1, () => hooks.canSeeSoldier(w, s, o));
     }
   }
@@ -512,6 +514,7 @@ function calm(w: World, s: Soldier, b: BotBrain, dt: number): void {
     if (s.hp < 100) b.waitUntil = Math.max(b.waitUntil, w.time + 1);
   }
   if (w.siege) { holdOut(w, s, b, dt); return; }
+  if (w.raid) { raider(w, s, b, dt); return; }
   if (w.battle) { takeZone(w, s, b, dt); return; }
   const lead = leaderOf(w, s);
   if (lead && inPit(lead.x, lead.y)) { lookRound(w, s, b, dt); return; } // no way in there: wait
@@ -603,6 +606,40 @@ function holdOut(w: World, s: Soldier, b: BotBrain, dt: number): void {
     }
   }
   if (!b.goal || go(w, s, b, b.goal.x, b.goal.y, dt, dist(s, camp) > 6 * TILE ? 1 : 0.6)) { b.waitUntil = w.time + (b.goal?.hold ?? 1); b.goal = null; }
+}
+
+/** On a raid (sim/raid.ts): search what lies on the way, patch up, and be out in good time. */
+function raider(w: World, s: Soldier, b: BotBrain, dt: number): void {
+  const inp = s.input, r = s.raid!;
+  if (s.using) { inp.stance = 'crouch'; lookRound(w, s, b, dt); return; }
+  if (s.hp < 65 && w.time - b.hurtAt > 2 && patchUp(s, w)) return;
+  if (b.alarm && w.time - b.hurtAt < 3) turnTo(s, Math.atan2(b.alarm.y - s.y, b.alarm.x - s.x), 5, dt);
+  if (w.time > r.leaveAt || s.hp < HURT) {
+    // Time to go, or too weak to stay: the nearer way out.
+    const [x, y] = [...r.exits].sort((p, q) => Math.hypot(p[0] - s.x, p[1] - s.y) - Math.hypot(q[0] - s.x, q[1] - s.y))[0];
+    b.goal = null;
+    if (atExit(s) && Math.hypot(x - s.x, y - s.y) < TILE || go(w, s, b, x, y, dt, 1)) { inp.stance = 'crouch'; lookRound(w, s, b, dt); }
+    return;
+  }
+  if (w.time < b.waitUntil) { lookRound(w, s, b, dt); return; }
+  if (w.time >= b.lootAt) { b.lootAt = w.time + 1.5; spotLoot(w, s, b); }
+  if (!b.goal) {
+    const n = w.map.size;
+    for (let tries = 0; tries < 200 && !b.goal; tries++) {
+      const i = Math.floor(w.rand() * n * n), c = centreOf(w.map, i);
+      if (inDistrict(i % n, Math.floor(i / n)) && !inPit(c.x, c.y) && !irradiated(w.time, c.x, c.y) && walkable(w.map, i) && !w.map.openings?.has(i)) b.goal = { ...c, hold: 1 + w.rand() * 3 };
+    }
+    if (!b.goal) return;
+  }
+  const g = b.goal, loot = g.pile !== undefined || g.crate !== undefined;
+  if (dist(s, g) > (loot ? LOOT_REACH * 0.8 : TILE * 0.6) && !go(w, s, b, g.x, g.y, dt, 0.8)) return;
+  if (loot) {
+    if (!s.usePressed && (nearestPile(w, s.x, s.y) || nearestCrate(w, s.x, s.y) !== null)) inp.use = true;
+    if (g.pile !== undefined) b.skipPile = g.pile;
+    wearFinds(w, s);
+  }
+  b.waitUntil = w.time + (loot ? 1 : g.hold);
+  b.goal = null;
 }
 
 /** A zone battle: patch up, then into the zone that needs it and about its circle until it is ours (sim/battle.ts). */
