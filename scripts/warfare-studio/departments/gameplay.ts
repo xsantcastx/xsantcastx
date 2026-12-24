@@ -7,6 +7,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { type DuelRow, runDuels } from '../lib/duel';
+import { againstBots, againstDead, score, stepCost } from '../lib/machines';
 import { runMatch, type MatchReport } from '../lib/match';
 import { playNewcomer } from '../lib/newcomer';
 import { camel, fail, fmt, listFiles, num, pascal, pass, read, rel, ROOT, scaffold, SIM, slug, table, warn, type Department } from '../lib/kit';
@@ -101,6 +102,23 @@ export const gameplay: Department = {
       help: 'How hard the bots are at each Heat: time to their first shot, time to die, how often a beginner wins.',
       usage: '[--n 40] [--seed 1]',
       run(a) { console.log(duelTable(runDuels(num(a, 'n', 40), num(a, 'seed', 1)))); },
+    },
+    machines: {
+      help: 'What the machines are worth: squads against five Heat 3 bots and twenty of the dead, and what one costs a step.',
+      usage: '[--n 100]',
+      run(a) {
+        const n = num(a, 'n', 100), five = ['android', 'android', 'drone', 'sentinel', 'mender'] as const, pct = (v: number) => `${Math.round(v * 100)}%`;
+        console.log(table([
+          ['fight', 'machines win', 'undecided', 'seconds', 'machines left', 'others left'],
+          ...([
+            ['squad of 5 v 5 bots', (s: number) => againstBots(s, five, 5)], ['squad of 5 v 20 dead', (s: number) => againstDead(s, five, 20)],
+            ['colossus v 5 bots', (s: number) => againstBots(s, ['colossus'], 5)], ['colossus v 20 dead', (s: number) => againstDead(s, ['colossus'], 20)],
+            ['android v 1 bot', (s: number) => againstBots(s, ['android'], 1)],
+          ] as const).map(([name, fight]) => { const r = score(n, fight); return [name, pct(r.wins), pct(r.draws), fmt(r.seconds), fmt(r.left), fmt(r.others)]; }),
+        ]));
+        const c = stepCost(3, 8, 40);
+        console.log(`${c.machines} machines crossing the city: ${fmt(c.ms, 4)} ms each a step, worst step of the whole front ${fmt(c.worst)} ms`);
+      },
     },
   },
   gates: [

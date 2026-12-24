@@ -266,8 +266,8 @@ export function botStep(w: World, s: Soldier, dt: number, hooks: BotHooks): void
 
   if (b.foe && !s.inSafe) fight(w, s, b, k, dt, wasFiring);
   else calm(w, s, b, dt);
-  // A live frag, a fire or a machine's drawn blow at their feet comes before everything else.
-  const hot = s.inSafe ? null : dangerNear(w, s.x, s.y) ?? machineDanger(w, s.x, s.y, k.react);
+  // A live frag or a fire at their feet comes before everything else; so does a machine's drawn blow, once they look up from their sights.
+  const hot = s.inSafe ? null : dangerNear(w, s.x, s.y) ?? (w.time < b.burstEnds ? null : machineDanger(w, s.x, s.y, k.react * 1.5));
   if (hot) { inp.stance = 'stand'; backOff(w, s, hot); }
   unstick(w, s, b);
 }
