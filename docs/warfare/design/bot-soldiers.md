@@ -40,7 +40,8 @@ crouched, healed or came back from a shot in the back, and never went past Heat 
 | --- | --- | --- |
 | BOT_SKILL react | 1.0 to 0.35 s | Counter-Strike's bot rows run from 0.6 s (easy) to 0.3 s (very hard); Heat 1 is a first fight, so slower still. |
 | BOT_SKILL shooters | 1, 1, 2, 2, 3 | "Attack tokens": the rest hold behind cover, so a crowd is a fight and not an execution. |
-| NEW_KILLS | 5 | Until you have killed five soldiers in your career, bots up to Heat 3 fight you one Heat gentler. |
+| RISEN.botFlinch | 0.15 s | A risen bot's bite jolts a player's gun this long, not the 0.55 s of a player's bite: at 0.55 of every 0.7 s one of them held a newcomer until they died. |
+| NEW_KILLS | 20 | About the first half hour (at 5 the ease ended within minutes, and deaths to bots doubled once there was more to go out for). Until you have killed twenty soldiers in your career, bots up to Heat 3 fight you one Heat gentler. |
 | GATE_TRUCE | 5 tiles | Room to leave Haven and look round. |
 | BOT_SKILL lob | none, none, 3, 2.2, 1.5 s | How long you may sit behind cover; one grenade per player per 20 s, never near a gate. |
 | Spot scores | 40 / 20 / 20 / 10 | Killzone's: line of fire from cover, line of fire in the open, nearness, the gun's best range. |

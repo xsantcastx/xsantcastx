@@ -63,7 +63,7 @@ medicine, each death costs about a minute, and the room is limited.
 
 ## Tests
 
-- `sim/stash.spec.ts`: death, Haven only, a gun stays itself, "Store loot", buying pages, 4,500 random moves with
+- `sim/haven-stash.spec.ts`: death, Haven only, a gun stays itself, "Store loot", buying pages, 4,500 random moves with
   nothing copied, lost or overlapping, saves (old, broken, overlapping), the wire.
 - `game-server/test/online.test.ts`: asked twice at once, death, a closed front and a return.
 - `e2e/play-warfare-stash.spec.ts`: click, store, reload, die, buy a page; phones without scrolling.
