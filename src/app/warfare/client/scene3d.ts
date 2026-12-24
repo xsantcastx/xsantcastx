@@ -28,6 +28,7 @@ import { buildHouseArt, planHouses, type HouseArt } from './houses3d';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
 import { carried } from '../sim/bounty';
 import { BountyBoard, mugshot } from './board3d';
+import { type GunShot, type RoomPiece, shootGun, shootRoom } from './gun-portrait';
 import type { Wanted } from './bounty-view';
 import { exitLanes, placeProps, safeZones } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
@@ -44,7 +45,7 @@ import { InstanceFields } from './instance-field';
 import { bodyOf, everybody, GLADIATORS } from '../sim/arena';
 import { PIT_MID, PitArt, pitCut, type PitFrame } from './pit3d';
 import { animateFallen, animateSoldierModel, animateUndeadModel, bigGun, type Fall, fallModel, flinch, kick, modelRig, RAGS, strangerLook, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
-import { GEAR_SLOTS, itemDef } from '../sim/items';
+import { GEAR_SLOTS, itemDef, type Mount } from '../sim/items';
 import { BUTT } from '../sim/arms';
 import { equipped } from '../sim/inventory';
 import { KEEPER_REACH } from '../sim/shop';
@@ -58,6 +59,7 @@ import { boltLight, skyLight, WeatherArt } from './weather3d';
 import { KingArt } from './king3d';
 import { MeltArt } from './melt3d';
 import { SupplyArt } from './supply3d';
+import { stashArt } from './stash3d';
 import { FameArt } from './fame3d';
 import { ScreenArt } from './screen3d';
 import { TerritoryArt } from './territory3d';
@@ -92,6 +94,13 @@ const EDGE = 2.5;
 const KING_BLOW_S = 0.7;
 /** The loading cover lifts by now (ms), whatever is still on its way: then the built stand-ins show. */
 const READY_MAX_MS = 20_000;
+/** The armoury behind the gun screen: racks and crates from the city's own kit, in metres. */
+const ARMOURY: readonly { id: string; x: number; y?: number; z: number; turn?: number; scale?: number }[] = [
+  ...[-4, -2, 0, 2, 4].map(x => ({ id: 'wall_concrete', x: x * 1.5, z: -6, scale: 1.6 })),
+  ...[-2, -1, 0, 1, 2].flatMap(x => [-2, -1, 0, 1].map(z => ({ id: 'slab_floor', x: x * 2, z: z * 2 - 1 }))),
+  { id: 'wardrobe', x: 0.4, z: -5.2 }, { id: 'bookcase', x: 2.1, z: -5.2 }, { id: 'crate_wood', x: 3.9, z: -4.4, turn: 0.4 },
+  { id: 'crate_wood_small', x: 3.7, y: 0.95, z: -4.4, turn: 0.1 }, { id: 'barrel_rust', x: 5.2, z: -3.6 }, { id: 'crate_wood', x: 1.7, y: -0.15, z: 1, turn: 0.12 },
+];
 /** Time (ms) a frame may spend sending textures to the GPU while new models wait to be shown. */
 const UPLOAD_MS = 6;
 
@@ -194,6 +203,8 @@ export class WarScene {
   readonly ready: Promise<void>;
   /** The Forge's soldier and undead models once loaded (client/models.ts); built figures until then. */
   private models: WarModels | null = null;
+  /** Settles once they are in, or have failed. */
+  private readonly modelsIn: Promise<void>;
   /** The supply plane, its crate and the flare (client/supply3d.ts). */
   private readonly supply: SupplyArt;
   /** The points' poles and banners, and Haven's wall of today's best with the Hall of Fame. */
@@ -269,9 +280,11 @@ export class WarScene {
       void this.addKeepers(m);
       void this.pitArt.furnish(m);
       void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
+      void stashArt(m).then(g => this.scene.add(g));
       void FameArt.load(m).then(f => { this.fame = f; this.scene.add(f.group); });
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
     }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));
+    this.modelsIn = soldiers;
     this.ready = Promise.race([Promise.all([city, soldiers]), new Promise(r => setTimeout(r, READY_MAX_MS))]).then(() => undefined);
   }
 
@@ -482,6 +495,33 @@ export class WarScene {
     const cv = mugshot(this.renderer, this.models.soldier(ready), (turn / 1000 - 0.5) * 1.1);
     if (cv) this.faces.set(id, cv);
     return cv;
+  }
+
+  /** This gun, its attachments on, photographed for the gun screen; null if its file fails. */
+  async gunShot(weapon: string, atts: readonly (readonly [Mount, string])[], paint: string | undefined, w: number, h: number): Promise<GunShot | null> {
+    await this.modelsIn;
+    if (!this.models) return null;
+    const [gun, ...parts] = await this.models.whole([weapon, ...atts.map(a => a[1])]);
+    if (!gun || this.disposed) return null;
+    return shootGun(this.renderer, gun, new Map(atts.flatMap(([m], i) => (parts[i] ? [[m, parts[i]!] as const] : []))), paint, w, h);
+  }
+
+  private room: Promise<HTMLCanvasElement | null> | null = null;
+  /** The dark armoury behind the gun screen, photographed once. */
+  gunRoom(): Promise<HTMLCanvasElement | null> {
+    return this.room ??= (async () => {
+      await this.modelsIn;
+      const models = this.models;
+      if (!models) return null;
+      const props = await Promise.all(ARMOURY.map(p => models.prop(`env/${p.id}`)));
+      const pieces: RoomPiece[] = props.flatMap((o, i) => (o ? [{ o, ...ARMOURY[i] }] : []));
+      for (const [i, id] of ['armoury-1', 'armoury-2'].entries()) {
+        const fig = models.soldier(models.loaded([...strangerLook(id)]));
+        animateSoldierModel(fig, null, 'stand', false, 0.1);
+        pieces.push({ o: fig, x: i ? -2.9 : -1.9, z: i ? -2.6 : -3.2, turn: -Math.PI / 2 + (i ? 0.5 : -0.3), scale: 1.35 });
+      }
+      return this.disposed ? null : shootRoom(this.renderer, pieces, 960, 540);
+    })();
   }
 
   private walkerFigure(type: string): Group {
