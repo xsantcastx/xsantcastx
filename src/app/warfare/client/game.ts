@@ -1733,7 +1733,7 @@ export class WarfareGame {
       }
     };
     if (r) {
-      if (r.weapon && r.weapon !== 'radiation') put(t('warfare.dead.how', { gun: t(`warfare.item.${r.weapon}`), m: r.distM }), '#e8dcc4');
+      if (r.weapon && r.weapon !== 'radiation' && !(r.weapon in MACHINES)) put(t('warfare.dead.how', { gun: t(`warfare.item.${r.weapon}`), m: r.distM }), '#e8dcc4');
       put(t('warfare.dead.life', { r: r.rank, time: clock(r.livedS), k: r.kills, z: r.dead }), '#c9b48a');
       if (r.dropped) put(t('warfare.dead.bag', { n: r.dropped }), '#c9b48a');
       if (this.me.stash?.pages.some(p => p.bag.length)) put(t('warfare.stash.dead'), '#8fb37a');
@@ -2784,6 +2784,8 @@ export class WarfareGame {
       },
       /** What is drawn: every machine's place and feet (tiles), and which models are in. */
       machines: () => this.view.machines.view(),
+      /** What your last death was laid to (a gun, a machine's kind). */
+      killedWith: () => this.recap?.weapon ?? null,
       foreman: () => { const z = foremanBody(this.world), f = this.world.foreman; return { up: !!z, hp: z?.hp ?? 0, vent: f.vent && { ...f.vent }, at: f.at }; },
       /** This season's points, the others on the board, and one season already carved. */
       stageSeason: (pts: number, past = false) => {
