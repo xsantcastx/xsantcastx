@@ -20,6 +20,7 @@ import { recapView } from '../sim/recap';
 import { camFor, newViewer, SCREEN, type TapeEvent, type Viewer } from '../sim/warscreen';
 import { type Shown, WarTape, type WatchView } from './watch';
 import { FrontNet, frontServerUrl, goSolo, playingSolo } from './net';
+import { MACHINE_BAR, MACHINE_BAR_COLOR } from './machines3d';
 import { WarScene } from './scene3d';
 import { givePet, type PetId } from '../sim/pets';
 import { goodsName, marketView, type MarketView, petsView, type PetView } from './market-view';
@@ -29,7 +30,7 @@ import { foremanBody, foremanTick, irradiated, masked, MELTDOWN } from '../sim/m
 import { BANNER_RANK, rankOf, SEASON_RANKS } from '../sim/season';
 import { KING, kingBody, kingTick, newKing } from '../sim/king';
 import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey, type ZombieKind } from '../sim/zombies';
-import { bootMachine, MACHINE, type MachineEvent, machineFalls, type MachineKind, type MachineNews, MACHINES } from '../sim/machines';
+import { bootMachine, isMachine, MACHINE, type MachineEvent, machineFalls, type MachineKind, type MachineNews, MACHINES } from '../sim/machines';
 import { BARRICADE_S, MAX_PLANKS } from '../sim/houses';
 import { canBoard, nearestOpening } from '../sim/openings';
 import { wearLevel } from './grime';
@@ -1474,8 +1475,8 @@ export class WarfareGame {
     for (const z of this.world.zombies) {
       if (z.kind === 'king' || z.kind === 'foreman') { this.bossBar(z); continue; }
       if (z.hp >= z.maxHp || !this.onScreen(z.x, z.y) || !this.sees(z.x, z.y)) continue;
-      const p = this.view.toScreen(z.x, z.y, 1.45);
-      this.bar(p.x, p.y, 26, z.hp / z.maxHp, '#7c9a5a');
+      const steel = isMachine(z) ? MACHINE_BAR[z.kind] : null, p = this.view.toScreen(z.x, z.y, steel?.up ?? 1.45);
+      this.bar(p.x, p.y, steel?.wide ?? 26, z.hp / z.maxHp, steel ? MACHINE_BAR_COLOR : '#7c9a5a');
     }
     this.tagHits = [];
     this.refreshKeepOut();

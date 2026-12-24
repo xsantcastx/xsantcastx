@@ -41,6 +41,9 @@ const HURT = 0.4;
 /** The weld and the drone's mark go on this long after the last word of them. */
 const WELD_S = 0.45, MARK_S = 4;
 const BOOT_S = 1.1;
+/** Where the health bar hangs over each (tiles up), and how wide it is (px); the machines' own cold colour. */
+export const MACHINE_BAR: Readonly<Record<MachineKind, { up: number; wide: number }>> = { android: { up: 1.5, wide: 26 }, drone: { up: 1.75, wide: 22 }, sentinel: { up: 1.75, wide: 38 }, mender: { up: 1.35, wide: 26 }, colossus: { up: 3.7, wide: 64 } };
+export const MACHINE_BAR_COLOR = '#8fb4c8';
 
 const GAITS: Readonly<Record<'sentinel' | 'colossus', GaitLook>> = {
   sentinel: { drift: 0.42, quick: 0.13, slow: 0.26, lift: 0.26 },
