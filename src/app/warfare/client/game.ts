@@ -2759,7 +2759,7 @@ export class WarfareGame {
         for (const s of w.soldiers.values()) if (s.bot) { s.alive = false; s.respawnAt = Infinity; }
         Object.assign(me, { x, y, inSafe: false, shieldUntil: 0, hp: SOLDIER_HP, infection: null }); this.camX = x; this.camY = y;
         return kinds.map((kind, i) => {
-          const a = this.lastAim + (kinds.length > 1 ? (i / (kinds.length - 1) - 0.5) * 1.5 : 0), at = { x: x + Math.cos(a) * far * TILE, y: y + Math.sin(a) * far * TILE };
+          const a = this.lastAim + (kinds.length > 1 ? (i / (kinds.length - 1) - 0.5) * Math.min(1.5, kinds.length * 0.45) : 0), at = { x: x + Math.cos(a) * far * TILE, y: y + Math.sin(a) * far * TILE };
           const z = bootMachine(w, kind, at.x, at.y, { aim: aim ?? a + Math.PI });
           z.mech!.ready = Infinity;
           return z.id;
