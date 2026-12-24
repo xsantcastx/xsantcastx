@@ -83,6 +83,9 @@ export const TABLES: Readonly<Record<string, LootTable>> = {
     picks: 2, rolls: [none(12), tc('throwables', 6), tc('melee', 2), tc('ammo', 30), tc('meds', 15), tc('scrap', 15), tc('attachCommon', 8), tc('gearCommon', 8),
       tc('gearGood', 3), tc('attachRare', 3), tc('guns', 2), tc('attachEpic', 0.5), tc('gearEpic', 0.15)],
   },
+  /** Zombies vs Humans (sim/siege.ts): no Scrap in it, and nothing goes home. A crate always has something, the dead now and then. */
+  siegeCrate: { picks: 2, rolls: [tc('throwables', 25), tc('ammo', 20), tc('meds', 15), tc('guns', 14), tc('gearGood', 10), tc('melee', 8), tc('attachRare', 8)] },
+  siegeDead: { picks: 1, rolls: [none(82), tc('ammo', 10), it('bandage', 5), tc('throwables', 3)] },
   walker: { picks: 1, rolls: [none(70), it('scrap', 15, [1, 8]), tc('ammo', 8), it('bandage', 5), tc('attachCommon', 1.5), tc('gearCommon', 0.5)] },
   runner: { picks: 1, rolls: [none(60), it('scrap', 20, [2, 10]), tc('ammo', 12), it('bandage', 6), tc('attachCommon', 2)] },
   bloater: { picks: 1, rolls: [none(55), it('scrap', 20, [4, 14]), it('antidote', 10), tc('meds', 10), tc('attachCommon', 5)] },
@@ -225,7 +228,7 @@ export function searchCrate(w: World, s: Soldier, tile: number): Pile | null {
   const x = (tile % n + 0.5) * TILE, y = (Math.floor(tile / n) + 0.5) * TILE;
   w.loot.crates.set(tile, w.time + CRATE_RESTOCK_S);
   const times = (clockAt(w.time).night ? 2 : 1) + (irradiated(w.time, x, y) ? MELTDOWN.crates : 0);
-  const roll = rollTable(w.rand, 'crate', times);
+  const roll = w.siege ? rollTable(w.rand, 'siegeCrate') : rollTable(w.rand, 'crate', times);
   let drops = roll.drops;
   s.pity = roll.rare ? 0 : (s.pity ?? 0) + 1;
   if (s.pity >= RARE_PITY) { drops = drops.concat(rollTable(w.rand, 'rare').drops); s.pity = 0; }
@@ -237,6 +240,7 @@ export function searchCrate(w: World, s: Soldier, tile: number): Pile | null {
 
 /** A zombie died: maybe a drop where it fell (double at night). */
 export function zombieDrop(w: World, kind: string, x: number, y: number, luck = 1): Pile | null {
+  if (w.siege) return spill(w, x, y, materialise(w, rollTable(w.rand, 'siegeDead', luck).drops, { x, y }));
   const table = TABLES[kind] ? kind : 'walker';
   const { drops } = rollTable(w.rand, table, luck * (clockAt(w.time).night ? 2 : 1));
   return spill(w, x, y, materialise(w, drops, { x, y }));
@@ -319,7 +323,7 @@ export function deathDrop(w: World, s: Soldier, own = false): Pile | null {
     items.push(inst);
   }
   // Nobody is paid for a soldier who blew themselves up, or it would be a way to print Scrap.
-  if (!own) items.push(...materialise(w, [{ id: 'scrap', qty: SOLDIER_PAY }], s));
+  if (!own && !w.siege) items.push(...materialise(w, [{ id: 'scrap', qty: SOLDIER_PAY }], s));
   return spill(w, s.x, s.y, items, DEATH_BAG_S, s.id);
 }
 
