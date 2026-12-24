@@ -78,6 +78,7 @@ const UNDEAD_FILES: Record<UndeadKind, string[]> = {
   crawler: ['crawler', 'walker'],
   brute: ['brute', 'bloated'],
   howler: ['ghoul', 'walker'],
+  lamplighter: ['brute', 'bloated'],
   risen: ['soldier_zombie', 'walker'],
   king: ['zombie_king', 'brute'],
   foreman: ['foreman', 'brute'],

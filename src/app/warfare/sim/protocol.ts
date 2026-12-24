@@ -241,6 +241,8 @@ export interface BagStateMsg {
   paint: Record<string, string>;
   /** What your named guns are called, by serial. */
   names?: Record<string, string>;
+  /** Zombies vs Humans: what the Anvil made of your guns, by serial (sim/anvil.ts). */
+  forged?: Record<string, 1 | 2 | 3>;
   /** Their pets (sim/pets.ts). */
   pets?: PetBook;
   /** Medicine being used: [item id, sim time it takes effect]. */

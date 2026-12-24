@@ -48,6 +48,8 @@ import { type Growth, grow, has, POINTS, POWER } from './ranks';
 import { type SkinBook, skinKill, wearSkins } from './skins';
 import { createForeman, foremanFalls, foremanMinds, type ForemanNews, type ForemanState, FOREMAN, foremanStep, foremanTick, radiation } from './meltdown';
 import { createSiege, DEAD, fence, howl, maul, type Siege, SIEGE, siegeAgain, type SiegeHooks, siegeKit, type SiegeNews, type SiegeSide, siegeSpeed, siegeTick, siegeTurn, siegeWay } from './siege';
+import { ANVIL, ashForHit, ashForKill, forgedOf, roundAnvil, useAnvil } from './anvil';
+import { lightLantern, type SecretNews, secretFall, secretShot } from './secret';
 import type { SeasonBook } from './season';
 import { createKing, KING, kingFalls, kingHurt, kingRoused, kingStep, kingTick, kingToll, type KingHooks, type KingNews, type KingState } from './king';
 import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
@@ -262,6 +264,8 @@ export type WarEvent =
   // Zombies vs Humans (sim/siege.ts): `n` = the wave or the humans left; and a howler's scream.
   | { type: 'siege'; what: SiegeNews; who?: string; name?: string; n: number; win?: SiegeSide }
   | { type: 'howl'; x: number; y: number }
+  // Its Anvil and its secret (sim/anvil.ts, sim/secret.ts): `n` = the gun's new level, or how many so far.
+  | { type: 'secret'; what: SecretNews; who?: string; name?: string; n: number; x: number; y: number }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
 
@@ -504,6 +508,7 @@ export function lootAtHand(w: World, s: Soldier): { pile: Pile | null; crate: nu
 
 function soldierLoot(w: World, s: Soldier): void {
   if (!s.input.use || s.usePressed) return;
+  if (w.siege && !s.bot && (useAnvil(w, s) || lightLantern(w, s))) { s.usePressed = true; return; }
   const at = lootAtHand(w, s);
   if (!at) return;
   s.usePressed = true; // the door code sees no new press this step
@@ -623,6 +628,8 @@ export function moveSoldier(w: World, s: Soldier, dt: number): void {
     for (const turn of [0.52, -0.52, 1.05, -1.05]) if (tryMove(s.x + Math.cos(a + turn) * step, s.y + Math.sin(a + turn) * step)) break;
   }
 
+  if (w.siege) roundAnvil(w, s);
+
   const wasIn = s.inSafe;
   s.inSafe = inSafeZone(s.x, s.y, w.time);
   if (wasIn && !s.inSafe) s.shieldUntil = w.time + SPAWN_SHIELD_S;
@@ -709,12 +716,13 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
     if (cover < b.t) { dist = cover; break; }
     met.push(b);
     // Through the dead and on, with that power (sim/ranks.ts).
-    if (b.z && has(s, 'pierce') && met.length <= POWER.pierce) continue;
+    if (b.z && met.length <= (has(s, 'pierce') ? POWER.pierce : 0) + ANVIL.pierce[forgedOf(gunRecord(w.armory, gun.serial))]) continue;
     dist = b.t;
     break;
   }
   const x2 = ox + dx * dist, y2 = oy + dy * dist;
   shatterAlong(w, ox, oy, dx, dy, dist, s.id);
+  if (w.siege) secretShot(w, s, ox, oy, dx, dy, dist);
   w.events.push({ type: 'shot', by: s.id, weapon: gun.id, x1: ox, y1: oy, x2, y2 });
   record(w.ledger, { t: w.time, kind: 'shot', actor: s.id, weapon: gun.id, serial: gun.serial, x: s.x, y: s.y, dist });
 
@@ -723,9 +731,12 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
 
 /** The bullet meets one body at (x2, y2), `dist` along its way. */
 function strike(w: World, s: Soldier, gun: GunState, dmg: number, { t: dist, z: hitZ, o: hitS }: { t: number; z?: Zombie; o?: Soldier }, x2: number, y2: number, silenced: boolean): void {
+  const forged = w.siege ? forgedOf(gunRecord(w.armory, gun.serial)) : 0;
   if (hitZ) {
     if (!w.zombies.includes(hitZ)) return; // the one before it burst and took it along
+    dmg = Math.round(dmg * ANVIL.dmg[forged]);
     dmg = kingToll(hitZ, s, dmg * (has(s, 'hollow') ? POWER.hollow : 1));
+    ashForHit(w, s, dmg, hitZ.hp);
     hitZ.hp -= dmg;
     gunHit(w.armory, gun.serial, dmg);
     hitZ.targetId = s.id;
@@ -737,6 +748,7 @@ function strike(w: World, s: Soldier, gun: GunState, dmg: number, { t: dist, z: 
     else kingHurt(w, hitZ, s);
   } else if (hitS) {
     if (canBeHurt(w, hitS)) {
+      dmg = Math.round(dmg * ANVIL.turned[forged]);
       s.combatUntil = hitS.combatUntil = w.time + COMBAT_TAG_S;
       w.events.push({ type: 'hit', x: x2, y: y2, zombie: false, victim: hitS.id, fromX: s.x, fromY: s.y, silenced, ...dealt(s.id, dmg, hitS) });
       record(w.ledger, { t: w.time, kind: 'hit', actor: s.id, target: hitS.id, weapon: gun.id, serial: gun.serial, x: x2, y: y2, dmg, hpAfter: Math.max(0, hitS.hp - dmg), dist });
@@ -753,6 +765,7 @@ function zombieDies(w: World, z: Zombie, by: Soldier | null, dist: number, gun?:
   w.zombies.splice(w.zombies.indexOf(z), 1);
   hordeFalls(w, z.id, z.x, z.y, by);
   const zombieType = kindOf(z);
+  if (by) ashForKill(w, by, zombieType);
   if (by) {
     by.zombieKills++;
     partyKill(w, by.id, true);
@@ -767,6 +780,7 @@ function zombieDies(w: World, z: Zombie, by: Soldier | null, dist: number, gun?:
     ranked(w, by, POINTS[zombieType]);
     if (gun && has(by, 'burst')) burstDead(w, z, by);
   }
+  if (w.siege) secretFall(w, z, by);
   if (zombieType === 'king') kingFalls(w, z, by, gun);
   if (zombieType === 'foreman') foremanFalls(w, z, by, gun);
   if (zombieType === 'bloater') bloaterBlast(w, z, (v, d) => damageSoldier(w, v, d, null, null, 0, z), v => canBeHurt(w, v));
@@ -884,6 +898,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   // In Zombies vs Humans every death does it, and for good.
   if ((undead || w.siege) && !wasRisen) rise(w, s, killer, undead ?? 'risen');
   if (w.siege && !wasRisen) siegeTurn(w, s);
+  if (w.siege && wasRisen && by) ashForKill(w, by, 'risen');
 }
 
 /** The infection ran out: you die where you stand and rise as the dead (shields and safe zones don't help). */
