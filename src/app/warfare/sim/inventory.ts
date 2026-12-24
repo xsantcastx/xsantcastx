@@ -39,6 +39,8 @@ export interface Inventory {
   equip: Partial<Record<EquipSlot, number>>;
   /** Item ids are unique on the whole front (items move between bags and the ground), so one counter is shared. */
   uids: UidSource;
+  /** A stash page's fixed height (sim/stash.ts). The bag has none: its rows come from what is worn. */
+  rows?: number;
 }
 
 export interface UidSource { n: number }
@@ -55,8 +57,9 @@ export function newItem(inv: Inventory, id: string, qty = 1, extra: Partial<Item
   return it;
 }
 
-/** Bag rows: 4, plus the backpack's and belt's. */
+/** Bag rows: 4, plus the backpack's and belt's (a stash page: its own). */
 export function bagRows(inv: Inventory): number {
+  if (inv.rows) return inv.rows;
   let rows = BAG_BASE_ROWS;
   for (const slot of ['back', 'belt'] as GearSlot[]) {
     const uid = inv.equip[slot];
