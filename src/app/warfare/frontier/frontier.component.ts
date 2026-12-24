@@ -84,7 +84,9 @@ export class FrontierComponent {
   heart(s: Side): string { return this.pic(kindFor(s, 'heart')); }
   titan(s: Side): UnitKind { return TITAN[s]; }
   maker(k: UnitKind): string { return this.t('frontier.b.' + (Object.keys(BUILDINGS) as BuildingKind[]).find(b => BUILDINGS[b].makes === k)); }
-  times(n: number): number[] { return Array.from({ length: Math.min(6, n) }, (_, i) => i); }
+  /** A neighbour's level as a word. */
+  hard(level: number): string { return this.t(`frontier.hard.${Math.min(4, level)}`); }
+  times(n: number): number[] { return Array.from({ length: Math.min(3, n) }, (_, i) => i); }
   clock(s: number): string { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
   power(m: Mutation): number { return has(this.hud()?.mutations ?? {}, m); }
   sound(): void {

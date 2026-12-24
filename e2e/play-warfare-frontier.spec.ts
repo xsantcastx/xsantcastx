@@ -74,6 +74,16 @@ for (const [w, h] of [[390, 844], [667, 375], [844, 390], [1280, 720]] as const)
     await press(`fr-${p}`);
     await expect(page.getByTestId('fr-back')).toBeVisible(slow);
     await fits(p);
+    if (p === 'attack') {
+      // The skulls once ran past the edge of the last neighbour's card.
+      expect(await page.evaluate(() => [...document.querySelectorAll('.fr-card')].flatMap(c => [...c.children].filter(e => { const r = e.getBoundingClientRect(), k = c.getBoundingClientRect(); return r.width > 0 && (r.left < k.left - 0.5 || r.right > k.right + 0.5 || r.bottom > k.bottom + 0.5); }).map(e => e.textContent))), 'cards hold their words').toEqual([]);
+      // With nobody to send, a neighbour says no and the way to an army is pointed at.
+      await expect(page.getByTestId('fr-back')).toHaveClass(/pulse/, slow);
+      await press('fr-foe-b1');
+      await expect(page.getByTestId('fr-notice')).toHaveText('Primero crea un ejército', slow);
+      await expect(page.getByTestId('fr-retreat')).toHaveCount(0);
+      continue;
+    }
     await press('fr-back');
     await expect(page.getByTestId('fr-build')).toBeVisible(slow);
   }
