@@ -58,6 +58,7 @@ import { boltLight, skyLight, WeatherArt } from './weather3d';
 import { KingArt } from './king3d';
 import { MeltArt } from './melt3d';
 import { SupplyArt } from './supply3d';
+import { stashArt } from './stash3d';
 import { FameArt } from './fame3d';
 import { ScreenArt } from './screen3d';
 import { TerritoryArt } from './territory3d';
@@ -265,6 +266,7 @@ export class WarScene {
       void this.addKeepers(m);
       void this.pitArt.furnish(m);
       void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
+      void stashArt(m).then(g => this.scene.add(g));
       void FameArt.load(m).then(f => { this.fame = f; this.scene.add(f.group); });
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
     }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));

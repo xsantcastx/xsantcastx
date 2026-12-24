@@ -298,6 +298,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > and no more Scrap. After the first steps the guide names the Arena, the Judge and the nearest territory, and shows how
 > to team up with a friend who is in Haven. Cards: items-and-loot, first-steps, bot-soldiers.
 
+> **2026-12-24, Warfare stash (owner: "we should also make it feel like torkav have a stash for loot"):** two boxes in
+> Haven keep what you store, also when you die (`sim/stash.ts`). Five pages of 10 x 6, two free, the rest for Scrap. Online
+> it is a message of its own and needs no new protocol number. Card `docs/warfare/design/stash.md`.
+
 ---
 
 ## The vision

@@ -12,6 +12,7 @@ import type { BagOp } from './bag';
 import { tradeables } from './exchange';
 import { ARENA } from './arena';
 import { STOCK } from './shop';
+import { STASH_PAGES } from './stash';
 import { type Growth, type PerkId, PERKS } from './ranks';
 import { type PetBook, petDef, type PetId } from './pets';
 import { type SkinBook, skinDef } from './skins';
@@ -20,7 +21,7 @@ import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 import type { ZombieKind } from './zombies';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. The same for ranks and hordes (MeView.growth, the perk op, the rank, horde and pop events). 13: the Arena (you can be put in the pit) and seasons. */
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. The same for ranks and hordes (MeView.growth, the perk op, the rank, horde and pop events), and for the stash (the stash ops and message). 13: the Arena (you can be put in the pit) and seasons. */
 export const PROTOCOL_VERSION = 13;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
@@ -240,6 +241,8 @@ export interface BagStateMsg {
   banner?: BannerState;
   days?: number[];
 }
+/** Server → its owner only, when their stash changed (sim/stash.ts): what lies where on each page, and the parts on its guns. An older browser ignores it. */
+export interface StashMsg { pages: [number, number, number, 0 | 1][][]; items: ItemView[]; atts: Record<string, string[]> }
 /** Server → its owner, once per heartbeat-sensor pulse: [x, y, 1 = the dead]. */
 export interface BeatMsg { b: [number, number, 0 | 1][] }
 
@@ -308,6 +311,16 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       return n !== null ? { op: r['op'], n } : null;
     }
     case 'xcollect': return { op: 'xcollect' };
+    case 'stash': case 'unstash': case 'stashMove': {
+      const x = int(r['x'], 0, 63), y = int(r['y'], 0, 63), page = int(r['page'], 0, STASH_PAGES - 1);
+      const cell = x !== null && y !== null ? { x, y, rot: r['rot'] === true } : null, anywhere = r['x'] === undefined && r['y'] === undefined;
+      if (uid === null || (!cell && !anywhere)) return null;
+      if (r['op'] === 'unstash') return { op: 'unstash', uid, ...cell };
+      if (page === null) return null;
+      if (r['op'] === 'stash') return { op: 'stash', uid, page, ...cell };
+      return cell ? { op: 'stashMove', uid, page, ...cell } : null;
+    }
+    case 'stashAll': case 'stashSort': case 'stashPage': return { op: r['op'] };
     case 'take': {
       const pile = int(r['pile'], 1, 1e9);
       if (pile === null) return null;
