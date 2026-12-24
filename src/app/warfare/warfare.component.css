@@ -955,6 +955,19 @@
 :host ::ng-deep .wf-b-c-found { font-size: 15px; color: rgb(136 150 255); }
 :host ::ng-deep .wf-b-c-use { font-size: 15px; color: rgb(200 184 150); }
 :host ::ng-deep .wf-b-c-act { margin-top: 8px; padding-top: 7px; border-top: 1px solid rgb(60 54 46); font-size: 15px; color: rgb(240 214 160); }
+:host ::ng-deep .wf-b-c-cmp { margin: 6px 0 8px; padding-top: 6px; border-top: 1px solid rgb(60 54 46); font-size: 15px; line-height: 1.35; }
+:host ::ng-deep .wf-b-c-cmp-h { color: rgb(170 160 140); margin-bottom: 2px; }
+:host ::ng-deep .wf-b-c-up { color: rgb(120 220 110); }
+:host ::ng-deep .wf-b-c-down { color: rgb(236 96 80); }
+/* One line over the Bag's foot when something did not happen (a full Bag, not enough Scrap). */
+:host ::ng-deep .wf-b-note { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 4px 14px; white-space: nowrap; pointer-events: none;
+  background: rgb(0 0 0 / 0.85); border: 1px solid rgb(120 40 30); font: 400 16px var(--wf-serif); color: rgb(240 120 100); opacity: 0; transition: opacity 0.15s; }
+:host ::ng-deep .wf-b-note-on { opacity: 1; }
+:host ::ng-deep .wf-b-sellred { min-height: 44px; padding: 0 14px; font-size: 15px; color: rgb(240 120 100); }
+/* At the counter the foot is your Scrap and the junk sale side by side (armour does not matter there). */
+:host ::ng-deep .wf-b-trading .wf-b-foot:has(.wf-b-sellred) { justify-content: space-between; gap: 8px; }
+:host ::ng-deep .wf-b-trading .wf-b-foot:has(.wf-b-sellred) .wf-b-armour { display: none; }
+:host ::ng-deep .wf-b-trading .wf-b-foot:has(.wf-b-sellred) .wf-b-gold { flex: 0 1 auto; min-width: 0; }
 
 @media (max-width: 900px) {
   :host ::ng-deep .wf-b-stage { flex-direction: column; justify-content: flex-start; align-items: center; gap: 56px; padding: 56px 8px 12px; overflow: auto; pointer-events: auto; }
@@ -1842,4 +1855,19 @@
 @media (max-width: 380px) and (min-height: 521px) {
   .wf-l-page [data-testid='wf-stats'] .wf-l-guntable td:first-child { width: 31%; }
   .wf-l-page [data-testid='wf-stats'] .wf-l-guntable .head td { font-size: 11px; letter-spacing: 0; padding-inline: 2px; }
+}
+/* A short screen (a phone on its side): the hover card goes wide, its numbers on the left and the
+   comparison, where it comes from and what a tap does on the right, so it never runs off the screen. */
+@media (max-height: 520px) {
+  :host ::ng-deep .wf-b-card { max-width: min(640px, 96vw); padding: 8px 14px; font-size: 13px; line-height: 1.3;
+    display: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 16px; align-items: start; }
+  :host ::ng-deep .wf-b-card.wf-b-card-on { display: grid; }
+  :host ::ng-deep .wf-b-card > * { grid-column: 1; }
+  :host ::ng-deep .wf-b-card > .wf-b-c-side { grid-column: 2; grid-row: 1 / span 3; }
+  :host ::ng-deep .wf-b-c-name { font-size: 17px; }
+  :host ::ng-deep .wf-b-c-rar, :host ::ng-deep .wf-b-c-found, :host ::ng-deep .wf-b-c-use, :host ::ng-deep .wf-b-c-cmp, :host ::ng-deep .wf-b-c-act { font-size: 13px; }
+  :host ::ng-deep .wf-b-c-lines { margin: 0; }
+  :host ::ng-deep .wf-b-c-cmp { margin: 0 0 4px; padding-top: 0; border-top: 0; }
+  :host ::ng-deep .wf-b-c-act { margin-top: 4px; padding-top: 4px; }
+  :host ::ng-deep .wf-b-c-cost { margin-top: 4px; font-size: 15px; }
 }

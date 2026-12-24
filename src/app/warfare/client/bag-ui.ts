@@ -405,7 +405,7 @@ export class BagPanel {
       all.type = 'button';
       all.dataset['testid'] = 'wf-take-all';
       all.addEventListener('click', () => {
-        if (need.length === p.items.length) { this.host.op({ op: 'take', pile: p.pile }); this.drawn = ''; this.update(); return; }
+        if (need.length === p.items.length) { this.take(p.pile); return; }
         // One move at a time, under the server's ten bag moves a second.
         const next = () => {
           const uid = need.shift();
@@ -436,6 +436,49 @@ export class BagPanel {
     const arm = this.armourEl = el('div', 'wf-b-armour', this.foot, t('warfare.bag.armour', { n: this.armourShown }));
     arm.title = t('warfare.bag.armour', { n: '' });
     if (v.using) el('div', 'wf-b-using', this.foot, t('warfare.bag.using', { name: t(`warfare.item.${v.using}`) }));
+    // At Mags' counter, the red things (no gun you carry takes them) go in one click, like a junk sale.
+    const sv = this.trading ? this.shopView : null;
+    const red = sv ? v.items.filter(i => guns.length && !usable(i.id, guns)).map(i => sv.sells.find(x => x.uid === i.uid)).filter((x): x is { uid: number; price: number } => !!x) : [];
+    if (red.length) {
+      const sell = el('button', 'wf-b-btn wf-b-sellred', this.foot, t('warfare.shop.sellRed', { n: red.reduce((a, x) => a + x.price, 0) }));
+      sell.type = 'button';
+      sell.dataset['testid'] = 'wf-sell-red';
+      sell.addEventListener('click', () => this.sellAll(red.map(x => x.uid)));
+    }
+    this.noteEl = el('div', 'wf-b-note', this.foot);
+    this.noteEl.setAttribute('role', 'status');
+  }
+
+  private noteEl: HTMLElement | null = null;
+  private noteTimer = 0;
+  /** One short line over the foot (a full bag), gone after two seconds. */
+  private note(text: string): void {
+    const n = this.noteEl;
+    if (!n) return;
+    n.textContent = text;
+    n.classList.add('wf-b-note-on');
+    clearTimeout(this.noteTimer);
+    this.noteTimer = window.setTimeout(() => n.classList.remove('wf-b-note-on'), 2000);
+  }
+
+  /** Sell several things, paced under the server's ten bag moves a second. */
+  private sellAll(uids: number[]): void {
+    const next = () => {
+      const uid = uids.shift();
+      if (uid === undefined || !this.trading) return;
+      this.host.trade?.({ op: 'sell', uid });
+      this.drawn = '';
+      this.update();
+      if (uids.length) window.setTimeout(next, 130);
+    };
+    next();
+  }
+
+  /** Take from the ground; when nothing fits, say so instead of doing nothing. */
+  private take(pile: number, uid?: number): void {
+    if (!this.host.op(uid === undefined ? { op: 'take', pile } : { op: 'take', pile, uid })) this.note(this.t('warfare.bag.full'));
+    this.drawn = '';
+    this.update();
   }
 
   /** Mags' goods packed into her grid at their real sizes; what you can't afford sits on red, as in D2. */
@@ -486,8 +529,10 @@ export class BagPanel {
     const id = tgt.dataset['buy']!;
     if (this.touch && this.armed !== id) { this.armed = id; this.showCard(tgt); return; }
     this.armed = '';
-    if (tgt.getAttribute('aria-disabled') === 'true' || !this.host.trade({ op: 'buy', id })) {
+    const poor = tgt.getAttribute('aria-disabled') === 'true';
+    if (poor || !this.host.trade({ op: 'buy', id })) {
       tgt.classList.remove('wf-b-shake'); void tgt.offsetWidth; tgt.classList.add('wf-b-shake');
+      this.note(this.t(poor ? 'warfare.shop.poor' : 'warfare.bag.full'));
       return;
     }
     this.card.classList.remove('wf-b-card-on');
@@ -606,6 +651,8 @@ export class BagPanel {
     this.card.style.top = `${Math.max(6, Math.min(innerHeight - ch - 6, r.top + r.height / 2 - ch / 2))}px`;
   }
 
+  private side: HTMLElement | null = null;
+
   private fillCard(id: string, cell: BagCell | undefined, from: string): void {
     const t = this.t, d = itemDef(id);
     this.card.replaceChildren();
@@ -617,16 +664,44 @@ export class BagPanel {
     const line = (s: string, cls = '') => el('li', cls, lines, s);
     if (cell?.kills !== undefined) line(t('warfare.istat.kills', { v: cell.kills.toLocaleString() }), 'wf-b-c-kills');
     for (const s of statLines(d, t, cell)) line(s);
-    el('div', 'wf-b-c-found', this.card, t('warfare.bag.found', { v: t(`warfare.found.${d.found}`) }));
-    el('div', 'wf-b-c-use', this.card, t(`warfare.use.${d.use}`));
+    // The rest of the card: one block, so a short screen can stand it beside the numbers.
+    const side = this.side = el('div', 'wf-b-c-side', this.card);
+    if (from === 'bag' || from === 'ground' || !cell) this.compare(d, cell);
+    el('div', 'wf-b-c-found', side, t('warfare.bag.found', { v: t(`warfare.found.${d.found}`) }));
+    el('div', 'wf-b-c-use', side, t(`warfare.use.${d.use}`));
     const act = this.trading ? null : quickAction(d, from); // trading, the card's last line is the price
-    if (act) el('div', 'wf-b-c-act', this.card, t(this.touch ? 'warfare.bag.hold' : 'warfare.bag.rightClick', { act: t(`warfare.bag.act.${act}`) }));
+    if (act) el('div', 'wf-b-c-act', side, t(this.touch ? 'warfare.bag.hold' : 'warfare.bag.rightClick', { act: t(`warfare.bag.act.${act}`) }));
+  }
+
+  /**
+   * Diablo IV's comparison: a gun, a piece of gear or a blade you could take shows, under its own numbers,
+   * how it stands against what you carry in the slot it would go to (green better, red worse).
+   */
+  private compare(d: ItemDef, cell: BagCell | undefined): void {
+    const v = this.view, t = this.t;
+    if (!v || !d.slot || d.attachment) return;
+    const slot: EquipSlot | undefined = d.gun ? (d.slot === 'sidearm' ? 'sidearm' : v.equip.gun2 ? 'gun1' : 'gun2') : (d.gear || d.melee) ? d.slot as EquipSlot : undefined;
+    if (!slot) return;
+    const worn = v.equip[slot];
+    const box = el('div', 'wf-b-c-cmp', this.side ?? this.card);
+    if (!worn) { el('div', 'wf-b-c-cmp-h', box, t('warfare.cmp.empty', { slot: t(`warfare.slot.${slot}`) })); return; }
+    const w = itemDef(worn.id);
+    if (!w) return;
+    const rows = compareRows(d, cell, w, worn);
+    if (!rows.length) return;
+    el('div', 'wf-b-c-cmp-h', box, t('warfare.cmp.vs', { name: t(`warfare.item.${w.id}`) }));
+    for (const [key, diff, digits, lowBetter] of rows) {
+      if (Math.abs(diff) < 10 ** -digits / 2) continue;
+      const good = lowBetter ? diff < 0 : diff > 0;
+      el('div', `wf-b-c-d ${good ? 'wf-b-c-up' : 'wf-b-c-down'}`, box, `${good ? '▲' : '▼'} ${t(`warfare.cmp.${key}`)} ${diff > 0 ? '+' : '−'}${Math.abs(diff).toFixed(digits)}`);
+    }
+    if (box.childElementCount === 1) el('div', 'wf-b-c-d', box, t('warfare.cmp.same'));
   }
 
   /** At the stash: what one click does with it. */
   private stashLine(cell: BagCell, from: string | undefined): void {
     const act = from === 'stash' ? 'take' : from === 'bag' && stashable(cell.id) ? 'put' : null;
-    if (act) el('div', 'wf-b-c-act', this.card, this.t(`warfare.stash.${this.touch ? 'tap' : 'click'}.${act}`));
+    if (act) el('div', 'wf-b-c-act', this.side ?? this.card, this.t(`warfare.stash.${this.touch ? 'tap' : 'click'}.${act}`));
   }
 
   private shake(b: Element | null): void {
@@ -641,14 +716,14 @@ export class BagPanel {
     if (buy) {
       const o = v.offers.find(x => x.id === buy);
       if (!o) return;
-      el('div', `wf-b-c-cost${v.scrap < o.price ? ' wf-b-c-poor' : ''}`, this.card, t('warfare.shop.cost', { n: o.price }));
-      el('div', 'wf-b-c-act', this.card, t(this.touch ? 'warfare.shop.tapBuy' : 'warfare.shop.clickBuy'));
+      el('div', `wf-b-c-cost${v.scrap < o.price ? ' wf-b-c-poor' : ''}`, this.side ?? this.card, t('warfare.shop.cost', { n: o.price }));
+      el('div', 'wf-b-c-act', this.side ?? this.card, t(this.touch ? 'warfare.shop.tapBuy' : 'warfare.shop.clickBuy'));
       return;
     }
     if (!cell || from !== 'bag') return;
     const price = v.sells.find(x => x.uid === cell.uid)?.price ?? 0;
     el('div', `wf-b-c-cost${price ? '' : ' wf-b-c-poor'}`, this.card, price ? t('warfare.shop.value', { n: price }) : t('warfare.shop.noSale'));
-    if (price) el('div', 'wf-b-c-act', this.card, t(this.touch ? 'warfare.shop.tapSell' : 'warfare.shop.clickSell'));
+    if (price) el('div', 'wf-b-c-act', this.side ?? this.card, t(this.touch ? 'warfare.shop.tapSell' : 'warfare.shop.clickSell'));
   }
 
   private find(uid: number): BagCell | undefined {
@@ -755,10 +830,8 @@ export class BagPanel {
       }
       // Quick loot: one click (or tap) on something on the ground puts it in your bag.
       if (d.from === 'ground' && d.pile !== undefined) {
-        this.host.op({ op: 'take', pile: d.pile, uid: d.cell.uid });
         this.card.classList.remove('wf-b-card-on');
-        this.drawn = '';
-        this.update();
+        this.take(d.pile, d.cell.uid);
         return;
       }
       // A gun you wear: one click opens it on the gun screen.
@@ -823,7 +896,7 @@ export class BagPanel {
     }
     if (d.from === 'ground') {
       if (!inPanel || d.pile === undefined) return;
-      if (!op({ op: 'take', pile: d.pile, uid: d.cell.uid })) return;
+      if (!op({ op: 'take', pile: d.pile, uid: d.cell.uid })) { this.note(this.t('warfare.bag.full')); return; }
       if (slotEl) op({ op: 'equip', uid: d.cell.uid, slot: slotEl.dataset['slot'] as EquipSlot });
       return;
     }
@@ -860,7 +933,7 @@ export class BagPanel {
     const d = itemDef(cell.id);
     const op = (o: BagOp) => this.host.op(o);
     if (from === 'stash') op({ op: 'unstash', uid: cell.uid });
-    else if (from === 'ground') op({ op: 'take', pile: Number(tgt.dataset['pile']), uid: cell.uid });
+    else if (from === 'ground') { this.take(Number(tgt.dataset['pile']), cell.uid); return; }
     else if (from === 'mount') { const g = tgt.dataset['gun']; if (g) op({ op: 'detach', gun: Number(g), mount: tgt.dataset['mount'] as Mount }); }
     else if (d?.med) op({ op: 'use', uid: cell.uid });
     else if (d?.attachment) {
@@ -957,6 +1030,21 @@ export function statLines(d: ItemDef, t: Translate, cell?: BagCell): string[] {
   if (d.med && d.med.heal) out.push(t('warfare.istat.heal', { v: d.med.heal, s: d.med.useS }));
   if (d.scrap) out.push(t('warfare.istat.scrap', { v: d.scrap * (cell?.qty ?? 1) }));
   return out;
+}
+
+/** [stat, this minus worn, decimals, lower is better] for the comparison lines on a hover card. */
+export function compareRows(d: ItemDef, cell: BagCell | undefined, w: ItemDef, worn: BagCell): [string, number, number, boolean][] {
+  if (d.gun && w.gun) {
+    const gs = (def: ItemDef, c?: BagCell) => {
+      const g = WEAPONS[def.gun!.weapon], st = gunStats(def.gun!.weapon, Object.values(c?.atts ?? {}) as string[]);
+      return { dps: (g.damage * (g.pellets || 1)) / g.interval, mag: st.magazine, range: st.range / 16, reload: st.reloadS };
+    };
+    const a = gs(d, cell), b = gs(w, worn);
+    return [['dps', a.dps - b.dps, 0, false], ['mag', a.mag - b.mag, 0, false], ['range', a.range - b.range, 0, false], ['reload', a.reload - b.reload, 1, true]];
+  }
+  if (d.melee && w.melee) return [['damage', d.melee.damage - w.melee.damage, 0, false], ['swings', 1 / d.melee.every - 1 / w.melee.every, 1, false]];
+  if (d.gear && w.gear) return [['armour', (d.gear.armour ?? 0) - (w.gear.armour ?? 0), 0, false], ['rows', (d.gear.bagRows ?? 0) - (w.gear.bagRows ?? 0), 0, false]];
+  return [];
 }
 
 /** The view of a soldier's bag for this screen (sizes as the sim counts them). */
