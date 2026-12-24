@@ -43,6 +43,7 @@ import {
   STANCES, ZOMBIE_HEAD, type Stance,
 } from './rules';
 import type { Told } from './online';
+import { type Beast, type BeastEvent, type BeastHooks, beastOn, beastSpeed, beastStep, beastTakes, BEAST, feed, isForm, type Web, webbed, websTick } from './forms';
 import { createHordes, hordeFalls, type HordeHooks, type HordeNews, hordeSpeed, type HordeState, hordeTick } from './horde';
 import { BURST, grow, less, more, POINTS, type SkillBook, skillsOf, wiped } from './skills';
 import { paintBotGun, type SkinBook, skinKill, wearSkins } from './skins';
@@ -78,6 +79,8 @@ export interface SoldierInput {
   toss?: number;
   /** Swing the melee weapon, or the rifle butt (acts on the press). */
   strike?: boolean;
+  /** Turn into your creature, or back (acts on the press, sim/forms.ts). */
+  morph?: boolean;
 }
 
 export interface GunState {
@@ -122,6 +125,10 @@ export interface Soldier {
   zombieKills: number;
   /** Experience and the skills taken for it (sim/skills.ts). Players only. */
   skills?: SkillBook;
+  /** The creature they turn into: its charge, and the creature itself while they are one (sim/forms.ts). Players only, and a few bots. */
+  beast?: Beast;
+  /** Held by a web until then (sim/forms.ts). */
+  webUntil?: number;
   killedBy: string | null;
   input: SoldierInput;
   firePressed: boolean;
@@ -214,6 +221,8 @@ export type WarEvent =
   // A new level (sim/skills.ts), and a horde on its way or beaten (sim/horde.ts): `n` = the level, or how many they were.
   | { type: 'rank'; who: string; n: number; x: number; y: number }
   | { type: 'horde'; what: HordeNews; who: string; x: number; y: number; n: number }
+  // A creature (sim/forms.ts): turned, turned back, broken, or one of its moves.
+  | BeastEvent
   | { type: 'bite'; target: string }
   | { type: 'infected'; victim: string; by: UndeadKind }
   | { type: 'bitten'; victim: string; until: number }
@@ -296,6 +305,9 @@ export interface World {
   foreman: ForemanState;
   /** Everything thrown and not yet spent (sim/arms.ts). */
   arms: ArmsState;
+  /** Webs on the ground (sim/forms.ts). */
+  webs: Web[];
+  nextWebId: number;
   /** Footprints in the ash and the last sky logged (sim/weather.ts); `sky` holds one sky for a staged test. */
   weather: WeatherState;
   sky?: Sky;
@@ -354,7 +366,7 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0, mode:
     supply: createSupply(startTime),
     king: createKing(), foreman: createForeman(startTime),
     hordes: createHordes(),
-    arms: createArms(),
+    arms: createArms(), webs: [], nextWebId: 1,
     weather: createWeather(startTime),
     arena: createArena(),
     dailySeq: 0,
@@ -448,8 +460,10 @@ export function step(w: World, dt: number): void {
       headStep(w, s, dt);
       soldierOpenings(w, s, dt);
     }
-    useArms(w, s, armsHooks);
-    useGun(w, s);
+    if (!beastStep(w, s, dt, beastHooks)) {
+      useArms(w, s, armsHooks);
+      useGun(w, s);
+    }
     bagTick(w, s);
     if (s.infection && !docIvyCures(w, s) && w.time >= s.infection.until) turn(w, s);
     const toll = s.alive ? radiation(w, s, dt) : 0;
@@ -468,6 +482,7 @@ export function step(w: World, dt: number): void {
     if (w.zombies.length < ZOMBIE_TARGET) spawnZombie(w, false);
   }
   armsTick(w, armsHooks);
+  websTick(w, beastHooks);
   undeadTick(w);
   lootTick(w);
   bountyTick(w);
@@ -558,6 +573,8 @@ function respawn(w: World, s: Soldier): void {
   s.zombieKills = 0;
   s.skills = wiped(s.skills);
   s.killedBy = null;
+  s.webUntil = 0;
+  if (!s.bot) s.beast = undefined; // a new life's first creature is ready at once
   s.inSafe = true;
   s.risen = null;
   s.planks = PLANKS_CARRIED;
@@ -601,15 +618,15 @@ export function moveSoldier(w: World, s: Soldier, dt: number): void {
   let mx = inp.mx, my = inp.my;
   const len = Math.hypot(mx, my);
   if (len > 1) { mx /= len; my /= len; }
-  const want = s.risen ? 'stand' : inp.stance ?? s.stance;
+  const form = beastOn(s), want = s.risen || form ? 'stand' : inp.stance ?? s.stance;
   if (want !== s.stance && STANCES[want]) {
     s.stance = want;
     record(w.ledger, { t: w.time, kind: 'stance', actor: s.id, x: s.x, y: s.y, name: want });
   }
-  const speed = SOLDIER_SPEED * dt * (s.risen ? 1 : STANCES[s.stance].speed * more(skillsOf(s).speed) * (w.time < (s.slowUntil ?? 0) ? DEAD.grab : 1)) * climbing(w, s.x, s.y);
+  const speed = SOLDIER_SPEED * dt * (s.risen ? 1 : STANCES[s.stance].speed * more(skillsOf(s).speed) * beastSpeed(s) * (webbed(w, s) ? BEAST.webSlow : 1) * (w.time < (s.slowUntil ?? 0) ? DEAD.grab : 1)) * climbing(w, s.x, s.y);
   const tagged = w.time < s.combatUntil;
   const tryMove = (nx: number, ny: number) => {
-    if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS)) return false;
+    if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS, form?.id === 'bat')) return false; // wings clear a crate, not a wall
     // Combat tag: a tagged soldier outside Haven cannot step in.
     if (tagged && !s.inSafe && inSafeZone(nx, ny, w.time)) return false;
     s.x = nx; s.y = ny;
@@ -702,7 +719,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   for (const o of w.soldiers.values()) {
     if (o === s || !o.alive || sameParty(w, s.id, o.id)) continue; // shots pass through your party
     const t = rayCircle(ox, oy, dx, dy, o.x, o.y, SOLDIER_RADIUS);
-    if (t !== null && t < dist) bodies.push({ t, o, head: o.risen ? ZOMBIE_HEAD : STANCES[o.stance].head });
+    if (t !== null && t < dist) bodies.push({ t, o, head: headOf(o) });
   }
   bodies.sort((p, q) => p.t - q.t);
   for (const b of bodies) {
@@ -776,6 +793,7 @@ function zombieDies(w: World, z: Zombie, by: Soldier | null, dist: number, gun?:
 
 /** Points for a kill; a new level fills the gun in your hands (sim/skills.ts). */
 function ranked(w: World, s: Soldier, points: number): void {
+  feed(w, s, points);
   if (!grow(w, s, points)) return;
   refreshGear(s); // a build may have taken armour
   s.guns[s.active].ammo = Math.max(s.guns[s.active].ammo, handStats(w, s).magazine);
@@ -807,6 +825,8 @@ const armsHooks: ArmsHooks = {
   botHurt: (w, s, by) => botHurt(w, s, by, false),
 };
 
+const beastHooks: BeastHooks = armsHooks;
+
 function canBeHurt(w: World, s: Soldier): boolean {
   return s.alive && !s.inSafe && !s.pit && w.time >= s.shieldUntil && w.siege?.phase !== 'over';
 }
@@ -823,6 +843,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   // execution by the nearest rifle (owner playtest, 2026-12-19).
   if (s.risen) dmg *= RISEN.hurt;
   else if (!turned) dmg *= less(skillsOf(s).hide) * (tool && itemDef(tool)?.throwable ? less(skillsOf(s).proof) : 1);
+  if (!turned && beastTakes(w, s, dmg, beastHooks)) return; // the creature is hurt, not the soldier inside (sim/forms.ts)
   // Worn armour (helmet, plate carrier: sim/items.ts) soaks hits before health; it refills in safe zones.
   const soak = turned || tool === 'radiation' ? 0 : Math.min(s.armour, dmg);
   s.armour -= soak;
@@ -832,6 +853,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   if (s.hp > 0) return;
   s.hp = 0;
   s.alive = false;
+  if (s.beast?.on) s.beast = { ...s.beast, charge: 0, on: undefined };
   s.respawnAt = w.time + (w.siege ? SIEGE.againS : RESPAWN_S);
   s.killedBy = by ? by.name : null;
   s.firePressed = false;
@@ -918,7 +940,7 @@ const headOfDead = (z: Zombie): number => (kindOf(z) === 'crawler' ? STANCES.cro
 
 /** How high a soldier's head is right now (the dead stand tall). */
 export function headOf(s: Soldier): number {
-  return s.risen ? ZOMBIE_HEAD : STANCES[s.stance].head;
+  return s.risen || beastOn(s) ? ZOMBIE_HEAD : STANCES[s.stance].head;
 }
 
 // ── Vision ─────────────────────────────────────────────────────────────────
@@ -927,7 +949,7 @@ export type Goggles = 'night' | 'thermal' | null;
 
 /** The goggles over their eyes right now: down at night outside the safe zones, up otherwise. */
 export function gogglesOn(w: World, s: Soldier): Goggles {
-  if (s.risen || s.inSafe || clockAt(w.time).daylight > 0.5) return null;
+  if (s.risen || beastOn(s) || s.inSafe || clockAt(w.time).daylight > 0.5) return null;
   const worn = equipped(s.inv, 'eyes');
   const gear = worn && itemDef(worn.id)?.gear;
   return gear?.thermal ? 'thermal' : gear?.nightVision ? 'night' : null;
@@ -935,13 +957,13 @@ export function gogglesOn(w: World, s: Soldier): Goggles {
 
 /** Is this soldier's gun torch lit? On its own at night, off by day and in the safe zones. */
 export function torchLit(w: World, s: Soldier): boolean {
-  return s.alive && !s.risen && !s.inSafe && clockAt(w.time).daylight <= 0.5 && handStats(w, s).light;
+  return s.alive && !s.risen && !beastOn(s) && !s.inSafe && clockAt(w.time).daylight <= 0.5 && handStats(w, s).light;
 }
 
 /** How far soldier `s` sees in their cone: stance, the scope on the gun in hand, the hour and the night kit. */
 export function sightRange(w: World, s: Soldier): number {
   if (blinded(w, s)) return 0;
-  if (s.risen) return VISION_RANGE; // the dead need no light
+  if (s.risen || beastOn(s)) return VISION_RANGE; // the dead need no light, nor do beasts
   const gun = handStats(w, s);
   const base = VISION_RANGE * STANCES[s.stance].vision * gun.viewMul;
   const goggles = gogglesOn(w, s);
@@ -1063,6 +1085,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
   let best = Math.min(type.sight, skySight(w));
   for (const s of w.soldiers.values()) {
     if (!s.alive || s.inSafe || s.risen || !foremanMinds(z, s)) continue;
+    if (isForm(s, 'ghoul') && z.targetId !== s.id && kindOf(z) !== 'king') continue; // one of their own, until it bites them
     const d = Math.hypot(s.x - z.x, s.y - z.y) / (torchLit(w, s) ? NIGHT_KIT.torchSeenByDead : s.stance !== 'stand' ? sneak : 1);
     if (d < best && (s.id === z.targetId || lineOfSight(w, z.x, z.y, s.x, s.y, ZOMBIE_HEAD, headOf(s))) && !smoked(w, z.x, z.y, s.x, s.y)) { best = d; target = s; }
   }

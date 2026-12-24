@@ -265,7 +265,7 @@ export interface Infection {
 
 /** A bite you lived through. Already infected, risen or dead: nothing changes. */
 export function infect(w: World, s: Soldier, by: string, byKind: UndeadKind): void {
-  if (!s.alive || s.risen || s.infection || w.siege || skillsOf(s).clean) return;
+  if (!s.alive || s.risen || s.infection || w.siege || s.beast?.on || skillsOf(s).clean) return;
   s.infection = { since: w.time, until: w.time + INFECTION.seconds, by, byKind };
   w.events.push({ type: 'bitten', victim: s.id, until: s.infection.until });
   record(w.ledger, { t: w.time, kind: 'bitten', actor: s.id, target: by, zombieType: byKind, x: s.x, y: s.y });

@@ -24,8 +24,8 @@ interface Host {
   close: () => void;
 }
 
-/** Sizes in tree units: a step, a big one, a rule-changer, the middle. */
-const SIZE = { small: 30, big: 46, key: 58, hub: 62 } as const;
+/** Sizes in tree units: a step, a big one, a rule-changer, a creature, the middle. */
+const SIZE = { small: 30, big: 46, key: 58, form: 56, hub: 62 } as const;
 /** How far the wheels are spread to fill a wide or a tall window. */
 const SPREAD = 1.75;
 /** With a mouse there is room down the left side for your level and what it all adds up to. */

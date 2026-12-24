@@ -7,11 +7,11 @@
  * thing that makes it play like no other, at about Level 13. Take or give back one skill by hand and the build is your own.
  * Pure TypeScript, no DOM.
  */
-import type { Road } from './skill-tree';
+import type { FormId, Road } from './skill-tree';
 
-export const BUILD_IDS = ['vampire', 'butcher', 'sniper', 'storm', 'wall', 'shadow'] as const;
+export const BUILD_IDS = ['vampire', 'butcher', 'sniper', 'storm', 'wall', 'shadow', 'wolf', 'spider', 'bat', 'ghoul', 'brute', 'machine'] as const;
 export type BuildId = (typeof BUILD_IDS)[number];
-export interface Build { /** Its colour and its sign on the page. */ road: Road; /** Skills to make for, first to last. After these, whatever is nearest. */ goals: readonly string[] }
+export interface Build { /** The creature it turns into (sim/forms.ts). */ form?: FormId; /** Its colour and its sign on the page. */ road: Road; /** Skills to make for, first to last. After these, whatever is nearest. */ goals: readonly string[] }
 
 export const BUILDS: Readonly<Record<BuildId, Build>> = {
   /** Health from every kill, and next to none from medicine: it lives as long as it hunts. */
@@ -26,5 +26,12 @@ export const BUILDS: Readonly<Record<BuildId, Build>> = {
   wall: { road: 'iron', goals: ['iron.a!', 'iron.key', 'iron.b!', 'blood.a!', 'gun.a!', 'blood.b!', 'reaper.a!'] },
   /** In, pockets full, out, before anybody turned round. */
   shadow: { road: 'ghost', goals: ['ghost.a!', 'ghost.key', 'ghost.b!', 'eye.a!', 'blood.a!', 'eye.b!', 'gun.a!'] },
+  // The creatures: turned into one from the first point on, then harder to kill and quicker to turn, then the road that suits it.
+  wolf: { road: 'ghost', form: 'wolf', goals: ['wolf.form', 'wolf.y', 'wolf.x', 'wolf.key', 'ghost.a!', 'blood.a!', 'iron.a!', 'reaper.a!'] },
+  spider: { road: 'eye', form: 'spider', goals: ['spider.form', 'spider.y', 'spider.x', 'spider.key', 'reaper.a!', 'eye.a!', 'blood.a!', 'ghost.a!'] },
+  bat: { road: 'blood', form: 'bat', goals: ['bat.form', 'bat.y', 'bat.x', 'bat.key', 'blood.a!', 'ghost.a!', 'reaper.a!', 'iron.a!'] },
+  ghoul: { road: 'reaper', form: 'ghoul', goals: ['ghoul.form', 'ghoul.y', 'ghoul.x', 'ghoul.key', 'reaper.a!', 'blood.a!', 'blood.b!', 'iron.a!'] },
+  brute: { road: 'iron', form: 'brute', goals: ['brute.form', 'brute.x', 'brute.y', 'brute.key', 'iron.a!', 'iron.b!', 'reaper.a!', 'blood.a!'] },
+  machine: { road: 'gun', form: 'machine', goals: ['machine.form', 'machine.x', 'machine.y', 'machine.key', 'gun.a!', 'iron.b!', 'reaper.a!', 'gun.b!'] },
 };
 export const isBuild = (id: unknown): id is BuildId => (BUILD_IDS as readonly unknown[]).includes(id);

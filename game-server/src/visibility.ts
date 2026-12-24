@@ -11,6 +11,7 @@ import { itemDef } from '../../src/app/warfare/sim/items';
 import { TILE } from '../../src/app/warfare/sim/rules';
 import { skyNoise } from '../../src/app/warfare/sim/weather';
 import { GUN_NOISE } from '../../src/app/warfare/sim/zombies';
+import { beastView, otherBeast } from '../../src/app/warfare/sim/forms';
 import { partyOf, sameParty } from '../../src/app/warfare/sim/party';
 import { meDelta, type MeView, type PartyView, type SnapshotMsg, type SoldierView, type ZombieView } from '../../src/app/warfare/sim/protocol';
 
@@ -34,7 +35,7 @@ export function meView(w: World, s: Soldier): MeView {
     infectedUntil: s.infection ? r2(s.infection.until) : 0,
     stance: s.stance, armour: r1(s.armour), maxArmour: s.maxArmour, planks: s.planks,
     risen: s.risen ? [r2(s.risen.until), s.risen.swings ?? 0, s.risen.kills] : null,
-    busy: busy.some(n => n > 0) ? busy : null, daily: [daily.day, ...daily.n], skills: s.skills ?? null,
+    busy: busy.some(n => n > 0) ? busy : null, daily: [daily.day, ...daily.n], skills: s.skills ?? null, beast: beastView(s),
     ...((s.slowUntil ?? 0) > w.time ? { slowUntil: r2(s.slowUntil!) } : {}),
   };
 }
@@ -47,7 +48,8 @@ export function visibleTo(w: World, me: Soldier): { s: SoldierView[]; z: ZombieV
     // Standing and doing nothing is the default (the client reads it so when left out): bytes saved per soldier.
     const v: SoldierView = [o.id, r1(o.x), r1(o.y), r3(o.aim), Math.ceil(o.hp), o.active];
     const doing = o.risen ? 2 + (o.risen.swings ?? 0) : o.reloadUntil > w.time ? 1 : 0;
-    if (doing) v.push(o.stance, doing); else if (o.stance !== 'stand') v.push(o.stance);
+    if (o.beast?.on) v.push(o.stance, doing, otherBeast(o.beast.on));
+    else if (doing) v.push(o.stance, doing); else if (o.stance !== 'stand') v.push(o.stance);
     s.push(v);
   }
   const z: ZombieView[] = [];
@@ -114,6 +116,8 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       case 'throw': break; // throwsInSight: it may come into view after it was thrown
       // An explosion is heard streets away.
       case 'burst': case 'blast': if (Math.hypot(e.x - me.x, e.y - me.y) < BLAST_HEARD || canSee(w, me, e.x, e.y)) out.push(e); break;
+      // A creature is heard some way off, like the King: a howl round the corner is a warning.
+      case 'beast': if (e.by === me.id || Math.hypot(e.x - me.x, e.y - me.y) < BEAST_HEARD || canSee(w, me, e.x, e.y)) out.push(e); break;
       case 'swing': if (e.by === me.id || canSee(w, me, e.x, e.y)) out.push(e); break;
       case 'shot': {
         if (e.by === me.id || canSee(w, me, e.x1, e.y1)) { out.push(e); break; }
@@ -150,6 +154,8 @@ export function throwsInSight(w: World, me: Soldier, told: Set<number>): WarEven
 
 /** A charge is this long; behind his back you still see the ground light up. */
 const KING_NEAR = 14 * TILE;
+/** A creature's howl, scream or slam carries this far. */
+const BEAST_HEARD = 16 * TILE;
 /** Further than anyone looks, so no smoke is missing from a browser that needs it. */
 const CLOUD_SEEN = 30 * TILE;
 

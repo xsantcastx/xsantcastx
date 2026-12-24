@@ -37,6 +37,7 @@ import {
   applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, applyKing, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg, type KingMsg, type TracksMsg,
 } from '../sim/online';
 import { TILE } from '../sim/rules';
+import { applyBeast, applyOther } from '../sim/forms';
 import { risenWalk } from '../sim/zombies';
 import { addSoldier, idleInput, inSafeZone, moveSoldier, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 
@@ -146,7 +147,7 @@ export class FrontNet {
   private pending: InputMsg[] = [];
   private readonly unsaid: [type: string, msg: object][] = [];
   /** Presses made while the line was quiet, for the first message after it. */
-  private held: Pick<SoldierInput, 'reload' | 'swap' | 'toss' | 'strike'> = { reload: false, swap: null };
+  private held: Pick<SoldierInput, 'reload' | 'swap' | 'toss' | 'strike' | 'morph'> = { reload: false, swap: null };
   /** When the held throw or blow was pressed: a grenade nobody expects any more stays in the hand. */
   private heldAt = 0;
   private inbox: SnapshotMsg[] = [];
@@ -386,13 +387,13 @@ export class FrontNet {
     }
     const quiet = performance.now() / 1000 - this.heardAt;
     if (quiet > DEAD_S) { const room = this.room; this.room = null; void room.leave(); this.dropped(); }
-    if (input.toss || input.strike) this.heldAt = performance.now() / 1000;
-    if (performance.now() / 1000 - this.heldAt > STALE_S) { this.held.toss = 0; this.held.strike = false; }
-    const { reload, swap, toss, strike } = this.held;
-    const press = { reload: reload || input.reload, swap: input.swap ?? swap, toss: input.toss || toss, strike: strike || input.strike };
+    if (input.toss || input.strike || input.morph) this.heldAt = performance.now() / 1000;
+    if (performance.now() / 1000 - this.heldAt > STALE_S) { this.held.toss = 0; this.held.strike = false; this.held.morph = false; }
+    const { reload, swap, toss, strike, morph } = this.held;
+    const press = { reload: reload || input.reload, swap: input.swap ?? swap, toss: input.toss || toss, strike: strike || input.strike, morph: input.morph || morph };
     if (quiet > QUIET_S || !this.room) { this.held = press; me.input = { ...idleInput(), aim: input.aim }; this.interpolate(world); drainLedger(world.ledger); return; }
     if (this.meView) {
-      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: press.reload, swap: press.swap, stance: input.stance ?? null, use: !!input.use, barricade: !!input.barricade, toss: press.toss ?? 0, strike: !!press.strike };
+      const msg: InputMsg = { seq: ++this.seq, mx: input.mx, my: input.my, aim: input.aim, fire: input.fire, reload: press.reload, swap: press.swap, stance: input.stance ?? null, use: !!input.use, barricade: !!input.barricade, toss: press.toss ?? 0, strike: !!press.strike, morph: !!press.morph };
       this.held = { reload: false, swap: null };
       this.room.send('input', msg);
       this.pending.push(msg);
@@ -466,6 +467,7 @@ export class FrontNet {
       me.daily = { day: v.daily[0], n: v.daily.slice(1) };
       me.skills = v.skills ?? undefined;
       me.slowUntil = v.slowUntil ?? 0;
+      applyBeast(me, v.beast);
       // Replay what the server has not applied yet.
       this.pending = this.pending.filter(p => p.seq > m.ack);
       for (const p of this.pending) {
@@ -535,6 +537,7 @@ export class FrontNet {
       s.inSafe = inSafeZone(x, y, world.time);
       const doing = vb[7] ?? 0;
       s.risen = doing >= 2 ? risenState(Infinity, doing - 2, 0) : null;
+      applyOther(s, vb[8]);
       if (doing !== 1) s.reloadUntil = 0;
       else if (s.reloadUntil <= world.time) s.reloadUntil = world.time + handStats(world, s).reloadS;
     }

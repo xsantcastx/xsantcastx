@@ -10,6 +10,10 @@
  * The numbers are per cent unless the word says otherwise (client text: warfare-skills.i18n.ts). Pure TypeScript, no DOM.
  */
 
+/** The creatures a skill can turn you into (sim/forms.ts). */
+export const FORM_IDS = ['ghoul', 'brute', 'wolf', 'spider', 'bat', 'machine'] as const;
+export type FormId = (typeof FORM_IDS)[number];
+
 export const STATS = [
   /** Guns: damage, tighter shots, reach, shots a second, time to reload (less), rounds loaded. */
   'dmg', 'tight', 'range', 'rate', 'reload', 'mag',
@@ -23,19 +27,24 @@ export const STATS = [
   'speed', 'quiet', 'loot',
   /** Yes or no: the dead you shoot burst; bites never infect. */
   'burst', 'clean',
+  /** Creatures (sim/forms.ts): which one you turn into and its rule-changer (yes or no); how long, how tough, how hard it hits, how soon again. */
+  'ghoul', 'brute', 'wolf', 'spider', 'bat', 'machine', 'ghoulApex', 'bruteApex', 'wolfApex', 'spiderApex', 'batApex', 'machineApex',
+  'formTime', 'formTough', 'formBite', 'formCharge',
 ] as const;
 export type Stat = (typeof STATS)[number];
 export type Fx = Partial<Record<Stat, number>>;
 
-/** small = a step, big = the prize of a wheel, key = changes a rule and costs something, hub = where everyone starts. */
-export type SkillKind = 'hub' | 'small' | 'big' | 'key';
+/** small = a step, big = the prize of a wheel, key = changes a rule and costs something, form = a creature to turn into, hub = where everyone starts. */
+export type SkillKind = 'hub' | 'small' | 'big' | 'key' | 'form';
 export const ROADS = ['eye', 'gun', 'reaper', 'iron', 'blood', 'ghost'] as const;
 export type Road = (typeof ROADS)[number];
 
 export interface SkillNode {
   id: string;
   kind: SkillKind;
-  /** Null in the middle and on the side ways. */
+  /** The creature it belongs to (sim/forms.ts). */
+  form?: FormId;
+  /** Null in the middle, on the side ways and for the creatures. */
   road: Road | null;
   /** Its name (big and key); a small one is called by what it gives. */
   name?: string;
@@ -111,6 +120,9 @@ const DEFS: Readonly<Record<Road, RoadDef>> = {
   },
 };
 
+/** What each creature's rule-changer costs; what it does is in sim/forms.ts APEX. */
+const APEX_COST: Readonly<Record<FormId, Fx>> = { ghoul: { formTough: -25 }, brute: { formBite: -15 }, wolf: { formCharge: -60 }, spider: { formTough: -20 }, bat: { formTough: -20 }, machine: { formTime: -20 } };
+
 const DEG = Math.PI / 180;
 const polar = (r: number, deg: number): [number, number] => [Math.round(Math.cos(deg * DEG) * r), Math.round(Math.sin(deg * DEG) * r)];
 /** Reach of the page in tree units: the rule-changers lie on this circle. */
@@ -150,6 +162,16 @@ function build(): { nodes: Map<string, SkillNode>; wheels: Wheel[] } {
     tie(`${road}.r2`, `${road}-${next}.in`); tie(`${road}-${next}.in`, `${next}.ax1`);
     put(`${road}-${next}.out`, 'small', null, mix(0), polar(800, dir - 2));
     tie(`${road}.b!`, `${road}-${next}.out`); tie(`${road}-${next}.out`, `${next}.cx1`);
+  });
+  // The creatures stand round Haven, one between every two roads: the first point can already make you a werewolf. Two steps
+  // and a rule-changer behind each.
+  FORM_IDS.forEach((form, i) => {
+    const dir = i * 60 - 60, add = (id: string, kind: SkillKind, fx: Fx, r: number, off: number, name?: string) => { put(`${form}.${id}`, kind, null, fx, polar(r, dir + off), [0, 0], name); nodes.get(`${form}.${id}`)!.form = form; };
+    add('form', 'form', { [form]: 1 }, 140, 0, form);
+    add('x', 'small', { formTough: 15, formTime: 10 }, 205, -15); add('y', 'small', { formBite: 12, formCharge: 15 }, 205, 15);
+    add('key', 'key', { [`${form}Apex`]: 1, ...APEX_COST[form] }, 222, 0, `${form}Apex`);
+    tie('haven', `${form}.form`);
+    for (const s of ['x', 'y']) { tie(`${form}.form`, `${form}.${s}`); tie(`${form}.${s}`, `${form}.key`); }
   });
   return { nodes, wheels };
 }
