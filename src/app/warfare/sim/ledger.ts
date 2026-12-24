@@ -83,6 +83,8 @@ export type LedgerKind =
   // The machines (sim/machines.ts): name = boot, aim, stomp, sweep, mark or mend (`n` = health welded back); one hit somebody
   // (actor = the soldier, name = how) or was bitten (actor 'world'); and one was broken, by whom and with what.
   | 'machine' | 'machineHit' | 'machineKill'
+  // Its Anvil (sim/anvil.ts): a gun made level `n`; its secret (sim/secret.ts): name = the step, `n` = how many so far.
+  | 'gunForged' | 'secret'
   // The zone battle (sim/battle.ts): name = start, taken:<zone> or over:<who won>, `n` = zones held. A building put up or made better (`n` = its level), and brought down.
   | 'battle' | 'build' | 'razed';
 

@@ -15,6 +15,7 @@ import type { BuildId } from './builds';
 import { type ArenaOp, arenaOp } from './arena';
 import { type SiegeOp, siegeOp } from './siege';
 import { type BattleOp, battleOp } from './battle';
+import { tempered } from './anvil';
 import { readyThrowable } from './arms';
 import { gunRecord, nameGun } from './guns';
 import {
@@ -142,7 +143,7 @@ export function handStats(w: World, s: Soldier, k: 0 | 1 = s.active): GunStats {
   const g = s.guns[k];
   if (inPit(s.x, s.y)) return gunStats(g.id, []); // lent by the Arena
   const rec = gunRecord(w.armory, g.serial);
-  return powered(s, gunStats(g.id, rec ? rec.attachments.map(a => a.id) : []));
+  return tempered(rec, powered(s, gunStats(g.id, rec ? rec.attachments.map(a => a.id) : [])));
 }
 
 /** A gun's numbers with this soldier's skills on top (sim/skills.ts). */
@@ -440,9 +441,11 @@ export function learnGuns(w: World, atts: Record<string, string[]>, items: reado
 export function bagState(w: World, s: Soldier): BagStateMsg {
   const paint = gunPaint(w, [...s.guns, ...s.inv.items.values()]);
   const names: Record<string, string> = {};
+  const forged: Record<string, 1 | 2 | 3> = {};
+  if (w.siege) for (const i of s.inv.items.values()) { const n = i.serial && gunRecord(w.armory, i.serial)?.forged; if (n) forged[i.serial!] = n; }
   for (const i of s.inv.items.values()) { const name = i.serial && gunRecord(w.armory, i.serial)?.name; if (name) names[i.serial!] = name; }
   return {
-    skins: s.skins ?? {}, paint, names, ...(s.pets ? { pets: s.pets } : {}),
+    skins: s.skins ?? {}, paint, names, ...(w.siege ? { forged } : {}), ...(s.pets ? { pets: s.pets } : {}),
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
     equip: { ...s.inv.equip }, atts: gunParts(w, s.inv.items.values()), scrap: s.scrap ?? 0, ...(s.using ? { using: [s.using.id, s.using.until] as [string, number] } : {}),
     ...(s.banner ? { banner: s.banner } : {}), ...(s.days?.length ? { days: s.days } : {}),
@@ -464,6 +467,7 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
   s.days = m.days;
   s.pets = m.pets;
   learnPaint(w, [...s.guns, ...s.inv.items.values()], m.paint);
+  if (m.forged) for (const i of s.inv.items.values()) { const r = i.serial && w.armory.guns.get(i.serial); if (r) r.forged = m.forged[i.serial!]; }
   // A server from before names in the bag says nothing of them.
   if (m.names) for (const i of s.inv.items.values()) { const r = i.serial && w.armory.guns.get(i.serial); if (r) r.name = m.names[i.serial!] ?? null; }
   s.invRev = (s.invRev ?? 0) + 1;

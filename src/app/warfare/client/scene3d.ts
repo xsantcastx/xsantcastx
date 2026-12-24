@@ -43,6 +43,7 @@ import { useDistricts } from './world/districts';
 import { WorldArt } from './world/world-art';
 import { zoneRing } from './world/zone-ring';
 import { clockAt, kindOf } from '../sim/zombies';
+import type { SiegeView } from '../sim/siege';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
 import { FrameGovernor } from './frame-governor';
 import { InstanceFields } from './instance-field';
@@ -68,6 +69,7 @@ import { KingArt } from './king3d';
 import { MeltArt } from './melt3d';
 import { MachineArt } from './machines3d';
 import { isMachine } from '../sim/machines';
+import { SiegeArt } from './siege3d';
 import { SupplyArt } from './supply3d';
 import { stashArt } from './stash3d';
 import { FameArt } from './fame3d';
@@ -225,6 +227,10 @@ export class WarScene {
   readonly king: KingArt;
   /** The melted Power Plant and its Foreman (client/melt3d.ts). */
   readonly melt: MeltArt;
+  /** The Anvil and what a night of Zombies vs Humans hides (client/siege3d.ts); null in the war. */
+  readonly siege: SiegeArt | null = null;
+  /** The round as this player may know it (game.ts sets it before each frame). */
+  round: SiegeView | null = null;
   /** Grenades, fire and lures (client/arms3d.ts). */
   private readonly arms: ArmsArt;
   /** The machines, the third side (client/machines3d.ts). */
@@ -286,6 +292,7 @@ export class WarScene {
     this.king = new KingArt(this.scene);
     this.melt = new MeltArt(war);
     this.machines = new MachineArt(this.scene, this.combat, () => this.models, m => this.look3d?.dress(m), id => this.soldiers.get(id)?.position ?? null);
+    if (world.siege) this.siege = new SiegeArt(this.scene, world.map);
     this.pitArt = new PitArt(this.glows[0].material);
     war.add(this.pitArt.group);
     this.battle = world.battle ? new BattleArt(this.scene, world, this.combat) : null;
@@ -968,6 +975,7 @@ export class WarScene {
     this.supply.update(world);
     if (!world.siege) this.territory.update(world, this.meId);
     this.battle?.update(world, sideIn(world, this.meId) === 'hive' ? 'hive' : 'humans', t, dt);
+    this.siege?.update(this.round, t, dt, seen);
     this.arms.update(t, seen);
     this.beams.update(world, (x, y) => this.near(x, y), seen);
 
@@ -1071,7 +1079,7 @@ export class WarScene {
 
   private syncWalkers(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     const alive = new Set<number>();
-    let crowned: Zombie | null = null, foreman: Zombie | null = null;
+    let crowned: Zombie | null = null, foreman: Zombie | null = null, tender: Group | null = null;
     for (const z of world.zombies) {
       if (isMachine(z)) continue; // drawn by client/machines3d.ts
       alive.add(z.id);
@@ -1097,6 +1105,7 @@ export class WarScene {
         else if (boss) foreman = fig.visible ? z : null;
         this.models?.settle(fig, dt);
         if (!fig.visible) continue;
+        if (kind === 'lamplighter') tender = fig;
         if (king) this.kingMoves(fig, t, moving, !!z.targetId, bit, dt);
         else if (boss && this.melt.vent && t < this.melt.vent.lands + 0.3) { playLegs(fig, 'hit', 0.15, 0.4); modelRig(fig)!.mixer.update(dt); }
         else animateUndeadModel(fig, moving, kindOf(z) === 'runner', bit, dt, this.pace(fig, dt));
@@ -1104,6 +1113,7 @@ export class WarScene {
     }
     this.king.update(crowned, t, dt);
     this.melt.update(foreman, t, this.day);
+    this.siege?.lamplighter(tender);
     if (world.king.king) this.models?.wake('king');
     this.zombieKills = this.zombieKills.filter(k => Math.abs(t - k.at) < 0.6);
     for (const [id, fig] of this.walkers) {
@@ -1289,6 +1299,7 @@ export class WarScene {
     this.king.dispose();
     this.melt.dispose();
     this.machines.dispose();
+    this.siege?.dispose();
     this.pitArt.dispose();
     this.arms.dispose();
     this.battle?.dispose();

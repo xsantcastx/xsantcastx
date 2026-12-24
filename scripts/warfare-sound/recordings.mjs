@@ -1,10 +1,10 @@
 /**
  * recordings.mjs — the CC0 recordings behind the sounds whose recipe is null, and where each take is cut from.
  * SOURCES: file name in the download folder → page (licence checked there). CUTS: name → takes
- * [source file, from s, to s, options]. Options: `rate` (1.2 = higher and shorter), `hp` / `lp` filter Hz,
- * `drive` how hard peaks are held
- * down, `rise` seconds of fade-in, `fade` seconds of fade-out, `loop` an ambience bed (12 s in, a seamless 10 s out), `under` [source file, from s,
- * loudness 0-1] a second recording beneath it. `fs/<id>.mp3` is a Freesound sound, credited in FREESOUND.
+ * [source file, from s, to s, options]. Options: `rate` (1.2 = higher and shorter; from and to count after it), `hp` / `lp`
+ * filter Hz, `drive` how hard peaks are held down, `rise` seconds of fade-in, `fade` seconds of fade-out, `loop` an ambience bed (12 s in, a seamless
+ * 10 s out), `layers` more recordings laid over it, each [source file, from s, to s, { at s, gain, rate }], `kbps` when it
+ * needs less than 56. `fs/<id>.mp3` is a Freesound sound, credited in FREESOUND.
  */
 export const SOURCES = {
   'moans.ogg': 'https://opengameart.org/content/zombie-moans',
@@ -35,12 +35,16 @@ export const FREESOUND = {
   66780: 'kevinkace',
   108793: 'CeebFrack',
   159509: 'mistersherlock',
+  178183: 'lmr9',
   210826: 'thegreatperson',
   212698: 'dasebr',
   249418: 'midimagician',
+  250194: 'Emma7073',
   255716: 'Paul368',
   256862: 'Kodack',
   264827: 'unfa',
+  270588: 'michorvath',
+  270589: 'michorvath',
   276578: 'MickBoere',
   321477: 'dslrguide',
   321478: 'dslrguide',
@@ -54,19 +58,25 @@ export const FREESOUND = {
   347410: 'zerokingfull',
   361470: 'Jofae',
   383852: 'simeonradivoev',
+  386385: 'ldezem',
   389590: 'Jofae',
   392975: 'morganpurkis',
   395378: 'Skylar1146',
+  414693: 'Mafon2',
   422513: 'Nightflame',
   428337: 'zembacraftworks',
+  436470: 'rabban625',
   445987: 'Breviceps',
   449614: 'dasBUTCHER84',
+  452620: 'kyles',
+  475879: 'EpicSoundEffects',
   485279: 'Joao_Janz',
   487513: 'NicknameLarry',
   505751: 'thehorriblejoke',
   516914: 'Kinoton',
   520071: 'Engineer_815',
   531861: 'SuperPhat',
+  530914: 'ZoshP',
   536727: 'egomassive',
   539956: 'adharca',
   544395: 'Department64',
@@ -85,6 +95,7 @@ export const FREESOUND = {
   729437: 'Magnesus',
   737326: 'modusmogulus',
   739184: 'MaddieCooper',
+  759692: 'Fenfright',
   760561: 'NoisyRedFox',
   777922: 'BlondPanda',
   784753: 'BaggoNotes',
@@ -94,6 +105,7 @@ export const FREESOUND = {
   813115: 'qubodup',
   819339: 'nicorico_120',
   828156: 'casperhazebeats',
+  837459: 'Wavewire',
   842748: 'qubodup',
   854466: 'qubodup',
   855248: 'qubodup',
@@ -191,19 +203,31 @@ export const CUTS = {
   servo_heavy: [['fs/813053.mp3', 0.22, 1.05, { drive: 1.5, rise: 0.02, fade: 0.3 }], ['fs/813054.mp3', 0.22, 1.05, { drive: 1.5, rise: 0.02, fade: 0.3 }]],
   android_shot: [['fs/531861.mp3', 0.14, 0.62, { rate: 1.45, hp: 70, drive: 3, fade: 0.2 }], ['fs/531861.mp3', 0.14, 0.62, { rate: 1.35, hp: 70, drive: 3, fade: 0.2 }]],
   sentinel_charge: [['fs/588242.mp3', 0, 1.1, { drive: 1.5, rise: 0.05, fade: 0.05 }]],
-  sentinel_shot: [['fs/881261.mp3', 0.36, 1.7, { drive: 3, fade: 0.8, under: ['fs/531861.mp3', 0.13, 0.8] }]],
+  sentinel_shot: [['fs/881261.mp3', 0.36, 1.7, { drive: 3, fade: 0.8, layers: [['fs/531861.mp3', 0.13, 1.47, { gain: 0.8 }]] }]],
   drone_hum: [['fs/854466.mp3', 1, 3.4, { rate: 1.1, rise: 0.5, fade: 0.5 }]],
   drone_zap: [['fs/819339.mp3', 0, 0.5, { drive: 2, fade: 0.25 }]],
   weld: [['fs/264827.mp3', 1.76, 2.4, { hp: 100, drive: 2, rise: 0.03, fade: 0.2 }]],
   machine_stomp: [['fs/813056.mp3', 0.5, 1.6, { rate: 0.8, drive: 3, fade: 0.6 }]],
   machine_boot: [['fs/557593.mp3', 0.1, 3.2, { rate: 1.4, rise: 0.05, fade: 0.6 }]],
-  machine_down: [['fs/395378.mp3', 0.22, 1.7, { drive: 2, fade: 0.5, under: ['fs/505751.mp3', 0, 0.7] }], ['fs/505751.mp3', 0, 1, { rate: 0.7, drive: 2, fade: 0.5 }]],
+  machine_down: [['fs/395378.mp3', 0.22, 1.7, { drive: 2, fade: 0.5, layers: [['fs/505751.mp3', 0, 1.48, { gain: 0.7 }]] }], ['fs/505751.mp3', 0, 1, { rate: 0.7, drive: 2, fade: 0.5 }]],
   cash: [['fs/828156.mp3', 0, 1, { fade: 0.35 }]],
   hammer: [['fs/342542.mp3', 0.02, 0.4, { drive: 2, fade: 0.15 }], ['fs/342542.mp3', 0.45, 0.83, { drive: 2, fade: 0.15 }], ['fs/342542.mp3', 0.87, 1.25, { drive: 2, fade: 0.15 }]],
   splinter: [['fs/66780.mp3', 0, 0.6, { drive: 2.5, fade: 0.2 }], ['fs/875588.mp3', 0.08, 0.5, { drive: 5, fade: 0.15 }]],
   heart: [['fs/276578.mp3', 0.04, 0.9, { lp: 400, fade: 0.2 }]],
   bed_day: [['fs/645305.mp3', 10, 22, { loop: true }]],
   bed_night: [['fs/159509.mp3', 11, 23, { loop: true }]],
-  bed_haven: [['fs/249418.mp3', 1, 13, { loop: true, under: ['fs/876887.mp3', 10, 0.35] }]],
+  bed_haven: [['fs/249418.mp3', 1, 13, { loop: true, layers: [['fs/876887.mp3', 10, 22, { gain: 0.35 }]] }]],
   bed_storm: [['fs/256862.mp3', 6, 18, { loop: true }]],
+  // The Anvil and what the night hides (sim/anvil.ts, sim/secret.ts), small files: they all come at once.
+  forged: [['fs/270588.mp3', 0.59, 1.3, { rate: 0.7, fade: 0.6, kbps: 32, layers: [
+    ['fs/270589.mp3', 0.41, 1.2, { at: 0.42, gain: 0.8, rate: 0.68 }], ['fs/270588.mp3', 0.755, 1.9, { at: 0.9, gain: 1.3, rate: 0.55 }],
+    ['fs/436470.mp3', 0.05, 1.35, { at: 0.98, gain: 0.35, rate: 1.05 }]] }]],
+  lantern: [['fs/386385.mp3', 0, 0.45, { fade: 0.8, kbps: 24, layers: [['fs/530914.mp3', 0.1, 1.8, { at: 0.12, gain: 0.7, rate: 1 }]] }]],
+  soul: [['fs/837459.mp3', 0.06, 0.72, { hp: 200, lp: 6000, drive: 2, fade: 0.35, kbps: 24 }], ['fs/837459.mp3', 0.075, 0.75, { rate: 0.8, hp: 200, lp: 5000, drive: 2, fade: 0.35, kbps: 24 }], ['fs/414693.mp3', 0.07, 0.85, { rate: 1.4, hp: 200, lp: 6000, fade: 0.35, kbps: 24 }]],
+  laid: [['fs/475879.mp3', 0, 2.8, { rate: 0.68, fade: 1.6, kbps: 24, layers: [
+    ['fs/414693.mp3', 0.2, 2.2, { at: 0.15, gain: 0.45, rate: 0.55 }], ['fs/530914.mp3', 0.1, 3, { at: 0.35, gain: 0.6 }]] }]],
+  drummer: [['fs/178183.mp3', 0, 0.4, { rate: 1.2, fade: 0.2, kbps: 32 }]],
+  knock: [['fs/452620.mp3', 0.19, 0.75, { rate: 0.8, drive: 1.5, fade: 0.25, kbps: 24 }]],
+  gave: [['fs/250194.mp3', 4.16, 5.95, { lp: 8000, fade: 0.4, kbps: 32 }]],
+  hint: [['fs/759692.mp3', 0.86, 1.66, { rate: 0.9, fade: 0.2, kbps: 24 }]],
 };

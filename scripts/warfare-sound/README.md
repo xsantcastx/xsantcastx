@@ -45,3 +45,9 @@ Only CC0, checked on the source page:
 | [Rain in the city](https://freesound.org/people/animationIsaac/sounds/162190/) | animationIsaac | `bed_rain` |
 | Thunder: [loud](https://freesound.org/people/Pingel/sounds/2689/), [clap](https://freesound.org/people/jzielke011/sounds/338088/), [distant](https://freesound.org/people/mikala_oidua/sounds/347562/) | Pingel, jzielke011, mikala_oidua | `thunder` |
 | [Puddle footsteps](https://freesound.org/people/patchytherat/sounds/531566/) | patchytherat | `splash` |
+| Freesound: anvil [1](https://freesound.org/s/270588/), [2](https://freesound.org/s/270589/), [hot metal in water](https://freesound.org/s/436470/) | michorvath, rabban625 | `forged` |
+| [Torch catching](https://freesound.org/s/386385/), [deep church bell](https://freesound.org/s/530914/) | ldezem, ZoshP | `lantern`, `laid` (the bell) |
+| [Flame](https://freesound.org/s/475879/), [exhale](https://freesound.org/s/414693/), [whisper](https://freesound.org/s/837459/) | EpicSoundEffects, Mafon2, Wavewire | `laid`, `soul` |
+| [Coffee can](https://freesound.org/s/178183/), [file cabinet](https://freesound.org/s/452620/), [vending machine](https://freesound.org/s/250194/), [creaking sign](https://freesound.org/s/759692/) | lmr9, kyles, Emma7073, Fenfright | `drummer`, `knock`, `gave`, `hint` |
+
+`march`, the tin drummers' tune, is nobody's recording: it was written for this game and is played by code (`sounds.mjs`).

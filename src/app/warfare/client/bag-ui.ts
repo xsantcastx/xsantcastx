@@ -441,6 +441,14 @@ export class BagPanel {
       all.dataset['testid'] = 'wf-stash-all';
       all.addEventListener('click', () => { if (!this.act({ op: 'stashAll' })) this.shake(this.foot.querySelector('[data-testid="wf-stash-all"]')); });
     }
+    // The way to the gun screen, in words (a click on the gun does the same). It opens on the gun in hand.
+    const held = (v.hand === 1 && v.equip.sidearm) || v.equip.gun1 || v.equip.gun2 || v.equip.sidearm;
+    if (held && !v.using && !this.trading && !this.stashing && this.host.inspect) {
+      const go = el('button', 'wf-b-btn wf-b-smith', this.foot, t('warfare.bag.customize'));
+      go.type = 'button';
+      go.dataset['testid'] = 'wf-b-smith';
+      go.addEventListener('click', () => { this.card.classList.remove('wf-b-card-on'); this.host.inspect!(held.uid); });
+    }
     const gold = el('div', 'wf-b-gold', this.foot);
     el('span', 'wf-b-coin', gold);
     el('span', 'wf-b-scrap', gold, v.scrap.toLocaleString()).dataset['testid'] = 'wf-scrap';
@@ -529,13 +537,6 @@ export class BagPanel {
       b.dataset['from'] = 'slot';
       b.dataset['slot'] = slot;
       if (it.serial) b.dataset['gun'] = String(it.uid);
-    }
-    // The way to the gun screen, in words: a click anywhere on the gun does the same.
-    if (it && (slot === 'gun1' || slot === 'gun2') && !this.trading && this.host.inspect) {
-      const go = el('button', 'wf-b-smith', s, this.t('warfare.bag.customize'));
-      go.type = 'button';
-      go.dataset['testid'] = `wf-b-smith-${slot}`;
-      go.addEventListener('click', () => { this.card.classList.remove('wf-b-card-on'); this.host.inspect!(it.uid); });
     }
     // Sockets on a gun, D2R-style: holes over the weapon, filled with what is fitted.
     if (gun && it) {

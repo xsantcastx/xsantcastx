@@ -72,6 +72,9 @@ export class HitFeedback {
   /** Something won: a new rank, a horde beaten. Said in gold. */
   won(text: string, sub: string): void { this.banner = { text, sub, age: 0, run: 0, gold: true }; }
 
+  /** Big news is up: smaller words can wait. */
+  get saying(): boolean { return !!this.banner; }
+
   /** You are dead: that is the only news now. */
   hush(): void { this.banner = null; }
 

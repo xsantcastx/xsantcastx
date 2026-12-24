@@ -121,6 +121,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > before they land. The killing shot takes a Legendary (his crown, or thermal goggles); bots wear him down but leave
 > the kill to players. `sim/king.ts`, `client/king3d.ts`, card `docs/warfare/design/zombie-king.md`. The protocol number
 > stays. Lore line waits for the owner's review.
+> 2026-12-24: his browser test failed about half the time. The test only: its soldier had made-up health, levelling up put it
+> back to 100, and the horde killed him. `stageKing` with a health now stages the King alone (15 of 15 runs pass).
 >
 > **2026-12-23, Warfare with friends (owner: "I'm dying to test this with my friends"):** the server now sends everything
 > the solo game shows: how others are dressed and armed, loot on the ground, prices on heads, the supply drop, your own
@@ -272,6 +274,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > by killing the dead, killing soldiers and opening supply crates (looks only, odds shown). The Broker in Haven runs the
 > Exchange: buy, sell and place orders with other soldiers for Scrap, 2% tax, one book for all fronts; alone, the other
 > traders are bots. Cards `docs/warfare/design/pets.md` and `exchange.md`. Not built: the outposts' terminal.
+>
+> **2026-12-24, Warfare: guns upgraded in the match, and a secret (owner: "like the guns get upgraded", "easter eggs"):** in
+> Zombies vs Humans, shooting the dead pays Ash; the Black Anvil, somewhere else each night, makes the gun in hand
+> stronger three times (`sim/anvil.ts`). Three dark lanterns start the Lamplighter's quest, whose end burns every zombie
+> and takes every human's gun to the last level; tin drummers and a drinks machine are there to be found
+> (`sim/secret.ts`). Waves were made tougher to match: bots win 28 of 48 nights. Cards `black-anvil.md`, `lamplighter.md`.
 >
 > **2026-12-24, Warfare: Zombies vs Humans (owner: "zombies vs humans", as a second mode beside the war):** pressing play
 > asks what to play (`mode-picker.component.ts`; `?mode=war`, `?mode=zombies`). A round is one night for twelve, bots in

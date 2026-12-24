@@ -146,6 +146,7 @@ export class WarfareComponent {
     this.i18n.register(WARFARE_I18N);
     this.i18n.register(WARFARE_ITEMS_I18N);
     this.i18n.register(WARFARE_SKILLS_I18N);
+    this.i18n.register(WARFARE_BATTLE_I18N);
     this.i18n.register(WARFARE_ZOMBIE_I18N);
     this.i18n.register(WARFARE_BATTLE_I18N);
     const destroyRef = inject(DestroyRef);

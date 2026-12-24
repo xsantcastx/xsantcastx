@@ -28,6 +28,7 @@ import {
   activeOutpost, HAVEN_RADIUS, heatAt, inPit, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, SOLDIER_RADIUS, SOLDIER_SPEED, STANCES, TILE, type WeaponId, WEAPONS, ZOMBIE_HEAD,
 } from './rules';
 import { battleGoal, buildingInReach, sideIn, wayTo } from './battle';
+import { anvilAt, ashOf, atAnvil, nextCost, useAnvil } from './anvil';
 import { siegeCamp } from './siege';
 import { supplyGoal } from './supply';
 import { TERRITORY, territoryGoal } from './territory';
@@ -556,6 +557,11 @@ function calm(w: World, s: Soldier, b: BotBrain, dt: number): void {
 function holdOut(w: World, s: Soldier, b: BotBrain, dt: number): void {
   const camp = siegeCamp(w, s);
   if (s.hp < 60 && patchUp(s, w)) { s.input.stance = 'crouch'; lookRound(w, s, b, dt); return; }
+  // Enough Ash for the gun in hand: to the Anvil with it, between two fights (sim/anvil.ts).
+  const anvil = anvilAt(w), cost = nextCost(w, s);
+  if (anvil && cost !== null && ashOf(w, s.id) >= cost && w.siege!.phase === 'night') {
+    if (atAnvil(w, s)) useAnvil(w, s); else { go(w, s, b, anvil.x, anvil.y, dt, 1); return; }
+  }
   if (b.goal && dist(b.goal, camp) > 6 * TILE) { b.goal = null; b.waitUntil = 0; }
   if (w.time < b.waitUntil) { lookRound(w, s, b, dt); return; }
   if (!b.goal) {
