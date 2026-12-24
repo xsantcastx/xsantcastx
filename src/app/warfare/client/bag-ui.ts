@@ -20,6 +20,7 @@ import { WEAPONS } from '../sim/rules';
 import { skinDef } from '../sim/skins';
 import { STASH, stashable } from '../sim/stash';
 import { bagArtVars, loadStonePhoto } from './bag-art';
+import { finishSwatch } from './fx/gun-finish';
 import { gunGlow } from './gun-style';
 import type { Translate } from './social';
 import { layAt, StashPage, type StashView } from './stash-ui';
@@ -566,7 +567,7 @@ export class BagPanel {
     } else el('span', `wf-b-name${w <= 1 ? ' wf-b-name-s' : ''}`, b, this.t(`warfare.item.${itemDef(id)?.id ?? id}`));
   }
 
-  /** A painted gun's picture wears its skin; one that glows also shines and twinkles. */
+  /** A painted gun's picture wears its skin, pattern and all; one that glows also shines and twinkles. */
   private paint(b: HTMLElement, skin: string | undefined): void {
     const def = skinDef(skin), img = b.querySelector<HTMLImageElement>('img.wf-b-icon');
     if (!def || !img) return;
@@ -574,6 +575,8 @@ export class BagPanel {
     b.classList.add('wf-b-skinned');
     b.style.cssText += `;--gs-skin:${def.color};${glow ?? ''}`;
     for (const cls of glow ? ['gs-coat', 'gs-shine'] : ['gs-coat']) el('i', `wf-b-icon ${cls}`, b).style.maskImage = `url("${img.src}")`;
+    const coat = def.pattern && b.querySelector<HTMLElement>('.gs-coat');
+    if (coat) { coat.classList.add('pat'); coat.style.backgroundImage = finishSwatch(def); }
     if (glow) { b.classList.add('gs-glows'); el('i', 'gs-stars', b); }
   }
 

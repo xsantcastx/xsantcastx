@@ -182,7 +182,7 @@ export function finishSwatch(skin: Skin): string {
     const px = painted(skin.pattern), cv = document.createElement('canvas'), g = (cv.width = cv.height = SIDE, cv.getContext('2d')!), out = g.createImageData(SIDE, SIDE);
     const [a, b] = [skin.color, skin.color2!].map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)));
     for (let i = 0; i < px.length; i += 4) {
-      const k = px[i] / 255, light = Math.sqrt(px[i + 1] / 127.5); // a square root: these are screen colours, not light
+      const k = Math.min(1, (px[i] + px[i + 3]) / 255), light = Math.sqrt(px[i + 1] / 127.5); // a square root: these are screen colours, not light; what glows is brighter still
       const o = (SIDE - 1 - Math.floor(i / 4 / SIDE)) * SIDE * 4 + (i % (SIDE * 4)); // v runs up
       for (let c = 0; c < 3; c++) out.data[o + c] = (a[c] + (b[c] - a[c]) * k) * light;
       out.data[o + 3] = 255;

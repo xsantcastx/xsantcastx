@@ -141,8 +141,8 @@ describe('Warfare: gun skins', () => {
     expect(paint(w, me)).toBe('blood');
   });
 
-  it('glows from rare up, and never for plain paint', () => {
-    for (const s of SKINS) expect(!!gunStyle(s.id)).withContext(s.id).toBe(['rare', 'epic', 'legendary'].includes(s.rarity));
+  it('glows from rare up, and never for plain or patterned paint', () => {
+    for (const s of SKINS) expect(!!gunStyle(s.id)).withContext(s.id).toBe(!s.pattern && ['rare', 'epic', 'legendary'].includes(s.rarity));
     expect(gunStyle(daySkin(20445))!.rarity).toBe('epic');
     for (const bad of [undefined, 'day-x', '__proto__', 'constructor']) expect(gunStyle(bad)).toBeNull();
   });
