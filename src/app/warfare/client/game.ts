@@ -29,6 +29,7 @@ import { foremanBody, foremanTick, irradiated, masked, MELTDOWN } from '../sim/m
 import { BANNER_RANK, rankOf, SEASON_RANKS } from '../sim/season';
 import { KING, kingBody, kingTick, newKing } from '../sim/king';
 import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey, type ZombieKind } from '../sim/zombies';
+import { bootMachine, MACHINE, type MachineEvent, machineFalls, type MachineKind, type MachineNews, MACHINES } from '../sim/machines';
 import { BARRICADE_S, MAX_PLANKS } from '../sim/houses';
 import { canBoard, nearestOpening } from '../sim/openings';
 import { wearLevel } from './grime';
@@ -42,7 +43,7 @@ import { applyBagOp, type BagOp, bestMedicine, type Blip, handStats, heartbeat, 
 import { BAG_COLS, bagRows, type ItemInst } from '../sim/inventory';
 import { GUN_CLASS, HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, ITEMS, type Mount } from '../sim/items';
 import { hasRoomFor, LOOT_REACH, materialise, nearestCrate, nearestPile, rarityRank, sizer, spill, takeFromPile } from '../sim/loot';
-import { holdsLoot } from '../sim/map';
+import { circleFree, holdsLoot } from '../sim/map';
 import { addToBag } from '../sim/inventory';
 import { blade, BUTT, inHand } from '../sim/arms';
 import { skinKill, type SkinView, skinView } from '../sim/skins';
@@ -348,6 +349,7 @@ export class WarfareGame {
     if (!server) this.world.fame = readFame(readHall()) ?? this.world.fame;
     this.net = server ? new FrontNet(server, this.me.name, ME) : null;
     this.view = new WarScene(glCanvas, this.world, ME, host.touch);
+    this.view.machines.landed = (what, at) => { this.quake(at, 0.8); this.sound.machines.landed(what, at); };
     void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => { this.shown = true; host.onReady(); }); }); // one frame later, so it is drawn
     this.dom = new WarHud(host.hud);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
@@ -1028,6 +1030,9 @@ export class WarfareGame {
         this.kingNews(e);
       } else if (e.type === 'foreman') {
         this.foremanNews(e);
+      } else if (e.type === 'machine') {
+        this.live?.machines.event(e, this.world.time);
+        if (e.what === 'down' && e.who === ME) this.feedback.kill(e.x, e.y);
       } else if (e.type === 'season') {
         if (e.who === ME) { this.say(e.rank === BANNER_RANK ? 'warfare.season.banner' : 'warfare.season.up', { rank: this.host.t(`warfare.rank.${SEASON_RANKS[e.rank].id}`) }); this.save(); }
       } else if (e.type === 'challenge') {
@@ -1694,7 +1699,7 @@ export class WarfareGame {
       const t = this.host.t;
       g.fillStyle = 'rgba(10,10,10,0.55)';
       g.fillRect(0, 0, this.w, this.h);
-      this.drawRecap(me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t(this.recap?.weapon === 'radiation' ? 'warfare.dead.radiation' : this.recap?.own ? 'warfare.dead.self' : 'warfare.dead.zombie'), t('warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }));
+      this.drawRecap(me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t(this.recap?.weapon === 'radiation' ? 'warfare.dead.radiation' : (this.recap?.weapon ?? '') in MACHINES ? `warfare.dead.machine.${this.recap!.weapon}` : this.recap?.own ? 'warfare.dead.self' : 'warfare.dead.zombie'), t('warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }));
     } else if (this.justRose()) {
       this.drawRecap(this.host.t('warfare.dead.zombie'), this.host.t(this.host.touch ? 'warfare.dead.riseTouch' : 'warfare.dead.rise'));
     }
@@ -2738,6 +2743,47 @@ export class WarfareGame {
         const z = foremanBody(w);
         if (z) { z.x = me.x + dx * TILE; z.y = me.y; if (hp) z.hp = hp; }
       },
+      /**
+       * The machines on an open street: one of each (or those named) on an arc `far` tiles in front of you, bots and the dead away.
+       * They stand and look at you, and do nothing of their own accord until `machinesGo`.
+       */
+      stageMachines: (kinds: MachineKind[] = ['android', 'drone', 'sentinel', 'mender', 'colossus'], far = 5, aim?: number) => {
+        const w = this.world, me = this.me, c = MAP_PX / 2;
+        // The nearest open ground to the east road with six clear tiles all round.
+        let x = c + 640, y = c, best = Infinity;
+        for (let ty = 8; ty < w.map.size - 8; ty++) for (let tx = 8; tx < w.map.size - 8; tx++) {
+          const px = (tx + 0.5) * TILE, py = (ty + 0.5) * TILE, d = Math.hypot(px - c - 640, py - c);
+          if (d < best && Math.hypot(px - c, py - c) > HAVEN_RADIUS + 8 * TILE && circleFree(w.map, px, py, 6 * TILE)) { best = d; x = px; y = py; }
+        }
+        w.zombies.length = 0; w.spawnCheckAt = Infinity;
+        for (const s of w.soldiers.values()) if (s.bot) { s.alive = false; s.respawnAt = Infinity; }
+        Object.assign(me, { x, y, inSafe: false, shieldUntil: 0, hp: SOLDIER_HP, infection: null }); this.camX = x; this.camY = y;
+        return kinds.map((kind, i) => {
+          const a = this.lastAim + (kinds.length > 1 ? (i / (kinds.length - 1) - 0.5) * 1.5 : 0), at = { x: x + Math.cos(a) * far * TILE, y: y + Math.sin(a) * far * TILE };
+          const z = bootMachine(w, kind, at.x, at.y, { aim: aim ?? a + Math.PI });
+          z.mech!.ready = Infinity;
+          return z.id;
+        });
+      },
+      /** Let them think (and fight), or walk to a spot and see nobody on the way. */
+      machinesGo: (to?: { x: number; y: number }) => { for (const z of this.world.zombies) if (z.mech) { z.mech.ready = this.world.time + 0.3; if (to) { z.mech.senseAt = Infinity; z.order = { do: 'attack', ...to }; } } },
+      /** One event as the sim would tell it, at you (a mender's: at the machine beside it), or `down`: it breaks. */
+      machineDoes: (kind: MachineKind, what: MachineNews) => {
+        const w = this.world, me = this.me, z = w.zombies.find(q => q.kind === kind);
+        if (!z) return;
+        if (what === 'down') { machineFalls(w, z, me); return; }
+        const near = w.zombies.filter(q => q !== z).sort((a, b) => Math.hypot(a.x - z.x, a.y - z.y) - Math.hypot(b.x - z.x, b.y - z.y))[0], to = kind === 'mender' ? near ?? me : me, a = Math.atan2(to.y - z.y, to.x - z.x);
+        const long = what === 'aim' ? 9 * TILE : MACHINE.sweep.length, blow = what === 'aim' ? { wind: MACHINE.cannon.wind, r: MACHINE.cannon.half } : what === 'sweep' ? { wind: MACHINE.sweep.wind, r: MACHINE.sweep.half } : { wind: MACHINE.stomp.wind, r: MACHINE.stomp.radius };
+        z.aim = a;
+        const line = what === 'aim' || what === 'sweep' || (what === 'shot' && kind === 'sentinel') ? { x2: z.x + Math.cos(a) * long, y2: z.y + Math.sin(a) * long } : { x2: to.x, y2: to.y };
+        const e: MachineEvent = { type: 'machine', what, id: z.id, kind, x: z.x, y: z.y, ...(what === 'stomp' || what === 'boot' ? {} : line) };
+        if (what === 'aim' || what === 'stomp' || what === 'sweep') Object.assign(e, { at: w.time, lands: w.time + blow.wind, r: blow.r });
+        if (what === 'mark') Object.assign(e, { x: me.x, y: me.y, at: w.time, lands: w.time + MACHINE.zap.mark, who: ME });
+        if (what === 'beam') Object.assign(e, { at: w.time, lands: w.time + 2 });
+        w.events.push(e);
+      },
+      /** What is drawn: every machine's place and feet (tiles), and which models are in. */
+      machines: () => this.view.machines.view(),
       foreman: () => { const z = foremanBody(this.world), f = this.world.foreman; return { up: !!z, hp: z?.hp ?? 0, vent: f.vent && { ...f.vent }, at: f.at }; },
       /** This season's points, the others on the board, and one season already carved. */
       stageSeason: (pts: number, past = false) => {

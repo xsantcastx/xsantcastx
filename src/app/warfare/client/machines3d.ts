@@ -84,13 +84,15 @@ export class MachineArt {
   readonly figs = new Map<number, Group>();
   private readonly mechs = new Map<number, Mech>();
   private wrecks: Wreck[] = [];
-  private kills: { x: number; z: number; at: number; dx: number; dz: number }[] = [];
+  /** Broken, by id: when, and the way the blow went. Its body falls as soon as it leaves the world. */
+  private readonly kills = new Map<number, { at: number; dx: number; dz: number }>();
   private marks: { who: string; until: number; since: number }[] = [];
   private readonly fx: MachineFx;
   private readonly files = new Map<MachineKind, Object3D | null>();
   private readonly tips = new Map<string, Vector3>();
   private asked = false;
-  private now = 0;
+  /** Told as a blow comes down (world px): the street shakes and is heard (client/game.ts). */
+  landed: (what: 'stomp' | 'sweep', at: { x: number; y: number }) => void = () => undefined;
   private readonly dead = new Map<Material, MeshStandardMaterial>();
   private readonly blur: InstancedMesh<CircleGeometry, MeshBasicMaterial>;
   private readonly lights = new Set<MeshStandardMaterial>();
@@ -117,8 +119,13 @@ export class MachineArt {
     });
   }
   /** Every model is here, or is known not to come (tests and pictures wait for it). */
-  get ready(): boolean { return this.files.size === KINDS.length; }
-  get real(): string[] { return [...this.files].flatMap(([k, f]) => (f ? [k] : [])); }
+  private get ready(): boolean { return this.files.size === KINDS.length; }
+  private get real(): string[] { return [...this.files].flatMap(([k, f]) => (f ? [k] : [])); }
+
+  /** For the browser tests: who is drawn, where their feet stand, what lies broken. */
+  view(): { ready: boolean; real: string[]; wrecks: number; at: { id: number; kind: MachineKind; x: number; z: number; feet: { x: number; z: number; up: number }[] }[] } {
+    return { ready: this.ready, real: this.real, wrecks: this.wrecks.length, at: [...this.mechs.values()].filter(m => m.seen).map(m => ({ id: m.id, kind: m.kind, x: m.x, z: m.z, feet: (m.gait?.feet ?? []).map(f => ({ x: f.x, z: f.z, up: f.up })) })) };
+  }
 
   private build(z: Zombie, kind: MachineKind): Mech {
     const file = this.files.get(kind) ?? null, fig = kind === 'android' ? this.androidFigure(!!file) : new Group();
@@ -138,7 +145,7 @@ export class MachineArt {
       if (!mesh.isMesh) return;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false; // bounds are those of the pose it was made in, and they are few
-      if (!file) { edgeLit(mesh.material as MeshStandardMaterial, 'soldier'); this.dress(mesh.material as Material); }
+      if (!file && (mesh.material as MeshStandardMaterial).isMeshStandardMaterial) { edgeLit(mesh.material as MeshStandardMaterial, 'soldier'); this.dress(mesh.material as Material); }
     });
     const yaw = z.aim ?? z.wander;
     return {
@@ -162,6 +169,11 @@ export class MachineArt {
       if (m) m.act = { what: e.what, at: e.at, lands: e.lands, x, z, x2, z2, r, done: false };
       return;
     }
+    if (e.what === 'down') {
+      const by = e.who ? this.whereIs(e.who) : null, d = by ? Math.hypot(x - by.x, z - by.z) || 1 : 1;
+      this.kills.set(e.id, { at: t, dx: by ? (x - by.x) / d : 0, dz: by ? (z - by.z) / d : 0 });
+      return;
+    }
     if (e.what === 'mark') {
       const who = e.who ?? '';
       this.marks = this.marks.filter(k => k.who !== who);
@@ -169,7 +181,6 @@ export class MachineArt {
       return;
     }
     if (!m) return;
-    if (e.what === 'down') { const by = e.who ? this.whereIs(e.who) : null; this.killed(e.x, e.y, by); return; }
     if (e.what === 'boot') { m.boot = 0; if (m.seen) this.fx.boot(x, z, m.kind === 'colossus' ? 2.4 : 1.1); return; }
     if (e.what === 'beam' || e.what === 'mend') {
       if (m.kind === 'drone') { m.recoil = 1; if (m.seen) this.fx.zap(this.point(m, 'eye'), { x: x2, y: 0.95, z: z2 }); }
@@ -216,21 +227,10 @@ export class MachineArt {
     return true;
   }
 
-  /** Is the thing that died here a machine? Then it breaks here, and leaves no blood. `from` (tiles) = who did it. */
-  killed(x: number, y: number, from: { x: number; z: number } | null): boolean {
-    const m = this.at(x / TILE, y / TILE, 1);
-    if (!m) return false;
-    if (this.kills.some(k => Math.hypot(k.x - x / TILE, k.z - y / TILE) < 0.01)) return true; // told of twice: the blood and the body
-    const d = from ? Math.hypot(m.x - from.x, m.z - from.z) || 1 : 1;
-    this.kills.push({ x: x / TILE, z: y / TILE, at: this.now, dx: from ? (m.x - from.x) / d : 0, dz: from ? (m.z - from.z) / d : 0 });
-    return true;
-  }
-
   // ── Frame ─────────────────────────────────────────────────────────────────
 
   update(world: World, t: number, dt: number, eyes: Eyes): void {
     const here = new Set<number>();
-    this.now = t;
     for (const z of world.zombies) {
       if (!isMachine(z)) continue;
       here.add(z.id);
@@ -240,14 +240,15 @@ export class MachineArt {
       if (!m) this.keep(m = this.build(z, z.kind));
       this.move(m, z, world, t, dt, eyes);
     }
-    this.kills = this.kills.filter(k => Math.abs(t - k.at) < 0.6);
+    for (const [id, k] of this.kills) if (Math.abs(t - k.at) > 1) this.kills.delete(id);
     for (const [id, m] of this.mechs) {
       if (here.has(id)) continue;
       this.mechs.delete(id); this.figs.delete(id);
       this.fx.callOff(id);
-      const i = this.kills.findIndex(k => Math.hypot(k.x - m.x, k.z - m.z) < 1);
-      if (i < 0 || !m.seen) { this.scene.remove(m.fig); continue; }
-      this.wreck(m, this.kills.splice(i, 1)[0]);
+      const k = this.kills.get(id);
+      if (!k || !m.seen) { this.scene.remove(m.fig); continue; }
+      this.kills.delete(id);
+      this.wreck(m, k);
     }
     this.breakDown(t, dt, eyes);
     this.marked(world, t, dt, eyes);
@@ -287,10 +288,10 @@ export class MachineArt {
     m.recoil = Math.max(0, m.recoil - dt * (m.kind === 'colossus' ? 2 : m.kind === 'sentinel' ? 3 : 7));
     m.jx *= Math.exp(-dt * 9); m.jz *= Math.exp(-dt * 9);
     m.boot = Math.min(1, m.boot + dt / BOOT_S);
+    this.lands(m, t);
     if (!m.seen) return;
     m.fig.position.set(x + m.jx, 0, y + m.jz);
     m.fig.rotation.y = -m.yaw;
-    this.lands(m, t);
     if (m.kind === 'android') this.android(m, speed, t, dt);
     else this.pose(m, t, dt, speed, dazed ? 1 : 0);
     if (m.hp < HURT || dazed) this.ailing(m, dt, dazed);
@@ -312,6 +313,8 @@ export class MachineArt {
     if (!a || a.done || t < a.lands) return;
     a.done = true;
     if (t > a.lands + 0.4) return;
+    if (a.what !== 'aim') this.landed(a.what, { x: a.x * TILE, y: a.z * TILE });
+    if (!m.seen) return;
     if (a.what === 'stomp') { m.bobV -= 3; this.fx.stomp(a.x, a.z, a.r); }
     if (a.what === 'sweep') { m.recoil = 1; this.fx.sweep([this.point(m, 'cannon_l'), this.point(m, 'cannon_r')], { x: a.x, y: 0, z: a.z }, { x: a.x2, y: 0, z: a.z2 }); }
   }
@@ -486,7 +489,8 @@ export class MachineArt {
   private darken(fig: Group): void {
     fig.traverse(o => {
       const mesh = o as Mesh, mat = mesh.material as MeshStandardMaterial | undefined;
-      if (!mesh.isMesh || !mat?.isMeshStandardMaterial) return;
+      if (!mesh.isMesh) return;
+      if (!mat?.isMeshStandardMaterial) { mesh.visible = false; return; } // a stand-in's eyes
       let d = this.dead.get(mat);
       if (!d) {
         d = mat.clone();
@@ -578,7 +582,7 @@ export class MachineArt {
   clear(): void {
     for (const w of this.wrecks.splice(0)) this.scene.remove(w.m.fig);
     for (const m of this.mechs.values()) this.scene.remove(m.fig);
-    this.mechs.clear(); this.figs.clear(); this.kills = []; this.marks = [];
+    this.mechs.clear(); this.figs.clear(); this.kills.clear(); this.marks = [];
     this.fx.clear();
   }
 

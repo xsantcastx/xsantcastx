@@ -639,7 +639,6 @@ export class WarScene {
   /** Somebody died at (x, y), by `by`: what is left on the street. */
   addBlood(x: number, y: number, by = '', zombie = false): void {
     const killer = this.soldiers.get(by)?.position ?? null;
-    if (zombie && this.machines.killed(x, y, killer)) return;
     const blood = zombie ? this.walkerAt(x, y)?.userData['blood'] as Blood | undefined ?? 'dead' : 'red';
     this.combat.death(x / TILE, y / TILE, blood, killer && { x: killer.x, z: killer.z });
   }

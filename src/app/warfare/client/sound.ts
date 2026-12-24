@@ -307,7 +307,7 @@ export class WarSound {
         if (e.by === me && e.victim !== me) this.play(e.armour === 'broke' ? 'armour_break' : e.armour ? 'hit_armour' : 'hit_mark');
         break;
       case 'zombieKill':
-        if (!this.machines.near(e)) this.play('zombie_die', e, 'dead');
+        this.play('zombie_die', e, 'dead');
         if (e.killer === me) this.play('kill');
         this.petCheers(e.killer);
         break;
@@ -356,7 +356,7 @@ export class WarSound {
         if (e.what === 'rose') this.play('roar', e, 'foreman', 0.8, 1.15);
         if (e.what === 'slain') this.play('roar', e, 'foreman', 0.9, 0.8);
         break;
-      case 'machine': this.machines.event(e); break;
+      case 'machine': this.machines.event(e); if (e.what === 'down' && e.who === me) this.play('kill'); break;
       case 'blast': this.play('blast', e, 'blast'); break;
       case 'pop': this.play('hit_flesh', e, 'pop', 1.6, 0.6); break;
       case 'rank': if (e.who === me) { this.play('drum'); this.play('find_epic', undefined, '', 1.2); } break;

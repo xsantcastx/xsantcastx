@@ -2,14 +2,14 @@
  * machine-standins.ts — plain shapes for the machines until their models arrive (or if they never do): the same bone
  * names, sizes and outlines, so they are moved by the same code (machines3d.ts). Two draw calls each, steel and light.
  */
-import { Bone, BoxGeometry, BufferAttribute, type BufferGeometry, Color, CylinderGeometry, Group, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
+import { Bone, BoxGeometry, BufferAttribute, type BufferGeometry, Color, CylinderGeometry, Group, MeshBasicMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** Metres, +z ahead. A joint: name, parent, place in the model. A block: joint it hangs on, size, middle, colour. */
 type V = readonly [number, number, number];
 interface Plan { joints: readonly (readonly [string, string, V])[]; blocks: readonly (readonly [string, V, V, number, 'wheel'?])[] }
 
-const STEEL = 0x4a5058, DARK = 0x23262b, PALE = 0xa8b0b8, EYE = 0xbfe8ff, CORE = 0xff8a30;
+const STEEL = 0x3a4048, DARK = 0x1c1f23, PALE = 0x6c747c, EYE = 0xbfe8ff, CORE = 0xff8a30;
 const glows = (c: number) => c === EYE || c === CORE;
 const four = <T>(f: (i: number, side: number, ahead: number) => T[]): T[] => [[1, 1, 1], [2, -1, 1], [3, 1, -1], [4, -1, -1]].flatMap(([i, s, a]) => f(i, s, a));
 type Joints = Plan['joints'][number][];
@@ -54,11 +54,12 @@ const PLANS: Readonly<Record<'drone' | 'sentinel' | 'mender' | 'colossus', Plan>
   },
 };
 
-let steel: MeshStandardMaterial | null = null, light: MeshStandardMaterial | null = null;
+let steel: MeshStandardMaterial | null = null, light: MeshBasicMaterial | null = null;
 
 export function standIn(kind: keyof typeof PLANS): Group {
   steel ??= new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.4 });
-  light ??= new MeshStandardMaterial({ color: 0x101010, vertexColors: true, emissive: 0xbfe8ff, emissiveIntensity: 1.6 });
+  light ??= new MeshBasicMaterial({ vertexColors: true });
+  light.color.setScalar(1.7);
   const plan = PLANS[kind], model = new Group(), bones = new Map<string, Bone>(), place = new Map(plan.joints.map(j => [j[0], j[2]]));
   for (const [name, parent, at] of plan.joints) {
     const b = new Bone(), p = parent ? place.get(parent)! : [0, 0, 0];
@@ -80,6 +81,7 @@ export function standIn(kind: keyof typeof PLANS): Group {
       return g;
     });
     const mesh = new SkinnedMesh(mergeGeometries(parts), mat);
+    mesh.name = lit ? 'lights' : 'steel';
     mesh.bind(new Skeleton(list), mesh.matrixWorld);
     model.add(mesh);
   }
