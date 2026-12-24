@@ -18,7 +18,7 @@ export interface SoundDef {
    */
   later?: Later;
 }
-export type Later = 'rain' | 'storm' | 'wind' | 'supply' | 'arms' | 'night' | 'horde' | 'pets' | 'arena' | 'war';
+export type Later = 'rain' | 'storm' | 'wind' | 'supply' | 'arms' | 'night' | 'horde' | 'pets' | 'arena' | 'war' | 'machines';
 
 export const SOUNDS = {
   // Guns carry in the order the dead hear them (sim/zombies.ts GUN_NOISE), and well past the edge of the screen:
@@ -100,6 +100,18 @@ export const SOUNDS = {
   horn: { takes: 1, gain: 0.3, later: 'war' },
   flag: { takes: 1, gain: 0.16, range: 800, later: 'war' },
   drum: { takes: 1, gain: 0.55, later: 'war' },
+  // The machines (client/machine-sound.ts): feet with motors in them, guns that charge first, and the drone's hum, which is how you find it.
+  servo_step: { takes: 2, gain: 0.3, range: 420, later: 'machines' },
+  servo_heavy: { takes: 2, gain: 0.7, range: 900, later: 'machines' },
+  android_shot: { takes: 2, gain: 0.5, range: 1300, later: 'machines' },
+  sentinel_charge: { takes: 1, gain: 0.55, range: 900, later: 'machines' },
+  sentinel_shot: { takes: 1, gain: 0.9, range: 2000, later: 'machines' },
+  drone_hum: { takes: 1, gain: 0.2, range: 480, later: 'machines' },
+  drone_zap: { takes: 1, gain: 0.45, range: 700, later: 'machines' },
+  weld: { takes: 1, gain: 0.3, range: 520, later: 'machines' },
+  machine_stomp: { takes: 1, gain: 1, range: 1500, later: 'machines' },
+  machine_boot: { takes: 1, gain: 0.5, range: 900, later: 'machines' },
+  machine_down: { takes: 2, gain: 0.7, range: 900, later: 'machines' },
   cash: { takes: 1, gain: 0.22 },
   cured: { takes: 1, gain: 0.4 },
   infected: { takes: 1, gain: 0.55 },

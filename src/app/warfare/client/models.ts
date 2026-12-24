@@ -28,6 +28,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { loadTwice } from './city';
 import { type Cast, edgeLit } from './fx/figure-light';
 import { SOLDIER_SPEED, STANCES, TILE } from '../sim/rules';
+import type { MachineKind } from '../sim/machines';
 import type { UndeadKind } from '../sim/zombies';
 
 const ROOT = 'assets/warfare/models/';
@@ -67,11 +68,13 @@ export function strangerLook(id: string): readonly string[] {
 /** Guns every soldier spawns with (sim/rules.ts start kit): loaded up front, the rest when first held. */
 const START_GUNS = ['ridgeback', 'warden'];
 
+/** The machines have their own drawing (client/machines3d.ts). */
+type DeadKind = Exclude<UndeadKind, MachineKind>;
 /**
  * Which model plays each kind, best first: the next one stands in while a file is missing (the
  * dedicated runner, bloated and soldier-zombie models arrive with the Forge's zombie variants).
  */
-const UNDEAD_FILES: Record<UndeadKind, string[]> = {
+const UNDEAD_FILES: Record<DeadKind, string[]> = {
   walker: ['walker'],
   runner: ['runner', 'ghoul'],
   bloater: ['bloated', 'brute'],
@@ -160,14 +163,14 @@ export class WarModels {
     // The start kit's guns and the clothes underneath come with the body, so the first figures are whole.
     const [body] = await Promise.all([m.file('characters/player'), ...START_GUNS.map(g => m.file(`guns/${g}`)), ...Object.values(RAGS).map(id => m.file(m.pathFor(id)))]);
     if (!body) throw new Error('Warfare: the player body did not load');
-    await Promise.all((Object.keys(UNDEAD_FILES) as UndeadKind[]).filter(k => !LATE.includes(k)).map(k => m.raise(k)));
+    await Promise.all((Object.keys(UNDEAD_FILES) as DeadKind[]).filter(k => !LATE.includes(k)).map(k => m.raise(k)));
     void m.fetch([...new Set(STRANGERS.flat())], []); // the others' clothes, before the first of them is met
     for (const c of CROWD) void m.file(c).then(f => { if (f) m.noteEyes(f); });
     return m;
   }
 
   /** Fetch the best model there is for one kind of the dead, and note its glowing eyes. */
-  private async raise(kind: UndeadKind): Promise<void> {
+  private async raise(kind: DeadKind): Promise<void> {
     for (const id of UNDEAD_FILES[kind]) {
       const f = await this.file(`characters/${id}`);
       if (!f) continue;
@@ -422,6 +425,13 @@ export class WarModels {
     const fig = this.wrap(cloneSkinned(g.scene), g.animations, false);
     playLegs(fig, 'idle', 0);
     return fig;
+  }
+
+  /** One of the machines (client/machines3d.ts): the file as it is, and the android as a figure with the soldiers' layers. */
+  async machine(kind: string): Promise<GLTF | null> { return this.file(`characters/machine_${kind}`); }
+  android(): Group | null {
+    const g = this.files.get('characters/machine_android');
+    return g ? this.wrap(cloneSkinned(g.scene), g.animations, true) : null;
   }
 
   /** A piece of the camp by file (env/…): a copy that stands still. */

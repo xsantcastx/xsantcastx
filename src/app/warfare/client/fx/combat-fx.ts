@@ -30,14 +30,14 @@ const SAME_SHOT_S = 0.03;
 interface Hot { x: number; y: number; z: number; power: number; reach: number; life: number; age: number; color: number }
 
 export class CombatFx {
-  private readonly p: Particles;
-  private readonly gore: Gore;
+  readonly p: Particles;
+  readonly gore: Gore;
   private now = 0;
   private readonly flashed = new Map<string, number>();
   /** The one lamp all flashes share: the strongest of the moment has it. */
   private hot: Hot | null = null;
   /** Shots that have not met a body yet this frame: what is left of them hits the wall. */
-  private ends: { x: number; z: number; h: number; dx: number; dz: number; wall: boolean }[] = [];
+  readonly ends: { x: number; z: number; h: number; dx: number; dz: number; wall: boolean }[] = [];
 
   constructor(scene: Scene, toCamera: Vector3, private readonly lamp: PointLight, private readonly phone: boolean) {
     this.p = new Particles(scene, toCamera, phone ? 420 : 900);
@@ -45,12 +45,12 @@ export class CombatFx {
   }
 
   /** Fewer of the small stuff on a phone, and when the screen is already full of it. */
-  private n(n: number): number {
+  n(n: number): number {
     const k = (this.phone ? 0.6 : 1) * (this.p.count > (this.phone ? 260 : 600) ? 0.45 : 1);
     return Math.max(1, Math.round(n * k));
   }
 
-  private light(x: number, y: number, z: number, power: number, reach: number, life: number, color: number): void {
+  light(x: number, y: number, z: number, power: number, reach: number, life: number, color: number): void {
     const h = this.hot;
     if (h && h.power * (1 - h.age / h.life) > power) return;
     this.hot = { x, y, z, power, reach, life, age: 0, color };
@@ -81,16 +81,17 @@ export class CombatFx {
     this.light(from.x + dx * 0.6, from.y + 0.1, from.z + dz * 0.6, 7 * look.flash, 6, 0.07, 0xffb45e);
   }
 
+  /** The shot that met something at (x, z): the way it flew and how high. It no longer hits the wall behind. */
+  met(x: number, z: number): { dx: number; dz: number; h: number } {
+    const i = this.ends.findIndex(e => Math.hypot(e.x - x, e.z - z) < 0.6);
+    if (i >= 0) return this.ends.splice(i, 1)[0];
+    // A round that went through and on: the line it flew still tells which way the blood goes.
+    return this.ends.find(e => Math.abs((x - e.x) * e.dz - (z - e.z) * e.dx) < 0.5) ?? { dx: 0, dz: 0, h: 0.95 };
+  }
+
   /** A bullet met a body. */
   hit(x: number, z: number, blood: Blood): void {
-    let dx = 0, dz = 0, h = 0.95;
-    const i = this.ends.findIndex(e => Math.hypot(e.x - x, e.z - z) < 0.6);
-    if (i >= 0) ({ dx, dz, h } = this.ends.splice(i, 1)[0]);
-    else {
-      // A round that went through and on: the line it flew still tells which way the blood goes.
-      const on = this.ends.find(e => Math.abs((x - e.x) * e.dz - (z - e.z) * e.dx) < 0.5);
-      if (on) ({ dx, dz, h } = on);
-    }
+    const { dx, dz, h } = this.met(x, z);
     const color = DROP[blood];
     // Out of the back, along the shot; a little comes back at the gun.
     for (let k = this.n(9); k > 0; k--) {

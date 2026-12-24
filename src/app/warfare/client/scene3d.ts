@@ -58,6 +58,8 @@ import { rainOf, weatherNow } from '../sim/weather';
 import { boltLight, skyLight, WeatherArt } from './weather3d';
 import { KingArt } from './king3d';
 import { MeltArt } from './melt3d';
+import { MachineArt } from './machines3d';
+import { isMachine } from '../sim/machines';
 import { SupplyArt } from './supply3d';
 import { stashArt } from './stash3d';
 import { FameArt } from './fame3d';
@@ -213,6 +215,8 @@ export class WarScene {
   readonly melt: MeltArt;
   /** Grenades, fire and lures (client/arms3d.ts). */
   private readonly arms: ArmsArt;
+  /** The machines, the third side (client/machines3d.ts). */
+  readonly machines: MachineArt;
   private readonly pitArt: PitArt;
   private readonly beams = new LootBeams(this.scene);
   /** The small ones that follow soldiers (client/pets3d.ts). */
@@ -263,6 +267,7 @@ export class WarScene {
     this.scene.add(this.screen.group);
     this.king = new KingArt(this.scene);
     this.melt = new MeltArt(this.scene);
+    this.machines = new MachineArt(this.scene, this.combat, () => this.models, m => this.look3d?.dress(m), id => this.soldiers.get(id)?.position ?? null);
     this.pitArt = new PitArt(this.glows[0].material);
     this.scene.add(this.pitArt.group);
     this.arms = new ArmsArt(this.scene, CAM_DIR, id => this.models?.loose(id) ?? null);
@@ -583,6 +588,7 @@ export class WarScene {
   }
 
   addHit(x: number, y: number, zombie: boolean): void {
+    if (zombie && this.machines.hit(x, y)) return;
     let blood: Blood = 'red';
     if (zombie) {
       const fig = this.walkerAt(x, y);
@@ -633,6 +639,7 @@ export class WarScene {
   /** Somebody died at (x, y), by `by`: what is left on the street. */
   addBlood(x: number, y: number, by = '', zombie = false): void {
     const killer = this.soldiers.get(by)?.position ?? null;
+    if (zombie && this.machines.killed(x, y, killer)) return;
     const blood = zombie ? this.walkerAt(x, y)?.userData['blood'] as Blood | undefined ?? 'dead' : 'red';
     this.combat.death(x / TILE, y / TILE, blood, killer && { x: killer.x, z: killer.z });
   }
@@ -776,6 +783,7 @@ export class WarScene {
   jump(): void {
     for (const f of this.fallen.splice(0)) this.scene.remove(f.fig);
     this.combat.clear();
+    this.machines.clear();
     this.blasts = [];
     this.zombieKills = [];
   }
@@ -848,7 +856,7 @@ export class WarScene {
     this.houses?.update(me && me.alive ? me.x : -1, me && me.alive ? me.y : -1, dt);
     if (this.look3d) {
       const others: number[] = [];
-      for (const pool of [this.soldiers, this.walkers, this.risen] as Map<unknown, Group>[]) for (const f of pool.values()) if (f.visible) others.push(f.position.x, f.position.z);
+      for (const pool of [this.soldiers, this.walkers, this.risen, this.machines.figs] as Map<unknown, Group>[]) for (const f of pool.values()) if (f.visible) others.push(f.position.x, f.position.z);
       this.look3d.uncover(me ? me.x / TILE : -99, me ? me.y / TILE : -99, others, dt);
     }
     const sky = weatherNow(world);
@@ -858,6 +866,7 @@ export class WarScene {
     this.weather.update(world, sky, this.focus, this.day, seen, (x, y) => this.near(x, y));
     this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen, dt);
+    this.machines.update(world, t, dt, { near: (x, y) => this.near(x, y), seen, day: this.day, show: (fig, on) => this.show(fig, on) });
     this.syncRisen(world, t, seen, dt);
     this.syncKeepers(lead ? undefined : me, dt);
     this.pets.update(world, this.models, dt, id => !!this.soldiers.get(id)?.visible);
@@ -955,6 +964,7 @@ export class WarScene {
     const alive = new Set<number>();
     let crowned: Zombie | null = null, foreman: Zombie | null = null;
     for (const z of world.zombies) {
+      if (isMachine(z)) continue; // drawn by client/machines3d.ts
       alive.add(z.id);
       let fig = this.walkers.get(z.id);
       const kind = kindOf(z), king = kind === 'king', boss = king || kind === 'foreman' ? kind : null;
@@ -1104,7 +1114,7 @@ export class WarScene {
 
   /** Where every drawn body stands on the screen (its middle, half its width and height), and the flash of the moment. */
   *lit(): Generator<{ x: number; y: number; w: number; h: number; k: number; from?: { x: number; y: number } }> {
-    for (const figs of [this.soldiers, this.risen, this.walkers]) for (const fig of figs.values()) {
+    for (const figs of [this.soldiers, this.risen, this.walkers, this.machines.figs]) for (const fig of figs.values()) {
       if (!fig.visible) continue;
       const tall = ((modelRig(fig)?.leg ?? 0.93) / 0.93) * fig.scale.x, p = this.toScreen(fig.position.x * TILE, fig.position.z * TILE, 0.72 * tall);
       yield { x: p.x, y: p.y, w: this.ppu * 0.62 * tall, h: this.ppu * 0.92 * tall, k: 1 };
@@ -1152,6 +1162,7 @@ export class WarScene {
     this.screen.dispose();
     this.king.dispose();
     this.melt.dispose();
+    this.machines.dispose();
     this.pitArt.dispose();
     this.arms.dispose();
     this.scene.traverse(o => {

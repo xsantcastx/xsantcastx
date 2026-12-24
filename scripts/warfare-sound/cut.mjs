@@ -19,7 +19,7 @@ function read(file, from, to, rate = 1) {
 
 for (const [name, takes] of Object.entries(CUTS)) {
   if (only.length && !only.includes(name)) continue;
-  for (const [i, [file, from, to, { rate = 1, hp, lp, drive = 0, fade = 0.03, loop = false, under } = {}]] of takes.entries()) {
+  for (const [i, [file, from, to, { rate = 1, hp, lp, drive = 0, rise = 0, fade = 0.03, loop = false, under } = {}]] of takes.entries()) {
     let pcm = read(file, from, to, rate);
     if (hp) pcm = filter(pcm, 'hp', hp);
     if (lp) pcm = filter(pcm, 'lp', lp);
@@ -28,6 +28,7 @@ for (const [name, takes] of Object.entries(CUTS)) {
       const low = normalise(read(under[0], under[1], under[1] + to - from));
       pcm = normalise(pcm).map((v, k) => v + under[2] * (low[k] ?? 0));
     }
+    if (rise) pcm = pcm.map((v, k) => v * Math.min(1, k / SR / rise));
     if (loop) encode(`${name}-${i}`, normalise(seamless(pcm, 10)), '40k');
     else encode(`${name}-${i}`, fadeOut(normalise(pcm), fade));
   }
