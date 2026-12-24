@@ -13,7 +13,8 @@ const KEY = 'xw.mode';
 
 /** What the address asks for; null: ask. Scripts that drive the page land in the war, as they always have, unless they say. */
 export function modeFromUrl(): Mode | null {
-  const q = new URLSearchParams(location.search).get('mode');
+  const at = new URLSearchParams(location.search), q = at.get('mode');
+  if (at.has('party')) return 'war'; // a friend's invite link: straight to them
   const asked = (Object.keys(IN_URL) as Mode[]).find(m => IN_URL[m] === q);
   return asked ?? (navigator.webdriver && !q ? 'war' : null);
 }

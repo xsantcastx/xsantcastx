@@ -18,6 +18,11 @@ export function soldierId(token: unknown): string | null {
   return typeof token === 'string' && TOKEN.test(token) ? `p${createHash('sha256').update(token).digest('hex').slice(0, 24)}` : null;
 }
 
+/** The code in a player's invite link on a given day (UTC). It says nothing about the secret, and yesterday's still opens. */
+export function partyCode(token: string, day: number): string {
+  return createHash('sha256').update(`party:${day}:${token}`).digest('hex').slice(0, 20);
+}
+
 export class MemorySoldiers implements SoldierStore {
   readonly saves = new Map<string, string>();
   async load(id: string): Promise<unknown> { const s = this.saves.get(id); return s ? JSON.parse(s) : null; }

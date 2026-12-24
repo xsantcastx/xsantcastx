@@ -42,6 +42,8 @@ export abstract class Social {
   /** Rises on every change the chat panel or the Locker must redraw for. */
   version = 0;
   pending: PendingInvite | null = null;
+  /** Who came into your party, or you into theirs: also said out loud under the notice (game.ts). */
+  onNews: ((line: string) => void) | null = null;
   private count = 0;
   private readonly muted: Set<string>;
 
@@ -215,6 +217,9 @@ export class LocalSocial extends Social {
 
 // ── Online ─────────────────────────────────────────────────────────────────
 
+/** What the server says once a friend's invite link has done all it can. */
+const LINK_OVER: ReadonlySet<string> = new Set(['youJoined', 'linkFull', 'linkSelf'].map(k => `warfare.party.${k}`));
+
 export class NetSocial extends Social {
   private lastParty: PartyView | null = null;
 
@@ -222,7 +227,11 @@ export class NetSocial extends Social {
     super(t, meId);
     net.social = {
       chat: (m: ChatLineMsg) => this.push({ ch: m.ch, name: m.name, text: String(m.text).slice(0, CHAT_MAX * 2) }),
-      sys: (m: SysMsg) => this.sys(m.key, m.vars, m.key.startsWith('warfare.party.')),
+      sys: (m: SysMsg) => {
+        this.sys(m.key, m.vars, m.key.startsWith('warfare.party.'));
+        if (LINK_OVER.has(m.key)) this.net.linkUsed();
+        if (LINK_OVER.has(m.key) || m.key === 'warfare.party.linkWait' || m.key === 'warfare.party.joined') this.onNews?.(this.t(m.key, m.vars));
+      },
       invite: (m: InviteMsg) => { this.pending = { from: m.from, name: m.name, until: this.net.now() + m.ttl }; this.version++; },
     };
     this.sys('warfare.chat.hello');
