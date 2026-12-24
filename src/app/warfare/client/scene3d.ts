@@ -42,6 +42,7 @@ import { clockAt, kindOf } from '../sim/zombies';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
 import { FrameGovernor } from './frame-governor';
 import { InstanceFields } from './instance-field';
+import { leanShading } from './lean-shading';
 import { bodyOf, everybody, GLADIATORS } from '../sim/arena';
 import { PIT_MID, PitArt, pitCut, type PitFrame } from './pit3d';
 import { animateSoldierModel, animateUndeadModel, fallModel, flinch, kick, modelRig, RAGS, strangerLook, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
@@ -226,6 +227,7 @@ export class WarScene {
     // No MSAA on the canvas: the scene is drawn into the composer's own targets, and only a flat copy lands here.
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.light = phone || drawnBySoftware(this.renderer);
+    leanShading(this.light);
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     // PCFSoftShadowMap is gone from Three.js (it fell back to this with a warning on every load).
@@ -701,7 +703,8 @@ export class WarScene {
     for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== samples) { t.samples = samples; t.dispose(); }
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(w, h);
-    this.bloom.resolution.set(w / 2, h / 2);
+    // The glow is a blur: phones make it from a quarter of the points and nobody can tell.
+    if (this.light) this.bloom.setSize((w * ratio) / 2, (h * ratio) / 2);
     // 11 tiles across the short side, on every screen: a big monitor shows bigger fighters, not more street.
     this.ppu = Math.max(36, Math.min(w, h) / 11);
     // At the Arena the whole pit fits between the plates, corner to corner, with a wall's height above it.
