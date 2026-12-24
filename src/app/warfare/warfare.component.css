@@ -988,6 +988,8 @@
 .wf-l-skin-art img, .wf-l-skin-art i { grid-area: 1 / 1; width: 88%; height: 58px; object-fit: contain; }
 .wf-l-skin-art img { filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.9)); }
 .wf-l-skin-art i { mask: center / contain no-repeat; mix-blend-mode: color; opacity: 0.9; }
+/* A pattern lives on light and dark, which `color` leaves out: it goes over the gun like paint, lit up to be read small. */
+.wf-l-skin-art i.pat { background-size: 84px; mix-blend-mode: normal; opacity: 0.88; filter: brightness(1.5); }
 .wf-l-skin.locked .wf-l-skin-art { background: radial-gradient(ellipse at 50% 55%, rgb(96 22 18 / 0.55), rgb(30 6 5 / 0.95) 75%); }
 .wf-l-skin.locked .wf-l-skin-art img { filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.9)) brightness(0.8); }
 .wf-l-skin.on .wf-l-skin-art { box-shadow: inset 0 0 0 1px rgb(0 0 0), inset 0 0 0 2px rgb(176 138 74 / 0.8), inset 0 0 18px rgb(255 122 42 / 0.25); }
@@ -1848,3 +1850,39 @@
 }
 /* The Bag brightens its icons; the paint over them is already as bright as it should be. */
 :host ::ng-deep .wf-b-item > .wf-b-icon:is(.gs-coat, .gs-shine) { filter: none !important; }
+/* Sixteen skins on one page, with nothing scaled under 44 px: the kills stand beside the guns, and the cells are lower. */
+@media (max-height: 800px) and (min-width: 601px) {
+  .wf-l-page .wf-l-body > [data-testid='wf-skins'] { display: grid; grid-template: auto auto / 1fr 1fr; align-content: start; align-items: center; column-gap: 24px; }
+  .wf-l-page [data-testid='wf-skins'] .wf-l-hands { justify-content: flex-end; margin: 0; }
+  .wf-l-page [data-testid='wf-skins'] .wf-l-purse { justify-content: flex-start; margin: 0; white-space: nowrap; }
+  .wf-l-page .wf-l-ladder { grid-column: 1 / -1; width: 100%; margin-top: 10px; }
+}
+@media (max-height: 520px), (max-width: 600px) {
+  .wf-l-page .wf-l-ladder { gap: 4px; margin-top: 6px; }
+  .wf-l-page .wf-l-ladder .wf-l-skin { padding: 4px 2px; gap: 2px; }
+  .wf-l-page .wf-l-ladder .wf-l-skin b, .wf-l-page .wf-l-ladder .wf-l-price { font-size: 12px; line-height: 1.15; letter-spacing: 0; }
+  .wf-l-page .wf-l-ladder .wf-l-skin-art { height: 44px; }
+  .wf-l-page .wf-l-ladder .wf-l-skin-art img, .wf-l-page .wf-l-ladder .wf-l-skin-art i { width: 96%; height: 42px; }
+  .wf-l-page .wf-l-ladder .wf-l-skin-art i.pat { background-size: 60px; }
+}
+@media (max-width: 600px) and (min-height: 521px) {
+  .wf-l-page [data-testid='wf-skins'] .wf-l-hands { gap: 6px; margin: 0; }
+  .wf-l-page [data-testid='wf-skins'] .wf-l-hands .wf-btn { flex: 1 1 0; min-width: 0; padding: 0 4px; letter-spacing: 0.02em; }
+  .wf-l-page [data-testid='wf-skins'] .wf-l-purse { margin: 4px 0 0; line-height: 1.1; }
+}
+@media (max-height: 740px) and (min-height: 521px) and (min-width: 601px) {
+  .wf-l-page .wf-l-body [data-testid='wf-skins'] { padding-block: 12px; }
+  .wf-l-page .wf-l-ladder .wf-l-skin { padding: 4px 6px; gap: 2px; }
+  .wf-l-page .wf-l-ladder .wf-l-skin-art { height: 60px; }
+  .wf-l-page .wf-l-ladder .wf-l-skin-art img, .wf-l-page .wf-l-ladder .wf-l-skin-art i { height: 56px; }
+}
+@media (max-height: 520px) {
+  .wf-l-page .wf-l-body [data-testid='wf-skins'] { padding-block: 4px; }
+  .wf-l-page .wf-l-ladder { margin-top: 4px; }
+}
+@media (max-height: 360px) {
+  .wf-l-page .wf-l-ladder { gap: 2px 4px; margin-top: 2px; }
+  .wf-l-page .wf-l-ladder .wf-l-skin { padding: 2px; gap: 1px; }
+  .wf-l-page .wf-l-ladder .wf-l-skin-art { height: 28px; }
+  .wf-l-page .wf-l-ladder .wf-l-skin-art img, .wf-l-page .wf-l-ladder .wf-l-skin-art i { height: 26px; }
+}

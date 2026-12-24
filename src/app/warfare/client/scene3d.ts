@@ -22,7 +22,7 @@ import { Tile, tileAt, type WarMap } from '../sim/map';
 import { activeOutpost, EXIT_WIDTH, HAVEN_KEEPERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, PIT, STANCES, TILE } from '../sim/rules';
 import { gogglesOn, type Goggles, type Soldier, torchLit, type World, type Zombie, type WarEvent } from '../sim/world';
 import { gunRecord } from '../sim/guns';
-import { skinDef } from '../sim/skins';
+import { type Skin, skinDef } from '../sim/skins';
 import { buildCity, type CityKit } from './city';
 import { buildHouseArt, planHouses, type HouseArt } from './houses3d';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
@@ -509,7 +509,7 @@ export class WarScene {
   }
 
   /** This gun, its attachments on, photographed for the gun screen; null if its file fails. */
-  async gunShot(weapon: string, atts: readonly (readonly [Mount, string])[], paint: string | undefined, w: number, h: number): Promise<GunShot | null> {
+  async gunShot(weapon: string, atts: readonly (readonly [Mount, string])[], paint: Skin | undefined, w: number, h: number): Promise<GunShot | null> {
     await this.modelsIn;
     if (!this.models) return null;
     const [gun, ...parts] = await this.models.whole([weapon, ...atts.map(a => a[1])]);

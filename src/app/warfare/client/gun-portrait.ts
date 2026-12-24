@@ -10,6 +10,9 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { type Mount, MOUNTS } from '../sim/items';
+import type { Skin } from '../sim/skins';
+import { gunFinish } from './fx/gun-finish';
+import { paintGunMaterial } from './fx/gun-skins';
 import { buildGun, jointOf } from './gun-parts';
 
 export interface GunShot {
@@ -24,8 +27,6 @@ export interface GunShot {
 const FOV = 12;
 /** A pistol is not blown up to a rifle's length: the picture is never narrower than this many metres. */
 const LEAST_WIDE = 0.5;
-/** The gun's textures are dark steel for the street's hard light; a skin is lifted like models.ts does it. */
-const PAINT_LIFT = 1.5;
 
 /** Straight-alpha sRGB with a soft shoulder, so bright edges roll off instead of clipping. */
 const develop = new ShaderMaterial({
@@ -82,19 +83,19 @@ function studio(renderer: WebGLRenderer): Texture {
 }
 
 /** Plain copies of the model's materials: the street's light and the figures' edge light stay in the street. */
-function clean(o: Object3D, made: Material[], paint?: string): void {
+function clean(o: Object3D, made: Material[], paint?: Skin): void {
   o.traverse(m => {
     const mesh = m as Mesh;
     if (!mesh.isMesh) return;
     const mat = (mesh.material as MeshStandardMaterial).clone();
-    if (paint) { mat.color.set(paint).multiplyScalar(PAINT_LIFT); mat.metalness = Math.min(mat.metalness, 0.35); }
+    if (paint) { paintGunMaterial(mat, paint); gunFinish(mat, mesh, paint); }
     mesh.material = mat;
     made.push(mat);
   });
 }
 
 /** `gun` and `atts` are loose copies of the Forge's files (they are used up). */
-export function shootGun(renderer: WebGLRenderer, gun: Object3D, weapon: string, atts: readonly (readonly [Mount, string, Object3D])[], paint: string | undefined, w: number, h: number): GunShot {
+export function shootGun(renderer: WebGLRenderer, gun: Object3D, weapon: string, atts: readonly (readonly [Mount, string, Object3D])[], paint: Skin | undefined, w: number, h: number): GunShot {
   const made: Material[] = [], scene = new Scene();
   clean(gun, made, paint);
   const side = gun.getObjectByName('socket_side');

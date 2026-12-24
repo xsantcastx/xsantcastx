@@ -30,6 +30,7 @@ import { buildGun, jointOf } from './gun-parts';
 import { type Cast, edgeLit } from './fx/figure-light';
 import { paintGunMaterial } from './fx/gun-skins';
 import { type GunStyle, gunStyle } from './gun-style';
+import { gunFinish } from './fx/gun-finish';
 import type { Skin } from '../sim/skins';
 import { SOLDIER_SPEED, STANCES, TILE } from '../sim/rules';
 import { itemDef } from '../sim/items';
@@ -319,7 +320,7 @@ export class WarModels {
       const m = o as Mesh;
       if (!m.isMesh) return;
       m.castShadow = true; m.frustumCulled = false;
-      if (finish) m.material = this.painted(m.material as MeshStandardMaterial, finish);
+      if (finish) m.material = this.painted(m.material as MeshStandardMaterial, finish, m);
     });
     buildGun(gun, id, atts.flatMap(a => {
       const mount = itemDef(a.id)?.attachment?.mount, part = mount && this.ready(this.pathFor(a.id))?.scene.clone();
@@ -328,7 +329,7 @@ export class WarModels {
         const m = o as Mesh;
         if (!m.isMesh) return;
         m.frustumCulled = false; // too small for a shadow of its own to be missed
-        if (finish && jointOf(id, mount)) m.material = this.painted(m.material as MeshStandardMaterial, finish);
+        if (finish && jointOf(id, mount)) m.material = this.painted(m.material as MeshStandardMaterial, finish, m);
       });
       return [[mount, a.id, part] as const];
     }));
@@ -395,7 +396,7 @@ export class WarModels {
   }
 
   /** A gun material in a finish: the scan's own wear and light, in the skin's colours. One per material and skin. */
-  private painted(base: MeshStandardMaterial, skin: Skin): MeshStandardMaterial {
+  private painted(base: MeshStandardMaterial, skin: Skin, mesh: Mesh): MeshStandardMaterial {
     const key = `${base.uuid}:${skin.id}`;
     let mat = this.paints.get(key);
     if (!mat) {
@@ -403,6 +404,7 @@ export class WarModels {
       edgeLit(mat, 'soldier');
       this.onMaterial?.(mat); // a copy leaves the street's light behind
       paintGunMaterial(mat, skin);
+      gunFinish(mat, mesh, skin);
       this.paints.set(key, mat);
     }
     return mat;

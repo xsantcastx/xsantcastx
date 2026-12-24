@@ -438,7 +438,7 @@
                     <span class="wf-l-skin-art" aria-hidden="true">
                       <img [src]="'/assets/warfare/icons/' + v.guns[pick()].id + '.webp'" alt="" decoding="async">
                       @if (s.id !== 'factory') {
-                        <i class="gs-coat" [style.--gs-skin]="s.color" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
+                        <i class="gs-coat" [class.pat]="s.pattern" [style.--gs-skin]="s.color" [style.background-image]="s.pattern ? game!.skinArt(s.id) : null" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
                       }
                       @if (s.glow) {
                         <i class="gs-shine" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>

@@ -99,7 +99,7 @@ interface Label extends GunMount { x: number; y: number; w: number }
 
       <div class="g-right">
         @if (v.hand !== null) {
-          <button type="button" class="g-box" data-testid="wf-smith-skin" (click)="skins.emit(v.hand)"><span><b>{{ t('warfare.smith.finish') }}</b><em>{{ skinName(v) }}</em></span><i class="g-chip" [style.background-color]="v.skin.color ?? '#5b544a'"></i></button>
+          <button type="button" class="g-box" data-testid="wf-smith-skin" (click)="skins.emit(v.hand)"><span><b>{{ t('warfare.smith.finish') }}</b><em>{{ skinName(v) }}</em></span><i class="g-chip" [style.background-color]="v.skin.color ?? '#5b544a'" [style.background-image]="game().skinArt(v.skin.id)"></i></button>
         }
         @if (v.guns.length > 1) {
           <div class="g-guns">
