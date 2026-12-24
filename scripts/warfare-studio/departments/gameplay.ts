@@ -4,6 +4,7 @@
  * `studio gameplay new` scaffolds exactly that; `studio gameplay match` plays a front headless and
  * reports how fights actually go.
  */
+import { isBuild } from '../../../src/app/warfare/sim/builds';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { type DuelRow, runDuels } from '../lib/duel';
@@ -76,19 +77,19 @@ export const gameplay: Department = {
     },
     newcomer: {
       help: 'Play the first hour as someone new (slow, wide aim): how long they live, what kills them, what a trip earns.',
-      usage: '[--minutes 60] [--seeds 3] [--night]',
+      usage: '[--minutes 60] [--seeds 3] [--night] [--build vampire]',
       run(a) {
         const minutes = num(a, 'minutes', 60);
         for (let seed = 1; seed <= num(a, 'seeds', 3); seed++) {
-          const r = playNewcomer({ minutes, seed, startTime: a['night'] ? 31 * 60 : 600 });
+          const r = playNewcomer({ minutes, seed, build: isBuild(a['build']) ? a['build'] : undefined, startTime: a['night'] ? 31 * 60 : 600 });
           const mid = (xs: number[]) => (xs.length ? [...xs].sort((x, y) => x - y)[xs.length >> 1] : 0);
           console.log(table([
             [`newcomer ${seed}`, `${minutes} min of play`],
             ['deaths', `${r.deaths}; first after ${r.firstDeathS ?? '-'} s; median life ${mid(r.lives)} s`],
             ['killed by', Object.entries(r.killedBy).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${k} ${n}`).join(', ') || '-'],
             ['kills', `${r.kills} soldiers, ${r.zombieKills} of the dead`],
-            ['best rank each life', r.ranks.join(', ')],
-            ['alive to the first new rank', r.firstRankS.map(n => `${n} s`).join(', ') || '-'],
+            ['skill level at each death, and at the end', r.levels.join(', ')],
+            ['first skill point after', `${r.firstLevelS ?? '-'} s`],
             ['hordes met / beaten', `${r.hordes} / ${r.beaten}`],
             ['bitten / cured', `${r.infections} / ${r.cured}`],
             ['crates, trips home', `${r.crates}, ${r.trips} (median ${mid(r.scrapPerTrip)} Scrap a trip; ${r.spent} spent, ${r.scrap} left)`],
