@@ -700,6 +700,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.market.news.bought': { en: 'Your order came in: {{what}} waits at the Broker', es: 'Llegó tu pedido: {{what}} te espera con el Corredor' },
   'warfare.market.news.back': { en: 'Nobody took it: {{what}} waits at the Broker', es: 'Nadie lo quiso: {{what}} te espera con el Corredor' },
   // The question before the game (mode-picker.component.ts), and Zombies vs Humans (sim/siege.ts).
+  'warfare.bring.gun': { en: 'You brought your {{gun}}', es: 'Has traído tu {{gun}}' },
   'warfare.mode.title': { en: 'Choose your game', es: 'Elige tu juego' },
   'warfare.mode.change': { en: 'Change mode', es: 'Cambiar modo' },
   'warfare.mode.war': { en: 'The War', es: 'La Guerra' },

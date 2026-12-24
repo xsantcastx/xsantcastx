@@ -24,11 +24,11 @@ could auto put the stats ... And continue from there".)
 
 1. Kills give points and raise your level, 1 to 40. A new level closes your wounds a little, fills the gun in your hands
    and gives one skill point. The gold ring round the health orb shows the way to the next.
-2. **The easy way:** at the first level three cards ask how you want to play (4, 5, 6, or a tap); the screen (K, or Skills
-   in the Locker) has all six: Vampire, Butcher, Sniper, Bullet Storm, Tank, Shadow. One press, and every level after that
+2. **The easy way:** at the first level three cards ask how you want to play (4, 5, 6, or a tap); the screen (a press on the health
+   orb, K, or Skills in the Locker) has all six: Vampire, Butcher, Sniper, Bullet Storm, Tank, Shadow. One press, and every level after that
    spends its own point.
-3. **Your own way:** one web of 120 skills round Haven, six roads out: Deadeye, Gunner, Gravedigger, Ironhide, Bonesaw,
-   Ghost. Small steps, 18 big skills and, at each rim, one that changes a rule and takes something for it. A click takes a
+3. **Your own way:** one web of 120 skills round Haven, six roads out, each named after
+   its style: Sniper, Bullet Storm, Butcher, Tank, Vampire, Shadow. Small steps, 18 big skills and, at each rim, one that changes a rule and takes something for it. A click takes a
    skill and the way to it. "Pick for me" spends one well. In the street three cards offer the nearest big skills.
 4. In a safe zone points come back for nothing, one at a time or all at once, so trying things costs nobody anything.
 5. **Death takes your level, points and skills.** Back in Haven two cards ask "Build your old build again?": yes, and every

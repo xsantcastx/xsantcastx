@@ -7,6 +7,8 @@
  */
 import * as path from 'node:path';
 import { cleanName, sanitizeBagOp, sanitizeInput, sanitizeWatch } from '../../../src/app/warfare/sim/protocol';
+import { cleanBuild } from '../../../src/app/warfare/sim/gun-build';
+import { cleanLook } from '../../../src/app/warfare/sim/zombie-look';
 import { CHAT_MAX, cleanChat } from '../../../src/app/warfare/sim/chat';
 import { isBuild } from '../../../src/app/warfare/sim/builds';
 import { SKILLS } from '../../../src/app/warfare/sim/skill-tree';
@@ -79,17 +81,17 @@ export function fuzz(cases: number, seed = 1): GateResult {
       }
     } catch (e) { bad(`sanitizeInput threw ${(e as Error).message}`, raw); }
     // Bag actions: the same junk with an op name glued on, so every branch gets hostile values.
-    const ops = ['move', 'equip', 'attach', 'detach', 'drop', 'use', 'take', 'buy', 'sell', 'buySkin', 'paint', 'banner', 'post', 'turnin', 'pet', 'xsell', 'xbuy', 'xwish', 'xback', 'xcollect', 'arena', 'siege', 'battle', 'battle', 'skill', 'unskill', 'build', 'again', 'name', 'stash', 'unstash', 'stashMove', 'stashAll', 'stashSort', 'stashPage', 'kitSave', 'kitWear', 'boom'];
+    const ops = ['move', 'equip', 'attach', 'detach', 'drop', 'use', 'take', 'buy', 'sell', 'buySkin', 'paint', 'banner', 'post', 'turnin', 'pet', 'xsell', 'xbuy', 'xwish', 'xback', 'xcollect', 'arena', 'siege', 'battle', 'battle', 'bring', 'skill', 'unskill', 'build', 'again', 'name', 'stash', 'unstash', 'stashMove', 'stashAll', 'stashSort', 'stashPage', 'kitSave', 'kitWear', 'boom'];
     const near = (almost: readonly string[]) => (r() < 0.8 ? almost[Math.floor(r() * almost.length)] : junk(r));
-    const bagRaw = raw && typeof raw === 'object' ? { ...(raw as object), op: ops[Math.floor(r() * ops.length)], uid: junk(r), x: junk(r), y: junk(r), slot: junk(r), mount: junk(r), gun: junk(r), pile: junk(r), id: r() < 0.3 ? ['wolf', 'wolf.form', 'wolf.key', 'dragon', 'dragon.form', 'haven', 'wolf.form '][Math.floor(r() * 7)] : junk(r), hand: junk(r), target: junk(r), pay: junk(r), price: junk(r), n: junk(r), name: junk(r), pet: junk(r), do: r() < 0.5 ? ['watch', 'leave', 'fight', 'bet', 'first', 'again', 'side', 'build', 'better', 'boost', 'order'][Math.floor(r() * 11)] : junk(r), on: junk(r), side: near(['humans', 'hive', 'robots']), size: junk(r), page: junk(r), at: near(['middle:0', 'humans:7', 'hive:8', 'robots:1', 'west', 'middle:0:1', '__proto__:0', 'south:-1']), kind: near(['turret', 'nest', 'toString', 'brute']), order: near(['attack', 'follow', 'guard', 'kill']), zone: near(['middle', 'gate_hive', 'hive', 'constructor']) } : raw;
+    const bagRaw = raw && typeof raw === 'object' ? { ...(raw as object), op: ops[Math.floor(r() * ops.length)], uid: junk(r), x: junk(r), y: junk(r), slot: junk(r), mount: junk(r), look: r() < 0.5 ? { body: junk(r), eyes: junk(r) } : junk(r), gun: r() < 0.3 ? { weapon: near(['hornet', 'bfg']), atts: { optic: near(['red_dot', 'moon']), side: junk(r) }, skin: junk(r) } : junk(r), pile: junk(r), id: r() < 0.3 ? ['wolf', 'wolf.form', 'wolf.key', 'dragon', 'dragon.form', 'haven', 'wolf.form '][Math.floor(r() * 7)] : junk(r), hand: junk(r), target: junk(r), pay: junk(r), price: junk(r), n: junk(r), name: junk(r), pet: junk(r), do: r() < 0.5 ? ['watch', 'leave', 'fight', 'bet', 'first', 'again', 'side', 'build', 'better', 'boost', 'order'][Math.floor(r() * 11)] : junk(r), on: junk(r), side: near(['humans', 'hive', 'robots']), size: junk(r), page: junk(r), at: near(['middle:0', 'humans:7', 'hive:8', 'robots:1', 'west', 'middle:0:1', '__proto__:0', 'south:-1']), kind: near(['turret', 'nest', 'toString', 'brute']), order: near(['attack', 'follow', 'guard', 'kill']), zone: near(['middle', 'gate_hive', 'hive', 'constructor']) } : raw;
     try {
       const b = sanitizeBagOp(bagRaw) as Record<string, unknown> | null;
       if (b) {
-        for (const k of ['uid', 'x', 'y', 'gun', 'pile', 'pay', 'price', 'n', 'page']) if (k in b && !(Number.isInteger(b[k]) && (b[k] as number) >= 0)) bad(`sanitizeBagOp let a bad ${k} through`, bagRaw);
+        for (const k of ['uid', 'x', 'y', ...(b['op'] === 'bring' ? [] : ['gun']), 'pile', 'pay', 'price', 'n', 'page']) if (k in b && !(Number.isInteger(b[k]) && (b[k] as number) >= 0)) bad(`sanitizeBagOp let a bad ${k} through`, bagRaw);
         if (b['op'] === 'arena' && 'side' in b && b['side'] !== 0 && b['side'] !== 1) bad('sanitizeBagOp let a bad side through', bagRaw);
         if (b['op'] === 'arena' && 'pay' in b && (b['pay'] as number) > 100) bad('sanitizeBagOp let a bet over the cap through', bagRaw);
         if ('hand' in b && b['hand'] !== 0 && b['hand'] !== 1) bad('sanitizeBagOp let a bad hand through', bagRaw);
-        if (Object.keys(b).some(k => !['op', 'uid', 'x', 'y', 'rot', 'slot', 'gun', 'mount', 'pile', 'id', 'hand', 'target', 'pay', 'price', 'n', 'pet', 'do', 'on', 'side', 'size', 'page', 'at', 'kind', 'order', 'zone', 'name'].includes(k))) bad('sanitizeBagOp copied unknown keys', bagRaw);
+        if (Object.keys(b).some(k => !['op', 'uid', 'x', 'y', 'rot', 'slot', 'gun', 'mount', 'pile', 'id', 'hand', 'target', 'pay', 'price', 'n', 'pet', 'do', 'on', 'side', 'size', 'page', 'at', 'kind', 'order', 'zone', 'name', ...(b['op'] === 'bring' ? ['look'] : [])].includes(k))) bad('sanitizeBagOp copied unknown keys', bagRaw);
         for (const k of ['pet', ...(b['op'] === 'pet' ? ['id'] : [])]) if (k in b && b[k] !== null && !petDef(b[k])) bad('sanitizeBagOp let an unknown pet through', bagRaw);
         if ((b['op'] === 'skill' || b['op'] === 'unskill') && !(SKILLS.has(b['id'] as string) || (b['op'] === 'unskill' && b['id'] === null))) bad('sanitizeBagOp let an unknown skill through', bagRaw);
         if (b['op'] === 'build' && !isBuild(b['id'])) bad('sanitizeBagOp let an unknown build through', bagRaw);
@@ -102,6 +104,8 @@ export function fuzz(cases: number, seed = 1): GateResult {
           if ('order' in b && !['attack', 'follow', 'guard'].includes(b['order'] as string)) bad('sanitizeBagOp let an unknown order through', bagRaw);
           if ('id' in b && !(Number.isSafeInteger(b['id']) && (b['id'] as number) > 0)) bad('sanitizeBagOp let a bad building id through', bagRaw);
         }
+        if (b['op'] === 'bring' && 'gun' in b && JSON.stringify(cleanBuild(b['gun'])) !== JSON.stringify(b['gun'])) bad('sanitizeBagOp let a made-up gun through', bagRaw);
+        if (b['op'] === 'bring' && 'look' in b && JSON.stringify(cleanLook(b['look'])) !== JSON.stringify(b['look'])) bad('sanitizeBagOp let a made-up zombie through', bagRaw);
         if (b['op'] === 'name' && (chars(b['name'] as string) > 24 || BAD_CHARS.test(b['name'] as string))) bad('sanitizeBagOp let a bad gun name through', bagRaw);
         if (b['op'] === 'xwish' && !tradeables().includes(b['id'] as string)) bad('sanitizeBagOp let an order for nothing we trade through', bagRaw);
       }

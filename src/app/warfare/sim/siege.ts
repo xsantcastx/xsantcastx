@@ -14,7 +14,7 @@
  * It runs on the war's own world: `World.siege` is set and world.ts leaves the war's clockwork out. Nothing here is
  * saved or taken home. Pure TypeScript, no DOM; only types come from world.ts, which lends what it needs.
  */
-import { ammoFor } from './items';
+import { ammoFor, itemDef } from './items';
 import { addToBag } from './inventory';
 import { record, statsOf } from './ledger';
 import { circleFree, Tile, type WarMap } from './map';
@@ -275,7 +275,13 @@ export function siegeKit(w: World, s: Soldier): void {
   }
   s.inSafe = false;
   s.shieldUntil = 0;
-  gunRecord(w.armory, s.guns[0].serial)?.attachments.push({ id: 'torch', dmgPct: 0 });
+  siegeArms(w, s);
+}
+
+/** A torch, the night is dark (in the place of whatever sat on that side of the gun), and rounds. */
+export function siegeArms(w: World, s: Soldier): void {
+  const gun = gunRecord(w.armory, s.guns[0].serial);
+  if (gun) gun.attachments = [...gun.attachments.filter(a => itemDef(a.id)?.attachment?.mount !== 'side'), { id: 'torch', dmgPct: 0 }];
   topUp(w, s);
 }
 

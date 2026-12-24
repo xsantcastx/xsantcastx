@@ -55,6 +55,9 @@ import { type Building, BUILDING, type BuildKind, hurtBuilding } from './buildin
 import { createSiege, DEAD, fence, howl, maul, type Siege, SIEGE, siegeAgain, type SiegeHooks, siegeKit, type SiegeNews, type SiegeSide, siegeSpeed, siegeTick, siegeTurn, siegeWay } from './siege';
 import { ANVIL, ashForHit, ashForKill, forgedOf, roundAnvil, useAnvil } from './anvil';
 import { lightLantern, type SecretNews, secretFall, secretShot } from './secret';
+import { bringGun } from './bring';
+import type { GunBuild } from './gun-build';
+import type { ZombieLook } from './zombie-look';
 import type { SeasonBook } from './season';
 import { bootMachine, foesNear, isMachine, MACHINE, type MachineEvent, machineFalls, type MachineHooks, machineHurt, type MachineKind, type MachineMind, type MachineOrder, machineRadius, MACHINES, type MachineState, machineTurn } from './machines';
 import { createKing, KING, kingFalls, kingHurt, kingRoused, kingStep, kingTick, kingToll, type KingHooks, type KingNews, type KingState } from './king';
@@ -98,7 +101,7 @@ export interface GunState {
 }
 
 /** The start kit, by slot: what a fresh soldier is handed. */
-const START_KIT: readonly [WeaponId, WeaponId] = ['ridgeback', 'warden'];
+export const START_KIT: readonly [WeaponId, WeaponId] = ['ridgeback', 'warden'];
 
 export interface Soldier {
   id: string;
@@ -134,6 +137,9 @@ export interface Soldier {
   zombieKills: number;
   /** Experience and the skills taken for it (sim/skills.ts). Players only. */
   skills?: SkillBook;
+  /** What they bring into a round (sim/bring.ts): the zombie they made, and the gun every new life there starts with. */
+  look?: ZombieLook;
+  build?: GunBuild;
   /** The creature they turn into: its charge, and the creature itself while they are one (sim/forms.ts). Players only, and a few bots. */
   beast?: Beast;
   /** Held by a web until then (sim/forms.ts). */
@@ -661,6 +667,7 @@ function respawn(w: World, s: Soldier): void {
   placeInHaven(w, s);
   if (s.bot && !w.siege) deployBot(w, s);
   freshBag(w, s);
+  bringGun(w, s);
   if (w.siege) siegeKit(w, s);
   if (w.battle) battleKit(w, s);
   record(w.ledger, { t: w.time, kind: 'spawn', actor: s.id, x: s.x, y: s.y });

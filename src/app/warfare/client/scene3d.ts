@@ -31,7 +31,6 @@ import { BountyBoard, mugshot } from './board3d';
 import { type GunShot, type RoomPiece, shootGun, shootRoom } from './gun-portrait';
 import { type Closeup, ZombieCamera } from './zombie-portrait';
 import { lookKey, lookOf, type ZombieLook } from '../sim/zombie-look';
-import { savedLook } from './zombie-closet';
 import type { Wanted } from './bounty-view';
 import { exitLanes, placeProps, safeZones } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
@@ -1159,12 +1158,14 @@ export class WarScene {
     for (const s of world.soldiers.values()) {
       let fig = this.risen.get(s.id);
       if (!s.alive || !s.risen) { if (fig) { this.scene.remove(fig); this.risen.delete(s.id); } continue; }
-      // Yours is the one you made; everybody else gets one of their own, the same every time.
-      if (!fig || fig.userData['standIn']) {
-        const look = s.id === this.meId ? savedLook() : lookOf(s.id), own = this.models?.undead('risen', look, s.id === this.meId);
+      // The one they made; whoever made none (a bot) gets one of their own, the same every time.
+      const look = s.look ??= lookOf(s.id), wears = lookKey(look);
+      if (!fig || fig.userData['standIn'] || fig.userData['wears'] !== wears) {
+        const own = this.models?.undead('risen', look, s.id === this.meId);
         if (own || !fig) {
           if (fig) this.scene.remove(fig);
           fig = own ?? this.zombieFigure('risen');
+          fig.userData['wears'] = wears;
           fig.userData['standIn'] = !own && !!this.models;
           if (!own) void this.models?.ownParts(look);
           this.risen.set(s.id, fig);

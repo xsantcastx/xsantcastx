@@ -56,6 +56,9 @@ Every building has three levels. Bullets do half damage to them, claws all of th
 change to a number here: `npm run studio -- gameplay battles`. What tips it most is how many machines there are, and how
 hard they hit.
 
+Humans and robots start every life with a copy of the gun they built in the war (`sim/bring.ts`), and everybody sees the zombie you
+made.
+
 Nothing is saved or taken home: no Scrap, no loot, no levels, and the soldier of the war is not touched.
 
 ## Meaning
