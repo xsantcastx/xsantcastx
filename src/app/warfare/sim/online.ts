@@ -23,6 +23,7 @@ import { newKing } from './king';
 import { SUPPLY, type SupplyDrop } from './supply';
 import { createTerritory } from './territory';
 import { WEATHER } from './weather';
+import { cleanLook, type ZombieLook } from './zombie-look';
 import { type Wanted, wantedList } from './wanted';
 import { canSee, type Soldier, type World } from './world';
 
@@ -41,6 +42,8 @@ export interface Look {
   heads?: number[];
   /** The pet that follows them. */
   pet?: PetId;
+  /** The zombie they made, if they are one now. */
+  zombie?: ZombieLook;
 }
 export type LookMsg = Record<string, Look>;
 
@@ -54,7 +57,7 @@ export function lookOf(w: World, s: Soldier): Look {
   return {
     guns: [s.guns[0].id, s.guns[1].id], skins: [rec[0]?.skin ?? '', rec[1]?.skin ?? ''],
     parts: [rec[0]?.attachments.map(a => a.id) ?? [], rec[1]?.attachments.map(a => a.id) ?? []],
-    worn, ...(s.bot ? { bot: 1 as const } : {}), ...(heads.length ? { heads } : {}), ...(s.pets?.on ? { pet: s.pets.on } : {}),
+    worn, ...(s.bot ? { bot: 1 as const } : {}), ...(heads.length ? { heads } : {}), ...(s.pets?.on ? { pet: s.pets.on } : {}), ...(s.risen && s.look ? { zombie: s.look } : {}),
   };
 }
 
@@ -63,6 +66,7 @@ export function applyLook(w: World, s: Soldier, l: Look): void {
   s.inv.items = new Map(); s.inv.bag = []; s.inv.equip = {};
   s.bot = !!l.bot;
   s.pets = l.pet && { ...noPets(), on: l.pet };
+  s.look = l.zombie && cleanLook(l.zombie);
   const guns: ItemView[] = l.guns.map((id, k) => [0, id, 1, `${s.id}/${k}`]);
   learnGuns(w, { [`${s.id}/0`]: l.parts[0], [`${s.id}/1`]: l.parts[1] }, guns);
   l.guns.forEach((id, k) => {

@@ -292,6 +292,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > and one press builds what a card says. Nests hatch monsters that attack, follow or guard. Rules `sim/battle.ts` and
 > `sim/buildings.ts`, server room `game-server/src/battle-room.ts`, card `docs/warfare/design/zone-battle.md`. Watch: the
 > balance, measured with bots only. Next, in its own thread: the robots in the third base.
+>
+> **2026-12-24, Warfare: your own gun and zombie in the new modes (owner: "make the guns and zombies really nice, like very
+> customizable"):** the browser remembers the last gun you built in the war (`xw.build`) and every round and battle starts
+> with a copy of it; death in the war does not forget it. Friends see the zombie you made, in every mode. `sim/bring.ts`.
 
 > **2026-12-23, Warfare: ranks, powers and hordes (owner: "now make it fun!"):** kills raise your rank during a life
 > (1 to 10) and every new rank offers one of three powers, all lost on death (`sim/ranks.ts`, `client/rank-ui.ts`, keys

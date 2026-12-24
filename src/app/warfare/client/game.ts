@@ -77,6 +77,8 @@ import { SkillCards } from './skill-cards';
 import type { SkillOp, SkillTreeScreen } from './skill-ui';
 import { bestRarity } from './loot-beams';
 import { WarSound } from './sound';
+import { keepBuild, savedBuild } from './bring';
+import { madeLook, savedLook } from './zombie-closet';
 import { BATTLE, battleStart, type BattleView, battleView, hiveHp, sideIn, zoneDef } from '../sim/battle';
 import { safeBase } from '../sim/battle-map';
 import type { Mode } from '../mode-picker.component';
@@ -358,6 +360,7 @@ export class WarfareGame {
   private seq = 0;
   private recap: Recap | null = null;
   private savedAt = 0;
+  private keptAt = 0;
   private readonly cards: SkillCards;
   /** The skill tree's screen, loaded the first time it is opened. */
   private tree: SkillTreeScreen | null = null;
@@ -396,8 +399,9 @@ export class WarfareGame {
     if (saved) loadSoldier(this.world, this.me, saved);
     if (!server && !round) this.world.fame = readFame(readHall()) ?? this.world.fame;
     this.net = server ? new FrontNet(server, this.me.name, ME, host.mode === 'siege' ? SIEGE_ROOM : host.mode === 'battle' ? BATTLE_ROOM : FRONT_ROOM) : null;
+    if (this.net) this.net.onWelcome = () => this.bring(); else this.bring();
     this.view = new WarScene(glCanvas, this.world, ME, host.touch);
-    void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => { this.shown = true; host.onReady(); }); }); // one frame later, so it is drawn
+    void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => { this.shown = true; host.onReady(); this.sayGun(); }); }); // one frame later, so it is drawn
     this.dom = new WarHud(host.hud);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
     this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
@@ -595,6 +599,17 @@ export class WarfareGame {
 
   /** From the Locker: skip the first-steps guide, or start it again. */
   setGuide(on: boolean): void { this.guide.set(on); if (on) this.formHints.again(); }
+
+  /** The zombie you made and, in the other modes, a copy of the gun you built in the war (sim/bring.ts). */
+  private bring(): void {
+    const gun = this.war ? null : savedBuild(), look = madeLook();
+    this.me.look = savedLook();
+    if (gun || look) this.bagOp({ op: 'bring', ...(look ? { look } : {}), ...(gun ? { gun } : {}) });
+  }
+  private sayGun(): void {
+    const gun = this.war ? null : savedBuild();
+    if (gun && !this.me.risen) this.tell(this.host.t('warfare.bring.gun', { gun: this.host.t(`warfare.gun.${gun.weapon}`) }));
+  }
 
   /** Offline, your soldier lives on this device (profile.ts). */
   private save(): void {
@@ -944,6 +959,7 @@ export class WarfareGame {
     }
     this.formHints.update(dt, canTurn(this.world, this.me), !!beastOn(this.me), this.shown && !this.treeOpen && !this.bag.isOpen && !this.menu && !this.watching && !this.inspecting);
     this.news = { killed: false, looted: false, traded: false };
+    if (this.war && this.world.time - this.keptAt >= 2) { this.keptAt = this.world.time; keepBuild(this.world, this.me); }
     if (this.world.time - this.savedAt >= SAVE_S || this.world.time < this.savedAt) this.save();
     this.readBounties();
     this.social.update(this.world.time);
@@ -2324,6 +2340,7 @@ export class WarfareGame {
   closeZombieMaker(): void {
     if (!this.making) return;
     this.making = false;
+    this.bring();
     this.view.closeCloset();
     this.host.onZombieMaker(false);
   }
@@ -2828,6 +2845,8 @@ export class WarfareGame {
       /** The zone battle as you know it, and jumps in it (offline). */
       battle: () => ({ ...this.field, screen: this.fieldShown, round: this.world.battle?.round, time: this.world.time, crowd: this.world.zombies.length, hp: this.me.hp }),
       battleJump: (to: 'fight' | 'win' | 'lose') => { const b = this.world.battle!; if (to !== 'fight') for (const z of b.zones) { z.owner = (to === 'win') === (sideIn(this.world, ME) === 'hive') ? 'hive' : 'humans'; z.by = null; } b.until = Math.min(b.until, this.world.time); },
+      /** What is on your main gun. */
+      brought: () => gunRecord(this.world.armory, this.me.guns[0].serial)!.attachments.map(a => a.id).sort(),
       battlePower: (n: number) => { this.world.battle!.power.set(ME, n); },
       /** Stand at a zone (it becomes yours when `mine`), at its spot number `k` when given. */
       battleGo: (zone: string, k?: number, mine = true) => {

@@ -49,6 +49,9 @@ Every building has three levels. Bullets do half damage to them, claws all of th
 **Balance, bots only:** 12 battles gave 7 to the hive, 4 to the humans and 1 draw. The humans hold about five zones in the
 first minutes, and the hive catches up as its nests fill.
 
+Humans start every life with a copy of the gun they built in the war (`sim/bring.ts`), and everybody sees the zombie you
+made.
+
 Nothing is saved or taken home: no Scrap, no loot, no levels, and the soldier of the war is not touched.
 
 ## Meaning
