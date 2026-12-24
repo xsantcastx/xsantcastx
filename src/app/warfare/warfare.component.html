@@ -592,7 +592,7 @@
           <button type="button" class="wf-btn" data-testid="wf-sound" [attr.aria-pressed]="!muted()" (click)="toggleSound()">{{ t(muted() ? 'warfare.sound.off' : 'warfare.sound.on') }}</button>
           <input #vol type="range" min="0" max="100" step="5" data-testid="wf-volume" [value]="muted() ? 0 : volume()" (input)="setVolume(+vol.value)" [attr.aria-label]="t('warfare.sound.volume')">
         </div>
-        <a class="wf-btn" routerLink="/play" data-testid="wf-library">{{ t('warfare.menu.library') }}</a>
+        <a class="wf-btn" routerLink="/play" data-testid="wf-library" [attr.aria-label]="t('warfare.menu.library')" [title]="t('warfare.menu.library')">{{ t('warfare.menu.libraryShort') }}</a>
       </div>
     </div>
   }

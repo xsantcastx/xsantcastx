@@ -555,7 +555,7 @@
 .wf-l-tiles b { font-size: 24px; font-variant-numeric: tabular-nums; }
 
 .wf-l-foot { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
-.wf-l-foot .wf-l-note { margin: 0; max-width: 760px; }
+.wf-l-foot .wf-l-note { margin: 0; max-width: 760px; flex: 1 1 0; min-width: 0; }
 .wf-l-foot .wf-btn { flex: none; padding: 0 22px; }
 .wf-l-sound { display: flex; align-items: center; gap: 12px; flex: none; }
 .wf-l-sound .wf-btn { min-width: 130px; }
@@ -880,12 +880,20 @@
 :host ::ng-deep .wf-b-c-act { font-size: 14px; color: rgb(170 160 140); }
 
 /* The ground panel (left of the inventory, only when something lies at your feet). */
-:host ::ng-deep .wf-b-groundp { display: none; padding: calc(var(--cell) * 0.7) 8px 8px; max-width: calc(var(--cell) * 7.5); max-height: calc(100vh - 80px); }
+:host ::ng-deep .wf-b-groundp { display: none; padding: calc(var(--cell) * 0.7) 8px 8px; max-height: calc(100vh - 80px); }
 :host ::ng-deep .wf-b-groundp.wf-b-has { display: block; }
-:host ::ng-deep .wf-b-ground { display: flex; flex-direction: column; gap: 14px; overflow: auto; max-height: calc(100vh - 170px); }
+:host ::ng-deep .wf-b-ground { display: flex; flex-direction: column; gap: 10px; }
+:host ::ng-deep .wf-b-pnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+:host ::ng-deep .wf-b-pstep {
+  min-width: 44px; min-height: 44px; cursor: pointer; font-size: 18px; color: var(--wf-ink, rgb(220 210 190));
+  background: linear-gradient(rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.6)), var(--wf-b-stone); background-size: auto, 128px;
+  border: 2px solid rgb(90 86 80); border-top-color: rgb(140 134 124);
+}
+:host ::ng-deep .wf-b-pnav .wf-b-takeall { flex: 1 1 auto; min-width: 0; padding: 0 10px; white-space: nowrap; }
+:host ::ng-deep .wf-b-pcount { font-family: var(--wf-serif); font-size: 15px; color: rgb(200 190 170); }
 :host ::ng-deep .wf-b-pile { display: flex; flex-direction: column; gap: 8px; }
 :host ::ng-deep .wf-b-pile-items {
-  display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; background: rgb(3 4 10);
+  display: grid; grid-template-columns: repeat(var(--pcols, 6), var(--cell)); grid-auto-rows: var(--cell); grid-auto-flow: dense; gap: 2px; padding: 6px; background: rgb(3 4 10);
   border: 3px solid rgb(54 52 48); border-top-color: rgb(128 124 116); border-left-color: rgb(112 108 100); box-shadow: 0 0 0 1px rgb(0 0 0), inset 0 0 12px rgb(0 0 0);
 }
 :host ::ng-deep .wf-b-pile-of { font-size: 15px; color: rgb(220 70 60); text-shadow: 0 1px 2px rgb(0 0 0); }
@@ -954,6 +962,19 @@
 :host ::ng-deep .wf-b-c-found { font-size: 15px; color: rgb(136 150 255); }
 :host ::ng-deep .wf-b-c-use { font-size: 15px; color: rgb(200 184 150); }
 :host ::ng-deep .wf-b-c-act { margin-top: 8px; padding-top: 7px; border-top: 1px solid rgb(60 54 46); font-size: 15px; color: rgb(240 214 160); }
+:host ::ng-deep .wf-b-c-cmp { margin: 6px 0 8px; padding-top: 6px; border-top: 1px solid rgb(60 54 46); font-size: 15px; line-height: 1.35; }
+:host ::ng-deep .wf-b-c-cmp-h { color: rgb(170 160 140); margin-bottom: 2px; }
+:host ::ng-deep .wf-b-c-up { color: rgb(120 220 110); }
+:host ::ng-deep .wf-b-c-down { color: rgb(236 96 80); }
+/* One line over the Bag's foot when something did not happen (a full Bag, not enough Scrap). */
+:host ::ng-deep .wf-b-note { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 4px 14px; white-space: nowrap; pointer-events: none;
+  background: rgb(0 0 0 / 0.85); border: 1px solid rgb(120 40 30); font: 400 16px var(--wf-serif); color: rgb(240 120 100); opacity: 0; transition: opacity 0.15s; }
+:host ::ng-deep .wf-b-note-on { opacity: 1; }
+:host ::ng-deep .wf-b-sellred { min-height: 44px; padding: 0 14px; font-size: 15px; color: rgb(240 120 100); }
+/* At the counter the foot is your Scrap and the junk sale side by side (armour does not matter there). */
+:host ::ng-deep .wf-b-trading .wf-b-foot:has(.wf-b-sellred) { justify-content: space-between; gap: 8px; }
+:host ::ng-deep .wf-b-trading .wf-b-foot:has(.wf-b-sellred) .wf-b-armour { display: none; }
+:host ::ng-deep .wf-b-trading .wf-b-foot:has(.wf-b-sellred) .wf-b-gold { flex: 0 1 auto; min-width: 0; }
 
 @media (max-width: 900px) {
   :host ::ng-deep .wf-b-stage { flex-direction: column; justify-content: flex-start; align-items: center; gap: 56px; padding: 56px 8px 12px; overflow: auto; pointer-events: auto; }
@@ -982,6 +1003,9 @@
 :host ::ng-deep .wf-b-upright .wf-b-close { right: -12px; }
 :host ::ng-deep .wf-b-small .wf-b-vendor { padding: 20px 8px 8px; }
 :host ::ng-deep .wf-b-small .wf-b-stash { padding: 20px 8px 2px; }
+:host ::ng-deep .wf-b-small .wf-b-groundp { --pcols: 8; order: 0; max-width: none; padding: 20px 8px 6px; }
+:host ::ng-deep .wf-b-small .wf-b-ground { gap: 6px; }
+:host ::ng-deep .wf-b-small:not(.wf-b-upright) .wf-b-groundp { --pcols: 10; }
 :host ::ng-deep .wf-b-small .wf-b-stab { padding: 0 5px; }
 :host ::ng-deep .wf-b-small .wf-b-stabs { gap: 2px; margin: 0 -8px 6px; }
 :host ::ng-deep .wf-b-small :is(.wf-b-sort, .wf-b-snew) { font-size: 14px; letter-spacing: 0; }
@@ -1853,6 +1877,21 @@
 @media (max-width: 380px) and (min-height: 521px) {
   .wf-l-page [data-testid='wf-stats'] .wf-l-guntable td:first-child { width: 31%; }
   .wf-l-page [data-testid='wf-stats'] .wf-l-guntable .head td { font-size: 11px; letter-spacing: 0; padding-inline: 2px; }
+}
+/* A short screen (a phone on its side): the hover card goes wide, its numbers on the left and the
+   comparison, where it comes from and what a tap does on the right, so it never runs off the screen. */
+@media (max-height: 520px) {
+  :host ::ng-deep .wf-b-card { max-width: min(640px, 96vw); padding: 8px 14px; font-size: 13px; line-height: 1.3;
+    display: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 16px; align-items: start; }
+  :host ::ng-deep .wf-b-card.wf-b-card-on { display: grid; }
+  :host ::ng-deep .wf-b-card > * { grid-column: 1; }
+  :host ::ng-deep .wf-b-card > .wf-b-c-side { grid-column: 2; grid-row: 1 / span 3; }
+  :host ::ng-deep .wf-b-c-name { font-size: 17px; }
+  :host ::ng-deep .wf-b-c-rar, :host ::ng-deep .wf-b-c-found, :host ::ng-deep .wf-b-c-use, :host ::ng-deep .wf-b-c-cmp, :host ::ng-deep .wf-b-c-act { font-size: 13px; }
+  :host ::ng-deep .wf-b-c-lines { margin: 0; }
+  :host ::ng-deep .wf-b-c-cmp { margin: 0 0 4px; padding-top: 0; border-top: 0; }
+  :host ::ng-deep .wf-b-c-act { margin-top: 4px; padding-top: 4px; }
+  :host ::ng-deep .wf-b-c-cost { margin-top: 4px; font-size: 15px; }
 }
 
 /* Skins that glow (client/gun-style.ts gives --gs-glow and --gs-hot): the gun's picture under its paint, a band of light

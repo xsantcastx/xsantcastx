@@ -82,6 +82,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.sound.off': { en: 'Sound off', es: 'Sonido no' },
   'warfare.sound.volume': { en: 'Volume', es: 'Volumen' },
   'warfare.menu.library': { en: 'Back to the games library', es: 'Volver a la biblioteca de juegos' },
+  'warfare.menu.libraryShort': { en: 'Games', es: 'Juegos' },
   'warfare.menu.keys': { en: 'WASD move · mouse aim · click fire · R reload · 1/2/3 or Q swap gun · H heal · G throw · V hit · B bag · K skills · X creature · C crouch · Z prone · E use · hold F board up · Enter chat · Esc locker', es: 'WASD moverse · ratón apuntar · clic disparar · R recargar · 1/2/3 o Q cambiar arma · H curarse · G lanzar · V golpear · B mochila · K habilidades · X criatura · C agacharse · Z tumbarse · E usar · mantén F tapiar · Intro chat · Esc taquilla' },
   'warfare.menu.touch': { en: 'Left thumb moves. Right thumb aims and fires while held.', es: 'El pulgar izquierdo mueve. El derecho apunta y dispara mientras lo mantienes.' },
   'warfare.menu.running': { en: 'The fight keeps going while this is open, so open it in a safe zone.', es: 'El combate sigue mientras esto está abierto, así que ábrelo en una zona segura.' },
