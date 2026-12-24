@@ -9,7 +9,7 @@
  * Pure TypeScript, no DOM: the server runs it too.
  */
 import { readyThrowable } from './arms';
-import { gunParts, itemFrom, itemView, learnGuns, refreshGear, wearIfBare } from './bag';
+import { gunPaint, gunParts, itemFrom, itemView, learnGuns, learnPaint, refreshGear, wearIfBare } from './bag';
 import { type GunRecord, gunRecord, serialFor } from './guns';
 import {
   bagRows, blockFree, createInventory, equipped, findSpot, inBag, type Inventory, type ItemInst, moveInBag, type Placed, placeInBag, release, rowsEmptyFrom, slotOf,
@@ -262,13 +262,14 @@ const whole = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 
 export function stashState(w: World, s: Soldier): StashMsg {
   const { pages, kits } = stashOf(w, s), items = pages.flatMap(p => [...p.items.values()]);
-  return { pages: pages.map(p => p.bag.map(q => [q.uid, q.x, q.y, q.rot ? 1 : 0])), items: items.map(itemView), atts: gunParts(w, items), kits };
+  return { pages: pages.map(p => p.bag.map(q => [q.uid, q.x, q.y, q.rot ? 1 : 0])), items: items.map(itemView), atts: gunParts(w, items), paint: gunPaint(w, items), kits };
 }
 
 /** The client side. */
 export function applyStash(w: World, s: Soldier, m: StashMsg): void {
   const items = new Map(m.items.map(v => [v[0], itemFrom(v)]));
   learnGuns(w, m.atts, m.items);
+  learnPaint(w, items.values(), m.paint);
   s.stash = {
     rev: (s.stash?.rev ?? 0) + 1,
     kits: m.kits,

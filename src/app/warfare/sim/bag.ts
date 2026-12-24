@@ -12,6 +12,7 @@
  * Pure TypeScript, no DOM: the server runs it too.
  */
 import { type ArenaOp, arenaOp } from './arena';
+import { type SiegeOp, siegeOp } from './siege';
 import { readyThrowable } from './arms';
 import { gunRecord, nameGun } from './guns';
 import {
@@ -61,7 +62,9 @@ export type BagOp =
   | { op: 'xcollect' }
   // The stash in Haven (sim/stash.ts).
   | StashOp
-  | ArenaOp;
+  | ArenaOp
+  // Zombies vs Humans: be the first zombie, or play the next night now (sim/siege.ts).
+  | SiegeOp;
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
@@ -191,6 +194,7 @@ export function bareSlot(s: Soldier, id: string): EquipSlot | null {
 /** Apply one action from the Bag screen. False (and nothing changed) when it is not allowed. */
 export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
   if (op.op === 'arena') return arenaOp(w, s, op);
+  if (op.op === 'siege') return siegeOp(w, s, op);
   if (!s.alive || s.risen || s.pit) return false;
   const size = sizer(w);
   let ok = false;
@@ -386,6 +390,17 @@ export function gunParts(w: World, items: Iterable<ItemInst>, into: Record<strin
   return into;
 }
 
+/** The skins on the painted guns among these, by serial. */
+export function gunPaint(w: World, guns: Iterable<{ serial?: string }>, into: Record<string, string> = {}): Record<string, string> {
+  for (const { serial } of guns) { const skin = serial && gunRecord(w.armory, serial)?.skin; if (skin) into[serial!] = skin; }
+  return into;
+}
+
+/** The client side of `gunPaint`: these guns wear what the server says, or nothing. */
+export function learnPaint(w: World, guns: Iterable<{ serial?: string }>, paint: Record<string, string> = {}): void {
+  for (const { serial } of guns) { const g = serial && gunRecord(w.armory, serial); if (g) g.skin = paint[serial!]; }
+}
+
 /** The client side of `gunParts`: a record for each gun it is told about, enough for sizes, cards and stats. */
 export function learnGuns(w: World, atts: Record<string, string[]>, items: readonly ItemView[]): void {
   for (const [serial, ids] of Object.entries(atts)) {
@@ -402,9 +417,9 @@ export function learnGuns(w: World, atts: Record<string, string[]>, items: reado
 
 /** The server's view of one soldier's bag for its owner. */
 export function bagState(w: World, s: Soldier): BagStateMsg {
-  const paint: Record<string, string> = {}, names: Record<string, string> = {};
+  const paint = gunPaint(w, [...s.guns, ...s.inv.items.values()]);
+  const names: Record<string, string> = {};
   for (const i of s.inv.items.values()) { const name = i.serial && gunRecord(w.armory, i.serial)?.name; if (name) names[i.serial!] = name; }
-  for (const g of s.guns) { const skin = gunRecord(w.armory, g.serial)?.skin; if (skin) paint[g.serial] = skin; }
   return {
     skins: s.skins ?? {}, paint, names, ...(s.pets ? { pets: s.pets } : {}),
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
@@ -427,7 +442,7 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
   s.banner = m.banner;
   s.days = m.days;
   s.pets = m.pets;
-  for (const g of s.guns) { const r = w.armory.guns.get(g.serial); if (r) r.skin = m.paint[g.serial]; }
+  learnPaint(w, [...s.guns, ...s.inv.items.values()], m.paint);
   // A server from before names in the bag says nothing of them.
   if (m.names) for (const i of s.inv.items.values()) { const r = i.serial && w.armory.guns.get(i.serial); if (r) r.name = m.names[i.serial!] ?? null; }
   s.invRev = (s.invRev ?? 0) + 1;

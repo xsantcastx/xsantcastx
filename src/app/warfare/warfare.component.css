@@ -150,6 +150,8 @@
 .wf-h-dead ~ .wf-touch-btns { visibility: hidden; }
 /* Gone, not only hidden: on a tall phone Use then drops to the thumb, clear of those lines. */
 .wf-h-risen ~ .wf-touch-btns .wf-btn:not([data-testid='wf-use']) { display: none; }
+/* In Zombies vs Humans there is no Haven to go home to. */
+:host(.wf-siege) .wf-h-risen ~ .wf-touch-btns { display: none; }
 @media (min-height: 600px) {
   .wf-touch-btns {
     right: max(12px, env(safe-area-inset-right));
@@ -1868,3 +1870,46 @@
   .wf-l-page [data-testid='wf-stats'] .wf-l-guntable td:first-child { width: 31%; }
   .wf-l-page [data-testid='wf-stats'] .wf-l-guntable .head td { font-size: 11px; letter-spacing: 0; padding-inline: 2px; }
 }
+
+/* Skins that glow (client/gun-style.ts gives --gs-glow and --gs-hot): the gun's picture under its paint, a band of light
+   running down it, a halo behind and stars on top. Only opacity and position move, so phones can keep up. */
+:host ::ng-deep :is(.gs-coat, .gs-shine) { mask: center / contain no-repeat; pointer-events: none; }
+:host ::ng-deep .gs-coat { background: var(--gs-skin); mix-blend-mode: color; opacity: 0.9; }
+:host ::ng-deep .gs-glows .gs-coat { background: var(--gs-glow); opacity: 1; }
+:host ::ng-deep .gs-shine {
+  background: linear-gradient(100deg, var(--gs-glow) 0 30%, var(--gs-hot) 46%, #fff 50%, var(--gs-hot) 54%, var(--gs-glow) 70%) 100% 0 / 300% 100%;
+  mix-blend-mode: hard-light; opacity: 0.62; animation: gs-run 3.2s linear infinite;
+}
+@keyframes gs-run { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+:host ::ng-deep .gs-glows.wf-b-item::before, .wf-l-skin.gs-glows .wf-l-skin-art::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; animation: gs-breathe 1.8s ease-in-out infinite alternate;
+  background: radial-gradient(ellipse at 50% 55%, color-mix(in srgb, var(--gs-glow) 75%, transparent), transparent 72%);
+}
+@keyframes gs-breathe { from { opacity: 0.45; } to { opacity: 0.95; } }
+:host ::ng-deep .gs-stars { position: absolute; inset: 0; pointer-events: none; }
+:host ::ng-deep .gs-stars::before, :host ::ng-deep .gs-stars::after {
+  content: ''; position: absolute; width: 16px; height: 16px; animation: gs-star 2.2s ease-in-out infinite; background: #fff;
+  clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%); opacity: 0;
+}
+:host ::ng-deep .gs-stars::before { left: 24%; top: 30%; }
+:host ::ng-deep .gs-stars::after { left: 66%; top: 42%; animation-delay: 1.1s; }
+.wf-l-skin:nth-child(even) .gs-stars::before { animation-delay: 0.55s; }
+.wf-l-skin:nth-child(even) .gs-stars::after { animation-delay: 1.65s; }
+@keyframes gs-star { 0%, 55%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); } 75% { opacity: 1; transform: scale(1) rotate(90deg); } }
+:host ::ng-deep .wf-b-skinned > .wf-b-icon { grid-area: 1 / 1; }
+:host ::ng-deep .wf-b-skinned.gs-glows { isolation: isolate; }
+.wf-l-skin-art { isolation: isolate; }
+.wf-l-page .wf-l-ladder .wf-l-skin.gs-glows .wf-l-skin-art { background: rgb(6 6 8); }
+.wf-l-page .wf-l-ladder .wf-l-skin .wf-l-rarity { font-size: 12px; line-height: 1; }
+@media (max-width: 600px) { .wf-l-page .wf-l-ladder .wf-l-skin .wf-l-rarity { letter-spacing: 0; } }
+.wf-l-page .wf-l-ladder .r-common .wf-l-rarity { color: rgb(184 174 154); }
+.wf-l-page .wf-l-ladder .r-uncommon .wf-l-rarity { color: rgb(127 191 106); }
+.wf-l-page .wf-l-ladder .r-rare .wf-l-rarity { color: rgb(127 178 255); }
+.wf-l-page .wf-l-ladder .r-epic .wf-l-rarity { color: rgb(196 150 255); }
+.wf-l-page .wf-l-ladder .r-legendary .wf-l-rarity { color: rgb(255 178 63); }
+@media (prefers-reduced-motion: reduce) {
+  :host ::ng-deep .gs-shine, :host ::ng-deep .gs-stars::before, :host ::ng-deep .gs-stars::after, :host ::ng-deep .gs-glows.wf-b-item::before { animation: none; }
+  .wf-l-skin.gs-glows .wf-l-skin-art::before { animation: none; }
+}
+/* The Bag brightens its icons; the paint over them is already as bright as it should be. */
+:host ::ng-deep .wf-b-item > .wf-b-icon:is(.gs-coat, .gs-shine) { filter: none !important; }
