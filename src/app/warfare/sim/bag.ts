@@ -357,6 +357,12 @@ export function bestMedicine(s: Soldier): ItemInst | null {
 
 // ── Medicine ───────────────────────────────────────────────────────────────
 
+/** What a medicine does in these hands: how much it heals and how long it takes, skills counted. */
+export function medicine(s: Soldier, id: string): { heal: number; useS: number; cures: boolean } | null {
+  const med = itemDef(id)?.med, k = skillsOf(s);
+  return med ? { heal: med.heal * more(k.heal), useS: med.useS * less(k.quickmed), cures: !!med.cures } : null;
+}
+
 /** Start using medicine: it takes useS seconds; firing or getting hurt does not cancel it, dying does. */
 function startUse(w: World, s: Soldier, uid: number): boolean {
   const inst = s.inv.items.get(uid);
@@ -364,7 +370,7 @@ function startUse(w: World, s: Soldier, uid: number): boolean {
   if (!inst || !med || s.using) return false;
   if (!med.cures && s.hp >= 100) return false;
   if (med.cures && !s.infection) return false;
-  s.using = { id: inst.id, until: w.time + med.useS * less(skillsOf(s).quickmed) };
+  s.using = { id: inst.id, until: w.time + medicine(s, inst.id)!.useS };
   if (--inst.qty <= 0) release(s.inv, uid);
   return true;
 }
@@ -374,9 +380,9 @@ export function bagTick(w: World, s: Soldier): void {
   const u = s.using;
   if (!u || w.time < u.until) return;
   s.using = null;
-  const med = itemDef(u.id)?.med;
+  const med = medicine(s, u.id);
   if (!med) return;
-  s.hp = Math.min(100, s.hp + med.heal * more(skillsOf(s).heal));
+  s.hp = Math.min(100, s.hp + med.heal);
   if (med.cures && s.infection) {
     s.infection = null;
     record(w.ledger, { t: w.time, kind: 'cured', actor: s.id, name: u.id, x: s.x, y: s.y });

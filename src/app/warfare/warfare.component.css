@@ -142,10 +142,17 @@
 }
 .wf-touch-btns .wf-btn { position: relative; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; font-size: 0.75rem; -webkit-touch-callout: none; }
 .wf-touch-btns svg { width: 26px; height: 26px; fill: currentColor; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.9)); }
+/* The cross everybody knows, and how many are left. Hurt out in the streets: it beats like a heart until you press it. */
+.wf-heal::after { content: ''; position: absolute; inset: -3px; border: 3px solid #ff5a3c; box-shadow: 0 0 14px 3px rgb(255 70 40 / 0.75), inset 0 0 10px rgb(255 70 40 / 0.6); opacity: 0; pointer-events: none; }
+.wf-heal.now::after { opacity: 1; animation: wf-beat 0.9s ease-in-out infinite; }
+.wf-heal.now svg { fill: #ff6a4a; }
+.wf-heal.none svg { opacity: 0.4; }
+@keyframes wf-beat { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .wf-heal.now::after { animation: none; } }
 .wf-throw img { width: 30px; height: 34px; object-fit: contain; }
 .wf-next img { opacity: 0.55; }
 .wf-touch-btns .wf-next svg { position: absolute; right: 3px; bottom: 2px; width: 16px; height: 16px; }
-.wf-throw span { position: absolute; right: 5px; bottom: 2px; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+:is(.wf-throw, .wf-heal) span { position: absolute; right: 5px; bottom: 2px; line-height: 1; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
 /* The dead have no gun, bag or stance, and the death lines need the room: only Use stays for a zombie. */
 .wf-h-dead ~ .wf-touch-btns { visibility: hidden; }
 /* Gone, not only hidden: on a tall phone Use then drops to the thumb, clear of those lines. */

@@ -20,11 +20,14 @@ date: 2026-12-22
 
 1. A new soldier gets seven short lines in the notice chip, one at a time, with an arrow to the place each one means:
    walk, leave by a gate, shoot one of the dead, search a crate, carry it home, trade with Mags, done. A step is
-   done by doing it, in any order; nothing is ever blocked. The Locker can skip it or start it again.
+   done by doing it, in any order; nothing is ever blocked. The arrow says what it leads to ("Gate 16 m"), and no plane or
+   King pulls at you meanwhile. "Carry it home" needs something found in this life: a new visit or a death goes back to
+   searching. (2026-12-24) The Locker can skip it or start it again.
 2. Bitten, or under 40 health outside: an arrow home with the distance. Carrying Scrap: a small bare one.
 3. After a death: an arrow to your own bag with the distance and the time it has left.
 4. H (phone: Heal) takes the right medicine from the bag: the antidote when bitten, else the smallest thing that
-   covers the wound. A ring fills round you while you use it. 3 draws the spare main gun; the phone's Swap goes round.
+   covers the wound. Hurt outside, the hint says what it gives and how long it takes; on a phone the button turns red and
+   beats, with how many are left on it. A ring fills round you while you use it. 3 draws the spare main gun; the phone's Swap goes round.
 5. Then what nobody finds alone, one line and arrow at a time and only where you are: Lucky's Arena and the Judge in
    Haven, the nearest territory out in the streets. Done by doing it, or gone after 75 s. (2026-12-24)
 6. Another person in Haven while you are in no party: their name, an arrow and how to team up, for 40 s a visit, before

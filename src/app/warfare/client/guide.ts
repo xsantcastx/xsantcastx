@@ -27,9 +27,12 @@ const DONE_S = 9;
 /** What happened since the last frame that a step may be waiting for. */
 export interface GuideNews { killed: boolean; looted: boolean; traded: boolean }
 
-const keeper = (id: KeeperId): { x: number; y: number } => {
+/** A place the arrow leads to, and the words on it (a key that takes `m`, the metres). */
+export interface Spot { x: number; y: number; name: string }
+
+const keeper = (id: KeeperId): Spot => {
   const k = HAVEN_KEEPERS.find(q => q.id === id)!;
-  return { x: MAP_PX / 2 + k.dx * TILE, y: MAP_PX / 2 + k.dy * TILE };
+  return { x: MAP_PX / 2 + k.dx * TILE, y: MAP_PX / 2 + k.dy * TILE, name: `warfare.spot.${id}` };
 };
 
 export class Guide {
@@ -43,6 +46,7 @@ export class Guide {
     let n = 0;
     try { n = Number(localStorage.getItem(KEY) ?? 0); } catch { /* storage blocked: start over each visit */ }
     this.at = Number.isInteger(n) && n >= 0 ? Math.min(n, GUIDE_STEPS.length) : 0;
+    this.lost(); // a new visit starts in Haven with nothing to carry home
   }
 
   /** The step on screen now, or null once the guide is over. */
@@ -61,11 +65,11 @@ export class Guide {
     if (news.killed) this.did.add('kill');
     if (news.looted) this.did.add('search');
     if (news.traded) this.did.add('trade');
-    if (!me.alive || me.risen) return;
+    if (!me.alive || me.risen) { this.lost(); return; }
     this.from ??= { x: me.x, y: me.y };
     if (Math.hypot(me.x - this.from.x, me.y - this.from.y) > MOVED) this.did.add('move');
     if (!me.inSafe) this.did.add('move').add('leave'); // whoever is out here can walk
-    // Home counts only as a return trip: with something found, back behind the sandbags.
+    // Home counts only as a return trip: with something found in this life (`lost`), back behind the sandbags.
     if (this.step === 'home' && me.inSafe) this.did.add('home');
     if (this.step === 'done') {
       this.doneAt ||= w.time;
@@ -75,13 +79,20 @@ export class Guide {
     while (this.step && this.did.has(this.step)) this.go(this.at + 1);
   }
 
-  /** Where the arrow points for this step, or null when the line says it all. */
-  target(w: World, me: Soldier): { x: number; y: number } | null {
+  /** What you found is gone with the life that found it: search again before anything is carried home. */
+  private lost(): void {
+    this.did.delete('search');
+    if (this.step === 'home') this.at = GUIDE_STEPS.indexOf('search');
+  }
+
+  /** Where the arrow points for this step and what stands there, or null when the line says it all. */
+  target(w: World, me: Soldier): Spot | null {
+    const to = (kind: 'gate' | 'dead' | 'loot'): Spot | null => { const p = nearestKind(w, me, kind); return p && { ...p, name: `warfare.spot.${kind}` }; };
     switch (this.step) {
-      case 'leave': return nearestKind(w, me, 'gate');
-      case 'kill': return me.inSafe ? nearestKind(w, me, 'gate') : nearestKind(w, me, 'dead');
-      case 'search': return me.inSafe ? nearestKind(w, me, 'gate') : nearestKind(w, me, 'loot');
-      case 'home': return { x: MAP_PX / 2, y: MAP_PX / 2 };
+      case 'leave': return to('gate');
+      case 'kill': return to(me.inSafe ? 'gate' : 'dead');
+      case 'search': return to(me.inSafe ? 'gate' : 'loot');
+      case 'home': return { x: MAP_PX / 2, y: MAP_PX / 2, name: 'warfare.spot.haven' };
       case 'trade': return keeper('mags');
       default: return null;
     }
@@ -170,13 +181,13 @@ export class Next {
     if (step && !this.friend && (this.up += dt) > NEXT_S) this.tick(step);
   }
 
-  target(me: Soldier): { x: number; y: number } | null {
+  target(me: Soldier): Spot | null {
     if (this.step === 'arena') return keeper('lucky');
     if (this.step === 'judge') return keeper('judge');
     if (this.step !== 'claim') return null;
     const far = (p: { x: number; y: number }) => Math.hypot(p.x - me.x, p.y - me.y);
-    const { x, y } = [...TERRITORIES].sort((a, b) => far(a) - far(b))[0];
-    return { x, y };
+    const { x, y, id } = [...TERRITORIES].sort((a, b) => far(a) - far(b))[0];
+    return { x, y, name: `warfare.point.${id}` };
   }
 
   private tick(k: NextStep): void { this.done!.add(k); this.save(); }
