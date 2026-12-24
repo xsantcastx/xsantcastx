@@ -108,6 +108,8 @@ export const BALANCE = {
   start: 300,
   /** Salvage a second from one mine while you play. */
   mine: 3,
+  /** And from the heart alone: enough for a new mine in two minutes. */
+  heart: 0.6,
   /** Salvage an hour from one mine while you are away, for at most this many hours: a night fills it, a week does not. */
   awayPerHour: 50,
   awayHours: 8,

@@ -88,6 +88,7 @@ export const FRONTIER_I18N: Readonly<Record<string, { en: string; es: string }>>
   'frontier.guide.soon': { en: 'Almost built…', es: 'Casi está…' },
   'frontier.guide.army': { en: 'Tap Army', es: 'Toca Ejército' },
   'frontier.guide.units': { en: 'Tap it a few times', es: 'Tócalo varias veces' },
+  'frontier.guide.more': { en: 'Make more fighters, they run to help you!', es: '¡Crea más luchadores, corren a ayudarte!' },
   'frontier.guide.save': { en: 'Your salvage is growing. One moment…', es: 'Tu chatarra crece. Un momento…' },
   'frontier.guide.hatching': { en: 'Your army is getting ready…', es: 'Tu ejército se prepara…' },
   'frontier.guide.attack': { en: 'You have an army! Tap Attack', es: '¡Ya tienes ejército! Toca Atacar' },

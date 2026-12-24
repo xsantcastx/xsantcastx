@@ -156,4 +156,47 @@ describe('Frontier', () => {
     expect(hero(w)).toBeTruthy();
     expect(w.raids.length).toBe(0);
   });
+
+  it('a player with nothing left still earns, and a hero home alone is never stuck', () => {
+    const w = rich('hive', 0);
+    run(w, 130);
+    expect(w.bases.find(b => b.id === ME)!.salvage).toBeGreaterThan(BUILDINGS.maw.cost);
+  });
+
+  it('beating the neighbour who is raiding you mends your base, and others still come later', () => {
+    const w = armed('human'), heart = heartOf(w, 'b1')!;
+    w.raids.push({ by: 'b1', on: ME, at: w.time });
+    w.nextRaidAt = Infinity;
+    w.buildings.find(b => b.owner === ME && BUILDINGS[b.kind].job === 'small')!.hp = 0;
+    heart.hp = 1;
+    raid(w, 'b1');
+    run(w, 60, () => { if (w.draft) pick(w, w.draft[0]); });
+    expect(w.wins).toBe(1);
+    expect(Number.isFinite(w.nextRaidAt)).toBeTrue();
+    expect(w.buildings.every(b => b.owner !== ME || b.hp > 0)).toBeTrue();
+  });
+
+  it('falling as a giant does not hand out the next one, and being away as one gives your own body back', () => {
+    for (const how of ['fall', 'away']) {
+      const w = rich('machine');
+      w.formReadyAt = 0;
+      expect(transform(w)).toBeTrue();
+      if (how === 'fall') { hero(w)!.hp = 1; hero(w)!.burnUntil = w.time + 5; hero(w)!.burn = 99; run(w, 8); } else away(w, 600);
+      expect(hero(w)!.max).withContext(how).toBe(UNITS.hero.hp);
+      if (how === 'fall') expect(transform(w)).toBeFalse();
+    }
+  });
+
+  it('a unit you paid for always comes, even on a field full of copies', () => {
+    const w = rich('hive');
+    w.bases.at(-1)!.mutations = { twins: 3 };
+    const h = heartOf(w, ME)!;
+    h.level = 3;
+    put(w, 'small', -8, 5);
+    run(w, 6);
+    while (make(w, ME, 'runner') === null) { /* until it is full */ }
+    run(w, 60);
+    expect(army(w, ME).used).toBe(army(w, ME).room);
+    expect(w.units.filter(u => u.owner === ME).length).toBeLessThanOrEqual(BALANCE.bodies + 1);
+  });
 });

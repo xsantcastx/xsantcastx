@@ -54,7 +54,7 @@ test('a newcomer only presses what glows, wins a raid and keeps the base', async
   expect(errors).toEqual([]);
 });
 
-for (const [w, h] of [[390, 844], [844, 390], [1280, 720]] as const) test(`every button is on the screen at ${w} by ${h}`, async ({ page }) => {
+for (const [w, h] of [[390, 844], [667, 375], [844, 390], [1280, 720]] as const) test(`every button is on the screen at ${w} by ${h}`, async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: w, height: h });
   await page.addInitScript(() => { localStorage.setItem('preferred-language', 'es'); localStorage.setItem('xsantcastx_consent', 'denied'); });
@@ -63,7 +63,7 @@ for (const [w, h] of [[390, 844], [844, 390], [1280, 720]] as const) test(`every
   await page.evaluate(() => (window as unknown as { __frontier: { hold(on: boolean): void } }).__frontier.hold(true));
   const press = (id: string) => page.evaluate(t => (document.querySelector(`[data-testid=${t}]`) as HTMLElement).click(), id);
   const fits = async (what: string) => {
-    const bad = await page.evaluate(([W, H]) => [...document.querySelectorAll('app-frontier button, app-frontier a, app-frontier h2')].map(e => ({ t: (e as HTMLElement).innerText, r: e.getBoundingClientRect(), b: e.matches('button, a') }))
+    const bad = await page.evaluate(([W, H]) => [...document.querySelectorAll('app-frontier button:not(.fr-sr), app-frontier a, app-frontier h2')].map(e => ({ t: (e as HTMLElement).innerText, r: e.getBoundingClientRect(), b: e.matches('button, a') }))
       .filter(({ r, b }) => r.left < 0 || r.top < 0 || r.right > W + 0.5 || r.bottom > H + 0.5 || (b && (r.width < 43.5 || r.height < 43.5))).map(x => x.t), [w, h]);
     expect(bad, what).toEqual([]);
   };
@@ -81,6 +81,7 @@ for (const [w, h] of [[390, 844], [844, 390], [1280, 720]] as const) test(`every
   await expect(page.getByTestId('fr-draft')).toBeVisible(slow);
   await fits('power cards');
   await press('fr-pick-0');
+  await call(page, x => { Object.assign(x.world().bases.find(b => b.id === 'me')!.mutations, Object.fromEntries(['boom', 'twins', 'giant', 'fire', 'ice', 'zap', 'vampire', 'undead', 'fast', 'spikes', 'split', 'gold'].map(m => [m, 3]))); x.run(0.1); });
   await press('fr-my');
   await expect(page.getByTestId('fr-my-plate')).toBeVisible(slow);
   await fits('my army');

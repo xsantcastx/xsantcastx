@@ -93,7 +93,7 @@ export type FrontierEvent =
   | { type: 'boom'; x: number; y: number; r: number; fire?: boolean }
   | { type: 'zap'; x1: number; y1: number; x2: number; y2: number }
   | { type: 'die'; id: number; kind: UnitKind; x: number; y: number; mine: boolean }
-  | { type: 'rise'; x: number; y: number }
+  | { type: 'rise'; id: number; x: number; y: number }
   | { type: 'built'; id: number; mine: boolean }
   | { type: 'fell'; id: number; kind: BuildingKind; x: number; y: number; mine: boolean }
   | { type: 'made'; id: number; kind: UnitKind }
@@ -142,7 +142,7 @@ const APART = 50;
 export const LAND_EDGE = APART + HALF + 14;
 /** Where the first four neighbours live; the other three plots are free to claim. */
 const NEIGHBOURS: readonly { land: number; side: Side; level: number }[] = [
-  { land: 1, side: 'hive', level: 1 }, { land: 3, side: 'human', level: 2 }, { land: 4, side: 'machine', level: 3 }, { land: 6, side: 'hive', level: 4 },
+  { land: 1, side: 'hive', level: 1 }, { land: 3, side: 'human', level: 2 }, { land: 4, side: 'machine', level: 3 }, { land: 6, side: 'hive', level: 5 },
 ];
 
 export function createFrontier(seed: number): Frontier {
@@ -202,7 +202,7 @@ function furnish(w: Frontier, base: Base): void {
 }
 
 function raise(w: Frontier, base: Base, kind: BuildingKind, x: number, y: number, level = 1, rot = 0, time = 0): Building {
-  const max = BUILDINGS[kind].hp * strength(level) * (1 + BALANCE.perThem * Math.max(0, base.level - 3));
+  const max = BUILDINGS[kind].hp * strength(level) * (1 + BALANCE.perThem * Math.max(0, base.level - 2));
   const b: Building = { id: w.next++, kind, owner: base.id, side: base.side, x, y, rot, hp: max, max, level, doneAt: w.time + time, cool: 0 };
   w.buildings.push(b);
   return b;
@@ -346,7 +346,7 @@ export function pick(w: Frontier, m: Mutation): boolean {
   if (!base || !w.draft?.includes(m)) return false;
   w.draft = null;
   base.mutations[m] = Math.min(MUTATION_MAX, has(base.mutations, m) + 1);
-  if (m === 'giant') for (const u of w.units) if (u.owner === ME) grow(u, base);
+  if (m === 'giant') for (const u of w.units) if (u.owner === ME && !(u.kind === 'hero' && w.formUntil > w.time)) grow(u, base);
   return true;
 }
 
@@ -361,17 +361,28 @@ export function transform(w: Frontier): boolean {
   blast(w, h, 5, 60);
   return true;
 }
+/** Back to your own body. */
+function unform(w: Frontier, h: Unit, base: Base): void {
+  w.formUntil = 0;
+  w.formReadyAt = w.time + BALANCE.formWait;
+  const share = h.hp / h.max;
+  h.max = UNITS.hero.hp;
+  grow(h, base);
+  h.hp = h.max * Math.max(0.5, share);
+}
 export const formOf = (w: Frontier, u: Unit): UnitKind => (u.kind === 'hero' && w.formUntil > w.time ? TITAN[u.side] : u.kind);
 
 // ── Units ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 function heroHome(w: Frontier, base: Base): void {
   const l = w.lands[base.land], max = UNITS.hero.hp * (base.side === 'hive' ? 1.4 : 1);
-  w.units.push({ id: w.next++, kind: 'hero', owner: base.id, side: base.side, from: 0, x: l.x, y: l.y + 5.5, hp: max, max, order: 'follow', px: 0, py: 0, face: Math.PI / 2, moving: 0, cool: 0, shotAt: -9 });
+  const u: Unit = { id: w.next++, kind: 'hero', owner: base.id, side: base.side, from: 0, x: l.x, y: l.y + 5.5, hp: max, max, order: 'follow', px: 0, py: 0, face: Math.PI / 2, moving: 0, cool: 0, shotAt: -9 };
+  grow(u, base);
+  w.units.push(u);
   w.goal = null;
 }
 const bigger = (m: Mutations): number => 1 + 0.45 * has(m, 'giant');
 function grow(u: Unit, base: Base): void {
-  const max = (u.kind === 'hero' ? UNITS.hero.hp * (u.side === 'hive' ? 1.4 : 1) : UNITS[u.kind].hp) * bigger(base.mutations) * (u.mini ? 0.45 : 1) * (1 + BALANCE.perThem * Math.max(0, base.level - 3));
+  const max = (u.kind === 'hero' ? UNITS.hero.hp * (u.side === 'hive' ? 1.4 : 1) : UNITS[u.kind].hp) * bigger(base.mutations) * (u.mini ? 0.45 : 1) * (1 + BALANCE.perThem * Math.max(0, base.level - 2));
   u.hp = (u.hp / u.max) * max;
   u.max = max;
 }
@@ -379,7 +390,12 @@ function grow(u: Unit, base: Base): void {
 export const sizeOf = (w: Frontier, u: Unit): number => (u.mini ? 0.62 : 1) * (1 + 0.16 * has(baseOf(w, u.owner)?.mutations ?? {}, 'giant'));
 
 function spawn(w: Frontier, base: Base, kind: UnitKind, x: number, y: number, from = 0, mini = false): Unit | null {
-  if (w.units.reduce((n, u) => n + (u.owner === base.id ? 1 : 0), 0) >= BALANCE.bodies) return null;
+  if (w.units.reduce((n, u) => n + (u.owner === base.id ? 1 : 0), 0) >= BALANCE.bodies) {
+    // A full field: a unit somebody paid for takes the place of a free copy.
+    const copy = mini ? undefined : w.units.find(u => u.owner === base.id && u.mini);
+    if (!copy) return null;
+    w.units = w.units.filter(u => u !== copy);
+  }
   const u: Unit = { id: w.next++, kind, owner: base.id, side: base.side, from, x, y, hp: 1, max: 1, order: 'guard', px: x, py: y, face: Math.PI / 2, moving: 0, cool: rand(w) * 0.5, shotAt: -9 };
   if (mini) u.mini = true;
   grow(u, base);
@@ -448,12 +464,12 @@ function fallen(w: Frontier, u: Unit, by?: Body): void {
     me.salvage += (u.mini ? 1 : 3) * (comboOn(me.mutations, 'jackpot') ? 3 : 1);
     w.formReadyAt -= BALANCE.formKill;
   }
-  if (u.kind === 'hero') { w.heroBackAt = w.time + BALANCE.heroBack; w.formUntil = 0; w.goal = null; w.events.push({ type: 'heroDown' }); return; }
+  if (u.kind === 'hero') { w.heroBackAt = w.time + BALANCE.heroBack; if (w.formUntil) w.formReadyAt = w.time + BALANCE.formWait; w.formUntil = 0; w.goal = null; w.events.push({ type: 'heroDown' }); return; }
   if (has(m, 'undead') && !u.rose && rand(w) < 0.34 * has(m, 'undead')) {
     u.rose = true;
     u.hp = u.max * (comboOn(m, 'deathless') ? 1 : 0.5);
     u.burnUntil = u.slowUntil = 0;
-    w.events.push({ type: 'rise', x: u.x, y: u.y });
+    w.events.push({ type: 'rise', id: u.id, x: u.x, y: u.y });
     return;
   }
   if (has(m, 'boom')) blast(w, u, 2.4 + 0.5 * has(m, 'boom'), (u.mini ? 12 : 22) * has(m, 'boom') * (UNITS[u.kind].room > 1 ? 2 : 1), comboOn(m, 'bombs'));
@@ -476,6 +492,7 @@ function beaten(w: Frontier, them: Base): void {
   const me = baseOf(w, ME);
   them.beaten = true;
   them.shieldUntil = w.time + BALANCE.shieldThem;
+  if (me && w.raids.some(r => r.by === them.id && r.on === ME)) { mend(w); calm(w); }
   w.raids = w.raids.filter(r => r.on !== them.id && r.by !== them.id);
   for (const u of w.units) if (u.owner === them.id) { u.hp = 0; w.events.push({ type: 'die', id: u.id, kind: u.kind, x: u.x, y: u.y, mine: false }); }
   for (const b of w.buildings) if (b.owner === them.id && b.hp > 0) { b.hp = 0; w.events.push({ type: 'fell', id: b.id, kind: b.kind, x: b.x, y: b.y, mine: false }); }
@@ -546,12 +563,7 @@ export function step(w: Frontier, dt: number): void {
     const h = hero(w);
     if (!h && w.heroBackAt <= w.time) heroHome(w, me);
     if (h && w.formUntil && w.formUntil <= w.time) {
-      w.formUntil = 0;
-      w.formReadyAt = w.time + BALANCE.formWait;
-      const share = h.hp / h.max;
-      h.max = UNITS.hero.hp;
-      grow(h, me);
-      h.hp = h.max * Math.max(0.5, share);
+      unform(w, h, me);
       w.events.push({ type: 'form', on: false });
     }
     if (w.wins > 0 && !w.draft && w.nextRaidAt - BALANCE.raidWarning <= w.time && !w.raids.length) {
@@ -559,7 +571,7 @@ export function step(w: Frontier, dt: number): void {
       if (w.nextRaidAt <= w.time) sendRaid(w);
     } else if (w.nextRaidAt < w.time + BALANCE.raidWarning) w.nextRaidAt = w.time + BALANCE.raidWarning + 5;
   }
-  for (const base of w.bases) if (base.beaten && base.shieldUntil - 60 <= w.time) furnish(w, base);
+  for (const base of w.bases) if (base.beaten && base.shieldUntil <= w.time) furnish(w, base);
   buildingsTick(w, dt);
   for (const j of w.jobs.slice()) if (j.doneAt <= w.time) hatch(w, j);
   for (const u of w.units.slice()) if (u.hp > 0) unitTick(w, u, dt);
@@ -610,6 +622,8 @@ function buildingsTick(w: Frontier, dt: number): void {
     if (b.doneAt > w.time) continue;
     if (b.doneAt > w.time - dt) w.events.push({ type: 'built', id: b.id, mine: b.owner === ME });
     if (d.job === 'mine') base.salvage += BALANCE.mine * strength(b.level) * (1 + 0.4 * has(base.mutations, 'gold')) * dt * (b.owner === ME ? 1 : 0.1);
+    // The heart itself brings in a little, so nobody is ever broke with no way out.
+    if (d.job === 'heart' && b.owner === ME) base.salvage += BALANCE.heart * dt;
     // The hive's helper heals what stands near it.
     if (b.side === 'hive' && b.hp < b.max && helped(w, b)) b.hp = Math.min(b.max, b.hp + 6 * dt);
     if (!d.gun) continue;
@@ -650,9 +664,10 @@ function unitTick(w: Frontier, u: Unit, dt: number): void {
   let gx = u.x, gy = u.y, going = false;
   if (you) {
     if (w.steer.x || w.steer.y) { w.goal = null; gx = u.x + w.steer.x * 5; gy = u.y + w.steer.y * 5; going = true; } else if (w.goal) { gx = w.goal.x; gy = w.goal.y; going = true; } else {
-      // On a raid with nothing left in reach: on to their heart, without being told.
-      const on = w.raids.find(r => r.by === ME)?.on, heart = on && !foe && w.time - (u.hurtAt ?? -9) > 1 ? heartOf(w, on) : undefined;
-      if (heart && dist(u, heart) < HALF * 2) { gx = heart.x; gy = heart.y; going = true; }
+      // On a raid with nothing in reach: up to whoever is near, or on to their heart, without being told.
+      const on = w.raids.find(r => r.by === ME)?.on, brave = reach < 4 || w.time - (u.hurtAt ?? -9) > 1;
+      const next = on && brave ? (!foe ? heartOf(w, on) : dist(u, foe) - ('order' in foe ? UNITS[(foe as Unit).kind].r : wide(foe as Building)) > reach ? foe : undefined) : undefined;
+      if (next && dist(u, next) < HALF * 2) { gx = next.x; gy = next.y; going = true; }
     }
   } else if (u.order === 'follow') {
     const h = hero(w) ?? heartOf(w, u.owner);
@@ -737,7 +752,8 @@ function look(w: Frontier, u: Unit, reach: number): Body | undefined {
   const guard = u.order === 'guard' && u.kind !== 'hero', l = w.lands[baseOf(w, u.owner)!.land];
   const body = nearest(w, u, reach, x => hostile(u, x) && (!guard || dist(x, l) < HALF + 13));
   if (body) return body;
-  if (guard) return undefined;
+  // Guards come from the far side of the base for whoever is raiding it.
+  if (guard) return nearest(w, u, HALF * 3, x => x.raid === u.owner && dist(x, l) < HALF + 6);
   const on = u.raid ?? (u.kind === 'hero' ? w.raids.find(r => r.by === ME)?.on : undefined);
   let best: Building | undefined, d = Infinity;
   for (const b of w.buildings) {
@@ -762,8 +778,10 @@ export function away(w: Frontier, seconds: number): AwayReport | null {
   if (!me || seconds < 300) { w.time += Math.max(0, seconds); return null; }
   w.raids = [];
   w.units = w.units.filter(u => u.raid !== ME);
+  const you = hero(w);
+  if (w.formUntil && you) unform(w, you, me);
   w.time += seconds;
-  w.formUntil = 0;
+  w.nextRaidAt = Infinity; // the one below is the only one
   for (const j of w.jobs) j.doneAt = Math.min(j.doneAt, w.time);
   order(w, 'guard');
   for (const u of w.units) if (u.owner === ME) { u.hp = u.max; if (u.kind !== 'hero') { u.x = u.px; u.y = u.py; } }
@@ -774,8 +792,7 @@ export function away(w: Frontier, seconds: number): AwayReport | null {
   if (hours >= 1 && w.wins > 0) {
     step(w, 1 / 30);
     // You are not there to help: the hero sits this one out.
-    const you = hero(w);
-    w.units = w.units.filter(u => u !== you);
+    w.units = w.units.filter(u => u.kind !== 'hero' || u.owner !== ME);
     w.heroBackAt = Infinity;
     sendRaid(w);
     const by = w.raids.find(r => r.on === ME)?.by;
@@ -790,7 +807,7 @@ export function away(w: Frontier, seconds: number): AwayReport | null {
     w.heroBackAt = 0;
   }
   me.salvage += mined;
-  w.nextRaidAt = w.time + BALANCE.raidEvery;
+  w.nextRaidAt = Math.max(Number.isFinite(w.nextRaidAt) ? w.nextRaidAt : 0, w.time + BALANCE.raidEvery);
   w.events = [];
   return { hours, mined, raid: report };
 }

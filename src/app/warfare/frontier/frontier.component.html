@@ -35,6 +35,8 @@
     @case ('land') {
       <h1 class="fr-where">{{ t('frontier.where') }}</h1>
       <div class="fr-row fr-row-one"><button type="button" class="fr-btn" (click)="game!.backToSides()">{{ t('frontier.back') }}</button></div>
+      <!-- The plots are tapped on the land itself; these are the same three for the keyboard and for screen readers. -->
+      @for (l of h.free; track l) { <button type="button" class="fr-sr" (click)="game!.settleOn(l)">{{ t('frontier.pickLand') }} {{ $index + 1 }}</button> }
     }
     @case ('play') {
       <div class="fr-tl" data-testid="fr-purse">
@@ -95,7 +97,7 @@
                 </div>
               }
               @case ('attack') {
-                <button type="button" class="fr-side-btn" (click)="game!.back()" data-testid="fr-back" [attr.aria-label]="t('frontier.back')"><svg viewBox="0 0 24 24"><path [attr.d]="signs.back"/></svg></button>
+                <button type="button" class="fr-side-btn" [class.pulse]="h.pulse === 'back'" (click)="game!.back()" data-testid="fr-back" [attr.aria-label]="t('frontier.back')"><svg viewBox="0 0 24 24"><path [attr.d]="signs.back"/></svg></button>
                 @for (f of h.foes; track f.id) {
                   <button type="button" class="fr-card" [class.dim]="f.shield > 0" [class.pulse]="h.pulse === 'card-' + f.id" (click)="game!.attack(f.id)" [attr.data-testid]="'fr-foe-' + f.id">
                     <img [src]="heart(f.side)" alt=""><b>{{ t('frontier.name.' + f.id) }}</b>

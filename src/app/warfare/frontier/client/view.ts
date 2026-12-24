@@ -4,7 +4,7 @@
  */
 import {
   Color, DirectionalLight, DoubleSide, type Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type Object3D, OrthographicCamera, PCFShadowMap, Plane,
-  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RingGeometry, Scene, Vector2, Vector3, ACESFilmicToneMapping, WebGLRenderer,
+  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RingGeometry, Scene, SkinnedMesh, Vector2, Vector3, ACESFilmicToneMapping, WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { FrameGovernor } from '../../client/frame-governor';
@@ -22,6 +22,8 @@ const EYE = new Vector3(1, 1.02, 1).normalize().multiplyScalar(260);
 const NEAR = 13.5, PLOT_VIEW = 16.5, FAR = 62;
 export const SIDE_COLOR: Readonly<Record<Side, number>> = { human: 0xe0903c, hive: 0xe0503a, machine: 0x7fc4d6 };
 const MINE = 0x5fd4c4, THEIRS = 0xff5038, CAN = 0x8fe07a, CANNOT = 0xff4a30;
+
+let opened: Promise<unknown> | null = null;
 
 interface Shown { fig: Figure; kind: UnitKind; dead: number; seen: boolean; x: number; y: number }
 interface Stand { o: Group; b: Building; dust: number }
@@ -97,9 +99,9 @@ export class FrontierView {
 
   /** Fetch and build everything that does not depend on the game. */
   async load(on: (share: number) => void): Promise<void> {
-    await openTools(this.phone);
+    // Once for each visit to the site, not for each visit to the page.
+    await (opened ??= openTools(this.phone).then(() => loadParts(on)).catch((e: unknown) => { opened = null; throw e; }));
     this.sparks.open();
-    await loadParts(on);
     this.scene.add(ground());
   }
 
@@ -190,7 +192,7 @@ export class FrontierView {
         s.burst(e.mine ? 0xb03020 : 0xc02818, e.x, 1, e.y, 8, 4, 0.35, 0.5);
         break;
       }
-      case 'rise': s.burst(0x70ff90, e.x, 0.4, e.y, 18, 3, 0.6, 0.9, -3); break;
+      case 'rise': this.drop(e.id); s.burst(0x70ff90, e.x, 0.4, e.y, 18, 3, 0.6, 0.9, -3); break;
       case 'built': { const b = this.stands.get(e.id); if (b && e.mine) s.burst(0xffe0a0, b.b.x, 0.4, b.b.y, 24, 5, 0.4, 0.7, 2); break; }
       case 'fell': {
         s.one(0xffb060, e.x, 1.2, e.y, 8, 0.3);
@@ -291,7 +293,7 @@ export class FrontierView {
     for (const u of w.units) {
       const kind = formOf(w, u);
       let s = this.units.get(u.id);
-      if (s && s.kind !== kind) { this.scene.remove(s.fig.o); s = undefined; }
+      if (s && s.kind !== kind) { this.drop(u.id); s = undefined; }
       if (!s) { s = { fig: figure(kind, u.side, u.mini), kind, dead: 0, seen: true, x: u.x, y: u.y }; this.scene.add(s.fig.o); this.units.set(u.id, s); }
       s.seen = true;
       s.x = u.x;
@@ -314,11 +316,19 @@ export class FrontierView {
       s.dead += dt;
       s.fig.pose(dt, { moving: 0, shotAge: 9, aim: 0 });
       if (s.dead > 2.6) s.fig.o.position.y -= dt * 0.6;
-      if (s.dead > 4.2) { this.scene.remove(s.fig.o); this.units.delete(id); }
+      if (s.dead > 4.2) this.drop(id);
     }
     this.rings.count = rings;
     this.rings.instanceMatrix.needsUpdate = true;
     if (this.rings.instanceColor) this.rings.instanceColor.needsUpdate = true;
+  }
+  /** Take a body away, with the bone textures it held on the graphics card. */
+  private drop(id: number): void {
+    const s = this.units.get(id);
+    if (!s) return;
+    this.scene.remove(s.fig.o);
+    s.fig.o.traverse(o => { if (o instanceof SkinnedMesh) o.skeleton.dispose(); });
+    this.units.delete(id);
   }
   private aim(w: Frontier, u: Unit): number {
     const t = u.target ? w.units.find(x => x.id === u.target) ?? w.buildings.find(x => x.id === u.target) : undefined;

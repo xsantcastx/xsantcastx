@@ -44,6 +44,8 @@ export interface Hud {
   hint: string | null;
   pulse: string | null;
   map: boolean;
+  /** Plots nobody has claimed. */
+  free: number[];
 }
 export interface Hooks {
   onHud(h: Hud): void;
@@ -66,7 +68,6 @@ export class FrontierGame {
   private chosen = 0;
   private placing: { kind: BuildingKind; x: number; y: number } | null = null;
   private map = false;
-  private guarding = false;
   private notice: (Notice & { until: number }) | null = null;
   private real = 0;
   private lag = 0;
@@ -74,6 +75,7 @@ export class FrontierGame {
   private hudAt = 0;
   private savedAt = 0;
   private raf = 0;
+  private hiddenAt = 0;
   private stopped = false;
   private readonly keys = new Set<string>();
   private readonly touches = new Map<number, { x: number; y: number; x0: number; y0: number; moved: boolean }>();
@@ -94,7 +96,6 @@ export class FrontierGame {
     if (old) {
       this.w = old.w;
       report = away(this.w, Math.max(0, (Date.now() - old.at) / 1000));
-      this.guarding = !!report;
     }
     const me = baseOf(this.w, ME);
     this.view.settle(this.w);
@@ -168,7 +169,7 @@ export class FrontierGame {
       case 'made': play('pickup', 0.6); break;
       case 'form': if (e.on) play('screech'); break;
       case 'warning': play('screech', 1); this.say('warning', 'bad', undefined, 8); break;
-      case 'won': play('find_epic', 1); this.say('won', 'good', { loot: e.loot, name: this.on.name(e.on) }, 6); this.panel = 'home'; break;
+      case 'won': play('find_epic', 1); this.say('won', 'good', { loot: e.loot, name: this.on.name(e.on) }, 6); this.panel = 'home'; this.placing = null; break;
       case 'lostRaid': this.say('lostRaid', 'plain'); break;
       case 'held': play('kill', 1); this.say('held', 'good', { loot: e.loot }, 6); break;
       case 'robbed': play('death', 1); this.say('robbed', 'bad', { loss: e.loss }, 7); break;
@@ -185,7 +186,7 @@ export class FrontierGame {
     this.hud();
   }
   backToSides(): void { this.phase = 'side'; this.hud(); }
-  private settleOn(land: number): void {
+  settleOn(land: number): void {
     if (!claim(this.w, this.side, land)) return;
     this.phase = 'play';
     this.sfx.play('door_bang');
@@ -230,13 +231,12 @@ export class FrontierGame {
     this.sfx.play('scrap');
     this.hud();
   }
-  orders(o: 'follow' | 'guard'): void { order(this.w, o); this.guarding = o === 'guard'; this.w.events = this.w.events.filter(e => e.type !== 'lostRaid'); this.say(o, 'plain', undefined, 2); }
+  orders(o: 'follow' | 'guard'): void { order(this.w, o); this.w.events = this.w.events.filter(e => e.type !== 'lostRaid'); this.say(o, 'plain', undefined, 2); }
   attack(id: string): void {
     const no = raid(this.w, id);
     if (no) return this.refuse(no);
     this.panel = 'home';
     this.map = false;
-    this.guarding = false;
     this.sfx.play('screech');
     this.say('go', 'plain', { name: this.on.name(id) }, 3);
   }
@@ -269,7 +269,7 @@ export class FrontierGame {
   // ── Mouse, thumbs and keys ───────────────────────────────────────────────────────────────────────────────────
   private listen(): void {
     const o = { signal: this.off.signal }, c = this.over;
-    c.addEventListener('pointerdown', e => { c.setPointerCapture?.(e.pointerId); const p = this.at(e); this.touches.set(e.pointerId, { ...p, x0: p.x, y0: p.y, moved: this.touches.size > 0 }); this.spread = this.apart(); }, o);
+    c.addEventListener('pointerdown', e => { if (e.button) return; for (const t of this.touches.values()) t.moved = true; c.setPointerCapture?.(e.pointerId); const p = this.at(e); this.touches.set(e.pointerId, { ...p, x0: p.x, y0: p.y, moved: this.touches.size > 0 }); this.spread = this.apart(); }, o);
     c.addEventListener('pointermove', e => {
       const p = this.at(e), t = this.touches.get(e.pointerId);
       if (!t) { if (this.phase === 'land') this.view.hoverLand = this.landAt(p.x, p.y); return; }
@@ -283,7 +283,10 @@ export class FrontierGame {
     c.addEventListener('pointerup', up, o);
     c.addEventListener('pointercancel', up, o);
     c.addEventListener('wheel', e => { e.preventDefault(); this.view.pinch(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { ...o, passive: false });
-    addEventListener('resize', () => this.view.resize(), o);
+    // Also when only the page changes, as when the consent bar goes away.
+    const size = new ResizeObserver(() => { if (this.phase !== 'load') this.view.resize(); });
+    size.observe(c);
+    this.off.signal.addEventListener('abort', () => size.disconnect());
     addEventListener('keydown', e => {
       if (e.target instanceof HTMLInputElement) return;
       this.keys.add(e.code);
@@ -292,8 +295,20 @@ export class FrontierGame {
     }, o);
     addEventListener('keyup', e => this.keys.delete(e.code), o);
     addEventListener('blur', () => this.keys.clear(), o);
-    document.addEventListener('visibilitychange', () => { this.keys.clear(); if (document.hidden) this.write(); }, o);
+    document.addEventListener('visibilitychange', () => { this.keys.clear(); if (document.hidden) { this.hiddenAt = Date.now(); this.write(); } else this.woke(); }, o);
     addEventListener('pagehide', () => this.write(), o);
+  }
+  /** A tab or an installed app that slept through the night: the same as coming back to the page. */
+  private woke(): void {
+    const gone = (Date.now() - this.hiddenAt) / 1000;
+    if (this.phase !== 'play' || !this.hiddenAt || gone < 300 || this.w.draft) return;
+    this.drain();
+    const r = away(this.w, gone);
+    this.panel = 'home';
+    this.placing = null;
+    this.write();
+    this.hud();
+    if (r) this.on.onAway(r);
   }
   private at(e: PointerEvent): { x: number; y: number } { const r = this.over.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   private apart(): number { const [a, b] = [...this.touches.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; }
@@ -351,14 +366,14 @@ export class FrontierGame {
     if (this.panel === 'building' && !b) this.panel = 'home';
     const { hint, pulse } = me ? this.guide(me, raiding) : { hint: null, pulse: null };
     this.on.onHud({
-      phase: this.phase, side, panel: this.panel, salvage: Math.floor(money), used: room.used, room: room.room, heart: heart ? heart.hp / heart.max : 1, wins: w.wins, raiding, raided: w.raids.some(r => r.on === ME), guard: this.guarding,
+      phase: this.phase, side, panel: this.panel, salvage: Math.floor(money), used: room.used, room: room.room, heart: heart ? heart.hp / heart.max : 1, wins: w.wins, raiding, raided: w.raids.some(r => r.on === ME), guard: !w.units.some(u => u.owner === ME && u.kind !== 'hero' && u.order !== 'guard'),
       form: { share: Math.max(0, Math.min(1, 1 - (w.formReadyAt - w.time) / BALANCE.formWait)), ready: w.formReadyAt <= w.time && !w.formUntil && !!hero(w), left: Math.max(0, Math.ceil(w.formUntil - w.time)) },
       build: kindsOf(side).filter(k => BUILDINGS[k].job !== 'heart').map(kind => ({ kind, cost: BUILDINGS[kind].cost, have: w.buildings.filter(x => x.owner === ME && x.kind === kind).length, poor: money < BUILDINGS[kind].cost })),
       units: [BUILDINGS[kindFor(side, 'small')].makes!, BUILDINGS[kindFor(side, 'big')].makes!, TITAN[side]].map(kind => this.unitCard(kind, side, money, room)),
       foes: w.bases.filter(x => x.id !== ME).map(x => ({ id: x.id, side: x.side, level: x.level, shield: Math.max(0, Math.ceil(x.shieldUntil - w.time)) })).sort((x, y) => x.level - y.level),
       chosen: b ? { kind: b.kind, level: b.level, cost: upgradeCost(b), poor: money < upgradeCost(b), top: b.level >= BALANCE.maxLevel, busy: b.doneAt > w.time, heart: BUILDINGS[b.kind].job === 'heart' } : null,
       placing: this.placing ? { kind: this.placing.kind, ok: !canPlace(w, ME, this.placing.kind, this.placing.x, this.placing.y) } : null,
-      draft: w.draft, mutations: me?.mutations ?? {}, combos: combosOf(me?.mutations ?? {}), notice: this.notice, hint, pulse, map: this.map,
+      draft: w.draft, mutations: me?.mutations ?? {}, combos: combosOf(me?.mutations ?? {}), notice: this.notice, hint, pulse, map: this.map, free: this.phase === 'land' ? freeLands(w).map(l => l.id) : [],
     });
   }
   private unitCard(kind: UnitKind, side: Side, money: number, room: { used: number; room: number }): UnitCard {
@@ -371,18 +386,21 @@ export class FrontierGame {
   private guide(me: Base, raiding: string | null): { hint: string | null; pulse: string | null } {
     const w = this.w, p = this.panel, say = (hint: string | null, pulse: string | null = null) => ({ hint: hint && `frontier.guide.${hint}`, pulse });
     const have = (job: 'mine' | 'small' | 'gun') => w.buildings.filter(b => b.owner === ME && b.kind === kindFor(me.side, job)).length;
-    const small = BUILDINGS[kindFor(me.side, 'small')].makes!, d = UNITS[small];
     if (p === 'place') return say('put', 'put');
     if (p === 'building' || this.map) return say(this.map ? 'map' : null);
-    if (raiding) return w.formReadyAt <= w.time && !w.formUntil ? say('form', 'form') : say(w.wins < 2 ? 'fight' : null);
-    if (w.raids.length) return w.formReadyAt <= w.time && !w.formUntil ? say('form', 'form') : say('defend');
+    const ready = w.formReadyAt <= w.time && !w.formUntil && !!hero(w), form = p === 'home' ? 'form' : 'back';
+    const small = BUILDINGS[kindFor(me.side, 'small')].makes!, d = UNITS[small];
+    // Everybody fell and the fight goes on: whoever hatches now runs after you.
+    if (raiding && !army(w, ME).used && makerOf(w, ME, small)) return p === 'army' ? say(me.salvage < d.cost ? 'save' : 'more', `card-${small}`) : say('more', p === 'home' ? 'army' : 'back');
+    if (raiding) return ready ? say('form', form) : say(w.wins < 2 ? 'fight' : null);
+    if (w.raids.some(x => x.on === ME)) return ready ? say('form', form) : say('defend');
     const need = (job: 'mine' | 'small' | 'gun', hint: string) => {
       if (p === 'build') return me.salvage < BUILDINGS[kindFor(me.side, job)].cost ? say('save') : say(`${hint}Card`, `card-${kindFor(me.side, job)}`);
       return say(hint, p === 'home' ? 'build' : 'back');
     };
     if (!have('mine')) return need('mine', 'mine');
     if (!have('small')) return need('small', 'small');
-    const n = army(w, ME).used, want = w.wins ? 4 : 6;
+    const n = army(w, ME).used, want = w.wins ? 4 : 8;
     if (n < want) {
       if (!makerOf(w, ME, small)) return say('soon');
       if (p === 'army') return me.salvage < d.cost ? say('save') : say('units', `card-${small}`);

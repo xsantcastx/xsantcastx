@@ -310,6 +310,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 
 ---
 
+> **2026-12-24, Warfare: the Frontier (owner: "StarCraft style, but like open world… your own zone", "for like
+> 10-year-olds just to click here, here, here"):** `/play/warfare/frontier`, a page of its own beside the war with its own
+> save. Be the Humans, the Hive or the Machines, tap a plot, build, make an army, raid four bot neighbours, stack twelve
+> powers and turn into a giant. Runs in the browser only: no server, no protocol change. Card
+> `docs/warfare/design/frontier.md`. Watch: real phones not measured.
+
 ## The vision
 
 Every page in the navbar is a **place in the game world**. You walk to the
