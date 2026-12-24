@@ -42,6 +42,7 @@ async function settle(page: Page, side: string, jobs: string[]): Promise<void> {
   await expect(page.getByTestId('fr-attack')).toBeVisible(slow);
 }
 async function goOnline(page: Page, name: string): Promise<void> {
+  await call(page, h => h.meet());
   await press(page, 'fr-attack');
   await expect(page.getByTestId('fr-net')).toBeVisible(slow);
   await press(page, 'fr-net');
@@ -79,6 +80,11 @@ for (const [w, h, lang] of [[1280, 720, 'en'], [390, 844, 'es'], [667, 375, 'es'
   await call(page, x => x.hold(true));
 
   await settle(page, 'hive', ['mine', 'small', 'gun', 'gun']);
+  // Before the database has answered nobody is asked to sign in.
+  await press(page, 'fr-attack');
+  await expect(page.getByTestId('fr-foe-b1')).toBeVisible(slow);
+  await expect(page.getByTestId('fr-net')).toHaveCount(0);
+  await press(page, 'fr-back');
   await goOnline(page, `${tag}-ann`);
   const row = (await cloud(page))['frontier-bases/ann'];
   expect(Object.keys(row).sort()).toEqual(['b', 'm', 'side', 'u', 'updated', 'wins']);
@@ -86,7 +92,6 @@ for (const [w, h, lang] of [[1280, 720, 'en'], [390, 844, 'es'], [667, 375, 'es'
 
   await become(page, 'bob');
   await settle(page, 'human', ['mine', 'small', 'gun']);
-  await call(page, x => x.meet());
   await goOnline(page, `${tag}-bob`);
   await call(page, x => { x.run(0.1); });
   const ann = page.getByTestId('fr-foe-p:ann');

@@ -29,6 +29,8 @@ const put = (k: string, v: string | null): void => { try { if (v === null) local
 export class Online {
   /** Your own id, once we know who is signed in. */
   me: string | null = null;
+  /** The database answered: without that nobody is asked to sign in for nothing. */
+  open = false;
   private popupFailed = false;
   private sent = '';
   private sentAt = 0;
@@ -120,11 +122,12 @@ export class Online {
   /** Other players' bases, the ones closest to your own strength first. */
   async players(): Promise<Visitor[]> {
     const kept = this.kept();
-    if (kept) return kept;
+    if (kept) { this.open = true; return kept; }
     try {
       const { db, api } = await this.db();
       const rows = await api.getDocs(api.query(api.collection(db, BASES), api.orderBy('updated', 'desc'), api.limit(ROWS)));
       const list: Visitor[] = rows.docs.flatMap(d => this.read(d.id, d.data()));
+      this.open = true;
       put(LIST, JSON.stringify({ at: Date.now(), list }));
       return list.filter(v => v.id !== playerId(this.me ?? ''));
     } catch { return []; }
