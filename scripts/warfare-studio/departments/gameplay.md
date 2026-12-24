@@ -14,6 +14,8 @@ rules; a spec beside it; a ledger row kind for everything it does.
 - `npm run studio -- gameplay duels [--n 40]` fights one bot at each Heat, as someone who does nothing and as a
   beginner: time to the first shot, time to die, how often the beginner wins. Run it after any change to
   `BOT_SKILL` (`sim/bots.ts`), gun damage or health.
+- `npm run studio -- gameplay machines [--n 100]` fights a squad of machines against five bots and against twenty of the
+  dead, and measures what a machine costs a step. Run it after any change to `MACHINES` or `MACHINE` (`sim/machines.ts`).
 
 **Gates:** `front-plays` (3 minutes of bot play produce real fights), `bots-fair` (bots give you time to react and get
 deadlier with Heat), `specs-cover-sim` (every sim module is

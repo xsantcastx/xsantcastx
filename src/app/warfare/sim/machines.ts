@@ -29,6 +29,9 @@ export type Side = 'humans' | 'hive' | 'robots';
 export type MachineOrder = { do: 'follow'; id: string } | { do: 'guard' | 'attack'; x: number; y: number };
 
 // ── Numbers ────────────────────────────────────────────────────────────────
+// Tuned with `npm run studio -- gameplay machines` (200 fights of each, 2026-12-24): five of them (squad(5): two Androids, a
+// Drone, a Sentinel, a Mender) beat five Heat 3 bots in 41 fights of 100, and stop a wave of twenty Walkers and Runners at the
+// price of two of the five. At the design card's first guesses the bots won every time and the dead cost them one.
 
 export interface MachineType {
   hp: number;
@@ -52,33 +55,35 @@ export interface MachineType {
 
 const deg = Math.PI / 180;
 export const MACHINES: Readonly<Record<MachineKind, MachineType>> = {
-  // The line. Two and a half soldiers of health (a second and a half of a rifle that never misses), slower than you: outrun it, do not outshoot two.
-  android: { hp: 260, speed: 120, sight: 12 * TILE, fov: 200 * deg, turn: 5, range: 9 * TILE, near: 3.5 * TILE, radius: 12, foot: SOLDIER_RADIUS, eye: 0.92, repair: 3, row: 0, worth: 5 },
-  // The eye. Faster than a runner and thin as paper: three rifle rounds. It sees all round, which is why it goes first.
-  drone: { hp: 45, speed: 190, sight: 12 * TILE, fov: 360 * deg, turn: 8, range: 5 * TILE, near: 2 * TILE, radius: 9, foot: 8, eye: 1.5, repair: 2, row: 0, worth: 3 },
-  // The gun. Walks at a third of your pace and turns so slowly that whoever runs round it gets its back.
-  sentinel: { hp: 640, speed: 62, sight: 13 * TILE, fov: 150 * deg, turn: 1.3, range: 11 * TILE, near: 0, radius: 17, foot: SOLDIER_RADIUS, eye: 0.95, repair: 5, row: 2, worth: 10 },
-  // The welder. No gun, so it is worth the walk to reach it: everything else is.
-  mender: { hp: 180, speed: 125, sight: 9 * TILE, fov: 360 * deg, turn: 5, range: 5 * TILE, near: 5 * TILE, radius: 13, foot: SOLDIER_RADIUS, eye: 0.9, repair: 3, row: 3, worth: 6 },
-  // The boss of a push: as much health as the Zombie King, and slower than a Walker. Its feet need a street: it never goes indoors.
-  colossus: { hp: 2600, speed: 48, sight: 14 * TILE, fov: 150 * deg, turn: 0.9, range: 9 * TILE, near: 0, radius: 32, foot: 22, eye: 1.6, repair: 10, row: 1, worth: 25 },
+  // The line. Two thirds of a magazine that never misses, and slower than you: beat one alone, run from three.
+  android: { hp: 360, speed: 120, sight: 12 * TILE, fov: 200 * deg, turn: 5, range: 10 * TILE, near: 3.5 * TILE, radius: 12, foot: SOLDIER_RADIUS, eye: 0.92, repair: 3, row: 0, worth: 5 },
+  // The eye. Faster than a runner and thin as paper: five rifle rounds. It sees all round, which is why it goes first.
+  drone: { hp: 90, speed: 190, sight: 12 * TILE, fov: 360 * deg, turn: 8, range: 5 * TILE, near: 2 * TILE, radius: 9, foot: 8, eye: 1.5, repair: 2, row: 0, worth: 3 },
+  // The gun. Two magazines from the front, one from behind. Walks at a third of your pace and turns so slowly that whoever runs round it gets its back.
+  sentinel: { hp: 1000, speed: 62, sight: 13 * TILE, fov: 150 * deg, turn: 1.3, range: 11 * TILE, near: 0, radius: 17, foot: SOLDIER_RADIUS, eye: 0.95, repair: 5, row: 2, worth: 10 },
+  // The welder. No gun, so it is worth the walk to reach it: everything else is. A Runner catches it.
+  mender: { hp: 240, speed: 110, sight: 9 * TILE, fov: 360 * deg, turn: 5, range: 5 * TILE, near: 5 * TILE, radius: 13, foot: SOLDIER_RADIUS, eye: 0.9, repair: 3, row: 3, worth: 6 },
+  // The boss of a push: half as much health again as the Zombie King, and slower than a Walker. A squad's work: alone it loses to five bots. Its feet need a street: it never goes indoors.
+  colossus: { hp: 3600, speed: 48, sight: 14 * TILE, fov: 150 * deg, turn: 0.9, range: 11 * TILE, near: 0, radius: 32, foot: 22, eye: 1.6, repair: 10, row: 1, worth: 25 },
 };
 
 export const MACHINE = {
-  /** Three rounds, then a rest long enough to cross a street in. A round lands on somebody standing still at nine tiles three times in four. */
-  burst: { rounds: 3, every: 0.12, rest: 1.1, damage: 8, spread: 0.05 },
+  /** Three rounds, then a rest long enough to cross a street in. A round lands on somebody standing still at ten tiles two times in three. */
+  burst: { rounds: 3, every: 0.12, rest: 0.9, damage: 11, spread: 0.05 },
   /** The zap is there to be noticed, the mark is what kills: this much more from every machine, this long. */
-  zap: { every: 0.9, damage: 5, orbit: 3.2 * TILE, mark: 4, more: 1.25 },
-  /** The line: everybody within `half` of it when it goes off. One step to the side is enough, and there is a second to take it. */
-  cannon: { wind: 1.1, rest: 1.6, damage: 45, half: 16 },
-  /** A Mender welds one machine at a time, this fast, from this close. Two riflemen undo it easily: shoot it first. */
-  weld: { perS: 18, reach: 5 * TILE, look: 14 * TILE, tell: 0.5 },
+  zap: { every: 0.9, damage: 6, orbit: 3.2 * TILE, mark: 4, more: 1.25 },
+  /** The line: everybody within `half` of it when it goes off. A step to the side is enough, and there is a second to take it, so it hits hard. */
+  cannon: { wind: 1.1, rest: 1.1, damage: 60, half: 20 },
+  /** A Mender welds one machine at a time, this fast, from this close. A rifle undoes it four times over: shoot either of them, but not the third one. */
+  weld: { perS: 40, reach: 5 * TILE, look: 14 * TILE, tell: 0.5 },
   /** The foot comes down: out of the circle in 0.6 s at a run, and there are 1.1. */
   stomp: { wind: 1.1, reach: 2.6 * TILE, radius: 3 * TILE, damage: 55, rest: 1.8 },
-  /** The cannons rake a lane two tiles wide. The way out is sideways. */
-  sweep: { wind: 1.2, length: 9 * TILE, half: TILE, damage: 40, rest: 2.2 },
+  /** The cannons rake a lane not quite three tiles wide. The way out is sideways, a quarter of a second at a run from its middle. */
+  sweep: { wind: 1.2, length: 11 * TILE, half: 1.4 * TILE, damage: 55, rest: 1.2 },
   /** A hit on the core, within this angle of straight behind, counts double. Anything that blows up counts half as much again, from any side. */
   back: { half: 60 * deg, times: 2 }, blast: 1.5,
+  /** The dead tear at cables and joints: their bites do this many times more than to a soldier, so an Android lasts about as many bites. At one times, a squad beat twenty of them and lost nobody. */
+  torn: 4,
   /** The kinds with a core to hit. */
   cored: ['sentinel', 'colossus'] as readonly MachineKind[],
   /** Seconds unhurt before it starts to mend itself. */
@@ -95,8 +100,8 @@ export const MACHINE = {
   leash: 8 * TILE,
   /** On the march: files this far apart, rows this far behind each other (tiles), and nobody gets further ahead of the slowest than one tile. */
   file: 1.4 * TILE, rowGap: 2,
-  /** Looks for a better next step this often; and walks straight to anything this near that it can. */
-  way: 0.25, straight: 7 * TILE,
+  /** Looks for a better next step this often; and walks straight to anything this near that it can; along a way it looks this far ahead. */
+  way: 0.25, straight: 7 * TILE, ahead: 10 * TILE,
   /** After a search for a way of d tiles, nobody searches again for `rest + each * d` seconds: about a tenth of a step's time at worst. */
   search: { rest: 0.05, each: 0.004 },
   /** How far gunfire and blows carry to the dead. A Hornet is 450. */
@@ -212,12 +217,12 @@ export function bootMachine(w: World, kind: MachineKind, x: number, y: number, m
 
 /**
  * What to build with `n` places, in the order to build it: mostly Androids, a Mender for every six, eyes and guns in
- * between; from ten on one Colossus instead of three of them. One place in the mix is rolled, so two squads differ.
+ * between, and from ten on one Colossus. One place in the mix is rolled, so two squads differ.
  */
 export function squad(n: number, rand: () => number): MachineKind[] {
   const out: MachineKind[] = [];
   let left = n;
-  if (n >= 10) { out.push('colossus'); left -= 3; }
+  if (n >= 10) { out.push('colossus'); left--; }
   const some = (kind: MachineKind, k: number) => { for (; k > 0 && left > 0; k--, left--) out.push(kind); };
   some('mender', n < 4 ? 0 : Math.max(1, Math.round(n / 6)));
   some('sentinel', n < 3 ? 0 : Math.max(1, Math.round(n / 6)));
@@ -314,7 +319,7 @@ function sense(w: World, st: MachineState, z: Machine, hooks: MachineHooks): voi
     const d = far(z, f.body);
     if (d > MACHINE.aware && f.id !== old?.id && Math.abs(turned(toward(z, f.body) - z.aim)) > t.fov / 2) continue;
     const lit = st.marks.has(f.id);
-    const score = d * (f.id === old?.id ? 0.7 : 1) * (z.kind === 'drone' ? (lit ? 1.6 : 1) : lit ? 0.8 : 1) * (f.dead && d > 4 * TILE ? 1.3 : 1);
+    const score = d * (f.id === old?.id ? 0.7 : 1) * (z.kind === 'drone' ? (lit ? 1.6 : 1) : lit ? 0.6 : 1) * (f.dead && d > 4 * TILE ? 1.3 : 1);
     if (score >= best || !hooks.sees(w, z.x, z.y, t.eye, f.body.x, f.body.y, f.head)) continue;
     best = score; pick = f;
   }
@@ -369,7 +374,7 @@ function fight(c: Turn): boolean {
     if (w.time >= m.nextAct && on) { m.rounds = MACHINE.burst.rounds; return true; }
     // Between bursts it walks: back when they come close, else from side to side.
     const side = Math.sin(w.time * 0.9 + z.id * 2.4) > 0 ? 1 : -1, go = d < t.near ? a + Math.PI : a + side * Math.PI / 2;
-    walk(c, { x: z.x + Math.cos(go) * TILE, y: z.y + Math.sin(go) * TILE }, d < t.near ? 0.8 : 0.45, a);
+    walk(c, { x: z.x + Math.cos(go) * TILE, y: z.y + Math.sin(go) * TILE }, d < t.near ? 0.55 : 0.45, a);
     return true;
   }
   if (w.time < m.nextAct || !on) return true;
@@ -526,12 +531,12 @@ function file({ w, z, m, hooks }: Turn, way: Spot | null): Spot | null {
 
 const wide = (z: Zombie): boolean => MACHINES[z.kind as MachineKind].foot > SOLDIER_RADIUS;
 
-/** Tiles a wide one can stand in the middle of, asked once each: 0 = not asked, 1 = yes, 2 = no. */
+/** Tiles a wide one can stand in the middle of and walk on from to the next (hence the little more), asked once each: 0 = not asked, 1 = yes, 2 = no. */
 const roomy = new WeakMap<WarMap, Uint8Array>();
 function hasRoom(map: WarMap, i: number): boolean {
   let r = roomy.get(map);
   if (!r) roomy.set(map, r = new Uint8Array(map.size * map.size));
-  if (!r[i]) { const c = centreOf(map, i); r[i] = map.tiles[i] !== Tile.Door && map.tiles[i] !== Tile.Window && circleFree(map, c.x, c.y, MACHINES.colossus.foot) ? 1 : 2; }
+  if (!r[i]) { const c = centreOf(map, i); r[i] = map.tiles[i] !== Tile.Door && map.tiles[i] !== Tile.Window && circleFree(map, c.x, c.y, MACHINES.colossus.foot + 8) ? 1 : 2; }
   return r[i] === 1;
 }
 
@@ -594,7 +599,7 @@ function route(c: Turn, to: Spot, goal: string): Spot | null {
     m.plan = null;
     for (const p of st.plans) if (p.key === key && join(c, p)) { m.plan = p; break; }
     if (!m.plan && w.time >= st.searchAt) {
-      st.plans.push(m.plan = { key, to: end, path: search(tileOf(map, z.x, z.y), end), at: w.time });
+      st.plans.push(m.plan = { key, to: end, path: search(wide(z) ? footing(w, true, z, hooks) : tileOf(map, z.x, z.y), end), at: w.time });
       m.step = 0;
     }
   }
@@ -611,13 +616,15 @@ function route(c: Turn, to: Spot, goal: string): Spot | null {
   let at: Spot | null = null;
   for (let i = Math.min(p.path.length - 1, m.step + 9); i >= m.step; i -= i > m.step + 4 ? 2 : 1) {
     const q = centreOf(map, p.path[i]);
-    if (clear(w, z, z, q)) { at = q; m.step = i; break; }
+    if (far(q, z) < MACHINE.ahead && clear(w, z, z, q)) { at = q; m.step = i; break; }
   }
+  // Standing on this one and no line to the next (a lamp between the two): on to it anyway, sliding round what is there.
+  if (at && far(at, z) < TILE * 0.4 && m.step < p.path.length - 1) at = centreOf(map, p.path[++m.step]);
   if (!at && m.step < p.path.length) {
     at = centreOf(map, p.path[m.step]);
     if (far(at, z) > 3 * TILE && !join(c, p)) { m.plan = null; m.wayAt = w.time + 0.1; }
   }
-  m.left = p.path.length - m.step;
+  m.left = p.path.length - m.step + (at ? far(at, z) / TILE : 0);
   // The end of the way, and no line to the goal itself: this is as near as it gets.
   if (!at || (m.step >= p.path.length - 1 && far(at, z) < TILE * 0.4)) { m.left = 0; return m.way = null; }
   return m.way = at;
@@ -667,7 +674,7 @@ function walk(c: Turn, to: Spot | null, pace: number, look?: number): void {
     break;
   }
   if (to && z.kind !== 'drone' && w.time >= z.biteAt && hooks.door(w, z, go, 25)) { z.biteAt = w.time + 0.6; m.markAt = w.time; }
-  if (!to || pace < 0.3) { m.markAt = w.time; m.markX = z.x; m.markY = z.y; return; }
+  if (!to || pace < 0.3 || pull < 0.6) { m.markAt = w.time; m.markX = z.x; m.markY = z.y; return; }
   if (w.time - m.markAt < 1.5) return;
   // A second and a half and hardly a step: sideways for a moment, and another way.
   if (Math.hypot(z.x - m.markX, z.y - m.markY) < t.speed * pace * 0.25 || !moved) {
@@ -767,7 +774,7 @@ function deadStep(w: World, z: Zombie, dt: number, hooks: MachineHooks): boolean
   if (d < MACHINES[q.kind].radius + ZOMBIE_RADIUS + 4) {
     if (w.time < z.biteAt) return true;
     z.biteAt = w.time + biteEvery;
-    const dmg = machineHurt(w, q, bite, z);
+    const dmg = machineHurt(w, q, bite * MACHINE.torn, z);
     q.hp -= dmg;
     record(w.ledger, { t: w.time, kind: 'machineHit', actor: 'world', target: `z:${q.id}`, name: 'bite', x: q.x, y: q.y, dmg, hpAfter: Math.max(0, q.hp), zombieType: q.kind });
     if (q.hp <= 0) machineFalls(w, q, null, 0, undefined, 'bite');
