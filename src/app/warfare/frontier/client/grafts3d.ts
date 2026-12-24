@@ -121,6 +121,8 @@ class Clay {
   }
 }
 
+/** Parts are worn, not carried: any bigger and a crowd is all parts and no bodies. */
+const WORN = 0.72;
 const DEEPER = 1.9;
 /** A power's own colour, darker or lighter. It is deepened first: the film look of the game bleaches pale paint. */
 const tint = (id: Mutation, by = 1, white = 0): Color => {
@@ -327,14 +329,16 @@ function paintOf(): MeshStandardMaterial {
   paint.onBeforeCompile = s => {
     s.uniforms['uT'] = uTime;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 act;varying vec2 vA;uniform float uT;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvA=act.xz;float wv=sin(uT*5.+(modelMatrix[3].x+modelMatrix[3].z)*.4);if(act.y>0.)transformed.y+=act.y*wv;else transformed-=objectNormal*act.y*wv;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 act;varying vec2 vA;varying vec3 vP;uniform float uT;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvA=act.xz;vP=position;float wv=sin(uT*5.+(modelMatrix[3].x+modelMatrix[3].z)*.4);if(act.y>0.)transformed.y+=act.y*wv;else transformed-=objectNormal*act.y*wv;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vA;uniform float uT;')
+      .replace('#include <common>', '#include <common>\nvarying vec2 vA;varying vec3 vP;uniform float uT;'
+        // Cracks that run over every part: grime in what is dead, light in what glows a little.
+        + 'float crack(vec3 p){p=p*9.+1.7*sin(p.yzx*7.+vec3(0.,2.,4.));return pow(1.-abs(sin(p.x+p.z)*cos(p.y-p.x*.4)),5.);}')
       // What gives light takes less of the sun's, or the two together bleach it white.
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=1.-.75*min(vA.x,1.);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat ck=crack(vP),hot=smoothstep(.55,.8,vA.x);diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.7)*(1.-.75*hot)*(.5-.25*ck);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=vA.y;roughnessFactor-=.2*vA.y;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor.rgb*vA.x*(.85+.15*sin(uT*5.));');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor.rgb*vA.x*mix(ck*1.6,1.,hot)*(.85+.15*sin(uT*5.));');
   };
   return paint;
 }
@@ -355,7 +359,7 @@ export function grafts(m: Mutations, tall: number, wide: number, seed: number): 
       const [y, z, bend] = w.place === 'head' ? [...f.head, 0] : w.place === 'back' ? f.back : [f.arm[0], f.arm[2], 0], turn = new Quaternion().setFromAxisAngle(V(1, 0, 0), bend);
       for (const s of w.place === 'shoulders' ? TWO : [0]) {
         g.sides = s ? [s] : TWO;
-        g.at.compose(V(s * f.arm[1] * by, y * by, z * by), turn, ONE.clone().multiplyScalar(f.part * by));
+        g.at.compose(V(s * f.arm[1] * by, y * by, z * by), turn, ONE.clone().multiplyScalar(f.part * by * WORN));
         DRAW[w.id](g, w.place, w.level, w.id === 'vampire' || w.id === 'fast' ? 0.95 + 0.1 * w.level : 0.82 + 0.18 * w.level);
       }
     }
