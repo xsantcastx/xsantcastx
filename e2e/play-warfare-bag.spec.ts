@@ -64,8 +64,8 @@ test('the Bag: drag a suppressor onto the rifle, heal with a medkit, take loot, 
   expect(await call(page, h => h.bag().ground.flatMap(p => p.items as { id: string }[]).map(i => i.id))).toEqual([]);
 
   // Medkit from the bag: right-click uses it.
-  // Out of Haven (it heals you by itself) and hurt.
-  await call(page, h => { const w = h as unknown as { teleport(x: number, y: number): void; hurt(n: number): void }; w.teleport(3200 / 2 + 640, 3200 / 2); w.hurt(60); });
+  // Hurt, out of Haven (it heals you by itself) and with nobody else about: on a slow machine the dead ate you before the click.
+  await call(page, h => { const w = h as unknown as { stagePoint(i: number): void; hurt(n: number): void }; w.stagePoint(0); w.hurt(60); });
   const kit = page.locator('.wf-b-grid .wf-b-item[data-id="medkit"]');
   await kit.click({ button: 'right' });
   await expect.poll(() => call(page, h => h.bag().items.some(i => i.id === 'medkit'))).toBe(false);
