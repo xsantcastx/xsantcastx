@@ -34,13 +34,14 @@ test('the King is called out, rises, shows his attacks and pays his killer a Leg
   expect(gl.calls).toBeLessThan(400);
   expect(gl.triangles).toBeLessThan(1_500_000);
 
-  // One shot left in him: straight down the street.
+  // One shot left in him, and he is alone: straight down the street. Levelling up takes made-up health back to 100, so it is topped up before each shot.
   await call(page, h => { h.stageKing(4, true, 1); h.hurt(-5000); }, null);
   await page.mouse.move(400, 260);
   await expect.poll(async () => {
     const at = await page.evaluate(() => {
-      const w = window as unknown as { __warfare: { king(): { x: number; y: number } | null; screenOf(x: number, y: number): { x: number; y: number } } };
+      const w = window as unknown as { __warfare: { hurt(n: number): void; king(): { x: number; y: number } | null; screenOf(x: number, y: number): { x: number; y: number } } };
       const k = w.__warfare.king();
+      w.__warfare.hurt(-5000);
       return k && w.__warfare.screenOf(k.x, k.y);
     });
     if (at) { await page.mouse.move(at.x, at.y - 12); await page.mouse.down(); await page.waitForTimeout(150); await page.mouse.up(); }

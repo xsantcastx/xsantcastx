@@ -72,7 +72,7 @@ export function soldierOpenings(w: World, s: Soldier, dt: number): void {
     const o = nearestOpening(w, s.x, s.y, d => d.kind === 'door' && !d.broken && d.planks === 0);
     if (o) toggleDoor(w, o, s.id);
   }
-  if (!inp.barricade || s.planks <= 0) { s.boarding = 0; return; }
+  if (!inp.barricade || s.planks <= 0 || s.beast?.on) { s.boarding = 0; return; }
   const o = nearestOpening(w, s.x, s.y, canBoard);
   if (!o || occupied(w, o.i)) { s.boarding = 0; return; }
   s.boarding += dt;

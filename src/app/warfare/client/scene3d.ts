@@ -66,6 +66,7 @@ import { LootBeams } from './loot-beams';
 import { PetArt } from './pets3d';
 import { rainOf, weatherNow } from '../sim/weather';
 import { boltLight, skyLight, WeatherArt } from './weather3d';
+import { FormArt } from './forms3d';
 import { KingArt } from './king3d';
 import { MeltArt } from './melt3d';
 import { SiegeArt } from './siege3d';
@@ -224,6 +225,8 @@ export class WarScene {
   private readonly screen = new ScreenArt();
   /** The Zombie King's attacks on the ground (client/king3d.ts). */
   readonly king: KingArt;
+  /** Soldiers turned into creatures (client/forms3d.ts). */
+  readonly forms: FormArt;
   /** The melted Power Plant and its Foreman (client/melt3d.ts). */
   readonly melt: MeltArt;
   /** The Anvil and what a night of Zombies vs Humans hides (client/siege3d.ts); null in the war. */
@@ -287,6 +290,7 @@ export class WarScene {
     this.territory = new TerritoryArt(war, !!world.siege);
     war.add(this.screen.group);
     this.king = new KingArt(this.scene);
+    this.forms = new FormArt(this.scene, this.combat, world, meId, (x, y) => this.blasts.push({ x, y, at: world.time }));
     this.melt = new MeltArt(war);
     if (world.siege) this.siege = new SiegeArt(this.scene, world.map);
     this.pitArt = new PitArt(this.glows[0].material);
@@ -724,6 +728,7 @@ export class WarScene {
     // Killed by the dead, they get up as one on the spot (syncRisen), so no body is left.
     if (!s || !fig || !modelRig(fig) || (by === 'zombie' && pool === this.soldiers)) return;
     pool.delete(id);
+    this.forms.off(fig);
     if (pool === this.risen) this.models?.dimEyes(fig);
     this.fall(world, id, fig, at?.x ?? s.x, at?.y ?? s.y, s.aim, pool === this.risen ? 'stand' : s.stance, by);
   }
@@ -959,6 +964,7 @@ export class WarScene {
     this.pets.update(world, this.models, dt, id => !!this.soldiers.get(id)?.visible);
     this.syncFallen(seen, dt);
     this.supply.update(world);
+    this.forms.update(t);
     if (!world.siege) this.territory.update(world, this.meId);
     this.battle?.update(world, sideIn(world, this.meId) === 'hive' ? 'hive' : 'humans', t, dt);
     this.siege?.update(this.round, t, dt, seen);
@@ -1011,6 +1017,7 @@ export class WarScene {
       if (this.models && modelRig(fig)) {
         // What they could swing or throw next loads ahead, so the first swing already has its blade.
         this.models.settle(fig, dt);
+        if (this.forms.wear(s, fig, this.models, dt, () => this.pace(fig, dt))) continue;
         if (s.inv) this.models.loaded([equipped(s.inv, 'melee')?.id, equipped(s.inv, 'throwable')?.id].filter(i => i !== undefined));
         const gun = gunRecord(world.armory, s.guns[s.active].serial);
         this.models.holdGun(fig, s.guns[s.active].id, skinDef(gun?.skin), this.light && s.id !== this.meId ? outlineOf(gun?.attachments) : gun?.attachments);
@@ -1281,6 +1288,7 @@ export class WarScene {
     this.fame?.dispose();
     this.screen.dispose();
     this.king.dispose();
+    this.forms.dispose();
     this.melt.dispose();
     this.siege?.dispose();
     this.pitArt.dispose();
