@@ -465,6 +465,12 @@
                   <p class="dim">{{ t('warfare.front.empty') }}</p>
                 }
               </div>
+              <!-- On a phone held upright the Locker's foot lives here, so every other tab gets the height. -->
+              <div class="wf-l-settings">
+                <button type="button" class="wf-btn" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button>
+                <button type="button" class="wf-btn" [attr.aria-pressed]="!muted()" (click)="toggleSound()">{{ t(muted() ? 'warfare.sound.off' : 'warfare.sound.on') }}</button>
+                <a class="wf-btn" routerLink="/play">{{ t('warfare.menu.library') }}</a>
+              </div>
             </section>
           }
 

@@ -1694,3 +1694,106 @@
   .wf-l-page [data-testid='wf-war'] .wf-w-pages { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .wf-l-page [data-testid='wf-war'] .wf-w-pages .wf-l-purse { grid-row: 2; }
 }
+/* Upright, in any language (Spanish runs about a third longer): three tabs a row, labels and names wrap instead of
+   being cut, the War page switch is two by two, and the Season page stacks rank and board over what gives points. */
+@media (max-width: 600px) and (min-height: 521px) {
+  .wf-l-page .wf-l-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)) 44px; }
+  .wf-l-page .wf-l-tabs::after { grid-column: 4; }
+  .wf-locker > .wf-l-foot .wf-btn { height: auto; padding: 2px 4px; }
+  .wf-l-page .wf-l-tiles span { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
+  .wf-l-page [data-testid='wf-war'] .wf-w-pages { grid-auto-flow: row; grid-template-columns: 1fr 1fr; grid-auto-columns: auto; }
+  .wf-l-page [data-testid='wf-war'] .wf-w-pages .wf-l-purse { grid-row: auto; justify-self: stretch; text-align: right; white-space: normal; }
+  .wf-l-page .wf-w-point b { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
+  .wf-l-page .wf-w-season { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'rank board' 'hall hall'; gap: 10px; align-content: start; }
+  .wf-l-page .wf-w-season .wf-w-rank { grid-area: rank; min-width: 0; }
+  .wf-l-page .wf-w-season .wf-w-board { grid-area: board; min-width: 0; }
+  .wf-l-page .wf-w-season .wf-w-hall { grid-area: hall; display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; align-content: start; }
+  .wf-l-page .wf-w-season .wf-w-hall h3 { grid-column: 1 / -1; }
+  .wf-l-page .wf-w-season h3 { margin: 0 0 4px; font-size: 12px; line-height: 1.2; }
+  .wf-l-page .wf-w-season strong { font-size: 24px; line-height: 1.1; overflow-wrap: anywhere; }
+  .wf-l-page .wf-w-season .wf-w-rank p { font-size: 12px; line-height: 1.3; margin: 4px 0; }
+  .wf-l-page .wf-w-season .wf-w-banner { flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; padding: 2px 4px; min-height: 44px; width: 100%; }
+  .wf-l-page .wf-w-season .wf-w-banner canvas { width: 22px; height: 32px; flex: none; }
+  .wf-l-page .wf-w-season .wf-w-banner span { font-size: 12px; line-height: 1.2; text-align: left; white-space: normal; }
+  .wf-l-page .wf-w-season .wf-w-top li { min-height: 0; }
+  .wf-l-page .wf-w-season .wf-w-top b, .wf-l-page .wf-w-season .wf-w-hall b { white-space: normal; overflow: visible; text-overflow: clip; font-size: 13px; line-height: 1.2; }
+  .wf-l-page .wf-w-season .wf-w-hall p { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin: 0; padding: 3px 0; }
+  .wf-l-page .wf-w-season + .wf-l-note { display: none; }
+}
+@media (max-width: 600px) and (min-height: 521px) {
+  .wf-l-page .wf-l-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; }
+  .wf-l-page .wf-l-tabs::after { grid-column: 5; }
+  .wf-l-page .wf-l-tab { padding: 0; letter-spacing: 0; }
+}
+@media (max-width: 600px) and (min-height: 521px) {
+  .wf-l-page .wf-w-season .wf-w-hall p:nth-of-type(n) { min-height: 0; padding: 2px 0; line-height: 1.2; }
+  .wf-l-page .wf-w-season .wf-w-hall { row-gap: 0; }
+  .wf-l-page .wf-w-season { row-gap: 6px; }
+  .wf-l-page .wf-w-season .wf-w-bar { margin: 4px 0; }
+  .wf-locker > .wf-l-foot .wf-btn { min-height: 44px; max-height: none; line-height: 1.15; overflow: visible; }
+}
+/* The foot's three buttons sit at the bottom of the Front tab on a phone held upright, and nowhere else. */
+.wf-l-settings { display: none; }
+@media (max-width: 600px) and (min-height: 521px) {
+  .wf-locker > .wf-l-foot { display: none; }
+  .wf-l-page .wf-l-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: auto; padding-top: 8px; }
+  .wf-l-page .wf-l-settings .wf-btn { min-height: 44px; height: auto; padding: 2px 4px; font-size: 12px; letter-spacing: 0.02em; line-height: 1.15; white-space: normal; display: grid; place-items: center; text-align: center; }
+}
+/* Under 380 px wide the tab names are written as words, not capitals, so the longest still fit four a row. */
+@media (max-width: 380px) and (min-height: 521px) {
+  .wf-l-page .wf-l-tab { text-transform: none; }
+}
+@media (max-width: 600px) and (min-height: 521px) {
+  /* War's four pages on one row, written as words so each fits its quarter. */
+  .wf-l-page [data-testid='wf-war'] .wf-w-pages { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wf-l-page [data-testid='wf-war'] .wf-w-pages .wf-btn { text-transform: none; letter-spacing: 0; padding: 2px; font-size: 12px; }
+}
+@media (max-width: 380px) and (min-height: 521px) {
+  .wf-l-page .wf-l-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)) 40px; gap: 2px; }
+  .wf-l-x { width: 40px; }
+  .wf-l-page { padding: 4px 3px; }
+}
+/* A short upright phone (about 600 px): tighter Stats and Front. */
+@media (max-width: 600px) and (min-height: 521px) and (max-height: 620px) {
+  .wf-l-page .wf-l-big b { font-size: 18px; }
+  .wf-l-page .wf-l-big div { padding: 2px 4px; }
+  .wf-l-page .wf-l-tiles { gap: 4px; }
+  .wf-l-page [data-testid='wf-stats'] .wf-l-rows td { padding: 2px 6px; }
+  .wf-l-page [data-testid='wf-front'] h3 { margin: 0 0 4px; }
+  .wf-l-page .wf-l-front { gap: 3px; }
+  .wf-l-page .wf-l-settings { padding-top: 4px; }
+  .wf-l-page .wf-w-season .wf-w-rank p { margin: 2px 0; }
+  .wf-l-page .wf-w-season strong { font-size: 20px; }
+}
+@media (max-width: 380px) and (min-height: 521px) {
+  .wf-l-page [data-testid='wf-war'] .wf-w-pages { grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr)); }
+  .wf-l-page [data-testid='wf-stats'] table { table-layout: fixed; width: 100%; }
+  .wf-l-page [data-testid='wf-stats'] td { overflow-wrap: anywhere; }
+  .wf-l-page .wf-l-soldier .wf-btn { padding: 0 6px; }
+  .wf-l-page .wf-l-soldier { padding: 2px; gap: 2px; min-width: 0; }
+  .wf-l-page .wf-l-front { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) and (min-height: 521px) and (max-height: 620px) {
+  /* Each number tile is one row: the name on the left, the number on the right. */
+  .wf-l-page .wf-l-big { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wf-l-page .wf-l-big div { flex-direction: row; justify-content: space-between; align-items: center; gap: 4px; padding: 2px 4px; }
+  .wf-l-page .wf-l-big span { padding: 0; text-align: left; }
+  .wf-l-page .wf-l-big b { padding: 2px 6px; min-width: 48px; text-align: center; }
+}
+@media (max-width: 600px) and (min-height: 521px) and (max-height: 620px) {
+  .wf-l-page .wf-l-big b { font-size: 16px; line-height: 1.4; padding: 0 6px; min-height: 0; }
+  .wf-l-page .wf-l-big div { min-height: 36px; }
+  .wf-l-page [data-testid='wf-stats'] .wf-l-guntable td:first-child { width: 42%; }
+  .wf-l-page [data-testid='wf-stats'] .wf-l-guntable td { line-height: 1.2; }
+}
+@media (max-width: 380px) and (min-height: 521px) {
+  /* Each page button is at least as wide as its longest word; the two-word ones wrap. */
+  .wf-l-page [data-testid='wf-war'] .wf-w-pages { display: flex; gap: 3px; }
+  .wf-l-page [data-testid='wf-war'] .wf-w-pages .wf-btn { flex: 1 1 0; min-width: min-content; }
+}
+/* The Season note stays under the rank and board columns, clear of the points list. */
+.wf-l-page .wf-w-season + .wf-l-note { max-width: 62%; }
+@media (max-height: 800px) and (min-height: 741px) and (min-width: 601px) {
+  /* 1366x768: the map no larger than the list beside it, so it clears the note. */
+  .wf-l-page .wf-w-points .wf-l-map { width: min(240px, 31vh); height: min(240px, 31vh); }
+}
