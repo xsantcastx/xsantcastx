@@ -94,6 +94,12 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       // What the night hides: each step is said to everybody, the small things to whoever stands near.
       case 'secret': if (LOUD.has(e.what) || e.who === me.id || Math.hypot(e.x - me.x, e.y - me.y) < KING_NEAR) out.push(e); break;
       case 'howl': if (Math.hypot(e.x - me.x, e.y - me.y) < BLAST_HEARD) out.push(e); break;
+      // The zone battle (sim/battle.ts): who holds what is on everybody's map; a gun and a fall for whoever is near or sees it.
+      case 'battle': out.push(e); break;
+      case 'fired':
+        if ([[e.x1, e.y1], [e.x2, e.y2]].some(([x, y]) => Math.hypot(x - me.x, y - me.y) < KING_NEAR || canSee(w, me, x, y))) out.push({ ...e, x1: Math.round(e.x1), y1: Math.round(e.y1), x2: Math.round(e.x2), y2: Math.round(e.y2) });
+        break;
+      case 'razed': if (Math.hypot(e.x - me.x, e.y - me.y) < BLAST_HEARD || canSee(w, me, e.x, e.y)) out.push(e); break;
       case 'pop': if (canSee(w, me, e.x, e.y)) out.push(e); break;
       // Who went down in the pit is for those who see it; a payout for whoever it is paid to.
       case 'arena': if (e.what === 'down' ? seesPit(w, me) : e.who === me.id) out.push(e); break;
@@ -154,7 +160,7 @@ export function throwsInSight(w: World, me: Soldier, told: Set<number>): WarEven
   return out;
 }
 
-/** A charge is this long; behind his back you still see the ground light up. */
+/** A charge is this long, and so is the longest shot of what players build; behind his back you still see the ground light up. */
 const KING_NEAR = 14 * TILE;
 /** A creature's howl, scream or slam carries this far. */
 const BEAST_HEARD = 16 * TILE;

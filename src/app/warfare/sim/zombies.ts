@@ -15,6 +15,9 @@ import { record } from './ledger';
 import { circleFree } from './map';
 import { skillsOf } from './skills';
 import { HAVEN_RADIUS, heatAt, MAP_PX, SOLDIER_RADIUS, SOLDIER_SPEED, TILE, WALKER, wayOut, type WeaponId } from './rules';
+import { BATTLE, battleGoal, boostOf, buildingInReach, wayTo } from './battle';
+import { safeBase } from './battle-map';
+import { clearWalk } from './nav';
 import { SIEGE, siegeWay } from './siege';
 import type { Soldier, World, Zombie } from './world';
 
@@ -267,7 +270,7 @@ export interface Infection {
 
 /** A bite you lived through. Already infected, risen or dead: nothing changes. */
 export function infect(w: World, s: Soldier, by: string, byKind: UndeadKind): void {
-  if (!s.alive || s.risen || s.infection || w.siege || s.beast?.on || skillsOf(s).clean) return;
+  if (!s.alive || s.risen || s.infection || w.siege || w.battle || s.beast?.on || skillsOf(s).clean) return;
   s.infection = { since: w.time, until: w.time + INFECTION.seconds, by, byKind };
   w.events.push({ type: 'bitten', victim: s.id, until: s.infection.until });
   record(w.ledger, { t: w.time, kind: 'bitten', actor: s.id, target: by, zombieType: byKind, x: s.x, y: s.y });
@@ -284,7 +287,7 @@ export function docIvyCures(w: World, s: Soldier): boolean {
 
 /** What world.ts lends to the risen-soldier step. */
 export interface UndeadHooks {
-  inSafeZone(x: number, y: number, t: number): boolean;
+  safeGround(w: World, x: number, y: number): boolean;
   /** Hurt a living soldier with a risen soldier's bite (kills and infection handled by world.ts). */
   bite(w: World, victim: Soldier, dmg: number, by: Soldier): void;
   /** The minute is over: back to Haven. */
@@ -304,7 +307,7 @@ export function rise(w: World, s: Soldier, by: string, byKind: UndeadKind, quiet
   s.combatUntil = 0;
   s.reloadUntil = 0;
   s.firePressed = false;
-  s.risen = { until: w.siege ? w.siege.until + 60 : w.time + RISEN.seconds, kind: 'walker', by, byKind, bites: 0, kills: 0, damage: 0, biteAt: 0 };
+  s.risen = { until: w.siege ? w.siege.until + 60 : w.battle ? w.battle.until + BATTLE.lengthS : w.time + RISEN.seconds, kind: 'walker', by, byKind, bites: 0, kills: 0, damage: 0, biteAt: 0 };
   w.undead.camp.delete(s.id);
   if (quiet) return;
   w.events.push({ type: 'infected', victim: s.id, by: byKind });
@@ -312,7 +315,7 @@ export function rise(w: World, s: Soldier, by: string, byKind: UndeadKind, quiet
 }
 
 /** The walking half of `risenStep`, on its own so the browser can predict it online. Returns the step it tries, for the lunge. */
-export function risenWalk(w: World, s: Soldier, dt: number, inSafeZone: UndeadHooks['inSafeZone']): (nx: number, ny: number) => void {
+export function risenWalk(w: World, s: Soldier, dt: number, safeGround: UndeadHooks['safeGround']): (nx: number, ny: number) => void {
   const inp = s.input;
   s.aim = inp.aim;
   let mx = inp.mx, my = inp.my;
@@ -320,9 +323,9 @@ export function risenWalk(w: World, s: Soldier, dt: number, inSafeZone: UndeadHo
   if (len > 1) { mx /= len; my /= len; }
   const speed = RISEN.speed * (clockAt(w.time).night ? NIGHT_SPEED : 1) * dt;
   // Risen inside an Outpost, or it opened round you: you may walk out, not in.
-  const inside = inSafeZone(s.x, s.y, w.time);
+  const inside = safeGround(w, s.x, s.y);
   const tryMove = (nx: number, ny: number) => {
-    if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS) || (!inside && inSafeZone(nx, ny, w.time))) return;
+    if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS) || (!inside && safeGround(w, nx, ny) && !(w.battle && safeBase(w.map, nx, ny)?.side === 'hive'))) return;
     s.x = nx; s.y = ny;
   };
   if (mx) tryMove(s.x + mx * speed, s.y);
@@ -335,8 +338,8 @@ export function risenWalk(w: World, s: Soldier, dt: number, inSafeZone: UndeadHo
 export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks): void {
   const r = s.risen!;
   // Nobody has to play the minute out: hold use to go back to Haven now.
-  r.quit = !s.bot && !w.siege && (s.input.use || s.input.barricade) ? (r.quit ?? 0) + dt : 0;
-  if ((w.time >= r.until && !w.siege) || r.quit >= RISEN.quitS) {
+  r.quit = !s.bot && !w.siege && !w.battle && (s.input.use || s.input.barricade) ? (r.quit ?? 0) + dt : 0;
+  if ((w.time >= r.until && !w.siege && !w.battle) || r.quit >= RISEN.quitS) {
     record(w.ledger, { t: w.time, kind: 'riseEnd', actor: s.id, x: s.x, y: s.y, n: r.kills, dmg: r.damage });
     s.risen = null;
     hooks.respawn(w, s);
@@ -344,8 +347,8 @@ export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks):
   }
   if (s.bot) driveRisenBot(w, s, hooks);
   const inp = s.input;
-  const inside = hooks.inSafeZone(s.x, s.y, w.time);
-  const tryMove = risenWalk(w, s, dt, hooks.inSafeZone);
+  const inside = hooks.safeGround(w, s.x, s.y);
+  const tryMove = risenWalk(w, s, dt, hooks.safeGround);
 
   // Fire is a swipe (one per press of the cooldown): it always plays, so the button never does nothing.
   // Living prey in reach, or in the cone up to a lunge away, gets leapt at and bitten; with nobody
@@ -368,7 +371,7 @@ export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks):
   }
   if (Math.hypot(prey.x - s.x, prey.y - s.y) > RISEN.reach) return;
   r.bites++;
-  const dmg = w.siege ? SIEGE.bite : RISEN.bite * (s.bot && !prey.bot ? RISEN.botBite : 1);
+  const dmg = w.siege ? SIEGE.bite : w.battle ? BATTLE.bite * boostOf(w, s.id) : RISEN.bite * (s.bot && !prey.bot ? RISEN.botBite : 1);
   r.damage += Math.min(prey.hp, dmg);
   hooks.bite(w, prey, dmg, s);
 }
@@ -391,7 +394,7 @@ export function risenPrey(w: World, s: Soldier): Soldier | null {
 function driveRisenBot(w: World, s: Soldier, hooks: UndeadHooks): void {
   const inp = s.input;
   inp.reload = false; inp.swap = null;
-  const out = wayOut(s.x, s.y, w.time);
+  const out = w.battle ? null : wayOut(s.x, s.y, w.time);
   let prey: Soldier | null = null, best = RISEN.hunt;
   for (const o of w.soldiers.values()) {
     if (o === s || !o.alive || o.risen || o.inSafe) continue;
@@ -403,6 +406,16 @@ function driveRisenBot(w: World, s: Soldier, hooks: UndeadHooks): void {
     const to = siegeWay(w, s, prey);
     if (to) inp.aim = Math.atan2(to.y - s.y, to.x - s.x);
     inp.fire = (to === prey && best < RISEN.reach + RISEN.lunge * 0.6) || !!hooks.shut(w, s, inp.aim);
+    inp.mx = to ? Math.cos(inp.aim) : 0; inp.my = to ? Math.sin(inp.aim) : 0;
+    return;
+  }
+  if (w.battle) {
+    const b = buildingInReach(w, 'hive', s.x, s.y, 5 * TILE), near = prey && best < 7 * TILE && clearWalk(w.map, s.x, s.y, prey.x, prey.y) ? prey : null, goal = battleGoal(w, s);
+    // Somebody to eat, then something of theirs to break, then the zone: into its circle, and walk about in it.
+    const inIt = Math.hypot(goal.x - s.x, goal.y - s.y) < goal.radius * 0.75;
+    const to = near ?? b ?? (inIt ? { x: goal.x + Math.cos(w.time * 0.7 + s.name.length) * goal.radius * 0.6, y: goal.y + Math.sin(w.time * 0.7 + s.name.length) * goal.radius * 0.6 } : wayTo(w, goal.id, s));
+    if (to) inp.aim = Math.atan2(to.y - s.y, to.x - s.x);
+    inp.fire = !!near && best < RISEN.reach + RISEN.lunge * 0.6 || !!b && Math.hypot(b.x - s.x, b.y - s.y) < 2 * TILE || !!hooks.shut(w, s, inp.aim);
     inp.mx = to ? Math.cos(inp.aim) : 0; inp.my = to ? Math.sin(inp.aim) : 0;
     return;
   }

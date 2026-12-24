@@ -273,7 +273,7 @@ export class CombatFx {
   }
 
   /** Spit: a green gob that runs the line and bursts where it ends. */
-  spit(from: { x: number; y: number; z: number }, to: { x: number; z: number }): void {
+  gob(from: { x: number; y: number; z: number }, to: { x: number; z: number }): void {
     const p = this.p, dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz) || 1, run = Math.max(0.05, d / 45), fly = { vx: dx / run, vz: dz / run }; // fast enough to read as the hit it already is
     p.add({ ...from, ...fly, life: run, cell: Cell.streak, size: 0.26, long: 4, color: 0x8fe02a, bright: 2.2, glow: 1 });
     p.add({ ...from, ...fly, life: run, cell: Cell.dot, size: 0.55, color: 0x5aa818, alpha: 0.8, glow: 1 });
@@ -309,6 +309,50 @@ export class CombatFx {
   /** Plate is hit: sparks, no blood. */
   sparks(x: number, z: number, y: number): void {
     for (let i = this.n(10); i > 0; i--) this.p.add({ x, y, z, vx: rnd(-4, 4), vy: rnd(0.5, 4), vz: rnd(-4, 4), fall: -9, life: rnd(0.15, 0.4), cell: Cell.streak, size: 0.035, long: 6, color: 0xffb050, bright: 5, cool: 0x802000, glow: 1 });
+  }
+
+  // ── Buildings (sim/buildings.ts) ───────────────────────────────────────────
+
+  /** Something thrown in an arc from `from` to the ground at `to`; it lands `s` seconds later. Its height and pull, for whoever adds the picture. */
+  private arc(from: { x: number; y: number; z: number }, to: { x: number; z: number }, s: number, pull: number): { x: number; y: number; z: number; vx: number; vy: number; vz: number; fall: number } {
+    return { ...from, vx: (to.x - from.x) / s, vy: (0.5 * pull * s * s - from.y) / s, vz: (to.z - from.z) / s, fall: -pull };
+  }
+
+  /** The hive's spitter: a glob of acid with drops strung out behind it, and a splash. */
+  spit(from: { x: number; y: number; z: number }, to: { x: number; z: number }): void {
+    const s = 0.12 + Math.hypot(to.x - from.x, to.z - from.z) * 0.035, orange = 0xe08a18, green = 0x9aa81c;
+    for (let i = this.n(6); i > 0; i--) this.p.add({ ...this.arc(from, { x: to.x + rnd(-0.12, 0.12), z: to.z + rnd(-0.12, 0.12) }, s, 6), wait: i * 0.016, life: s, cell: Cell.streak, size: rnd(0.1, 0.17), long: 2.4, color: i % 2 ? green : orange, bright: 2, glow: 0.7, land: () => undefined });
+    this.p.add({ ...this.arc(from, to, s, 6), life: s, cell: Cell.dot, size: 0.36, grow: 0.3, color: orange, bright: 2.6, glow: 0.8, land: () => undefined });
+    this.p.add({ ...from, life: 0.1, cell: Cell.burst, size: 0.5, rot: rnd(0, 6), color: orange, bright: 1.6, glow: 1 });
+    for (let i = this.n(6); i > 0; i--) this.p.add({ x: to.x, y: 0.3, z: to.z, wait: s, vx: rnd(-1.6, 1.6), vy: rnd(0.8, 2.4), vz: rnd(-1.6, 1.6), fall: -8, life: 0.5, cell: Cell.streak, size: 0.07, long: 2.5, color: i % 2 ? green : orange, bright: 1.6, glow: 0.7, land: () => undefined });
+    this.p.add({ x: to.x, y: 0.3, z: to.z, wait: s, vy: 0.3, life: 0.6, cell: Cell.haze, size: 0.3, grow: 1, rot: rnd(0, 6), color: green, alpha: 0.5 });
+  }
+
+  /** The howitzer's shell going up and over; gives back when it lands (s). The burst is the caller's, with `blast`. */
+  lob(from: { x: number; y: number; z: number }, to: { x: number; z: number }): number {
+    const s = 0.3 + Math.hypot(to.x - from.x, to.z - from.z) * 0.03;
+    this.p.add({ ...from, life: 0.08, cell: Cell.burst, size: 1.5, rot: rnd(0, 6), color: 0xffb060, bright: 2.4, glow: 1 });
+    for (let i = this.n(6); i > 0; i--) this.p.add({ ...from, vx: (to.x - from.x) * rnd(0.05, 0.3) + rnd(-0.5, 0.5), vy: rnd(0.3, 1.4), vz: (to.z - from.z) * rnd(0.05, 0.3) + rnd(-0.5, 0.5), drag: 2.5, life: rnd(0.7, 1.4), cell: pick([Cell.billow, Cell.wisp]), size: 0.35, grow: rnd(1, 1.6), rot: rnd(0, 6), spin: rnd(-0.6, 0.6), color: 0x8a8074, alpha: 0.5, rise: 0.08 });
+    this.p.add({ ...this.arc(from, to, s, 16), life: s + 0.1, cell: Cell.streak, size: 0.2, long: 2.2, color: 0x2a2622, bright: 1, land: () => undefined });
+    for (let i = this.n(5); i > 0; i--) this.p.add({ ...this.arc(from, to, s, 16), wait: i * 0.014, life: s + 0.1, cell: Cell.streak, size: 0.09, long: 4, color: 0xffa040, bright: 2.4, alpha: 0.7, glow: 1, land: () => undefined });
+    this.light(from.x, from.y + 0.3, from.z, 16, 7, 0.12, 0xffb45e);
+    return s;
+  }
+
+  /** Smoke off something that will not stand much longer. */
+  smoulder(x: number, z: number): void {
+    this.p.add({ x: x + rnd(-0.25, 0.25), y: rnd(0.5, 0.9), z: z + rnd(-0.25, 0.25), vx: rnd(0, 0.25), vy: rnd(0.5, 0.9), vz: rnd(-0.2, 0.05), life: rnd(1.4, 2.2), cell: pick([Cell.smoke, Cell.wisp, Cell.billow]), size: 0.3, grow: rnd(0.9, 1.4), rot: rnd(0, 6), spin: rnd(-0.5, 0.5), color: 0x35302b, alpha: 0.6, rise: 0.2 });
+    if (Math.random() < 0.5) this.p.add({ x: x + rnd(-0.3, 0.3), y: 0.6, z: z + rnd(-0.3, 0.3), vx: rnd(-0.3, 0.3), vy: rnd(0.8, 1.8), vz: rnd(-0.3, 0.3), life: rnd(0.5, 1), cell: Cell.streak, size: 0.035, long: 3, color: 0xff9030, bright: 4, cool: 0xa02800, glow: 1 });
+  }
+
+  /** A building comes down: planks, plates and sand, or everything that was alive in it. */
+  collapse(x: number, z: number, alive: boolean): void {
+    if (alive) this.burstBody(x, z, 'red', null, 1.5);
+    for (let i = this.n(20); i > 0; i--) { const a = rnd(0, 6.28), v = rnd(0.8, 3.6); this.p.add({ x: x + Math.cos(a) * 0.3, y: rnd(0.2, 1), z: z + Math.sin(a) * 0.3, vx: Math.cos(a) * v, vy: rnd(1.5, 5), vz: Math.sin(a) * v, fall: -10, life: rnd(0.8, 1.5), cell: alive ? Cell.dirt : pick([Cell.chips, Cell.chips, Cell.dirt]), size: rnd(0.15, 0.42), rot: rnd(0, 6), spin: rnd(-8, 8), color: alive ? 0x5a1a14 : pick([0x5a5c40, 0x6a6660, 0x7a5c3c]) }); }
+    for (let i = this.n(9); i > 0; i--) { const a = rnd(0, 6.28), v = rnd(0.5, 1.8); this.p.add({ x, y: rnd(0.2, 0.7), z, vx: Math.cos(a) * v, vy: rnd(0.3, 1), vz: Math.sin(a) * v, drag: 1.6, life: rnd(1.2, 2.4), cell: pick([Cell.smoke, Cell.billow]), size: 0.5, grow: rnd(1.3, 2.1), rot: rnd(0, 6), spin: rnd(-0.4, 0.4), color: alive ? 0x5a3a30 : 0x7a6e5e, alpha: 0.6, rise: 0.08 }); }
+    this.p.add({ x, y: 0.05, z, life: 0.4, cell: Cell.ring, size: 0.6, grow: 4, flat: true, color: alive ? 0xff5a20 : 0xffa860, alpha: 0.5, glow: 1 });
+    this.gore.mark(Mark.scorch, x, z, 2.2, rnd(0, 6));
+    this.light(x, 1.2, z, 20, 8, 0.35, alive ? 0xff5a28 : 0xff9a4a);
   }
 
   // ── Rewards and wood ──────────────────────────────────────────────────────

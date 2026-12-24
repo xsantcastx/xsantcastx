@@ -26,7 +26,7 @@ import { openingState } from '../../src/app/warfare/sim/houses';
 import { applyBagOp, bagState, heartbeat } from '../../src/app/warfare/sim/bag';
 import { HEARTBEAT_PULSE_S } from '../../src/app/warfare/sim/items';
 import { canTrade } from '../../src/app/warfare/sim/shop';
-import { boardFor, boardKey, groundFor, isNews, lookOf, pointsNow, recordOf, kingNow, supplyNow, tracksInSight, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
+import { battleNews, boardFor, boardKey, groundFor, isNews, lookOf, pointsNow, recordOf, kingNow, supplyNow, tracksInSight, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
 import { siegeView } from '../../src/app/warfare/sim/siege';
 import { loadSoldier, saveSoldier } from '../../src/app/warfare/sim/save';
 import { stashOf, stashState } from '../../src/app/warfare/sim/stash';
@@ -172,6 +172,8 @@ interface Player {
   points: string;
   arena: string;
   siege: string;
+  /** The zone battle, part by part (sim/online.ts battleNews). */
+  battle: Map<string, string>;
   fame: string;
   fameAt: number;
   king: string;
@@ -186,7 +188,7 @@ interface Player {
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', siege: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', siege: '', battle: new Map<string, string>(), fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -214,7 +216,7 @@ export class FrontRoom extends Room {
   private lastTick = 0;
   private ticks = 0;
   private events: WarEvent[] = [];
-  /** Soldiers here are the ones saved between visits (siege-room.ts: nobody's is). */
+  /** Soldiers here are the ones saved between visits (siege-room.ts, battle-room.ts: nobody's is). */
   protected readonly keeps: boolean = true;
   /** Rows drained from the sim but not yet stored (a failed write keeps them here). */
   private unsaved: LedgerEntry[] = [];
@@ -553,6 +555,7 @@ export class FrontRoom extends Room {
       } else p.arena = '';
       this.sendScreen(p, me, client);
       if (this.world.siege && (slow || !p.siege)) { const v = siegeView(this.world, p.id), said = JSON.stringify(v); if (said !== p.siege) { p.siege = said; client.send('siege', v); } }
+      if (this.world.battle && (slow || !p.battle.size)) { const v = battleNews(this.world, p.id, p.battle); if (v) client.send('battle', v); }
       if (p.news.length) { client.send('news', p.news); p.news = []; }
       if (slow) { const tracks = tracksInSight(this.world, me, p.tracks); if (tracks.length) client.send('tracks', tracks); }
       if (slow || !p.supply) {

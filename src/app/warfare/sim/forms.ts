@@ -127,7 +127,7 @@ export interface BeastEvent { type: 'beast'; what: BeastNews; by: string; form: 
 export interface Web { id: number; by: string; x: number; y: number; until: number; next: number; poison: number }
 
 export interface BeastHooks {
-  inSafeZone(x: number, y: number, t: number): boolean;
+  safeGround(w: World, x: number, y: number): boolean;
   canBeHurt(w: World, s: Soldier): boolean;
   hurtSoldier(w: World, victim: Soldier, dmg: number, by: Soldier | null, item: string, dist: number): void;
   hurtZombie(w: World, z: Zombie, dmg: number, by: Soldier | null, item: string, dist: number): void;
@@ -165,7 +165,7 @@ export const webbed = (w: World, s: Soldier): boolean => w.time < (s.webUntil ??
 /** How long it lasts and how much it takes, with the skills. */
 export const lasts = (s: Soldier): number => BEAST.seconds * more(skillsOf(s).formTime);
 export const toughness = (s: Soldier, id: FormId): number => Math.round(FORMS[id].hp * more(skillsOf(s).formTough));
-export const canTurn = (w: World, s: Soldier): boolean => s.alive && !w.siege && !s.risen && !s.pit && !s.beast?.on && (s.beast?.charge ?? 1) >= 1 && formOf(s) !== null;
+export const canTurn = (w: World, s: Soldier): boolean => s.alive && !w.siege && !w.battle && !s.risen && !s.pit && !s.beast?.on && (s.beast?.charge ?? 1) >= 1 && formOf(s) !== null;
 
 const tell = (w: World, s: Soldier, what: BeastNews, x = s.x, y = s.y, to?: { x: number; y: number }) =>
   w.events.push({ type: 'beast', what, by: s.id, form: s.beast!.on!.id, x, y, ...(to ? { x2: to.x, y2: to.y } : {}) });
@@ -249,7 +249,7 @@ export function beastTakes(w: World, s: Soldier, dmg: number, hooks: BeastHooks)
 
 /** Charge, the key, and the creature's own hands. True while it is one: no gun, no grenade, no blade. */
 export function beastStep(w: World, s: Soldier, dt: number, hooks: BeastHooks): boolean {
-  if (w.siege) return false; // Zombies vs Humans has zombies of its own
+  if (w.siege || w.battle) return false; // Zombies vs Humans and the zone battle have monsters of their own
   const id = formOf(s), key = !!s.input.morph, press = key && !s.beast?.pressed;
   if (!s.beast && !id) return false;
   const b = s.beast ??= { charge: 1 };
@@ -281,7 +281,7 @@ export function beastStep(w: World, s: Soldier, dt: number, hooks: BeastHooks): 
  * The browser's guess at one step of its own creature, online: turned or turned back, a leap or a dive, and that it struck,
  * so none of it waits for the server. Nobody is hurt and nothing is told; the next snapshot has the last word (client/net.ts).
  */
-export function beastAhead(w: World, s: Soldier, dt: number, inSafeZone: BeastHooks['inSafeZone']): void {
+export function beastAhead(w: World, s: Soldier, dt: number, safeGround: BeastHooks['safeGround']): void {
   const b = s.beast;
   if (!b || !s.alive || s.pit) return;
   const press = !!s.input.morph && !b.pressed, big = bigKey(s.input), go = big && !b.moved;
@@ -290,7 +290,7 @@ export function beastAhead(w: World, s: Soldier, dt: number, inSafeZone: BeastHo
   if (press || w.time >= b.on.until) { shed(w, s); return; }
   b.moved = big;
   const on = b.on, def = FORMS[on.id];
-  if (on.dash) { if (glide(w, s, on, dt, inSafeZone)) ends(w, s, on); return; }
+  if (on.dash) { if (glide(w, s, on, dt, safeGround)) ends(w, s, on); return; }
   if (s.inSafe) return;
   if (go && w.time >= on.moveAt) { on.moveAt = w.time + def.move.every; on.moves++; if (on.id === 'wolf' || on.id === 'bat') spring(w, s, on); }
   else if (s.input.fire && w.time >= on.hitAt) { on.hitAt = w.time + def.hit.every * (apex(s, 'machine') ? APEX.overdrive : 1); on.hits++; }
@@ -471,13 +471,13 @@ function spring(w: World, s: Soldier, on: BeastOn): { x: number; y: number } {
   return to;
 }
 /** A leap or a dive, a few pixels at a time: over crates, never through a wall or into a safe zone. True at its end. */
-function glide(w: World, s: Soldier, on: BeastOn, dt: number, inSafeZone: BeastHooks['inSafeZone']): boolean {
+function glide(w: World, s: Soldier, on: BeastOn, dt: number, safeGround: BeastHooks['safeGround']): boolean {
   const q = on.dash!;
   let go = Math.min(q.left, BEAST.dash * dt);
   q.left -= go;
   while (go > 0) {
     const d = Math.min(4, go), nx = s.x + q.dx * d, ny = s.y + q.dy * d;
-    if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS, true) || (!s.inSafe && inSafeZone(nx, ny, w.time))) { q.left = 0; break; }
+    if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS, true) || (!s.inSafe && safeGround(w, nx, ny))) { q.left = 0; break; }
     s.x = nx; s.y = ny; go -= d;
   }
   return q.left <= 0;
@@ -488,7 +488,7 @@ function ends(w: World, s: Soldier, on: BeastOn): void {
   if (on.id === 'wolf' && !circleFree(w.map, s.x, s.y, SOLDIER_RADIUS)) settle(w, s);
 }
 function fly(w: World, s: Soldier, on: BeastOn, dt: number, hooks: BeastHooks): void {
-  const over = glide(w, s, on, dt, hooks.inSafeZone), q = on.dash!, { radius, damage } = FORMS[on.id].move;
+  const over = glide(w, s, on, dt, hooks.safeGround), q = on.dash!, { radius, damage } = FORMS[on.id].move;
   if (on.id === 'bat' && !s.inSafe) {
     for (const z of [...w.zombies]) if (!q.met.includes(z.id) && Math.hypot(z.x - s.x, z.y - s.y) < radius + ZOMBIE_RADIUS) { q.met.push(z.id); strike(w, s, on, damage, { z }, 0, hooks); }
     for (const o of [...w.soldiers.values()]) if (!q.met.includes(o.id) && foe(w, s, o, hooks) && Math.hypot(o.x - s.x, o.y - s.y) < radius + SOLDIER_RADIUS) { q.met.push(o.id); strike(w, s, on, damage, { o }, 0, hooks); }

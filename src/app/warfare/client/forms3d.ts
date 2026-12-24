@@ -184,7 +184,7 @@ export class FormArt {
     switch (e.what) {
       case 'on': case 'off': fx.turn(a.x, a.z, e.form !== 'machine' && e.what === 'on'); break;
       case 'broke': fx.turn(a.x, a.z, e.form !== 'machine'); if (e.form === 'machine') fx.sparks(a.x, a.z, 0.9); else fx.burstBody(a.x, a.z, 'red', null, 0.8); break;
-      case 'shot': if (e.form === 'spider') fx.spit(mouth, to); else fx.shot(e.by, 'form_machine', mouth, to, d < FORMS[e.form].hit.reach / TILE - 0.1); break;
+      case 'shot': if (e.form === 'spider') fx.gob(mouth, to); else fx.shot(e.by, 'form_machine', mouth, to, d < FORMS[e.form].hit.reach / TILE - 0.1); break;
       case 'scream': fx.scream(a.x, a.z, move.radius / TILE); break;
       case 'slam': fx.slam(a.x, a.z, move.radius / TILE); this.blast(e.x, e.y); break;
       case 'quake': fx.slam(a.x, a.z, FORMS.brute.move.radius / TILE, 0.45); break;

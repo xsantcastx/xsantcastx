@@ -14,8 +14,9 @@
  */
 import { matchMaker, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
-import { FRONT_ROOM, PROTOCOL_VERSION, SIEGE_ROOM } from '../../src/app/warfare/sim/protocol';
+import { BATTLE_ROOM, FRONT_ROOM, PROTOCOL_VERSION, SIEGE_ROOM } from '../../src/app/warfare/sim/protocol';
 import { Firestore, FirestoreLedger, FirestoreModeration, FirestoreSoldiers } from './firestore';
+import { BattleRoom } from './battle-room';
 import { ExchangeKeeper } from './exchange-store';
 import { frontConfig, FrontRoom } from './front-room';
 import { JsonlFileSink } from './ledger-sink';
@@ -32,6 +33,7 @@ export async function startServer(port: number, gracefullyShutdown = true): Prom
   });
   server.define(FRONT_ROOM, FrontRoom);
   server.define(SIEGE_ROOM, SiegeRoom);
+  server.define(BATTLE_ROOM, BattleRoom);
   // Players are put on a front; nobody opens or picks one.
   matchMaker.controller.exposedMethods = ['joinOrCreate'];
   await server.listen(port);

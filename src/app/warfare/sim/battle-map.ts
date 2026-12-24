@@ -50,6 +50,8 @@ const ZONES: readonly (readonly [id: string, col: number, row: number, links: re
   ['south', 8, 15, ['gate_humans', 'gate_hive', 'middle']],
 ];
 const BASES: readonly (readonly [side: Side, col: number, row: number])[] = [['humans', 1, 15], ['hive', 15, 15], ['robots', 8, 2]];
+/** Every zone's name, for checking what comes over the wire. */
+export const ZONE_IDS: readonly string[] = ZONES.map(z => z[0]);
 /** The block where Ashfall has its Arena (sim/rules.ts PIT). Rules that ask `inPit` must never meet anybody there, so on this map it is walled up. */
 const SEALED = { col: 5, row: 3 };
 

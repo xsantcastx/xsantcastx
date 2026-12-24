@@ -23,6 +23,9 @@ import { type SkinBook, skinDef } from './skins';
 import { type BannerState, BANNERS } from './territory';
 import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
+import type { BattleOp } from './battle';
+import { ZONE_IDS } from './battle-map';
+import { BUILD_KINDS, type BuildKind } from './buildings';
 import type { ZombieKind } from './zombies';
 
 /** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. The same for hordes and skills (MeView.skills, the skill, unskill, build and again ops, the rank, horde and pop events), and for the stash (the stash ops and message) and creatures (morph, MeView.beast, the ninth part of SoldierView, the beast event). 13: the Arena (you can be put in the pit) and seasons. */
@@ -31,6 +34,8 @@ export const PROTOCOL_VERSION = 13;
 export const FRONT_ROOM = 'front';
 /** One round after another of Zombies vs Humans (sim/siege.ts). Servers before it have no such room: no new version number. */
 export const SIEGE_ROOM = 'siege';
+/** The zone battle (sim/battle.ts). */
+export const BATTLE_ROOM = 'battle';
 export const MAX_FRONT_PLAYERS = 100;
 /** Same seed as client/game.ts ASHFALL_SEED: every client and the server build the same Ashfall. */
 export const FRONT_SEED = 20261218;
@@ -283,6 +288,30 @@ export function sanitizeWatch(raw: unknown): WatchMsg | null {
   return r && typeof r === 'object' && typeof r['on'] === 'boolean' ? { on: r['on'], next: r['next'] === true } : null;
 }
 
+/** A spot to build on: a zone or a base, and which of its spots. */
+const SOCKET = new RegExp(`^(${[...ZONE_IDS, 'humans', 'hive'].join('|')}):[0-7]$`);
+function sanitizeBattleOp(r: Record<string, unknown>): BattleOp | null {
+  switch (r['do']) {
+    case 'side': return r['side'] === 'humans' || r['side'] === 'hive' ? { op: 'battle', do: 'side', side: r['side'] } : null;
+    case 'build': {
+      const at = r['at'], kind = r['kind'];
+      return typeof at === 'string' && SOCKET.test(at) && (BUILD_KINDS as readonly unknown[]).includes(kind) ? { op: 'battle', do: 'build', at, kind: kind as BuildKind } : null;
+    }
+    case 'better': {
+      const id = int(r['id'], 1, 1e9);
+      return id !== null ? { op: 'battle', do: 'better', id } : null;
+    }
+    case 'order': {
+      const order = r['order'], zone = r['zone'];
+      if (order !== 'attack' && order !== 'follow' && order !== 'guard') return null;
+      if (zone === undefined) return { op: 'battle', do: 'order', order };
+      return typeof zone === 'string' && ZONE_IDS.includes(zone) ? { op: 'battle', do: 'order', order, zone } : null;
+    }
+    case 'boost': case 'again': return { op: 'battle', do: r['do'] };
+    default: return null;
+  }
+}
+
 /** A Bag action from the wire, or null: only known ops, integer ids, real slots and mounts. */
 export function sanitizeBagOp(raw: unknown): BagOp | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -315,6 +344,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       default: return null;
     }
     case 'siege': return r['do'] === 'again' ? { op: 'siege', do: 'again' } : r['do'] === 'first' && typeof r['on'] === 'boolean' ? { op: 'siege', do: 'first', on: r['on'] } : null;
+    case 'battle': return sanitizeBattleOp(r);
     case 'banner': return BANNERS.some(b => b.id === r['id']) ? { op: 'banner', id: r['id'] as string } : null;
     case 'sell': return uid !== null ? { op: 'sell', uid } : null;
     case 'buy': return typeof r['id'] === 'string' && STOCK.some(o => o.id === r['id']) ? { op: 'buy', id: r['id'] } : null;

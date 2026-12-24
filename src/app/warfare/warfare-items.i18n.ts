@@ -154,7 +154,7 @@ export const WARFARE_ITEMS_I18N: Readonly<Record<string, { en: string; es: strin
   'warfare.mount.mag': { en: 'Mag', es: 'Cargador' },
 
   'warfare.bag.title': { en: 'Inventory', es: 'Inventario' },
-  'warfare.bag.customize': { en: 'Customize', es: 'Personalizar' },
+  'warfare.bag.customize': { en: 'Customize gun', es: 'Personalizar arma' },
   'warfare.bag.button': { en: 'Bag', es: 'Mochila' },
   'warfare.bag.close': { en: 'Close', es: 'Cerrar' },
   'warfare.bag.ground': { en: 'On the ground', es: 'En el suelo' },
