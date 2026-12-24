@@ -7,9 +7,11 @@
  */
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, NgZone, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { LazyFirestoreService } from '../../shared/lazy-firestore.service';
 import { TranslationService } from '../../translation.service';
 import { readSoundSettings } from '../client/sound';
 import { FrontierGame, type Hud } from './client/game';
+import { Online, playerId, type Visit } from './client/online';
 import { MARKS, SIGNS, TINT } from './client/signs';
 import { FRONTIER_I18N } from './frontier.i18n';
 import type { AwayReport } from './sim/frontier';
@@ -33,6 +35,12 @@ export class FrontierComponent {
   readonly loaded = signal(0);
   readonly broken = signal(false);
   readonly away = signal<AwayReport | null>(null);
+  /** Players who raided your base's copy while you were away. */
+  readonly visits = signal<Visit[]>([]);
+  readonly held = computed(() => this.visits().filter(v => !v.won).length);
+  readonly guardPay = BALANCE.guardPay;
+  /** The plate about real players, and what it is doing. */
+  readonly net = signal<null | 'ask' | 'busy' | 'failed'>(null);
   readonly mine = signal(false);
   readonly sure = signal(false);
   readonly muted = signal(false);
@@ -51,6 +59,7 @@ export class FrontierComponent {
     const noun = this.t(`frontier.noun.${h.side}`), top = this.powers().slice(0, 3).map(p => this.t(`frontier.mut.${p}`));
     return this.i18n.getCurrentLanguage() === 'es' ? [noun, ...top.map(plural)].join(' ') : [...top, noun].join(' ');
   });
+  readonly online = new Online(inject(LazyFirestoreService));
   game: FrontierGame | null = null;
 
   constructor() {
@@ -62,8 +71,8 @@ export class FrontierComponent {
       this.zone.runOutsideAngular(() => {
         try {
           this.game = new FrontierGame(this.gl().nativeElement, this.over().nativeElement, {
-            t: k => this.t(k), name: id => this.t(`frontier.name.${id}`), touch: matchMedia('(pointer: coarse)').matches,
-            onHud: h => this.hud.set(h), onAway: r => this.away.set(r), onLoad: s => this.loaded.set(s), onPictures: p => this.pics.set(p),
+            t: k => this.t(k), name: id => this.name(id), online: this.online, touch: matchMedia('(pointer: coarse)').matches,
+            onHud: h => this.hud.set(h), onAway: r => this.away.set(r), onVisits: v => this.visits.set(v), onLoad: s => this.loaded.set(s), onPictures: p => this.pics.set(p),
           });
           (window as unknown as Record<string, unknown>)['__frontier'] = this.game.debug;
           this.game.start().catch(err => this.fail(err));
@@ -80,6 +89,20 @@ export class FrontierComponent {
   private fail(err: unknown): void { console.error('[frontier] could not start', err); this.broken.set(true); }
 
   t(key: string, vars?: Record<string, string | number>): string { return this.i18n.translate(key, vars); }
+  /** Bots have names. A player's base gets one made up from their id, the same on every screen: nobody's own name is shown. */
+  name(id: string): string {
+    if (!id.startsWith('p:')) return this.t(`frontier.name.${id}`);
+    let h = 7;
+    for (const c of id) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
+    return this.t('frontier.player', { a: this.t(`frontier.player.a${h % 12}`), b: this.t(`frontier.player.b${Math.floor(h / 12) % 12}`) });
+  }
+  myName(): string { return this.name(playerId(this.online.me ?? '')); }
+  names(v: Visit[]): string { return [...new Set(v.map(x => this.name(x.id)))].slice(0, 3).join(', '); }
+  async connect(on: boolean): Promise<void> {
+    this.net.set('busy');
+    const ok = on ? await this.game!.goOnline() : (await this.game!.goOffline()) ? 'on' : 'failed';
+    this.net.set(ok === 'failed' ? 'failed' : 'ask');
+  }
   pic(k: BuildingKind | UnitKind): string { return this.pics()[k] ?? ''; }
   heart(s: Side): string { return this.pic(kindFor(s, 'heart')); }
   titan(s: Side): UnitKind { return TITAN[s]; }

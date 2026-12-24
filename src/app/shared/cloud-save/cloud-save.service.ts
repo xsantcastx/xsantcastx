@@ -74,7 +74,7 @@ import { ACCOUNT_SEEN_KEY, GUEST_FLAG_KEY, characterStorageKey, readActiveCharac
 /** Remembers across reloads that this browser is bound, so sync resumes itself. */
 const BOUND_UID_KEY = 'cloud-save-uid';
 /** The local e2e's fake cloud (fake-cloud.ts) is on: localhost, a WebDriver browser, `eclipse-cloud-fake` = a uid. */
-function fakeCloudUid(): string | null {
+export function fakeCloudUid(): string | null {
   try {
     if (typeof navigator === 'undefined' || !navigator.webdriver || !['localhost', '127.0.0.1'].includes(location.hostname)) return null;
     const uid = localStorage.getItem('eclipse-cloud-fake');
@@ -854,12 +854,12 @@ export class CloudSaveService {
  * `getApp()` would make that correctness depend on injector ordering it has no
  * way to see. `LazyFirestoreService` guards the same call the same way.
  */
-function firebaseApp() {
+export function firebaseApp() {
   return getApps().length ? getApp() : initializeApp(environment.firebase);
 }
 
 /** Popup could not open — an in-app browser, a webview, or a blocker. */
-function isPopupUnavailable(err: unknown): boolean {
+export function isPopupUnavailable(err: unknown): boolean {
   const code = codeOf(err);
   return code === 'auth/popup-blocked'
     || code === 'auth/operation-not-supported-in-this-environment'
@@ -867,7 +867,7 @@ function isPopupUnavailable(err: unknown): boolean {
 }
 
 /** The visitor shut the popup or started a second one. Not an error to report. */
-function isUserCancelled(err: unknown): boolean {
+export function isUserCancelled(err: unknown): boolean {
   const code = codeOf(err);
   return code === 'auth/popup-closed-by-user'
     || code === 'auth/cancelled-popup-request'
@@ -953,7 +953,7 @@ function changed(before: SaveSummary, after: SaveSummary): boolean {
 }
 
 /** An iOS/iPadOS home-screen web app, where popup sign-in never reports back. */
-function isIosStandalone(): boolean {
+export function isIosStandalone(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
   const nav = navigator as Navigator & { standalone?: boolean };
   const ios = /iPad|iPhone|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
