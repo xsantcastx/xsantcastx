@@ -13,7 +13,7 @@ import { headsAmong, type Head, heldByPayer, payerGone, POSTER_MAX, type PriceLi
 import { type Daily, dayOf, readDaily } from './challenges';
 import { readDays } from './fame';
 import { GUN_TIERS, type GunRecord, gunRecord } from './guns';
-import { blockFree, findSpot, type ItemInst, type Placed, slotAccepts } from './inventory';
+import { blockFree, findSpot, type ItemInst, mergeStacks, type Placed, slotAccepts } from './inventory';
 import { EQUIP_SLOTS, type EquipSlot, itemDef } from './items';
 import { emptyStats, type SoldierStats } from './ledger';
 import { sizer, spill } from './loot';
@@ -198,6 +198,8 @@ function load(w: World, s: Soldier, raw: unknown): boolean {
     const n = uid.get(p?.uid);
     if (n !== undefined && !worn.has(n) && !inv.bag.some(q => q.uid === n)) inv.bag.push({ uid: n, x: count(p.x), y: count(p.y), rot: p.rot === true });
   }
+  // Stack sizes can grow between versions: boxes kept under the old size join up first.
+  mergeStacks(inv);
   // Sizes can change between versions: lay the bag out again when anything overlaps, and keep what has no room at your feet.
   settle(w, s);
   s.guns = m.guns.map(g => ({ id: g.id, ammo: Math.min(count(g.ammo), 999), serial: serial.get(g.serial)! })) as [GunState, GunState];
