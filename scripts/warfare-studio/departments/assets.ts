@@ -21,17 +21,19 @@ export function checkAssets(): GateResult {
   // characters/player.glb), and an item builds one file per skin, <id>_<skin>.glb. Ids are unique per kind.
   const ids = new Map<string, string>();
   const itemIds: string[] = [];
+  const skins: string[] = []; // a character's skins, named in its spec like an item's
   for (const f of listFiles(SPECS, n => n.endsWith('.json'))) {
     const kind = path.basename(path.dirname(f));
-    let spec: { id?: unknown };
+    let spec: { id?: unknown; variants?: Record<string, unknown> };
     try { spec = JSON.parse(read(f)); } catch (e) { out.push(fail(`${rel(f)}: not valid JSON (${(e as Error).message})`)); continue; }
     if (typeof spec.id !== 'string' || !/^[a-z0-9_]+$/.test(spec.id)) { out.push(fail(`${rel(f)}: needs an "id" of lowercase letters, digits and _`)); continue; }
     const key = `${kind}/${spec.id}`;
     if (ids.has(key)) out.push(fail(`${rel(f)}: id "${spec.id}" already used by ${ids.get(key)}`));
     ids.set(key, rel(f));
     if (kind === 'items') itemIds.push(spec.id);
+    if (kind === 'characters') for (const skin of Object.keys(spec.variants ?? {})) skins.push(`${spec.id}_${skin}`);
   }
-  const built = new Set([...ids.keys()].map(k => k.split('/')[1]));
+  const built = new Set([...[...ids.keys()].map(k => k.split('/')[1]), ...skins]);
   // Free CC0 models brought in whole (scripts/warfare-forge/imports): each names its source, licence and script.
   const imports: Record<string, { source?: string; author?: string; licence?: string; script?: string }> = JSON.parse(read(path.join(FORGE, 'imports', 'imports.json'))).models;
   for (const [id, m] of Object.entries(imports)) {

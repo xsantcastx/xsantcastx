@@ -73,6 +73,9 @@ def inflate(obj, vreg, outfit, thickness):
 
 
 def build(spec, out_dir, do_bake=True, do_anim=True, keep_scene=False):
+    if spec.get('maker'):          # not a body in clothes (the machines): forge/<maker>.py builds it whole
+        import importlib
+        return importlib.import_module('.' + spec['maker'], __package__).build(spec, out_dir, do_bake, do_anim)
     util.reset()
     sid = spec['id']
     b = spec.get('body', {})

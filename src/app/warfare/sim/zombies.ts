@@ -20,10 +20,11 @@ import { safeBase } from './battle-map';
 import { clearWalk } from './nav';
 import { SIEGE, siegeWay } from './siege';
 import type { Soldier, World, Zombie } from './world';
+import { MACHINES, type MachineKind } from './machines';
 
 // ── Roster ─────────────────────────────────────────────────────────────────
 
-export type ZombieKind = 'walker' | 'runner' | 'bloater' | 'crawler' | 'brute' | 'howler' | 'lamplighter' | 'king' | 'foreman';
+export type ZombieKind = 'walker' | 'runner' | 'bloater' | 'crawler' | 'brute' | 'howler' | 'lamplighter' | 'king' | 'foreman' | MachineKind;
 /** What can bite or kill you: a zombie type, or a soldier playing a zombie. */
 export type UndeadKind = ZombieKind | 'risen';
 
@@ -58,6 +59,7 @@ export const ZOMBIE_TYPES: Readonly<Record<ZombieKind, ZombieType>> = {
   king: { hp: 2400, speed: 80, bite: 25, biteEvery: 1, sight: 520, hearing: 0 },
   // The melted Power Plant's own (sim/meltdown.ts). Two magazines and a half of the start rifle, slower than a soldier walks backwards: his vent is what kills.
   foreman: { hp: 1400, speed: 66, bite: 22, biteEvery: 1, sight: 440, hearing: 0 },
+  ...machineTypes(),
 };
 
 /** A Bloater bursts when it dies: full damage at its feet, down to 40% at the edge, players and all. */
@@ -81,6 +83,11 @@ export const ZOMBIE_MIX: Readonly<Record<number, readonly [number, number, numbe
 export function pickKind(heat: number, roll: number): ZombieKind {
   const [w, r] = ZOMBIE_MIX[Math.max(1, Math.min(5, Math.round(heat)))];
   return roll < w ? 'walker' : roll < w + r ? 'runner' : 'bloater';
+}
+
+/** The machines share the list of the dead and nothing else: they never bite and no noise moves them (sim/machines.ts). */
+function machineTypes(): Record<MachineKind, ZombieType> {
+  return Object.fromEntries(Object.entries(MACHINES).map(([k, { hp, speed, sight }]) => [k, { hp, speed, sight, bite: 0, biteEvery: 1, hearing: 0 }])) as Record<MachineKind, ZombieType>;
 }
 
 export const kindOf = (z: Zombie): ZombieKind => z.kind ?? 'walker';
@@ -395,15 +402,19 @@ function driveRisenBot(w: World, s: Soldier, hooks: UndeadHooks): void {
   const inp = s.input;
   inp.reload = false; inp.swap = null;
   const out = w.battle ? null : wayOut(s.x, s.y, w.time);
-  let prey: Soldier | null = null, best = RISEN.hunt;
+  let prey: { x: number; y: number } | null = null, best = RISEN.hunt;
   for (const o of w.soldiers.values()) {
     if (o === s || !o.alive || o.risen || o.inSafe) continue;
     const d = Math.hypot(o.x - s.x, o.y - s.y);
     if (d < best) { best = d; prey = o; }
   }
+  for (const z of w.battle ? w.zombies : []) {
+    const d = Math.hypot(z.x - s.x, z.y - s.y);
+    if (z.side === 'robots' && z.kind !== 'drone' && d < best) { best = d; prey = z; }
+  }
   if (w.siege) {
     // Along the streets to whoever is nearest, through the door if need be (sim/siege.ts).
-    const to = siegeWay(w, s, prey);
+    const to = siegeWay(w, s, prey as Soldier | null); // no machines there
     if (to) inp.aim = Math.atan2(to.y - s.y, to.x - s.x);
     inp.fire = (to === prey && best < RISEN.reach + RISEN.lunge * 0.6) || !!hooks.shut(w, s, inp.aim);
     inp.mx = to ? Math.cos(inp.aim) : 0; inp.my = to ? Math.sin(inp.aim) : 0;

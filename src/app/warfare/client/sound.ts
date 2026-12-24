@@ -25,6 +25,7 @@ import { indoors, lastBolt, rainOf, skyNoise, WEATHER, weatherNow } from '../sim
 import { BED_LOOP_S, type Later, place, type Placement, SOUNDS, shotSound, type SoundDef, type SoundName } from './sound-bank';
 import { holdOf, raidNow } from './raid3d';
 import { FALL_S } from './supply3d';
+import { isMachine, MachineSound } from './machine-sound';
 
 const KEY = 'xw.sound';
 const BEDS = ['bed_day', 'bed_night', 'bed_haven', 'bed_rain', 'bed_storm'] as const;
@@ -112,6 +113,8 @@ export class WarSound {
   /** The drop whose plane has been heard. */
   private flown: SupplyDrop | null = null;
   private closed = false;
+  /** The machines' feet, guns and end (client/machine-sound.ts). */
+  readonly machines = new MachineSound(this.world, (...a) => this.play(...a), () => { if (this.ctx) void this.need('machines'); });
   private mine: { alive: boolean; active: number; dry: boolean; rev: number; items: number; scrap: number; using: boolean; heartAt: number; night: boolean } | null = null;
   /** Names played, newest last (browser tests read it). */
   private readonly log: string[] = [];
@@ -316,7 +319,8 @@ export class WarSound {
       }
       case 'heard': this.play(shotSound(e.weapon, e.silenced), e, `h${e.x},${e.y}`); break;
       case 'hit':
-        this.play('hit_flesh', e.victim === me ? undefined : e, 'flesh');
+        if (e.zombie && this.machines.near(e)) { this.play('hit_armour', e, 'plate', 1.3, 0.8); if (Math.random() < 0.3) this.play('ricochet', e, 'plate'); }
+        else this.play('hit_flesh', e.victim === me ? undefined : e, 'flesh');
         if (e.victim) this.cry(who(e.victim));
         if (e.by === me && e.victim !== me) this.play(e.armour === 'broke' ? 'armour_break' : e.armour ? 'hit_armour' : 'hit_mark');
         break;
@@ -370,6 +374,7 @@ export class WarSound {
         if (e.what === 'rose') this.play('roar', e, 'foreman', 0.8, 1.15);
         if (e.what === 'slain') this.play('roar', e, 'foreman', 0.9, 0.8);
         break;
+      case 'machine': this.machines.event(e); if (e.what === 'down' && e.who === me) this.play('kill'); break;
       case 'blast': this.play('blast', e, 'blast'); break;
       case 'pop': this.play('hit_flesh', e, 'pop', 1.6, 0.6); break;
       // A creature's blows and big moves are read off its counters (`creature`); here is what those cannot say.
@@ -419,6 +424,7 @@ export class WarSound {
       case 'fired': {
         const at = { x: e.x1, y: e.y1 };
         if (e.build === 'turret') this.play(shotSound('hornet', false), at, `f${Math.round(e.x1)}`, 0.5);
+        else if (e.build === 'lance') this.play('sentinel_shot', at, 'lance', 0.45, 1.5);
         else if (e.build === 'cannon') this.play('blast', at, 'cannon', 0.7, 1.3);
         else this.play('hit_flesh', at, 'spit', 1.2, 0.6);
         break;
@@ -711,8 +717,10 @@ export class WarSound {
     const near: { z: Zombie; d: number }[] = [];
     for (const z of this.world.zombies) {
       const d = Math.hypot(z.x - x, z.y - y);
+      if (isMachine(z)) { this.machines.walk(z, d); continue; }
       if (d < SOUNDS.screech.range) near.push({ z, d }); else this.throats.delete(z.id);
     }
+    this.machines.tidy();
     near.sort((a, b) => a.d - b.d);
     for (const [i, { z, d }] of near.entries()) {
       let t = this.throats.get(z.id);

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { Client, type Room as ClientRoom } from '@colyseus/sdk';
 import { matchMaker, type Server } from '@colyseus/core';
-import { BATTLE, broodOf, socketAt } from '../../src/app/warfare/sim/battle';
+import { BATTLE, broodOf, SEATS, SIDES, socketAt } from '../../src/app/warfare/sim/battle';
+import { bootMachine } from '../../src/app/warfare/sim/machines';
 import { BUILDS } from '../../src/app/warfare/sim/buildings';
 import { applyBattle, type BattleMsg } from '../../src/app/warfare/sim/online';
 import { BATTLE_ROOM, FRONT_SEED, type RosterMsg, sanitizeBagOp, type SnapshotMsg } from '../../src/app/warfare/sim/protocol';
@@ -12,7 +13,7 @@ import type { BattleRoom } from '../src/battle-room';
 import { frontConfig } from '../src/front-room';
 import { startServer } from '../src/index';
 import { MemorySoldiers, SoldierVault } from '../src/soldier-store';
-import { eventsFor } from '../src/visibility';
+import { eventsFor, visibleTo } from '../src/visibility';
 
 const port = 28000 + Math.floor(Math.random() * 2000);
 const token = (c: string) => c.repeat(48);
@@ -55,7 +56,7 @@ test('friends share a battle, in the places of two bots', async () => {
   assert.equal(a.room.roomId, b.room.roomId);
   await until('both know the battle', () => !!told(a) && !!told(b));
   assert.equal(told(a)!.phase, 'ready');
-  assert.equal(room.world.soldiers.size, BATTLE.team * 2);
+  assert.equal(room.world.soldiers.size, SEATS);
   assert.equal([...room.world.soldiers.values()].filter(s => !s.bot).length, 2);
   assert.ok(a.roster[b.id], 'each is on the other\'s roster');
   assert.equal(a.world.battle!.zones.length, 7);
@@ -65,7 +66,7 @@ test('they choose sides before it starts, and each knows where everybody stands'
   a.room.send('bag', { op: 'battle', do: 'side', side: 'humans' });
   b.room.send('bag', { op: 'battle', do: 'side', side: 'hive' });
   await until('both are where they asked', () => told(a)!.side === 'humans' && told(b)!.side === 'hive' && a.world.battle!.side.get(b.id) === 'hive' && b.world.battle!.side.get(a.id) === 'humans');
-  for (const side of ['humans', 'hive']) assert.equal([...a.world.battle!.side.values()].filter(s => s === side).length, BATTLE.team);
+  for (const side of SIDES) assert.equal([...a.world.battle!.side.values()].filter(s => s === side).length, BATTLE.team);
   assert.ok(room.world.soldiers.get(b.id)!.risen);
 });
 
@@ -128,7 +129,7 @@ test('the next battle begins for the same friends, on bare ground', async () => 
   assert.equal(a.world.battle!.buildings.list.length, 0);
   assert.equal(a.world.map.cover!.length, room.world.map.cover!.length);
   assert.deepEqual([told(a)!.side, told(b)!.side], ['humans', 'hive']);
-  assert.equal(room.world.soldiers.size, BATTLE.team * 2);
+  assert.equal(room.world.soldiers.size, SEATS);
 });
 
 test('a gun\'s shot is for whoever is near either end; who holds what is for all', () => {
@@ -140,6 +141,17 @@ test('a gun\'s shot is for whoever is near either end; who holds what is for all
   assert.equal(eventsFor(w, me, [{ type: 'battle', what: 'taken', zone: 'south', side: 'hive', n: 1 }]).length, 1);
 });
 
+test('machines come with what they are and where they aim, their blows to whoever is near', () => {
+  const w = createWorld(FRONT_SEED, 0, 0, 'battle'), me = addSoldier(w, 'me', 'Me', false);
+  const z = bootMachine(w, 'sentinel', me.x + 100, me.y, { aim: 1.5 });
+  const view = visibleTo(w, me).z.find(v => v[0] === z.id)!;
+  assert.equal(view[6], 'sentinel');
+  assert.equal(view[8], 1.5);
+  const blow = (dx: number): WarEvent => ({ type: 'machine', what: 'beam', id: z.id, kind: 'sentinel', x: me.x + dx, y: me.y, at: 0, lands: 0 } as WarEvent);
+  assert.equal(eventsFor(w, me, [blow(100)]).length, 1);
+  assert.equal(eventsFor(w, me, [blow(5000)]).length, 0);
+});
+
 test('only what the battle knows comes off the wire', () => {
   const op = (o: object) => sanitizeBagOp({ op: 'battle', junk: 1, ...o });
   assert.deepEqual(op({ do: 'side', side: 'hive', id: 3 }), { op: 'battle', do: 'side', side: 'hive' });
@@ -147,5 +159,5 @@ test('only what the battle knows comes off the wire', () => {
   assert.deepEqual(op({ do: 'better', id: 4 }), { op: 'battle', do: 'better', id: 4 });
   assert.deepEqual(op({ do: 'order', order: 'guard' }), { op: 'battle', do: 'order', order: 'guard' });
   assert.deepEqual([op({ do: 'boost' }), op({ do: 'again' })], [{ op: 'battle', do: 'boost' }, { op: 'battle', do: 'again' }]);
-  for (const bad of [{ do: 'side', side: 'robots' }, { do: 'build', at: 'robots:0', kind: 'turret' }, { do: 'build', at: 'middle:8', kind: 'turret' }, { do: 'build', at: 'middle:0', kind: 'toString' }, { do: 'better', id: 1.5 }, { do: 'order', order: 'attack', zone: 'moon' }, { do: 'win' }]) assert.equal(op(bad), null, JSON.stringify(bad));
+  for (const bad of [{ do: 'side', side: 'dogs' }, { do: 'build', at: 'dogs:0', kind: 'turret' }, { do: 'build', at: 'middle:8', kind: 'turret' }, { do: 'build', at: 'middle:0', kind: 'toString' }, { do: 'better', id: 1.5 }, { do: 'order', order: 'attack', zone: 'moon' }, { do: 'win' }]) assert.equal(op(bad), null, JSON.stringify(bad));
 });

@@ -13,7 +13,7 @@ src/assets/warfare/items.json (forge/icons.py; --no-icons skips both).
 
 Spec kinds: base (players/), item (items/: one equippable piece + its skins), loadout (presets),
 env (env/: city pieces, props, ground slabs; variants via "from" + "ops", see forge/library.py),
-character (all-in-one NPCs and the undead), gun (guns/).
+character (all-in-one NPCs and the undead), machine (machines/: the robots), gun (guns/).
 
 Runs on Blender-as-a-module (`pip install bpy`, Python 3.13). Writes to src/assets/warfare/models/
 (characters/, guns/, guns/attachments/), then compresses each GLB with meshopt via
@@ -71,6 +71,7 @@ def main(argv):
     only = next((a.split('=', 1)[1].split(',') for a in argv if a.startswith('--bases=')), None)
     built = []
     webp_only = set()                      # loot: WebP textures (no WASM needed), geometry left plain
+    borrow = {}                            # built path -> the character file its clips come from
     lods = {}                              # built path -> (model type, spec "lods" block or None)
     base_spec = modular.load('base', 'players')
     for p in specs:
@@ -116,9 +117,16 @@ def main(argv):
         if kind == 'loadout':
             print(f'{spec["id"]}: loadout (preset, nothing to export; render it with preview.py)')
             continue
-        if kind == 'character':
+        if kind == 'machine':              # the robots: rigid parts on bones, moved by the game (forge/machines.py)
+            from forge import machines
+            mesh, rig, path = machines.build(spec, os.path.join(OUT, 'characters'))
+            machines.write_card()
+            print(f'{spec["id"]}: {util.tri_count(mesh)} tris')
+        elif kind == 'character':
             mesh, rig, path = character.build(spec, os.path.join(OUT, 'characters'))
             print(f'{spec["id"]}: {util.tri_count(mesh)} tris')
+            if spec.get('maker'):          # its skins are files of their own, next to it
+                built += [path[:-4] + f'_{v}.glb' for v in spec.get('variants', {})]
         else:
             util.reset()
             obj, emp = guns.build_gun(spec)
@@ -126,8 +134,10 @@ def main(argv):
             guns.export(obj, emp, path)
             print(f'{spec["id"]}: {util.tri_count(obj)} tris')
         built.append(path)
+        if spec.get('clips_from'):
+            borrow.update({bp: spec['clips_from'] for bp in built[n_before:]})
         if all_lods or spec.get('lods'):
-            t = 'gun' if kind == 'gun' else 'character' if kind in ('character', 'base') else 'item'
+            t = 'gun' if kind == 'gun' else 'character' if kind in ('character', 'base', 'machine') else 'item'
             for bp in built[n_before:]:
                 lods[bp] = (t, spec.get('lods') if isinstance(spec.get('lods'), dict) else None)
     if attachments:
@@ -143,10 +153,17 @@ def main(argv):
         if path in lods:
             for lp, t in lod.make(path, *lods[path]):
                 built.append(lp)
+                if path in borrow:
+                    borrow[lp] = borrow[path]
                 print(f'  {os.path.basename(lp)}: {t} tris')
     for path in built:
         if do_compress:
             compress(path, meshopt=path not in webp_only)
+            if path in borrow:             # same skeleton, same clips as the shipped soldier, every one of them
+                tool, plain = os.path.join(HERE, 'glb_clips.mjs'), path + '.clips.glb'
+                subprocess.run(['node', tool, 'unpack', os.path.join(OUT, 'characters', borrow[path] + '.glb'), plain], check=True)
+                subprocess.run(['node', tool, 'graft', path, plain], check=True)
+                os.remove(plain)
         print(f'  {os.path.relpath(path, ROOT)}  {os.path.getsize(path) // 1024} KB')
     if '--no-icons' not in argv:
         # inventory icons for what was built (items with an "inv" block, guns, attachments) + items.json

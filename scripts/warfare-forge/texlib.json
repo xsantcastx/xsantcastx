@@ -91,6 +91,26 @@
    "height": 0.5,
    "tile": 2.0
   },
+  "machine_steel": {
+   "source": "polyhaven",
+   "id": "metal_plate_02",
+   "res": "1k",
+   "licence": "CC0-1.0",
+   "albedo": 0.85,
+   "rough": 0.5,
+   "height": 0.5,
+   "tile": 1.0
+  },
+  "machine_paint": {
+   "source": "polyhaven",
+   "id": "rusty_metal_03",
+   "res": "1k",
+   "licence": "CC0-1.0",
+   "albedo": 0.8,
+   "rough": 0.5,
+   "height": 0.5,
+   "tile": 1.5
+  },
   "skin": null
  }
 }

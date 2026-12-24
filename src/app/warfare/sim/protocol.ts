@@ -25,8 +25,8 @@ import { type SkinBook, skinDef } from './skins';
 import { type BannerState, BANNERS } from './territory';
 import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
-import type { BattleOp } from './battle';
-import { ZONE_IDS } from './battle-map';
+import { type BattleOp, SIDES } from './battle';
+import { type Side, ZONE_IDS } from './battle-map';
 import { BUILD_KINDS, type BuildKind } from './buildings';
 import type { ZombieKind } from './zombies';
 
@@ -154,8 +154,8 @@ export function applyMeDelta(prev: MeView | null, d: MeDelta): MeView | null {
 export type SoldierView = [string, number, number, number, number, 0 | 1, Stance?, number?, OtherBeast?];
 /** Somebody else's creature: [which, health in twentieths, hits, big moves]. */
 export type OtherBeast = [number, number, number, number];
-/** One of the dead you can see: [id, x, y, hp, maxHp, heat, kind (left out for a Walker), 1 = after someone]. */
-export type ZombieView = [number, number, number, number, number, number, ZombieKind?, 1?];
+/** One of the dead you can see: [id, x, y, hp, maxHp, heat, kind (left out for a Walker), 1 = after someone, which way it looks (machines only: their back is their weak spot)]. */
+export type ZombieView = [number, number, number, number, number, number, ZombieKind?, (0 | 1)?, number?];
 
 /** Server → each client at SNAPSHOT_HZ. */
 export interface SnapshotMsg {
@@ -293,10 +293,10 @@ export function sanitizeWatch(raw: unknown): WatchMsg | null {
 }
 
 /** A spot to build on: a zone or a base, and which of its spots. */
-const SOCKET = new RegExp(`^(${[...ZONE_IDS, 'humans', 'hive'].join('|')}):[0-7]$`);
+const SOCKET = new RegExp(`^(${[...ZONE_IDS, ...SIDES].join('|')}):[0-7]$`);
 function sanitizeBattleOp(r: Record<string, unknown>): BattleOp | null {
   switch (r['do']) {
-    case 'side': return r['side'] === 'humans' || r['side'] === 'hive' ? { op: 'battle', do: 'side', side: r['side'] } : null;
+    case 'side': return SIDES.includes(r['side'] as Side) ? { op: 'battle', do: 'side', side: r['side'] as Side } : null;
     case 'build': {
       const at = r['at'], kind = r['kind'];
       return typeof at === 'string' && SOCKET.test(at) && (BUILD_KINDS as readonly unknown[]).includes(kind) ? { op: 'battle', do: 'build', at, kind: kind as BuildKind } : null;

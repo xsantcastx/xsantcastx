@@ -21,7 +21,7 @@ const SIZE: Readonly<Record<Mark, readonly [number, number]>> = {
 };
 /** What lies in the middle of a street, by district. */
 const SAYS: Readonly<Record<string, readonly Mark[]>> = {
-  haven: ['oil'], hive: ['outline', 'skid', 'oil'], docks: ['hatch', 'arrow', 'oil', 'slow'], plant: ['trefoil', 'keepout', 'skid', 'hatch'], rail: ['oil', 'stop'], woods: ['skid', 'outline'],
+  haven: ['oil'], hive: ['outline', 'skid', 'oil'], docks: ['hatch', 'arrow', 'oil', 'slow'], core: ['hatch', 'arrow', 'keepout'], plant: ['trefoil', 'keepout', 'skid', 'hatch'], rail: ['oil', 'stop'], woods: ['skid', 'outline'],
   base: ['hatch', 'stop', 'keepout', 'arrow'], suburbs: ['hopscotch', 'slow', 'skid', 'oil'], mall: ['bays', 'arrow', 'bays', 'outline'], hospital: ['cross', 'slow', 'outline', 'cross'],
 };
 /** What stands at the crossing a district is named for, under its flag. */

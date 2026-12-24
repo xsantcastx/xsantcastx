@@ -4,6 +4,7 @@
  * they are simply never sent.
  */
 import { canSee, canSeeSoldier, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
+import { isMachine } from '../../src/app/warfare/sim/machines';
 import { bodyOf, everybody, seesPit } from '../../src/app/warfare/sim/arena';
 import { handStats } from '../../src/app/warfare/sim/bag';
 import { dailyOf } from '../../src/app/warfare/sim/challenges';
@@ -62,7 +63,7 @@ export function visibleTo(w: World, me: Soldier): { s: SoldierView[]; z: ZombieV
   for (const q of w.zombies) {
     if (!canSee(w, me, q.x, q.y)) continue;
     const v: ZombieView = [q.id, r1(q.x), r1(q.y), Math.ceil(q.hp), q.maxHp, q.heat];
-    if (q.targetId) v.push(q.kind ?? 'walker', 1); else if (q.kind && q.kind !== 'walker') v.push(q.kind);
+    if (isMachine(q)) v.push(q.kind, q.targetId ? 1 : 0, r2(q.aim ?? 0)); else if (q.targetId) v.push(q.kind ?? 'walker', 1); else if (q.kind && q.kind !== 'walker') v.push(q.kind);
     z.push(v);
   }
   return { s, z };
@@ -108,6 +109,12 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
         if ([[e.x1, e.y1], [e.x2, e.y2]].some(([x, y]) => Math.hypot(x - me.x, y - me.y) < KING_NEAR || canSee(w, me, x, y))) out.push({ ...e, x1: Math.round(e.x1), y1: Math.round(e.y1), x2: Math.round(e.x2), y2: Math.round(e.y2) });
         break;
       case 'razed': if (Math.hypot(e.x - me.x, e.y - me.y) < BLAST_HEARD || canSee(w, me, e.x, e.y)) out.push(e); break;
+      // The machines (sim/machines.ts): a blow that is drawn on the ground is for whoever stands near, or it would be no warning; the rest for who sees it.
+      case 'machine': {
+        const end = { x: e.x2 ?? e.x, y: e.y2 ?? e.y };
+        if ((e.lands !== undefined && e.what !== 'boot' && [e, end].some(p => Math.hypot(p.x - me.x, p.y - me.y) < KING_NEAR)) || e.who === me.id || canSee(w, me, e.x, e.y) || canSee(w, me, end.x, end.y)) out.push({ ...e, x: r1(e.x), y: r1(e.y), ...(e.x2 === undefined ? {} : { x2: r1(end.x), y2: r1(end.y) }) });
+        break;
+      }
       case 'pop': if (canSee(w, me, e.x, e.y)) out.push(e); break;
       // Who went down in the pit is for those who see it; a payout for whoever it is paid to.
       case 'arena': if (e.what === 'down' ? seesPit(w, me) : e.who === me.id) out.push(e); break;

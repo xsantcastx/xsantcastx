@@ -13,6 +13,7 @@ import { CHAT_MAX, cleanChat } from '../../../src/app/warfare/sim/chat';
 import { isBuild } from '../../../src/app/warfare/sim/builds';
 import { SKILLS } from '../../../src/app/warfare/sim/skill-tree';
 import { ZONE_IDS } from '../../../src/app/warfare/sim/battle-map';
+import { SIDES } from '../../../src/app/warfare/sim/battle';
 import { BUILD_KINDS } from '../../../src/app/warfare/sim/buildings';
 import { petDef } from '../../../src/app/warfare/sim/pets';
 import { tradeables } from '../../../src/app/warfare/sim/exchange';
@@ -96,10 +97,10 @@ export function fuzz(cases: number, seed = 1): GateResult {
         if (b['op'] === 'build' && !isBuild(b['id'])) bad('sanitizeBagOp let an unknown build through', bagRaw);
         if (b['op'] === 'battle') {
           const [place, spot, more] = String(b['at'] ?? 'middle:0').split(':');
-          if (![...ZONE_IDS, 'humans', 'hive'].includes(place) || !/^[0-7]$/.test(spot) || more !== undefined) bad('sanitizeBagOp let a bad building spot through', bagRaw);
+          if (![...ZONE_IDS, ...SIDES].includes(place) || !/^[0-7]$/.test(spot) || more !== undefined) bad('sanitizeBagOp let a bad building spot through', bagRaw);
           if ('kind' in b && !(BUILD_KINDS as readonly unknown[]).includes(b['kind'])) bad('sanitizeBagOp let an unknown building through', bagRaw);
           if ('zone' in b && !ZONE_IDS.includes(b['zone'] as string)) bad('sanitizeBagOp let an unknown zone through', bagRaw);
-          if ('side' in b && b['side'] !== 'humans' && b['side'] !== 'hive') bad('sanitizeBagOp let an unknown side through', bagRaw);
+          if ('side' in b && !(SIDES as readonly unknown[]).includes(b['side'])) bad('sanitizeBagOp let an unknown side through', bagRaw);
           if ('order' in b && !['attack', 'follow', 'guard'].includes(b['order'] as string)) bad('sanitizeBagOp let an unknown order through', bagRaw);
           if ('id' in b && !(Number.isSafeInteger(b['id']) && (b['id'] as number) > 0)) bad('sanitizeBagOp let a bad building id through', bagRaw);
         }

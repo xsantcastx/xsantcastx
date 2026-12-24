@@ -10,13 +10,15 @@
  */
 import { type BuildId, BUILDS, isBuild } from './builds';
 import { record } from './ledger';
+import { MACHINES } from './machines';
 import { SOLDIER_HP } from './rules';
 import { FORM_IDS, HUB, SKILLS, type Stat, STATS } from './skill-tree';
 import type { Soldier, World } from './world';
 import type { UndeadKind } from './zombies';
 
 /** Points a kill is worth: a soldier is six of the dead; the King and the Foreman are an evening's work. */
-export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, crawler: 1, brute: 6, howler: 3, risen: 2, king: 25, foreman: 25, lamplighter: 12, soldier: 6 };
+export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, crawler: 1, brute: 6, howler: 3, risen: 2, king: 25, foreman: 25, lamplighter: 12, soldier: 6,
+  android: MACHINES.android.worth, drone: MACHINES.drone.worth, sentinel: MACHINES.sentinel.worth, mender: MACHINES.mender.worth, colossus: MACHINES.colossus.worth };
 /** The last level, and so 39 points for the 120 skills: about two roads of the six, so no two soldiers are alike. */
 export const MAX_LEVEL = 40;
 /**

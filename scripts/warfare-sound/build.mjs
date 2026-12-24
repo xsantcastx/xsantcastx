@@ -16,8 +16,9 @@ const out = join(root, 'src/assets/warfare/sounds');
 /** Everything a player downloads for sound, on the first click. */
 const BUDGET_KB = 900;
 /** The sounds marked `later` in sound-bank.ts, a group at a time as the war first calls for them; no one visit meets them all.
- *  960 since the six creatures: their 50 KB come only when one of them is near. */
-const LATER_KB = 960;
+ *  960 since the six creatures: their 50 KB come only when one of them is near.
+ *  1070 since the robots: the same, 110 KB that only a battle with machines in sight fetches. */
+const LATER_KB = 1070;
 const files = Object.entries(RECIPES).flatMap(([name, [takes]]) => Array.from({ length: takes }, (_, i) => `${name}-${i}.mp3`));
 
 if (process.argv.includes('--check')) {
@@ -28,8 +29,8 @@ if (process.argv.includes('--check')) {
   for (const f of files) if (!existsSync(join(out, f))) wrong.push(`${f} is missing: run node scripts/warfare-sound/build.mjs`);
   const have = existsSync(out) ? readdirSync(out).filter(f => f.endsWith('.mp3')) : [];
   for (const f of have) if (!files.includes(f)) wrong.push(`${f} has no recipe`);
-  const player = readFileSync(join(root, 'src/app/warfare/client/sound.ts'), 'utf8');
-  for (const n of Object.keys(RECIPES)) if (!n.startsWith('shot_') && !player.includes(`'${n}'`)) wrong.push(`${n} is never played: use it in client/sound.ts or remove it`);
+  const player = ['sound', 'machine-sound'].map(f => readFileSync(join(root, `src/app/warfare/client/${f}.ts`), 'utf8')).join('\n');
+  for (const n of Object.keys(RECIPES)) if (!n.startsWith('shot_') && !player.includes(`'${n}'`)) wrong.push(`${n} is never played: use it in client/sound.ts (or machine-sound.ts) or remove it`);
   const late = new Set([...bank.matchAll(/^ {2}(\w+): \{.*\blater: '/gm)].map(m => m[1]));
   const size = later => Math.round(have.filter(f => late.has(f.replace(/-\d+\.mp3$/, '')) === later).reduce((n, f) => n + statSync(join(out, f)).size, 0) / 1024);
   const kb = size(false), lateKb = size(true);

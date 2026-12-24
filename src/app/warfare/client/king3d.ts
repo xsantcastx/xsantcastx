@@ -17,6 +17,24 @@ type KingEvent = Extract<WarEvent, { type: 'king' }>;
 const AFTER_S = 0.28;
 const FLOOR = 0.06;
 
+/** A shape on the ground that warns of a blow: a circle or (`lane`) a lane, filling up; the machines' too (fx/machine-fx.ts). */
+export const WARNING_GLSL = `
+  vec4 warning(vec2 p, float lane, float fill, float a, float ratio, float wave) {
+    float edge, inside, full;
+    if (lane > 0.5) {
+      // Distance to the nearest side in lane widths, and how far down the lane this is.
+      float side = min(min(p.y, 1.0 - p.y), min(p.x, 1.0 - p.x) * ratio);
+      edge = 1.0 - smoothstep(0.03, 0.09, side); inside = 1.0; full = step(p.x, fill);
+    } else {
+      float r = length(p - 0.5) * 2.0;
+      inside = 1.0 - smoothstep(0.98, 1.0, r);
+      edge = wave > 0.5 ? smoothstep(0.86, 0.94, r) : smoothstep(0.93, 0.97, r); full = step(r, fill);
+    }
+    float body = wave > 0.5 ? 0.0 : 0.12 + 0.26 * full;
+    vec3 c = mix(vec3(0.75, 0.05, 0.03), vec3(1.0, 0.36, 0.12), max(edge, full * 0.12));
+    return vec4(c, a * inside * max(body, edge * 0.9));
+  }`;
+
 export class KingArt {
   /** The attack under way, for his figure too (scene3d.ts). */
   act: { move: KingMove; at: number; lands: number } | null = null;
@@ -32,23 +50,8 @@ export class KingArt {
       transparent: true, depthWrite: false, side: DoubleSide,
       uniforms: { lane: { value: 0 }, fill: { value: 0 }, a: { value: 0 }, ratio: { value: 1 }, wave: { value: 0 } },
       vertexShader: 'varying vec2 p; void main() { p = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `
-        varying vec2 p; uniform float lane, fill, a, ratio, wave;
-        void main() {
-          float edge, inside, full;
-          if (lane > 0.5) {
-            // Distance to the nearest side in lane widths, and how far down the lane this is.
-            float side = min(min(p.y, 1.0 - p.y), min(p.x, 1.0 - p.x) * ratio);
-            edge = 1.0 - smoothstep(0.03, 0.09, side); inside = 1.0; full = step(p.x, fill);
-          } else {
-            float r = length(p - 0.5) * 2.0;
-            inside = 1.0 - smoothstep(0.98, 1.0, r);
-            edge = wave > 0.5 ? smoothstep(0.86, 0.94, r) : smoothstep(0.93, 0.97, r); full = step(r, fill);
-          }
-          float body = wave > 0.5 ? 0.0 : 0.12 + 0.26 * full;
-          vec3 c = mix(vec3(0.75, 0.05, 0.03), vec3(1.0, 0.36, 0.12), max(edge, full * 0.12));
-          gl_FragColor = vec4(c, a * inside * max(body, edge * 0.9));
-        }`,
+      fragmentShader: `varying vec2 p; uniform float lane, fill, a, ratio, wave; ${WARNING_GLSL}
+        void main() { gl_FragColor = warning(p, lane, fill, a, ratio, wave); }`,
     }));
     this.shape.renderOrder = 2;
     this.aura = new Mesh(flat, new MeshBasicMaterial({ map: this.glow, color: 0xffa02a, blending: AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.55 }));

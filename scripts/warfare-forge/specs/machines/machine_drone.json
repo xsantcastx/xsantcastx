@@ -1,0 +1,29 @@
+{
+  "id": "machine_drone",
+  "kind": "machine",
+  "machine": "drone",
+  "about": "The machines' scout: four ducted rotors round an armoured eye, ragged aerials",
+  "tags": [
+    "machine",
+    "robots",
+    "enemy"
+  ],
+  "detail": 0.5,
+  "cage": 0.006,
+  "game": {
+    "color": 512,
+    "normal": 512,
+    "rough": 256
+  },
+  "lods": {
+    "ratios": [
+      0.5
+    ],
+    "error": [
+      0.04
+    ],
+    "maps": [
+      256
+    ]
+  }
+}

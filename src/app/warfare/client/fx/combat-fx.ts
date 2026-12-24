@@ -15,9 +15,9 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(of: readonly T[]): T => of[Math.floor(Math.random() * of.length)];
 
 /** Whose blood: the living bleed red, the dead a thick brown black, the swollen ones bile. */
-export type Blood = 'red' | 'dead' | 'bile';
-const DROP: Readonly<Record<Blood, number>> = { red: 0x7a0a08, dead: 0x4e0a08, bile: 0x7a7a1c };
-const STAIN: Readonly<Record<Blood, number>> = { red: 0xffffff, dead: 0x9a7a70, bile: 0x8fc860 };
+export type Blood = 'red' | 'dead' | 'bile' | 'oil';
+const DROP: Readonly<Record<Blood, number>> = { red: 0x7a0a08, dead: 0x4e0a08, bile: 0x7a7a1c, oil: 0x11161c };
+const STAIN: Readonly<Record<Blood, number>> = { red: 0xffffff, dead: 0x9a7a70, bile: 0x8fc860, oil: 0x1c242c };
 
 /** How each gun's shot looks: flash size, tracer width, and how many shells' worth of smoke. */
 const SHOT: Readonly<Record<string, { flash: number; line: number; smoke: number }>> = {
@@ -33,8 +33,8 @@ const SAME_SHOT_S = 0.03;
 interface Hot { x: number; y: number; z: number; power: number; reach: number; life: number; age: number; color: number }
 
 export class CombatFx {
-  private readonly p: Particles;
-  private readonly gore: Gore;
+  readonly p: Particles;
+  readonly gore: Gore;
   private now = 0;
   private readonly flashed = new Map<string, number>();
   /** Who fired a glowing gun last, and when: what they kill with it goes out in its colours (trophy). */
@@ -42,7 +42,7 @@ export class CombatFx {
   /** The one lamp all flashes share: the strongest of the moment has it. */
   private hot: Hot | null = null;
   /** Shots that have not met a body yet this frame: what is left of them hits the wall. */
-  private ends: { x: number; z: number; h: number; dx: number; dz: number; wall: boolean; style?: GunStyle | null }[] = [];
+  ends: { x: number; z: number; h: number; dx: number; dz: number; wall: boolean; style?: GunStyle | null }[] = [];
 
   constructor(scene: Scene, private readonly toCamera: Vector3, private readonly lamp: PointLight, private readonly phone: boolean) {
     this.p = new Particles(scene, toCamera, phone ? 420 : 900);
@@ -50,12 +50,12 @@ export class CombatFx {
   }
 
   /** Fewer of the small stuff on a phone, and when the screen is already full of it. */
-  private n(n: number): number {
+  n(n: number): number {
     const k = (this.phone ? 0.6 : 1) * (this.p.count > (this.phone ? 260 : 600) ? 0.45 : 1);
     return Math.max(1, Math.round(n * k));
   }
 
-  private light(x: number, y: number, z: number, power: number, reach: number, life: number, color: number): void {
+  light(x: number, y: number, z: number, power: number, reach: number, life: number, color: number): void {
     const h = this.hot;
     if (h && h.power * (1 - h.age / h.life) > power) return;
     this.hot = { x, y, z, power, reach, life, age: 0, color };
@@ -116,16 +116,17 @@ export class CombatFx {
     this.light(x, 1, z, 16, 6, 0.35, glow);
   }
 
+  /** The shot that met something at (x, z): the way it flew and how high. It no longer hits the wall behind. */
+  met(x: number, z: number): { dx: number; dz: number; h: number } {
+    const i = this.ends.findIndex(e => Math.hypot(e.x - x, e.z - z) < 0.6);
+    if (i >= 0) return this.ends.splice(i, 1)[0];
+    // A round that went through and on: the line it flew still tells which way the blood goes.
+    return this.ends.find(e => Math.abs((x - e.x) * e.dz - (z - e.z) * e.dx) < 0.5) ?? { dx: 0, dz: 0, h: 0.95 };
+  }
+
   /** A bullet met a body. */
   hit(x: number, z: number, blood: Blood): void {
-    let dx = 0, dz = 0, h = 0.95;
-    const i = this.ends.findIndex(e => Math.hypot(e.x - x, e.z - z) < 0.6);
-    if (i >= 0) ({ dx, dz, h } = this.ends.splice(i, 1)[0]);
-    else {
-      // A round that went through and on: the line it flew still tells which way the blood goes.
-      const on = this.ends.find(e => Math.abs((x - e.x) * e.dz - (z - e.z) * e.dx) < 0.5);
-      if (on) ({ dx, dz, h } = on);
-    }
+    const { dx, dz, h } = this.met(x, z);
     const color = DROP[blood];
     // Out of the back, along the shot; a little comes back at the gun.
     for (let k = this.n(9); k > 0; k--) {
@@ -182,7 +183,7 @@ export class CombatFx {
   /** A body torn apart: by a blast, or swollen until it went. */
   burstBody(x: number, z: number, blood: Blood, from: { x: number; z: number } | null, size = 1): void {
     const a = from ? Math.atan2(z - from.z, x - from.x) : 0, k = from ? 1.6 : 0;
-    this.gore.gib(x, z, this.n(12 * size), 3 * size, Math.cos(a) * k, Math.sin(a) * k, blood === 'bile' ? 0x5a5a18 : 0x3c0a07, 0.9);
+    this.gore.gib(x, z, this.n(12 * size), 3 * size, Math.cos(a) * k, Math.sin(a) * k, blood === 'bile' ? 0x5a5a18 : blood === 'oil' ? 0x4a5866 : 0x3c0a07, 0.9);
     this.gore.mark(Mark.burst, x, z, rnd(2, 2.6) * size, rnd(0, 6), { tint: STAIN[blood] });
     this.gore.mark(Mark.splash, x, z, rnd(1.3, 1.7) * size, rnd(0, 6), { tint: STAIN[blood], grow: 1 });
     for (let i = this.n(7); i > 0; i--) this.p.add({ x, y: rnd(0.4, 1), z, vx: rnd(-2.6, 2.6), vy: rnd(0.3, 1.8), vz: rnd(-2.6, 2.6), drag: 3.5, life: rnd(0.4, 0.8), cell: pick([Cell.haze, Cell.dirt]), size: 0.4, grow: rnd(1, 1.7) * size, rot: rnd(0, 6), color: DROP[blood], alpha: 0.75 });

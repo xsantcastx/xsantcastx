@@ -51,7 +51,7 @@ import { bodyOf, everybody, GLADIATORS } from '../sim/arena';
 import { sideIn } from '../sim/battle';
 import { PIT_MID, PitArt, pitCut, type PitFrame } from './pit3d';
 import { outlineOf } from './gun-parts';
-import { animateFallen, animateSoldierModel, animateUndeadModel, bigGun, type Fall, fallModel, flinch, kick, modelRig, RAGS, strangerLook, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
+import { ANDROID, animateFallen, animateSoldierModel, animateUndeadModel, bigGun, type Fall, fallModel, flinch, kick, modelRig, RAGS, strangerLook, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
 import { GEAR_SLOTS, itemDef, type Mount } from '../sim/items';
 import { BUTT } from '../sim/arms';
 import { equipped } from '../sim/inventory';
@@ -68,6 +68,8 @@ import { boltLight, skyLight, WeatherArt } from './weather3d';
 import { FormArt } from './forms3d';
 import { KingArt } from './king3d';
 import { MeltArt } from './melt3d';
+import { MachineArt } from './machines3d';
+import { isMachine } from '../sim/machines';
 import { SiegeArt } from './siege3d';
 import { RaidArt } from './raid3d';
 import { SupplyArt } from './supply3d';
@@ -237,6 +239,8 @@ export class WarScene {
   round: SiegeView | null = null;
   /** Grenades, fire and lures (client/arms3d.ts). */
   private readonly arms: ArmsArt;
+  /** The machines, the third side (client/machines3d.ts). */
+  readonly machines: MachineArt;
   /** Zones, buildings and building spots of a zone battle (client/battle3d.ts). */
   private readonly battle: BattleArt | null;
   private readonly pitArt: PitArt;
@@ -296,6 +300,7 @@ export class WarScene {
     this.king = new KingArt(this.scene);
     this.forms = new FormArt(this.scene, this.combat, world, meId, (x, y) => this.blasts.push({ x, y, at: world.time }));
     this.melt = new MeltArt(war);
+    this.machines = new MachineArt(this.scene, this.combat, () => this.models, m => this.look3d?.dress(m), id => this.soldiers.get(id)?.position ?? null);
     if (world.siege) this.siege = new SiegeArt(this.scene, world.map);
     this.pitArt = new PitArt(this.glows[0].material);
     war.add(this.pitArt.group);
@@ -489,6 +494,7 @@ export class WarScene {
   private worn(s: Soldier, models = this.models): string[] {
     const house = this.gladiators.get(s.id);
     if (house !== undefined) return [...GLADIATORS[house].worn];
+    if (this.steel.has(s.id) && models?.loaded([ANDROID]).length) return [ANDROID];
     if (!s.inv?.equip) return [...strangerLook(s.id)];
     const ids: string[] = [];
     for (const slot of GEAR_SLOTS) {
@@ -508,6 +514,8 @@ export class WarScene {
 
   /** The house's fighters in the pit, by id: which of them it is. */
   private gladiators = new Map<string, number>();
+  /** Who fights for the machines in a zone battle: they are drawn as one. */
+  private readonly steel = new Set<string>();
 
   /** Who carries a head right now: the sack hangs from their belt. */
   private sacks = new Set<string>();
@@ -649,7 +657,8 @@ export class WarScene {
     return t === Tile.Wall || t === Tile.Crate;
   }
 
-  addHit(x: number, y: number, zombie: boolean): void {
+  addHit(x: number, y: number, zombie: boolean, who = ''): void {
+    if (zombie && this.machines.hit(x, y)) return;
     let blood: Blood = 'red';
     if (zombie) {
       const fig = this.walkerAt(x, y);
@@ -661,7 +670,11 @@ export class WarScene {
         const shove = Math.min(0.3, (fig.userData['shove'] as number | undefined ?? 0) + (bigGun(this.lastShot.weapon) ? 0.24 : 0.1));
         Object.assign(fig.userData, { shove, shoveX: this.lastShot.dx, shoveY: this.lastShot.dy });
       }
-    } else for (const fig of this.soldiers.values()) if (fig.visible && Math.hypot(fig.position.x - x / TILE, fig.position.z - y / TILE) < 0.6) { this.models?.strike(fig); break; }
+    } else for (const fig of this.soldiers.values()) if (fig.visible && Math.hypot(fig.position.x - x / TILE, fig.position.z - y / TILE) < 0.6) {
+      this.models?.strike(fig);
+      break;
+    }
+    if (!zombie && this.steel.has(who)) { this.machines.spark(x, y); return; }
     this.combat.hit(x / TILE, y / TILE, blood);
   }
 
@@ -713,9 +726,9 @@ export class WarScene {
   }
 
   /** Somebody died at (x, y), by `by`: what is left on the street. */
-  addBlood(x: number, y: number, by = '', zombie = false): void {
+  addBlood(x: number, y: number, by = '', zombie = false, who = ''): void {
     const killer = this.soldiers.get(by)?.position ?? null;
-    const blood = zombie ? this.walkerAt(x, y)?.userData['blood'] as Blood | undefined ?? 'dead' : 'red';
+    const blood = zombie ? this.walkerAt(x, y)?.userData['blood'] as Blood | undefined ?? 'dead' : this.steel.has(who) ? 'oil' : 'red';
     this.combat.death(x / TILE, y / TILE, blood, killer && { x: killer.x, z: killer.z });
     this.combat.trophy(by, x / TILE, y / TILE);
   }
@@ -880,6 +893,7 @@ export class WarScene {
   jump(): void {
     for (const f of this.fallen.splice(0)) this.scene.remove(f.fig);
     this.combat.clear();
+    this.machines.clear();
     this.battle?.clear();
     this.blasts = [];
     this.zombieKills = [];
@@ -955,7 +969,7 @@ export class WarScene {
     this.houses?.update(me && me.alive ? me.x : -1, me && me.alive ? me.y : -1, dt);
     if (this.look3d) {
       const others: number[] = [];
-      for (const pool of [this.soldiers, this.walkers, this.risen] as Map<unknown, Group>[]) for (const f of pool.values()) if (f.visible) others.push(f.position.x, f.position.z);
+      for (const pool of [this.soldiers, this.walkers, this.risen, this.machines.figs] as Map<unknown, Group>[]) for (const f of pool.values()) if (f.visible) others.push(f.position.x, f.position.z);
       this.look3d.uncover(me ? me.x / TILE : -99, me ? me.y / TILE : -99, others, dt);
     }
     const sky = weatherNow(world);
@@ -966,6 +980,7 @@ export class WarScene {
     gunSkinTime(t);
     this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen, dt);
+    this.machines.update(world, t, dt, { near: (x, y) => this.near(x, y), seen, day: this.day, show: (fig, on) => this.show(fig, on) });
     this.syncRisen(world, t, seen, dt);
     this.syncKeepers(lead ? undefined : me, dt);
     this.pets.update(world, this.models, dt, id => !!this.soldiers.get(id)?.visible);
@@ -973,7 +988,7 @@ export class WarScene {
     if (!world.raid) this.supply.update(world);
     this.forms.update(t);
     if (!world.siege && !world.raid) this.territory.update(world, this.meId);
-    this.battle?.update(world, sideIn(world, this.meId) === 'hive' ? 'hive' : 'humans', t, dt);
+    this.battle?.update(world, sideIn(world, this.meId), t, dt);
     this.siege?.update(this.round, t, dt, seen);
     this.arms.update(t, seen);
     this.beams.update(world, (x, y) => this.near(x, y), seen);
@@ -982,13 +997,13 @@ export class WarScene {
     this.composer.render(dt);
   }
 
-  /** One light for the hearts of a zone battle's bases: the camp's fire, or the hive's slow breath. */
+  /** One light for the hearts of a zone battle's bases: the camp's fire, the hive's slow breath, or the machines' stone, which hums. */
   private lightHeart(t: number): void {
     const far = (b: { x: number; y: number }) => Math.hypot(b.x / TILE - this.focus.x, b.y / TILE - this.focus.z);
     const near = this.map.battle!.bases.reduce((a, b) => (far(b) < far(a) ? b : a)), camp = near.side === 'humans';
-    this.havenFire.color.setHex(camp ? 0xff9a3c : 0xd050ff);
+    this.havenFire.color.setHex(camp ? 0xff9a3c : near.side === 'hive' ? 0xd050ff : 0x9cc8ff);
     if (camp) this.havenFire.position.set(near.x / TILE + HAVEN_FIRE[0], 1.6, near.y / TILE + HAVEN_FIRE[1]);
-    else { this.havenFire.position.set(near.x / TILE + 1.6, 3.4, near.y / TILE + 1.6); this.havenFire.intensity = near.side === 'hive' ? 13 + 7 * Math.sin(t * 1.6) : 0; }
+    else { this.havenFire.position.set(near.x / TILE + 1.6, 3.4, near.y / TILE + 1.6); this.havenFire.intensity = near.side === 'hive' ? 13 + 7 * Math.sin(t * 1.6) : 17 + 1.5 * Math.sin(t * 2.2); }
   }
 
   /** Haven's fire is out of sight from here: its light hangs over the pit instead, and your torch shines down into it. */
@@ -1005,6 +1020,8 @@ export class WarScene {
   private syncSoldiers(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     // Online, players come and go.
     for (const figs of [this.soldiers, this.risen]) for (const [id, fig] of figs) if (!bodyOf(world, id)) { this.scene.remove(fig); figs.delete(id); }
+    this.steel.clear();
+    for (const [id, side] of world.battle?.side ?? []) if (side === 'robots') this.steel.add(id);
     this.gladiators = new Map(world.arena.sides.flat().flatMap(q => (q.house === undefined ? [] : [[q.id, q.house] as const])));
     for (const s of everybody(world)) {
       // Online the death arrives before the last drawn steps run out: the body already lies there.
@@ -1080,6 +1097,7 @@ export class WarScene {
     const alive = new Set<number>();
     let crowned: Zombie | null = null, foreman: Zombie | null = null, tender: Group | null = null;
     for (const z of world.zombies) {
+      if (isMachine(z)) continue; // drawn by client/machines3d.ts
       alive.add(z.id);
       let fig = this.walkers.get(z.id);
       const kind = kindOf(z), king = kind === 'king', boss = king || kind === 'foreman' ? kind : null;
@@ -1249,7 +1267,7 @@ export class WarScene {
 
   /** Where every drawn body stands on the screen (its middle, half its width and height), and the flash of the moment. */
   *lit(): Generator<{ x: number; y: number; w: number; h: number; k: number; from?: { x: number; y: number } }> {
-    for (const figs of [this.soldiers, this.risen, this.walkers]) for (const fig of figs.values()) {
+    for (const figs of [this.soldiers, this.risen, this.walkers, this.machines.figs]) for (const fig of figs.values()) {
       if (!fig.visible) continue;
       const tall = ((modelRig(fig)?.leg ?? 0.93) / 0.93) * fig.scale.x, p = this.toScreen(fig.position.x * TILE, fig.position.z * TILE, 0.72 * tall);
       yield { x: p.x, y: p.y, w: this.ppu * 0.62 * tall, h: this.ppu * 0.92 * tall, k: 1 };
@@ -1300,6 +1318,7 @@ export class WarScene {
     this.king.dispose();
     this.forms.dispose();
     this.melt.dispose();
+    this.machines.dispose();
     this.siege?.dispose();
     this.pitArt.dispose();
     this.arms.dispose();

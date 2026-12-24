@@ -20,6 +20,7 @@ import { recapView } from '../sim/recap';
 import { camFor, newViewer, SCREEN, type TapeEvent, type Viewer } from '../sim/warscreen';
 import { type Shown, WarTape, type WatchView } from './watch';
 import { FrontNet, frontServerUrl, goSolo, playingSolo } from './net';
+import { MACHINE_BAR, MACHINE_BAR_COLOR } from './machines3d';
 import { WarScene } from './scene3d';
 import { battleNotice, battleScreen, type BattleScreen, battleWay } from './battle-view';
 import { ORDERS } from '../battle.component';
@@ -31,6 +32,7 @@ import { foremanBody, foremanTick, irradiated, masked, MELTDOWN } from '../sim/m
 import { BANNER_RANK, rankOf, SEASON_RANKS } from '../sim/season';
 import { KING, kingBody, kingTick, newKing } from '../sim/king';
 import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey, type ZombieKind } from '../sim/zombies';
+import { bootMachine, isMachine, MACHINE, type MachineEvent, machineFalls, type MachineKind, type MachineNews, MACHINES } from '../sim/machines';
 import { BARRICADE_S, MAX_PLANKS } from '../sim/houses';
 import { canBoard, nearestOpening } from '../sim/openings';
 import { wearLevel } from './grime';
@@ -79,8 +81,9 @@ import { bestRarity } from './loot-beams';
 import { WarSound } from './sound';
 import { keepBuild, savedBuild } from './bring';
 import { madeLook, savedLook } from './zombie-closet';
-import { BATTLE, battleStart, type BattleView, battleView, hiveHp, sideIn, zoneDef } from '../sim/battle';
+import { battleStart, type BattleView, battleView, hiveHp, ownCrowd, SEATS, sideIn, SIDES, zoneDef } from '../sim/battle';
 import { safeBase } from '../sim/battle-map';
+import { type BuildKind, BUILDS, maxHpOf, place as putUp } from '../sim/buildings';
 import type { Mode } from '../mode-picker.component';
 import { BOSSES, secretNews, siegeNotice, type SiegeScreen, siegeScreen } from './siege-view';
 import { ANVIL, anvilAt, ashOf, atAnvil, type Forged, forge, levelInHand, nextCost, payAsh } from '../sim/anvil';
@@ -399,7 +402,7 @@ export class WarfareGame {
     const server = frontServerUrl();
     const now = Date.now() / 1000, raid = host.mode === 'raid', round = host.mode !== 'war' && !raid, saved = server || round ? null : readProfile();
     this.world = host.mode === 'siege' ? createWorld(ASHFALL_SEED, server ? 0 : SIEGE.seats - 1, siegeStart(now), 'siege')
-      : host.mode === 'battle' ? createWorld(ASHFALL_SEED, server ? 0 : BATTLE.team * 2 - 1, battleStart(now), 'battle')
+      : host.mode === 'battle' ? createWorld(ASHFALL_SEED, server ? 0 : SEATS - 1, battleStart(now), 'battle')
       : createWorld(ASHFALL_SEED, server ? 0 : raid ? RAID.raiders - 1 : undefined, server ? now : saved ? morning(now) : firstMorning(now), raid ? 'raid' : 'war');
     this.me = addSoldier(this.world, ME, guestName(), false);
     if (saved) loadSoldier(this.world, this.me, saved);
@@ -408,6 +411,7 @@ export class WarfareGame {
     this.net = server ? new FrontNet(server, this.me.name, ME, { war: FRONT_ROOM, siege: SIEGE_ROOM, battle: BATTLE_ROOM, raid: RAID_ROOM }[host.mode]) : null;
     if (this.net) this.net.onWelcome = () => this.bring(); else this.bring();
     this.view = new WarScene(glCanvas, this.world, ME, host.touch);
+    this.view.machines.landed = (what, at) => { this.quake(at, 0.8); this.sound.machines.landed(what, at); };
     void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => { this.shown = true; host.onReady(); this.sayGun(); }); }); // one frame later, so it is drawn
     this.dom = new WarHud(host.hud);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
@@ -736,7 +740,7 @@ export class WarfareGame {
   private replay(w: World, e: TapeEvent): void {
     const v = this.view;
     if (e[0] === 'shot') v.addTracer(e[1], e[2], e[3], e[4]);
-    else if (e[0] === 'kill') { v.addBlood(e[6], e[7], e[1]); v.addFallen(w, e[2], e[1]); }
+    else if (e[0] === 'kill') { v.addBlood(e[6], e[7], e[1], false, e[2]); v.addFallen(w, e[2], e[1]); }
     else if (e[0] === 'dead') { v.addBlood(e[2], e[3], e[1], true); v.addZombieFallen(w, e[2], e[3], e[1]); }
     else v.addArms({ type: 'burst', item: e[1], x: e[2], y: e[3] }, w.time);
   }
@@ -832,7 +836,7 @@ export class WarfareGame {
     }
     const s = bodyOf(this.world, e.who);
     this.live?.addFallen(this.world, e.who, e.by);
-    if (s) this.live?.addBlood(s.x, s.y);
+    if (s) this.live?.addBlood(s.x, s.y, '', false, e.who);
     if (e.by === ME && s) this.feedback.kill(s.x, s.y, s.id);
   }
 
@@ -1067,7 +1071,7 @@ export class WarfareGame {
       const feet = this.view.toScreen(o.x, o.y), top = this.view.toScreen(o.x, o.y, tall), off = Math.abs(px - feet.x);
       if (off < near && py < feet.y + 6 && py > top.y - 4 && this.sees(o.x, o.y, head)) { best = o; near = off; }
     };
-    for (const z of this.world.zombies) look(z, BOSSES.has(z.kind) ? 2.5 : 1.6);
+    for (const z of this.world.zombies) if (!ownCrowd(this.world, this.me, z)) look(z, BOSSES.has(z.kind) ? 2.5 : 1.6);
     for (const s of everybody(this.world)) if (s !== this.me && s.alive && (this.war || !this.friend(s.id))) look(s, s.stance === 'prone' ? 0.6 : s.stance === 'crouch' ? 1.1 : 1.6, headOf(s));
     return best;
   }
@@ -1095,7 +1099,7 @@ export class WarfareGame {
       const d = Math.hypot(o.x - this.me.x, o.y - this.me.y), off = Math.atan2(o.y - this.me.y, o.x - this.me.x) - aim;
       if (d < bd && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= half + (wide ? Math.asin(Math.min(1, SOLDIER_RADIUS / Math.max(1, d))) : 0) && this.sees(o.x, o.y, head)) { best = o; bd = d; }
     };
-    for (const z of this.world.zombies) look(z);
+    for (const z of this.world.zombies) if (!ownCrowd(this.world, this.me, z)) look(z);
     for (const s of everybody(this.world)) if (s !== this.me && s.alive && !s.inSafe && !this.friend(s.id)) look(s, headOf(s));
     return best;
   }
@@ -1145,7 +1149,7 @@ export class WarfareGame {
       if (e.type === 'shot') {
         if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.live?.addTracer(e.x1, e.y1, e.x2, e.y2, e.by, e.weapon);
       } else if (e.type === 'hit') {
-        if (this.onScreen(e.x, e.y)) this.live?.addHit(e.x, e.y, e.zombie);
+        if (this.onScreen(e.x, e.y)) this.live?.addHit(e.x, e.y, e.zombie, e.victim);
         if (e.by === ME && e.victim !== ME) this.feedback.hit(e);
         if (e.victim === ME && e.fromX !== undefined && e.fromY !== undefined) {
           // Offline the sim knows the exact source; a silenced gun still only shows a rough bearing.
@@ -1162,18 +1166,18 @@ export class WarfareGame {
         const victim = this.world.soldiers.get(e.victim);
         this.live?.pets.cheer(e.killer);
         const at = this.diedAt(e.victim);
-        if (at) this.live?.addBlood(at.x, at.y, e.killer);
+        if (at) this.live?.addBlood(at.x, at.y, e.killer, false, e.victim);
         const t = this.host.t;
         const name = (id: string, n: string) => id === ME ? t('warfare.you') : n;
         // News is worth reading to the end: the plain line does not push it off.
         if (this.killLine?.life !== NEWS_LINE_S && this.social.inParty(e.killer) && e.killer !== ME) {
-          this.killLine = { text: `${name(e.killer, e.killerName)} ${t('warfare.feed.killed')} ${name(e.victim, e.victimName)} · ${t(e.tool ? `warfare.item.${e.tool}` : `warfare.gun.${e.weapon}`)}`, age: 0, life: KILL_LINE_S };
+          this.killLine = { text: `${name(e.killer, e.killerName)} ${t('warfare.feed.killed')} ${name(e.victim, e.victimName)} · ${this.how(e)}`, age: 0, life: KILL_LINE_S };
         }
         if (e.killer === ME) {
           this.countToday('players');
           if (victim) this.feedback.kill(victim.x, victim.y, victim.id);
           const n = e.tool || e.asZombie ? 0 : this.gunKills();
-          const how = t(e.tool ? `warfare.item.${e.tool}` : `warfare.gun.${e.weapon}`);
+          const how = this.how(e);
           this.feedback.down(t('warfare.feed.youKilled', { name: e.victimName }), e.asZombie ? '' : n > 1 ? `${how}  ·  ${t('warfare.feed.gunKills', { n })}` : n ? `${how}  ·  ${t('warfare.feed.gunKill1')}` : how, this.world.time);
         }
       } else if (e.type === 'bounty') {
@@ -1184,6 +1188,9 @@ export class WarfareGame {
         this.kingNews(e);
       } else if (e.type === 'foreman') {
         this.foremanNews(e);
+      } else if (e.type === 'machine') {
+        this.live?.machines.event(e, this.world.time);
+        if (e.what === 'down' && e.who === ME) this.feedback.kill(e.x, e.y);
       } else if (e.type === 'season') {
         if (e.who === ME) { this.say(e.rank === BANNER_RANK ? 'warfare.season.banner' : 'warfare.season.up', { rank: this.host.t(`warfare.rank.${SEASON_RANKS[e.rank].id}`) }); this.save(); }
       } else if (e.type === 'challenge') {
@@ -1216,7 +1223,7 @@ export class WarfareGame {
         if (e.type === 'burst' && itemDef(e.item)?.throwable?.does === 'blast') this.shake = Math.max(this.shake, SHAKE_PX * (1 - Math.hypot(e.x - this.me.x, e.y - this.me.y) / (14 * TILE)));
       } else if (e.type === 'death' && e.by === 'zombie') {
         const victim = this.world.soldiers.get(e.victim);
-        if (victim) this.live?.addBlood(victim.x, victim.y);
+        if (victim) this.live?.addBlood(victim.x, victim.y, '', false, e.victim);
       }
     }
     // The slam comes down: felt as well as seen.
@@ -1284,13 +1291,19 @@ export class WarfareGame {
     return true;
   }
 
+  /** What did it: a gun, something thrown, or one of your machines. */
+  private how(e: Extract<WarEvent, { type: 'kill' }>): string {
+    return this.host.t(!e.tool ? `warfare.gun.${e.weapon}` : e.tool in MACHINES ? `warfare.machine.${e.tool}` : e.tool in BUILDS ? `warfare.build.${e.tool}` : `warfare.item.${e.tool}`);
+  }
+
   private battleNews(e: Extract<WarEvent, { type: 'battle' }>): void {
     const t = this.host.t, side = this.field?.side ?? sideIn(this.world, ME), big = (key: string, vars: Record<string, string> = {}, sub = '') => this.feedback.won(t(`warfare.battle.${key}`, vars), sub && t(`warfare.battle.${sub}`));
     if (e.what === 'start') big('start', {}, 'startSub');
+    if (e.what === 'extra') big('extra', {}, 'extraSub');
     if (e.what !== 'taken' || !e.zone) return;
     const z = zoneDef(this.world, e.zone), place = t(`warfare.zone.${e.zone}`), here = !!z && this.me.alive && Math.hypot(z.x - this.me.x, z.y - this.me.y) < z.radius;
     if (e.side === side && here) big('taken', { place: place[0].toUpperCase() + place.slice(1) }, this.field?.buildings.some(b => b.owner === ME) ? '' : 'takenSub');
-    else this.tell(t(e.side === side ? 'warfare.battle.weTook' : 'warfare.battle.theyTook', { place }));
+    else this.tell(t(e.side === side ? 'warfare.battle.weTook' : `warfare.battle.${e.side}Took`, { place }));
   }
 
   private siegeNews(e: Extract<WarEvent, { type: 'siege' }>): void {
@@ -1852,8 +1865,8 @@ export class WarfareGame {
     for (const z of this.world.zombies) {
       if (BOSSES.has(z.kind)) { this.bossBar(z); continue; }
       if (z.hp >= z.maxHp || !this.onScreen(z.x, z.y) || !this.sees(z.x, z.y)) continue;
-      const p = this.view.toScreen(z.x, z.y, 1.45);
-      this.bar(p.x, p.y, 26, z.hp / z.maxHp, '#7c9a5a');
+      const steel = isMachine(z) ? MACHINE_BAR[z.kind] : null, p = this.view.toScreen(z.x, z.y, steel?.up ?? 1.45);
+      this.bar(p.x, p.y, steel?.wide ?? 26, z.hp / z.maxHp, this.world.battle && ownCrowd(this.world, this.me, z) ? '#3fb8a8' : steel ? MACHINE_BAR_COLOR : '#7c9a5a');
     }
     this.tagHits = [];
     this.refreshKeepOut();
@@ -2095,7 +2108,7 @@ export class WarfareGame {
       const t = this.host.t;
       g.fillStyle = 'rgba(10,10,10,0.55)';
       g.fillRect(0, 0, this.w, this.h);
-      this.drawRecap(me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t(this.recap?.weapon === 'radiation' ? 'warfare.dead.radiation' : this.recap?.own ? 'warfare.dead.self' : 'warfare.dead.zombie'), t(this.world.battle ? 'warfare.battle.back' : this.world.siege ? 'warfare.siege.again' : 'warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }));
+      this.drawRecap(me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t(this.recap?.weapon === 'radiation' ? 'warfare.dead.radiation' : (this.recap?.weapon ?? '') in MACHINES ? `warfare.dead.machine.${this.recap!.weapon}` : this.recap?.own ? 'warfare.dead.self' : 'warfare.dead.zombie'), t(this.world.battle ? 'warfare.battle.back' : this.world.siege ? 'warfare.siege.again' : 'warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }));
     } else if (this.justRose()) {
       this.drawRecap(this.host.t('warfare.dead.zombie'), this.host.t(this.world.siege ? this.host.touch ? 'warfare.siege.riseTouch' : 'warfare.siege.rise' : this.host.touch ? 'warfare.dead.riseTouch' : 'warfare.dead.rise'));
     }
@@ -2151,7 +2164,7 @@ export class WarfareGame {
       }
     };
     if (r) {
-      if (r.weapon && r.weapon !== 'radiation') put(t('warfare.dead.how', { gun: t(`warfare.item.${r.weapon}`), m: r.distM }), '#e8dcc4');
+      if (r.weapon && r.weapon !== 'radiation' && !(r.weapon in MACHINES)) put(t('warfare.dead.how', { gun: t(`warfare.item.${r.weapon}`), m: r.distM }), '#e8dcc4');
       put(t('warfare.dead.life', { r: r.level, time: clock(r.livedS), k: r.kills, z: r.dead }), '#c9b48a');
       if (r.level > 1) put(t('warfare.dead.skills'), '#c9b48a');
       if (r.dropped) put(t('warfare.dead.bag', { n: r.dropped }), '#c9b48a');
@@ -2939,7 +2952,13 @@ export class WarfareGame {
       siege: () => ({ ...this.round, side: this.me.risen || !this.me.alive ? 'dead' : 'humans', round: this.world.siege?.round, time: this.world.time, crowd: this.world.zombies.map(z => z.kind ?? 'walker') }),
       /** The zone battle as you know it, and jumps in it (offline). */
       battle: () => ({ ...this.field, screen: this.fieldShown, round: this.world.battle?.round, time: this.world.time, crowd: this.world.zombies.length, hp: this.me.hp }),
-      battleJump: (to: 'fight' | 'win' | 'lose') => { const b = this.world.battle!; if (to !== 'fight') for (const z of b.zones) { z.owner = (to === 'win') === (sideIn(this.world, ME) === 'hive') ? 'hive' : 'humans'; z.by = null; } b.until = Math.min(b.until, this.world.time); },
+      battleJump: (to: 'fight' | 'win' | 'lose') => { const b = this.world.battle!; if (to !== 'fight') for (const z of b.zones) { z.owner = SIDES.find(s => (s === sideIn(this.world, ME)) === (to === 'win'))!; z.by = null; } b.until = Math.min(b.until, this.world.time); },
+      /** Fight for `side` (with everybody of the side you leave, when `all`), and put a building up on any spot, for pictures. */
+      battleSide: (side: 'humans' | 'hive' | 'robots', all = false) => { const b = this.world.battle!, was = sideIn(this.world, ME); for (const id of b.side.keys()) if (id === ME || all && b.side.get(id) === was) b.side.set(id, side); },
+      battlePut: (kind: BuildKind, zone: string, k: number, level = 1) => {
+        const w = this.world, plan = w.map.battle!, p = plan.zones.find(z => z.id === zone) ?? plan.bases.find(b => b.side === zone)!, s = p.sockets[k];
+        const made = putUp(w, w.battle!.buildings, ME, kind, s.x, s.y, Math.atan2(s.y - p.y, s.x - p.x)); made.level = level; made.hp = maxHpOf(made);
+      },
       /** What is on your main gun. */
       brought: () => gunRecord(this.world.armory, this.me.guns[0].serial)!.attachments.map(a => a.id).sort(),
       battlePower: (n: number) => { this.world.battle!.power.set(ME, n); },
@@ -3298,6 +3317,49 @@ export class WarfareGame {
         const z = foremanBody(w);
         if (z) { z.x = me.x + dx * TILE; z.y = me.y; if (hp) z.hp = hp; }
       },
+      /**
+       * The machines on an open street: one of each (or those named) on an arc `far` tiles in front of you, bots and the dead away.
+       * They stand and look at you, and do nothing of their own accord until `machinesGo`.
+       */
+      stageMachines: (kinds: MachineKind[] = ['android', 'drone', 'sentinel', 'mender', 'colossus'], far = 5, aim?: number) => {
+        const w = this.world, me = this.me, c = MAP_PX / 2;
+        // The nearest open ground to the east road with six clear tiles all round.
+        let x = c + 640, y = c, best = Infinity;
+        for (let ty = 8; ty < w.map.size - 8; ty++) for (let tx = 8; tx < w.map.size - 8; tx++) {
+          const px = (tx + 0.5) * TILE, py = (ty + 0.5) * TILE, d = Math.hypot(px - c - 640, py - c);
+          if (d < best && Math.hypot(px - c, py - c) > HAVEN_RADIUS + 8 * TILE && circleFree(w.map, px, py, 6 * TILE)) { best = d; x = px; y = py; }
+        }
+        w.zombies.length = 0; w.spawnCheckAt = Infinity;
+        for (const s of w.soldiers.values()) if (s.bot) { s.alive = false; s.respawnAt = Infinity; }
+        Object.assign(me, { x, y, inSafe: false, shieldUntil: 0, hp: SOLDIER_HP, infection: null }); this.camX = x; this.camY = y;
+        return kinds.map((kind, i) => {
+          const a = this.lastAim + (kinds.length > 1 ? (i / (kinds.length - 1) - 0.5) * Math.min(1.5, kinds.length * 0.45) : 0), at = { x: x + Math.cos(a) * far * TILE, y: y + Math.sin(a) * far * TILE };
+          const z = bootMachine(w, kind, at.x, at.y, { aim: aim ?? a + Math.PI });
+          z.mech!.ready = Infinity;
+          return z.id;
+        });
+      },
+      /** Let them think (and fight), or walk to a spot and see nobody on the way. */
+      machinesGo: (to?: { x: number; y: number }) => { for (const z of this.world.zombies) if (z.mech) { z.mech.ready = this.world.time + 0.3; if (to) { z.mech.senseAt = Infinity; z.order = { do: 'attack', ...to }; } } },
+      /** One event as the sim would tell it, at you (a mender's: at the machine beside it), or `down`: it breaks. */
+      machineDoes: (kind: MachineKind, what: MachineNews) => {
+        const w = this.world, me = this.me, z = w.zombies.find(q => q.kind === kind);
+        if (!z) return;
+        if (what === 'down') { machineFalls(w, z, me); return; }
+        const near = w.zombies.filter(q => q !== z).sort((a, b) => Math.hypot(a.x - z.x, a.y - z.y) - Math.hypot(b.x - z.x, b.y - z.y))[0], to = kind === 'mender' ? near ?? me : me, a = Math.atan2(to.y - z.y, to.x - z.x);
+        const long = what === 'aim' ? 9 * TILE : MACHINE.sweep.length, blow = what === 'aim' ? { wind: MACHINE.cannon.wind, r: MACHINE.cannon.half } : what === 'sweep' ? { wind: MACHINE.sweep.wind, r: MACHINE.sweep.half } : { wind: MACHINE.stomp.wind, r: MACHINE.stomp.radius };
+        z.aim = a;
+        const line = what === 'aim' || what === 'sweep' || (what === 'shot' && kind === 'sentinel') ? { x2: z.x + Math.cos(a) * long, y2: z.y + Math.sin(a) * long } : { x2: to.x, y2: to.y };
+        const e: MachineEvent = { type: 'machine', what, id: z.id, kind, x: z.x, y: z.y, ...(what === 'stomp' || what === 'boot' ? {} : line) };
+        if (what === 'aim' || what === 'stomp' || what === 'sweep') Object.assign(e, { at: w.time, lands: w.time + blow.wind, r: blow.r });
+        if (what === 'mark') Object.assign(e, { x: me.x, y: me.y, at: w.time, lands: w.time + MACHINE.zap.mark, who: ME });
+        if (what === 'beam') Object.assign(e, { at: w.time, lands: w.time + 2 });
+        w.events.push(e);
+      },
+      /** What is drawn: every machine's place and feet (tiles), and which models are in. */
+      machines: () => this.view.machines.view(),
+      /** What your last death was laid to (a gun, a machine's kind). */
+      killedWith: () => this.recap?.weapon ?? null,
       foreman: () => { const z = foremanBody(this.world), f = this.world.foreman; return { up: !!z, hp: z?.hp ?? 0, vent: f.vent && { ...f.vent }, at: f.at }; },
       /** This season's points, the others on the board, and one season already carved. */
       stageSeason: (pts: number, past = false) => {

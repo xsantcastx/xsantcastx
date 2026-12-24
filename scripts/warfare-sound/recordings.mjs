@@ -2,7 +2,7 @@
  * recordings.mjs — the CC0 recordings behind the sounds whose recipe is null, and where each take is cut from.
  * SOURCES: file name in the download folder → page (licence checked there). CUTS: name → takes
  * [source file, from s, to s, options]. Options: `rate` (1.2 = higher and shorter; from and to count after it), `hp` / `lp`
- * filter Hz, `drive` how hard peaks are held down, `fade` seconds of fade-out, `loop` an ambience bed (12 s in, a seamless
+ * filter Hz, `drive` how hard peaks are held down, `rise` seconds of fade-in, `fade` seconds of fade-out, `loop` an ambience bed (12 s in, a seamless
  * 10 s out), `layers` more recordings laid over it, each [source file, from s, to s, { at s, gain, rate }], `kbps` when it
  * needs less than 56. `fs/<id>.mp3` is a Freesound sound, credited in FREESOUND.
  */
@@ -43,6 +43,7 @@ export const FREESOUND = {
   255716: 'Paul368',
   249298: 'klangfabrik',
   256862: 'Kodack',
+  264827: 'unfa',
   270588: 'michorvath',
   270589: 'michorvath',
   276578: 'MickBoere',
@@ -61,6 +62,7 @@ export const FREESOUND = {
   386385: 'ldezem',
   389590: 'Jofae',
   392975: 'morganpurkis',
+  395378: 'Skylar1146',
   414693: 'Mafon2',
   422513: 'Nightflame',
   428337: 'zembacraftworks',
@@ -71,8 +73,10 @@ export const FREESOUND = {
   475879: 'EpicSoundEffects',
   485279: 'Joao_Janz',
   487513: 'NicknameLarry',
+  505751: 'thehorriblejoke',
   516914: 'Kinoton',
   520071: 'Engineer_815',
+  531861: 'SuperPhat',
   530914: 'ZoshP',
   536727: 'egomassive',
   539956: 'adharca',
@@ -81,6 +85,7 @@ export const FREESOUND = {
   557593: 'Breviceps',
   563010: 'florianreichelt',
   568598: 'TheSoundBandit',
+  588242: 'magnuswaker',
   613801: 'Krovi',
   626405: 'puppetmaster685719',
   645305: 'DarkShroom',
@@ -91,6 +96,7 @@ export const FREESOUND = {
   706404: 'AlexCoover',
   709007: 'koipoif',
   721601: 'DasWaff',
+  729437: 'Magnesus',
   737326: 'modusmogulus',
   739184: 'MaddieCooper',
   759692: 'Fenfright',
@@ -99,11 +105,16 @@ export const FREESOUND = {
   784596: 'superEGsonic',
   784753: 'BaggoNotes',
   788212: 'Phorgador',
+  813053: 'AudioPapkin',
+  813054: 'AudioPapkin',
+  813056: 'AudioPapkin',
   813115: 'qubodup',
+  819339: 'nicorico_120',
   824908: 'AlixTwix6',
   828156: 'casperhazebeats',
   837459: 'Wavewire',
   842748: 'qubodup',
+  854466: 'qubodup',
   855248: 'qubodup',
   863035: 'Robo9418',
   871008: 'friendlyjoe',
@@ -112,6 +123,7 @@ export const FREESOUND = {
   876887: 'ElevatorFan2020',
   877025: 'qubodup',
   877026: 'qubodup',
+  881261: 'Qvantor',
 };
 
 /**
@@ -194,6 +206,18 @@ export const CUTS = {
   horn: [['fs/539956.mp3', 0.04, 3, { fade: 1.4 }]],
   flag: [['fs/428337.mp3', 0.14, 0.55, { hp: 70, drive: 3, fade: 0.12 }]],
   drum: [['fs/345636.mp3', 0, 1.3, { fade: 0.6 }]],
+  // The machines: a walking robot's motors, big robot feet, a heavy blaster, a railgun, a racing drone, a welding torch, and a motor running out.
+  servo_step: [['fs/729437.mp3', 0.1, 0.5, { hp: 120, drive: 2, rise: 0.01, fade: 0.12 }], ['fs/729437.mp3', 0.7, 1.12, { hp: 120, drive: 2, rise: 0.01, fade: 0.12 }]],
+  servo_heavy: [['fs/813053.mp3', 0.22, 1.05, { drive: 1.5, rise: 0.02, fade: 0.3 }], ['fs/813054.mp3', 0.22, 1.05, { drive: 1.5, rise: 0.02, fade: 0.3 }]],
+  android_shot: [['fs/531861.mp3', 0.14, 0.62, { rate: 1.45, hp: 70, drive: 3, fade: 0.2 }], ['fs/531861.mp3', 0.14, 0.62, { rate: 1.35, hp: 70, drive: 3, fade: 0.2 }]],
+  sentinel_charge: [['fs/588242.mp3', 0, 1.1, { drive: 1.5, rise: 0.05, fade: 0.05 }]],
+  sentinel_shot: [['fs/881261.mp3', 0.36, 1.7, { drive: 3, fade: 0.8, layers: [['fs/531861.mp3', 0.13, 1.47, { gain: 0.8 }]] }]],
+  drone_hum: [['fs/854466.mp3', 1, 3.4, { rate: 1.1, rise: 0.5, fade: 0.5 }]],
+  drone_zap: [['fs/819339.mp3', 0, 0.5, { drive: 2, fade: 0.25 }]],
+  weld: [['fs/264827.mp3', 1.76, 2.4, { hp: 100, drive: 2, rise: 0.03, fade: 0.2 }]],
+  machine_stomp: [['fs/813056.mp3', 0.5, 1.6, { rate: 0.8, drive: 3, fade: 0.6 }]],
+  machine_boot: [['fs/557593.mp3', 0.1, 3.2, { rate: 1.4, rise: 0.05, fade: 0.6 }]],
+  machine_down: [['fs/395378.mp3', 0.22, 1.7, { drive: 2, fade: 0.5, layers: [['fs/505751.mp3', 0, 1.48, { gain: 0.7 }]] }], ['fs/505751.mp3', 0, 1, { rate: 0.7, drive: 2, fade: 0.5 }]],
   cash: [['fs/828156.mp3', 0, 1, { fade: 0.35 }]],
   hammer: [['fs/342542.mp3', 0.02, 0.4, { drive: 2, fade: 0.15 }], ['fs/342542.mp3', 0.45, 0.83, { drive: 2, fade: 0.15 }], ['fs/342542.mp3', 0.87, 1.25, { drive: 2, fade: 0.15 }]],
   splinter: [['fs/66780.mp3', 0, 0.6, { drive: 2.5, fade: 0.2 }], ['fs/875588.mp3', 0.08, 0.5, { drive: 5, fade: 0.15 }]],

@@ -1,0 +1,29 @@
+{
+  "id": "machine_mender",
+  "kind": "machine",
+  "machine": "mender",
+  "about": "A squat repair cart: four wheels, two welding arms, a lamp for a head, a rack of robbed parts",
+  "tags": [
+    "machine",
+    "robots",
+    "enemy"
+  ],
+  "detail": 0.75,
+  "cage": 0.009,
+  "game": {
+    "color": 512,
+    "normal": 512,
+    "rough": 256
+  },
+  "lods": {
+    "ratios": [
+      0.5
+    ],
+    "error": [
+      0.04
+    ],
+    "maps": [
+      256
+    ]
+  }
+}

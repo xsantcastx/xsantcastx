@@ -1,0 +1,395 @@
+{
+ "about": "Joints of the machines, written by forge/machines.py (rig_card). glTF space: metres, Y up, facing +Z, +X is the machine's left. `at` is the joint in the model's space at rest; `yaw` (degrees about +Y) is the joint's rest turn, already in the GLB node (every other node rotation is identity), so multiply yours onto it: node.quaternion = rest * yours.",
+ "axes": {
+  "legs and arms": "rotation.x bends the joint in the limb's own plane (local +Z points outwards along the limb, +Y up): positive tips what hangs below it back and what stands above it forward. rotation.y on a hip swings the leg about the vertical.",
+  "turret": "rotation.y turns it",
+  "barrel, cannon_*": "rotation.x: positive tips the muzzle down; recoil = minus local Z",
+  "wheel_*": "rotation.x: positive rolls forward",
+  "rotor_*": "rotation.y spins it",
+  "eye, head": "rotation.y turns, rotation.x: positive looks down",
+  "core": "a free node: scale or turn it to pulse"
+ },
+ "machines": {
+  "drone": {
+   "glb": "machine_drone.glb",
+   "bones": {
+    "root": {
+     "parent": null,
+     "at": [0, 0, 0],
+     "local": [0, 0, 0],
+     "yaw": 0
+    },
+    "body": {
+     "parent": "root",
+     "at": [0, 0.2, 0],
+     "local": [0.0, 0.2, -0.0],
+     "yaw": 0,
+     "length_from_parent": 0.2
+    },
+    "eye": {
+     "parent": "body",
+     "at": [0, 0.195, 0.15],
+     "local": [0.0, -0.005, 0.15],
+     "yaw": 0,
+     "length_from_parent": 0.1501
+    },
+    "rotor_1": {
+     "parent": "body",
+     "at": [0.262, 0.225, 0.25],
+     "local": [0.262, 0.025, 0.25],
+     "yaw": 0,
+     "length_from_parent": 0.363
+    },
+    "rotor_2": {
+     "parent": "body",
+     "at": [-0.262, 0.225, 0.25],
+     "local": [-0.262, 0.025, 0.25],
+     "yaw": 0,
+     "length_from_parent": 0.363
+    },
+    "rotor_3": {
+     "parent": "body",
+     "at": [0.262, 0.225, -0.25],
+     "local": [0.262, 0.025, -0.25],
+     "yaw": 0,
+     "length_from_parent": 0.363
+    },
+    "rotor_4": {
+     "parent": "body",
+     "at": [-0.262, 0.225, -0.25],
+     "local": [-0.262, 0.025, -0.25],
+     "yaw": 0,
+     "length_from_parent": 0.363
+    }
+   },
+   "muzzle": {
+    "eye": [0, 0.195, 0.235]
+   },
+   "hover": "the claws rest on y 0; lift the root (or body) to fly it"
+  },
+  "sentinel": {
+   "glb": "machine_sentinel.glb",
+   "bones": {
+    "root": {
+     "parent": null,
+     "at": [0, 0, 0],
+     "local": [0, 0, 0],
+     "yaw": 0
+    },
+    "body": {
+     "parent": "root",
+     "at": [0, 0.84, 0],
+     "local": [0.0, 0.84, -0.0],
+     "yaw": 0,
+     "length_from_parent": 0.84
+    },
+    "turret": {
+     "parent": "body",
+     "at": [0, 1.0, 0],
+     "local": [0.0, 0.16, -0.0],
+     "yaw": 0,
+     "length_from_parent": 0.16
+    },
+    "barrel": {
+     "parent": "turret",
+     "at": [0, 1.15, 0.16],
+     "local": [0.0, 0.15, 0.16],
+     "yaw": 0,
+     "length_from_parent": 0.2193
+    },
+    "hip_1": {
+     "parent": "body",
+     "at": [0.2828, 0.8, 0.2828],
+     "local": [0.2828, -0.04, 0.2828],
+     "yaw": 45,
+     "length_from_parent": 0.402
+    },
+    "knee_1": {
+     "parent": "hip_1",
+     "at": [0.5657, 1.12, 0.5657],
+     "local": [0.0, 0.32, 0.4],
+     "yaw": 0,
+     "length_from_parent": 0.5122
+    },
+    "foot_1": {
+     "parent": "knee_1",
+     "at": [0.8627, 0.1, 0.8627],
+     "local": [0.0, -1.02, 0.42],
+     "yaw": 0,
+     "length_from_parent": 1.1031
+    },
+    "hip_2": {
+     "parent": "body",
+     "at": [-0.2828, 0.8, 0.2828],
+     "local": [-0.2828, -0.04, 0.2828],
+     "yaw": -45,
+     "length_from_parent": 0.402
+    },
+    "knee_2": {
+     "parent": "hip_2",
+     "at": [-0.5657, 1.12, 0.5657],
+     "local": [-0.0, 0.32, 0.4],
+     "yaw": 0,
+     "length_from_parent": 0.5122
+    },
+    "foot_2": {
+     "parent": "knee_2",
+     "at": [-0.8627, 0.1, 0.8627],
+     "local": [0.0, -1.02, 0.42],
+     "yaw": 0,
+     "length_from_parent": 1.1031
+    },
+    "hip_3": {
+     "parent": "body",
+     "at": [0.2828, 0.8, -0.2828],
+     "local": [0.2828, -0.04, -0.2828],
+     "yaw": 135,
+     "length_from_parent": 0.402
+    },
+    "knee_3": {
+     "parent": "hip_3",
+     "at": [0.5657, 1.12, -0.5657],
+     "local": [0.0, 0.32, 0.4],
+     "yaw": 0,
+     "length_from_parent": 0.5122
+    },
+    "foot_3": {
+     "parent": "knee_3",
+     "at": [0.8627, 0.1, -0.8627],
+     "local": [0.0, -1.02, 0.42],
+     "yaw": 0,
+     "length_from_parent": 1.1031
+    },
+    "hip_4": {
+     "parent": "body",
+     "at": [-0.2828, 0.8, -0.2828],
+     "local": [-0.2828, -0.04, -0.2828],
+     "yaw": -135,
+     "length_from_parent": 0.402
+    },
+    "knee_4": {
+     "parent": "hip_4",
+     "at": [-0.5657, 1.12, -0.5657],
+     "local": [0.0, 0.32, 0.4],
+     "yaw": 0,
+     "length_from_parent": 0.5122
+    },
+    "foot_4": {
+     "parent": "knee_4",
+     "at": [-0.8627, 0.1, -0.8627],
+     "local": [0.0, -1.02, 0.42],
+     "yaw": 0,
+     "length_from_parent": 1.1031
+    }
+   },
+   "muzzle": {
+    "barrel": [0, 1.15, 1.34]
+   },
+   "leg": {
+    "thigh": 0.5122,
+    "shin": 1.1031,
+    "ankle_height": 0.1,
+    "knee_points": "up and out"
+   }
+  },
+  "mender": {
+   "glb": "machine_mender.glb",
+   "bones": {
+    "root": {
+     "parent": null,
+     "at": [0, 0, 0],
+     "local": [0, 0, 0],
+     "yaw": 0
+    },
+    "body": {
+     "parent": "root",
+     "at": [0, 0.36, 0],
+     "local": [0.0, 0.36, -0.0],
+     "yaw": 0,
+     "length_from_parent": 0.36
+    },
+    "head": {
+     "parent": "body",
+     "at": [0, 0.66, 0.36],
+     "local": [0.0, 0.3, 0.36],
+     "yaw": 0,
+     "length_from_parent": 0.4686
+    },
+    "wheel_1": {
+     "parent": "body",
+     "at": [0.4, 0.19, 0.35],
+     "local": [0.4, -0.17, 0.35],
+     "yaw": 0,
+     "length_from_parent": 0.558
+    },
+    "wheel_2": {
+     "parent": "body",
+     "at": [-0.4, 0.19, 0.35],
+     "local": [-0.4, -0.17, 0.35],
+     "yaw": 0,
+     "length_from_parent": 0.558
+    },
+    "wheel_3": {
+     "parent": "body",
+     "at": [0.4, 0.19, -0.35],
+     "local": [0.4, -0.17, -0.35],
+     "yaw": 0,
+     "length_from_parent": 0.558
+    },
+    "wheel_4": {
+     "parent": "body",
+     "at": [-0.4, 0.19, -0.35],
+     "local": [-0.4, -0.17, -0.35],
+     "yaw": 0,
+     "length_from_parent": 0.558
+    },
+    "arm_l": {
+     "parent": "body",
+     "at": [0.33, 0.62, 0.33],
+     "local": [0.33, 0.26, 0.33],
+     "yaw": -8,
+     "length_from_parent": 0.5342
+    },
+    "elbow_l": {
+     "parent": "arm_l",
+     "at": [0.3216, 1.04, 0.3894],
+     "local": [0.0, 0.42, 0.06],
+     "yaw": 0,
+     "length_from_parent": 0.4243
+    },
+    "tip_l": {
+     "parent": "elbow_l",
+     "at": [0.2465, 0.74, 0.9242],
+     "local": [-0.0, -0.3, 0.54],
+     "yaw": 0,
+     "length_from_parent": 0.6177
+    },
+    "arm_r": {
+     "parent": "body",
+     "at": [-0.33, 0.62, 0.33],
+     "local": [-0.33, 0.26, 0.33],
+     "yaw": 8,
+     "length_from_parent": 0.5342
+    },
+    "elbow_r": {
+     "parent": "arm_r",
+     "at": [-0.3216, 1.04, 0.3894],
+     "local": [-0.0, 0.42, 0.06],
+     "yaw": 0,
+     "length_from_parent": 0.4243
+    },
+    "tip_r": {
+     "parent": "elbow_r",
+     "at": [-0.2465, 0.74, 0.9242],
+     "local": [0.0, -0.3, 0.54],
+     "yaw": 0,
+     "length_from_parent": 0.6177
+    }
+   },
+   "arm": {
+    "upper": 0.4243,
+    "fore": 0.6177,
+    "torch": 0.24
+   },
+   "wheel_radius": 0.19
+  },
+  "colossus": {
+   "glb": "machine_colossus.glb",
+   "bones": {
+    "root": {
+     "parent": null,
+     "at": [0, 0, 0],
+     "local": [0, 0, 0],
+     "yaw": 0
+    },
+    "body": {
+     "parent": "root",
+     "at": [0, 2.15, 0],
+     "local": [0.0, 2.15, -0.0],
+     "yaw": 0,
+     "length_from_parent": 2.15
+    },
+    "turret": {
+     "parent": "body",
+     "at": [0, 2.5, 0],
+     "local": [0.0, 0.35, -0.0],
+     "yaw": 0,
+     "length_from_parent": 0.35
+    },
+    "cannon_l": {
+     "parent": "turret",
+     "at": [1.22, 3.22, 0.05],
+     "local": [1.22, 0.72, 0.05],
+     "yaw": 0,
+     "length_from_parent": 1.4175
+    },
+    "cannon_r": {
+     "parent": "turret",
+     "at": [-1.22, 3.22, 0.05],
+     "local": [-1.22, 0.72, 0.05],
+     "yaw": 0,
+     "length_from_parent": 1.4175
+    },
+    "core": {
+     "parent": "turret",
+     "at": [0, 3.14, -0.8],
+     "local": [0.0, 0.64, -0.8],
+     "yaw": 0,
+     "length_from_parent": 1.0245
+    },
+    "hip_l": {
+     "parent": "body",
+     "at": [0.74, 2.12, -0.02],
+     "local": [0.74, -0.03, -0.02],
+     "yaw": 0,
+     "length_from_parent": 0.7409
+    },
+    "knee_l": {
+     "parent": "hip_l",
+     "at": [0.74, 1.24, -0.52],
+     "local": [0.0, -0.88, -0.5],
+     "yaw": 0,
+     "length_from_parent": 1.0121
+    },
+    "foot_l": {
+     "parent": "knee_l",
+     "at": [0.74, 0.32, 0.12],
+     "local": [0.0, -0.92, 0.64],
+     "yaw": 0,
+     "length_from_parent": 1.1207
+    },
+    "hip_r": {
+     "parent": "body",
+     "at": [-0.74, 2.12, -0.02],
+     "local": [-0.74, -0.03, -0.02],
+     "yaw": 0,
+     "length_from_parent": 0.7409
+    },
+    "knee_r": {
+     "parent": "hip_r",
+     "at": [-0.74, 1.24, -0.52],
+     "local": [0.0, -0.88, -0.5],
+     "yaw": 0,
+     "length_from_parent": 1.0121
+    },
+    "foot_r": {
+     "parent": "knee_r",
+     "at": [-0.74, 0.32, 0.12],
+     "local": [0.0, -0.92, 0.64],
+     "yaw": 0,
+     "length_from_parent": 1.1207
+    }
+   },
+   "muzzle": {
+    "cannon_l": [1.22, 3.22, 1.98],
+    "cannon_r": [-1.22, 3.22, 1.98]
+   },
+   "leg": {
+    "thigh": 1.0121,
+    "shin": 1.1207,
+    "ankle_height": 0.32,
+    "knee_points": "back"
+   }
+  }
+ }
+}

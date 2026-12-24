@@ -19,7 +19,7 @@ function read(file, from, to, rate = 1) {
 
 for (const [name, takes] of Object.entries(CUTS)) {
   if (only.length && !only.includes(name)) continue;
-  for (const [i, [file, from, to, { rate = 1, hp, lp, drive = 0, fade = 0.03, loop = false, layers = [], kbps } = {}]] of takes.entries()) {
+  for (const [i, [file, from, to, { rate = 1, hp, lp, drive = 0, rise = 0, fade = 0.03, loop = false, layers = [], kbps } = {}]] of takes.entries()) {
     let pcm = read(file, from, to, rate);
     if (hp) pcm = filter(pcm, 'hp', hp);
     if (lp) pcm = filter(pcm, 'lp', lp);
@@ -28,6 +28,7 @@ for (const [name, takes] of Object.entries(CUTS)) {
       const more = layers.map(([f, a, b, { at = 0, gain = 1, rate: r = 1 } = {}]) => [fadeOut(normalise(read(f, a, b, r)), 0.1), gain, at]);
       pcm = mix(Math.max(pcm.length / SR, ...more.map(([l, , at]) => at + l.length / SR)), [normalise(pcm)], ...more);
     }
+    if (rise) pcm = pcm.map((v, k) => v * Math.min(1, k / SR / rise));
     if (loop) encode(`${name}-${i}`, normalise(seamless(pcm, 10)), 40);
     else encode(`${name}-${i}`, fadeOut(normalise(pcm), fade), kbps);
   }

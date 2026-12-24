@@ -9,6 +9,7 @@
  * The level sits on the gun (guns.ts GunRecord.forged), so a gun taken from somebody who turned keeps it, and it is
  * gone in the morning with the rest of the night's guns. Pure TypeScript, no DOM.
  */
+import type { MachineKind } from './machines';
 import { gunRecord, type GunRecord } from './guns';
 import type { GunStats } from './items';
 import { record } from './ledger';
@@ -38,7 +39,7 @@ export type Forged = 0 | 1 | 2 | 3;
 export const TOP = 3;
 
 /** For the killing shot. */
-const KILL_ASH: Readonly<Record<ZombieKind | 'risen', number>> = {
+const KILL_ASH: Readonly<Record<Exclude<ZombieKind, MachineKind> | 'risen', number>> = {
   walker: 20, runner: 20, bloater: 35, crawler: 20, brute: 90, howler: 45, risen: 60, king: 0, foreman: 0, lamplighter: 150,
 };
 
@@ -58,7 +59,7 @@ export function payAsh(w: World, s: Soldier, n: number): void {
 }
 /** `left` is its health before the shot: nobody is paid for shooting a corpse. */
 export const ashForHit = (w: World, s: Soldier, dmg: number, left: number): void => { if (w.siege) payAsh(w, s, Math.min(dmg, Math.max(0, left)) * ANVIL.perHp); };
-export const ashForKill = (w: World, s: Soldier, kind: ZombieKind | 'risen'): void => { if (w.siege) payAsh(w, s, KILL_ASH[kind]); };
+export const ashForKill = (w: World, s: Soldier, kind: Exclude<ZombieKind, MachineKind> | 'risen'): void => { if (w.siege) payAsh(w, s, KILL_ASH[kind]); };
 
 /** Where it stands tonight, as far as this world knows. */
 export const anvilAt = (w: World): { x: number; y: number } | null => {

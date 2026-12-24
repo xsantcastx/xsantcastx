@@ -21,6 +21,7 @@ import { equipped } from './inventory';
 import { itemDef } from './items';
 import { LOOT_REACH, nearestCrate, nearestPile, type Pile } from './loot';
 import { circleFree, rayToWall, Tile } from './map';
+import { machineDanger } from './machines';
 import { irradiated } from './meltdown';
 import { centreOf, clearWalk, findPath, tileOf, walkable } from './nav';
 import { nearestOpening, toggleDoor } from './openings';
@@ -28,7 +29,7 @@ import { partyOf, sameParty } from './party';
 import {
   activeOutpost, HAVEN_RADIUS, heatAt, inPit, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, SOLDIER_RADIUS, SOLDIER_SPEED, STANCES, TILE, type WeaponId, WEAPONS, ZOMBIE_HEAD,
 } from './rules';
-import { battleGoal, buildingInReach, sideIn, wayTo } from './battle';
+import { ownCrowd, battleGoal, buildingInReach, sideIn, wayTo } from './battle';
 import { anvilAt, ashOf, atAnvil, nextCost, useAnvil } from './anvil';
 import { siegeCamp } from './siege';
 import { atExit, inDistrict, RAID } from './raid';
@@ -228,7 +229,7 @@ export function botAimOffset(w: World, s: Soldier): number {
 }
 
 /** A bullet hit this bot: it knows roughly where from (a silenced one only which side). */
-export function botHurt(w: World, s: Soldier, by: Soldier, silenced: boolean): void {
+export function botHurt(w: World, s: Soldier, by: Pick<Soldier, 'id' | 'x' | 'y'>, silenced: boolean): void {
   if (!s.bot) return;
   const b = brainOf(w, s);
   b.hurtBy = by.id; b.hurtAt = w.time;
@@ -273,8 +274,8 @@ export function botStep(w: World, s: Soldier, dt: number, hooks: BotHooks): void
   if (s.beast?.on && doneBeast(w, s, b.foe)) inp.morph = true;
   if (b.foe && !s.inSafe) fight(w, s, b, k, dt, wasFiring);
   else calm(w, s, b, dt);
-  // A live frag or a fire at their feet comes before everything else.
-  const hot = s.inSafe ? null : dangerNear(w, s.x, s.y);
+  // A live frag or a fire at their feet comes before everything else; so does a machine's drawn blow, once they look up from their sights.
+  const hot = s.inSafe ? null : dangerNear(w, s.x, s.y) ?? (w.time < b.burstEnds || (w.battle && sideIn(w, s.id) === 'robots') ? null : machineDanger(w, s.x, s.y, k.react * 1.5));
   if (hot) { inp.stance = 'stand'; backOff(w, s, hot); }
   unstick(w, s, b);
 }
@@ -290,7 +291,7 @@ function sense(w: World, s: Soldier, b: BotBrain, k: BotSkill, hooks: BotHooks):
   };
   if (!s.inSafe) {
     // The dead matter when they are close; soldiers matter further off, most of all one who shot you.
-    for (const z of w.zombies) consider(`z:${z.id}`, z.x, z.y, ZOMBIE_HEAD, true, dist(z, s) < 150 ? 0.6 : 1.5, () => hooks.canSee(w, s, z.x, z.y));
+    for (const z of w.zombies) if (!ownCrowd(w, s, z)) consider(`z:${z.id}`, z.x, z.y, ZOMBIE_HEAD, true, dist(z, s) < 150 ? 0.6 : 1.5, () => hooks.canSee(w, s, z.x, z.y));
     for (const o of w.soldiers.values()) {
       if (o === s || !o.alive || o.inSafe || w.time < o.shieldUntil || sameParty(w, s.id, o.id)) continue;
       // Whoever carries the supply drop is fair game to all, at the gates too.
@@ -341,7 +342,7 @@ function fight(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, wasFi
   if (foe.dead) {
     // The dead only win up close: back off while shooting (a Bloater needs more room, the King most of all), and never stop to hide.
     const z = w.zombies.find(q => `z:${q.id}` === foe.id);
-    const kind = z && kindOf(z), room = kind === 'king' || kind === 'foreman' ? 8 * TILE : kind === 'bloater' ? 5 * TILE : 3.5 * TILE;
+    const kind = z && kindOf(z), room = kind === 'king' || kind === 'foreman' || kind === 'colossus' ? 8 * TILE : kind === 'bloater' ? 5 * TILE : 3.5 * TILE;
     if (d < room || (hurt && d < 6 * TILE)) backOff(w, s, foe);
     trigger(w, s, b, k, def.auto, def.interval, wasFiring, d);
     return;

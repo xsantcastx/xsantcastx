@@ -287,6 +287,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > alive at dawn wins it. Rules `sim/siege.ts`, server room `game-server/src/siege-room.ts`, card
 > `docs/warfare/design/zombies-vs-humans.md`. Nothing of it touches the soldier of the war.
 >
+> **2026-12-24, Warfare: the robots, the zone battle's third side (owner: "versus humans and that AI robots"):** three sides
+> of six at the Core, the hive and the human base. Players on the robots' side look like Androids and build an Assembler (it
+> makes machines that take your orders), a Lance and a Relay. Five machines (Android, Drone, Sentinel, Mender, Colossus) show every big
+> blow on the ground first and are weak in the back. Level at the end means extra time. 24 bot battles: robots 8, hive 8,
+> humans 7, one draw. Cards: `docs/warfare/design/machines.md`, `zone-battle.md`; code `sim/machines.ts`. Watch: balance with
+> people, frame rate on a real phone, machine sounds by ear.
+
 > **2026-12-24, Warfare: Zone Battle and the hive (owner: "Battlefield style", "Zergs", "click here, here, here"):** the third
 > choice when you press play (`?mode=battle`). Eight against eight on the big map: pick Humans or the Hive, take seven zones,
 > and one press builds what a card says. Nests hatch monsters that attack, follow or guard. Rules `sim/battle.ts` and

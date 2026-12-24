@@ -1,8 +1,9 @@
 /** The zone battle: sides, taking zones, power and what it buys, the hive's monsters and their orders, and how it ends. */
 import { applyBagOp } from './bag';
-import { BATTLE, battleSeat, battleStart, battleView, boostOf, broodOf, hiveHp, sideIn, socketAt, wanted, wayTo, zoneDef } from './battle';
+import { BATTLE, battleSeat, battleStart, battleView, boostOf, broodOf, hiveHp, SEATS, sideIn, SIDES, socketAt, wanted, wayTo, zoneDef } from './battle';
 import { type Side, safeBase } from './battle-map';
 import { BUILDING, BUILDS, hurtBuilding, kindsOf, maxHpOf } from './buildings';
+import { isMachine, type MachineKind, MACHINES } from './machines';
 import { circleFree } from './map';
 import { sameParty } from './party';
 import { sanitizeBagOp } from './protocol';
@@ -12,7 +13,7 @@ import { clockAt } from './zombies';
 
 const NOON = 1_782_300_000;
 /** You among bots, before the start. The bots stand still unless told otherwise, so a test decides what happens. */
-function field(bots = 7, still = true): { w: World; me: Soldier } {
+function field(bots = SEATS - 1, still = true): { w: World; me: Soldier } {
   const w = createWorld(7, bots, battleStart(NOON), 'battle');
   const me = addSoldier(w, 'me', 'You', false);
   if (still) for (const s of w.soldiers.values()) if (s.bot) { s.brain = null; s.input = idleInput(); }
@@ -23,13 +24,13 @@ const fight = (w: World) => { w.time = w.battle!.until; step(w, 1 / 30); w.battl
 const stand = (w: World, s: Soldier, zone: string, k?: number) => { const z = k === undefined ? zoneDef(w, zone)! : socketAt(w, `${zone}:${k}`)!; s.x = z.x + (k === undefined ? 0 : TILE); s.y = z.y + (k === undefined ? 0 : TILE); };
 const own = (w: World, zone: string, side: Side) => { w.battle!.zones.find(z => z.id === zone)!.owner = side; };
 const hold = (w: World, zone: string) => w.battle!.zones.find(z => z.id === zone)!;
-const join = (w: World, me: Soldier, side: 'humans' | 'hive') => { if (sideIn(w, me.id) !== side) expect(applyBagOp(w, me, { op: 'battle', do: 'side', side })).toBeTrue(); };
+const join = (w: World, me: Soldier, side: Side) => { if (sideIn(w, me.id) !== side) expect(applyBagOp(w, me, { op: 'battle', do: 'side', side })).toBeTrue(); };
 
 describe('Zone battle', () => {
   it('starts by day with even sides, everybody safe in a base of their own', () => {
-    const { w, me } = field(15);
+    const { w, me } = field();
     const n = (side: Side) => [...w.soldiers.values()].filter(s => sideIn(w, s.id) === side).length;
-    expect([n('humans'), n('hive')]).toEqual([8, 8]);
+    expect(SIDES.map(n)).toEqual([6, 6, 6]);
     expect(sideIn(w, me.id)).toBe('humans'); // whoever has not chosen gets the guns
     expect(clockAt(w.time).night).toBeFalse();
     expect(clockAt(w.time + BATTLE.readyS + BATTLE.lengthS).night).toBeFalse();
@@ -40,12 +41,12 @@ describe('Zone battle', () => {
   });
 
   it('lets you change sides with a bot until it starts', () => {
-    const { w, me } = field(15);
+    const { w, me } = field();
     join(w, me, 'hive');
     expect(sideIn(w, me.id)).toBe('hive');
     expect(me.risen).toBeTruthy();
     expect(Math.round(me.hp)).toBe(BATTLE.hiveHp);
-    expect([...w.soldiers.values()].filter(s => sideIn(w, s.id) === 'hive').length).toBe(8);
+    expect([...w.soldiers.values()].filter(s => sideIn(w, s.id) === 'hive').length).toBe(BATTLE.team);
     fight(w);
     expect(applyBagOp(w, me, { op: 'battle', do: 'side', side: 'humans' })).toBeFalse();
   });
@@ -100,7 +101,7 @@ describe('Zone battle', () => {
   });
 
   it('hatches monsters that do as their owner says, never more than the crowd', () => {
-    const { w, me } = field(15);
+    const { w, me } = field();
     join(w, me, 'hive');
     fight(w);
     for (const s of [...w.soldiers.values()]) if (s.bot) w.soldiers.delete(s.id); // nobody to shoot them
@@ -147,7 +148,7 @@ describe('Zone battle', () => {
     expect(applyBagOp(w, me, { op: 'battle', do: 'again' })).toBeTrue();
     step(w, 1 / 30);
     expect([w.battle!.round, w.battle!.phase, sideIn(w, 'me')]).toEqual([2, 'ready', 'humans']);
-    expect(w.soldiers.size).toBe(BATTLE.team * 2);
+    expect(w.soldiers.size).toBe(SEATS);
     expect(circleFree(w.map, spot.x, spot.y, SOLDIER_RADIUS)).withContext('bare ground again').toBeTrue();
     fight(w);
     own(w, 'west', 'humans');
@@ -157,15 +158,15 @@ describe('Zone battle', () => {
   });
 
   it('seats a player on the emptier side in a bot\'s place, and fills the place of whoever leaves', () => {
-    const { w } = field(15);
+    const { w } = field();
     const sides = ['a', 'b', 'c'].map(id => { const s = battleSeat(w, () => addSoldier(w, id, id, false))!; return sideIn(w, s.id); });
-    expect(sides).toEqual(['hive', 'humans', 'hive']);
-    expect(w.soldiers.size).toBe(BATTLE.team * 2);
+    expect(new Set(sides).size).withContext('one on each side').toBe(3);
+    expect(w.soldiers.size).toBe(SEATS);
     fight(w);
     w.soldiers.delete('a');
     w.battle!.thinkAt = 0;
     run(w, 1.5);
-    expect(w.soldiers.size).toBe(BATTLE.team * 2);
+    expect(w.soldiers.size).toBe(SEATS);
   });
 
   it('knows a way from every base to every zone, and what to go for', () => {
@@ -178,9 +179,67 @@ describe('Zone battle', () => {
     expect(wanted(w, 'humans', home)).toBe('middle');
   });
 
+  it('gives the robots machines that march where their owner says and fight everybody but their own', () => {
+    const { w, me } = field();
+    join(w, me, 'robots');
+    expect(!!me.risen).withContext('they carry guns').toBeFalse();
+    fight(w);
+    const foe = [...w.soldiers.values()].find(s => sideIn(w, s.id) === 'humans')!, mate = [...w.soldiers.values()].find(s => s !== me && sideIn(w, s.id) === 'robots')!;
+    for (const s of [...w.soldiers.values()]) if (![me, foe, mate].includes(s)) w.soldiers.delete(s.id); else s.bot = false; // nobody moves by themselves
+    own(w, 'gate_robots', 'robots');
+    stand(w, me, 'gate_robots', 0);
+    w.battle!.power.set('me', 500);
+    expect(applyBagOp(w, me, { op: 'battle', do: 'build', at: 'gate_robots:0', kind: 'assembler' })).toBeTrue();
+    expect(applyBagOp(w, me, { op: 'battle', do: 'order', order: 'attack', zone: 'middle' })).toBeTrue();
+    const def = BUILDS.assembler, keep = (def.does as { keep: number }).keep, middle = zoneDef(w, 'middle')!;
+    run(w, def.every + 2);
+    applyBagOp(w, me, { op: 'battle', do: 'order', order: 'attack', zone: 'middle' });
+    const mine = broodOf(w, 'me');
+    expect(mine.length).toBeGreaterThan(0);
+    for (const z of mine) expect([z.side, isMachine(z), z.maxHp]).toEqual(['robots', true, Math.round(MACHINES[z.kind as MachineKind].hp * BATTLE.machineHp)]);
+    const far = () => Math.min(...broodOf(w, 'me').map(z => Math.hypot(z.x - middle.x, z.y - middle.y))), before = far();
+    run(w, 8);
+    expect(far()).toBeLessThan(before - 3 * TILE);
+    expect(broodOf(w, 'me').length).toBeLessThanOrEqual(keep);
+    // A friend beside it is left alone, a human is not.
+    const z = broodOf(w, 'me')[0];
+    applyBagOp(w, me, { op: 'battle', do: 'order', order: 'guard' });
+    for (const [s, dx] of [[mate, 2], [foe, 4]] as const) Object.assign(s, { x: z.x + dx * TILE, y: z.y, hp: 100, shieldUntil: 0 });
+    run(w, 5);
+    expect(mate.hp).toBeGreaterThanOrEqual(100);
+    expect(foe.hp < 100 || !foe.alive).toBeTrue();
+  });
+
+  it('lets a third side take a zone from under two, and needs one side ahead of both others', () => {
+    const { w } = field(), one = (side: Side) => [...w.soldiers.values()].filter(s => sideIn(w, s.id) === side);
+    fight(w);
+    for (const side of SIDES) for (const s of one(side).slice(2)) w.soldiers.delete(s.id);
+    for (const s of w.soldiers.values()) { s.bot = false; s.input = idleInput(); }
+    const put = (s: Soldier, k: number) => { stand(w, s, 'west'); s.x += k * TILE; s.shieldUntil = Infinity; };
+    put(one('humans')[0], 0); put(one('hive')[0], 1); put(one('robots')[0], 2);
+    run(w, 3);
+    expect(hold(w, 'west').t).toBe(0);
+    put(one('robots')[1], -1);
+    run(w, BATTLE.takeS + 1);
+    expect(hold(w, 'west').owner).toBe('robots');
+  });
+
+  it('fights on when it ends level, until somebody is ahead', () => {
+    const { w } = field();
+    fight(w);
+    own(w, 'west', 'humans'); own(w, 'east', 'robots');
+    w.time = w.battle!.until - 1 / 60;
+    drainEvents(w); step(w, 1 / 30);
+    expect(w.battle!.phase).toBe('fight');
+    expect(drainEvents(w).some(e => e.type === 'battle' && e.what === 'extra')).toBeTrue();
+    own(w, 'south', 'robots');
+    step(w, 1 / 30);
+    expect([w.battle!.phase, w.battle!.win]).toEqual(['over', 'robots']);
+  });
+
   it('takes only orders that make sense', () => {
     const { w, me } = field();
-    for (const bad of [{ do: 'build', at: 'x', kind: 'turret' }, { do: 'build', at: 'west:0', kind: 'toString' }, { do: 'side', side: 'robots' }, { do: 'order', order: 'win' }, { do: 'better', id: -1 }]) expect(sanitizeBagOp({ op: 'battle', ...bad })).withContext(JSON.stringify(bad)).toBeNull();
+    for (const bad of [{ do: 'build', at: 'x', kind: 'turret' }, { do: 'build', at: 'west:0', kind: 'toString' }, { do: 'side', side: 'dogs' }, { do: 'order', order: 'win' }, { do: 'better', id: -1 }]) expect(sanitizeBagOp({ op: 'battle', ...bad })).withContext(JSON.stringify(bad)).toBeNull();
     fight(w);
     expect(applyBagOp(w, me, { op: 'battle', do: 'order', order: 'attack' })).withContext('a human has no monsters').toBeFalse();
     expect(kindsOf('humans').length).toBe(3);

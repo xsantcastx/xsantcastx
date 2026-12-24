@@ -84,10 +84,10 @@ describe('the look of the zone battle map', () => {
     for (const z of zones) expect(rooms.some(r => Math.hypot((r.x0 + r.x1 + 1) / 2 - z.x / TILE, (r.y0 + r.y1 + 1) / 2 - z.y / TILE) < 12)).withContext(z.id).toBeTrue();
   });
 
-  it('builds the hive and the command post, paints the streets and grows what grows', () => {
+  it('builds the hive, the command post and the Core, paints the streets and grows what grows', () => {
     const rooms: Room[] = [], p = new Pile(), glows: Glow[] = [];
     hearts(map, rooms, p, glows);
-    expect(rooms.length).toBe(2);
+    expect(rooms.length).toBe(3);
     expect(p.pos.every(Number.isFinite)).toBeTrue();
     expect(planPaint(map).length).toBeGreaterThan(100);
     expect(planPaint(map).some(m => m.mark === 'haven')).toBeFalse();

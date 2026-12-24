@@ -215,6 +215,15 @@ const LANDMARKS: Readonly<Record<string, Build>> = {
     p.turned([[0.36, 0.2], [0.62, 0.17], [0.74, 0.02]], GLOW.spore, 8);
     return { high: 2.2, wide: 0.8, lights: [[0.6, 0.6, 0.6, GLOW.spore]] };
   },
+  core: p => { // a stake of steel with a stone of light: this ground is counted
+    p.paint = PAINT.keel;
+    p.limb([0, -0.3, 0], [0, 0.25, 0], 0.42, 0.3, tin);
+    p.paint = PAINT.steel;
+    p.limb([0, 0.25, 0], [0, 1.9, 0], 0.24, 0.1, tin, 4);
+    for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.4, c = Math.cos(a), s = Math.sin(a); p.limb([c * 0.1, 1.7, s * 0.1], [c * 0.42, 2.05, s * 0.42], 0.06, 0.05, tin, 4); p.limb([c * 0.42, 2.05, s * 0.42], [c * 0.34, 2.5, s * 0.34], 0.05, 0.01, tin, 4); }
+    p.limb([0, 2.25, 0], [0, 1.95, 0], 0.19, 0.01, GLOW.blue, 4); p.limb([0, 2.25, 0], [0, 2.6, 0], 0.19, 0.01, GLOW.white, 4);
+    return { high: 2.6, wide: 0.6, lights: [[0.7, 0.8, 0.7, GLOW.blue]] };
+  },
   hospital: (p, big) => {
     const k = big ? 1 : 0.5;
     p.paint = PAINT.iron;
@@ -298,7 +307,7 @@ export function hearths(map: WarMap, rooms: Room[], walkIn: number, p: Pile, glo
       const off = Math.hypot(x - cx, y - cy);
       if (tileAt(map, x, y) === Tile.Floor && off < near) { near = off; spot = [x + 0.5, y + 0.5]; }
     }
-    if (!spot) continue;
+    if (!spot || districtAt(...spot as [number, number]).id === 'core') continue; // nobody camps among the machines
     const fire = hash(r.x0, r.y0, 122) < 0.45;
     p.from(spot[0], 0, spot[1], hash(r.x0, r.y0, 123) * 3);
     if (fire) {
