@@ -5,7 +5,7 @@
  * Nothing here is solid (you hold the circle, not the pole) and no light is added. Only what the camera sees is drawn.
  */
 import {
-  BoxGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, type Scene, SphereGeometry, SRGBColorSpace,
+  BoxGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, Mesh, type MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, type Scene, SphereGeometry, SRGBColorSpace,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TILE } from '../sim/rules';
@@ -13,6 +13,7 @@ import { TERRITORIES, TERRITORY } from '../sim/territory';
 import type { World } from '../sim/world';
 import { drawBanner, SIDE_COLOR } from './war-art';
 import { ownsPoint } from './war-view';
+import { zoneRing } from './world/zone-ring';
 
 /** The pole (tiles): twice a soldier's height, so the banner clears the wrecks without hiding who stands there. */
 const POLE = 3.1, FLAG_W = 0.85, FLAG_H = 1.3, TEX_W = 128, TEX_H = 192;
@@ -29,7 +30,6 @@ export class TerritoryArt {
     const knob = new SphereGeometry(0.075, 10, 8).translate(0, POLE, 0), foot = new CylinderGeometry(0.17, 0.24, 0.16, 8).translate(0, 0.08, 0);
     const arm = new BoxGeometry(FLAG_W + 0.14, 0.05, 0.05).translate(0, POLE - 0.12, 0.05);
     const pole = mergeGeometries([new CylinderGeometry(0.035, 0.05, POLE, 8).translate(0, POLE / 2, 0), knob, foot, arm].map(g => g.toNonIndexed()));
-    const circle = new RingGeometry(TERRITORY.radius / TILE - 0.12, TERRITORY.radius / TILE, 64).rotateX(-Math.PI / 2);
     this.points = TERRITORIES.map(d => {
       const g = new Group();
       g.position.set(d.x / TILE, 0, d.y / TILE);
@@ -44,8 +44,7 @@ export class TerritoryArt {
       const stand = new Group();
       stand.rotation.y = TURN;
       stand.add(post, flag);
-      const ring = new MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-      const line = new Mesh(circle, ring);
+      const line = zoneRing(TERRITORY.radius / TILE, 'paint', 0xffffff), ring = line.material;
       line.position.y = 0.04;
       line.renderOrder = 2;
       g.add(stand, line);
@@ -60,7 +59,7 @@ export class TerritoryArt {
       const p = this.points[i];
       p.ring.color = COLOR[!h.by ? 'none' : ownsPoint(world, i, me) ? 'mine' : 'foe'];
       // Two sides in the circle: it beats until one is gone.
-      p.ring.opacity = h.halted ? 0.45 + 0.35 * Math.sin(t * 9) : 0.55;
+      p.ring.opacity = h.halted ? 0.45 + 0.35 * Math.sin(t * 9) : 0.9;
       p.flag.visible = h.up > 0.02;
       if (!p.flag.visible) return;
       if (p.drawn !== h.banner) {

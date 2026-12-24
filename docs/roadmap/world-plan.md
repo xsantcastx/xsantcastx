@@ -269,6 +269,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > aim. The common dead come in three bodies, four stains and several walks. At night whoever is in sight is cut whole out
 > of the dark, and so is what a shot lights. Every screen holds 11 tiles. Watch: frame rate on a real phone, never
 > measured (the drawing budget holds).
+>
+> **2026-12-23, Warfare: the look of Ashfall (owner: "still looks bad, keep trying go hard", "hallucinate make a marvelous
+> game"):** Haven and the eight districts each have their own scanned ground and walls, roofs, lamp colours, mist, grade and
+> landmark (`client/world/`). Lamps are baked once into a map of the city from above. House walls, doors and windows stand
+> full height again (they were cut off a metre up). Out of sight is dim, not black; people there are still hidden. Card
+> `docs/warfare/world-look.md`; CC0 sources in `scripts/warfare-world/`.
+> Watch: frame rate on a real phone, never measured.
 
 ---
 

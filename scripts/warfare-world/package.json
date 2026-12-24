@@ -1,0 +1,13 @@
+{
+  "name": "warfare-world-tools",
+  "private": true,
+  "type": "module",
+  "description": "Imports CC0 scans for Ashfall. Only for making assets; the site never loads it.",
+  "dependencies": {
+    "@gltf-transform/core": "^4",
+    "@gltf-transform/extensions": "^4",
+    "@gltf-transform/functions": "^4",
+    "meshoptimizer": "^1",
+    "sharp": "^0.35"
+  }
+}

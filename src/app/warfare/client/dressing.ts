@@ -1,7 +1,7 @@
 /**
  * dressing.ts — set dressing and atmosphere for Warfare's ruined city: debris, bones, burnt-out
  * cars, sandbag barricades, hedgehogs and street lamps (some still flickering), ground decals
- * (blood, puddles, scorch, ash), drifting ash and embers, and low fog.
+ * (blood, scorch, ash), drifting ash and embers, and low fog.
  *
  * Everything is instanced or a single buffer, so the whole layer costs about twenty draw calls
  * however big the map is. It is all cosmetic: the sim's collision is the tile grid, so props stay
@@ -13,13 +13,13 @@ import {
   PlaneGeometry, Points, PointsMaterial, Quaternion, type Scene, SphereGeometry, type Texture, Vector3,
 } from 'three';
 import type { WarMap } from '../sim/map';
-import { placeProps, type Placed } from '../sim/props';
-import { TILE } from '../sim/rules';
+import type { Placed, Props } from '../sim/props';
+import type { Glow } from './world/light-map';
+import { lampColor, type WorldArt } from './world/world-art';
 import { bakeParts, type Part } from './figures';
 import type { Field, InstanceFields } from './instance-field';
-import { ashTexture, bloodTexture, flakeTexture, fogTexture, puddleTexture, scorchTexture } from './textures';
+import { ashTexture, bloodTexture, flakeTexture, fogTexture, scorchTexture } from './textures';
 
-const BLOCK = 12, ROAD = 3;
 type V3 = [number, number, number];
 const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
 const cyl = (rt: number, rb: number, h: number, s = 6) => new CylinderGeometry(rt, rb, h, s);
@@ -192,8 +192,8 @@ function instanced(fields: InstanceFields, geo: BufferGeometry, mat: MeshStandar
   return fields.add(geo, mat, list.map(p => new Matrix4().compose(new Vector3(p.x, y, p.z), q.setFromAxisAngle(up, p.rot), new Vector3(p.s, p.s, p.s))), { cast: shadows });
 }
 
-function decalMesh(fields: InstanceFields, tex: Texture, list: Placed[], opts: { roughness?: number; metalness?: number; y: number; opacity?: number }): void {
-  const mat = new MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: opts.roughness ?? 0.9, metalness: opts.metalness ?? 0, opacity: opts.opacity ?? 1, polygonOffset: true, polygonOffsetFactor: -2 });
+function decalMesh(fields: InstanceFields, tex: Texture, list: Placed[], opts: { tint?: number; roughness?: number; metalness?: number; y: number; opacity?: number }): void {
+  const mat = new MeshStandardMaterial({ map: tex, color: opts.tint ?? 0xffffff, transparent: true, depthWrite: false, roughness: opts.roughness ?? 0.9, metalness: opts.metalness ?? 0, opacity: opts.opacity ?? 1, polygonOffset: true, polygonOffsetFactor: -2 });
   instanced(fields, new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, list, false, opts.y);
 }
 
@@ -201,13 +201,16 @@ export interface Dressing {
   /** Lamp flicker, drifting ash, embers and fog, centred on the camera focus (tile units). */
   /** `day` 0 (night) … 1 (full day): street lamps fade out by day; the fire pit keeps burning. */
   /** `mist` 0 … 1: how thick the low fog lies (sim/weather.ts). */
-  update(t: number, dt: number, fx: number, fz: number, day?: number, mist?: number): void;
+  /** `look`: whose mist it is, once the districts are in. */
+  update(t: number, dt: number, fx: number, fz: number, day?: number, mist?: number, look?: WorldArt | null): void;
+  /** The lamps that still burn, for the baked light. */
+  readonly glows: readonly Glow[];
   /** The built-in cars, sandbags and lamps, hidden once the city kit (city.ts) draws those props. */
   readonly kitted: readonly Field[];
 }
 
-export function buildDressing(scene: Scene, fields: InstanceFields, map: WarMap, seed = 7): Dressing {
-  const { debris, bones, cars, bags, hogs, lamps, blood, puddles, scorch, ash, kerbs, camps, tents, pit, r } = placeProps(map, seed);
+export function buildDressing(scene: Scene, fields: InstanceFields, map: WarMap, props: Props): Dressing {
+  const { debris, bones, cars, bags, hogs, lamps, blood, scorch, ash, kerbs, camps, tents, pit, r } = props;
   const paint = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
   const metal = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.6, metalness: 0.4 });
   instanced(fields, tentGeo(), paint, tents);
@@ -225,28 +228,27 @@ export function buildDressing(scene: Scene, fields: InstanceFields, map: WarMap,
   ];
   instanced(fields, hedgehogGeo(), metal, hogs);
   decalMesh(fields, ashTexture(), ash, { y: 0.004 });
-  decalMesh(fields, scorchTexture(), scorch, { y: 0.006 });
-  decalMesh(fields, puddleTexture(), puddles, { y: 0.008, roughness: 0.08, metalness: 0.6 });
-  decalMesh(fields, bloodTexture(), blood, { y: 0.01, roughness: 0.3 });
+  decalMesh(fields, scorchTexture(), scorch, { y: 0.006, opacity: 0.55 });
+  decalMesh(fields, bloodTexture(), blood, { y: 0.01, roughness: 0.42, tint: 0x6b4a46 });
 
   // Lamps: two of three still burn. A glow on the lantern and a warm pool on the ground, flickering.
   const lit = lamps.filter(() => r() < 0.66).map(l => {
     const hx = l.x + Math.cos(-l.rot) * 0.5, hz = l.z + Math.sin(-l.rot) * 0.5;
-    return { x: hx, z: hz, y: 2.2, size: 1.1, pool: 3.6, phase: r() * 100, dying: r() < 0.3 };
+    return { x: hx, z: hz, y: 2.2, size: 1.1, color: lampColor(l.x, l.z), phase: r() * 100, dying: r() < 0.3 };
   });
   // The fire pit's flames: three tongues and an ember pool, on the same flicker.
-  for (let i = 0; i < 3; i++) lit.push({ x: pit.x + (i - 1) * 0.18, z: pit.z - (i - 1) * 0.12, y: 0.45 + (i % 2) * 0.15, size: 1.3 - (i % 2) * 0.4, pool: i === 1 ? 5 : 0, phase: i * 9.1, dying: false });
+  for (let i = 0; i < 3; i++) lit.push({ x: pit.x + (i - 1) * 0.18, z: pit.z - (i - 1) * 0.12, y: 0.45 + (i % 2) * 0.15, size: 1.3 - (i % 2) * 0.4, color: 0xffa850, phase: i * 9.1, dying: false });
   const flake = flakeTexture();
-  const glowMat = new MeshBasicMaterial({ map: flake, color: 0xffd49a, blending: AdditiveBlending, depthWrite: false, transparent: true });
-  const poolMat = new MeshBasicMaterial({ map: flake, color: 0x6e5532, blending: AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.32 });
+  const glowMat = new MeshBasicMaterial({ map: flake, blending: AdditiveBlending, depthWrite: false, transparent: true });
   const glows = new InstancedMesh(new PlaneGeometry(1, 1), glowMat, Math.max(1, lit.length));
-  const pools = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), poolMat, Math.max(1, lit.length));
-  glows.count = pools.count = lit.length;
-  glows.frustumCulled = pools.frustumCulled = false;
-  scene.add(glows, pools);
+  glows.count = lit.length;
+  glows.frustumCulled = false;
+  const c = new Color();
+  lit.forEach((l, i) => glows.setColorAt(i, c.setHex(l.color)));
+  scene.add(glows);
   // The camera never turns, so one fixed billboard rotation faces it.
   const face = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(1, 0.82, 1).normalize());
-  const m = new Matrix4(), flat = new Quaternion();
+  const m = new Matrix4();
 
   // Ash: grey flakes falling and drifting on the wind in a box round the camera; a few embers rise.
   const ASH = 700, EMB = 70, BOXW = 34, BOXH = 9;
@@ -267,6 +269,8 @@ export function buildDressing(scene: Scene, fields: InstanceFields, map: WarMap,
   fog.frustumCulled = false;
   fog.renderOrder = 2;
   const fogMat = fog.material as MeshLambertMaterial;
+  // A torch pointed through it must not turn it into a white wall.
+  fogMat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, diffuseColor.rgb * 0.55 + 0.02);\n#include <opaque_fragment>'); };
   scene.add(fog);
   const FOG_SPAN = 14;
   fogTex.repeat.set((BOXW * 1.6) / FOG_SPAN, (BOXW * 1.6) / FOG_SPAN);
@@ -276,17 +280,16 @@ export function buildDressing(scene: Scene, fields: InstanceFields, map: WarMap,
 
   return {
     kitted,
-    update(t: number, dt: number, fx: number, fz: number, day = 0, mist = 0): void {
+    glows: lit.filter(l => l.y > 1).map(l => ({ x: l.x, y: l.z, h: l.y, color: l.color, power: l.dying ? 18 : 34, reach: 8.5 })),
+    update(t: number, dt: number, fx: number, fz: number, day = 0, mist = 0, look: WorldArt | null = null): void {
       lit.forEach((l, i) => {
         let k = 0.9 + Math.sin(t * 13 + l.phase) * 0.06 + Math.sin(t * 31 + l.phase * 2) * 0.04;
         if (l.y > 1) k *= 1 - 0.9 * day; // a lamp's glow is lost in daylight (they read as lit lamps at noon)
         if (l.dying && Math.sin(t * 2.3 + l.phase) > 0.75) k *= Math.sin(t * 40 + l.phase) > 0 ? 0.15 : 0.7; // a failing bulb stutters
         m.compose(new Vector3(l.x, l.y, l.z), face, new Vector3(l.size * k, l.size * k * (l.y < 1 ? 1.5 : 1), 1));
         glows.setMatrixAt(i, m);
-        m.compose(new Vector3(l.x, 0.02, l.z), flat, new Vector3(l.pool * k, 1, l.pool * k));
-        pools.setMatrixAt(i, m);
       });
-      glows.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true;
+      glows.instanceMatrix.needsUpdate = true;
 
       const x0 = fx - BOXW / 2, z0 = fz - BOXW / 2;
       const wind = 0.6 + Math.sin(t * 0.3) * 0.3;
@@ -305,7 +308,8 @@ export function buildDressing(scene: Scene, fields: InstanceFields, map: WarMap,
       ashGeo.attributes['position'].needsUpdate = true;
       embGeo.attributes['position'].needsUpdate = true;
 
-      fogMat.opacity = 0.6 + 0.35 * mist;
+      if (look) fogMat.color.copy(look.mist);
+      fogMat.opacity = Math.min(1, (look ? look.mistK : 0.6) + 0.35 * mist);
       // Two fog layers drifting at different speeds, so the wisps change shape.
       for (let i = 0; i < 2; i++) {
         o.position.set(fx + i * 3.1, 0.35 + i * 0.5, fz - i * 2.3);

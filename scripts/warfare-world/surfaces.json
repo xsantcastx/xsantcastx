@@ -1,0 +1,26 @@
+{
+ "note": "Order = layer number in client/world/surfaces.ts. All Poly Haven, CC0. level: mean brightness, sat: colour kept, tint: multiplied in.",
+ "licence": "CC0-1.0",
+ "surfaces": [
+  { "name": "cobble", "id": "cobblestone_floor_08", "level": 0.4, "sat": 0.9 },
+  { "name": "flags", "id": "monastery_stone_floor", "level": 0.4, "sat": 0.75 },
+  { "name": "asphalt", "id": "asphalt_02", "level": 0.3, "sat": 0.8 },
+  { "name": "mud", "id": "brown_mud_03", "level": 0.27, "sat": 0.9 },
+  { "name": "grass", "id": "grass_ground", "level": 0.27, "sat": 0.85, "contrast": 1.5 },
+  { "name": "leaves", "id": "leaves_forest_ground", "level": 0.3, "sat": 0.75 },
+  { "name": "burnt", "id": "burned_ground_01", "level": 0.22, "sat": 0.7 },
+  { "name": "rubble", "id": "rubble", "level": 0.4, "sat": 0.7 },
+  { "name": "planks", "id": "weathered_planks", "level": 0.3, "sat": 1.2, "tint": [1.1, 0.98, 0.86] },
+  { "name": "concrete", "id": "damaged_concrete_floor", "level": 0.36, "sat": 0.55 },
+  { "name": "pavers", "id": "overgrown_concrete_pavers", "level": 0.38, "sat": 0.6 },
+  { "name": "gravel", "id": "forest_ground_04", "level": 0.34, "sat": 0.6 },
+  { "name": "moss_cobble", "id": "mossy_cobblestone", "level": 0.34, "sat": 0.7 },
+  { "name": "brick", "id": "castle_brick_broken_06", "level": 0.38, "sat": 0.72 },
+  { "name": "plaster", "id": "damaged_plaster", "level": 0.48, "sat": 0.85 },
+  { "name": "wall_concrete", "id": "worn_mossy_plasterwall", "level": 0.44, "sat": 0.7 },
+  { "name": "slate", "id": "grey_roof_01", "level": 0.3, "sat": 1.0 },
+  { "name": "tin", "id": "worn_corrugated_iron", "level": 0.36, "sat": 0.9 },
+  { "name": "clay", "id": "clay_roof_tiles_02", "level": 0.34, "sat": 0.6 },
+  { "name": "tiles", "id": "dirty_tiles", "level": 0.36, "sat": 0.1 }
+ ]
+}

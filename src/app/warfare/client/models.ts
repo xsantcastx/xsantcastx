@@ -198,6 +198,9 @@ export class WarModels {
     return `items/${id}`;
   }
 
+  /** Told of every material as its file arrives: the scene hangs the city's light on it. */
+  onMaterial: ((m: Material) => void) | null = null;
+
   /** The materials of everything loaded so far (to send their textures to the GPU ahead of time). */
   materials(): Material[] {
     const out: Material[] = [];
@@ -218,7 +221,7 @@ export class WarModels {
     if (!p) {
       const full = () => loadTwice(this.loader, `${ROOT}${path}.glb`);
       const lod = this.light && (!path.startsWith('characters/') || LIGHT_BODIES.test(path)); // other bodies' LODs don't have all the clips
-      p = (lod ? this.loader.loadAsync(`${ROOT}${path}_lod1.glb`).catch(full) : full()).then(g => { this.light3d(path, g); this.files.set(path, g); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
+      p = (lod ? this.loader.loadAsync(`${ROOT}${path}_lod1.glb`).catch(full) : full()).then(g => { this.light3d(path, g); this.files.set(path, g); g.scene.traverse(o => { if ((o as Mesh).isMesh) this.onMaterial?.((o as Mesh).material as Material); }); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
       this.pending.set(path, p);
     }
     return p;
@@ -368,6 +371,7 @@ export class WarModels {
     if (!mat) {
       mat = base.clone();
       edgeLit(mat, 'soldier');
+      this.onMaterial?.(mat); // a copy leaves the street's light behind
       // Gun textures are dark steel: the finish is lifted so it reads from the camera's height.
       mat.color.set(color).multiplyScalar(PAINT_LIFT);
       mat.metalness = Math.min(mat.metalness, 0.35);
@@ -383,6 +387,7 @@ export class WarModels {
     if (!mat) {
       mat = base.clone();
       edgeLit(mat, 'undead');
+      this.onMaterial?.(mat);
       mat.color.multiply(new Color(stain));
       if (this.eyeMats.has(base)) this.eyeMats.add(mat);
       this.paints.set(key, mat);

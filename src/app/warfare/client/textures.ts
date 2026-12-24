@@ -1,18 +1,9 @@
 /**
- * textures.ts — Warfare's surfaces, painted in code: cobbles, cracked flagstone, broken planks, ash
- * and dirt, rubble, brick and mortar, and the decals laid over them (blood, puddles, scorch, ash).
- * Dark gothic ruined city (owner, 2026-12-18: a Diablo 2 Resurrected kind of look, our own art).
+ * textures.ts — what Warfare paints in code: the stand-in walls and crates, and the decals and sprites (blood, scorch,
+ * ash, glows, smoke, fog). Ground and wall surfaces are scans now (world/surfaces.ts).
  * Nothing here is imported or copied; every texture is a small seeded painting.
- *
- * Ground textures are seamless and cover FLOOR_SPAN tiles each, sampled in world space by the
- * renderer, so there is no per-tile seam; large-scale tone variation comes from vertex colours there.
  */
 import { CanvasTexture, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader } from 'three';
-import { Tile } from '../sim/map';
-
-/** Tiles covered by one repeat of a ground texture. */
-export const FLOOR_SPAN = 4;
-const FS = 512;
 
 type G = CanvasRenderingContext2D;
 type R = () => number;
@@ -119,144 +110,6 @@ function stone(g: G, seed: number, x: number, y: number, rx: number, ry: number,
   g.fillStyle = 'rgba(0,0,0,0.18)'; path(rx * 0.2, ry * 0.22, 0.6); g.fill(); // shaded face
 }
 
-// ── Ground ───────────────────────────────────────────────────────────────────
-
-function dirt(g: G, r: R, s: number): void {
-  g.fillStyle = '#2a241d'; g.fillRect(0, 0, s, s);
-  blotches(g, r, s, ['rgba(60,50,38,0.55)', 'rgba(20,16,12,0.6)', 'rgba(70,64,58,0.35)', 'rgba(48,40,30,0.5)'], 90, 20, 70);
-  blotches(g, r, s, ['rgba(120,116,110,0.16)'], 18, 30, 80); // ash drift
-  speckle(g, r, s, ['#3b3228', '#1a1510', '#4a4239', '#2f2820', '#5a5248'], 2600, 2.2);
-  for (let i = 0; i < 55; i++) { // pebbles
-    const k = sd(r), px = r() * s, py = r() * s, rx = 2 + r() * 3, ry = 1.6 + r() * 2.4, tone = pick(r, ['#4a4239', '#3d362e', '#57504a']);
-    wrap(s, px, py, 6, (x, y) => stone(g, k, x, y, rx, ry, tone));
-  }
-  for (let i = 0; i < 40; i++) { // dead grass tufts
-    const x = r() * s, y = r() * s;
-    g.strokeStyle = pick(r, ['rgba(88,84,48,0.7)', 'rgba(64,62,36,0.7)', 'rgba(104,92,58,0.6)']); g.lineWidth = 1;
-    for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 8, y - 3 - r() * 6); g.stroke(); }
-  }
-  for (let i = 0; i < 4; i++) crack(g, r, s, r() * s, r() * s, 8 + Math.floor(r() * 8), 1.2);
-}
-
-function cobbles(g: G, r: R, s: number): void {
-  g.fillStyle = '#17130f'; g.fillRect(0, 0, s, s);
-  blotches(g, r, s, ['rgba(44,36,26,0.7)', 'rgba(10,8,6,0.6)'], 50, 10, 30); // mud in the joints
-  // Setts laid in uneven courses: each course its own height, each stone its own width and tilt.
-  let y = 0;
-  while (y < s) {
-    let ch = 26 + r() * 14;
-    if (s - y - ch < 24) ch = s - y;
-    let x = r() * 20;
-    const x0 = x;
-    while (x < x0 + s) {
-      const w = Math.min(22 + r() * 22, x0 + s - x);
-      if (r() > 0.03) { // now and then one is missing
-        const tone = pick(r, ['#3d3a35', '#47423b', '#35312c', '#504a42', '#2f2c29', '#433c34', '#3a3530']);
-        const k = sd(r), rot = (r() - 0.5) * 0.12, cx = x + w / 2, cy = y + ch / 2, rx = w * 0.46, ry = ch * 0.44;
-        wrap(s, cx, cy, Math.max(w, ch), (px, py) => stone(g, k, px, py, rx, ry, tone, rot, 4));
-      }
-      x += w;
-    }
-    y += ch;
-  }
-  blotches(g, r, s, ['rgba(0,0,0,0.4)', 'rgba(30,24,18,0.45)', 'rgba(90,86,80,0.14)', 'rgba(60,40,20,0.25)'], 80, 25, 95); // grime and wear
-  speckle(g, r, s, ['rgba(0,0,0,0.4)', 'rgba(255,240,220,0.05)'], 1600, 2);
-  for (let i = 0; i < 8; i++) crack(g, r, s, r() * s, r() * s, 6 + Math.floor(r() * 10));
-}
-
-function flagstone(g: G, r: R, s: number): void {
-  g.fillStyle = '#121010'; g.fillRect(0, 0, s, s);
-  const rowH = s / 6;
-  for (let row = 0; row < 6; row++) {
-    let x = r() * 40;
-    const y0 = row * rowH;
-    const start = x;
-    while (x < start + s) {
-      const w = 50 + r() * 60;
-      const w2 = Math.min(w, start + s - x);
-      const tone = pick(r, ['#4a4741', '#54504a', '#433f3a', '#5c5850', '#3c3934', '#4f4a42']);
-      const chip = r() < 0.3, cw = 7 + r() * 8, ch = 6 + r() * 8;
-      wrap(s, x + w2 / 2, y0 + rowH / 2, Math.max(w2, rowH), (cx, cy) => {
-        const lx = cx - w2 / 2 + 2, ly = cy - rowH / 2 + 2, ww = w2 - 4, hh = rowH - 4;
-        g.fillStyle = tone; g.fillRect(lx, ly, ww, hh);
-        g.fillStyle = 'rgba(255,240,215,0.09)'; g.fillRect(lx, ly, ww, 2.5); g.fillRect(lx, ly, 2.5, hh); // lit edges
-        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(lx, ly + hh - 3, ww, 3); g.fillRect(lx + ww - 3, ly, 3, hh); // shaded edges
-        if (chip) { g.fillStyle = '#121010'; g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + cw, ly); g.lineTo(lx, ly + ch); g.fill(); } // chipped corner
-      });
-      x += w2;
-    }
-  }
-  blotches(g, r, s, ['rgba(0,0,0,0.4)', 'rgba(40,30,22,0.45)', 'rgba(120,115,105,0.12)', 'rgba(20,14,10,0.5)'], 90, 20, 85);
-  speckle(g, r, s, ['rgba(0,0,0,0.35)', 'rgba(255,240,220,0.05)', 'rgba(70,60,48,0.5)'], 2200, 2.2);
-  for (let i = 0; i < 12; i++) crack(g, r, s, r() * s, r() * s, 6 + Math.floor(r() * 14));
-  for (let i = 0; i < 30; i++) { // moss in the joints
-    const x = r() * s, y = Math.round(r() * 6) * rowH;
-    g.fillStyle = pick(r, ['rgba(62,74,38,0.55)', 'rgba(48,60,30,0.55)']);
-    g.fillRect(x, y - 2, 6 + r() * 14, 3 + r() * 2);
-  }
-}
-
-function planks(g: G, r: R, s: number): void {
-  g.fillStyle = '#0d0a08'; g.fillRect(0, 0, s, s);
-  const h = s / 16;
-  for (let row = 0; row < 16; row++) {
-    let x = r() * 120;
-    const start = x;
-    while (x < start + s) {
-      const w = 90 + r() * 120;
-      const tone = pick(r, ['#3a2a1d', '#33251a', '#412f20', '#2d2117', '#463423']);
-      const missing = r() < 0.06, k = sd(r);
-      wrap(s, x + w / 2, row * h + h / 2, w, (cx, cy) => {
-        const r = rand(k);
-        const lx = cx - w / 2 + 1, ly = cy - h / 2 + 1;
-        if (missing) return;
-        g.fillStyle = tone; g.fillRect(lx, ly, w - 2, h - 2);
-        g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1; // grain
-        for (let k = 0; k < 3; k++) { const gy = ly + 3 + r() * (h - 8); g.beginPath(); g.moveTo(lx, gy); g.bezierCurveTo(lx + w * 0.3, gy + (r() - 0.5) * 4, lx + w * 0.6, gy + (r() - 0.5) * 4, lx + w - 2, gy); g.stroke(); }
-        g.fillStyle = 'rgba(255,230,190,0.06)'; g.fillRect(lx, ly, w - 2, 1.5);
-        g.fillStyle = '#16110c'; g.fillRect(lx + 4, cy - 1, 2, 2); g.fillRect(lx + w - 8, cy - 1, 2, 2); // nails
-      });
-      x += w;
-    }
-  }
-  blotches(g, r, s, ['rgba(70,66,60,0.3)', 'rgba(0,0,0,0.45)', 'rgba(50,40,30,0.4)'], 70, 25, 90); // dust and soot
-  speckle(g, r, s, ['rgba(0,0,0,0.3)', 'rgba(140,130,120,0.1)'], 1500, 2);
-}
-
-function rubble(g: G, r: R, s: number): void {
-  dirt(g, r, s);
-  blotches(g, r, s, ['rgba(0,0,0,0.4)'], 30, 20, 60);
-  for (let i = 0; i < 170; i++) {
-    const x = r() * s, y = r() * s, big = r() < 0.2;
-    const rx = big ? 10 + r() * 12 : 3 + r() * 7, ry = rx * (0.5 + r() * 0.4);
-    const tone = pick(r, ['#5a3a2c', '#6a4433', '#4d4740', '#5e5850', '#3d3832', '#71513f', '#6e6a62']);
-    const k = sd(r), rot = r() * 3;
-    wrap(s, x, y, rx, (px, py) => stone(g, k, px, py, rx, ry, tone, rot));
-  }
-  for (let i = 0; i < 8; i++) { // snapped rebar
-    const x = r() * s, y = r() * s, a = r() * Math.PI;
-    g.strokeStyle = 'rgba(70,40,25,0.9)'; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 18, y + Math.sin(a) * 18); g.stroke();
-  }
-  speckle(g, r, s, ['rgba(150,140,130,0.15)', 'rgba(0,0,0,0.3)'], 1200, 2);
-}
-
-/** Seamless ground textures by tile kind (walls and crates sit on interior planks). */
-export function floorTextures(): Map<number, Texture> {
-  const m = new Map<number, Texture>();
-  m.set(Tile.Ground, paint(10, FS, dirt));
-  m.set(Tile.Road, paint(20, FS, cobbles));
-  m.set(Tile.Floor, paint(30, FS, planks));
-  m.set(Tile.Plaza, paint(40, FS, flagstone));
-  m.set(Tile.Rubble, paint(50, FS, rubble));
-  m.set(Tile.Wall, m.get(Tile.Floor)!);
-  m.set(Tile.Crate, m.get(Tile.Floor)!);
-  m.set(Tile.Door, m.get(Tile.Floor)!);
-  m.set(Tile.Window, m.get(Tile.Floor)!);
-  m.set(Tile.Furniture, m.get(Tile.Floor)!);
-  return m;
-}
-
 // ── Walls and props ──────────────────────────────────────────────────────────
 
 /** Broken brick and mortar: soot rising from the foot, plaster patches, missing bricks, cracks. */
@@ -334,20 +187,6 @@ export function bloodTexture(): Texture {
   t.repeat.set(0.25, 0.5);
   t.offset.set(0.25, 0.5);
   return t;
-}
-
-/** Puddle: dark water with a soft rim; the material's low roughness catches torch light. */
-export function puddleTexture(): Texture {
-  return paint(91, 128, (g, r, s) => {
-    const c = s / 2;
-    for (let i = 0; i < 6; i++) {
-      const gr = g.createRadialGradient(c + (r() - 0.5) * 30, c + (r() - 0.5) * 20, 4, c, c, 30 + r() * 25);
-      gr.addColorStop(0, 'rgba(14,16,20,0.95)'); gr.addColorStop(0.7, 'rgba(14,16,20,0.8)'); gr.addColorStop(1, 'rgba(14,16,20,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, s, s);
-    }
-    g.strokeStyle = 'rgba(150,170,200,0.12)'; g.lineWidth = 1.5;
-    g.beginPath(); g.ellipse(c - 6, c - 4, 24, 12, 0.2, Math.PI * 1.1, Math.PI * 1.7); g.stroke();
-  }, false);
 }
 
 /** Scorch: a burnt star of soot with an ash heart. */

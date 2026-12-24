@@ -1,0 +1,17 @@
+{
+ "note": "Poly Haven models, all CC0. nodes: which parts (all when left out). tris and px: what it is brought down to. size: metres it should measure along its longest side, when not its own.",
+ "licence": "CC0-1.0",
+ "models": [
+  { "name": "tuft", "id": "grass_medium_02", "nodes": ["grass_medium_02_b"], "tris": 300, "px": 256 },
+  { "name": "tuft_low", "id": "grass_medium_02", "nodes": ["grass_medium_02_a"], "tris": 200, "px": 256 },
+  { "name": "weed", "id": "weed_plant_02", "nodes": ["weed_plant_02_b_LOD0"], "tris": 320, "px": 256 },
+  { "name": "fern", "id": "fern_02", "nodes": ["fern_02_a"], "tris": 480, "px": 256 },
+  { "name": "shrub", "id": "shrub_02", "nodes": ["shrub_02_b"], "tris": 620, "px": 256 },
+  { "name": "branches", "id": "dry_branches_medium_01", "nodes": ["dry_branches_medium_01_c"], "tris": 420, "px": 256 },
+  { "name": "trashbag", "id": "trashbag", "tris": 260, "px": 256 },
+  { "name": "carton", "id": "cardboard_box_01", "tris": 160, "px": 256 },
+  { "name": "tyre", "id": "old_tyre", "tris": 220, "px": 256 },
+  { "name": "manhole", "id": "water_manhole_cover", "tris": 260, "px": 256 },
+  { "name": "stump", "id": "tree_stump_01", "tris": 450, "px": 256 }
+ ]
+}

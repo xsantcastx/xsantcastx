@@ -11,13 +11,14 @@
  * Walls run west to east in the kit; corners, T-junctions and wall ends are a post on the tile centre
  * plus a half-wall arm turned toward each wall neighbour.
  */
-import { BufferGeometry, Matrix4, Mesh, Quaternion, type Material, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, type Material, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Field, InstanceFields } from './instance-field';
 import { Tile, tileAt, type WarMap } from '../sim/map';
 import type { Placed, Props } from '../sim/props';
 import { inPit, TILE } from '../sim/rules';
+import { districtAt, type WallFamily } from './world/districts';
 
 const KIT = 'assets/warfare/models/env/';
 /** Metres to tiles. */
@@ -28,8 +29,7 @@ const STUMP = 0.15;
 /** One kit piece on the map: asset id, tile centre (x, z), turn about the vertical (radians), scale. */
 export interface KitPiece { asset: string; x: number; z: number; rot: number; s: number; tile?: number }
 
-type Family = 'brick' | 'plaster' | 'concrete';
-const WALLS: Record<Family, { straight: string[]; broken: string[]; post: string; postBroken: string; arm: string; armBroken: string }> = {
+const WALLS: Record<WallFamily, { straight: string[]; broken: string[]; post: string; postBroken: string; arm: string; armBroken: string }> = {
   brick: { straight: ['wall_brick', 'wall_brick_window', 'wall_brick_window'], broken: ['wall_brick_broken', 'wall_brick_window_broken'],
     post: 'wall_brick_post', postBroken: 'wall_brick_post_broken', arm: 'wall_brick_arm', armBroken: 'wall_brick_arm_broken' },
   plaster: { straight: ['wall_plaster', 'wall_plaster_window', 'wall_plaster_window'], broken: ['wall_plaster_broken'],
@@ -45,10 +45,10 @@ function hash(x: number, y: number, salt = 0): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** District look by location (the map preview): concrete at the Docks and the Military Base, brick or plaster by block elsewhere. */
-export function wallFamily(tx: number, ty: number): Family {
-  if ((tx >= 70 && ty >= 30 && ty < 66) || (tx < 26 && ty >= 48 && ty < 72)) return 'concrete';
-  return hash(Math.floor(tx / 12), Math.floor(ty / 12), 1) < 0.6 ? 'brick' : 'plaster';
+/** What a block's walls are: its district's own (client/world/districts.ts), with now and then the other of brick and plaster. */
+export function wallWallFamily(tx: number, ty: number): WallFamily {
+  const own = districtAt(Math.floor(tx / 12) * 12 + 7, Math.floor(ty / 12) * 12 + 7).wall;
+  return own !== 'concrete' && hash(Math.floor(tx / 12), Math.floor(ty / 12), 1) < 0.3 ? (own === 'brick' ? 'plaster' : 'brick') : own;
 }
 
 /**
@@ -61,7 +61,7 @@ export function wallPieces(map: WarMap, tx: number, ty: number): KitPiece[] {
   const wall = (x: number, y: number) => x >= 0 && y >= 0 && x < n && y < n && tileAt(map, x, y) === Tile.Wall;
   const e = wall(tx + 1, ty), w = wall(tx - 1, ty), no = wall(tx, ty - 1), so = wall(tx, ty + 1);
   const hole = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tileAt(map, tx + dx, ty + dy) === Tile.Rubble);
-  const f = WALLS[wallFamily(tx, ty)];
+  const f = WALLS[wallWallFamily(tx, ty)];
   const broken = hole || hash(tx, ty, 2) < 0.12;
   const x = tx + 0.5, z = ty + 0.5, tile = ty * n + tx;
   // The Arena is kept whole: no windows to shoot through, and a pillar as thick as the tile it stops bullets on.
@@ -107,6 +107,22 @@ export interface CityKit {
   cut(tiles: Set<number>): void;
 }
 
+/**
+ * A mesh's shape with its own place in the file baked in. Forge pieces store positions as whole numbers that only reach
+ * 1, so they are opened up to real numbers first: baked as they were, every house wall was cut off a metre up.
+ */
+export function bakedGeometry(mesh: Mesh): BufferGeometry {
+  const geo = mesh.geometry.clone();
+  for (const name of ['position', 'normal', 'tangent']) {
+    const a = geo.getAttribute(name);
+    if (!a || (a.array instanceof Float32Array && !(a as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute)) continue;
+    const out = new BufferAttribute(new Float32Array(a.count * a.itemSize), a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out.setComponent(i, k, a.getComponent(i, k));
+    geo.setAttribute(name, out);
+  }
+  return geo.applyMatrix4(mesh.matrixWorld);
+}
+
 /** Load a model, asking once more if the first try fails: one lost file would cost the whole city. */
 export const loadTwice = (loader: GLTFLoader, url: string) => loader.loadAsync(url).catch(() => loader.loadAsync(url));
 
@@ -123,7 +139,7 @@ export async function buildCity(fields: InstanceFields, map: WarMap, props: Prop
     gltf.scene.traverse(o => { if (!found && (o as Mesh).isMesh) found = o as Mesh; });
     if (!found) throw new Error(`city kit: ${id} has no mesh`);
     const mesh = found as Mesh;
-    parts.set(id, { geo: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), mat: mesh.material as Material });
+    parts.set(id, { geo: bakedGeometry(mesh), mat: mesh.material as Material });
   }));
 
   const byAsset = new Map<string, KitPiece[]>();

@@ -15,7 +15,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { DOOR_HP, type House, type Opening, WINDOW_HP } from '../sim/houses';
 import type { WarMap } from '../sim/map';
 import { TILE } from '../sim/rules';
-import { type KitPiece, loadTwice } from './city';
+import { bakedGeometry, type KitPiece, loadTwice } from './city';
 
 const KIT = 'assets/warfare/models/env/';
 const PREFABS = 'assets/warfare/prefabs/';
@@ -121,7 +121,7 @@ export async function buildHouseArt(scene: Scene, map: WarMap, plan: HousePlan):
     gltf.scene.traverse(o => { if (!found && (o as Mesh).isMesh) found = o as Mesh; });
     if (!found) throw new Error(`house kit: ${id} has no mesh`);
     const mesh = found as Mesh;
-    parts.set(id, { geo: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), mat: mesh.material as Material });
+    parts.set(id, { geo: bakedGeometry(mesh), mat: mesh.material as Material });
   }));
 
   // Openings: one InstancedMesh per state piece per house, holding only the openings in that state, so
@@ -176,13 +176,13 @@ export async function buildHouseArt(scene: Scene, map: WarMap, plan: HousePlan):
   const roofs = plan.roofs.map(r => {
     const { geo, mat } = parts.get(r.piece.asset)!;
     const own = (mat as MeshStandardMaterial).clone();
-    own.transparent = true;
     const mesh = new Mesh(geo, own);
     mesh.position.set(r.piece.x, 0, r.piece.z);
     mesh.rotation.y = r.piece.rot;
     mesh.scale.setScalar(r.piece.s);
     mesh.castShadow = true;
     mesh.name = 'roof:' + r.house;
+    mesh.renderOrder = -1; // before the rooms under it
     mesh.visible = false;
     scene.add(mesh);
     return { house: r.house, mesh, mat: own, a: 1 };
@@ -209,7 +209,6 @@ export async function buildHouseArt(scene: Scene, map: WarMap, plan: HousePlan):
         if (r.a === target) continue;
         r.a = Math.abs(target - r.a) <= k ? target : r.a + Math.sign(target - r.a) * k;
         r.mat.opacity = r.a;
-        r.mat.depthWrite = r.a > 0.99;
         r.mesh.visible = r.a > 0.01;
         r.mesh.castShadow = r.a > 0.5;
       }
