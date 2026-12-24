@@ -64,7 +64,7 @@ export class Guide {
     if (!me.alive || me.risen) return;
     this.from ??= { x: me.x, y: me.y };
     if (Math.hypot(me.x - this.from.x, me.y - this.from.y) > MOVED) this.did.add('move');
-    if (!me.inSafe) this.did.add('leave');
+    if (!me.inSafe) this.did.add('move').add('leave'); // whoever is out here can walk
     // Home counts only as a return trip: with something found, back behind the sandbags.
     if (this.step === 'home' && me.inSafe) this.did.add('home');
     if (this.step === 'done') {

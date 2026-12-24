@@ -28,7 +28,7 @@ describe('Warfare: things to search', () => {
   });
 
   it('a cupboard always holds something, is empty after, and does not count toward the sure rare of a crate', () => {
-    const me = addSoldier(w, 'me', 'Tester', false), i = [...w.map.stash!].find(([, kind]) => kind === 'home')![0], at = spotFor(w, i)!;
+    const w = createWorld(FRONT_SEED, 0, 600), me = addSoldier(w, 'me', 'Tester', false), i = [...w.map.stash!].find(([, kind]) => kind === 'home')![0], at = spotFor(w, i)!;
     Object.assign(me, at);
     me.pity = 5;
     expect(searchCrate(w, me, i)?.items.length).toBeGreaterThan(0);
