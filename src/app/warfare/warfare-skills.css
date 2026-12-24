@@ -53,6 +53,8 @@
   background: radial-gradient(ellipse at 50% 50%, rgb(10 8 7 / 0.45) 0%, rgb(5 4 4 / 0.8) 60%, rgb(0 0 0 / 0.96) 100%), var(--wf-b-stone, none) center / 384px, rgb(14 12 11);
 }
 .wf-tree[hidden] { display: none; }
+/* Nothing of the street lies over it: the Bag's button is above every other page. */
+.wf-root:has(> .wf-tree:not([hidden])) > :is(.wf-bag, .wf-chat, .wf-menu-btn, .wf-touch-btns, .wf-h) { visibility: hidden; }
 /* The iron frame every Warfare page stands in; the pointer goes through it. */
 .wf-tree::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 22px solid transparent; border-image: var(--wf-b-frame) 44 / 22px round; }
 :host ::ng-deep .wf-t-stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
@@ -105,6 +107,8 @@
 :host ::ng-deep .wf-t-next { font-size: 15px; color: rgb(190 176 150); }
 :host ::ng-deep .wf-t-points { margin-top: 4px; font: 700 20px var(--wf-display); color: rgb(255 219 138); }
 :host ::ng-deep .wf-t-points.none { font: 500 16px var(--wf-serif); color: rgb(190 176 150); }
+:host ::ng-deep .wf-t-war { margin: 3px 0 0; max-width: 230px; font-size: 15px; line-height: 1.2; color: rgb(255 170 120); }
+:host ::ng-deep .wf-t-touch .wf-t-war { max-width: 150px; font-size: 13px; }
 :host ::ng-deep .wf-tree .wf-t-x { top: 30px; right: max(34px, env(safe-area-inset-right)); z-index: 2; }
 :host ::ng-deep .wf-t-x::before { content: '\2715'; }
 :host ::ng-deep .wf-t-x {

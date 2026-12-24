@@ -34,6 +34,20 @@ const trouble = (page: Page) => page.evaluate(() => {
   }
   return bad;
 });
+/** Something of the street over a button of the open tree, or a button without the game's own look. */
+const covered = (page: Page) => page.evaluate(() => {
+  const bad: string[] = [], tree = document.querySelector('[data-testid="wf-skills"]')!;
+  for (const b of tree.querySelectorAll('button')) {
+    const a = b.getBoundingClientRect(), name = b.getAttribute('data-testid') ?? b.textContent;
+    if (!a.width) continue;
+    for (const [x, y] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85]]) {
+      const top = document.elementFromPoint(a.left + a.width * x, a.top + a.height * y);
+      if (!top || !tree.contains(top)) bad.push(`${name} under ${top?.getAttribute('class')}`);
+    }
+    if (b.classList.contains('wf-btn') && getComputedStyle(b).backgroundImage === 'none') bad.push(`${name} has no style`);
+  }
+  return bad;
+});
 /** What is wrong with the open tree: a skill off the screen or under a button, or anything that scrolls. */
 const treeTrouble = (page: Page) => page.evaluate(() => {
   const bad: string[] = [], tree = document.querySelector('[data-testid="wf-skills"]')!;
@@ -83,9 +97,11 @@ test.describe('desktop', () => {
     // First of all, how do you want to play? Behind it, the web.
     await expect(page.getByTestId('wf-builds')).toBeVisible();
     expect(await buildsTrouble(page)).toEqual([]);
+    expect(await covered(page)).toEqual([]);
     await page.getByTestId('wf-builds-own').click();
     await expect(page.getByTestId('wf-builds')).toBeHidden();
     expect(await treeTrouble(page)).toEqual([]);
+    expect(await covered(page)).toEqual([]);
     await page.getByTestId('wf-skill-reaper.r1').click();
     await expect.poll(() => got(page)).toEqual(['reaper.r1']);
     await page.getByTestId('wf-skills-pick').click();
@@ -122,9 +138,11 @@ for (const [name, viewport] of [['on its side', { width: 750, height: 342 }], ['
       await call(page, h => h.openSkills());
       await expect(page.getByTestId('wf-skills-builds')).toBeVisible();
       expect(await treeTrouble(page)).toEqual([]);
+      expect(await covered(page)).toEqual([]);
       await tap(page.getByTestId('wf-skills-builds'));
       await expect(page.getByTestId('wf-builds')).toBeVisible();
       expect(await buildsTrouble(page)).toEqual([]);
+      expect(await covered(page)).toEqual([]);
       await tap(page.getByTestId('wf-build-storm'));
       await expect.poll(() => call(page, h => h.skills().build)).toBe('storm');
       await tap(page.getByTestId('wf-skills-go'));

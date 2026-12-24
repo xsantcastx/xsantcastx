@@ -205,7 +205,7 @@ export type WarEvent =
   | { type: 'kill'; killer: string; killerName: string; victim: string; victimName: string; weapon: WeaponId; /** What did it when it was not the gun (sim/arms.ts). */ tool?: string; asZombie?: boolean }
   | { type: 'zombieKill'; killer: string; x: number; y: number }
   | { type: 'death'; victim: string; by: string }
-  // A new rank (sim/ranks.ts), and a horde on its way or beaten (sim/horde.ts): `n` = the rank, or how many they were.
+  // A new level (sim/skills.ts), and a horde on its way or beaten (sim/horde.ts): `n` = the level, or how many they were.
   | { type: 'rank'; who: string; n: number; x: number; y: number }
   | { type: 'horde'; what: HordeNews; who: string; x: number; y: number; n: number }
   | { type: 'bite'; target: string }
@@ -216,7 +216,7 @@ export type WarEvent =
   // Your kills now pay for this gun's next skin (sim/skins.ts); `name` = the skin.
   | { type: 'skinReady'; victim: string; weapon: WeaponId; name: string }
   | { type: 'blast'; x: number; y: number }
-  // One of the dead burst over the others (sim/ranks.ts).
+  // One of the dead burst over the others (sim/skill-tree.ts).
   | { type: 'pop'; x: number; y: number }
   // Online only: a shot out of your sight but within earshot, placed roughly (game-server visibility.ts).
   | { type: 'heard'; weapon: WeaponId; silenced: boolean; x: number; y: number }

@@ -421,7 +421,7 @@ export class WarfareGame {
     if (this.tree) { this.tree.opened(this.me.skills); return; }
     void import('./skill-ui').then(m => {
       if (!this.running || this.tree) return;
-      this.tree = new m.SkillTreeScreen(this.host.skills, { t: this.host.t, touch: this.host.touch, close: () => this.setSkills(false), act: op => this.skillOp(op) });
+      this.tree = new m.SkillTreeScreen(this.host.skills, { t: this.host.t, touch: this.host.touch, live: !!this.net, close: () => this.setSkills(false), act: op => this.skillOp(op) });
       this.tree.opened(this.me.skills);
     }).catch(err => { console.warn('[warfare] the skill tree did not load', err); this.setSkills(false); });
   }
@@ -839,7 +839,8 @@ export class WarfareGame {
 
   private tick(dt: number): void {
     this.lastFrameDt = dt;
-    this.acc += dt;
+    // Playing against bots, the war waits while you read the skill tree; online it cannot, and the tree says so.
+    this.acc = this.treeOpen && !this.net ? 0 : this.acc + dt;
     while (this.acc >= STEP) {
       if (this.net) this.net.step(this.world, this.readInput());
       else { setInput(this.world, ME, this.readInput()); step(this.world, STEP); }

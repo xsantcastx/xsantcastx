@@ -15,6 +15,7 @@ export const WARFARE_SKILLS_I18N: Readonly<Record<string, { en: string; es: stri
   'warfare.skills.reset': { en: 'Start over', es: 'Empezar de cero' },
   'warfare.skills.sure': { en: 'Sure? All points come back', es: '¿Seguro? Vuelven todos los puntos' },
   'warfare.skills.have': { en: 'What you have', es: 'Lo que tienes' },
+  'warfare.skills.war': { en: 'Careful: you can be hurt while you read', es: 'Cuidado: pueden herirte mientras lees' },
   'warfare.skills.close': { en: 'Back to the war', es: 'Volver a la guerra' },
   'warfare.skills.learn': { en: 'Learn · 1 point', es: 'Aprender · 1 punto' },
   'warfare.skills.learnWay': { en: 'Learn the way here · {{n}} points', es: 'Aprender el camino · {{n}} puntos' },

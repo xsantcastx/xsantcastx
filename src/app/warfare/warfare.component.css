@@ -79,7 +79,7 @@
 .wf-no3d a { display: inline-block; padding: 12px; color: #e0b060; }
 
 .wf-btn,
-:host ::ng-deep .wf-bag .wf-btn {
+:host ::ng-deep :is(.wf-bag, .wf-tree) .wf-btn {
   min-width: 44px;
   min-height: 44px;
   padding: 0 16px;
@@ -101,9 +101,9 @@
   text-decoration: none;
   cursor: pointer;
 }
-.wf-btn:focus-visible, :host ::ng-deep .wf-bag .wf-btn:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
-.wf-btn:hover, :host ::ng-deep .wf-bag .wf-btn:hover { color: var(--wf-bone); box-shadow: var(--wf-rim), 0 0 0 1px rgb(176 138 74 / 0.55), 0 0 14px rgb(255 140 60 / 0.25); }
-.wf-btn:active, :host ::ng-deep .wf-bag .wf-btn:active { transform: translateY(1px); box-shadow: var(--wf-rim), inset 0 3px 10px rgb(0 0 0 / 0.8); }
+.wf-btn:focus-visible, :host ::ng-deep :is(.wf-bag, .wf-tree) .wf-btn:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
+.wf-btn:hover, :host ::ng-deep :is(.wf-bag, .wf-tree) .wf-btn:hover { color: var(--wf-bone); box-shadow: var(--wf-rim), 0 0 0 1px rgb(176 138 74 / 0.55), 0 0 14px rgb(255 140 60 / 0.25); }
+.wf-btn:active, :host ::ng-deep :is(.wf-bag, .wf-tree) .wf-btn:active { transform: translateY(1px); box-shadow: var(--wf-rim), inset 0 3px 10px rgb(0 0 0 / 0.8); }
 
 /* Everything in the DOM sits over both canvases; the Locker over the HUD. */
 .wf-loading { z-index: 1; }

@@ -4,7 +4,7 @@
  *
  * A mouse shows what a skill does as it passes over, with the way there lit, and a click takes it. A finger's tap picks
  * one, and its card at the foot has the one button. Built with SVG and plain DOM outside Angular, and only loaded when
- * the screen is first opened. The war goes on behind it.
+ * the screen is first opened. Online the war goes on behind it; against bots it waits (client/game.ts).
  *
  * Whoever has not chosen anything yet is asked one thing first: how do you want to play? Six cards (sim/builds.ts), one
  * press, and the points spend themselves from then on. The web is behind it for whoever wants to build their own.
@@ -18,6 +18,8 @@ export type SkillOp = { op: 'skill'; id: string } | { op: 'unskill'; id: string 
 interface Host {
   t: (key: string, vars?: Record<string, string | number>) => string;
   touch: boolean;
+  /** The war goes on behind the screen (online). */
+  live: boolean;
   act: (op: SkillOp) => void;
   close: () => void;
 }
@@ -76,6 +78,7 @@ export class SkillTreeScreen {
   private readonly go: HTMLButtonElement;
   private readonly builds: HTMLElement;
   private readonly away: HTMLElement;
+  private readonly war: HTMLElement;
   private readonly cards = new Map<BuildId, HTMLButtonElement>();
   private book: SkillBook = EMPTY;
   private safe = false;
@@ -126,6 +129,8 @@ export class SkillTreeScreen {
     this.next = el('span', 'wf-t-next', head);
     this.points = el('strong', 'wf-t-points', head);
     this.points.dataset['testid'] = 'wf-skill-points';
+    this.war = el('p', 'wf-t-war', head, t('warfare.skills.war'));
+    this.war.hidden = true;
     const shut = el('button', 'wf-l-x wf-t-x', root);
     shut.type = 'button'; shut.dataset['testid'] = 'wf-skills-close';
     shut.setAttribute('aria-label', t('warfare.skills.close'));
@@ -200,6 +205,7 @@ export class SkillTreeScreen {
     this.pick.hidden = !!b.build || !left || !suggest(b.got);
     this.go.hidden = !b.build;
     this.title.textContent = b.build ? t(`warfare.build.${b.build}`) : t('warfare.skills.title');
+    this.war.hidden = safe || !this.host.live;
     this.away.hidden = safe || !b.got.length;
     for (const [id, c] of this.cards) c.setAttribute('aria-pressed', String(id === b.build));
     const plan = new Set(b.build ? planOf(b.build, b.got) : []);

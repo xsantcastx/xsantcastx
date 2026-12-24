@@ -658,7 +658,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.market.news.sold': { en: 'Your {{what}} sold: {{n}} Scrap waits at the Broker', es: 'Vendido: {{what}}. Te esperan {{n}} de chatarra con el Corredor' },
   'warfare.market.news.bought': { en: 'Your order came in: {{what}} waits at the Broker', es: 'Llegó tu pedido: {{what}} te espera con el Corredor' },
   'warfare.market.news.back': { en: 'Nobody took it: {{what}} waits at the Broker', es: 'Nadie lo quiso: {{what}} te espera con el Corredor' },
-  // Ranks and their powers (client/rank-ui.ts), and hordes.
+  // Hordes.
   'warfare.horde.coming': { en: 'A horde is running at you: {{n}} of the dead', es: 'Una horda corre hacia ti: {{n}} muertos' },
   'warfare.horde.beaten': { en: 'Horde beaten', es: 'Horda vencida' },
   'warfare.horde.loot': { en: 'The last one dropped loot', es: 'El último soltó botín' },

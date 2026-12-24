@@ -32,7 +32,7 @@ export interface HudFrame {
   infected: { title: string; sub: string; loud: boolean } | null;
   /** UI wear, 0 (fresh) … 5 (ten days alive): rust, grime, scratches and blood on the orb cages. */
   wear: number;
-  /** This life's rank and how far to the next, 0 to 1 (sim/ranks.ts): a gold ring round the health orb. Null for a zombie. */
+  /** Your level and how far to the next, 0 to 1 (sim/skills.ts): a gold ring round the health orb. Null for a zombie. */
   rank: { n: number; k: number } | null;
   armour: number;
   armourMax: number;
