@@ -39,6 +39,7 @@ the crane I turn left for home."
 - Budget: under 400 draws and 1.5 M triangles on a phone (`e2e/play-warfare-phone.spec.ts`). Roofs are one mesh per 12
   tiles, plants go through `instance-field.ts`, phones get half-size scans and two thirds of the plants.
 - Phones, and computers that draw without a graphics card, skip the bump maps on walls and roofs (`WarScene.light`).
+  Read the scan arrays with `sfAt` (surfaces.ts), never `textureGrad`: that one call was a quarter of a phone's frame.
   Test browsers have no card, so they show that lighter look: set `xw.full` in localStorage to picture the full one.
 
 ## Second pass (2026-12-24)
