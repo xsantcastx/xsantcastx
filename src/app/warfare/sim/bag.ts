@@ -391,6 +391,17 @@ export function gunParts(w: World, items: Iterable<ItemInst>, into: Record<strin
   return into;
 }
 
+/** The skins on the painted guns among these, by serial. */
+export function gunPaint(w: World, guns: Iterable<{ serial?: string }>, into: Record<string, string> = {}): Record<string, string> {
+  for (const { serial } of guns) { const skin = serial && gunRecord(w.armory, serial)?.skin; if (skin) into[serial!] = skin; }
+  return into;
+}
+
+/** The client side of `gunPaint`: these guns wear what the server says, or nothing. */
+export function learnPaint(w: World, guns: Iterable<{ serial?: string }>, paint: Record<string, string> = {}): void {
+  for (const { serial } of guns) { const g = serial && gunRecord(w.armory, serial); if (g) g.skin = paint[serial!]; }
+}
+
 /** The client side of `gunParts`: a record for each gun it is told about, enough for sizes, cards and stats. */
 export function learnGuns(w: World, atts: Record<string, string[]>, items: readonly ItemView[]): void {
   for (const [serial, ids] of Object.entries(atts)) {
@@ -407,10 +418,11 @@ export function learnGuns(w: World, atts: Record<string, string[]>, items: reado
 
 /** The server's view of one soldier's bag for its owner. */
 export function bagState(w: World, s: Soldier): BagStateMsg {
-  const paint: Record<string, string> = {}, names: Record<string, string> = {}, forged: Record<string, 1 | 2 | 3> = {};
+  const paint = gunPaint(w, [...s.guns, ...s.inv.items.values()]);
+  const names: Record<string, string> = {};
+  const forged: Record<string, 1 | 2 | 3> = {};
   if (w.siege) for (const i of s.inv.items.values()) { const n = i.serial && gunRecord(w.armory, i.serial)?.forged; if (n) forged[i.serial!] = n; }
   for (const i of s.inv.items.values()) { const name = i.serial && gunRecord(w.armory, i.serial)?.name; if (name) names[i.serial!] = name; }
-  for (const g of s.guns) { const skin = gunRecord(w.armory, g.serial)?.skin; if (skin) paint[g.serial] = skin; }
   return {
     skins: s.skins ?? {}, paint, names, ...(w.siege ? { forged } : {}), ...(s.pets ? { pets: s.pets } : {}),
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
@@ -433,7 +445,7 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
   s.banner = m.banner;
   s.days = m.days;
   s.pets = m.pets;
-  for (const g of s.guns) { const r = w.armory.guns.get(g.serial); if (r) r.skin = m.paint[g.serial]; }
+  learnPaint(w, [...s.guns, ...s.inv.items.values()], m.paint);
   if (m.forged) for (const i of s.inv.items.values()) { const r = i.serial && w.armory.guns.get(i.serial); if (r) r.forged = m.forged[i.serial!]; }
   // A server from before names in the bag says nothing of them.
   if (m.names) for (const i of s.inv.items.values()) { const r = i.serial && w.armory.guns.get(i.serial); if (r) r.name = m.names[i.serial!] ?? null; }

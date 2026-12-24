@@ -11,6 +11,7 @@
 import { ICONS } from './client/icons';
 import type { Stance } from './sim/rules';
 import { bagArtVars, loadStonePhoto } from './client/bag-art';
+import { gunGlow } from './client/gun-style';
 import { cornerUrl, ironUrl, paperBloodUrl, paperUrl, wearUrl } from './client/grime';
 import {
   afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, NgZone, signal, viewChild, viewChildren,
@@ -115,7 +116,8 @@ export class WarfareComponent {
   readonly muted = signal(false);
   /** The war paper's painted layers (client/grime.ts), made the first time the Locker opens. */
   readonly paperBg = signal('');
-  readonly skins = SKINS;
+  /** `glow`: its colours as CSS, for the skins that shine (null for plain paint). */
+  readonly skins = SKINS.map(s => ({ ...s, glow: gunGlow(s.id) }));
   /** The other mode has no war, prices or purse: only what you carry, how you did and who is there. */
   readonly tabs = computed((): readonly LockerTab[] => this.mode() === 'siege' ? ['loadout', 'stats', 'front'] : ['loadout', 'today', 'war', 'bounties', 'skins', 'pets', 'stats', 'front']);
   /** At the Broker the tabs are his: Buy, Sell, My offers. */
@@ -177,7 +179,6 @@ export class WarfareComponent {
           onBroker: () => setTimeout(() => this.zone.run(() => { this.tab.set('exchange'); this.marketTab.set('buy'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
           onInspect: uid => setTimeout(() => this.zone.run(() => this.inspecting.set(uid)), uid !== null && this.touch() ? 300 : 0),
           onWatch: v => this.zone.run(() => { if (v) this.paint(); this.watch.set(v); }),
-          onInspect: uid => setTimeout(() => this.zone.run(() => this.inspecting.set(uid)), uid !== null && this.touch() ? 300 : 0),
           hud: this.hud().nativeElement,
           chat: this.chat().nativeElement,
           bag: this.bagHost().nativeElement,
