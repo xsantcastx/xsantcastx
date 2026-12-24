@@ -26,7 +26,7 @@ import type { GunState, Soldier, World, Zombie } from './world';
 
 export type MachineKind = 'android' | 'drone' | 'sentinel' | 'mender' | 'colossus';
 /** What a machine can be told. Without an order it guards the place where it was switched on. */
-export type MachineOrder = { do: 'follow'; id: string } | { do: 'guard' | 'attack'; x: number; y: number };
+export type MachineOrder = { do: 'follow'; id: string } | { do: 'guard' | 'attack'; x: number; y: number; /** That spot is this zone (sim/battle.ts): the way there is known already. */ zone?: string };
 
 // ── Numbers ────────────────────────────────────────────────────────────────
 // Tuned with `npm run studio -- gameplay machines` (200 fights of each, 2026-12-24): five of them (squad(5): two Androids, a
@@ -115,7 +115,7 @@ const OVER_LOW = 1.2;
 
 type Spot = { x: number; y: number };
 /** Somebody a machine may shoot at. `body` is the soldier or the zombie itself: where they are now. */
-export interface MachineFoe { id: string; body: { readonly x: number; readonly y: number; readonly hp: number }; r: number; head: number; dead: boolean }
+export interface MachineFoe { id: string; body: { readonly x: number; readonly y: number; readonly hp: number }; r: number; head: number; dead: boolean; /** Somebody else's building: it waits until nobody warm is near. */ built?: boolean }
 
 export interface MachineAct { what: 'aim' | 'stomp' | 'sweep'; at: number; lands: number; x: number; y: number; x2: number; y2: number; r: number }
 
@@ -164,7 +164,11 @@ export interface MachineHooks {
   /** Nothing solid (nor smoke) between two points at these heights. */
   sees: (w: World, x1: number, y1: number, h1: number, x2: number, y2: number, h2: number) => boolean;
   /** Nobody fights in there and no machine walks in. */
-  inSafeZone: (x: number, y: number, t: number) => boolean;
+  inSafeZone: (w: World, x: number, y: number) => boolean;
+  /** The next step to a zone, and the steps left (sim/battle.ts); null where there are none. */
+  way: (w: World, zone: string, at: { x: number; y: number }) => { x: number; y: number; left: number } | null;
+  /** The player whose monster this is. */
+  owner: (w: World, z: Zombie) => { id: string } | null;
   noise: (w: World, x: number, y: number, radius: number) => void;
   /** Something shut one step ahead of `z` toward `a`: open it, or hit it for `dmg`. False when nothing is. */
   door: (w: World, z: Zombie, a: number, dmg: number) => boolean;
@@ -202,11 +206,11 @@ function mindOf(w: World, z: Zombie): Machine {
 }
 
 /** Switch one on at (x, y). `home` is the building that made it. */
-export function bootMachine(w: World, kind: MachineKind, x: number, y: number, more: { home?: string; order?: MachineOrder; aim?: number } = {}): Zombie {
+export function bootMachine(w: World, kind: MachineKind, x: number, y: number, more: { home?: string; nest?: number; order?: MachineOrder; aim?: number } = {}): Zombie {
   const { hp } = MACHINES[kind], aim = more.aim ?? w.rand() * Math.PI * 2;
   const z: Zombie = {
     id: w.nextZombieId++, x, y, hp, maxHp: hp, heat: 1, targetId: null, biteAt: 0, wander: aim, noiseX: 0, noiseY: 0, noiseUntil: 0, kind, side: 'robots', aim,
-    ...(more.home ? { home: more.home } : {}), ...(more.order ? { order: more.order } : {}),
+    ...(more.home ? { home: more.home } : {}), ...(more.nest === undefined ? {} : { nest: more.nest }), ...(more.order ? { order: more.order } : {}),
   };
   w.zombies.push(z);
   w.machines ??= createMachines();
@@ -251,7 +255,7 @@ function muster(w: World): MachineState {
   st.squads = new Map();
   for (const z of st.list) {
     const m = mindOf(w, z).mech, o = z.order;
-    m.squad = `${z.home ?? ''}|${!o ? `post:${z.home ? '' : `${Math.round(m.post.x / TILE / 8)},${Math.round(m.post.y / TILE / 8)}`}` : o.do === 'follow' ? o.id : `${o.do}:${Math.round(o.x)},${Math.round(o.y)}`}`;
+    m.squad = `${z.home ?? z.nest ?? ''}|${!o ? `post:${z.home ? '' : `${Math.round(m.post.x / TILE / 8)},${Math.round(m.post.y / TILE / 8)}`}` : o.do === 'follow' ? o.id : `${o.do}:${Math.round(o.x)},${Math.round(o.y)}`}`;
     let s = st.squads.get(m.squad);
     if (!s) st.squads.set(m.squad, s = { members: [], tail: 0, alarm: old.get(m.squad)?.alarm ?? null });
     s.members.push(z);
@@ -294,7 +298,7 @@ export function machineStep(w: World, zombie: Zombie, dt: number, hooks: Machine
   if (f?.seen) { f.x = f.body.x; f.y = f.body.y; }
   const c: Turn = { w, st, z, m, t, dt, hooks };
   // A safe zone opened round it: out, touching nobody.
-  if (hooks.inSafeZone(z.x, z.y, w.time)) { walk(c, away(c), 1); return; }
+  if (hooks.inSafeZone(w, z.x, z.y)) { walk(c, away(c), 1); return; }
   if (z.kind === 'mender') { mend(c); return; }
   if (f && f.body.hp > 0 && fight(c)) return;
   toPost(c);
@@ -305,10 +309,10 @@ interface Turn { w: World; st: MachineState; z: Machine; m: MachineMind; t: Mach
 
 /** The way out of a safe zone: toward its post if that lies outside, else wherever it looks. */
 function away({ w, z, m, hooks }: Turn): Spot {
-  if (!hooks.inSafeZone(m.post.x, m.post.y, w.time)) return m.post;
+  if (!hooks.inSafeZone(w, m.post.x, m.post.y)) return m.post;
   for (let r = 2; r < 12; r += 2) for (let k = 0; k < 8; k++) {
     const x = z.x + Math.cos(k * Math.PI / 4) * r * TILE, y = z.y + Math.sin(k * Math.PI / 4) * r * TILE;
-    if (!hooks.inSafeZone(x, y, w.time) && tileAt(w.map, Math.floor(x / TILE), Math.floor(y / TILE)) !== Tile.Wall) return { x, y };
+    if (!hooks.inSafeZone(w, x, y) && tileAt(w.map, Math.floor(x / TILE), Math.floor(y / TILE)) !== Tile.Wall) return { x, y };
   }
   return { x: z.x + Math.cos(z.aim) * TILE, y: z.y + Math.sin(z.aim) * TILE };
 }
@@ -321,7 +325,7 @@ function sense(w: World, st: MachineState, z: Machine, hooks: MachineHooks): voi
     const d = far(z, f.body);
     if (d > MACHINE.aware && f.id !== old?.id && Math.abs(turned(toward(z, f.body) - z.aim)) > t.fov / 2) continue;
     const lit = st.marks.has(f.id);
-    const score = d * (f.id === old?.id ? 0.7 : 1) * (z.kind === 'drone' ? (lit ? 1.6 : 1) : lit ? 0.6 : 1) * (f.dead && d > 4 * TILE ? 1.3 : 1);
+    const score = d * (f.id === old?.id ? 0.7 : 1) * (z.kind === 'drone' ? (lit ? 1.6 : 1) : lit ? 0.6 : 1) * (f.dead && d > 4 * TILE ? 1.3 : 1) * (f.built ? 1.8 : 1);
     if (score >= best || !hooks.sees(w, z.x, z.y, t.eye, f.body.x, f.body.y, f.head)) continue;
     best = score; pick = f;
   }
@@ -334,12 +338,12 @@ function sense(w: World, st: MachineState, z: Machine, hooks: MachineHooks): voi
     if (s) s.alarm = { x: pick.body.x, y: pick.body.y, until: w.time + 2 }; // what one sees, all of them know
   } else if (old) {
     old.seen = false;
-    if (old.body.hp <= 0 || w.time - old.seenAt > MACHINE.memory || hooks.inSafeZone(old.body.x, old.body.y, w.time)) m.foe = null;
+    if (old.body.hp <= 0 || w.time - old.seenAt > MACHINE.memory || hooks.inSafeZone(w, old.body.x, old.body.y)) m.foe = null;
   }
   if (m.alarm && w.time > m.alarm.until) m.alarm = null;
   if (s?.alarm && w.time > s.alarm.until) s.alarm = null;
   // `targetId` is a soldier's id everywhere else in the sim: it says who it is after, to the client too.
-  z.targetId = m.foe && !m.foe.dead ? m.foe.id : null;
+  z.targetId = m.foe && !m.foe.dead && !m.foe.built ? m.foe.id : null;
 }
 
 // ── Fighting ───────────────────────────────────────────────────────────────
@@ -496,7 +500,7 @@ function done(w: World, z: Machine, p: Zombie | undefined): void {
 
 /** Nobody to fight: to its place by its spot or its soldier, in step with the others, and then on watch. */
 function toPost(c: Turn): void {
-  const { w, st, z, m, t, hooks } = c, o = z.order, s = st.squads.get(m.squad);
+  const { w, st, z, m, t, hooks } = c, o = z.order, s = st.squads.get(m.squad); // none yet for one just switched on: squads form four times a second
   const lead = o?.do === 'follow' ? w.soldiers.get(o.id) : undefined;
   // Whoever it follows is gone: it waits where it last had them.
   if (lead?.alive && !lead.risen) m.post = { x: lead.x, y: lead.y };
@@ -507,14 +511,16 @@ function toPost(c: Turn): void {
   let to = { x: at.x + Math.cos(out) * ring, y: at.y + Math.sin(out) * ring };
   if (!free(w, z, to.x, to.y, hooks) || !clear(w, z, at, to)) to = at;
   const d = far(z, to);
-  if (d < (lead ? 1.2 : 0.6) * TILE || (to === at && d < (1.2 + s!.members.length * 0.25) * TILE)) {
+  if (d < (lead ? 1.2 : 0.6) * TILE || (to === at && d < (1.2 + (s?.members.length ?? 1) * 0.25) * TILE)) {
     m.left = 0; m.way = null;
     // On watch: outward, a slow look from side to side; or toward the trouble.
     face(z, alarm ? toward(z, alarm) : out + Math.sin(w.time * 0.45 + z.id) * 0.9, t.turn * 0.6 * c.dt);
     walk(c, null, 0, z.aim);
     return;
   }
-  const way = route(c, d < MACHINE.straight ? to : at, o?.do === 'follow' ? `f:${o.id}` : `to:${tileOf(w.map, at.x, at.y)}`);
+  const known = o?.do === 'attack' && o.zone && !wide(z) && d >= MACHINE.straight ? hooks.way(w, o.zone, z) : null;
+  if (known) m.left = known.left;
+  const way = known ?? route(c, d < MACHINE.straight ? to : at, o?.do === 'follow' ? `f:${o.id}` : `to:${tileOf(w.map, at.x, at.y)}`);
   let pace = 1;
   if (o?.do !== 'follow' && s && m.left > 0) {
     // In step: nobody runs ahead of the slowest one's place in the column.
@@ -535,6 +541,8 @@ const wide = (z: Zombie): boolean => MACHINES[z.kind as MachineKind].foot > SOLD
 
 /** Tiles a wide one can stand in the middle of and walk on from to the next (hence the little more), asked once each: 0 = not asked, 1 = yes, 2 = no. */
 const roomy = new WeakMap<WarMap, Uint8Array>();
+/** Something solid went up or came down (sim/buildings.ts). */
+export const newGround = (map: WarMap): void => { roomy.delete(map); };
 function hasRoom(map: WarMap, i: number): boolean {
   let r = roomy.get(map);
   if (!r) roomy.set(map, r = new Uint8Array(map.size * map.size));
@@ -554,7 +562,7 @@ function overhead(map: WarMap, x: number, y: number, r: number): boolean {
 
 function free(w: World, z: Zombie, x: number, y: number, hooks: MachineHooks): boolean {
   const { foot } = MACHINES[z.kind as MachineKind];
-  return (z.kind === 'drone' ? overhead(w.map, x, y, foot) : circleFree(w.map, x, y, foot)) && (!hooks.inSafeZone(x, y, w.time) || hooks.inSafeZone(z.x, z.y, w.time));
+  return (z.kind === 'drone' ? overhead(w.map, x, y, foot) : circleFree(w.map, x, y, foot)) && (!hooks.inSafeZone(w, x, y) || hooks.inSafeZone(w, z.x, z.y));
 }
 
 /** Can this machine walk (or fly) the straight line? */
@@ -574,7 +582,7 @@ function footing(w: World, big: boolean, at: Spot, hooks: MachineHooks): number 
   for (let r = 0; r <= 14; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx += Math.abs(dy) === r ? 1 : 2 * r || 1) {
     const x = fx + dx, y = fy + dy, i = y * n + x;
     if (x < 0 || y < 0 || x >= n || y >= n || !walkable(map, i) || (big && !hasRoom(map, i))) continue;
-    if (!hooks.inSafeZone((x + 0.5) * TILE, (y + 0.5) * TILE, w.time)) return i;
+    if (!hooks.inSafeZone(w, (x + 0.5) * TILE, (y + 0.5) * TILE)) return i;
   }
   return from;
 }
@@ -597,7 +605,7 @@ function route(c: Turn, to: Spot, goal: string): Spot | null {
   const search = (from: number, dest: number): number[] => {
     const n = map.size, tiles = Math.hypot(from % n - dest % n, Math.floor(from / n) - Math.floor(dest / n));
     st.searchAt = w.time + MACHINE.search.rest + MACHINE.search.each * tiles;
-    return findPath(map, from, dest, i => ((wide(z) && !hasRoom(map, i)) || hooks.inSafeZone((i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE, w.time) ? Infinity : 0)).path;
+    return findPath(map, from, dest, i => ((wide(z) && !hasRoom(map, i)) || hooks.inSafeZone(w, (i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE) ? Infinity : 0)).path;
   };
   if (m.plan?.key !== key || !st.plans.includes(m.plan)) {
     m.plan = null;
@@ -772,10 +780,10 @@ export function machineDanger(w: World, x: number, y: number, react: number): Sp
 // ── The dead and the living ────────────────────────────────────────────────
 
 /** Whoever a machine may hurt near (x, y): the living, the risen, and the dead. The bosses (sim/king.ts, sim/meltdown.ts) fight soldiers only, and are left alone. */
-export function foesNear(w: World, z: Zombie, x: number, y: number, r: number, headOf: (s: Soldier) => number): MachineFoe[] {
+export function foesNear(w: World, z: Zombie, x: number, y: number, r: number, headOf: (s: Soldier) => number, sideOf?: (s: Soldier) => Side): MachineFoe[] {
   const out: MachineFoe[] = [], side = z.side ?? 'robots';
   for (const s of w.soldiers.values()) {
-    if (!s.alive || s.inSafe || s.pit || (s as { side?: Side }).side === side || Math.hypot(s.x - x, s.y - y) > r) continue;
+    if (!s.alive || s.inSafe || s.pit || sideOf?.(s) === side || Math.hypot(s.x - x, s.y - y) > r) continue;
     out.push({ id: s.id, body: s, r: SOLDIER_RADIUS, head: headOf(s), dead: false });
   }
   for (const q of w.zombies) {
@@ -788,7 +796,7 @@ export function foesNear(w: World, z: Zombie, x: number, y: number, r: number, h
 /** One of the ordinary dead with a machine nearer than anybody warm: after it, and bite. True when that was its step. Nothing of theirs reaches a Drone. */
 function deadStep(w: World, z: Zombie, dt: number, hooks: MachineHooks): boolean {
   const st = muster(w);
-  if (!st.list.length || z.kind === 'king' || z.kind === 'foreman' || w.time < (z.dazedUntil ?? 0) || hooks.inSafeZone(z.x, z.y, w.time)) return false;
+  if (!st.list.length || z.kind === 'king' || z.kind === 'foreman' || w.time < (z.dazedUntil ?? 0) || hooks.inSafeZone(w, z.x, z.y)) return false;
   let p = st.prey.get(z.id);
   if (!p || w.time >= p.until || (p.of && p.of.hp <= 0)) {
     const { sight } = hooks.dead(w, z);
@@ -812,12 +820,12 @@ function deadStep(w: World, z: Zombie, dt: number, hooks: MachineHooks): boolean
     const dmg = machineHurt(w, q, bite * MACHINE.torn, z);
     q.hp -= dmg;
     record(w.ledger, { t: w.time, kind: 'machineHit', actor: 'world', target: `z:${q.id}`, name: 'bite', x: q.x, y: q.y, dmg, hpAfter: Math.max(0, q.hp), zombieType: q.kind });
-    if (q.hp <= 0) machineFalls(w, q, null, 0, undefined, 'bite');
+    if (q.hp <= 0) machineFalls(w, q, hooks.owner(w, z), 0, undefined, 'bite');
     return true;
   }
   for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
     const x = z.x + Math.cos(a + off) * speed * dt, y = z.y + Math.sin(a + off) * speed * dt;
-    if (!circleFree(w.map, x, y, ZOMBIE_RADIUS) || hooks.inSafeZone(x, y, w.time)) continue;
+    if (!circleFree(w.map, x, y, ZOMBIE_RADIUS) || hooks.inSafeZone(w, x, y)) continue;
     z.x = x; z.y = y;
     return true;
   }

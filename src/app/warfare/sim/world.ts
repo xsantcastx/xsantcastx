@@ -48,14 +48,14 @@ import { createHordes, hordeFalls, type HordeHooks, type HordeNews, hordeSpeed, 
 import { BURST, grow, less, more, POINTS, type SkillBook, skillsOf, wiped } from './skills';
 import { paintBotGun, type SkinBook, skinKill, wearSkins } from './skins';
 import { createForeman, foremanFalls, foremanMinds, type ForemanNews, type ForemanState, FOREMAN, foremanStep, foremanTick, radiation } from './meltdown';
-import { battleAgain, type Battle, battleKit, type BattleHooks, type BattleNews, battleTick, boostOf, broodKill, broodWay, buildingInReach, BATTLE, createBattle, sideIn } from './battle';
+import { ownCrowd, stepsTo, battleAgain, type Battle, battleKit, type BattleHooks, type BattleNews, battleTick, boostOf, broodKill, broodWay, buildingInReach, BATTLE, createBattle, sideIn } from './battle';
 import { buildBattleMap, safeBase, type Side } from './battle-map';
 import { type Building, BUILDING, type BuildKind, hurtBuilding } from './buildings';
 import { createSiege, DEAD, fence, howl, maul, type Siege, SIEGE, siegeAgain, type SiegeHooks, siegeKit, type SiegeNews, type SiegeSide, siegeSpeed, siegeTick, siegeTurn, siegeWay } from './siege';
 import { ANVIL, ashForHit, ashForKill, forgedOf, roundAnvil, useAnvil } from './anvil';
 import { lightLantern, type SecretNews, secretFall, secretShot } from './secret';
 import type { SeasonBook } from './season';
-import { foesNear, isMachine, type MachineEvent, machineFalls, type MachineHooks, machineHurt, type MachineKind, type MachineMind, type MachineOrder, machineRadius, type MachineState, machineTurn } from './machines';
+import { bootMachine, foesNear, isMachine, MACHINE, type MachineEvent, machineFalls, type MachineHooks, machineHurt, type MachineKind, type MachineMind, type MachineOrder, machineRadius, MACHINES, type MachineState, machineTurn } from './machines';
 import { createKing, KING, kingFalls, kingHurt, kingRoused, kingStep, kingTick, kingToll, type KingHooks, type KingNews, type KingState } from './king';
 import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
 import { type BannerState, claimForBots, createTerritory, type TerritoryNews, type TerritoryState, territoryTick } from './territory';
@@ -569,6 +569,9 @@ const undeadHooks = {
   smash: (w: World, s: Soldier, aim: number, dmg: number) => {
     const b = w.battle && buildingInReach(w, sideIn(w, s.id), s.x + Math.cos(aim) * SOLDIER_RADIUS, s.y + Math.sin(aim) * SOLDIER_RADIUS, SOLDIER_RADIUS * 2);
     if (b) { hitBuilding(w, b, dmg * boostOf(w, s.id), s.id); return true; }
+    // Claws on a machine: they tear at it as the dead do.
+    const q = w.machines && w.zombies.find(z => isMachine(z) && !ownCrowd(w, s, z) && z.kind !== 'drone' && Math.hypot(z.x - s.x, z.y - s.y) < MACHINES[z.kind].radius + SOLDIER_RADIUS + 14 && Math.cos(Math.atan2(z.y - s.y, z.x - s.x) - aim) > 0.3);
+    if (q) { armsHooks.hurtZombie(w, q, dmg * MACHINE.torn * boostOf(w, s.id), s, 'claws', 0); return true; }
     const o = blockingOpening(w, s, aim);
     if (!o) return false;
     batter(w, s.id, o, dmg);
@@ -596,14 +599,16 @@ export const battleHooks: BattleHooks = {
   },
   hurtSoldier: (w, s, dmg, b) => damageSoldier(w, s, dmg, w.soldiers.get(b.owner) ?? null, null, 0, undefined, undefined, b.kind),
   hurtZombie: (w, z, dmg, b) => {
-    z.hp -= dmg;
+    z.hp -= machineHurt(w, z, dmg, b);
     if (z.hp <= 0) zombieDies(w, z, w.soldiers.get(b.owner) ?? null, 0, undefined, b.kind);
   },
   hatch: (w, b, kind) => {
-    if (w.zombies.length >= BATTLE.crowd) return;
+    const machine = isMachine({ kind }) ? kind as MachineKind : null, foot = machine ? MACHINES[machine].foot : ZOMBIE_RADIUS;
+    if (w.zombies.filter(z => isMachine(z) === !!machine).length >= (machine ? BATTLE.machines : BATTLE.crowd)) return;
     for (let k = 0; k < 12; k++) {
-      const a = w.rand() * Math.PI * 2, r = BUILDING.radius + ZOMBIE_RADIUS + 6, x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r;
-      if (!circleFree(w.map, x, y, ZOMBIE_RADIUS)) continue;
+      const a = w.rand() * Math.PI * 2, r = BUILDING.radius + foot + 6, x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r;
+      if (!circleFree(w.map, x, y, foot)) continue;
+      if (machine) { const z = bootMachine(w, machine, x, y, { nest: b.id, aim: b.rot }); z.hp = z.maxHp = Math.round(z.maxHp * BATTLE.machineHp); return; }
       const hp = Math.round(ZOMBIE_TYPES[kind].hp * (1 + 0.2 * (b.level - 1)));
       w.zombies.push({ id: w.nextZombieId++, x, y, hp, maxHp: hp, heat: 1, targetId: null, biteAt: 0, wander: a, noiseX: 0, noiseY: 0, noiseUntil: 0, kind, nest: b.id });
       return;
@@ -765,6 +770,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   const met: Met[] = [];
   const bodies: (Met & { head: number })[] = [];
   for (const z of w.zombies) {
+    if (ownCrowd(w, s, z)) continue;
     const t = rayCircle(ox, oy, dx, dy, z.x, z.y, kindOf(z) === 'king' ? KING.radius : kindOf(z) === 'foreman' ? FOREMAN.radius : machineRadius(z) ?? ZOMBIE_RADIUS);
     if (t !== null && t < dist) bodies.push({ t, z, head: headOfDead(z) });
   }
@@ -878,6 +884,7 @@ function burstDead(w: World, z: Zombie, by: Soldier): void {
 const armsHooks: ArmsHooks = {
   safeGround, canBeHurt,
   hurtZombie: (w, z, dmg, by, item, dist) => {
+    if (by && ownCrowd(w, by, z)) return;
     dmg = machineHurt(w, z, kingToll(z, by, dmg), by, item);
     z.hp -= dmg;
     record(w.ledger, { t: w.time, kind: 'hit', actor: by?.id ?? 'world', target: `z:${z.id}`, name: item, x: z.x, y: z.y, dmg, hpAfter: Math.max(0, z.hp), dist, zombieType: kindOf(z) });
@@ -1127,18 +1134,30 @@ const kingHooks: KingHooks = {
   reaches: (w, z, s) => lineOfSight(w, z.x, z.y, s.x, s.y, ZOMBIE_HEAD, headOf(s)),
 };
 
+const ownerOf = (w: World, z: Zombie): Soldier | null => w.soldiers.get(w.battle?.buildings.list.find(b => b.id === z.nest)?.owner ?? '') ?? null;
+
 const machineHooks: MachineHooks = {
-  inSafeZone, noise: makeNoise,
-  foes: (w, z, x, y, r) => foesNear(w, z, x, y, r, headOf),
+  // In a zone battle: the bases of the others. Its own is where it was made.
+  inSafeZone: (w, x, y) => (w.battle ? (safeBase(w.map, x, y)?.side ?? 'robots') !== 'robots' : inSafeZone(x, y, w.time)),
+  way: stepsTo, owner: ownerOf, noise: makeNoise,
+  foes: (w, z, x, y, r) => {
+    if (!w.battle) return foesNear(w, z, x, y, r, headOf);
+    const out = foesNear(w, z, x, y, r, headOf, s => sideIn(w, s.id));
+    for (const b of w.battle.buildings.list) if (b.side !== z.side && Math.hypot(b.x - x, b.y - y) < r) out.push({ id: `b:${b.id}`, body: b, r: BUILDING.radius, head: 1, dead: false, built: true });
+    return out;
+  },
   sees: (w, x1, y1, h1, x2, y2, h2) => lineOfSight(w, x1, y1, x2, y2, h1, h2) && !smoked(w, x1, y1, x2, y2),
   hurt: (w, z, foe, dmg, how, dist) => {
-    if (foe.dead) { armsHooks.hurtZombie(w, foe.body as Zombie, dmg, null, `${kindOf(z)}:${how}`, dist); return; }
+    if (w.battle) dmg = Math.round(dmg * BATTLE.machineDmg);
+    if (foe.built) { hitBuilding(w, foe.body as Building, dmg, ownerOf(w, z)?.id ?? `z:${z.id}`); return; }
+    if (foe.dead) { armsHooks.hurtZombie(w, foe.body as Zombie, dmg, ownerOf(w, z), `${kindOf(z)}:${how}`, dist); return; }
     const s = foe.body as Soldier;
     if (!canBeHurt(w, s)) return;
     w.events.push({ type: 'hit', x: s.x, y: s.y, zombie: !!s.risen, victim: s.id, fromX: z.x, fromY: z.y, ...dealt(undefined, dmg, s) });
     record(w.ledger, { t: w.time, kind: 'machineHit', actor: s.id, target: `z:${z.id}`, name: how, x: s.x, y: s.y, dmg, hpAfter: Math.max(0, s.hp - dmg), dist, zombieType: kindOf(z) });
     botHurt(w, s, { id: `z:${z.id}`, x: z.x, y: z.y }, false);
     damageSoldier(w, s, dmg, null, null, dist, z);
+    if (w.battle && !s.alive) broodKill(w, z, s);
   },
   door: (w, z, a, dmg) => {
     const o = blockingOpening(w, z, a);

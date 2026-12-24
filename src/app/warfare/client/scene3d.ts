@@ -974,7 +974,7 @@ export class WarScene {
     this.syncFallen(seen, dt);
     this.supply.update(world);
     if (!world.siege) this.territory.update(world, this.meId);
-    this.battle?.update(world, sideIn(world, this.meId) === 'hive' ? 'hive' : 'humans', t, dt);
+    this.battle?.update(world, sideIn(world, this.meId), t, dt);
     this.siege?.update(this.round, t, dt, seen);
     this.arms.update(t, seen);
     this.beams.update(world, (x, y) => this.near(x, y), seen);

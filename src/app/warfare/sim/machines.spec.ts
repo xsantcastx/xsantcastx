@@ -294,7 +294,7 @@ describe('The machines', () => {
     expect([row.actor, row.target, row.zombieType, row.weapon]).toEqual(['p1', `z:${z.id}`, 'android', 'ridgeback']);
     expect(rows(w, 'zombieKill').length).toBe(0);
     expect(w.loot.piles.length).toBe(0);
-    expect([s.zombieKills, s.growth!.points]).toEqual([0, MACHINES.android.worth]);
+    expect(s.zombieKills).toBe(0);
     expect(told(w, 'down').map(e => e.who)).toEqual(['p1']);
     expect(w.ledger.stats.get('p1')!.machineKills).toEqual({ android: 1 });
   });

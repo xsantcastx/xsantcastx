@@ -3,12 +3,12 @@
  * which side; in the fight the score, and at most three big cards that say what a press does where you stand; then the
  * result. Everything is one press, and its key stands on it.
  */
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslationService } from '../translation.service';
-import { type BattleCard, type BattleScreen, SIDES } from './client/battle-view';
+import { type BattleCard, type BattleScreen } from './client/battle-view';
 import { ICONS } from './client/icons';
 import { askMode } from './mode-picker.component';
-import type { BattleOp, OrderKind } from './sim/battle';
+import { type BattleOp, type OrderKind, SIDES } from './sim/battle';
 
 export const ORDERS: readonly OrderKind[] = ['attack', 'follow', 'guard'];
 
@@ -17,7 +17,7 @@ export const ORDERS: readonly OrderKind[] = ['attack', 'follow', 'guard'];
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrls: ['./siege.component.css', './battle.component.css'],
-  host: { '[class.b-touch]': 'touch()', '[class.b-human]': "view().side === 'humans'" },
+  host: { '[class.b-touch]': 'touch()', '[class.b-human]': "view().side !== 'hive'", '[class.b-robot]': "view().side === 'robots'" },
   template: `
     @let v = view();
     @if (v.phase === 'ready') {
@@ -33,17 +33,17 @@ export const ORDERS: readonly OrderKind[] = ['attack', 'follow', 'guard'];
         </div>
       </section>
     } @else if (v.phase === 'fight') {
-      <div class="b-score" role="status" data-testid="wf-score" [attr.aria-label]="t('warfare.battle.score', { us: v.us, them: v.them, time: v.left })">
+      <div class="b-score" role="status" data-testid="wf-score" [attr.aria-label]="t('warfare.battle.score', { us: v.us, them: v.foes[0][1] + v.foes[1][1], time: v.left })">
         <b class="us">{{ v.us }}</b>
         <span class="b-pips">
-          @for (p of v.pips; track p.id) { <i [class.us]="p.own === 'us'" [class.them]="p.own === 'them'" [class.here]="p.here" [class.beat]="p.by"><u [class.us]="p.by === 'us'" [class.them]="p.by === 'them'" [style.height.%]="p.by ? p.part * 10 : 0"></u></i> }
+          @for (p of v.pips; track p.id) { <i [class]="p.own ?? ''" [class.here]="p.here" [class.beat]="p.by"><u [class]="p.by ?? ''" [style.height.%]="p.by ? p.part * 10 : 0"></u></i> }
         </span>
-        <b class="them">{{ v.them }}</b>
+        <span class="b-foes">@for (f of v.foes; track f[0]) { <b [class]="f[0]">{{ f[1] }}</b> }</span>
         <time>{{ v.left }}</time>
         <span class="b-power" data-testid="wf-power" [attr.aria-label]="t('warfare.battle.power', { n: v.power })"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.power" /></svg>{{ v.power }}</span>
       </div>
       <div class="b-hand">
-        @if (v.order; as o) {
+        @if (orderShown(); as o) {
           <div class="b-orders" role="group" [attr.aria-label]="t('warfare.battle.orders')">
             @for (k of orders; track k) {
               <button type="button" [class.on]="k === o" [attr.aria-pressed]="k === o" [attr.data-testid]="'wf-order-' + k" (pointerdown)="$event.preventDefault()" (click)="press({ op: 'battle', do: 'order', order: k })">
@@ -72,7 +72,7 @@ export const ORDERS: readonly OrderKind[] = ['attack', 'follow', 'guard'];
         <table>
           <tr><th></th><th>{{ t('warfare.battle.col.kills') }}</th><th>{{ t('warfare.battle.col.zones') }}</th><th>{{ t('warfare.battle.col.built') }}</th></tr>
           @for (r of v.rows; track r.row[0]) {
-            <tr [class.you]="r.row[0] === 'me'"><td><i [class]="'dot ' + (r.row[2] === v.side ? 'us' : 'them')"></i>{{ r.place }}. {{ r.row[0] === 'me' ? t('warfare.you') : r.row[1] }}</td><td>{{ r.row[3] }}</td><td>{{ r.row[4] }}</td><td>{{ r.row[5] }}</td></tr>
+            <tr [class.you]="r.row[0] === 'me'"><td><i [class]="'dot ' + (r.row[2] === v.side ? 'us' : r.row[2])"></i>{{ r.place }}. {{ r.row[0] === 'me' ? t('warfare.you') : r.row[1] }}</td><td>{{ r.row[3] }}</td><td>{{ r.row[4] }}</td><td>{{ r.row[5] }}</td></tr>
           }
         </table>
         <div class="g-foot">
@@ -93,6 +93,8 @@ export class WarfareBattleComponent {
   readonly icons = ICONS;
   readonly orders = ORDERS;
   readonly sides = SIDES;
+  /** A robot on a phone has a soldier's buttons too: while there is something to build, the orders wait. */
+  readonly orderShown = computed(() => { const v = this.view(); return v.phase === 'fight' && !(this.touch() && v.side === 'robots' && v.cards.length > 1) ? v.order : null; });
   /** A button that keeps the focus would swallow the game's keys. */
   press(op: BattleOp, can = true): void { (document.activeElement as HTMLElement | null)?.blur?.(); if (can) this.act()(op); }
   name(c: BattleCard): string { return c.what === 'better' ? this.t('warfare.battle.level', { what: this.t(`warfare.build.${c.pic}`), n: c.level }) : c.what === 'boost' ? this.t('warfare.battle.boost') : this.t(`warfare.build.${c.what}`); }

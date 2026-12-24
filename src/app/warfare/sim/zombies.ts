@@ -402,15 +402,19 @@ function driveRisenBot(w: World, s: Soldier, hooks: UndeadHooks): void {
   const inp = s.input;
   inp.reload = false; inp.swap = null;
   const out = w.battle ? null : wayOut(s.x, s.y, w.time);
-  let prey: Soldier | null = null, best = RISEN.hunt;
+  let prey: { x: number; y: number } | null = null, best = RISEN.hunt;
   for (const o of w.soldiers.values()) {
     if (o === s || !o.alive || o.risen || o.inSafe) continue;
     const d = Math.hypot(o.x - s.x, o.y - s.y);
     if (d < best) { best = d; prey = o; }
   }
+  for (const z of w.battle ? w.zombies : []) {
+    const d = Math.hypot(z.x - s.x, z.y - s.y);
+    if (z.side === 'robots' && z.kind !== 'drone' && d < best) { best = d; prey = z; }
+  }
   if (w.siege) {
     // Along the streets to whoever is nearest, through the door if need be (sim/siege.ts).
-    const to = siegeWay(w, s, prey);
+    const to = siegeWay(w, s, prey as Soldier | null); // no machines there
     if (to) inp.aim = Math.atan2(to.y - s.y, to.x - s.x);
     inp.fire = (to === prey && best < RISEN.reach + RISEN.lunge * 0.6) || !!hooks.shut(w, s, inp.aim);
     inp.mx = to ? Math.cos(inp.aim) : 0; inp.my = to ? Math.sin(inp.aim) : 0;

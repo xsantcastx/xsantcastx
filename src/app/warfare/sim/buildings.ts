@@ -9,6 +9,7 @@
  */
 import type { Side } from './battle-map';
 import { record } from './ledger';
+import { newGround } from './machines';
 import { attachCover, circleFree, type WarMap } from './map';
 import { replan } from './nav';
 import type { Cover } from './props';
@@ -35,19 +36,19 @@ export interface BuildDef {
 
 /** Prices against BATTLE's pay (sim/battle.ts): the start money buys one, a good minute the next. */
 export const BUILDS: Readonly<Record<BuildKind, BuildDef>> = {
-  // Half a rifle that never sleeps: it stops two or three hatchlings, not a push.
-  turret: { side: 'humans', cost: 80, hp: 420, every: 0.25, reach: 9 * TILE, does: { as: 'shoot', dmg: 11 } },
+  // A rifle that never sleeps: it stops a handful of hatchlings, not a push.
+  turret: { side: 'humans', cost: 80, hp: 600, every: 0.25, reach: 9 * TILE, does: { as: 'shoot', dmg: 15 } },
   // Slow and wide: for the crowd the hive sends.
-  cannon: { side: 'humans', cost: 140, hp: 520, every: 2.4, reach: 11 * TILE, does: { as: 'blast', dmg: 60, radius: 2 * TILE } },
+  cannon: { side: 'humans', cost: 110, hp: 520, every: 2.4, reach: 11 * TILE, does: { as: 'blast', dmg: 60, radius: 2 * TILE } },
   medpost: { side: 'humans', cost: 60, hp: 300, every: 1, reach: 5 * TILE, does: { as: 'heal', hp: 9 } },
   // The hive's own answer to a gun: more of them. Five at a time from each, and it hatches the next when one falls.
   nest: { side: 'hive', cost: 80, hp: 400, every: 3.5, reach: 0, does: { as: 'hatch', brood: ['runner', 'crawler', 'walker', 'runner', 'howler'], keep: 5, boss: 'brute' } },
   spitter: { side: 'hive', cost: 80, hp: 380, every: 0.9, reach: 8 * TILE, does: { as: 'shoot', dmg: 14 } },
   pod: { side: 'hive', cost: 60, hp: 300, every: 1, reach: 5 * TILE, does: { as: 'heal', hp: 12 } },
-  // Three machines from each, and slowly: an Android is worth four or five of the hive's. They come in the order a squad needs them.
-  assembler: { side: 'robots', cost: 100, hp: 480, every: 6, reach: 0, does: { as: 'hatch', brood: ['android', 'drone', 'android', 'mender', 'sentinel'], keep: 3, boss: 'colossus' } },
+  // Two machines from each, and slowly: an Android is worth four or five of the hive's. They come in the order a squad needs them.
+  assembler: { side: 'robots', cost: 120, hp: 480, every: 16, reach: 0, does: { as: 'hatch', brood: ['android', 'drone', 'android', 'mender', 'sentinel'], keep: 2, boss: 'colossus' } },
   // One long beam where the turret has a stream of bullets: it outreaches everything, and whoever gets close has time between two.
-  lance: { side: 'robots', cost: 90, hp: 380, every: 1.6, reach: 12 * TILE, does: { as: 'shoot', dmg: 48 } },
+  lance: { side: 'robots', cost: 100, hp: 380, every: 2.2, reach: 10.5 * TILE, does: { as: 'shoot', dmg: 32 } },
   relay: { side: 'robots', cost: 60, hp: 300, every: 1, reach: 5 * TILE, does: { as: 'heal', hp: 9 } },
 };
 export const BUILD_KINDS = Object.keys(BUILDS) as BuildKind[];
@@ -87,6 +88,7 @@ export const upgradeCost = (b: Building): number => BUILDS[b.kind].cost * b.leve
 /** What stands is solid. Call after every change of the list; the browser does it with the list the server sent. */
 export function solids(w: World, all: Buildings): void {
   attachCover(w.map, [...all.ground, ...all.list.map(b => ({ x: b.x, y: b.y, r: BUILDING.radius, h: BUILDING.height }))]);
+  newGround(w.map);
 }
 
 export interface BuildHooks {
@@ -168,9 +170,9 @@ export function buildingsTick(w: World, all: Buildings, hooks: BuildHooks): void
       const d = far(o, b);
       if (d < best && o.alive && hooks.sideOf(w, o) !== b.side && hooks.canBeHurt(w, o) && hooks.clear(w, from.x, from.y, o.x, o.y)) { best = d; s = o; z = null; }
     }
-    if (b.side !== 'hive') for (const o of w.zombies) {
+    for (const o of w.zombies) {
       const d = far(o, b);
-      if (d < best && hooks.clear(w, from.x, from.y, o.x, o.y)) { best = d; z = o; s = null; }
+      if (d < best && (o.side ?? 'hive') !== b.side && hooks.clear(w, from.x, from.y, o.x, o.y)) { best = d; z = o; s = null; }
     }
     const prey = z ?? s;
     if (!prey) { b.nextAt = w.time + 0.2; continue; }
@@ -179,7 +181,7 @@ export function buildingsTick(w: World, all: Buildings, hooks: BuildHooks): void
     w.events.push({ type: 'fired', build: b.kind, x1: b.x + Math.cos(b.rot) * BUILDING.radius, y1: b.y + Math.sin(b.rot) * BUILDING.radius, x2: prey.x, y2: prey.y });
     if (does.as === 'shoot') { if (z) hooks.hurtZombie(w, z, does.dmg * k, b); else hooks.hurtSoldier(w, s!, does.dmg * k, b); continue; }
     const at = { x: prey.x, y: prey.y };
-    for (const o of [...w.zombies]) if (b.side !== 'hive' && far(o, at) < does.radius) hooks.hurtZombie(w, o, does.dmg * k, b);
+    for (const o of [...w.zombies]) if ((o.side ?? 'hive') !== b.side && far(o, at) < does.radius) hooks.hurtZombie(w, o, does.dmg * k, b);
     for (const o of w.soldiers.values()) if (o.alive && hooks.sideOf(w, o) !== b.side && hooks.canBeHurt(w, o) && far(o, at) < does.radius) hooks.hurtSoldier(w, o, does.dmg * k, b);
   }
 }

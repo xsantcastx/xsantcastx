@@ -30,7 +30,7 @@ const trouble = (page: Page, inside: string) => page.evaluate(sel => {
 const HUD = 'app-warfare-battle';
 
 /** Pick a side, take the middle, build there, and lose or win; every screen looked at. */
-async function wholeBattle(page: Page, side: 'humans' | 'hive'): Promise<void> {
+async function wholeBattle(page: Page, side: 'humans' | 'hive' | 'robots'): Promise<void> {
   await settle(page);
   await page.goto('/play/warfare?mode=battle');
   await page.waitForFunction(() => 'battle' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
@@ -43,12 +43,14 @@ async function wholeBattle(page: Page, side: 'humans' | 'hive'): Promise<void> {
   await call(page, h => h.battleJump('fight'));
   await expect(mine).toHaveCount(0, { timeout: 20_000 });
   await call(page, h => { h.battlePower(400); h.battleGo('middle', 1); });
-  const card = page.getByTestId(`wf-card-${side === 'hive' ? 'nest' : 'turret'}`);
+  const card = page.getByTestId(`wf-card-${{ humans: 'turret', hive: 'nest', robots: 'assembler' }[side]}`);
   await expect(card).toBeVisible({ timeout: 20_000 });
   expect(await trouble(page, HUD)).toEqual([]);
   await card.dispatchEvent('click');
   await expect.poll(() => call(page, h => h.battle().buildings.filter(b => b.owner === 'me').length), { timeout: 20_000 }).toBe(1);
-  if (side === 'hive') {
+  if (side !== 'humans') {
+    await call(page, h => h.battlePower(0)); // on a phone a robot's orders wait while there is something to build
+    await expect(page.getByTestId('wf-order-guard')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('wf-order-guard').dispatchEvent('click');
     await expect.poll(() => call(page, h => h.battle().order.do), { timeout: 20_000 }).toBe('guard');
     expect(await trouble(page, HUD)).toEqual([]);
@@ -70,7 +72,7 @@ test('a battle as a human on a small screen, and the next one', async ({ page })
   expect(await call(page, h => [h.battle().phase, h.battle().side])).toEqual(['ready', 'humans']);
 });
 
-for (const [name, viewport, side] of [['upright', { width: 360, height: 600 }, 'hive'], ['on its side', { width: 750, height: 342 }, 'humans']] as const) {
+for (const [name, viewport, side] of [['upright', { width: 360, height: 600 }, 'hive'], ['on its side', { width: 750, height: 342 }, 'humans'], ['upright, a robot', { width: 360, height: 600 }, 'robots'], ['on its side, a robot', { width: 750, height: 342 }, 'robots']] as const) {
   test.describe(`phone ${name}`, () => {
     const { defaultBrowserType: _, ...phone } = devices['Pixel 7'];
     test.use({ ...phone, viewport });

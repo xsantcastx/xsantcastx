@@ -11,6 +11,7 @@
  * pressed M (game.ts `hasCompass`, false until compasses exist). Nothing here reads layout per frame.
  */
 import { drawBattle, drawPoints } from './war-art';
+import { sideIn } from '../sim/battle';
 import { KING } from '../sim/king';
 import { melted, MELTDOWN } from '../sim/meltdown';
 import { activeOutpost, HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, TILE } from '../sim/rules';
@@ -456,7 +457,7 @@ export function paintMap(cv: HTMLCanvasElement, world: World, me: Soldier, mates
   g.save();
   g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); g.clip();
   if (view) g.translate(size / 2 - view.x * k, size / 2 - view.y * k);
-  if (world.map.battle) drawBattle(g, world.map.battle, k, size, world.battle?.zones); else {
+  if (world.map.battle) drawBattle(g, world.map.battle, k, size, sideIn(world, me.id), world.battle?.zones); else {
   const heat = ['#1b1712', '#211812', '#281813', '#2f1714', '#371514'];
   for (let h = 5; h >= 1; h--) {
     g.fillStyle = heat[h - 1];

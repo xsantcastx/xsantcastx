@@ -13,11 +13,12 @@ import type { Side } from '../sim/battle-map';
 import { type Building, BUILDS, maxHpOf } from '../sim/buildings';
 import { TILE } from '../sim/rules';
 import type { WarEvent, World } from '../sim/world';
+import { inkOf } from './battle-view';
 import { beatBuildings, buildingModel, type BuildingParts, charBuilding, disposeBuildings } from './buildings3d';
 import type { CombatFx } from './fx/combat-fx';
 import { MachineFx } from './fx/machine-fx';
 
-const MINE = new Color(0x3fb8a8), THEIRS = new Color(0xb8322a), NOBODY = new Color(0x8a867c);
+const NOBODY = new Color(0x8a867c);
 /** Seconds a new building takes to stand, and the share of its health below which it smokes. */
 const RISE_S = 0.35, LOW = 0.35;
 /** How fast a gun comes round (per second), and how far a shot kicks it back (tiles). */
@@ -60,12 +61,12 @@ export class BattleArt {
   }
 
   /** `t`: world time, `dt`: seconds since the last frame. */
-  update(world: World, meSide: 'humans' | 'hive', t: number, dt: number): void {
+  update(world: World, meSide: Side, t: number, dt: number): void {
     const b = world.battle;
     if (!b) return;
     this.frame++;
     beatBuildings(t % 1000); // a day's worth of seconds is too much for a phone's shader
-    const colour = (s: Side | null) => (!s ? NOBODY : s === meSide ? MINE : THEIRS);
+    const colour = (s: Side | null) => (!s ? NOBODY : ink(s, meSide));
     for (const { id, ring } of this.zones) {
       const h = b.zones.find(z => z.id === id), u = ring.material.uniforms;
       if (!h) continue;
@@ -147,7 +148,13 @@ export class BattleArt {
   dispose(): void { disposeBuildings(); }
 }
 
-const at = new Matrix4();
+const at = new Matrix4(), inks = new Map<string, Color>();
+/** The score's colour for that side, a little darker on the ground. */
+function ink(side: Side, mine: Side): Color {
+  const css = inkOf(side, mine);
+  if (!inks.has(css)) inks.set(css, new Color(css).multiplyScalar(0.75));
+  return inks.get(css)!;
+}
 
 /** A square's four corners and a plus: "something fits here". Flat, a tile and a bit across. */
 function spotShape(): PlaneGeometry {

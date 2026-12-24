@@ -558,6 +558,7 @@ export class FrontNet {
         this.zombies.set(id, z);
       }
       z.x = lerp(va[1], vb[1]); z.y = lerp(va[2], vb[2]); z.hp = vb[3]; z.maxHp = vb[4]; z.heat = vb[5]; z.targetId = vb[7] ? 'someone' : null;
+      if (vb[8] !== undefined) { z.aim = lerpAngle(va[8] ?? vb[8], vb[8]); z.side = 'robots'; }
       world.zombies.push(z);
       seenZ.add(id);
     }

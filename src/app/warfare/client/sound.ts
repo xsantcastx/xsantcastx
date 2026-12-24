@@ -381,6 +381,7 @@ export class WarSound {
       case 'fired': {
         const at = { x: e.x1, y: e.y1 };
         if (e.build === 'turret') this.play(shotSound('hornet', false), at, `f${Math.round(e.x1)}`, 0.5);
+        else if (e.build === 'lance') this.play('sentinel_shot', at, 'lance', 0.45, 1.5);
         else if (e.build === 'cannon') this.play('blast', at, 'cannon', 0.7, 1.3);
         else this.play('hit_flesh', at, 'spit', 1.2, 0.6);
         break;
