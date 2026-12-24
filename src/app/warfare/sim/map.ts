@@ -5,6 +5,7 @@
  * Streets run on a 12-tile grid; each block holds a broken building (walls with doors and holes,
  * rubble, supply crates). The Haven square in the centre is open paving.
  */
+import type { BattlePlan } from './battle-map';
 import type { Cover } from './props';
 import { openingBlocksMove, openingBlocksSight, stampHouses, type HouseData } from './houses';
 import { CRATE_HEIGHT, HAVEN_RADIUS, inPit, MAP_PX, MAP_TILES, OUTPOST_RADIUS, OUTPOSTS, PIT, TILE } from './rules';
@@ -30,6 +31,8 @@ export interface WarMap extends Partial<HouseData> {
   tiles: Uint8Array;
   /** The city before the Arena's pit was dug: street furniture is placed from it, so the pit moves nothing elsewhere. */
   undug?: Uint8Array;
+  /** The zones, bases and plots of a zone battle (sim/battle-map.ts). Missing on Ashfall, the war's own map. */
+  battle?: BattlePlan;
   /** Solid props (sandbags, cars, hedgehogs…) as circles, from sim/props.ts; set by `attachCover`. */
   cover?: Cover[];
   /** Tile index → indexes into `cover` of every circle that reaches into that tile. */
@@ -37,19 +40,27 @@ export interface WarMap extends Partial<HouseData> {
 }
 
 /** Index solid props by the tiles they touch, so collision and rays only look at nearby ones. */
-export function attachCover(map: WarMap, cover: Cover[]): void {
-  const cells = new Map<number, number[]>();
-  cover.forEach((c, i) => {
-    for (let ty = Math.floor((c.y - c.r) / TILE); ty <= Math.floor((c.y + c.r) / TILE); ty++) {
-      for (let tx = Math.floor((c.x - c.r) / TILE); tx <= Math.floor((c.x + c.r) / TILE); tx++) {
-        const k = ty * map.size + tx;
-        const list = cells.get(k);
-        if (list) list.push(i); else cells.set(k, [i]);
-      }
+export function attachCover(map: WarMap, cover: readonly Cover[]): void {
+  map.cover = [];
+  map.coverCells = new Map();
+  for (const c of cover) addCover(map, c);
+}
+
+/** One more solid thing, standing up mid-game (a turret, a wall somebody built). Returns its index in `map.cover`; paths need `replan` (sim/nav.ts) as well. */
+export function addCover(map: WarMap, c: Cover): number {
+  const cells = (map.coverCells ??= new Map()), i = (map.cover ??= []).push(c) - 1;
+  for (let ty = Math.floor((c.y - c.r) / TILE); ty <= Math.floor((c.y + c.r) / TILE); ty++) {
+    for (let tx = Math.floor((c.x - c.r) / TILE); tx <= Math.floor((c.x + c.r) / TILE); tx++) {
+      const k = ty * map.size + tx, list = cells.get(k);
+      if (list) list.push(i); else cells.set(k, [i]);
     }
-  });
-  map.cover = cover;
-  map.coverCells = cells;
+  }
+  return i;
+}
+
+/** It is gone again. The others keep their indexes. */
+export function dropCover(map: WarMap, i: number): void {
+  for (const list of map.coverCells?.values() ?? []) { const at = list.indexOf(i); if (at >= 0) list.splice(at, 1); }
 }
 
 /** Small, fast, seedable PRNG (mulberry32). Shared by the map and the sim so a seed replays exactly. */
@@ -64,26 +75,19 @@ export function rng(seed: number): () => number {
   };
 }
 
-const BLOCK = 12;
-const ROAD = 3;
+/** Streets run on a grid of this many tiles, and are this wide. */
+export const BLOCK = 12;
+export const ROAD = 3;
 
-export function buildAshfall(seed: number): WarMap {
-  const n = MAP_TILES;
-  const tiles = new Uint8Array(n * n);
-  const rand = rng(seed);
-  const set = (x: number, y: number, t: Tile) => { if (x >= 0 && y >= 0 && x < n && y < n) tiles[y * n + x] = t; };
-
-  // Streets on the grid, ground everywhere else.
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      tiles[y * n + x] = (x % BLOCK < ROAD || y % BLOCK < ROAD) ? Tile.Road : Tile.Ground;
-    }
-  }
-
-  // Every block is a terrace of ruined buildings round alleys (2026-12-18, "make the blocks denser":
-  // the old one-small-ruin-per-block read as empty lots). The outer tile of each block stays pavement
-  // (lamps and kerbs live there); the 7 x 7 core is split into buildings by one of a few plans, each
-  // building walled with doors (1 or 2 tiles wide) and shell holes, so every room has a way in.
+/**
+ * One block of ruins, its streets included, at tile (bx, by).
+ *
+ * Every block is a terrace of ruined buildings round alleys (2026-12-18, "make the blocks denser":
+ * the old one-small-ruin-per-block read as empty lots). The outer tile of each block stays pavement
+ * (lamps and kerbs live there); the 7 x 7 core is split into buildings by one of a few plans, each
+ * building walled with doors (1 or 2 tiles wide) and shell holes, so every room has a way in.
+ */
+export function ruinBlock(set: (x: number, y: number, t: Tile) => void, rand: () => number, bx: number, by: number): void {
   const lo = ROAD + 1, hi = BLOCK - 2;          // core: block-local 4..10
   const room = (x0: number, y0: number, x1: number, y1: number, doors: number) => {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, Tile.Floor);
@@ -114,41 +118,53 @@ export function buildAshfall(seed: number): WarMap {
     // Cover inside rooms big enough to move round it.
     if (x1 - x0 >= 4 && y1 - y0 >= 3 && rand() < 0.8) set(x0 + 2 + Math.floor(rand() * (x1 - x0 - 3)), y0 + 1 + Math.floor(rand() * (y1 - y0 - 1)), Tile.Crate);
   };
-  for (let by = 0; by < n; by += BLOCK) {
-    for (let bx = 0; bx < n; bx += BLOCK) {
-      const X = (v: number) => bx + v, Y = (v: number) => by + v;
-      const plan = rand();
-      if (plan < 0.12) { // an empty lot: rubble, a broken wall stub and a crate or two
-        for (let i = 0; i < 8; i++) set(X(lo + Math.floor(rand() * 7)), Y(lo + Math.floor(rand() * 7)), Tile.Rubble);
-        const wx = X(lo + 1 + Math.floor(rand() * 3)), wy = Y(lo + 1 + Math.floor(rand() * 5));
-        for (let k = 0; k < 3; k++) set(wx + k, wy, Tile.Wall);
-        set(X(lo + 1 + Math.floor(rand() * 5)), Y(lo + 1 + Math.floor(rand() * 5)), Tile.Crate);
-        if (rand() < 0.5) set(X(lo + 1 + Math.floor(rand() * 5)), Y(lo + 1 + Math.floor(rand() * 5)), Tile.Crate);
-      } else if (plan < 0.34) { // two terraces, an alley between (east-west)
-        const cut = lo + 3;                                        // alley down the middle
-        room(X(lo), Y(lo), X(hi), Y(cut - 1), 2);
-        room(X(lo), Y(cut + 1), X(hi), Y(hi), 2);
-      } else if (plan < 0.56) { // two terraces, an alley between (north-south)
-        const cut = lo + 3;
-        room(X(lo), Y(lo), X(cut - 1), Y(hi), 2);
-        room(X(cut + 1), Y(lo), X(hi), Y(hi), 2);
-      } else if (plan < 0.76) { // an L: a long hall and an annex, a yard in the corner
-        const flip = rand() < 0.5;
-        if (flip) { room(X(lo), Y(lo), X(hi), Y(lo + 3), 2); room(X(lo), Y(lo + 4), X(lo + 3), Y(hi), 2); }
-        else { room(X(lo), Y(lo + 3), X(hi), Y(hi), 2); room(X(lo + 3), Y(lo), X(hi), Y(lo + 2), 1); }
-        if (rand() < 0.7) set(X(flip ? hi - 1 : lo + 1), Y(flip ? hi - 1 : lo + 1), Tile.Crate);
-      } else { // one big block split by an inner wall with a doorway
-        room(X(lo), Y(lo), X(hi), Y(hi), 2);
-        const mid = lo + 3, door = lo + 1 + Math.floor(rand() * 4);
-        for (let v = lo + 1; v < hi; v++) if (v !== door && v !== door + 1) set(X(mid), Y(v), Tile.Wall);
-      }
+  const X = (v: number) => bx + v, Y = (v: number) => by + v;
+  const plan = rand();
+  if (plan < 0.12) { // an empty lot: rubble, a broken wall stub and a crate or two
+    for (let i = 0; i < 8; i++) set(X(lo + Math.floor(rand() * 7)), Y(lo + Math.floor(rand() * 7)), Tile.Rubble);
+    const wx = X(lo + 1 + Math.floor(rand() * 3)), wy = Y(lo + 1 + Math.floor(rand() * 5));
+    for (let k = 0; k < 3; k++) set(wx + k, wy, Tile.Wall);
+    set(X(lo + 1 + Math.floor(rand() * 5)), Y(lo + 1 + Math.floor(rand() * 5)), Tile.Crate);
+    if (rand() < 0.5) set(X(lo + 1 + Math.floor(rand() * 5)), Y(lo + 1 + Math.floor(rand() * 5)), Tile.Crate);
+  } else if (plan < 0.34) { // two terraces, an alley between (east-west)
+    const cut = lo + 3;                                        // alley down the middle
+    room(X(lo), Y(lo), X(hi), Y(cut - 1), 2);
+    room(X(lo), Y(cut + 1), X(hi), Y(hi), 2);
+  } else if (plan < 0.56) { // two terraces, an alley between (north-south)
+    const cut = lo + 3;
+    room(X(lo), Y(lo), X(cut - 1), Y(hi), 2);
+    room(X(cut + 1), Y(lo), X(hi), Y(hi), 2);
+  } else if (plan < 0.76) { // an L: a long hall and an annex, a yard in the corner
+    const flip = rand() < 0.5;
+    if (flip) { room(X(lo), Y(lo), X(hi), Y(lo + 3), 2); room(X(lo), Y(lo + 4), X(lo + 3), Y(hi), 2); }
+    else { room(X(lo), Y(lo + 3), X(hi), Y(hi), 2); room(X(lo + 3), Y(lo), X(hi), Y(lo + 2), 1); }
+    if (rand() < 0.7) set(X(flip ? hi - 1 : lo + 1), Y(flip ? hi - 1 : lo + 1), Tile.Crate);
+  } else { // one big block split by an inner wall with a doorway
+    room(X(lo), Y(lo), X(hi), Y(hi), 2);
+    const mid = lo + 3, door = lo + 1 + Math.floor(rand() * 4);
+    for (let v = lo + 1; v < hi; v++) if (v !== door && v !== door + 1) set(X(mid), Y(v), Tile.Wall);
+  }
+}
+
+export function buildAshfall(seed: number): WarMap {
+  const n = MAP_TILES;
+  const tiles = new Uint8Array(n * n);
+  const rand = rng(seed);
+  const set = (x: number, y: number, t: Tile) => { if (x >= 0 && y >= 0 && x < n && y < n) tiles[y * n + x] = t; };
+
+  // Streets on the grid, ground everywhere else.
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      tiles[y * n + x] = (x % BLOCK < ROAD || y % BLOCK < ROAD) ? Tile.Road : Tile.Ground;
     }
   }
+
+  for (let by = 0; by < n; by += BLOCK) for (let bx = 0; bx < n; bx += BLOCK) ruinBlock(set, rand, bx, by);
 
   // Enterable houses (sim/houses.ts): a share of blocks swap their ruins for a house, on their own random
   // stream so every other block stays as it was.
   const cores: { x: number; y: number }[] = [];
-  for (let by = 0; by < n; by += BLOCK) for (let bx = 0; bx < n; bx += BLOCK) cores.push({ x: bx + lo, y: by + lo });
+  for (let by = 0; by < n; by += BLOCK) for (let bx = 0; bx < n; bx += BLOCK) cores.push({ x: bx + ROAD + 1, y: by + ROAD + 1 });
   const houses = stampHouses(n, tiles, cores, seed);
 
   // Haven and the three Outposts: paved circles (plus a tile of margin).
@@ -192,9 +208,12 @@ function digPit(n: number, tiles: Uint8Array, houses: HouseData): void {
   }));
 }
 
+/** Is this tile in the Arena's pit? Only Ashfall has one. */
+export const pitTile = (map: WarMap, tx: number, ty: number): boolean => !map.battle && inPit((tx + 0.5) * TILE, (ty + 0.5) * TILE);
+
 /** A crate somebody can search: the Arena's are cover, behind a wall with no door. */
 export const holdsLoot = (map: WarMap, i: number): boolean =>
-  map.tiles[i] === Tile.Crate && !inPit((i % map.size + 0.5) * TILE, (Math.floor(i / map.size) + 0.5) * TILE);
+  map.tiles[i] === Tile.Crate && !pitTile(map, i % map.size, Math.floor(i / map.size));
 
 export function tileAt(map: WarMap, tx: number, ty: number): Tile {
   if (tx < 0 || ty < 0 || tx >= map.size || ty >= map.size) return Tile.Wall;

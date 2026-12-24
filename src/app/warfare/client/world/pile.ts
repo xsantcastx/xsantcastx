@@ -4,12 +4,12 @@
  */
 
 /** Painted over the scan. */
-export const PAINTS = [0xffffff, 0xd0583c, 0x4f86b4, 0xe0a83a, 0x5a5550, 0x7d8a52, 0xf0eee6, 0x6b5442] as const;
-export const PAINT = { none: 0, red: 1, blue: 2, yellow: 3, iron: 4, army: 5, white: 6, bark: 7 } as const;
+export const PAINTS = [0xffffff, 0xd0583c, 0x4f86b4, 0xe0a83a, 0x5a5550, 0x7d8a52, 0xf0eee6, 0x6b5442, 0xc2506a, 0xe6d3a6] as const;
+export const PAINT = { none: 0, red: 1, blue: 2, yellow: 3, iron: 4, army: 5, white: 6, bark: 7, flesh: 8, bone: 9 } as const;
 
 /** What shines by itself: a layer of 100 and up. */
-export const GLOWS = [0xffa648, 0xff1468, 0x0f9dff, 0xff2a18, 0xdfeaff, 0x8dff34, 0xff7e22, 0x8ff5ee, 0x6aa8ff] as const;
-export const GLOW = { warm: 100, pink: 101, cyan: 102, red: 103, white: 104, green: 105, sodium: 106, teal: 107, blue: 108 } as const;
+export const GLOWS = [0xffa648, 0xff1468, 0x0f9dff, 0xff2a18, 0xdfeaff, 0x8dff34, 0xff7e22, 0x8ff5ee, 0x6aa8ff, 0xc04bff] as const;
+export const GLOW = { warm: 100, pink: 101, cyan: 102, red: 103, white: 104, green: 105, sodium: 106, teal: 107, blue: 108, spore: 109 } as const;
 
 type V = readonly number[];
 

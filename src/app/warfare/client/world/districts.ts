@@ -1,9 +1,11 @@
 /**
  * districts.ts: what makes each part of Ashfall look like itself: its ground, its walls and roofs, the colour of its
- * lamps, its mist and the cast of its shadows. One per point on the War tab (sim/territory.ts), and Haven in the middle.
+ * lamps, its mist and the cast of its shadows. One per point on the War tab (sim/territory.ts), and Haven in the middle;
+ * on a zone battle's map (sim/battle-map.ts) one per zone and base.
  *
  * All of it is looks. Tiles, cover and sight stay with the sim.
  */
+import type { WarMap } from '../../sim/map';
 import { MAP_TILES, TILE } from '../../sim/rules';
 import { TERRITORIES } from '../../sim/territory';
 import type { Surface } from './surfaces';
@@ -60,18 +62,38 @@ const BY_ID: Readonly<Record<string, District>> = {
   // Cold tubes, pale tile.
   hospital: { id: 'hospital', road: 'cobble', walk: 'pavers', hole: 'rubble', room: 'tiles', over: 'grass', creep: 0.4, tint: [0.94, 1, 1], wet: 0.4,
     wall: 'plaster', roof: 'slate', lamps: [0x8ff0ea, 0x8ff0ea, 0xff3b30], mist: 0x7fa6a4, mistK: 0.55, dark: [0.8, 1.02, 1.1], bright: [1, 1.04, 1], sat: 0.9 },
+  // Something lives here now, and the street has gone soft with it.
+  hive: { id: 'hive', road: 'mud', walk: 'mud', hole: 'mud', room: 'mud', over: 'leaves', creep: 0.5, tint: [1.3, 0.62, 0.78], wet: 0.85,
+    wall: 'brick', roof: 'slate', lamps: [0xc04bff, 0xff3f8e], mist: 0x7a2c6a, mistK: 0.8, dark: [1.02, 0.8, 1.14], bright: [1.12, 0.94, 0.94], sat: 1.12 },
 };
 
-const C = MAP_TILES / 2;
-export const DISTRICTS: readonly (District & { x: number; y: number })[] = [
-  { ...HAVEN, x: C, y: C },
+type Place = District & { x: number; y: number };
+const ASHFALL: readonly Place[] = [
+  { ...HAVEN, x: MAP_TILES / 2, y: MAP_TILES / 2 },
   ...TERRITORIES.map(t => ({ ...BY_ID[t.id], x: t.x / TILE, y: t.y / TILE })),
 ];
 
-/** Index of the district a place (tiles) is in: Haven and the streets round it, else the nearest point. Its border wanders, not a ruled line. */
+/** What each zone and base of a zone battle looks like: every zone its own landmark, so you can say where you are. */
+const BATTLE: Readonly<Record<string, string>> = {
+  middle: 'mall', gate_humans: 'base', gate_hive: 'woods', gate_robots: 'plant', west: 'rail', east: 'docks', south: 'hospital', humans: 'haven', hive: 'hive', robots: 'plant',
+};
+
+/** The places of the map on screen, the middle one first. There is one map at a time, and the scene says which (`useDistricts`). */
+export let DISTRICTS = ASHFALL;
+export function useDistricts(map: WarMap): void {
+  const { zones, bases } = map.battle ?? { zones: [], bases: [] };
+  DISTRICTS = !map.battle ? ASHFALL : [...zones.map(z => [z.id, z] as const), ...bases.map(b => [b.side, b] as const)].map(([id, at]) => {
+    const look = BATTLE[id] === 'haven' ? HAVEN : BY_ID[BATTLE[id]];
+    return { ...look, x: at.x / TILE, y: at.y / TILE };
+  });
+}
+/** Where a district's own landmark, paint and flag go, by look; Haven has none. */
+export const homesOf = (): readonly Place[] => DISTRICTS.filter(d => d.id !== 'haven');
+
+/** Index of the district a place (tiles) is in: the middle and the streets round it, else the nearest point. Its border wanders, not a ruled line. */
 export function districtIndex(x: number, y: number): number {
   const wx = x + Math.sin(y * 0.55) * 1.6, wy = y + Math.sin(x * 0.5 + 1) * 1.6;
-  if (Math.hypot(wx - C, wy - C) < 15) return 0;
+  if (Math.hypot(wx - DISTRICTS[0].x, wy - DISTRICTS[0].y) < 15) return 0;
   let best = 1, near = Infinity;
   for (let i = 1; i < DISTRICTS.length; i++) {
     const d = Math.hypot(wx - DISTRICTS[i].x, wy - DISTRICTS[i].y);
@@ -84,7 +106,7 @@ export const districtAt = (x: number, y: number): District => DISTRICTS[district
 /** How much each district counts at a place (sums to 1): colours cross over about six tiles, so walking on never snaps. */
 export function districtMix(x: number, y: number, out: Float32Array): Float32Array {
   let sum = 0;
-  const haven = Math.hypot(x - C, y - C) - 15;
+  const haven = Math.hypot(x - DISTRICTS[0].x, y - DISTRICTS[0].y) - 15;
   let near = Infinity;
   for (let i = 1; i < DISTRICTS.length; i++) near = Math.min(near, Math.hypot(x - DISTRICTS[i].x, y - DISTRICTS[i].y));
   const inHaven = 1 / (1 + Math.exp(haven / 1.6));

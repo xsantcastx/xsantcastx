@@ -62,7 +62,7 @@ describe('Warfare collision (playtest: zombies walked through cover)', () => {
       it(`seed ${seed}: Haven has at least 3 gates and every Outpost 2, each a lane ${EXIT_WIDTH / TILE} tiles wide with nothing solid in it`, () => {
         const w = createWorld(seed, 0);
         const lanes = exitLanes(w.map);
-        safeZones().forEach((_, zone) => {
+        safeZones(w.map).forEach((_, zone) => {
           expect(lanes.filter(l => l.zone === zone).length).withContext(`zone ${zone}`).toBeGreaterThanOrEqual(zone === 0 ? 3 : 2);
         });
         for (const l of lanes) {
@@ -81,7 +81,7 @@ describe('Warfare collision (playtest: zombies walked through cover)', () => {
         const me = addSoldier(w, `walker-${l.zone}-${l.angle.toFixed(2)}`, 'Tester', false);
         me.x = l.x0; me.y = l.y0;
         me.input = input({ mx: Math.cos(l.angle), my: Math.sin(l.angle) });
-        const z = safeZones()[l.zone];
+        const z = safeZones(w.map)[l.zone];
         for (let i = 0; i < 60 * 6 && Math.hypot(me.x - z.x, me.y - z.y) < z.r + EXIT_RUN; i++) step(w, 1 / 60);
         expect(Math.hypot(me.x - z.x, me.y - z.y)).withContext(`zone ${l.zone} gate ${l.angle.toFixed(2)}`).toBeGreaterThanOrEqual(z.r + EXIT_RUN);
         w.soldiers.delete(me.id);

@@ -5,10 +5,9 @@
  *
  * Everything stands on wall tiles, above head height, so nothing solid is added that the sim does not know of.
  */
-import { Tile, tileAt, type WarMap } from '../../sim/map';
-import { inPit, PIT, TILE } from '../../sim/rules';
-import { TERRITORIES } from '../../sim/territory';
-import { districtAt } from './districts';
+import { pitTile, Tile, tileAt, type WarMap } from '../../sim/map';
+import { PIT } from '../../sim/rules';
+import { districtAt, homesOf } from './districts';
 import type { Glow } from './light-map';
 import { GLOW, GLOWS, hash, PAINT, type Pile } from './pile';
 import type { Room } from './roofs3d';
@@ -20,12 +19,12 @@ const { tin, planks, brick, slate, plaster, wall_concrete: concrete } = SURFACE;
 
 /** Pixel letters five high, a row to a digit (4 left, 2 middle, 1 right); M is five wide, so its rows are written out. */
 const LETTERS: Readonly<Record<string, string>> = {
-  A: '25755', B: '65656', D: '65556', E: '74647', H: '55755', L: '44447', N: '65555', O: '75557', P: '75744', R: '65655',
+  A: '25755', B: '65656', D: '65556', E: '74647', H: '55755', L: '44447', N: '65555', O: '75557', P: '75744', Q: '75571', R: '65655',
   T: '72222', '2': '71747', '4': '55711', '9': '75717', I: '72227',
 };
 
 /** Glowing letters on a dark board, standing at the pile's origin, facing its +z. `s`: the size of one dot. */
-function sign(p: Pile, text: string, glow: number, s: number, rim: number): void {
+export function sign(p: Pile, text: string, glow: number, s: number, rim: number): void {
   const rows = (c: string) => c === 'M' ? ['10001', '11011', '10101', '10001', '10001'] : [...(LETTERS[c] ?? '00000')].map(d => (+d).toString(2).padStart(3, '0'));
   const dots = [...text].reduce((n, c) => n + rows(c)[0].length + 1, 1), w = dots * s, h = 7 * s;
   p.paint = PAINT.iron;
@@ -39,7 +38,7 @@ function sign(p: Pile, text: string, glow: number, s: number, rim: number): void
 }
 
 /** A mast of four posts with crossed braces, from y0 up. */
-function lattice(p: Pile, half: number, y0: number, y1: number, t: number, step: number): void {
+export function lattice(p: Pile, half: number, y0: number, y1: number, t: number, step: number): void {
   const c = [[-half, -half], [half, -half], [half, half], [-half, half]];
   for (const [x, z] of c) p.box(x - t / 2, y0, z - t / 2, x + t / 2, y1, z + t / 2, tin);
   for (let y = y0, k = 0; y < y1 - 0.05; y += step, k++) for (let i = 0; i < 4; i++) {
@@ -204,6 +203,18 @@ const LANDMARKS: Readonly<Record<string, Build>> = {
     p.shift(0, 0.35, () => sign(p, ['BAR', 'HOTEL', 'DINER', '24H'][seed % 4], cyan ? GLOW.cyan : GLOW.pink, 0.1, cyan ? GLOW.pink : GLOW.warm));
     return { high: 1.1, wide: 0.7, lights: [[0, 0.5, 1.2, cyan ? GLOW.cyan : GLOW.pink]] };
   },
+  hive: (p, _big, seed) => { // bone and gristle grown over the wall
+    p.paint = PAINT.bone;
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.3 + hash(seed, i, 141), h = 0.9 + 1.3 * hash(seed, i, 142), out = 0.25 + 0.4 * hash(seed, i, 143), x = Math.cos(a), z = Math.sin(a);
+      p.limb([x * out, -0.3, z * out], [x * out * 2.2, h * 0.6, z * out * 2.2], 0.13, 0.09, plaster);
+      p.limb([x * out * 2.2, h * 0.6, z * out * 2.2], [x * out * 1.5, h, z * out * 1.5], 0.09, 0.01, plaster);
+    }
+    p.paint = PAINT.flesh;
+    p.turned([[-0.3, 0.7], [0, 0.62], [0.35, 0.34], [0.5, 0.02]], plaster, 10);
+    p.turned([[0.36, 0.2], [0.62, 0.17], [0.74, 0.02]], GLOW.spore, 8);
+    return { high: 2.2, wide: 0.8, lights: [[0.6, 0.6, 0.6, GLOW.spore]] };
+  },
   hospital: (p, big) => {
     const k = big ? 1 : 0.5;
     p.paint = PAINT.iron;
@@ -223,17 +234,17 @@ const TURN: Readonly<Record<string, number>> = { mall: Math.PI / 4, hospital: Ma
 const even = (c: number): number => Math.min(1, 0.75 / (0.35 + (0.3 * (c >> 16) + 0.59 * ((c >> 8) & 255) + 0.11 * (c & 255)) / 255));
 
 /** Something with its own place in the fade list. */
-function own(rooms: Room[], x: number, z: number, wide: number, high: number): void {
+export function own(rooms: Room[], x: number, z: number, wide: number, high: number): void {
   rooms.push({ x0: x - wide, y0: z - wide, x1: x + wide - 1, y1: z + wide - 1, high: TOP + high });
 }
 
 export function landmarks(map: WarMap, rooms: Room[], p: Pile, glows: Glow[]): void {
-  const ruin = (x: number, y: number) => tileAt(map, x, y) === Tile.Wall && !map.houseOf?.[y * map.size + x] && !inPit((x + 0.5) * TILE, (y + 0.5) * TILE);
-  const homes = TERRITORIES.map(t => [t.x / TILE, t.y / TILE] as const);
+  const ruin = (x: number, y: number) => tileAt(map, x, y) === Tile.Wall && !map.houseOf?.[y * map.size + x] && !pitTile(map, x, y);
+  const homes = homesOf();
   // The four corners of every crossing: right and left of it first, where something tall hides no street.
   for (let by = 0; by < map.size; by += 12) for (let bx = 0; bx < map.size; bx += 12) {
     const cx = bx + 1.5, cy = by + 1.5, d = districtAt(cx, cy), build = LANDMARKS[d.id], seed = Math.floor(hash(bx, by, 81) * 1000);
-    const big = homes.some(([x, y]) => Math.hypot(x - cx, y - cy) < 4);
+    const big = homes.some(h => Math.hypot(h.x - cx, h.y - cy) < 4);
     if (!build || (!big && hash(bx, by, 82) > 0.6)) continue;
     let spot: number[] | null = null;
     for (const [sx, sy] of [[1, -1], [-1, 1], [-1, -1]]) {
@@ -255,7 +266,7 @@ export function landmarks(map: WarMap, rooms: Room[], p: Pile, glows: Glow[]): v
 export function streetLamps(map: WarMap, rooms: Room[], p: Pile, glows: Glow[]): void {
   const n = map.size, hung: number[][] = [];
   for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
-    if (tileAt(map, x, y) !== Tile.Wall || inPit((x + 0.5) * TILE, (y + 0.5) * TILE) || hash(x, y, 91) > 0.3) continue;
+    if (tileAt(map, x, y) !== Tile.Wall || pitTile(map, x, y) || hash(x, y, 91) > 0.3) continue;
     const south = tileAt(map, x, y + 1) === Tile.Ground, east = tileAt(map, x + 1, y) === Tile.Ground;
     if ((!south && !east) || hung.some(([a, b]) => Math.hypot(a - x, b - y) < 5)) continue;
     const d = districtAt(x, y), color = d.lamps[Math.floor(hash(x, y, 92) * d.lamps.length)];
@@ -307,9 +318,9 @@ export function hearths(map: WarMap, rooms: Room[], walkIn: number, p: Pile, glo
 
 /** The line that gave the Rail Yard its name, down the middle of its main street. Low enough to walk over. */
 export function rails(map: WarMap, rooms: Room[], p: Pile): void {
-  const home = TERRITORIES.find(t => t.id === 'rail');
+  const home = homesOf().find(d => d.id === 'rail');
   if (!home) return;
-  const y = Math.floor(home.y / TILE / 12) * 12 + 1, on = (x: number) => tileAt(map, x, y) === Tile.Road && districtAt(x + 0.5, y + 0.5).id === 'rail';
+  const y = Math.floor(home.y / 12) * 12 + 1, on = (x: number) => tileAt(map, x, y) === Tile.Road && districtAt(x + 0.5, y + 0.5).id === 'rail';
   flat(rooms, p);
   for (let x = 0; x < map.size; x++) {
     if (!on(x)) continue;
@@ -324,6 +335,7 @@ export function rails(map: WarMap, rooms: Room[], p: Pile): void {
 
 /** The Arena: pillars of banded stone where the sim has a wall tile standing alone, torches and war cloths on the two back walls, its name in bulbs. */
 export function arena(map: WarMap, rooms: Room[], p: Pile, glows: Glow[]): void {
+  if (map.battle) return;
   const end = PIT.size - 1;
   for (let y = 1; y < end; y++) for (let x = 1; x < end; x++) {
     if (tileAt(map, PIT.x + x, PIT.y + y) !== Tile.Wall) continue;

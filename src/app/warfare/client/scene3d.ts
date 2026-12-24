@@ -35,6 +35,7 @@ import { brickTexture, glowTexture, stoneTopTexture, woodTexture } from './textu
 import { GradePass } from './world/grade';
 import { type Glow } from './world/light-map';
 import { growScenery } from './world/scenery';
+import { useDistricts } from './world/districts';
 import { WorldArt } from './world/world-art';
 import { zoneRing } from './world/zone-ring';
 import { clockAt, kindOf } from '../sim/zombies';
@@ -212,6 +213,7 @@ export class WarScene {
   /** `phone`: lighter shadow maps, each redrawn every other frame, and the smaller model files. */
   constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string, private readonly phone = false) {
     this.map = world.map;
+    useDistricts(world.map);
     // No MSAA on the canvas: the scene is drawn into the composer's own targets, and only a flat copy lands here.
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.light = phone || drawnBySoftware(this.renderer);
@@ -248,12 +250,14 @@ export class WarScene {
     this.rings = this.buildSafeZones(world.map);
     const city = this.buildMap(world);
     this.supply = new SupplyArt(this.scene);
-    this.territory = new TerritoryArt(this.scene);
-    this.scene.add(this.screen.group);
+    // What belongs to the war stands in a scene nobody draws while a zone battle is on.
+    const war = world.map.battle ? new Scene() : this.scene;
+    this.territory = new TerritoryArt(war);
+    war.add(this.screen.group);
     this.king = new KingArt(this.scene);
-    this.melt = new MeltArt(this.scene);
+    this.melt = new MeltArt(war);
     this.pitArt = new PitArt(this.glows[0].material);
-    this.scene.add(this.pitArt.group);
+    war.add(this.pitArt.group);
     this.arms = new ArmsArt(this.scene, CAM_DIR, id => this.models?.loose(id) ?? null);
     const soldiers = WarModels.load(phone).then(async m => {
       const me = world.soldiers.get(meId);
@@ -262,10 +266,12 @@ export class WarScene {
       this.models = m;
       this.dressModels();
       this.dropFigures();
-      void this.addKeepers(m);
-      void this.pitArt.furnish(m);
-      void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
-      void FameArt.load(m).then(f => { this.fame = f; this.scene.add(f.group); });
+      if (!world.map.battle) {
+        void this.addKeepers(m);
+        void this.pitArt.furnish(m);
+        void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
+        void FameArt.load(m).then(f => { this.fame = f; this.scene.add(f.group); });
+      }
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
     }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));
     this.ready = Promise.race([Promise.all([city, soldiers]), new Promise(r => setTimeout(r, READY_MAX_MS))]).then(() => undefined);
@@ -369,8 +375,9 @@ export class WarScene {
     const iron = new MeshStandardMaterial({ color: 0x222020, roughness: 0.5, metalness: 0.7 });
     const ember = new MeshStandardMaterial({ color: 0x000000, emissive: 0xff7a1a, emissiveIntensity: 3 });
     const glowMat = new SpriteMaterial({ map: glowTexture(), color: 0xff8a2a, blending: AdditiveBlending, depthWrite: false, transparent: true });
-    const zones = safeZones();
+    const zones = safeZones(map), battle = map.battle;
     for (const gate of exitLanes(map)) {
+      if (battle && battle.bases[gate.zone].side !== 'humans') continue; // nothing burns at the hive's door
       const z = zones[gate.zone], r = z.r - TILE * 0.6;
       const half = (EXIT_WIDTH / 2 + TILE * 0.45) / r;
       for (const a of [gate.angle - half, gate.angle + half]) {
@@ -383,9 +390,13 @@ export class WarScene {
         this.scene.add(b, c, glow);
       }
     }
-    const c = MAP_PX / 2;
-    this.havenFire.position.set(c / TILE + HAVEN_FIRE[0], 1.6, c / TILE + HAVEN_FIRE[1]);
-    this.fires.push({ x: c / TILE + HAVEN_FIRE[0], y: c / TILE + HAVEN_FIRE[1], h: 1.1, color: 0xff8a34, power: 13, reach: 11, fire: true });
+    const c = MAP_PX / 2, camp = battle?.bases.find(b => b.side === 'humans') ?? { x: c, y: c }, fx = camp.x / TILE + HAVEN_FIRE[0], fz = camp.y / TILE + HAVEN_FIRE[1];
+    this.havenFire.position.set(fx, 1.6, fz);
+    this.fires.push({ x: fx, y: fz, h: 1.1, color: 0xff8a34, power: 13, reach: 11, fire: true });
+    if (battle) {
+      for (const z of battle.zones) ring(z.x, z.y, z.radius);
+      return { haven: ring(camp.x, camp.y, zones[battle.bases.findIndex(b => b.side === 'humans')].r), outposts: [] };
+    }
     return { haven: ring(c, c, HAVEN_RADIUS), outposts: OUTPOSTS.map(o => ring(o.x, o.y, OUTPOST_RADIUS)) };
   }
 
@@ -775,6 +786,7 @@ export class WarScene {
     this.applyDaylight(t, !!me?.alive || !!this.pit);
     this.applyWeather(world);
     if (this.pit) this.lightPit();
+    else if (this.map.battle) this.lightHeart(t);
     else {
       // One light does for Haven's fire and the open Outpost's: they are never on screen together.
       const out = OUTPOSTS[activeOutpost(t).index], hx = MAP_PX / 2 / TILE + HAVEN_FIRE[0], hz = MAP_PX / 2 / TILE + HAVEN_FIRE[1];
@@ -829,6 +841,15 @@ export class WarScene {
 
     this.combat.update(dt, this.day);
     this.composer.render(dt);
+  }
+
+  /** One light for the hearts of a zone battle's bases: the camp's fire, or the hive's slow breath. */
+  private lightHeart(t: number): void {
+    const far = (b: { x: number; y: number }) => Math.hypot(b.x / TILE - this.focus.x, b.y / TILE - this.focus.z);
+    const near = this.map.battle!.bases.reduce((a, b) => (far(b) < far(a) ? b : a)), camp = near.side === 'humans';
+    this.havenFire.color.setHex(camp ? 0xff9a3c : 0xd050ff);
+    if (camp) this.havenFire.position.set(near.x / TILE + HAVEN_FIRE[0], 1.6, near.y / TILE + HAVEN_FIRE[1]);
+    else { this.havenFire.position.set(near.x / TILE + 1.6, 3.4, near.y / TILE + 1.6); this.havenFire.intensity = near.side === 'hive' ? 24 + 14 * Math.sin(t * 1.6) : 0; }
   }
 
   /** Haven's fire is out of sight from here: its light hangs over the pit instead, and your torch shines down into it. */

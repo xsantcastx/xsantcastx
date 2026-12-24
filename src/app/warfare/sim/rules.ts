@@ -35,6 +35,10 @@ export function activeOutpost(t: number): { index: number; closesIn: number } {
   return { index: n % OUTPOSTS.length, closesIn: (n + 1) * OUTPOST_ROTATE_S - t };
 }
 
+/** Ashfall's safe zones: Haven, then the Outposts in OUTPOSTS order, open or not. */
+export const warZones = (): { x: number; y: number; r: number }[] =>
+  [{ x: MAP_PX / 2, y: MAP_PX / 2, r: HAVEN_RADIUS }, ...OUTPOSTS.map(o => ({ x: o.x, y: o.y, r: OUTPOST_RADIUS }))];
+
 /** Inside a safe zone: the way straight out of it (radians). Null outside. */
 export function wayOut(x: number, y: number, t: number): number | null {
   const o = OUTPOSTS[activeOutpost(t).index];
