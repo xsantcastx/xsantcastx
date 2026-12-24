@@ -175,7 +175,8 @@ def stance_clips():
 
 def undead_falls(heavy=1.0):
     """How the dead go down for good: the soldiers' two falls (real motion), empty-handed. `die` lands on
-    the back, `die_front` on the face; heavy > 1 is slower. The body always ends lying on the ground,
+    the back, `die_front` on the face, `die_blown` knocked off their feet by something big, `die_spin` turned
+    round by it, `die_drop` straight down as if switched off; heavy > 1 is slower. The body always ends lying on the ground,
     however wide it is."""
     from . import mocap
 
@@ -187,7 +188,10 @@ def undead_falls(heavy=1.0):
             return put
         return at
     return [('die', round(mocap.frames('die_back') / 1.35 * heavy), False, fall('die_back')),
-            ('die_front', round(mocap.frames('die_front') / 1.9 * heavy), False, fall('die_front'))]
+            ('die_front', round(mocap.frames('die_front') / 1.9 * heavy), False, fall('die_front')),
+            ('die_blown', round(mocap.frames('die_blown') * 1.15 * heavy), False, fall('die_blown')),
+            ('die_spin', round(mocap.frames('die_spin') / 1.6 * heavy), False, fall('die_spin')),
+            ('die_drop', round(mocap.frames('die_drop') / 1.25 * heavy), False, fall('die_drop'))]
 
 
 # Which recorded walks each of the dead has (`walk`, `walk2`, `walk3`: a crowd that does not march in time).

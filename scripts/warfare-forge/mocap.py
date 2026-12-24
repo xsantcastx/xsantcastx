@@ -28,6 +28,9 @@ CLIPS = {
     'crawl': ('crawl', 0, None, True),
     'die_back': ('death-d', 0, None, False),
     'die_front': ('death-a', 1.15, None, False),
+    'die_blown': ('hit-knockback-rm', 0.04, None, False),
+    'die_spin': ('death-spin-rm', 0.25, 2.6, False),
+    'die_drop': ('death-c', 0, 1.35, False),
     'throw': ('overhandthrow', 0.16, 0.95, False),
     'stand': ('rifle-idle', 0, None, True),
     'walk': ('rifle-walk', 0, None, True),
@@ -41,6 +44,8 @@ CLIPS = {
     'dead_claw': ('zombie-scratch', 0, None, False),
     'swing': ('one-hand-slash-combo', 0.18, 0.74, False),
 }
+# Clips cut off mid-tumble: this many frames more, easing where they lie into how another clip ends.
+SETTLE = {'die_blown': ('die_back', 9)}
 # Forge bone -> source bone, and the source child that gives a limb its direction
 BONES = {'hips': 'pelvis', 'spine': 'spine_01', 'chest': 'spine_03', 'neck': 'neck_01', 'head': 'head'}
 LIMBS = {}
@@ -152,6 +157,20 @@ def convert(rest, path, t0, t1, loop):
     return out
 
 
+def settle(clip, name):
+    other, n = SETTLE[name]
+    end = json.load(open(os.path.join(DATA, other + '.json')))
+    x, y, z = clip['hips'][-1]
+    for k in range(1, n + 1):
+        u = 1 - (1 - k / n) ** 2
+        clip['hips'].append([x, y, round(z + (end['hips'][-1][2] - z) * u, 4)])
+        clip['grip'].append(clip['grip'][-1])
+        for b, rows in clip['rot'].items():
+            a, e = np.array(rows[-k]), np.array(end['rot'][b][-1])
+            q = a * (1 - u) + (e if a @ e >= 0 else -e) * u
+            rows.append([round(float(v), 4) for v in q / np.linalg.norm(q)])
+
+
 def unpack(src, dst):
     """Meshopt-packed GLBs are plain after this (gltfpack without compression keeps bones and clips)."""
     subprocess.run(['node', os.path.join(HERE, 'glb_clips.mjs'), 'unpack', src, dst], check=True)
@@ -169,6 +188,8 @@ def main(argv):
         for name in argv[1:] or CLIPS:
             src, t0, t1, loop = CLIPS[name]
             clip = convert(rest, plain(src), t0, t1, loop)
+            if name in SETTLE:
+                settle(clip, name)
             with open(os.path.join(DATA, name + '.json'), 'w') as f:
                 json.dump(clip, f, separators=(',', ':'))
             print(f'{name}: {len(clip["hips"])} frames from {src}')
