@@ -464,7 +464,8 @@ export class FrontierView {
       wide = f.tall * 0.62;
       mid = f.tall * 0.5;
       if (what === 'tank') wide = 1.9;
-      if (what === 'colossus') wide = 4;
+      if (what === 'colossus') wide = 3.8;
+      if (what === 'sentinel') wide = 1.9;
       if (what === 'behemoth') wide = 4.6;
       if (what === 'juggernaut') wide = 2.5;
       o.rotation.y = 0.45;
@@ -500,5 +501,5 @@ export class FrontierView {
 
 /** Where a shot leaves from: metres up, and out toward what it hits. */
 const MUZZLE: Partial<Record<UnitKind | BuildingKind, readonly [number, number]>> = {
-  turret: [1.45, 1.7], lance: [1.85, 2.2], spitter: [2.35, 1.4], tank: [1.2, 2.4], juggernaut: [2.2, 1.6], sentinel: [1.85, 0.9], drone: [1.6, 0.6], colossus: [4.1, 2.4], rifle: [1.35, 0.9],
+  turret: [1.45, 1.7], lance: [1.85, 2.2], spitter: [2.35, 1.4], tank: [1.2, 2.4], juggernaut: [2.2, 1.6], sentinel: [1.7, 1.9], drone: [2, 0.6], colossus: [3.4, 2.6], rifle: [1.35, 0.9],
 };
