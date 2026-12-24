@@ -52,6 +52,9 @@ All in `SIEGE` and `DEAD` (`sim/siege.ts`), each with its reason beside it.
 | Howler | 3 | Hangs back and screams the others into a run. Shoot it first. |
 | Brute | 5 | A wall that walks: throws you back, breaks doors five times as fast. |
 
+You start each night with a copy of the gun you built in the war: its attachments, its finish, full rounds and a
+torch in the place of whatever sat on its side (`sim/bring.ts`). Friends see the zombie you made when you turn.
+
 Nothing is saved or taken home: no Scrap, no loot, no record, and today's kills of the war do not move.
 
 ## Meaning

@@ -253,7 +253,8 @@ function claws(w: World, s: Soldier): void {
   s.shieldUntil = shieldUntil; s.inSafe = inSafe;
 }
 
-function topUp(w: World, s: Soldier): void {
+/** Rounds for both guns up to BATTLE.magazines each. */
+export function topUp(w: World, s: Soldier): void {
   if (s.bot) return;
   for (const g of s.guns) {
     const id = ammoFor(g.id);

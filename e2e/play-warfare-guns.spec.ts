@@ -4,7 +4,7 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 
-interface Hooks { give(id: string, n?: number): number }
+interface Hooks { give(id: string, n?: number): number; brought(): string[] }
 const ready = (page: Page) => page.waitForFunction(() => 'guide' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
 const give = (page: Page, id: string) => page.evaluate(i => { (window as unknown as { __warfare: Hooks }).__warfare.give(i, 1); }, id);
 
@@ -72,4 +72,9 @@ test('the gun screen: stats, attachments and a name', async ({ page }) => {
   await page.keyboard.press('KeyB');
   await page.getByTestId('wf-b-smith').click();
   await expect(page.getByTestId('wf-gunsmith').locator('h2')).toHaveText('Big Bill');
+
+  // Zombies vs Humans starts with a copy of it, and a torch for the night.
+  await page.goto('/play/warfare?mode=zombies');
+  await ready(page);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __warfare: Hooks }).__warfare.brought())).toEqual(['barrel_long', 'suppressor', 'torch']);
 });
