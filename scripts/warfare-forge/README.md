@@ -146,6 +146,11 @@ and the head key light skips the hair (it flattened strands into a bright cap).
 - **character**: everything of base + item in one mesh, plus `clips`: soldier, zombie, brute, ghoul.
 - **gun**: parametric parts; styles listed at the top of `forge/guns.py`.
 
+- **machine**: the robots (`specs/machines/`, `forge/machines.py`): rigid parts on plain bones, one skinned mesh,
+  no clips. Each part is made as a low and a high mesh; a leg, wheel or cannon is baked once and copied to its
+  other bones. `detail` sizes seams and bolts, `cage` the bake reach (m). Joints: `library/machine_joints.json`.
+  Pictures: `machine_pictures.py`. Limits (tris / KB): drone 2.5k/150, mender 4k/250, sentinel 6k/350, colossus 10k/600.
+
 Materials: `kind` (fabric, camo, leather, rubber, skin, zombie_skin, flesh, metal_painted, gunmetal,
 polymer, wood, cloth_torn, bone, eyes_glow), `color` (hex or a `mats.PALETTE` name), `color2`/`color3`
 (camo), `wear`, `dirt`, `blood` (0..1), `scale`, `emit`.

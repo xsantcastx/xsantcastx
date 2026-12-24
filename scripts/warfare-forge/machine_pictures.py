@@ -1,7 +1,7 @@
 """Pictures of the machines: front, back and the game's camera, next to a soldier.
 
     /tmp/bpyenv/bin/python scripts/warfare-forge/machine_pictures.py <glb folder> <out folder> [sentinel ...]
-        [--views=front,back,side,game,top] [--samples=16] [--res=900] [--night] [--soldier=player.glb]
+        [--views=front,back,side,game,top,pose] [--samples=16] [--res=900] [--night] [--soldier=player.glb]
 
 Reads uncompressed GLBs (Blender cannot open meshopt ones; `npx gltfpack -i a.glb -o b.glb -noq` unpacks).
 `game` is drawn at 80 pixels to the metre, about what a player sees, then shown at three times the size."""
@@ -16,8 +16,23 @@ from mathutils import Vector  # noqa: E402
 from forge import util, render  # noqa: E402
 
 SIZE = {'drone': (0.3, 1.15), 'sentinel': (0.75, 3.0), 'mender': (0.55, 2.1), 'colossus': (2.0, 6.4)}
-DIRS = {'front': (0.55, -1, 0.55), 'back': (-0.6, 1, 0.75), 'side': (1, 0.0, 0.12), 'top': (0.02, -0.25, 1), 'low': (0.3, -1, 0.05), 'close': (0.8, -1, 0.8)}
+DIRS = {'front': (0.55, -1, 0.55), 'back': (-0.6, 1, 0.75), 'side': (1, 0.0, 0.12), 'top': (0.02, -0.25, 1), 'low': (0.3, -1, 0.05), 'close': (0.8, -1, 0.8), 'pose': (0.9, -1, 0.7)}
 PX = 80
+# `pose`: every joint moved, in the game's terms (local x, y degrees), to see that nothing tears or pokes through
+POSE = {'drone': {'body': (12, 0), 'eye': (15, 35), 'rotor_1': (0, 40), 'rotor_3': (0, 20)},
+        'sentinel': {'turret': (0, 50), 'barrel': (-14, 0), 'hip_1': (-14, 22), 'knee_1': (-20, 0), 'foot_1': (30, 0), 'hip_2': (10, -20), 'knee_2': (-12, 0),
+                     'hip_4': (-10, 18), 'knee_4': (12, 0)},
+        'mender': {'head': (18, -30), 'arm_l': (28, 20), 'elbow_l': (30, 0), 'tip_l': (-20, 0), 'arm_r': (-20, -10), 'elbow_r': (-25, 0), 'wheel_1': (25, 0)},
+        'colossus': {'turret': (0, 28), 'cannon_l': (14, 0), 'cannon_r': (-16, 0), 'hip_l': (-34, 0), 'knee_l': (30, 0), 'foot_l': (6, 0), 'hip_r': (16, 0), 'knee_r': (-12, 0), 'foot_r': (-4, 0)}}
+
+
+def pose(objs, kind):
+    from mathutils import Euler
+    rig = next(o for o in objs if o.type == 'ARMATURE')
+    for n, (x, y) in POSE[kind].items():
+        b = rig.pose.bones[n]; b.rotation_mode = 'QUATERNION'          # glTF joints keep local X and Y as they are here
+        b.rotation_quaternion = Euler((math.radians(x), math.radians(y), 0), 'ZXY').to_quaternion()
+
 
 
 def load(path, at=(0, 0, 0), turn=0.0):
@@ -77,7 +92,9 @@ def main(argv):
                 W = w * 0.82 * 5.2
                 stage((0.2 * w * 0.8, 0.2 * w * 0.8, zc), W, (int(W * PX), int(max(ortho * 1.0, 2.6) * PX)), samples, (1, -1, 1.15), 'night' in opt)
             else:
-                load(p)
+                new = load(p)
+                if v == 'pose':
+                    pose(new, kind)
                 o = ortho
                 if opt.get('soldier') and kind != 'drone' and v in ('front', 'back'):
                     s = 1 if v == 'front' else -1
