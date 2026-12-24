@@ -264,7 +264,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'xwish': ok = offerBuy(w, s, op.id, op.price); break;
     case 'xback': ok = cancelOffer(w, s, op.n); break;
     case 'xcollect': ok = collectBox(w, s); break;
-    case 'stash': case 'unstash': case 'stashMove': case 'stashAll': case 'stashSort': case 'stashPage': ok = stashOp(w, s, op); break;
+    case 'stash': case 'unstash': case 'stashMove': case 'stashAll': case 'stashSort': case 'stashPage': case 'kitSave': case 'kitWear': ok = stashOp(w, s, op); break;
   }
   if (ok) s.invRev = (s.invRev ?? 0) + 1;
   return ok;

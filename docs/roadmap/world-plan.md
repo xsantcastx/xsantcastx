@@ -300,6 +300,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > of the dark, and so is what a shot lights. Every screen holds 11 tiles. Watch: frame rate on a real phone, never
 > measured (the drawing budget holds).
 >
+> **2026-12-24, Warfare fighters, second pass:** the dead are dressed in the shader: one texture gives folds and blood, an
+> outfit gives skin, top and trousers by bone (`OUTFITS` in `client/models.ts`, `zones` in `fx/figure-light.ts`), so three
+> bodies make a crowd at no extra draw. Runners are flayed red, bloaters big and yellow. Your own soldier is lit warm, in a
+> brown jacket and red scarf. Bodies flare and jolt when hit; three more recorded falls (`die_blown`, `die_spin`,
+> `die_drop`), picked by gun, distance and luck. Every material copy goes through `WarModels.copy`.
+>
 > **2026-12-23, Warfare: the look of Ashfall (owner: "still looks bad, keep trying go hard", "hallucinate make a marvelous
 > game"):** Haven and the eight districts each have their own scanned ground and walls, roofs, lamp colours, mist, grade and
 > landmark (`client/world/`). Lamps are baked once into a map of the city from above. House walls, doors and windows stand
@@ -325,6 +331,9 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > **2026-12-24, Warfare stash (owner: "we should also make it feel like torkav have a stash for loot"):** two boxes in
 > Haven keep what you store, also when you die (`sim/stash.ts`). Five pages of 10 x 6, two free, the rest for Scrap. Online
 > it is a message of its own and needs no new protocol number. Card `docs/warfare/design/stash.md`.
+>
+> **2026-12-24, Warfare saved kits (idea 81, owner: Yes):** "Kits" at the stash keeps three lists of what you wear and
+> carry; one click puts one on again from the stash (`sim/kits.ts`). Card `docs/warfare/design/saved-kits.md`.
 >
 > **2026-12-24, Warfare's skill tree (owner: "the skills should be like a skill tree like path of exile", "created for like
 > 10-year-olds just to click here, here, here"):** kills raise a level (1 to 40), and each level
