@@ -7,7 +7,7 @@
  * over the middle half of the world; on phones the two thumb sticks sit in the bottom corners.
  */
 import {
-  activeOutpost, AWARENESS, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, HAVEN_SCREEN, inPit, type KeeperId, MAP_PX, PIT, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
+  activeOutpost, AWARENESS, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_RADIUS, HAVEN_SCREEN, HAVEN_STASH, inPit, type KeeperId, MAP_PX, PIT, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, SOLDIER_HP, TILE, WEAPONS, type WeaponDef, type WeaponId,
 } from '../sim/rules';
 import { SOLDIER_RADIUS, type Stance, STANCES, VISION_RANGE } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
@@ -32,18 +32,22 @@ import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey, type ZombieKind }
 import { BARRICADE_S, MAX_PLANKS } from '../sim/houses';
 import { canBoard, nearestOpening } from '../sim/openings';
 import { wearLevel } from './grime';
-import { ELITE_TIER, GUN_TIERS, gunRecord, type HandOver, type KillType } from '../sim/guns';
+import { ELITE_TIER, GUN_NAME_MAX, GUN_TIERS, gunRecord, type HandOver, type KillType } from '../sim/guns';
 import { addTodayKill, readToday, type TodayKills } from './today';
 import { ChatPanel } from './chat-ui';
-import { BagPanel, type BagPile, type BagView, cellsOf, RARITY_COLOR } from './bag-ui';
+import { type BagCell, BagPanel, type BagPile, type BagView, cellsOf, RARITY_COLOR } from './bag-ui';
+import { type GunView, gunView, numbersWith } from './gun-view';
+import type { GunShot } from './gun-portrait';
 import { applyBagOp, type BagOp, bestMedicine, type Blip, handStats, heartbeat, reserveAmmo } from '../sim/bag';
 import { BAG_COLS, bagRows, type ItemInst } from '../sim/inventory';
-import { HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, ITEMS, type Mount } from '../sim/items';
+import { GUN_CLASS, HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, ITEMS, type Mount } from '../sim/items';
 import { hasRoomFor, LOOT_REACH, materialise, nearestCrate, nearestPile, rarityRank, sizer, spill, takeFromPile } from '../sim/loot';
 import { holdsLoot } from '../sim/map';
 import { addToBag } from '../sim/inventory';
 import { blade, BUTT, inHand } from '../sim/arms';
 import { skinKill, type SkinView, skinView } from '../sim/skins';
+import type { StashView } from './stash-ui';
+import { nextPagePrice, STASH, stashOf } from '../sim/stash';
 import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/shop';
 import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challenges';
 import { atCrate, nextSupplyIn, SUPPLY } from '../sim/supply';
@@ -129,6 +133,8 @@ export interface GameHost {
   onBroker: () => void;
   /** What the war screen shows while you stand at it, or null once you leave. */
   onWatch: (v: WatchView | null) => void;
+  /** Show this gun on the gun screen (its item uid), or null: put the screen away. */
+  onInspect: (uid: number | null) => void;
   /** Where the DOM HUD plates go (hud-dom.ts). */
   hud: HTMLElement;
   /** Where the chat window and invite chip go (chat-ui.ts). */
@@ -149,7 +155,7 @@ export interface GunPaper {
   nextKp: number | null;
   kills: { type: KillType; n: number }[];
   victims: { name: string; n: number }[];
-  owners: { name: string; how: HandOver; from: string | null; kills: number; you: boolean }[];
+  owners: { name: string; how: HandOver; from: string | null; kills: number; you: boolean; named?: string }[];
   /** Owners left out of the middle of a long lineage. */
   hidden: number;
   totalOwners: number;
@@ -358,10 +364,12 @@ export class WarfareGame {
       view: () => this.bagView(),
       rev: () => this.bagRev(),
       armour: () => ({ n: this.me.armour, max: this.me.maxArmour ?? 0 }),
-      op: (o: BagOp) => this.bagOp(o),
+      op: (o: BagOp) => { const ok = this.bagOp(o); if (ok && o.op.includes('stash')) this.save(); return ok; },
+      stash: () => this.stashView(),
       shop: () => this.shop(),
       trade: (o: BagOp) => this.trade(o),
       hand: (i: 0 | 1) => { this.pressedSwap = i; },
+      inspect: uid => this.inspect(uid),
     }, host.t, host.touch);
     // On a phone the page waits out the tap that asked for it, or its click lands on what opens under the thumb.
     this.cards = new SkillCards(host.cards, host.t, host.touch, op => this.skillOp(op));
@@ -392,7 +400,7 @@ export class WarfareGame {
 
   /** The Locker opened or shut: let go of everything held, so nothing walks or fires on behind it. */
   setMenu(open: boolean): void {
-    if (open) this.stopWatch();
+    if (open) { this.stopWatch(); if (this.inspecting) this.inspect(null); }
     this.menu = open;
     this.letGo();
     if (open) this.bag.setOpen(false);
@@ -402,7 +410,7 @@ export class WarfareGame {
 
   /** The skill tree, open or shut. Not while you are down, one of the dead or in the pit. */
   setSkills(open: boolean): void {
-    open &&= this.running && this.me.alive && !this.me.risen && !this.pit;
+    open &&= this.running && this.me.alive && !this.me.risen && !this.pit && !this.inspecting;
     if (open === this.treeOpen) return;
     this.treeOpen = open;
     this.host.skills.hidden = !open;
@@ -543,8 +551,34 @@ export class WarfareGame {
     if (!canTrade(this.me)) return null;
     // Two of them can be in reach: the nearer one answers.
     const far = (k: { x: number; y: number }) => Math.hypot(this.me.x - k.x, this.me.y - k.y);
-    const k = KEEPERS.filter(q => q.id !== 'ivy' && far(q) < KEEPER_REACH).sort((a, b) => far(a) - far(b))[0];
+    const k = KEEPERS.filter(q => q.id !== 'ivy' && far(q) < Math.min(KEEPER_REACH, far(STASH_AT))).sort((a, b) => far(a) - far(b))[0];
     return (k?.id as Exclude<KeeperId, 'ivy'> | undefined) ?? null;
+  }
+
+  /** At your stash, with no keeper nearer. Online only once the server has told you what is in it. */
+  private atStash(): boolean {
+    const { me } = this;
+    return canTrade(me) && (!this.net || !!me.stash) && Math.hypot(me.x - STASH_AT.x, me.y - STASH_AT.y) < KEEPER_REACH && !this.atKeeper();
+  }
+
+  /** What the use key does where you stand in Haven, before doors and crates. */
+  private useHere(): (() => void) | null {
+    const k = this.atKeeper(), p = this.atWall();
+    return k ? () => this.talk(k) : this.atStash() ? () => this.openStash() : p ? () => this.read(p) : null;
+  }
+
+  private openStash(): void {
+    this.keys.clear();
+    if (this.host.touch) setTimeout(() => this.bag.openStash(), 300); else this.bag.openStash(); // a beat later, as at Mags'
+  }
+
+  private stashView(): StashView {
+    const me = this.me, open = canTrade(me) && (!this.net || !!me.stash), size = sizer(this.world);
+    const pages = open ? stashOf(this.world, me).pages : [];
+    return {
+      open, cols: BAG_COLS, rows: STASH.rows, scrap: me.scrap ?? 0, next: nextPagePrice(pages.length),
+      pages: pages.map(p => cellsOf(p, uid => size(p.items.get(uid)!), uid => this.gunCell(p.items.get(uid)!)).items),
+    };
   }
 
   /** The board and the Hall, as this browser knows them. */
@@ -754,7 +788,7 @@ export class WarfareGame {
     const g = gunRecord(this.world.armory, serial);
     if (!g) return null;
     const order: KillType[] = ['player', 'walker', 'runner', 'bloater', 'brute', 'legendaryZombie'];
-    const all = g.owners.map(o => ({ name: o.id === ME ? this.host.t('warfare.you') : o.name, how: o.how, from: o.fromOwner ? nameOf(o.fromOwner) : null, kills: o.kills, you: o.id === ME }));
+    const all = g.owners.map(o => ({ name: o.id === ME ? this.host.t('warfare.you') : o.name, how: o.how, from: o.fromOwner ? nameOf(o.fromOwner) : null, kills: o.kills, you: o.id === ME, named: o.named }));
     // A long line keeps its first owner and the last four.
     const owners = all.length > 6 ? [all[0], ...all.slice(-4)] : all;
     return {
@@ -778,7 +812,7 @@ export class WarfareGame {
     if (what === 'nextThrow') { this.nextThrow(); return; }
     if (what === 'throw') { this.pressedThrow = true; return; }
     if (what === 'hit') { this.pressedHit = true; return; }
-    if (what === 'use') { const k = this.atKeeper(), p = this.atWall(); if (k) this.talk(k); else if (p) this.read(p); else this.pressedUse = true; return; }
+    if (what === 'use') { const go = this.useHere(); if (go) go(); else this.pressedUse = true; return; }
     if (what === 'heal') { this.heal(); return; }
     if (what === 'stance') { this.pressedStance = this.me.stance === 'stand' ? 'crouch' : this.me.stance === 'crouch' ? 'prone' : 'stand'; return; }
     if (what === 'reload') this.pressedReload = true;
@@ -791,10 +825,10 @@ export class WarfareGame {
    * a slow press is still a talk, opened when the thumb lifts (or its click would land on the page that opens).
    */
   holdUse(on: boolean): void {
-    const k = this.atKeeper(), p = this.atWall();
-    if (!on && this.slowTalk) { if (k) this.talk(k); else if (p) this.read(p); }
-    this.slowTalk = on && !!(k ?? p);
-    this.holdBarricade = on && !k && !p;
+    const go = this.useHere();
+    if (!on && this.slowTalk) go?.();
+    this.slowTalk = on && !!go;
+    this.holdBarricade = on && !go;
   }
   private slowTalk = false;
 
@@ -849,6 +883,7 @@ export class WarfareGame {
     const seen = (x: number, y: number, head?: number, lit?: boolean) => this.sees(x, y, head, lit);
     this.shake *= Math.exp(-dt * 7);
     const jolt = (n: number) => this.shake > 0.3 ? Math.sin(this.world.time * n) * this.shake : 0;
+    if (this.inspecting) return; // the gun screen covers the street: nothing of it is drawn
     const shown = this.playWatch();
     if (shown) this.view.render(shown.world, shown.lead.x, shown.lead.y, dt, seen, shown.lead);
     else this.view.render(this.world, this.camX + jolt(61), this.camY + jolt(47), dt, seen);
@@ -1506,6 +1541,7 @@ export class WarfareGame {
       const p = this.view.toScreen(k.x, k.y, 1.6);
       this.tag(this.host.t(`warfare.keeper.${k.id}`), p.x, p.y - 5, '#f0d6a0');
     }
+    if (this.me.inSafe && this.onScreen(STASH_AT.x, STASH_AT.y)) { const p = this.view.toScreen(STASH_AT.x, STASH_AT.y, 1.1); this.tag(this.host.t('warfare.stash.title'), p.x, p.y - 5, '#f0d6a0'); }
     // Your party: a teal tag even out of sight (their position is shared with you, nothing else).
     for (const m of party?.members ?? []) {
       if (m.me || !m.alive) continue;
@@ -1653,7 +1689,7 @@ export class WarfareGame {
     this.feedback.low = points > 0;
     if (this.treeOpen && (!living || this.pit)) this.setSkills(false);
     if (this.treeOpen) this.tree?.update(me.skills, me.inSafe);
-    this.cards.update(living && !this.pit && !this.bag.isOpen && !this.treeOpen ? points : 0, me.skills?.got ?? []);
+    this.cards.update(living && !this.pit && !this.bag.isOpen && !this.treeOpen && !this.inspecting ? points : 0, me.skills?.got ?? []);
     this.drawHitArcs();
     this.prompts = [];
     const pit = this.pit;
@@ -1669,7 +1705,7 @@ export class WarfareGame {
     if (me.alive && !me.risen) {
       if (!me.inSafe) this.drawStashes();
       this.drawPoint();
-      if (!this.drawTalkHint() && !this.drawWallHint() && !this.drawCrateHint() && !this.drawHeadHint() && !this.drawLootHint()) this.drawDoorHint();
+      if (!this.drawTalkHint() && !this.drawStashHint() && !this.drawWallHint() && !this.drawCrateHint() && !this.drawHeadHint() && !this.drawLootHint()) this.drawDoorHint();
       this.drawHeal();
       this.drawGains();
       for (const p of this.pointers()) {
@@ -1729,6 +1765,7 @@ export class WarfareGame {
       if (r.weapon && r.weapon !== 'radiation') put(t('warfare.dead.how', { gun: t(`warfare.item.${r.weapon}`), m: r.distM }), '#e8dcc4');
       put(t('warfare.dead.life', { r: r.level, time: clock(r.livedS), k: r.kills, z: r.dead }), '#c9b48a');
       if (r.dropped) put(t('warfare.dead.bag', { n: r.dropped }), '#c9b48a');
+      if (this.me.stash?.pages.some(p => p.bag.length)) put(t('warfare.stash.dead'), '#8fb37a');
     }
     put(foot, '#ffffff');
   }
@@ -1736,7 +1773,7 @@ export class WarfareGame {
   /** Where to go: the guide's next step, your dropped bag, and Haven when you are bitten, hurt or carrying Scrap. */
   private pointers(): Pointer[] {
     const me = this.me, t = this.host.t, out: Pointer[] = [];
-    if (this.atKeeper()) return out; // the button to talk to them stands where the arrows would
+    if (this.atKeeper() || this.atStash()) return out; // the button to talk to them stands where the arrows would
     const m = (x: number, y: number) => metres(Math.hypot(x - me.x, y - me.y));
     const c = MAP_PX / 2;
     const inHaven = Math.hypot(me.x - c, me.y - c) < HAVEN_RADIUS;
@@ -1845,6 +1882,12 @@ export class WarfareGame {
     return true;
   }
 
+  private drawStashHint(): boolean {
+    if (!this.atStash()) return false;
+    if (!this.bag.isStashing) this.prompt(STASH_AT.x, STASH_AT.y, -0.45, 'E', this.host.t('warfare.stash.open'));
+    return true;
+  }
+
   /** At the wall of today's best or the statue. */
   private drawWallHint(): boolean {
     const p = this.atWall();
@@ -1927,24 +1970,26 @@ export class WarfareGame {
     // Only the piles within reach count: the world's loot changes all the time out in the war zone
     // (drops, despawns, crates), and redrawing the Bag for that made it flicker under the mouse.
     const piles = this.nearPiles().map(p => `${p.id}=${p.items.map(i => `${i.id}x${i.qty}`).join('+')}`).join(',');
-    return `${me.invRev ?? 0}:${piles}:${me.alive}:${me.guns[0].serial}:${me.guns[1].serial}:${me.maxArmour ?? 0}:${me.using?.id ?? ''}:${me.scrap ?? 0}`;
+    return `${me.invRev ?? 0}:${piles}:${me.alive}:${me.guns[0].serial}:${me.guns[1].serial}:${me.maxArmour ?? 0}:${me.using?.id ?? ''}:${me.scrap ?? 0}:${me.stash?.rev ?? 0}`;
   }
 
   private nearPiles() {
     return this.world.loot.piles.filter(p => Math.hypot(p.x - this.me.x, p.y - this.me.y) <= LOOT_REACH);
   }
 
+  /** What a gun's square and card show beyond the item itself. */
+  private gunCell(inst: { serial?: string; ammo?: number }): Partial<BagCell> {
+    if (!inst.serial) return {};
+    const rec = this.world.armory.guns.get(inst.serial);
+    const atts: Partial<Record<Mount, string>> = {};
+    for (const a of rec?.attachments ?? []) { const m = itemDef(a.id)?.attachment?.mount; if (m) atts[m] = a.id; }
+    const held = this.me.guns.find(g => g.serial === inst.serial);
+    const kills = Object.values(rec?.kills ?? {}).reduce((a, b) => a + (b ?? 0), 0);
+    return { serial: inst.serial, ammo: held ? held.ammo : inst.ammo, atts, kills, name: rec?.name ?? undefined };
+  }
+
   bagView(): BagView {
-    const me = this.me, w = this.world, size = sizer(w);
-    const extra = (inst: { serial?: string; ammo?: number }) => {
-      if (!inst.serial) return {};
-      const rec = w.armory.guns.get(inst.serial);
-      const atts: Partial<Record<Mount, string>> = {};
-      for (const a of rec?.attachments ?? []) { const m = itemDef(a.id)?.attachment?.mount; if (m) atts[m] = a.id; }
-      const held = me.guns.find(g => g.serial === inst.serial);
-      const kills = Object.values(rec?.kills ?? {}).reduce((a, b) => a + (b ?? 0), 0);
-      return { serial: inst.serial, ammo: held ? held.ammo : inst.ammo, atts, kills };
-    };
+    const me = this.me, w = this.world, size = sizer(w), extra = (i: { serial?: string; ammo?: number }) => this.gunCell(i);
     const { items, equip } = cellsOf(me.inv, uid => size(me.inv.items.get(uid)!), uid => extra(me.inv.items.get(uid)!));
     const ground: BagPile[] = this.nearPiles().map(p => ({
       pile: p.id, of: p.of ? (w.soldiers.get(p.of)?.name ?? p.of) : undefined,
@@ -1958,6 +2003,27 @@ export class WarfareGame {
     if (this.net) { this.net.send('bag', op); return true; }
     return applyBagOp(this.world, this.me, op);
   }
+
+  // ── The gun screen (gunsmith.component.ts) ───────────────────────────────
+
+  private inspecting = false;
+  /** Open the gun screen on one of your guns, or shut it (null): the Bag is as you left it underneath. */
+  inspect(uid: number | null): void {
+    if (uid !== null && !gunView(this.world, this.me, uid)) return;
+    this.inspecting = uid !== null;
+    if (this.inspecting) { this.letGo(); this.net?.askRecord(); }
+    this.host.onInspect(uid);
+  }
+  /** The gun in a hand, for the Locker's way in. */
+  inspectHand(hand: 0 | 1): void {
+    const it = [...this.me.inv.items.values()].find(i => i.serial === this.me.guns[hand].serial);
+    if (it) this.inspect(it.uid);
+  }
+  gunView(uid: number): GunView | null { return this.me.alive && !this.me.risen ? gunView(this.world, this.me, uid) : null; }
+  gunWith(uid: number, mount: Mount, id: string | null) { return numbersWith(this.world, this.me, uid, mount, id); }
+  gunShot(v: GunView, w: number, h: number): Promise<GunShot | null> { return this.view.gunShot(v.weapon, v.mounts.flatMap(m => (m.att ? [[m.mount, m.att] as const] : [])), v.skin.color, w, h); }
+  gunRoom(): Promise<HTMLCanvasElement | null> { return this.view.gunRoom(); }
+  nameGun(uid: number, raw: string): boolean { return this.bagOp({ op: 'name', uid, name: cleanName(raw, GUN_NAME_MAX) ?? '' }); }
 
   /** Every pulse of the heartbeat sensor: who is near (offline the sim answers; online the server sends it). */
   private pulse(): void {
@@ -2333,6 +2399,12 @@ export class WarfareGame {
       const pit = this.pit;
       if (e.code === 'Escape' && pit) { e.preventDefault(); if (pit === 'watch') this.arena({ op: 'arena', do: 'leave' }); return; }
       if (this.treeOpen && (e.code === 'Escape' || (e.code === 'KeyK' && !e.repeat))) { e.preventDefault(); this.setSkills(false); return; }
+      if (this.inspecting && ['Escape', 'KeyB', 'KeyI', 'Tab'].includes(e.code)) {
+        e.preventDefault();
+        this.inspect(null);
+        if (e.code !== 'Escape') this.bag.setOpen(false);
+        return;
+      }
       if (e.code === 'Escape') { if (this.bag.isOpen) { e.preventDefault(); this.bag.setOpen(false); } else this.host.onMenu(); return; }
       if ((e.target as HTMLElement)?.closest?.('button, a, input, select')) return;
       this.net?.comeBack();
@@ -2357,10 +2429,8 @@ export class WarfareGame {
       if (e.code === 'KeyT' && !e.repeat) this.nextThrow();
       if (e.code === 'KeyV' && !e.repeat) this.pressedHit = true;
       if (e.code === 'KeyH' && !e.repeat) this.heal();
-      const keeper = e.code === 'KeyE' ? this.atKeeper() : null;
-      if (keeper) { this.keys.delete(e.code); if (!e.repeat) this.talk(keeper); return; }
-      const page = e.code === 'KeyE' && !e.repeat ? this.atWall() : null;
-      if (page) { this.read(page); return; }
+      const go = e.code === 'KeyE' ? this.useHere() : null;
+      if (go) { this.keys.delete(e.code); if (!e.repeat) go(); return; }
       if (e.code === 'KeyQ') this.pressedSwap = this.me.active === 0 ? 1 : 0;
       if (e.code === 'KeyC') this.pressedStance = this.me.stance === 'crouch' ? 'stand' : 'crouch';
       if (e.code === 'KeyM' && this.hasMap()) this.mapOpen = !this.mapOpen;
@@ -2551,6 +2621,21 @@ export class WarfareGame {
         }
         me.invRev = (me.invRev ?? 0) + 1;
       },
+      /** Take this gun in hand with these attachments on it, and open the gun screen (tests and screenshots). */
+      smith: (weapon: WeaponId, atts: string[] = []) => {
+        const w = this.world, me = this.me, size = sizer(w), slot = GUN_CLASS[weapon] === 'pistol' ? 'sidearm' as const : 'gun1' as const;
+        const has = () => [...me.inv.items.values()].find(i => i.id === weapon);
+        if (!has()) takeFromPile(w, me, spill(w, me.x, me.y, materialise(w, [{ id: weapon, qty: 1 }], me))!);
+        const it = has();
+        if (!it) return false;
+        applyBagOp(w, me, { op: 'equip', uid: it.uid, slot });
+        for (const id of atts) {
+          addToBag(me.inv, size, id, 1);
+          applyBagOp(w, me, { op: 'attach', uid: [...me.inv.items.values()].find(i => i.id === id)!.uid, gun: it.uid });
+        }
+        this.inspect(it.uid);
+        return true;
+      },
       /** Fill the bag with a spread of loot and drop a pile at your feet (screenshots and playtests). */
       giveKit: () => {
         const w = this.world, me = this.me, size = sizer(w);
@@ -2653,6 +2738,9 @@ export class WarfareGame {
       watching: () => this.watching && { ...this.watching.tape.view(), id: this.watching.viewer.on },
       /** Stand beside a keeper in Haven. */
       goKeeper: (id: KeeperId) => { const k = KEEPERS.find(q => q.id === id)!; Object.assign(this.me, { x: k.x + TILE * 0.9, y: k.y - TILE * 0.5, inSafe: true, combatUntil: 0 }); this.camX = this.me.x; this.camY = this.me.y; },
+      /** Stand at your stash in Haven. */
+      goStash: () => { Object.assign(this.me, { x: STASH_AT.x, y: STASH_AT.y + TILE * 1.2, inSafe: true, combatUntil: 0 }); this.camX = this.me.x; this.camY = this.me.y; },
+      stash: () => this.stashView(),
       scrap: (n: number) => { this.me.scrap = n; },
       market: () => marketView(this.world, this.me, !!this.net),
       /** Call the supply plane now, landing in `lands` seconds on the street `dx` tiles east of you; bots stay out of it. */
@@ -2733,6 +2821,7 @@ export class WarfareGame {
 const WALL_REACH = 2.1 * TILE;
 const WALLS = { today: HAVEN_LEADERS, hall: HAVEN_HALL, screen: HAVEN_SCREEN } as const;
 const TALK: Readonly<Record<Exclude<KeeperId, 'ivy'>, string>> = { mags: 'warfare.shop.talk', judge: 'warfare.bounty.talk', broker: 'warfare.market.talk', lucky: 'warfare.arena.talk' };
+const STASH_AT = { x: MAP_PX / 2 + HAVEN_STASH.dx * TILE, y: MAP_PX / 2 + HAVEN_STASH.dy * TILE };
 const KEEPERS = HAVEN_KEEPERS.map(k => ({ id: k.id, x: MAP_PX / 2 + k.dx * TILE, y: MAP_PX / 2 + k.dy * TILE }));
 
 function stickVector(s: Stick): { x: number; y: number; len: number } {

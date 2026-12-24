@@ -34,6 +34,8 @@ export type LedgerKind =
   | 'search' | 'loot' | 'pickup' | 'drop' | 'equip' | 'gunDetach' | 'use' | 'bank'
   // Mags' store (sim/shop.ts): name = item id, n = Scrap paid or received.
   | 'buy' | 'sell'
+  // The stash (sim/stash.ts): put in and taken out (name = item id, `n` = how many), and a page bought (`n` = Scrap).
+  | 'stash' | 'unstash' | 'stashPage'
   // Gun skins (sim/skins.ts): one bought (`name`, `n` kills spent, the gun), one put on a gun.
   | 'buySkin' | 'paint'
   // Rounds Mags fronted a soldier with none and no Scrap (sim/shop.ts RATION); `n` = rounds.

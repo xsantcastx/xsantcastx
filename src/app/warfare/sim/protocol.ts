@@ -9,9 +9,11 @@ import type { ChatChannel } from './chat';
 import type { WarEvent } from './world';
 import type { Stance, WeaponId } from './rules';
 import type { BagOp } from './bag';
+import { GUN_NAME_MAX } from './guns';
 import { tradeables } from './exchange';
 import { ARENA } from './arena';
 import { STOCK } from './shop';
+import { STASH_PAGES } from './stash';
 import { isBuild } from './builds';
 import type { SkillBook } from './skills';
 import { HUB, SKILLS } from './skill-tree';
@@ -22,7 +24,7 @@ import { POSTER_MAX, POSTER_MIN } from './bounty';
 import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 import type { ZombieKind } from './zombies';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. The same for hordes and skills (MeView.skills, the skill, unskill and build ops, the rank, horde and pop events). 13: the Arena (you can be put in the pit) and seasons. */
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. The same for hordes and skills (MeView.skills, the skill, unskill and build ops, the rank, horde and pop events), and for the stash (the stash ops and message). 13: the Arena (you can be put in the pit) and seasons. */
 export const PROTOCOL_VERSION = 13;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
@@ -177,13 +179,13 @@ const NAME_MAX = 16;
 /** Half of an emoji (a surrogate without its partner): shows as a box and some databases reject it. */
 export const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
 
-/** Trimmed, printable, at most 16 characters (never a split emoji or a trailing space); null when nothing usable is left. */
-export function cleanName(raw: unknown): string | null {
+/** Trimmed, printable, at most `max` characters (never a split emoji or a trailing space); null when nothing usable is left. */
+export function cleanName(raw: unknown, max = NAME_MAX): string | null {
   if (typeof raw !== 'string') return null;
   // eslint-disable-next-line no-control-regex
   const s = raw.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '').replace(LONE_SURROGATE, '').trim();
   // Cut by characters, not UTF-16 units (never half an emoji), then trim again (never a trailing space).
-  const cut = Array.from(s).slice(0, NAME_MAX).join('').trim();
+  const cut = Array.from(s).slice(0, max).join('').trim();
   return cut || null;
 }
 
@@ -234,6 +236,8 @@ export interface BagStateMsg {
   /** Kills to spend and skins bought per gun model, and the skins on the two guns in hand by serial (sim/skins.ts). */
   skins: SkinBook;
   paint: Record<string, string>;
+  /** What your named guns are called, by serial. */
+  names?: Record<string, string>;
   /** Their pets (sim/pets.ts). */
   pets?: PetBook;
   /** Medicine being used: [item id, sim time it takes effect]. */
@@ -242,6 +246,8 @@ export interface BagStateMsg {
   banner?: BannerState;
   days?: number[];
 }
+/** Server → its owner only, when their stash changed (sim/stash.ts): what lies where on each page, and the parts on its guns. An older browser ignores it. */
+export interface StashMsg { pages: [number, number, number, 0 | 1][][]; items: ItemView[]; atts: Record<string, string[]> }
 /** Server → its owner, once per heartbeat-sensor pulse: [x, y, 1 = the dead]. */
 export interface BeatMsg { b: [number, number, 0 | 1][] }
 
@@ -279,6 +285,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
     case 'use': return uid !== null ? { op: 'use', uid } : null;
     case 'buySkin':
     case 'paint': return typeof r['id'] === 'string' && skinDef(r['id']) && (r['hand'] === 0 || r['hand'] === 1) ? { op: r['op'], hand: r['hand'], id: r['id'] } : null;
+    case 'name': return uid !== null && typeof r['name'] === 'string' ? { op: 'name', uid, name: cleanName(r['name'], GUN_NAME_MAX) ?? '' } : null;
     case 'arena': switch (r['do']) {
       case 'watch': case 'leave': return { op: 'arena', do: r['do'] };
       case 'fight': return r['size'] === 1 || r['size'] === 2 ? { op: 'arena', do: 'fight', size: r['size'] } : null;
@@ -312,6 +319,16 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       return n !== null ? { op: r['op'], n } : null;
     }
     case 'xcollect': return { op: 'xcollect' };
+    case 'stash': case 'unstash': case 'stashMove': {
+      const x = int(r['x'], 0, 63), y = int(r['y'], 0, 63), page = int(r['page'], 0, STASH_PAGES - 1);
+      const cell = x !== null && y !== null ? { x, y, rot: r['rot'] === true } : null, anywhere = r['x'] === undefined && r['y'] === undefined;
+      if (uid === null || (!cell && !anywhere)) return null;
+      if (r['op'] === 'unstash') return { op: 'unstash', uid, ...cell };
+      if (page === null) return null;
+      if (r['op'] === 'stash') return { op: 'stash', uid, page, ...cell };
+      return cell ? { op: 'stashMove', uid, page, ...cell } : null;
+    }
+    case 'stashAll': case 'stashSort': case 'stashPage': return { op: r['op'] };
     case 'take': {
       const pile = int(r['pile'], 1, 1e9);
       if (pile === null) return null;

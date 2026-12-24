@@ -39,6 +39,8 @@ export interface Inventory {
   equip: Partial<Record<EquipSlot, number>>;
   /** Item ids are unique on the whole front (items move between bags and the ground), so one counter is shared. */
   uids: UidSource;
+  /** A stash page's fixed height (sim/stash.ts). The bag has none: its rows come from what is worn. */
+  rows?: number;
 }
 
 export interface UidSource { n: number }
@@ -55,8 +57,9 @@ export function newItem(inv: Inventory, id: string, qty = 1, extra: Partial<Item
   return it;
 }
 
-/** Bag rows: 4, plus the backpack's and belt's. */
+/** Bag rows: 4, plus the backpack's and belt's (a stash page: its own). */
 export function bagRows(inv: Inventory): number {
+  if (inv.rows) return inv.rows;
   let rows = BAG_BASE_ROWS;
   for (const slot of ['back', 'belt'] as GearSlot[]) {
     const uid = inv.equip[slot];
@@ -248,3 +251,29 @@ export function equip(inv: Inventory, size: Sizer, uid: number, slot: EquipSlot)
 
 /** Every item this soldier carries, bag and body. */
 export const allItems = (inv: Inventory): ItemInst[] => [...inv.items.values()];
+
+/**
+ * Pour part stacks of the same thing in the bag into each other (fullest first) and free the emptied
+ * cells. Used when a save is read, so boxes kept under an older, smaller stack size join up.
+ */
+export function mergeStacks(inv: Inventory): void {
+  const byId = new Map<string, ItemInst[]>();
+  for (const p of inv.bag) {
+    const it = inv.items.get(p.uid);
+    const cap = it ? itemDef(it.id)?.stack ?? 1 : 1;
+    if (!it || cap <= 1 || it.serial || it.head !== undefined) continue;
+    (byId.get(it.id) ?? byId.set(it.id, []).get(it.id)!).push(it);
+  }
+  for (const stacks of byId.values()) {
+    if (stacks.length < 2) continue;
+    const cap = itemDef(stacks[0].id)!.stack;
+    stacks.sort((a, b) => b.qty - a.qty);
+    for (let i = 0, j = stacks.length - 1; i < j;) {
+      const room = cap - stacks[i].qty;
+      if (room <= 0) { i++; continue; }
+      const n = Math.min(room, stacks[j].qty);
+      stacks[i].qty += n; stacks[j].qty -= n;
+      if (!stacks[j].qty) { release(inv, stacks[j].uid); j--; }
+    }
+  }
+}

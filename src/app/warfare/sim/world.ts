@@ -11,11 +11,12 @@
  *   step(w, 1 / 60);             // fixed steps
  *   w.events                     // shots, hits and kills since the last drain
  */
+import type { Stash } from './stash';
 import { type Arena, arenaTick, createArena, everybody, type PitDay, type PitStash, seesPit } from './arena';
 import { type ArmsHooks, type ArmsState, armsTick, blinded, createArms, dealt, smoked, smokeReach, useArms } from './arms';
 import {
   createArmory, dropGun, gunDamage, gunHit, gunPlayerKill, gunRecord, gunShot, gunSummary, gunZombieKill, issueGun,
-  nameGun, settleKillLoot, type Armory, type GunSummary,
+  settleKillLoot, type Armory, type GunSummary,
 } from './guns';
 import { createRecap, type Recap, recapTick } from './recap';
 import { createTape, screenTick, type Tape } from './warscreen';
@@ -145,6 +146,8 @@ export interface Soldier {
   invRev?: number;
   /** Banked Scrap: yours for good, kept through death (sim/loot.ts bankValuables). */
   scrap?: number;
+  /** What lies safe in Haven, kept through death (sim/stash.ts); players only, made the first time it is opened. */
+  stash?: Stash;
   /** Mags fronts rounds again from this time (sim/shop.ts RATION). */
   rationAt?: number;
   /** Kills to spend on skins and the skins bought, per gun model (sim/skins.ts): yours for good, like the Scrap. */
@@ -550,13 +553,7 @@ function rearm(w: World, s: Soldier): void {
 /** The HUD's and gun card's view of the gun in this soldier's hands. */
 export function activeGunSummary(w: World, id: string): GunSummary | null {
   const s = w.soldiers.get(id);
-  return s && !s.pit && !inPit(s.x, s.y) ? gunSummary(w.armory, s.guns[s.active].serial, s.id) : null;
-}
-
-/** Name the gun in your hands: only its first Veteran owner, once. */
-export function nameActiveGun(w: World, id: string, name: string): boolean {
-  const s = w.soldiers.get(id);
-  return !!s && nameGun(w.armory, w.ledger, w.time, s.guns[s.active].serial, s, name);
+  return s && !s.pit && !inPit(s.x, s.y) ? gunSummary(w.armory, s.guns[s.active].serial) : null;
 }
 
 export function moveSoldier(w: World, s: Soldier, dt: number): void {

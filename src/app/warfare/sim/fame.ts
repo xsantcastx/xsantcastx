@@ -102,7 +102,8 @@ function read(w: World): void {
     else if (row.kind === 'kingSlain') {
       w.fame.slayers = [{ id: s.id, name: s.name, at: row.t, ...(row.weapon ? { weapon: row.weapon } : {}), ...gunName(w, row.serial) }, ...w.fame.slayers].slice(0, FAME.hall);
       w.fame.rev++;
-    } else if (row.kind === 'gunTier' && row.tier === GUN_TIERS.length - 1 && row.weapon && !w.fame.legends.some(l => l.weapon === row.weapon)) {
+    } else if (row.kind === 'gunNamed') gun(w, row);
+    else if (row.kind === 'gunTier' && row.tier === GUN_TIERS.length - 1 && row.weapon && !w.fame.legends.some(l => l.weapon === row.weapon)) {
       w.fame.legends.push({ weapon: row.weapon, id: s.id, name: s.name, gun: gunName(w, row.serial).gun ?? '', at: row.t });
       w.fame.rev++;
     }

@@ -14,7 +14,7 @@
 import type { BuildId } from './builds';
 import { type ArenaOp, arenaOp } from './arena';
 import { readyThrowable } from './arms';
-import { gunRecord } from './guns';
+import { gunRecord, nameGun } from './guns';
 import {
   addToBag, bagRows, blockFree, createInventory, equip, equipped, inBag, type Inventory, type ItemInst, moveInBag, newItem, release, rowsEmptyFrom, slotOf,
 } from './inventory';
@@ -27,6 +27,7 @@ import { postBounty, turnIn } from './bounty';
 import { buyOffer, cancelOffer, collectBox, offerBuy, offerSell } from './exchange';
 import { callPet, type PetId } from './pets';
 import { follow, learn, less, more, skillsOf, unlearn } from './skills';
+import { stashOp, type StashOp } from './stash';
 import { buySkin, paintGun, wearSkins } from './skins';
 import { setBanner } from './territory';
 import type { BagStateMsg, ItemView } from './protocol';
@@ -52,6 +53,8 @@ export type BagOp =
   | { op: 'build'; id: BuildId }
   | { op: 'buySkin'; hand: 0 | 1; id: string }
   | { op: 'paint'; hand: 0 | 1; id: string }
+  /** Name one of your guns (empty: its model's name again). */
+  | { op: 'name'; uid: number; name: string }
   | { op: 'banner'; id: string }
   | { op: 'pet'; id: PetId | null }
   // The Exchange (sim/exchange.ts): sell this, buy that offer, wish for one, take an offer back, empty the box.
@@ -60,6 +63,8 @@ export type BagOp =
   | { op: 'xwish'; id: string; price: number }
   | { op: 'xback'; n: number }
   | { op: 'xcollect' }
+  // The stash in Haven (sim/stash.ts).
+  | StashOp
   | ArenaOp;
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
@@ -129,7 +134,11 @@ export function handStats(w: World, s: Soldier, k: 0 | 1 = s.active): GunStats {
   const g = s.guns[k];
   if (inPit(s.x, s.y)) return gunStats(g.id, []); // lent by the Arena
   const rec = gunRecord(w.armory, g.serial);
-  const st = gunStats(g.id, rec ? rec.attachments.map(a => a.id) : []);
+  return powered(s, gunStats(g.id, rec ? rec.attachments.map(a => a.id) : []));
+}
+
+/** A gun's numbers with this soldier's skills on top (sim/skills.ts). */
+export function powered(s: Soldier, st: GunStats): GunStats {
   if (!s.skills?.got.length || s.pit) return st;
   const sk = skillsOf(s);
   return {
@@ -239,6 +248,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'build': if (!follow(w, s, op.id)) return false; refreshGear(s); return true;
     case 'buySkin': ok = buySkin(w, s, op.hand, op.id); break;
     case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
+    case 'name': { const g = gunItem(s, op.uid); ok = !!g && nameGun(w.armory, w.ledger, w.time, g.serial!, s, op.name); break; }
     case 'banner': ok = setBanner(w, s, op.id); break;
     case 'pet': ok = callPet(s, op.id); break;
     case 'xsell': ok = offerSell(w, s, op, op.price); break;
@@ -246,6 +256,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'xwish': ok = offerBuy(w, s, op.id, op.price); break;
     case 'xback': ok = cancelOffer(w, s, op.n); break;
     case 'xcollect': ok = collectBox(w, s); break;
+    case 'stash': case 'unstash': case 'stashMove': case 'stashAll': case 'stashSort': case 'stashPage': ok = stashOp(w, s, op); break;
   }
   if (ok) s.invRev = (s.invRev ?? 0) + 1;
   return ok;
@@ -393,7 +404,7 @@ export function learnGuns(w: World, atts: Record<string, string[]>, items: reado
     if (g) { g.attachments = attachments; continue; }
     const weapon = itemDef(items.find(v => v[3] === serial)?.[1] ?? '')?.gun?.weapon;
     if (weapon) w.armory.guns.set(serial, {
-      serial, weapon, createdAt: 0, name: null, namer: null, kp: 0, tier: 0, kills: {}, shots: 0, hits: 0, damage: 0, longestKill: 0,
+      serial, weapon, createdAt: 0, name: null, kp: 0, tier: 0, kills: {}, shots: 0, hits: 0, damage: 0, longestKill: 0,
       victims: {}, trophies: [], attachments, owners: [], holder: null, lastPaid: {},
     });
   }
@@ -401,10 +412,11 @@ export function learnGuns(w: World, atts: Record<string, string[]>, items: reado
 
 /** The server's view of one soldier's bag for its owner. */
 export function bagState(w: World, s: Soldier): BagStateMsg {
-  const paint: Record<string, string> = {};
+  const paint: Record<string, string> = {}, names: Record<string, string> = {};
+  for (const i of s.inv.items.values()) { const name = i.serial && gunRecord(w.armory, i.serial)?.name; if (name) names[i.serial!] = name; }
   for (const g of s.guns) { const skin = gunRecord(w.armory, g.serial)?.skin; if (skin) paint[g.serial] = skin; }
   return {
-    skins: s.skins ?? {}, paint, ...(s.pets ? { pets: s.pets } : {}),
+    skins: s.skins ?? {}, paint, names, ...(s.pets ? { pets: s.pets } : {}),
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
     equip: { ...s.inv.equip }, atts: gunParts(w, s.inv.items.values()), scrap: s.scrap ?? 0, ...(s.using ? { using: [s.using.id, s.using.until] as [string, number] } : {}),
     ...(s.banner ? { banner: s.banner } : {}), ...(s.days?.length ? { days: s.days } : {}),
@@ -426,6 +438,8 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
   s.days = m.days;
   s.pets = m.pets;
   for (const g of s.guns) { const r = w.armory.guns.get(g.serial); if (r) r.skin = m.paint[g.serial]; }
+  // A server from before names in the bag says nothing of them.
+  if (m.names) for (const i of s.inv.items.values()) { const r = i.serial && w.armory.guns.get(i.serial); if (r) r.name = m.names[i.serial!] ?? null; }
   s.invRev = (s.invRev ?? 0) + 1;
   refreshGear(s);
 }

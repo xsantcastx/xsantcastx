@@ -19,12 +19,13 @@ import type { FrontRoomConnection } from './colyseus-sdk';
 import { itemDef } from '../sim/items';
 import { drainLedger, type LedgerEntry } from '../sim/ledger';
 import { applyArena, type ArenaMsg } from '../sim/arena';
+import { applyStash } from '../sim/stash';
 import type { FameView } from '../sim/fame';
 import { applyOpeningState } from '../sim/houses';
 import {
   applyMeDelta, FRONT_ROOM, type JoinOptions, LEAVE, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
   type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
-  type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg, type WatchMsg,
+  type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg, type StashMsg, type WatchMsg,
 } from '../sim/protocol';
 import { applyBagState, type Blip, handStats } from '../sim/bag';
 import type { MarketMsg } from '../sim/exchange';
@@ -137,6 +138,7 @@ export class FrontNet {
   private inbox: SnapshotMsg[] = [];
   /** The slower messages, newest only, put into the world on the next step; and the last heartbeat pulse. */
   private bagIn: BagStateMsg | null = null;
+  private stashIn: StashMsg | null = null;
   private groundIn: GroundMsg | null = null;
   private boardIn: BoardMsg | null = null;
   private supplyIn: SupplyMsg | null = null;
@@ -226,6 +228,7 @@ export class FrontNet {
       on<SysMsg>('sys', m => this.social?.sys(m));
       on<InviteMsg>('invite', m => this.social?.invite(m));
       on<BagStateMsg>('bag', m => { this.bagIn = m; });
+      on<StashMsg>('stash', m => { this.stashIn = m; });
       on<BeatMsg>('beat', m => { this.beat = m.b.map(([x, y, d]) => ({ x, y, dead: d === 1 })); });
       on<LookMsg>('look', m => { Object.assign(this.lookIn, m); });
       on<GroundMsg>('ground', m => { this.groundIn = this.mine(m); });
@@ -383,7 +386,7 @@ export class FrontNet {
 
   /** The slower messages that came in since the last step. */
   private takeIn(world: World, me: Soldier): void {
-    if (this.fresh) { this.askRecord(); this.fresh = false; world.armory.guns.clear(); for (const id of [...world.soldiers.keys()]) if (id !== this.meId) world.soldiers.delete(id); }
+    if (this.fresh) { me.stash = undefined; this.askRecord(); this.fresh = false; world.armory.guns.clear(); for (const id of [...world.soldiers.keys()]) if (id !== this.meId) world.soldiers.delete(id); }
     if (this.rosterIn) {
       this.rosterIn = false;
       for (const [id, name] of Object.entries(this.roster)) if (id !== this.serverId) (world.soldiers.get(id) ?? this.addOther(world, id)).name = name;
@@ -392,6 +395,7 @@ export class FrontNet {
     for (const [id, look] of Object.entries(this.lookIn)) applyLook(world, world.soldiers.get(id) ?? this.addOther(world, id), look);
     this.lookIn = {};
     if (this.bagIn) { applyBagState(world, me, this.bagIn); this.bagIn = null; }
+    if (this.stashIn) { applyStash(world, me, this.stashIn); this.stashIn = null; }
     if (this.groundIn) { applyGround(world, this.groundIn); Object.assign(this.names, this.groundIn.names); this.groundIn = null; }
     if (this.boardIn) { applyBoard(world, this.meId, this.boardIn); this.boardIn = null; }
     if (this.tracksIn.length) applyTracks(world, this.tracksIn.splice(0));
