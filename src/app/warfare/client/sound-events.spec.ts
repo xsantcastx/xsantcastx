@@ -17,7 +17,8 @@ function listening() {
   inside.soldier(me); inside.soldier(foe);
   const hear = (...events: WarEvent[]) => { heard.length = 0; events.forEach(e => sound.event(e)); return [...heard]; };
   const after = (s: number) => { heard.length = 0; w.time += s; inside.comeDue(); return [...heard]; };
-  return { w, me, foe, hear, after };
+  const step = (s: object) => { heard.length = 0; inside.soldier(s); return [...heard]; };
+  return { w, me, foe, hear, after, step };
 }
 const shot = (by: string, x1: number, y1: number, x2: number, y2: number, weapon: 'ridgeback' | 'mule12' | 'longreach' = 'ridgeback'): WarEvent => ({ type: 'shot', by, weapon, x1, y1, x2, y2 });
 
@@ -49,6 +50,21 @@ describe('warfare sound: what is heard of the war', () => {
     expect(burst('molotov')).toEqual(['bottle', 'fire']);
     expect(burst('smoke')).toEqual(['smoke']);
     expect(burst('flashbang')).toEqual(['flashbang']);
+  });
+
+  it('a creature roars as it comes, then each blow and big move is heard once', () => {
+    const { w, foe, hear, step } = listening();
+    const on = { id: 'wolf' as const, until: w.time + 25, hp: 190, max: 190, hitAt: 0, moveAt: 0, hits: 0, moves: 0 };
+    foe.beast = { charge: 0, on };
+    expect(hear({ type: 'beast', what: 'on', by: 'foe', form: 'wolf', x: foe.x, y: foe.y })).toContain('howl');
+    expect(step(foe)).toEqual([]);
+    on.hits++;
+    expect(step(foe)).toEqual(['swipe', 'snarl']);
+    on.hits++;
+    expect(step(foe)).toEqual(['swipe']); // its throat rests
+    on.moves++;
+    expect(step(foe)).toEqual(['snarl', 'swipe']);
+    expect(step(foe)).toEqual([]);
   });
 
   it('a burst into you is every hit but one cry', () => {

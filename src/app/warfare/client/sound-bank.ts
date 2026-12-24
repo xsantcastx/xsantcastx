@@ -18,7 +18,7 @@ export interface SoundDef {
    */
   later?: Later;
 }
-export type Later = 'rain' | 'storm' | 'wind' | 'supply' | 'arms' | 'night' | 'horde' | 'pets' | 'arena' | 'war';
+export type Later = 'rain' | 'storm' | 'wind' | 'supply' | 'arms' | 'night' | 'horde' | 'pets' | 'arena' | 'war' | 'forms';
 
 export const SOUNDS = {
   // Guns carry in the order the dead hear them (sim/zombies.ts GUN_NOISE), and well past the edge of the screen:
@@ -96,6 +96,14 @@ export const SOUNDS = {
   drone: { takes: 1, gain: 0.14, range: 320, later: 'pets' },
   gong: { takes: 1, gain: 0.5, range: 700, later: 'arena' },
   cheer: { takes: 2, gain: 0.7, range: 700, later: 'arena' },
+  // The creatures soldiers turn into (sim/forms.ts). Whoever turns is heard two streets away: run, or come and see.
+  howl: { takes: 1, gain: 0.7, range: 1500, later: 'forms' },
+  snarl: { takes: 2, gain: 0.6, range: 700, later: 'forms' },
+  spit: { takes: 2, gain: 0.5, range: 600, later: 'forms' },
+  chitter: { takes: 1, gain: 0.7, range: 1100, later: 'forms' },
+  shriek: { takes: 2, gain: 0.5, range: 1300, later: 'forms' },
+  servo: { takes: 1, gain: 0.6, range: 1100, later: 'forms' },
+  rocket: { takes: 1, gain: 0.75, range: 1700, later: 'forms' },
   // The war's news: your point under attack, a banner going up, and money for something done.
   horn: { takes: 1, gain: 0.3, later: 'war' },
   flag: { takes: 1, gain: 0.16, range: 800, later: 'war' },

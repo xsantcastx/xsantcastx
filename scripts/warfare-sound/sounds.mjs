@@ -136,5 +136,12 @@ export const RECIPES = {
   flag: [1, null],
   drum: [1, null],
   cash: [1, null],
+  howl: [1, null],
+  snarl: [2, null],
+  spit: [2, null],
+  chitter: [1, null],
+  shriek: [2, null],
+  servo: [1, null],
+  rocket: [1, null],
   bed_storm: [1, null],
 };

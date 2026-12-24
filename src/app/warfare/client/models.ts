@@ -109,8 +109,14 @@ const OUTFITS: Readonly<Record<string, readonly Outfit[]>> = {
   bloated: [O(0xaca06c, 0xa3935c, 0x5a4a38), O(0xb8a07c, 0xb08a60, 0x44444a)],
 };
 
+/** A soldier turned ghoul is not one of the crowd: ash white, soaked red from the waist down. */
+const CHANGED: Outfit = O(0xb9b6b0, 0xb9b6b0, 0x5a0f0c);
+
+/** The edge light also brightens a soldier's drab cloth; creatures keep to the dark they were painted in. */
+const CREATURE_DARK = 0.72;
+
 /** The dead whose LOD1 files carry every clip (scripts/warfare-forge/clips.py). */
-const LIGHT_BODIES = /\/(walker|runner|ghoul|soldier_zombie|bloated|brute)$/;
+const LIGHT_BODIES = /\/(walker|runner|ghoul|soldier_zombie|bloated|brute|form_\w+)$/;
 /** Bosses few will see today: fetched when one is about (wake), not with the rest. */
 const LATE: readonly UndeadKind[] = ['king', 'foreman'];
 export type Boss = 'king' | 'foreman';
@@ -489,6 +495,20 @@ export class WarModels {
     return fig;
   }
 
+  /**
+   * A creature somebody turned into (client/forms3d.ts), rimmed as `cast`: a new body when `have` is not the best there is,
+   * the ghoul's while the file is on its way. `split`: arms and legs move apart, so it bites as it runs.
+   */
+  creature(name: string, cast: Cast, split: boolean, have: Group | null): Group | null {
+    const own = this.ready(`characters/${name}`), as = own ? name : 'ghoul', g = own ?? this.files.get('characters/ghoul');
+    if (!g || have?.userData['as'] === as) return have;
+    this.noteEyes(g);
+    const fig = this.wrap(cloneSkinned(g.scene), g.animations, split || !own);
+    fig.traverse(o => { const m = o as Mesh; if (m.isMesh) m.material = this.copy(m.material as MeshStandardMaterial, `form-${cast}`, { cast, outfit: as === 'ghoul' ? CHANGED : undefined }, c => { c.color.multiplyScalar(CREATURE_DARK); }); });
+    fig.userData['as'] = as;
+    return fig;
+  }
+
   /** One of Haven's keepers (Mags, Doc Ivy): a single model that idles, or talks when you are close. */
   async person(file: string): Promise<Group | null> {
     const g = await this.file(`characters/${file}`);
@@ -641,10 +661,10 @@ const CROUCH_WALK_PACE = 0.45, CRAWL_PACE = 0.6;
 const PACE = SOLDIER_SPEED / TILE;
 /** The same for the recorded walks and runs, in leg lengths a second, so it fits every body (ModelRig.leg). */
 const GAIT: Readonly<Record<string, number>> = { walk: 1.16, run: 2.88 };
-const DEAD_GAIT: Readonly<Record<string, number>> = { walk: 1, walk2: 0.79, walk3: 0.8, run: 2.81 };
+export const DEAD_GAIT: Readonly<Record<string, number>> = { walk: 1, walk2: 0.79, walk3: 0.8, run: 2.81 };
 /** Faster than this and steps blur into a flicker; the last bit of speed is let slide. */
 const FASTEST = 1.9;
-const step = (gait: Readonly<Record<string, number>>, clip: string, rig: ModelRig, fig: Object3D, speed: number) =>
+export const step = (gait: Readonly<Record<string, number>>, clip: string, rig: ModelRig, fig: Object3D, speed: number) =>
   Math.min(FASTEST, Math.max(0.55, speed / ((gait[clip] ?? 1) * rig.leg * fig.scale.x)));
 
 /** How a figure is really moving: tiles a second, and which way against where it looks (radians, 0 = straight ahead). */

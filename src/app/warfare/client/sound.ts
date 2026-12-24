@@ -13,6 +13,7 @@ import { bodyOf, everybody } from '../sim/arena';
 import { handStats } from '../sim/bag';
 import { irradiated, MELTDOWN } from '../sim/meltdown';
 import { HAVEN_RADIUS, inPit, MAP_PX, PIT, TILE, WEAPONS, type WeaponId } from '../sim/rules';
+import { type FormId, formOf } from '../sim/forms';
 import { itemDef, type Rarity } from '../sim/items';
 import type { SupplyDrop } from '../sim/supply';
 import { holdsIt, TERRITORIES } from '../sim/territory';
@@ -38,6 +39,20 @@ const JUMP = 30;
 /** Only the closest dead speak, so a horde is a crowd and not a wall of noise. */
 const SPEAKERS = 5;
 const LOW_HP = 30;
+/**
+ * What each creature (sim/forms.ts) sounds like: as it comes, at every blow, and in its big move. [sound, loudness, pitch].
+ * The blow's own swipe is quick; its throat is heard only once in `GROWL_S`, or a fight is one long growl.
+ */
+type Voice = readonly (readonly [SoundName, number, number])[];
+const FORM_VOICE: Readonly<Record<FormId, { comes: Voice; blow: Voice; throat: Voice; big: Voice }>> = {
+  ghoul: { comes: [['screech', 1.3, 0.8]], blow: [['swipe', 1, 1.1]], throat: [['hunt', 0.6, 1.1]], big: [['screech', 1.5, 1], ['hunt', 1.2, 0.8]] },
+  brute: { comes: [['roar', 0.9, 1.05]], blow: [['swipe', 1.4, 0.65], ['stomp', 0.8, 1.2]], throat: [['hunt', 0.9, 0.65]], big: [['stomp', 2, 0.9], ['blast', 0.7, 0.8], ['hunt', 1.2, 0.6]] },
+  wolf: { comes: [['howl', 1, 1], ['snarl', 0.8, 0.9]], blow: [['swipe', 1, 1]], throat: [['snarl', 0.7, 1.1]], big: [['snarl', 1.2, 0.9], ['swipe', 1.2, 0.7]] },
+  spider: { comes: [['chitter', 1.2, 0.85], ['screech', 0.6, 0.6]], blow: [['spit', 0.8, 1]], throat: [['chitter', 0.35, 1.2]], big: [['spit', 1.3, 0.7], ['chitter', 0.8, 1]] },
+  bat: { comes: [['shriek', 1.2, 0.8], ['flag', 2, 0.8]], blow: [['swipe', 0.9, 1.2]], throat: [['shriek', 0.45, 1.25]], big: [['shriek', 1, 1.05], ['flag', 2, 1]] },
+  machine: { comes: [['servo', 1.2, 1], ['stomp', 1.2, 1]], blow: [['shot_hornet', 1, 0.8]], throat: [], big: [['rocket', 1, 1], ['bolt', 1, 0.8]] },
+};
+const GROWL_S = 1.8;
 /** When each part of a reload is heard, as a share of the reload. */
 const RELOAD_PARTS: readonly (readonly [number, SoundName])[] = [[0.04, 'mag_out'], [0.55, 'mag_in'], [0.85, 'bolt']];
 const SHELL_PARTS: readonly (readonly [number, SoundName])[] = [[0.1, 'shell_in'], [0.28, 'shell_in'], [0.46, 'shell_in'], [0.64, 'shell_in'], [0.88, 'bolt']];
@@ -69,7 +84,7 @@ export function readSoundSettings(): SoundSettings {
 
 interface Take { buffer: AudioBuffer; /** Where the sound starts (MP3 files open with a little silence). */ at: number }
 /** What was last heard of a soldier, to notice what changed. */
-interface Ear { x: number; y: number; walked: number; reload: number; part: number; swings: number; /** No second cry before this, and when the pet speaks next. */ cry: number; pet: number; risen: boolean }
+interface Ear { x: number; y: number; walked: number; reload: number; part: number; swings: number; /** No second cry before this, and when the pet speaks next. */ cry: number; pet: number; risen: boolean; /** Of a creature: its blows and big moves so far, and its next growl. */ blows: number; bigs: number; growl: number }
 /** A long sound still playing, placed anew as you and its maker move. */
 interface Held { name: SoundName; at: { x: number; y: number }; vol: number; gain: GainNode; lp: BiquadFilterNode; pan: StereoPannerNode | null }
 interface Throat { x: number; y: number; walked: number; next: number; hunting: boolean }
@@ -354,6 +369,23 @@ export class WarSound {
         break;
       case 'blast': this.play('blast', e, 'blast'); break;
       case 'pop': this.play('hit_flesh', e, 'pop', 1.6, 0.6); break;
+      // A creature's blows and big moves are read off its counters (`creature`); here is what those cannot say.
+      case 'beast': {
+        const ear = this.ears.get(e.by);
+        if (e.what === 'on') {
+          void this.need('forms');
+          if (ear) ear.blows = ear.bigs = 0;
+          this.say(FORM_VOICE[e.form].comes, e, e.by);
+          this.play('hit_flesh', e, `t${e.by}`, 1.4, 0.6);
+        } else if (e.what === 'off') this.play('swipe', e, e.by, 1, 0.6);
+        else if (e.what === 'broke') { this.play(e.form === 'machine' ? 'armour_break' : 'zombie_die', e, e.by, 1.2, 0.8); this.play('hit_flesh', e, `t${e.by}`, 1.6, 0.6); }
+        else if (e.what === 'land') this.play('stomp', e, `t${e.by}`, 1.6, 1.1);
+        else if (e.what === 'quake') this.play('stomp', e, `t${e.by}`, 0.9);
+        else if (e.what === 'web') this.play('spit', { x: e.x2 ?? e.x, y: e.y2 ?? e.y }, `t${e.by}`, 1, 0.5);
+        else if (e.what === 'rocket') this.play('frag', { x: e.x2 ?? e.x, y: e.y2 ?? e.y }, `t${e.by}`);
+        else if (e.what === 'wreck') this.play('frag', e, `t${e.by}`, 1.1, 0.9);
+        break;
+      }
       case 'rank': if (e.who === me) { this.play('drum'); this.play('find_epic', undefined, '', 1.2); } break;
       // Zombies vs Humans (sim/siege.ts).
       case 'siege':
@@ -565,7 +597,7 @@ export class WarSound {
 
   private soldier(s: Soldier): void {
     let e = this.ears.get(s.id);
-    if (!e) this.ears.set(s.id, e = { x: s.x, y: s.y, walked: 0, reload: 0, part: 0, swings: 0, cry: 0, pet: this.world.time + Math.random() * PET_S[1], risen: !!s.risen });
+    if (!e) this.ears.set(s.id, e = { x: s.x, y: s.y, walked: 0, reload: 0, part: 0, swings: 0, cry: 0, pet: this.world.time + Math.random() * PET_S[1], risen: !!s.risen, blows: 0, bigs: 0, growl: 0 });
     const moved = Math.hypot(s.x - e.x, s.y - e.y);
     e.x = s.x; e.y = s.y; e.risen = !!s.risen;
     if (!s.alive) { e.walked = 0; e.reload = 0; return; }
@@ -591,7 +623,21 @@ export class WarSound {
     const swings = s.risen?.swings ?? 0;
     if (swings > e.swings) { this.play('swipe', s, s.id); this.play('hunt', s, s.id, 0.4); }
     e.swings = swings;
+    const on = s.beast?.on;
+    if (on) this.creature(s, on, e);
   }
+
+  private creature(s: Soldier, on: NonNullable<NonNullable<Soldier['beast']>['on']>, e: Ear): void {
+    const v = FORM_VOICE[on.id], now = this.world.time;
+    // Fewer than last time: it turned back and into a new one while you were not looking.
+    if (on.moves > e.bigs) { this.say(v.big, s, s.id); e.growl = now + GROWL_S; }
+    if (on.hits > e.blows) {
+      this.say(v.blow, s, s.id);
+      if (now >= e.growl) { this.say(v.throat, s, `${s.id}!`); e.growl = now + GROWL_S * (0.8 + Math.random() * 0.6); }
+    }
+    e.bigs = on.moves; e.blows = on.hits;
+  }
+  private say(v: Voice, at: { x: number; y: number }, from: string): void { for (const [name, vol, rate] of v) this.play(name, at, from, vol, rate); }
 
   /** The closest dead groan as they wander, and call out when they have found someone. */
   private dead(): void {
@@ -637,6 +683,7 @@ export class WarSound {
     if (!was?.alive || !me.alive) return; // a respawn hands you a full bag: that is not looting
     if (me.active !== was.active) this.play('swap');
     if (dry && !was.dry) this.play('dry');
+    if (formOf(me)) { void this.need('forms'); void this.need('night'); } // learned: your first roar should not wait for its file
     if (scrap > was.scrap) this.play('scrap');
     else if (scrap < was.scrap) this.play('cash', undefined, '', 0.7); // spent, or put on a fighter
     else if (rev !== was.rev && items > was.items) this.play('pickup');

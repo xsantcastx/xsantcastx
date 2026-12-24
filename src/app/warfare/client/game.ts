@@ -64,6 +64,7 @@ import { carried, HEAD_S, headFits } from '../sim/bounty';
 import { type BountyView, bountyView, headHere, JUDGE, mapMarks, type Wanted, wantedList } from './bounty-view';
 import { drawPoster, MARK_COLOR } from './bounty-art';
 import { HitFeedback } from './feedback';
+import { type FormId, turnBack, turnInto } from '../sim/forms';
 import { grow, levelOf, LEVELS, MAX_LEVEL, pointsLeft, toNext, wayTo, wiped } from '../sim/skills';
 import { HORDE, hordeTick } from '../sim/horde';
 import { SkillCards } from './skill-cards';
@@ -1117,6 +1118,9 @@ export class WarfareGame {
         if (e.victim === ME) this.me.blindUntil = e.until;
       } else if (e.type === 'rank') {
         if (e.who === ME) { this.view.addBurst(e.x, e.y, 'glory'); this.feedback.won(this.host.t('warfare.skills.up', { n: e.n }), e.n === MAX_LEVEL ? this.host.t('warfare.skills.top') : this.me.skills?.build ? this.host.t('warfare.builds.up', { name: this.host.t(`warfare.build.${this.me.skills.build}`) }) : this.me.skills?.again ? this.host.t('warfare.builds.up', { name: this.host.t('warfare.builds.old') }) : this.host.t('warfare.skills.upSub')); }
+      } else if (e.type === 'beast') {
+        // The creatures: what they do to the street, and how hard it shakes (client/forms3d.ts).
+        if (this.onScreen(e.x, e.y) || this.onScreen(e.x2 ?? e.x, e.y2 ?? e.y)) this.quake({ x: e.x2 ?? e.x, y: e.y2 ?? e.y }, this.live?.forms.event(e) ?? 0);
       } else if (e.type === 'horde') {
         this.hordeNews(e);
       } else if (e.type === 'pop') {
@@ -1527,7 +1531,7 @@ export class WarfareGame {
   private drawGunLights(): void {
     const g = this.ctx;
     for (const s of this.world.soldiers.values()) {
-      if (!s.alive || s.risen || s.inSafe || this.pit) continue;
+      if (!s.alive || s.risen || s.beast?.on || s.inSafe || this.pit) continue;
       const { laser, light } = handStats(this.world, s);
       if (!laser && !light) continue;
       const lit = light && torchLit(this.world, s);
@@ -2824,6 +2828,20 @@ export class WarfareGame {
         f.legends = [{ weapon: 'longreach', id: others[0].id, name: others[0].name, gun: 'Widow', at: w.time }];
         f.rev++;
         if (midnight) f.day--;
+      },
+      /** `who` (you) turns into this creature, learned or not, or back (null); as one already, it presses `key` for a step (screenshots and playtests). */
+      form: (id: FormId | null, key?: 'fire' | 'toss', who = ME) => {
+        const w = this.world, s = w.soldiers.get(who)!;
+        if (s.beast?.on?.id !== id) {
+          turnBack(w, s);
+          if (id) { s.skills = { xp: 9999, got: [`${id}.form`] }; s.beast = { charge: 1, is: id }; turnInto(w, s); }
+        } else if (key && s.beast?.on) {
+          s.beast.on.hitAt = s.beast.on.moveAt = 0; s.beast.moved = false;
+          const keep = s.input; s.input = { ...keep, fire: key === 'fire', toss: key === 'toss' ? 1e4 : 0 };
+          step(w, STEP);
+          s.input = keep;
+        }
+        return s.beast?.on ? { ...s.beast.on } : null;
       },
       /** Lose this much health (medicine tests). */
       hurt: (n: number) => { this.me.hp = Math.max(1, this.me.hp - n); },
