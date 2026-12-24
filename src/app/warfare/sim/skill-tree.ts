@@ -158,7 +158,7 @@ function build(): { nodes: Map<string, SkillNode>; wheels: Wheel[] } {
   // Side ways between neighbours, one near the middle and one far out: each gives a little of both roads.
   ROADS.forEach((road, i) => {
     const next = ROADS[(i + 1) % ROADS.length], dir = i * 60 - 60, mix = (k: 0 | 1 | 2): Fx => ({ ...DEFS[road].road[k], ...DEFS[next].road[k] });
-    put(`${road}-${next}.in`, 'small', null, mix(1), polar(290, dir));
+    put(`${road}-${next}.in`, 'small', null, mix(1), polar(312, dir));
     tie(`${road}.r2`, `${road}-${next}.in`); tie(`${road}-${next}.in`, `${next}.ax1`);
     put(`${road}-${next}.out`, 'small', null, mix(0), polar(800, dir - 2));
     tie(`${road}.b!`, `${road}-${next}.out`); tie(`${road}-${next}.out`, `${next}.cx1`);
@@ -167,9 +167,9 @@ function build(): { nodes: Map<string, SkillNode>; wheels: Wheel[] } {
   // and a rule-changer behind each.
   FORM_IDS.forEach((form, i) => {
     const dir = i * 60 - 60, add = (id: string, kind: SkillKind, fx: Fx, r: number, off: number, name?: string) => { put(`${form}.${id}`, kind, null, fx, polar(r, dir + off), [0, 0], name); nodes.get(`${form}.${id}`)!.form = form; };
-    add('form', 'form', { [form]: 1 }, 140, 0, form);
-    add('x', 'small', { formTough: 15, formTime: 10 }, 205, -15); add('y', 'small', { formBite: 12, formCharge: 15 }, 205, 15);
-    add('key', 'key', { [`${form}Apex`]: 1, ...APEX_COST[form] }, 222, 0, `${form}Apex`);
+    add('form', 'form', { [form]: 1 }, 130, 0, form);
+    add('x', 'small', { formTough: 15, formTime: 10 }, 208, -14); add('y', 'small', { formBite: 12, formCharge: 15 }, 208, 14);
+    add('key', 'key', { [`${form}Apex`]: 1, ...APEX_COST[form] }, 245, 0, `${form}Apex`);
     tie('haven', `${form}.form`);
     for (const s of ['x', 'y']) { tie(`${form}.form`, `${form}.${s}`); tie(`${form}.${s}`, `${form}.key`); }
   });

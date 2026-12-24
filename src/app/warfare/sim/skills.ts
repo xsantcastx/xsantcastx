@@ -230,8 +230,8 @@ export function offers(got: readonly string[], most = 3, not?: Stat): string[] {
     if (!was || far < was.far) near.set(n.road!, { id: n.id, far });
   }
   const out = [...near.values()].sort((a, b) => a.far - b.far).slice(0, most).map(o => o.id);
-  // Whoever is no creature yet is always offered one, another at every level.
-  if (!got.some(id => SKILLS.get(id)?.kind === 'form')) out.splice(most - 1, 1, `${FORM_IDS[got.length % FORM_IDS.length]}.form`);
+  // Whoever is no creature yet is always offered one, another at every level; not in Zombies vs Humans, which has none.
+  if (!not && !got.some(id => SKILLS.get(id)?.kind === 'form')) out.splice(most - 1, 1, `${FORM_IDS[got.length % FORM_IDS.length]}.form`);
   return out;
 }
 

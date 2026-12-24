@@ -6,11 +6,11 @@
  * one, and its card at the foot has the one button. Built with SVG and plain DOM outside Angular, and only loaded when
  * the screen is first opened. Online the war goes on behind it; against bots it waits (client/game.ts).
  *
- * Whoever has not chosen anything yet is asked one thing first: how do you want to play? Six cards (sim/builds.ts), one
- * press, and the points spend themselves from then on. The web is behind it for whoever wants to build their own.
+ * Whoever has not chosen anything yet is asked one thing first: how do you want to play? Two pages of six cards, creatures
+ * and fighters (sim/builds.ts), one press, and the points spend themselves from then on. The web is behind it for whoever wants to build their own.
  */
 import { BUILD_IDS, type BuildId, BUILDS } from '../sim/builds';
-import { type Fx, HUB, ROADS, SKILLS, type SkillNode, type Stat, STATS, TREE_R, WHEELS } from '../sim/skill-tree';
+import { FORM_IDS, type Fx, HUB, ROADS, SKILLS, type SkillNode, type Stat, STATS, TREE_R, WHEELS } from '../sim/skill-tree';
 import { isLoose, levelAt, LEVELS, MAX_LEVEL, planFor, type SkillBook, suggest, sumOf, wayTo } from '../sim/skills';
 import { SKILL_MARKS, STAT_MARKS } from './skill-icons';
 
@@ -20,12 +20,21 @@ interface Host {
   touch: boolean;
   /** The war goes on behind the screen (online). */
   live: boolean;
+  /** Zombies vs Humans, which has no creatures: only the fighters' page. */
+  siege: boolean;
   act: (op: SkillOp) => void;
   close: () => void;
 }
 
 /** Sizes in tree units: a step, a big one, a rule-changer, a creature, the middle. */
-const SIZE = { small: 30, big: 46, key: 58, form: 56, hub: 62 } as const;
+const SIZE = { small: 30, big: 46, key: 58, form: 52, hub: 62 } as const;
+/** The creatures stand close round the middle: what hangs on each is a size smaller. */
+const CLOSE = { small: 26, key: 38 } as const;
+const sizeOf = (n: SkillNode): number => (n.form && n.kind !== 'form' ? CLOSE[n.kind as keyof typeof CLOSE] : SIZE[n.kind]);
+/** How far the whole tree reaches from the middle, and the creatures with all that hangs on them. */
+const REACH = TREE_R + SIZE.key + 26, DEN = 310;
+/** From this many screen pixels to a unit each creature has its name under it. */
+const NAMED = 0.42;
 /** How far the wheels are spread to fill a wide or a tall window. */
 const SPREAD = 1.75;
 /** With a mouse there is room down the left side for your level and what it all adds up to. */
@@ -35,6 +44,9 @@ const FINGER = 28, READABLE = 15;
 /** As close as it goes: screen pixels to a unit. */
 const CLOSEST = 1.3;
 const EMPTY: SkillBook = { xp: 0, got: [] };
+
+/** Rule-changers of the creatures that borrow another skill's sign. */
+const SAME: Readonly<Record<string, string>> = { ghoulApex: 'butcher', bruteApex: 'burst', batApex: 'leech', machineApex: 'storm' };
 
 const NS = 'http://www.w3.org/2000/svg';
 function svg<K extends keyof SVGElementTagNameMap>(tag: K, at: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[K] {
@@ -75,6 +87,10 @@ export class SkillTreeScreen {
   private readonly pick: HTMLButtonElement;
   private readonly old: HTMLButtonElement;
   private readonly whole: HTMLButtonElement;
+  private readonly den: HTMLButtonElement;
+  private readonly labels: SVGGElement;
+  private readonly grid: HTMLElement;
+  private readonly tabs: HTMLButtonElement[] = [];
   private readonly reset: HTMLButtonElement;
   private readonly go: HTMLButtonElement;
   private readonly builds: HTMLElement;
@@ -121,6 +137,7 @@ export class SkillTreeScreen {
     this.names = svg('g', { 'aria-hidden': 'true' }, this.world);
     const all = svg('g', {}, this.world);
     for (const n of SKILLS.values()) this.nodes.set(n.id, this.paint(n, all));
+    this.labels = svg('g', { 'aria-hidden': 'true', class: 'wf-t-names' }, this.world);
 
     const head = el('div', 'wf-t-head', root);
     this.title = el('h2', 'wf-t-title', head, t('warfare.skills.title'));
@@ -145,6 +162,10 @@ export class SkillTreeScreen {
       return b;
     };
     this.whole = button('whole', 'wf-skills-whole', () => this.fly(this.fit));
+    this.den = button('den', 'wf-skills-den', () => this.fly(this.close()));
+    // Out of the corner with the other buttons, which is over the tree: under your points, or beside the way out on a phone.
+    (host.touch ? root : head).append(this.den);
+    this.den.classList.add('wf-t-den');
     this.reset = button('reset', 'wf-skills-reset', () => this.startOver());
     this.pick = button('pick', 'wf-skills-pick', () => { const id = suggest(this.book.got); if (id) { this.host.act({ op: 'skill', id }); this.show(id); } });
     this.pick.classList.add('wf-t-main');
@@ -160,12 +181,21 @@ export class SkillTreeScreen {
     this.builds.dataset['testid'] = 'wf-builds';
     el('h2', 'wf-t-title', this.builds, t('warfare.builds.title'));
     el('p', '', this.builds, t('warfare.builds.sub'));
-    const grid = el('div', 'wf-t-grid', this.builds);
+    const tabs = el('div', 'wf-t-tabs', this.builds);
+    tabs.setAttribute('role', 'tablist');
+    tabs.hidden = host.siege;
+    for (const page of [0, 1]) {
+      const b = el('button', 'wf-btn', tabs, t(`warfare.builds.page${page}`));
+      b.type = 'button'; b.dataset['testid'] = `wf-builds-page${page}`; b.setAttribute('role', 'tab');
+      b.addEventListener('click', () => this.turnTo(page));
+      this.tabs.push(b);
+    }
+    this.grid = el('div', 'wf-t-grid', this.builds);
     for (const id of BUILD_IDS) {
-      const b = el('button', 'wf-t-build', grid), road = BUILDS[id].road, key = [...SKILLS.values()].find(n => n.road === road && n.kind === 'key')!;
+      const b = el('button', 'wf-t-build', this.grid), { road, form } = BUILDS[id], key = [...SKILLS.values()].find(n => n.road === road && n.kind === 'key')!;
       b.type = 'button'; b.dataset['testid'] = `wf-build-${id}`; b.dataset['yours'] = t('warfare.builds.yours');
       b.style.setProperty('--c', `var(--wf-t-${road})`);
-      svg('path', { d: SKILL_MARKS[key.name!] }, svg('svg', { viewBox: '0 0 512 512', 'aria-hidden': 'true' }, b));
+      svg('path', { d: SKILL_MARKS[form ?? key.name!] }, svg('svg', { viewBox: '0 0 512 512', 'aria-hidden': 'true' }, b));
       el('b', '', b, t(`warfare.build.${id}`));
       el('span', '', b, t(`warfare.build.${id}.what`));
       b.addEventListener('click', () => { if (this.book.build !== id) host.act({ op: 'build', id }); this.choose(false); });
@@ -188,10 +218,20 @@ export class SkillTreeScreen {
   stop(): void { this.watch.disconnect(); cancelAnimationFrame(this.flight); }
 
   /** The screen has just come up: the whole tree, nothing picked; the ready-made builds first if you have nothing yet. */
-  opened(book: SkillBook | undefined): void { this.show(null); this.lay(); this.choose(!book?.build && !book?.again && !book?.got.length); }
+  opened(book: SkillBook | undefined): void { if (book) this.book = book; this.show(null); this.lay(); this.choose(!book?.build && !book?.again && !book?.got.length); }
 
-  /** The six ready-made builds, over the tree or away. */
-  private choose(open: boolean): void { this.builds.hidden = !open; this.root.classList.toggle('wf-t-choosing', open); }
+  /** The ready-made builds, over the tree or away: the page yours is on, or the creatures. */
+  private choose(open: boolean): void {
+    this.builds.hidden = !open;
+    this.root.classList.toggle('wf-t-choosing', open);
+    if (open) this.turnTo(this.host.siege || this.book.build && !BUILDS[this.book.build].form ? 1 : 0);
+  }
+
+  /** Page 0 is the creatures, page 1 the fighters. */
+  private turnTo(page: number): void {
+    this.tabs.forEach((b, i) => { b.setAttribute('aria-selected', String(i === page)); b.classList.toggle('wf-t-main', i === page); });
+    for (const [id, c] of this.cards) c.hidden = !BUILDS[id].form === !page;
+  }
 
   /** Every frame while it is open; it only touches the page when something changed. */
   update(book: SkillBook | undefined, safe: boolean): void {
@@ -238,16 +278,17 @@ export class SkillTreeScreen {
   // ── Drawing ──────────────────────────────────────────────────────────────
 
   private paint(n: SkillNode, parent: Element): SVGGElement {
-    const r = SIZE[n.kind], g = svg('g', { class: `wf-t-n wf-t-${n.kind}`, 'data-testid': `wf-skill-${n.id}`, style: `--c: var(--wf-t-${n.road ?? 'side'})` }, parent);
+    const r = sizeOf(n), g = svg('g', { class: `wf-t-n wf-t-${n.kind}${n.form ? ' wf-t-beast' : ''}`, 'data-testid': `wf-skill-${n.id}`, style: `--c: var(--wf-t-${n.form ? 'form' : n.road ?? 'side'})` }, parent);
     if (n.kind !== 'hub') { g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', [n.name ? this.host.t(`warfare.skill.${n.name}`) : '', ...this.says(n.fx).map(l => l.text)].filter(Boolean).join('. ')); }
     svg('circle', { class: 'wf-t-halo', r: r + 16 }, g);
     if (n.kind === 'big') svg('polygon', { class: 'wf-t-frame', points: star(8, r + 13, r + 2) }, g);
-    if (n.kind === 'key') { svg('polygon', { class: 'wf-t-frame', points: star(12, r + 20, r + 3) }, g); svg('polygon', { class: 'wf-t-frame', points: poly(8, r + 7, Math.PI / 8) }, g); }
-    if (n.kind === 'hub') svg('polygon', { class: 'wf-t-frame', points: star(6, r + 34, r + 2) }, g);
+    if (n.kind === 'key') { svg('polygon', { class: 'wf-t-frame', points: star(12, r + (n.form ? 11 : 20), r + 3) }, g); svg('polygon', { class: 'wf-t-frame', points: poly(8, r + 7, Math.PI / 8) }, g); }
+    if (n.kind === 'form') svg('polygon', { class: 'wf-t-frame', points: star(16, r + 13, r + 5) }, g); // iron teeth, like the orbs
+    if (n.kind === 'hub') svg('polygon', { class: 'wf-t-frame', points: star(6, r + 26, r + 2) }, g);
     svg('circle', { class: 'wf-t-rim', r }, g);
     svg('circle', { class: 'wf-t-face', r: r - (n.kind === 'small' ? 5 : 7) }, g);
-    const first = Object.keys(n.fx)[0] ?? 'dmg', size = r * (n.kind === 'small' ? 1.12 : 1.22);
-    const sign = n.kind === 'hub' ? SKILL_MARKS['haven'] : n.name ? SKILL_MARKS[n.name] : STAT_MARKS[first];
+    const first = Object.keys(n.fx)[0] ?? 'dmg', size = r * (n.kind === 'small' ? 1.12 : n.kind === 'form' ? 1.36 : 1.22);
+    const sign = n.kind === 'hub' ? SKILL_MARKS['haven'] : n.name ? SKILL_MARKS[SAME[n.name] ?? n.name] : STAT_MARKS[first];
     svg('path', { class: 'wf-t-sign', d: sign, transform: `translate(${-size / 2} ${-size / 2}) scale(${size / 512})` }, g);
     return g;
   }
@@ -273,6 +314,7 @@ export class SkillTreeScreen {
       const d = `M${x1} ${y1}` + (wheel ? `A${r} ${r} 0 0 ${a.off[0] * b.off[1] - a.off[1] * b.off[0] > 0 ? 1 : 0} ${x2} ${y2}` : `L${x2} ${y2}`);
       k.bed.setAttribute('d', d); k.run.setAttribute('d', d);
     }
+    const s = Math.min(iw / (2 * REACH * kx), ih / (2 * REACH * ky));
     this.back.replaceChildren(); this.names.replaceChildren();
     for (let i = 1; i <= 3; i++) svg('ellipse', { class: 'wf-t-orbit', rx: [340, 655, 1010][i - 1] * kx, ry: [340, 655, 1010][i - 1] * ky }, this.back);
     ROADS.forEach((road, i) => {
@@ -282,17 +324,30 @@ export class SkillTreeScreen {
       const [sx, sy] = far(735, -0.05), size = 150;
       svg('path', { class: 'wf-t-crest', d: SKILL_MARKS[key.name!], style: `--c: var(--wf-t-${road})`, transform: `translate(${sx - size / 2} ${sy - size / 2}) scale(${size / 512})` }, this.back);
       const [tx, ty] = far(905, 0.25);
-      svg('text', { class: 'wf-t-road', x: tx, y: ty, 'text-anchor': 'middle', style: `--c: var(--wf-t-${road})` }, this.names).textContent = this.host.t(`warfare.road.${road}`);
+      svg('text', { class: 'wf-t-road', 'font-size': Math.max(56, 12.5 / s), x: tx, y: ty, 'text-anchor': 'middle', style: `--c: var(--wf-t-${road})` }, this.names).textContent = this.host.t(`warfare.road.${road}`);
     });
+    this.labels.replaceChildren();
+    for (const f of FORM_IDS) {
+      const [x, y] = this.at.get(`${f}.form`)!;
+      // Two stand side by side over and under the middle: their names run outwards, or they meet.
+      const out = Math.abs(y) > 1 ? Math.sign(x) : 0;
+      svg('text', { x: x - out * SIZE.form * 0.8, y: y + SIZE.form + 12, 'text-anchor': ['end', 'middle', 'start'][out + 1] }, this.labels).textContent = this.host.t(`warfare.skill.${f}`);
+    }
     for (const q of WHEELS) {
       const [x, y] = mid(q.at);
       svg('circle', { class: 'wf-t-wheel', cx: x, cy: y, r: q.r + 18 }, this.back);
       svg('circle', { class: 'wf-t-wheel in', cx: x, cy: y, r: q.r - 40 }, this.back);
     }
-    const reach = TREE_R + SIZE.key + 26, s = Math.min(iw / (2 * reach * kx), ih / (2 * reach * ky));
     this.fit = { x: (side - left) / 2 / s, y: (foot - top) / 2 / s, s };
     this.look(whole ? this.fit : this.view);
     this.show(this.chosen);
+  }
+
+  /** Close enough for the six creatures round the middle to fill the free part of the window. */
+  private close(): View {
+    // As much room as the whole tree has: `fit` already leaves out the frame and the buttons.
+    const s = Math.min(CLOSEST, this.fit.s * REACH / DEN);
+    return { x: this.fit.x * this.fit.s / s, y: this.fit.y * this.fit.s / s, s };
   }
 
   /** Look at (x, y) in tree units, `s` screen pixels to a unit, never past the edge. */
@@ -302,6 +357,8 @@ export class SkillTreeScreen {
     this.view = { s, x: Math.min(this.fit.x + mx, Math.max(this.fit.x - mx, v.x)), y: Math.min(this.fit.y + my, Math.max(this.fit.y - my, v.y)) };
     this.world.setAttribute('transform', `translate(${this.w / 2 - this.view.x * s} ${this.h / 2 - this.view.y * s}) scale(${s})`);
     this.whole.hidden = s <= this.fit.s * 1.01;
+    this.den.hidden = !this.whole.hidden;
+    this.labels.classList.toggle('on', s >= NAMED);
     if (!this.host.touch && this.chosen) this.place(this.chosen);
   }
 
@@ -361,9 +418,10 @@ export class SkillTreeScreen {
     if (!id) return;
     const n = SKILLS.get(id)!, deed = this.deed(id), text = el('div', 'wf-t-what'), lines = this.says(n.fx);
     this.card.replaceChildren(text);
-    this.card.className = `wf-t-card wf-t-${n.kind}`;
+    this.card.className = `wf-t-card wf-t-${n.kind}${n.form ? ' wf-t-beast' : ''}`;
     if (n.name) el('b', '', text, this.host.t(`warfare.skill.${n.name}`));
     for (const l of lines.filter(q => !q.bad)) el('p', '', text, l.text);
+    if (n.kind === 'form') el('p', 'keys', text, this.host.t(this.host.touch ? 'warfare.form.keysTouch' : 'warfare.form.keys', { hit: this.host.t(`warfare.form.${n.form}.hit`), move: this.host.t(`warfare.form.${n.form}.move`) }));
     for (const l of lines.filter(q => q.bad)) el('p', 'bad', text, `${this.host.t('warfare.skills.price')}: ${l.text.charAt(0).toLowerCase()}${l.text.slice(1)}`);
     if (this.host.touch && deed.op) {
       const b = el('button', 'wf-btn wf-t-main', this.card, deed.text);
@@ -376,7 +434,7 @@ export class SkillTreeScreen {
   /** With a mouse the card stands beside its skill, on the side with room. */
   private place(id: string): void {
     const [x, y] = this.at.get(id)!, { s } = this.view, px = this.w / 2 + (x - this.view.x) * s, py = this.h / 2 + (y - this.view.y) * s;
-    const gap = (SIZE[SKILLS.get(id)!.kind] + 26) * s, cw = this.card.offsetWidth, ch = this.card.offsetHeight;
+    const gap = (sizeOf(SKILLS.get(id)!) + 26) * s, cw = this.card.offsetWidth, ch = this.card.offsetHeight;
     this.card.style.left = `${px + gap + cw < this.w - 8 ? px + gap : Math.max(8, px - gap - cw)}px`;
     this.card.style.top = `${Math.min(this.h - ch - 8, Math.max(8, py - ch / 2))}px`;
   }
@@ -396,7 +454,7 @@ export class SkillTreeScreen {
     const { x, y, s } = this.view;
     let best: string | null = null, least = Infinity;
     for (const [id, [nx, ny]] of this.at) {
-      const d = Math.hypot(this.w / 2 + (nx - x) * s - px, this.h / 2 + (ny - y) * s - py) - SIZE[SKILLS.get(id)!.kind] * s;
+      const d = Math.hypot(this.w / 2 + (nx - x) * s - px, this.h / 2 + (ny - y) * s - py) - sizeOf(SKILLS.get(id)!) * s;
       if (d < least && d <= slack) { least = d; best = id; }
     }
     return best;

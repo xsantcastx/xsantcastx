@@ -46,6 +46,8 @@ import { hasRoomFor, LOOT_REACH, materialise, nearestCrate, nearestPile, rarityR
 import { holdsLoot } from '../sim/map';
 import { addToBag } from '../sim/inventory';
 import { blade, BUTT, inHand } from '../sim/arms';
+import { beastOn, type BeastOn, canTurn, type FormId, FORMS, formOf, lasts, turnBack, turnInto } from '../sim/forms';
+import { BeastHud } from './beast-hud';
 import { skinKill, type SkinView, skinView } from '../sim/skins';
 import type { StashView } from './stash-ui';
 import { nextPagePrice, STASH, stashOf } from '../sim/stash';
@@ -57,15 +59,14 @@ import { firstOnline, readHall, readProfile, writeHall, writeProfile } from './p
 import { type FameView, readFame } from '../sim/fame';
 import { bannerOf, holdsIt, payOf, TERRITORIES, TERRITORY, territoryAt } from '../sim/territory';
 import { fameFor, type WarView, warView } from './war-view';
-import { Guide, type GuideNews } from './guide';
+import { FormHints, Guide, type GuideNews } from './guide';
 import { nearestKind } from './guide-targets';
 import { drawPointer, type Pointer } from './pointers';
 import { carried, HEAD_S, headFits } from '../sim/bounty';
 import { type BountyView, bountyView, headHere, JUDGE, mapMarks, type Wanted, wantedList } from './bounty-view';
 import { drawPoster, MARK_COLOR } from './bounty-art';
 import { HitFeedback } from './feedback';
-import { type FormId, turnBack, turnInto } from '../sim/forms';
-import { grow, levelOf, LEVELS, MAX_LEVEL, pointsLeft, toNext, wayTo, wiped } from '../sim/skills';
+import { grow, levelOf, LEVELS, MAX_LEVEL, pointsLeft, skillsOf, toNext, wayTo, wiped } from '../sim/skills';
 import { HORDE, hordeTick } from '../sim/horde';
 import { SkillCards } from './skill-cards';
 import type { SkillOp, SkillTreeScreen } from './skill-ui';
@@ -85,6 +86,8 @@ const SHAKE_PX = 9;
 /** On a phone a throw with nobody in front of it lands this far ahead. */
 const PHONE_TOSS = 6 * TILE;
 const ME = 'me';
+/** Your creature's health and its keys, wherever they show: nothing else on the screen has this colour. */
+const BEAST_COLOR = '#48e4c8';
 /** The HUD warns this long before night falls. */
 const NIGHT_WARN_S = 120;
 /** Things to search are marked this close (px). */
@@ -137,6 +140,8 @@ export interface GameHost {
   onStance: (s: Stance) => void;
   /** You stand in Haven on a real front with room in your party: offer the invite link. */
   onCanShare: (on: boolean) => void;
+  /** You turned into a creature, turned back (null), or made its big move: the phone's buttons change with it. */
+  onBeast: (b: { id: FormId; moves: number; rest: number } | null) => void;
   /** You spoke to the Judge: open the Locker on his page. */
   onJudge: () => void;
   /** What the Arena shows you, while you stand with Lucky or fight in the pit; null otherwise. */
@@ -158,6 +163,8 @@ export interface GameHost {
   /** Where the three cards of a new skill point go (skill-cards.ts), and the skill tree's screen (skill-ui.ts). */
   cards: HTMLElement;
   skills: HTMLElement;
+  /** Where the button that turns you into your creature goes (beast-hud.ts). */
+  beast: HTMLElement;
 }
 
 /** One gun's war record, printed on the Locker's war paper (sim/guns.ts GunRecord, read-only). */
@@ -280,6 +287,7 @@ export class WarfareGame {
   private pressedUse = false;
   private pressedThrow = false;
   private pressedHit = false;
+  private pressedMorph = false;
   /** What the throw button last showed, and how hard the last blast still shakes the view (px). */
   private held = '';
   private shake = 0;
@@ -323,6 +331,9 @@ export class WarfareGame {
   private readonly chat: ChatPanel;
   /** First steps (guide.ts). Offline only: it reads this front's own ledger. */
   private readonly guide = new Guide();
+  /** The two lines about your creature (guide.ts), online too. */
+  private readonly formHints = new FormHints();
+  private readonly beast: BeastHud;
   /** The loading cover is off. */
   private shown = false;
   private sawJudge = false;
@@ -391,6 +402,7 @@ export class WarfareGame {
     }, host.t, host.touch);
     // On a phone the page waits out the tap that asked for it, or its click lands on what opens under the thumb.
     this.cards = new SkillCards(host.cards, host.t, host.touch, op => this.skillOp(op), () => this.setSkills(true));
+    this.beast = new BeastHud(host.beast, host.t, host.touch, () => this.press('morph'));
   }
 
   start(): void {
@@ -439,7 +451,7 @@ export class WarfareGame {
     if (this.tree) { this.tree.opened(this.me.skills); return; }
     void import('./skill-ui').then(m => {
       if (!this.running || this.tree) return;
-      this.tree = new m.SkillTreeScreen(this.host.skills, { t: this.host.t, touch: this.host.touch, live: !!this.net, close: () => this.setSkills(false), act: op => this.skillOp(op) });
+      this.tree = new m.SkillTreeScreen(this.host.skills, { t: this.host.t, touch: this.host.touch, live: !!this.net, siege: !!this.world.siege, close: () => this.setSkills(false), act: op => this.skillOp(op) });
       this.tree.opened(this.me.skills);
     }).catch(err => { console.warn('[warfare] the skill tree did not load', err); this.setSkills(false); });
   }
@@ -554,7 +566,7 @@ export class WarfareGame {
   bountyMap(cv: HTMLCanvasElement): void { paintMap(cv, this.world, this.me, [], mapMarks(this.world, this.me, this.hunting), false); }
 
   /** From the Locker: skip the first-steps guide, or start it again. */
-  setGuide(on: boolean): void { this.guide.set(on); }
+  setGuide(on: boolean): void { this.guide.set(on); if (on) this.formHints.again(); }
 
   /** Offline, your soldier lives on this device (profile.ts). */
   private save(): void {
@@ -781,7 +793,7 @@ export class WarfareGame {
 
   /** Another kind of grenade than the one in your hand, if the bag holds one: the next in the catalogue's order. */
   private otherThrowable(): ItemInst | undefined {
-    const held = inHand(this.me);
+    const held = beastOn(this.me) ? undefined : inHand(this.me); // paws hold no grenades
     if (!held) return undefined;
     const order = (id: string) => (THROWABLES.indexOf(id) - THROWABLES.indexOf(held.id) + THROWABLES.length) % THROWABLES.length;
     return this.me.inv.bag.map(p => this.me.inv.items.get(p.uid)!).filter(i => i.id !== held.id && THROWABLES.includes(i.id)).sort((a, b) => order(a.id) - order(b.id))[0];
@@ -796,7 +808,7 @@ export class WarfareGame {
   /** The spare main gun (Gun II) comes to hand; the one it replaces takes its holster. */
   private drawSpare(): boolean {
     const uid = this.me.inv.equip.gun2;
-    if (uid === undefined || !this.me.alive || !this.bagOp({ op: 'equip', uid, slot: 'gun1' })) return false;
+    if (uid === undefined || !this.me.alive || beastOn(this.me) || !this.bagOp({ op: 'equip', uid, slot: 'gun1' })) return false;
     this.pressedSwap = 0;
     return true;
   }
@@ -844,7 +856,8 @@ export class WarfareGame {
   leaveParty(): void { this.social.leaveParty(); }
 
   /** From the phone buttons. */
-  press(what: 'reload' | 'swap' | 'stance' | 'use' | 'heal' | 'throw' | 'nextThrow' | 'hit'): void {
+  press(what: 'reload' | 'swap' | 'stance' | 'use' | 'heal' | 'throw' | 'nextThrow' | 'hit' | 'morph'): void {
+    if (what === 'morph') { this.pressedMorph = true; return; }
     if (what === 'nextThrow') { this.nextThrow(); return; }
     if (what === 'throw') { this.pressedThrow = true; return; }
     if (what === 'hit') { this.pressedHit = true; return; }
@@ -883,7 +896,7 @@ export class WarfareGame {
       this.pressedReload = false;
       this.pressedSwap = null;
       this.pressedStance = null;
-      this.pressedUse = this.pressedThrow = this.pressedHit = false;
+      this.pressedUse = this.pressedThrow = this.pressedHit = this.pressedMorph = false;
       this.acc -= STEP;
       this.consumeEvents();
     }
@@ -899,6 +912,7 @@ export class WarfareGame {
       this.guide.update(this.world, this.me, this.news);
       this.guide.next.update(dt, this.me.inSafe, { arena: !!this.pit, judge: this.sawJudge, claim: bannerOf(this.me).caps > 0, friend: this.friendHere() });
     }
+    this.formHints.update(dt, canTurn(this.world, this.me), !!beastOn(this.me), this.shown && !this.treeOpen && !this.bag.isOpen && !this.menu && !this.watching && !this.inspecting);
     this.news = { killed: false, looted: false, traded: false };
     if (this.world.time - this.savedAt >= SAVE_S || this.world.time < this.savedAt) this.save();
     this.readBounties();
@@ -911,7 +925,7 @@ export class WarfareGame {
     // A scope pushes the view out along the barrel by half the reach it adds, on phones too.
     this.showArena();
     this.view.setPit(this.pitFrame(this.pit));
-    const reach = this.me.alive && !this.me.risen ? handStats(this.world, this.me).viewMul - 1 : 0;
+    const reach = this.me.alive && !this.me.risen && !beastOn(this.me) ? handStats(this.world, this.me).viewMul - 1 : 0;
     const lean = (this.host.touch ? 0 : 48) + reach * VISION_RANGE * 0.5;
     const tx = this.me.x + Math.cos(this.me.aim) * lean;
     const ty = this.me.y + Math.sin(this.me.aim) * lean;
@@ -953,7 +967,7 @@ export class WarfareGame {
       const d = this.view.screenToGroundDir(v.x, v.y); // at the enemy you see, not beside them
       if (v.len > 0.2) {
         aim = Math.atan2(d.y, d.x);
-        const foe = this.me.alive && !this.me.risen && !this.me.inSafe ? this.foeAhead(aim, handStats(this.world, this.me).range, THUMB_AIM, true) : null;
+        const foe = this.me.alive && !this.me.risen && !this.me.inSafe ? this.foeAhead(aim, this.hitReach(), THUMB_AIM, true) : null;
         if (foe) aim = Math.atan2(foe.y - this.me.y, foe.x - this.me.x);
       }
       fire = v.len > 0.35; // auto-fire while the aim stick is pushed
@@ -965,13 +979,14 @@ export class WarfareGame {
     this.lastAim = aim;
     // A thumb on a button cannot aim: the throw and the swing go for whoever stands nearest the way you face.
     let toss = 0;
-    const strike = this.pressedHit;
-    if (this.pressedThrow) {
-      const far = itemDef(inHand(this.me)?.id ?? '')?.throwable?.range ?? 0;
+    const on = beastOn(this.me), strike = !on && this.pressedHit;
+    if (this.pressedThrow || (on && this.pressedHit)) {
+      // A creature's big move is on the throw key and on the hit key.
+      const far = on ? FORMS[on.id].move.reach : itemDef(inHand(this.me)?.id ?? '')?.throwable?.range ?? 0;
       const foe = this.host.touch ? this.foeAhead(aim, far, 0.6) : null;
       const p = this.host.touch ? foe : this.view.groundPoint(this.mouseX, this.mouseY);
       if (p) aim = Math.atan2(p.y - this.me.y, p.x - this.me.x); // it lands on the ground you point at
-      toss = p ? Math.max(1, Math.hypot(p.x - this.me.x, p.y - this.me.y)) : PHONE_TOSS;
+      toss = p ? Math.max(1, Math.hypot(p.x - this.me.x, p.y - this.me.y)) : on ? Math.max(1, far) : PHONE_TOSS;
     } else if (strike && this.host.touch) {
       const foe = this.foeAhead(aim, (itemDef(blade(this.me)?.id ?? '')?.melee ?? BUTT).reach + 12, Math.PI);
       if (foe) aim = Math.atan2(foe.y - this.me.y, foe.x - this.me.x);
@@ -979,7 +994,13 @@ export class WarfareGame {
     // On a phone the held Use button takes a head when you stand over one, and boards up otherwise.
     const over = this.holdBarricade && !!headHere(this.world, this.me);
     return { mx, my, aim, fire, reload: this.pressedReload || this.keys.has('KeyR'), swap: this.pressedSwap, stance: this.pressedStance,
-      use: this.pressedUse || this.keys.has('KeyE') || over, barricade: (this.holdBarricade && !over) || this.keys.has('KeyF'), toss, strike };
+      use: this.pressedUse || this.keys.has('KeyE') || over, barricade: (this.holdBarricade && !over) || this.keys.has('KeyF'), toss, strike, morph: this.pressedMorph };
+  }
+
+  /** How far the fire key reaches: your gun, or your creature's claws. */
+  private hitReach(): number {
+    const on = beastOn(this.me);
+    return on ? FORMS[on.id].hit.reach : handStats(this.world, this.me).range;
   }
 
   /**
@@ -1009,7 +1030,7 @@ export class WarfareGame {
     if (high === null || low === null) return high;
     const half = Math.atan2(Math.sin(low - high), Math.cos(low - high)) / 2;
     // Close to your own feet the two readings point apart: no guessing there.
-    const foe = Math.abs(half) < 0.8 && this.me.alive && !this.me.risen && !this.me.inSafe ? this.foeAhead(high + half, handStats(this.world, this.me).range, Math.abs(half), true) : null;
+    const foe = Math.abs(half) < 0.8 && this.me.alive && !this.me.risen && !this.me.inSafe ? this.foeAhead(high + half, this.hitReach(), Math.abs(half), true) : null;
     return to(foe) ?? high;
   }
 
@@ -1027,9 +1048,12 @@ export class WarfareGame {
 
   /** Tell the phone's buttons how you stand and what you would throw. */
   private posture: Stance = 'stand';
+  private beastWas = '';
   private showHeld(): void {
     const share = this.me.inSafe && this.me.alive && !this.me.risen && !this.pit && !!this.inviteLink();
     if (share !== this.sharing) this.host.onCanShare(this.sharing = share);
+    const on = beastOn(this.me), beast = on ? `${on.id}:${on.moves}` : '';
+    if (beast !== this.beastWas) { this.beastWas = beast; this.host.onBeast(on && { id: on.id, moves: on.moves, rest: FORMS[on.id].move.every }); }
     if (this.me.stance !== this.posture) this.host.onStance(this.posture = this.me.stance);
     const held = this.me.alive && !this.me.risen ? inHand(this.me) : undefined, next = held && this.otherThrowable()?.id, now = held ? `${held.id}:${held.qty}:${next}` : '';
     if (now === this.held) return;
@@ -1185,7 +1209,7 @@ export class WarfareGame {
 
   /** Every kill the gun in your hands has made, whoever held it. */
   private gunKills(): number {
-    const g = this.me.risen ? null : gunRecord(this.world.armory, this.me.guns[this.me.active].serial);
+    const g = this.me.risen || beastOn(this.me) ? null : gunRecord(this.world.armory, this.me.guns[this.me.active].serial);
     return g ? Object.values(g.kills).reduce((sum, k) => sum + (k ?? 0), 0) : 0;
   }
 
@@ -1610,6 +1634,7 @@ export class WarfareGame {
       if (s.id === ME || !s.alive || mates.has(s.id) || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y, headOf(s), torchLit(this.world, s))) continue;
       const p = this.view.toScreen(s.x, s.y, 1.6);
       this.bar(p.x, p.y, 30, Math.min(1, s.hp / (this.world.siege && s.risen ? SIEGE.hp : SOLDIER_HP)), this.world.siege && this.friend(s.id) ? '#3fb8a8' : '#b8322a');
+      if (s.beast?.on) this.bar(p.x, p.y + 5, 30, s.beast.on.hp / s.beast.on.max, BEAST_COLOR);
       const price = this.wanted.find(q => q.id === s.id);
       if (this.world.siege) { this.tag(s.name, p.x, p.y - 5, this.friend(s.id) ? '#5fd4c4' : '#e0c38a'); continue; }
       const box = price ? this.tag(`${s.name} · ${price.pay.toLocaleString()}`, p.x, p.y - 5, `rgb(${MARK_COLOR[price.sack ? 'head' : price.gun ? 'gun' : 'poster']})`) : this.tag(s.name, p.x, p.y - 5, '#e0c38a');
@@ -1638,7 +1663,7 @@ export class WarfareGame {
       const x = live ? s.x : m.x, y = live ? s.y : m.y;
       if (!this.onScreen(x, y)) continue;
       const p = this.view.toScreen(x, y, 1.6);
-      if (live) this.bar(p.x, p.y, 30, s.hp / SOLDIER_HP, '#3fb8a8');
+      if (live) { this.bar(p.x, p.y, 30, s.hp / SOLDIER_HP, '#3fb8a8'); if (s.beast?.on) this.bar(p.x, p.y + 5, 30, s.beast.on.hp / s.beast.on.max, BEAST_COLOR); }
       else { g.fillStyle = '#5fd4c4'; g.beginPath(); g.arc(p.x, p.y + 30, 4, 0, Math.PI * 2); g.fill(); }
       this.tag(`◆ ${m.name}`, p.x, p.y - 5, '#5fd4c4');
     }
@@ -1674,7 +1699,7 @@ export class WarfareGame {
     if (!root) return;
     const base = this.canvas.getBoundingClientRect();
     this.keepOut = [];
-    root.querySelectorAll<HTMLElement>('.wf-h-notes > *, .wf-btn, .wf-b-toggle, .wf-r-card').forEach(e => {
+    root.querySelectorAll<HTMLElement>('.wf-h-notes > *, .wf-btn, .wf-b-toggle, .wf-r-card, .wf-x-btn').forEach(e => {
       const r = e.getBoundingClientRect();
       if (r.width < 1 || r.height < 1 || getComputedStyle(e).visibility === 'hidden') return;
       this.keepOut.push({ x0: r.left - base.left - 2, y0: r.top - base.top - 2, x1: r.right - base.left + 2, y1: r.bottom - base.top + 2, out: true });
@@ -1768,6 +1793,7 @@ export class WarfareGame {
       rank: me.risen ? null : { n: levelOf(me), k: toNext(me) },
       armour: me.armour,
       armourMax: me.maxArmour,
+      beast: me.alive ? beastOn(me) : null,
       map: this.hasMap() && this.mapOpen,
       mates: this.social.party()?.members.filter(m => !m.me && m.alive) ?? [],
       marks: this.hasMap() && this.mapOpen ? mapMarks(this.world, me, this.hunting) : [],
@@ -1779,6 +1805,7 @@ export class WarfareGame {
     if (this.treeOpen) this.tree?.update(me.skills, me.inSafe);
     this.cards.update(living && !this.pit && !this.bag.isOpen && !this.treeOpen && !this.inspecting ? points : null, me.skills, !!this.world.siege);
     if (!me.alive) this.cards.died();
+    this.showBeast(living && !this.pit && !this.world.siege);
     this.drawHitArcs();
     this.prompts = [];
     const pit = this.pit;
@@ -1821,6 +1848,19 @@ export class WarfareGame {
     } else if (this.justRose()) {
       this.drawRecap(this.host.t('warfare.dead.zombie'), this.host.t(this.world.siege ? this.host.touch ? 'warfare.siege.riseTouch' : 'warfare.siege.rise' : this.host.touch ? 'warfare.dead.riseTouch' : 'warfare.dead.rise'));
     }
+  }
+
+  /** The round button of your creature: how far it has charged, or how long you have left. */
+  private showBeast(can: boolean): void {
+    const me = this.me, on = beastOn(me), id = can ? on?.id ?? formOf(me) : null, charge = me.beast?.charge ?? 1;
+    this.beast.update(id && {
+      id, name: this.host.t(`warfare.item.form_${id}`), state: on ? 'on' : charge >= 1 ? 'ready' : 'charging',
+      ring: !on ? charge : id === 'wolf' && skillsOf(me).wolfApex ? 1 : (on.until - this.world.time) / lasts(me),
+    });
+    if (!on || !can) return;
+    // Its health over its own head too, where you are looking.
+    const p = this.view.toScreen(me.x, me.y, 2.1);
+    this.bar(p.x, p.y, 44, on.hp / on.max, BEAST_COLOR);
   }
 
   /** The seconds the lines about rising are up; the notice would only say the same over them. */
@@ -2298,6 +2338,9 @@ export class WarfareGame {
     if (mark?.id === ME) return { text: t('warfare.supply.marked', { time: clock(mark.until - now) }), tone: 'alert' };
     // Breathing this kills: it comes before everything else about where you are.
     if (irradiated(now, me.x, me.y)) return { text: t(masked(me) ? 'warfare.melt.masked' : 'warfare.melt.in'), tone: 'alert' };
+    // Your first time as a creature: its keys, before anything that can wait.
+    const form = this.formHints.now && formOf(me);
+    if (form) return { text: t(`warfare.guide.form.${this.formHints.now}${this.host.touch ? 'Touch' : ''}`, { name: t(`warfare.item.form_${form}`), hit: t(`warfare.form.${form}.hit`), move: t(`warfare.form.${form}.move`) }), tone: 'info' };
     const point = this.pointNotice();
     if (point) return point;
     if (!me.inSafe && now < me.combatUntil) return { text: t('warfare.tagged', { s: Math.ceil(me.combatUntil - now) }), tone: 'alert' };
@@ -2391,6 +2434,8 @@ export class WarfareGame {
   private drawAmmo(alive: boolean): void {
     const g = this.ctx;
     const me = this.me;
+    const on = alive ? beastOn(me) : null;
+    if (on) { this.drawPaws(on); return; }
     const gun = me.guns[me.active];
     const st = handStats(this.world, me);
     const reload = me.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (me.reloadUntil - this.world.time) / st.reloadS)) : null;
@@ -2431,6 +2476,22 @@ export class WarfareGame {
     if (held) text(g, `G  ${this.host.t(`warfare.item.${held.id}`)}${held.qty > 1 ? ` ×${held.qty}` : ''}`, x, y + 16, 12, '#8d7a5c', 'left');
     const other = held && this.otherThrowable();
     if (other) text(g, `T  ${this.host.t(`warfare.item.${other.id}`)}`, x, y + 31, 12, '#6f6049', 'left');
+  }
+
+  /** A creature has no gun: where the rounds stood, what its two keys do, and the seconds until the big one is ready again. */
+  private drawPaws(on: BeastOn): void {
+    const g = this.ctx, t = this.host.t, touch = this.host.touch, hit = t(`warfare.form.${on.id}.hit`), move = t(`warfare.form.${on.id}.move`);
+    const wait = Math.max(0, on.moveAt - this.world.time);
+    if (touch) {
+      // The big move is on its own button.
+      const s = this.aimStick, ox = s ? s.ox : this.w - 90, oy = s ? s.oy : this.h - 90;
+      if (this.h < 600) text(g, hit, ox + 26, oy - 68, 15, BEAST_COLOR, 'right'); else text(g, hit, ox - 66, oy + 5, 15, BEAST_COLOR, 'right');
+      return;
+    }
+    this.drawCross();
+    const x = this.mouseX + 24, y = this.mouseY + 12;
+    text(g, `${t('warfare.form.click')}: ${hit}`, x, y, 15, BEAST_COLOR, 'left');
+    text(g, `G: ${move}${wait > 0.05 ? ` (${Math.ceil(wait)})` : ''}`, x, y + 18, 15, wait > 0.05 ? '#8d8270' : BEAST_COLOR, 'left');
   }
 
   /** A thin ring filling clockwise from the top. */
@@ -2523,6 +2584,7 @@ export class WarfareGame {
       if (e.code === 'KeyT' && !e.repeat) this.nextThrow();
       if (e.code === 'KeyV' && !e.repeat) this.pressedHit = true;
       if (e.code === 'KeyH' && !e.repeat) this.heal();
+      if (e.code === 'KeyX' && !e.repeat) this.pressedMorph = true;
       const go = e.code === 'KeyE' ? this.useHere() : null;
       if (go) { this.keys.delete(e.code); if (!e.repeat) go(); return; }
       if (e.code === 'KeyQ') this.pressedSwap = this.me.active === 0 ? 1 : 0;
@@ -2786,6 +2848,12 @@ export class WarfareGame {
       openSkills: () => this.setSkills(true),
       /** A new life after one that ended with these skills (playtests). */
       reborn: (got: string[]) => { this.me.skills = wiped({ xp: 0, got }); this.cards.died(); },
+      /** Your creature: which, whether you are it, its charge, health, hits and big moves, and the line the guide says. */
+      beast: () => { const on = beastOn(this.me); return { form: formOf(this.me), on: on && { id: on.id, hp: on.hp, max: on.max, hits: on.hits, moves: on.moves, left: on.until - this.world.time }, charge: this.me.beast?.charge ?? null, hint: this.formHints.now }; },
+      /** Set its charge (screenshots). */
+      beastCharge: (n: number) => { this.me.beast = { ...this.me.beast, charge: n }; },
+      /** Hurt the creature this much. */
+      beastHurt: (n: number) => { const on = beastOn(this.me); if (on) on.hp -= n; },
       /** Take this skill and the way to it, paid for or not (screenshots and playtests). */
       skill: (id: string) => { const got = this.me.skills?.got ?? [], way = wayTo(got, id); this.me.skills = { xp: Math.max(this.me.skills?.xp ?? 0, LEVELS[Math.min(MAX_LEVEL - 1, got.length + way.length)]), got: [...got, ...way] }; },
       /** Stand in the street east of Haven, bots away, with a horde about to rise. */
