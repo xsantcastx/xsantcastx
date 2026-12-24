@@ -15,6 +15,7 @@ import {
   BALANCE, BUILDINGS, type BuildingKind, type Combo, comboOn, combosOf, HALF, has, kindFor, kindsOf, type Mutation, MUTATION_MAX, type Mutations,
   MUTATIONS, type Side, SIDES, TILE, TITAN, type UnitKind, UNITS,
 } from './kit';
+import { type BaseCopy, levelOf, type Plan, readCopy, writeCopy } from './copy';
 
 export const ME = 'me';
 export type Order = 'follow' | 'guard' | 'attack';
@@ -83,6 +84,8 @@ export interface Base {
   shieldUntil: number;
   /** Bots: waiting to be put back together. */
   beaten?: boolean;
+  /** A real player's base, as they last shared it. It is fought here and nowhere else: theirs is never touched. */
+  copy?: BaseCopy;
 }
 export interface Job { owner: string; from: number; kind: UnitKind; doneAt: number; time: number }
 export interface Raid { by: string; on: string; at: number; loud?: boolean }
@@ -187,6 +190,8 @@ function furnish(w: Frontier, base: Base): void {
   w.buildings = w.buildings.filter(b => b.owner !== base.id);
   w.units = w.units.filter(u => u.owner !== base.id || u.raid);
   base.beaten = false;
+  const plan = base.copy && readCopy(base.copy);
+  if (plan) return standUp(w, base, plan);
   base.mutations = {};
   for (let i = 0; i < Math.min(9, base.level - 2); i++) { const m = (TASTES[base.id] ?? MUTATIONS)[i % 3]; base.mutations[m] = has(base.mutations, m) + 1; }
   raise(w, base, kindFor(base.side, 'heart'), land.x, land.y, Math.min(BALANCE.maxLevel, 1 + Math.floor(base.level / 3)));
@@ -201,12 +206,70 @@ function furnish(w: Frontier, base: Base): void {
   if (base.level >= 5) spawn(w, base, TITAN[base.side], land.x + 7, land.y + 1);
 }
 
+/** A real player's base, stood up as they shared it. */
+function standUp(w: Frontier, base: Base, p: Plan): void {
+  const land = w.lands[base.land];
+  base.mutations = p.mutations;
+  raise(w, base, kindFor(p.side, 'heart'), land.x, land.y, p.heart);
+  for (const x of p.pieces) raise(w, base, x.kind, land.x + x.dx, land.y + x.dy, x.level);
+  let i = 0;
+  for (const u of p.units) for (let n = 0; n < u.n; n++) {
+    const at = post(w, base.id, i++);
+    spawn(w, base, u.kind, at.x, at.y);
+    for (let c = 0; c < has(p.mutations, 'twins'); c++) spawn(w, base, u.kind, at.x + 1 + c, at.y - 1, 0, true);
+  }
+}
+
+export interface Visitor { id: string; copy: BaseCopy }
+/** Your base as others will find it, or null while there is none. */
+export function shareCopy(w: Frontier): BaseCopy | null {
+  const me = baseOf(w, ME), heart = heartOf(w, ME);
+  if (!me || !heart) return null;
+  const l = w.lands[me.land], count = new Map<UnitKind, number>();
+  for (const u of w.units) if (u.owner === ME && u.kind !== 'hero' && !u.mini) count.set(u.kind, (count.get(u.kind) ?? 0) + 1);
+  return writeCopy({
+    side: me.side, heart: heart.level, mutations: me.mutations, units: [...count].map(([kind, n]) => ({ kind, n })),
+    pieces: w.buildings.filter(b => b.owner === ME && b !== heart).map(b => ({ kind: b.kind, dx: b.x - l.x, dy: b.y - l.y, level: b.level })),
+  });
+}
+
+/**
+ * Real players move onto the plots nobody claimed, the bots stay where they are. Whoever is already here and not
+ * beaten keeps the place; a base in the middle of a raid is never swapped. Returns who came.
+ */
+export function welcome(w: Frontier, visitors: readonly Visitor[]): string[] {
+  if (!baseOf(w, ME)) return [];
+  const busy = (id: string) => w.raids.some(r => r.on === id || r.by === id), came: string[] = [];
+  for (const v of visitors) {
+    const plan = readCopy(v.copy);
+    if (!plan || baseOf(w, v.id)) continue;
+    const old = freeLands(w).length ? undefined : w.bases.find(b => b.copy && b.beaten && !busy(b.id));
+    if (old) clear(w, old.id);
+    const land = freeLands(w)[0];
+    if (!land) break;
+    const base: Base = { id: v.id, side: plan.side, land: land.id, salvage: 0, level: levelOf(plan), mutations: {}, shieldUntil: 0, copy: { side: plan.side, b: v.copy.b, m: v.copy.m, u: v.copy.u } };
+    w.bases.push(base);
+    furnish(w, base);
+    came.push(v.id);
+  }
+  return came;
+}
+/** A visitor leaves, with everything they had. */
+export function clear(w: Frontier, id: string): void {
+  if (!baseOf(w, id)?.copy) return;
+  w.bases = w.bases.filter(b => b.id !== id);
+  w.buildings = w.buildings.filter(b => b.owner !== id);
+  w.units = w.units.filter(u => u.owner !== id);
+}
+
 function raise(w: Frontier, base: Base, kind: BuildingKind, x: number, y: number, level = 1, rot = 0, time = 0): Building {
-  const max = BUILDINGS[kind].hp * strength(level) * (1 + BALANCE.perThem * Math.max(0, base.level - 2));
+  const max = BUILDINGS[kind].hp * strength(level) * tougher(base);
   const b: Building = { id: w.next++, kind, owner: base.id, side: base.side, x, y, rot, hp: max, max, level, doneAt: w.time + time, cool: 0 };
   w.buildings.push(b);
   return b;
 }
+/** A strong bot has more health than its buildings would give it. A player's base is worth exactly what they built. */
+const tougher = (base: Base): number => (base.copy ? 1 : 1 + BALANCE.perThem * Math.max(0, base.level - 2));
 const strength = (level: number): number => 1 + (level - 1) * BALANCE.perLevel;
 
 // ── What you do ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -382,7 +445,7 @@ function heroHome(w: Frontier, base: Base): void {
 }
 const bigger = (m: Mutations): number => 1 + 0.45 * has(m, 'giant');
 function grow(u: Unit, base: Base): void {
-  const max = (u.kind === 'hero' ? UNITS.hero.hp * (u.side === 'hive' ? 1.4 : 1) : UNITS[u.kind].hp) * bigger(base.mutations) * (u.mini ? 0.45 : 1) * (1 + BALANCE.perThem * Math.max(0, base.level - 2));
+  const max = (u.kind === 'hero' ? UNITS.hero.hp * (u.side === 'hive' ? 1.4 : 1) : UNITS[u.kind].hp) * bigger(base.mutations) * (u.mini ? 0.45 : 1) * tougher(base);
   u.hp = (u.hp / u.max) * max;
   u.max = max;
 }
@@ -499,8 +562,8 @@ function beaten(w: Frontier, them: Base): void {
   if (!me) return;
   const loot = Math.round((them.salvage * 0.2 + 70 + 50 * them.level) * (1 + 0.4 * has(me.mutations, 'gold')));
   me.salvage += loot;
-  them.salvage = Math.round(them.salvage * 0.8) + 60;
-  them.level++;
+  if (!them.copy) them.salvage = Math.round(them.salvage * 0.8) + 60;
+  if (!them.copy) them.level++;
   w.wins++;
   w.draft = deal(w, me.mutations);
   for (const u of w.units) if (u.owner === ME) { u.order = 'follow'; u.raid = undefined; u.target = undefined; }
@@ -542,7 +605,7 @@ function calm(w: Frontier): void {
 // ── Neighbours come to you ────────────────────────────────────────────────────────────────────────────────────────
 /** How many come: a match for a base that kept building, never more than the guns and guards of this many wins can hold. */
 function sendRaid(w: Frontier): void {
-  const all = w.bases.filter(b => b.id !== ME && !b.beaten && b.shieldUntil <= w.time && !w.raids.some(r => r.on === b.id));
+  const all = w.bases.filter(b => b.id !== ME && !b.copy && !b.beaten && b.shieldUntil <= w.time && !w.raids.some(r => r.on === b.id));
   if (!all.length) { w.nextRaidAt = w.time + 30; return; }
   const from = all[Math.floor(rand(w) * all.length)], l = w.lands[from.land], strong = Math.min(8, 1 + w.wins);
   const small = BUILDINGS[kindFor(from.side, 'small')].makes!, big = BUILDINGS[kindFor(from.side, 'big')].makes!;

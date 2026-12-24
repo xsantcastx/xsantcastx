@@ -22,9 +22,17 @@ export function fakeFirestore(): { db: object; api: Record<string, unknown> } {
     doc: (_db: unknown, ...seg: string[]) => ({ path: seg.join('/') }),
     collection: (_db: unknown, ...seg: string[]) => ({ path: seg.join('/') }),
     getDoc: async (ref: { path: string }) => snapOf(ref.path, load()[ref.path]),
-    getDocs: async (ref: { path: string }) => {
+    // Queries keep only what the callers use: newest first, and a limit.
+    query: (ref: { path: string }, ...by: { sort?: string; max?: number }[]) => Object.assign({ path: ref.path }, ...by),
+    orderBy: (sort: string) => ({ sort }),
+    limit: (max: number) => ({ max }),
+    serverTimestamp: () => Date.now(),
+    getDocs: async (ref: { path: string; sort?: string; max?: number }) => {
       const prefix = ref.path + '/', db = load();
-      const hits = Object.keys(db).filter(p => p.startsWith(prefix) && !p.slice(prefix.length).includes('/'));
+      let hits = Object.keys(db).filter(p => p.startsWith(prefix) && !p.slice(prefix.length).includes('/'));
+      const by = ref.sort;
+      if (by) hits = hits.filter(p => by in db[p]).sort((a, b) => Number(db[b][by]) - Number(db[a][by]));
+      if (ref.max) hits = hits.slice(0, ref.max);
       return { forEach: (fn: (d: ReturnType<typeof snapOf>) => void) => hits.forEach(p => fn(snapOf(p, db[p]))), docs: hits.map(p => snapOf(p, db[p])), empty: !hits.length };
     },
     setDoc: async (ref: { path: string }, data: Doc, opts?: { merge?: boolean }) => { const db = load(); db[ref.path] = clone(opts?.merge ? { ...(db[ref.path] ?? {}), ...data } : data); save(db); },

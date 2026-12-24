@@ -84,7 +84,7 @@ interface Label extends GunMount { x: number; y: number; w: number }
             </div>
           }
           <p role="status" class="g-says" [class.bad]="full()">
-            @if (full()) { {{ t('warfare.smith.full') }} } @else if (asked(); as o) { <b>{{ t('warfare.item.' + o.id) }}</b><ng-container *ngTemplateOutlet="what; context: { $implicit: o.does }" /> } @else if (missing().length) { {{ t('warfare.smith.tap') }} }
+            @if (full()) { {{ t('warfare.smith.full') }} } @else if (asked(); as o) { <b>{{ t('warfare.item.' + o.id) }}</b><ng-container *ngTemplateOutlet="what; context: { $implicit: o.does }" /> } @else if (missing().length) { {{ t(touch() ? 'warfare.smith.tap' : 'warfare.smith.point') }} }
           </p>
         </div>
       }
@@ -169,7 +169,7 @@ export class WarfareGunsmithComponent {
   readonly labels = computed<Label[]>(() => {
     const v = this.view(), shot = this.shot(), f = this.frame(), shape = this.shape(), { w, h } = this.size();
     if (!v || !shot) return [];
-    const wide = shape === 'wide', tall = wide ? 52 : shape === 'short' ? 44 : 58, gap = shape === 'tall' ? 4 : 8;
+    const wide = shape === 'wide', tall = wide ? 52 : shape === 'short' ? 44 : 64, gap = shape === 'tall' ? 4 : 8;
     const top = f.y + shot.box.y0 * f.h, bottom = f.y + shot.box.y1 * f.h;
     const row = (mounts: Mount[], y: number, from: number, to: number): Label[] => {
       const on = v.mounts.filter(m => mounts.includes(m.mount)), each = Math.floor((to - from + gap) / on.length) - gap;
@@ -181,11 +181,11 @@ export class WarfareGunsmithComponent {
       return list;
     };
     const over = Math.max(shape === 'tall' ? 102 : 6, top - tall - (wide ? 26 : 8));
-    const under = Math.min(bottom + (wide ? 14 : 4), shape === 'short' ? h - 150 : shape === 'tall' ? h - 270 : h); // on a phone, clear of what is at the bottom
+    const under = Math.min(bottom + (wide ? 14 : 4), shape === 'short' ? h - 150 : shape === 'tall' ? h - 276 : h); // on a phone, clear of what is at the bottom
     // Beside the title the upper ones start after it, and beside the war record or the bars the lower ones start after those.
     return [
       ...row(['muzzle', 'barrel', 'side', 'optic'], over, shape === 'short' ? 222 : wide && over < 140 ? 400 : 8, over < 70 ? w - 80 : w - 8),
-      ...row(['under', 'mag', 'grip', 'stock'], under, shape === 'short' ? 340 : wide && under + tall > h - 262 ? 360 : 8, w - 8),
+      ...row(['under', 'mag', 'grip', 'stock'], under, shape === 'short' ? 318 : wide && under + tall > h - 262 ? 360 : 8, w - 8),
     ];
   });
   readonly picked = computed(() => this.view()?.mounts.find(m => m.mount === this.pick()) ?? null);

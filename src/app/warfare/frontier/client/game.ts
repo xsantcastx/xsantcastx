@@ -4,10 +4,12 @@
  * one tap at a time, and `guide` below always knows which button comes next.
  */
 import {
-  type AwayReport, army, away, type Base, baseOf, type Building, canPlace, claim, createFrontier, type Frontier, type FrontierEvent, freeLands, heartOf, hero, load, make, makerOf, ME, order, pick, place,
-  raid, recycle, type Refusal, save, snap, step, suggest, transform, upgrade, upgradeCost,
+  type AwayReport, army, away, type Base, baseOf, type Building, canPlace, claim, clear, createFrontier, type Frontier, type FrontierEvent, freeLands, heartOf, hero, load, make, makerOf, ME, order, pick, place,
+  raid, recycle, type Refusal, save, shareCopy, snap, step, suggest, transform, upgrade, upgradeCost, type Visitor, welcome,
 } from '../sim/frontier';
 import { BALANCE, BUILDINGS, type BuildingKind, type Combo, combosOf, kindFor, kindsOf, type Mutation, type Mutations, type Side, SIDES, TILE, TITAN, type UnitKind, UNITS } from '../sim/kit';
+import { levelOf, readCopy } from '../sim/copy';
+import { type Online, type Sign, type Visit } from './online';
 import { type Sfx, Sounds } from './sfx';
 import { FrontierView, type Mode } from './view';
 
@@ -16,7 +18,7 @@ const KEY = 'xw.frontier', STEP = 1 / 30;
 export type Panel = 'home' | 'build' | 'place' | 'army' | 'attack' | 'building';
 export interface BuildCard { kind: BuildingKind; cost: number; have: number; poor: boolean }
 export interface UnitCard { kind: UnitKind; cost: number; have: number; making: number; share: number; no: Refusal | null }
-export interface FoeCard { id: string; side: Side; level: number; shield: number }
+export interface FoeCard { id: string; side: Side; level: number; shield: number; real: boolean; revenge: boolean }
 export interface Notice { key: string; vars?: Record<string, string | number>; tone: 'good' | 'bad' | 'plain' }
 export interface Hud {
   phase: 'load' | 'side' | 'land' | 'play';
@@ -44,17 +46,22 @@ export interface Hud {
   hint: string | null;
   pulse: string | null;
   map: boolean;
+  /** Real players: not yet (before your first win, or the database does not answer), your base is not shared, or it is. */
+  online: 'later' | 'off' | 'on';
   /** Plots nobody has claimed. */
   free: number[];
 }
 export interface Hooks {
   onHud(h: Hud): void;
   onAway(r: AwayReport): void;
+  /** Players who raided the copy of your base while you were away. */
+  onVisits(v: Visit[]): void;
   onLoad(share: number): void;
   onPictures(p: Record<string, string>): void;
   name(owner: string): string;
   t(key: string): string;
   touch: boolean;
+  online: Online;
 }
 
 export class FrontierGame {
@@ -81,6 +88,10 @@ export class FrontierGame {
   private readonly touches = new Map<number, { x: number; y: number; x0: number; y0: number; moved: boolean }>();
   private spread = 0;
   private readonly off = new AbortController();
+  /** Real players waiting for a plot, the next one first, and who of them raided you. */
+  private queue: Visitor[] = [];
+  private readonly raiders = new Set<string>();
+  private metAt = -Infinity;
 
   constructor(gl: HTMLCanvasElement, private readonly over: HTMLCanvasElement, private readonly on: Hooks) {
     this.w = createFrontier((Math.random() * 2 ** 31) | 0);
@@ -106,6 +117,7 @@ export class FrontierGame {
     this.last = performance.now();
     this.hud();
     if (report) this.on.onAway(report);
+    void this.on.online.resume().then(() => this.meet(true));
     const loop = (now: number) => { if (this.stopped) return; this.raf = requestAnimationFrame(loop); this.frame(Math.min(0.25, (now - this.last) / 1000)); this.last = now; };
     this.raf = requestAnimationFrame(loop);
   }
@@ -126,6 +138,56 @@ export class FrontierGame {
     this.on.onPictures({ ...this.pictures });
   }
 
+  // ── Real players ─────────────────────────────────────────────────────────────────────────────────────────────
+  /** Fetch who is around, and with `news` also who came to you. Newcomers meet nobody before their first win. */
+  private async meet(news = false): Promise<void> {
+    if (this.phase !== 'play' || !this.w.wins || this.stopped) return;
+    this.metAt = this.real;
+    const online = this.on.online, [found, mail] = await Promise.all([online.players(), news ? online.visits() : null]);
+    const me = baseOf(this.w, ME);
+    if (this.stopped || !me) return;
+    const want = Math.min(4, 1 + this.w.wins / 2), far = new Map(found.map(v => [v.id, Math.abs(levelOf(readCopy(v.copy)!) - want) + Math.random() * 1.5]));
+    found.sort((a, b) => far.get(a.id)! - far.get(b.id)!);
+    const back = mail?.bases ?? [];
+    for (const v of back) this.raiders.add(v.id);
+    this.queue = [...back, ...found.filter(v => !back.some(b => b.id === v.id))];
+    if (this.queue.length) for (const b of this.w.bases.filter(x => x.copy && !this.w.raids.some(r => r.on === x.id))) clear(this.w, b.id);
+    this.arrive(this.queue);
+    if (mail?.visits.length) {
+      me.salvage += BALANCE.guardPay * mail.visits.filter(v => !v.won).length;
+      this.write();
+      this.on.onVisits(mail.visits);
+    }
+    this.share();
+    this.hud();
+  }
+  private arrive(who: readonly Visitor[]): void {
+    const came = welcome(this.w, who);
+    // Whoever got a plot goes to the end of the line.
+    this.queue = [...this.queue.filter(v => !came.includes(v.id)), ...this.queue.filter(v => came.includes(v.id))];
+  }
+  /** A beaten player's plot goes to the next one when the ruins are cleared; every half hour we look who else is around. */
+  private neighbours(): void {
+    if (this.w.bases.some(b => b.copy && b.beaten && b.shieldUntil < this.w.time + 3)) this.arrive(this.queue.filter(v => !baseOf(this.w, v.id)).slice(0, 1));
+    if (this.w.wins && this.real - this.metAt > 1800) void this.meet();
+  }
+  private share(now = false): Promise<boolean> {
+    const copy = this.on.online.me ? shareCopy(this.w) : null;
+    return copy ? this.on.online.share(copy, this.w.wins, now) : Promise.resolve(false);
+  }
+  /** "Put my base online": sign in, share it, and it is on other players' maps. */
+  async goOnline(): Promise<Sign> {
+    this.write();
+    const s = await this.on.online.signIn();
+    if (s !== 'on') return s;
+    const there = await this.share(true);
+    if (!there) this.on.online.leave();
+    else void this.meet(true);
+    this.hud();
+    return there ? 'on' : 'failed';
+  }
+  async goOffline(): Promise<boolean> { const done = await this.on.online.takeDown(); this.hud(); return done; }
+
   private frame(dt: number): void {
     this.real += dt;
     this.steer();
@@ -138,7 +200,7 @@ export class FrontierGame {
     this.look();
     this.view.draw(this.w, dt);
     if (this.real - this.hudAt > 0.2) this.hud();
-    if (this.real - this.savedAt > 5) this.write();
+    if (this.real - this.savedAt > 5) { this.write(); this.neighbours(); void this.share(); }
   }
   private look(): void {
     const mode: Mode = this.phase === 'side' || this.phase === 'land' ? 'claim' : this.map || this.panel === 'attack' ? 'map' : this.panel === 'build' || this.panel === 'place' ? 'build' : 'walk';
@@ -169,12 +231,19 @@ export class FrontierGame {
       case 'made': play('pickup', 0.6); break;
       case 'form': if (e.on) play('screech'); break;
       case 'warning': play('screech', 1); this.say('warning', 'bad', undefined, 8); break;
-      case 'won': play('find_epic', 1); this.say('won', 'good', { loot: e.loot, name: this.on.name(e.on) }, 6); this.panel = 'home'; this.placing = null; break;
-      case 'lostRaid': this.say('lostRaid', 'plain'); break;
+      case 'won': play('find_epic', 1); this.say('won', 'good', { loot: e.loot, name: this.on.name(e.on) }, 6); this.panel = 'home'; this.placing = null; this.met(e.on, true); if (this.w.wins === 1) void this.meet(true); break;
+      case 'lostRaid': this.say('lostRaid', 'plain'); this.met(e.on, false); break;
       case 'held': play('kill', 1); this.say('held', 'good', { loot: e.loot }, 6); break;
       case 'robbed': play('death', 1); this.say('robbed', 'bad', { loss: e.loss }, 7); break;
       case 'heroDown': play('death', 1); this.say('heroDown', 'bad', undefined, BALANCE.heroBack); break;
     }
+  }
+
+  /** How a raid on a real player went: they hear of it, and a debt is paid. */
+  private met(id: string, won: boolean): void {
+    if (!baseOf(this.w, id)?.copy) return;
+    if (won) this.raiders.delete(id);
+    void this.on.online.report(id, won);
   }
 
   // ── Buttons ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -311,6 +380,7 @@ export class FrontierGame {
     this.write();
     this.hud();
     if (r) this.on.onAway(r);
+    void this.meet(true);
   }
   private at(e: PointerEvent): { x: number; y: number } { const r = this.over.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
   private apart(): number { const [a, b] = [...this.touches.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; }
@@ -372,7 +442,8 @@ export class FrontierGame {
       form: { share: Math.max(0, Math.min(1, 1 - (w.formReadyAt - w.time) / BALANCE.formWait)), ready: w.formReadyAt <= w.time && !w.formUntil && !!hero(w), left: Math.max(0, Math.ceil(w.formUntil - w.time)) },
       build: kindsOf(side).filter(k => BUILDINGS[k].job !== 'heart').map(kind => ({ kind, cost: BUILDINGS[kind].cost, have: w.buildings.filter(x => x.owner === ME && x.kind === kind).length, poor: money < BUILDINGS[kind].cost })),
       units: [BUILDINGS[kindFor(side, 'small')].makes!, BUILDINGS[kindFor(side, 'big')].makes!, TITAN[side]].map(kind => this.unitCard(kind, side, money, room)),
-      foes: w.bases.filter(x => x.id !== ME).map(x => ({ id: x.id, side: x.side, level: x.level, shield: Math.max(0, Math.ceil(x.shieldUntil - w.time)) })).sort((x, y) => x.level - y.level),
+      foes: w.bases.filter(x => x.id !== ME).map(x => ({ id: x.id, side: x.side, level: x.level, shield: Math.max(0, Math.ceil(x.shieldUntil - w.time)), real: !!x.copy, revenge: this.raiders.has(x.id) })).sort((x, y) => +y.real - +x.real || x.level - y.level),
+      online: !w.wins || !this.on.online.open ? 'later' : this.on.online.me ? 'on' : 'off',
       chosen: b ? { kind: b.kind, level: b.level, cost: upgradeCost(b), poor: money < upgradeCost(b), top: b.level >= BALANCE.maxLevel, busy: b.doneAt > w.time, heart: BUILDINGS[b.kind].job === 'heart' } : null,
       placing: this.placing ? { kind: this.placing.kind, ok: !canPlace(w, ME, this.placing.kind, this.placing.x, this.placing.y) } : null,
       draft: w.draft, mutations: me?.mutations ?? {}, combos: combosOf(me?.mutations ?? {}), notice: this.notice, hint, pulse, map: this.map, free: this.phase === 'land' ? freeLands(w).map(l => l.id) : [],
@@ -434,6 +505,7 @@ export class FrontierGame {
     draw: (dt = 0.05) => { this.look(); this.view.draw(this.w, dt); this.hud(); return this.view.counts(); },
     hold: (on: boolean) => { cancelAnimationFrame(this.raf); if (!on) { this.last = performance.now(); const loop = (now: number) => { this.raf = requestAnimationFrame(loop); this.frame(Math.min(0.25, (now - this.last) / 1000)); this.last = now; }; this.raf = requestAnimationFrame(loop); } },
     land: (id: number) => this.settleOn(id),
+    meet: () => this.meet(true),
     screen: (x: number, y: number) => this.view.screen(x, 0, y),
   };
 }

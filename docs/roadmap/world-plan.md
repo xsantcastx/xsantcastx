@@ -407,6 +407,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > save. Be the Humans, the Hive or the Machines, tap a plot, build, make an army, raid four bot neighbours, stack twelve
 > powers and turn into a giant. Runs in the browser only: no server, no protocol change. Card
 > `docs/warfare/design/frontier.md`. Watch: real phones not measured.
+>
+> **2026-12-24, the Frontier meets real players (Claude's call, the owner can still change it):** after a first win two real
+> players' bases stand beside the four bots. You raid a copy; theirs is never touched. Shared by choice, Google sign-in,
+> in Firestore `frontier-bases` (free quota, no game server). Watch: real sign-in was only tried with the stand-in.
 
 ## The vision
 
