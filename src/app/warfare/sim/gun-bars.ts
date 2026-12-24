@@ -8,6 +8,7 @@
  * Bars are drawn on a logarithmic scale: "15% tighter" is the same length on every gun, and a Hornet's 13 damage and a
  * Stag's 95 both read. Longer is always better. Pure TypeScript, no DOM.
  */
+import { ANVIL, forgedOf, tempered } from './anvil';
 import { powered } from './bag';
 import { damageBonusPct, type GunRecord } from './guns';
 import { gunStats, itemDef } from './items';
@@ -36,10 +37,10 @@ const SCALE: Readonly<Record<GunBar, readonly [empty: number, full: number]>> = 
 
 /** What this gun does in this soldier's hands with these attachments on it. */
 export function gunNumbers(s: Soldier, weapon: WeaponId, rec: GunRecord | undefined, attachments: readonly string[]): GunNumbers {
-  const d = WEAPONS[weapon], st = powered(s, gunStats(weapon, attachments));
+  const d = WEAPONS[weapon], st = tempered(rec, powered(s, gunStats(weapon, attachments)));
   const pct = rec ? damageBonusPct({ ...rec, attachments: attachments.map(id => ({ id, dmgPct: itemDef(id)?.attachment?.fx.dmgPct ?? 0 })) }) : 0;
   return {
-    damage: Math.round(d.damage * (1 + pct / 100) * more(skillsOf(s).dmg)) * (d.pellets ?? 1),
+    damage: Math.round(d.damage * (1 + pct / 100) * more(skillsOf(s).dmg) * ANVIL.dmg[forgedOf(rec)]) * (d.pellets ?? 1),
     rate: more(skillsOf(s).rate) / d.interval,
     range: st.range,
     accuracy: st.spread,

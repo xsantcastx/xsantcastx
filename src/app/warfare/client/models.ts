@@ -19,11 +19,12 @@
  * that fails or takes too long. Pieces and guns put on later appear as their files arrive.
  */
 import {
-  AnimationClip, AnimationMixer, type AnimationAction, type Bone, Color, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Material, type Mesh, type MeshStandardMaterial,
+  AnimationClip, AnimationMixer, BufferGeometry, MeshStandardMaterial as Standard, OctahedronGeometry, type AnimationAction, type Bone, Color, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Material, Mesh as Mesh3, type Mesh, type MeshStandardMaterial,
   type Object3D, Quaternion, Skeleton, type SkinnedMesh, Vector3,
 } from 'three';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadTwice } from './city';
 import { type Cast, edgeLit, type Outfit, zones } from './fx/figure-light';
@@ -31,6 +32,8 @@ import { paintGunMaterial } from './fx/gun-skins';
 import { type GunStyle, gunStyle } from './gun-style';
 import type { Skin } from '../sim/skins';
 import { SOLDIER_SPEED, STANCES, TILE } from '../sim/rules';
+import { growth } from './fx/growths';
+import { lookKey, type ZombieLook } from '../sim/zombie-look';
 import type { UndeadKind } from '../sim/zombies';
 
 const ROOT = 'assets/warfare/models/';
@@ -84,6 +87,7 @@ const UNDEAD_FILES: Record<UndeadKind, string[]> = {
   crawler: ['crawler', 'walker'],
   brute: ['brute', 'bloated'],
   howler: ['ghoul', 'walker'],
+  lamplighter: ['walker', 'brute'],
   risen: ['soldier_zombie', 'walker'],
   king: ['zombie_king', 'brute'],
   foreman: ['foreman', 'brute'],
@@ -106,6 +110,8 @@ const OUTFITS: Readonly<Record<string, readonly Outfit[]>> = {
   walker: TOWNSFOLK, ghoul: STARVED,
   soldier_zombie: [O(0x6f7350, 0x64693e, 0x575a38), O(0x8c7a56, 0x96825a, 0x86734e), O(0x5a6470, 0x4c5a6c, 0x3c4654)],
   runner: [O(0xc9ada0, 0xb4877a, 0x3a2a2a), O(0xc4b4a6, 0xb0705f, 0x2c2e38)],
+  brute: [O(0x8d8474, 0x7a7062, 0x3f3a38), O(0x7b8a86, 0x6a7672, 0x3a3f4a), O(0x9a7a6a, 0x8a6a5c, 0x45403a)],
+  crawler: TOWNSFOLK,
   bloated: [O(0xaca06c, 0xa3935c, 0x5a4a38), O(0xb8a07c, 0xb08a60, 0x44444a)],
 };
 
@@ -116,6 +122,28 @@ const CHANGED: Outfit = O(0xb9b6b0, 0xb9b6b0, 0x5a0f0c);
 const CREATURE_DARK = 0.72;
 /** The bat's thin wings came out salmon in the street's sun: this much of the red, green and blue stays. */
 const BAT_WINGS = new Color(0.42, 0.3, 0.32);
+/** A player's own zombie: whose file each part comes from, and what each colour id is. */
+const PART_FILES: Readonly<Record<ZombieLook['body'], string>> = { drifter: 'walker', starved: 'ghoul', trooper: 'soldier_zombie', runner: 'runner', swollen: 'bloated', brute: 'brute' };
+export const LOOK_COLOURS = {
+  skin: { rot: 0x97a07a, bone: 0xcfc4ac, ash: 0x8a8c90, drowned: 0x6f95a8, moss: 0x5f8a48, flayed: 0xb0564a, plum: 0x86608c, coal: 0x3c3836 },
+  top: { bare: 0, red: 0x9a2f26, blue: 0x2f6a98, mustard: 0xc08a2c, cream: 0xc8bb98, green: 0x477040, violet: 0x6d3f80, black: 0x2c2a2c },
+  legs: { jeans: 0x35507c, black: 0x2a2a2e, khaki: 0x8a7a54, olive: 0x575a38, grey: 0x74767a, maroon: 0x6a2a2c, white: 0xb8b4aa, orange: 0xb4602c },
+  eyes: { white: 0xffffff, yellow: 0xffd23a, red: 0xff2a14, green: 0x5aff3a, blue: 0x3aa8ff, violet: 0xc060ff },
+  glow: { none: 0, ember: 0xff5a14, toxic: 0x6aff1e, frost: 0x3cc0ff, void: 0xa03cff, gold: 0xffb428 },
+} as const satisfies { [S in 'skin' | 'top' | 'legs' | 'eyes' | 'glow']: Record<ZombieLook[S], number> };
+const GORE = { clean: 0, bitten: 1, soaked: 2 } as const;
+/** Where every Forge skull has its eyes, from its head bone (measured off their own glowing texture), a little proud of the lids. */
+let balls: BufferGeometry | null = null;
+const eyeballs = (): BufferGeometry => balls ??= mergeGeometries([1, -1].map(k => new OctahedronGeometry(0.0125, 1).translate(k * 0.039, 0.121, 0.081)))!;
+/** The bones that make a head and a pair of arms: cut there, one body's fit another's. */
+const HEAD_BONES = /^head/, ARM_BONES = /^(forearm|hand)/;
+type Part = 'head' | 'arms' | 'trunk' | 'headless' | 'armless';
+
+/** The dead that change a fight have to be known at a glance: a shape and a light nothing else in the horde has. */
+const SPECIAL_DEAD: Partial<Record<UndeadKind, { outfit: Outfit; scale: number; growth: ZombieLook['growth']; skin: ZombieLook['skin'] }>> = {
+  howler: { outfit: { skin: 0xd9d2c6, top: 0xd9d2c6, legs: 0x2c2430, eyes: 0x7fe8ff, gore: 0, glow: 0x35c8ff }, scale: 1.18, growth: 'crest', skin: 'bone' },
+  brute: { outfit: { skin: 0x8a5a50, top: 0x8a5a50, legs: 0x35302e, eyes: 0xff3a14, gore: 2, glow: 0xff4a10 }, scale: 1.12, growth: 'spines', skin: 'ash' },
+};
 
 /** The dead whose LOD1 files carry every clip (scripts/warfare-forge/clips.py). */
 const LIGHT_BODIES = /\/(walker|runner|ghoul|soldier_zombie|bloated|brute|form_\w+)$/;
@@ -477,16 +505,22 @@ export class WarModels {
   }
 
   /** One of the undead (Walker, Runner, Bloater, a risen soldier); null if none of its files loaded. */
-  undead(kind: UndeadKind): Group | null {
+  undead(kind: UndeadKind, look?: ZombieLook, yours = false): Group | null {
+    if (look) return this.own(look, yours);
     const path = this.undeadFile.get(kind);
     const crowd = kind === 'walker' ? CROWD.filter(c => this.files.has(c)) : [];
     const from = crowd[Math.floor(Math.random() * crowd.length)] ?? path, file = from && this.files.get(from);
     if (!file) return null;
-    const fig = this.wrap(cloneSkinned(file.scene), file.animations, false);
+    const body = cloneSkinned(file.scene), special = SPECIAL_DEAD[kind];
+    if (special) this.graft(body, special.growth, special.skin, special.outfit.glow!, special.outfit.eyes);
+    const fig = this.wrap(body, file.animations, false);
     // A crowd: each has a walk of its own, and no two are quite the same size.
     const walks = file.animations.map(c => c.name).filter(n => n.startsWith('walk'));
     fig.userData['walk'] = walks[Math.floor(Math.random() * walks.length)];
-    if (!LATE.includes(kind)) {
+    if (special) {
+      fig.scale.setScalar(special.scale);
+      fig.traverse(o => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) m.material = this.copy(m.material as MeshStandardMaterial, kind, { cast: 'undead', outfit: special.outfit }); });
+    } else if (!LATE.includes(kind)) {
       // The swollen ones loom, the runners are slight, and no two of a crowd are of one size.
       fig.scale.setScalar((kind === 'bloater' ? 1.1 : kind === 'runner' ? 0.94 : 0.95) + Math.random() * 0.12);
       const worn = OUTFITS[from!.split('/')[1]], n = Math.floor(Math.random() * (worn?.length ?? 0));
@@ -509,6 +543,134 @@ export class WarModels {
     fig.traverse(o => { const m = o as Mesh; if (m.isMesh) m.material = this.copy(m.material as MeshStandardMaterial, `form-${cast}`, { cast, outfit: as === 'ghoul' ? CHANGED : undefined }, c => { c.color.multiplyScalar(CREATURE_DARK); if (as === 'form_bat') c.color.multiply(BAT_WINGS); }); });
     fig.userData['as'] = as;
     return fig;
+  }
+
+  /** Have what this look is made of ready. */
+  async ownParts(look: ZombieLook): Promise<void> {
+    await Promise.all([look.body, look.head, look.arms].map(p => this.file(`characters/${PART_FILES[p]}`).then(f => { if (f) this.noteEyes(f); })));
+  }
+
+  /** The triangles of a body that are its head, its arms, or what is left without them; they share the body's points. */
+  private readonly cuts = new Map<string, BufferGeometry>();
+  private cut(mesh: SkinnedMesh, part: Part): BufferGeometry {
+    const key = `${mesh.geometry.uuid}:${part}`;
+    let out = this.cuts.get(key);
+    if (out) return out;
+    const g = mesh.geometry, at = g.getAttribute('skinIndex'), w = g.getAttribute('skinWeight'), index = g.getIndex()!;
+    const kind = mesh.skeleton.bones.map(b => (HEAD_BONES.test(b.name) ? 1 : ARM_BONES.test(b.name) ? 2 : 0));
+    const of = new Uint8Array(at.count);
+    for (let i = 0; i < at.count; i++) {
+      const sum = [0, 0, 0];
+      for (let k = 0; k < 4; k++) sum[kind[at.getComponent(i, k)] ?? 0] += w.getComponent(i, k);
+      // The body keeps a little of what it loses, to reach into limbs made for another.
+      const share = part === 'head' || part === 'arms' ? 0.5 : 0.95;
+      of[i] = sum[1] > share ? 1 : sum[2] > share ? 2 : 0;
+    }
+    // A triangle across the cut goes to both sides, so no gap shows.
+    const keep = (a: number, b: number, c: number): boolean => {
+      const has = (n: number) => a === n || b === n || c === n, all = (n: number) => a === n && b === n && c === n;
+      return part === 'head' ? has(1) : part === 'arms' ? has(2) : part === 'headless' ? !all(1) : part === 'armless' ? !all(2) : !all(1) && !all(2);
+    };
+    const kept: number[] = [];
+    // A limb's open end is drawn to a point up inside the body, so that a thick arm on a thin elbow is closed, not a cup.
+    const mine = part === 'head' ? 1 : part === 'arms' ? 2 : 0;
+    const pos = g.getAttribute('position').clone(), ends = new Map<string, { sum: Vector3; past: Set<number> }>();
+    for (let i = 0; i < index.count; i += 3) {
+      const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      if (!keep(of[tri[0]], of[tri[1]], of[tri[2]])) continue;
+      kept.push(...tri);
+      if (mine) for (const v of tri) if (of[v] !== mine) {
+        const which = mine === 1 ? 'neck' : pos.getX(v) > 0 ? 'left' : 'right', end = ends.get(which) ?? { sum: new Vector3(), past: new Set() };
+        ends.set(which, end);
+        if (!end.past.has(v)) { end.past.add(v); end.sum.add(new Vector3(pos.getX(v), pos.getY(v), pos.getZ(v))); }
+      }
+    }
+    for (const { sum, past } of ends.values()) for (const v of past) pos.setXYZ(v, sum.x / past.size, sum.y / past.size, sum.z / past.size);
+    out = new BufferGeometry();
+    for (const [name, attr] of Object.entries(g.attributes)) out.setAttribute(name, name === 'position' ? pos : attr);
+    out.setIndex(kept);
+    this.cuts.set(key, out);
+    return out;
+  }
+
+  /** A player's own zombie, any mix of parts on the one skeleton; null while its files load. */
+  private own(look: ZombieLook, yours: boolean): Group | null {
+    const files = Object.fromEntries((['body', 'head', 'arms'] as const).map(s => [s, this.ready(`characters/${PART_FILES[look[s]]}`)])) as Record<'body' | 'head' | 'arms', GLTF | null>;
+    if (!files.body || !files.head || !files.arms) return null;
+    const skin = LOOK_COLOURS.skin[look.skin], glow = LOOK_COLOURS.glow[look.glow];
+    const outfit: Outfit = { skin, top: LOOK_COLOURS.top[look.top] || skin, legs: LOOK_COLOURS.legs[look.legs], eyes: LOOK_COLOURS.eyes[look.eyes], gore: GORE[look.gore], glow };
+    const key = `own:${yours}:${lookKey(look)}`, cast: Cast = yours ? 'you' : 'undead'; // the one you steer keeps your own warm edge
+    const dressed = (root: Object3D, part: Part | null): SkinnedMesh[] => {
+      const out: SkinnedMesh[] = [];
+      root.traverse(o => {
+        const m = o as SkinnedMesh;
+        if (!m.isSkinnedMesh) return;
+        if (part) m.geometry = this.cut(m, part);
+        m.material = this.copy(m.material as MeshStandardMaterial, key, { cast, outfit });
+        out.push(m);
+      });
+      return out;
+    };
+    const body = cloneSkinned(files.body.scene), bones = boneMap(body);
+    const head = look.head !== look.body, arms = look.arms !== look.body;
+    dressed(body, head && arms ? 'trunk' : head ? 'headless' : arms ? 'armless' : null);
+    for (const [on, file, part] of [[head, files.head, 'head'], [arms, files.arms, 'arms']] as const) {
+      if (!on) continue;
+      for (const m of dressed(cloneSkinned(file.scene), part)) {
+        m.bind(new Skeleton(m.skeleton.bones.map(b => bones.get(b.name) ?? b) as Bone[], m.skeleton.boneInverses), m.bindMatrix);
+        body.add(m);
+      }
+    }
+    this.graft(body, look.growth, look.skin, glow, outfit.eyes);
+    const fig = this.wrap(body, files.body.animations, false);
+    fig.userData['walk'] = 'walk';
+    fig.userData['blood'] = look.body === 'swollen' ? 'bile' : 'dead';
+    playLegs(fig, 'walk', 0);
+    return fig;
+  }
+
+  /** Hang what has grown out of a body on it, and burning eyes in its skull. Before it moves: both are set by how it stands as made. */
+  private graft(body: Object3D, kind: ZombieLook['growth'], skin: ZombieLook['skin'], glow: number, eyes?: number): void {
+    const bones = boneMap(body), hang = (bone: string, geometry: BufferGeometry, mat: MeshStandardMaterial) => {
+      const on = bones.get(bone);
+      if (!on) return;
+      const mesh = new Mesh3(geometry, mat);
+      on.getWorldQuaternion(mesh.quaternion).invert().multiply(body.getWorldQuaternion(new Quaternion()));
+      on.add(mesh);
+    };
+    body.updateMatrixWorld(true);
+    if (kind !== 'none') { const g = growth(kind); hang(g.bone, g.geometry, this.horn(skin, glow)); }
+    // At this height painted eyes are a pixel, and the phones' lighter bodies have lost them.
+    if (eyes !== undefined) hang('head', eyeballs(), this.ember(eyes));
+  }
+
+  /** Burning eyes in one colour: they go out with the rest when it dies. */
+  private ember(color: number): MeshStandardMaterial {
+    const key = `ember:${color}`;
+    let mat = this.paints.get(key);
+    if (!mat) {
+      mat = new Standard({ color: 0x050505, roughness: 1, emissive: color });
+      mat.userData['own'] = true;
+      edgeLit(mat, 'undead');
+      this.casts.set(mat, { cast: 'undead' });
+      this.eyeMats.add(mat);
+      this.paints.set(key, mat);
+    }
+    return mat;
+  }
+
+  /** Bone and torn skin, a little of the body's own colour in it, lit from inside with the rest. */
+  private horn(skin: ZombieLook['skin'], glow: number): MeshStandardMaterial {
+    const key = `horn:${skin}:${glow}`;
+    let mat = this.paints.get(key);
+    if (!mat) {
+      mat = new Standard({ color: new Color(0x6e5c44).lerp(new Color(LOOK_COLOURS.skin[skin]), 0.3).multiplyScalar(0.7), roughness: 0.85, vertexColors: true, emissive: glow, emissiveIntensity: 0.05 });
+      edgeLit(mat, 'undead');
+      this.onMaterial?.(mat);
+      this.casts.set(mat, { cast: 'undead' });
+      this.paints.set(key, mat);
+    }
+    return mat;
   }
 
   /** One of Haven's keepers (Mags, Doc Ivy): a single model that idles, or talks when you are close. */
@@ -547,7 +709,8 @@ export class WarModels {
 
   /** Undead eyes glow brighter as the light goes: `night` 0 (day) to 1 (full night). */
   setEyeGlow(night: number): void {
-    for (const m of this.eyeMats) m.emissiveIntensity = 0.8 + 2.2 * night;
+    // A chosen eye colour stays a colour: any brighter and the lens burns it white.
+    for (const m of this.eyeMats) m.emissiveIntensity = m.userData['own'] ? 0.9 + 0.4 * night : 0.8 + 2.2 * night;
   }
 
   /** The light goes out of a killed zombie's eyes (one dark-eyed copy per material; the living keep theirs). */

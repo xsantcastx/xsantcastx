@@ -29,6 +29,9 @@ import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
 import { carried } from '../sim/bounty';
 import { BountyBoard, mugshot } from './board3d';
 import { type GunShot, type RoomPiece, shootGun, shootRoom } from './gun-portrait';
+import { type Closeup, ZombieCamera } from './zombie-portrait';
+import { lookKey, lookOf, type ZombieLook } from '../sim/zombie-look';
+import { savedLook } from './zombie-closet';
 import type { Wanted } from './bounty-view';
 import { exitLanes, placeProps, safeZones } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
@@ -40,6 +43,7 @@ import { useDistricts } from './world/districts';
 import { WorldArt } from './world/world-art';
 import { zoneRing } from './world/zone-ring';
 import { clockAt, kindOf } from '../sim/zombies';
+import type { SiegeView } from '../sim/siege';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
 import { FrameGovernor } from './frame-governor';
 import { InstanceFields } from './instance-field';
@@ -62,6 +66,7 @@ import { boltLight, skyLight, WeatherArt } from './weather3d';
 import { FormArt } from './forms3d';
 import { KingArt } from './king3d';
 import { MeltArt } from './melt3d';
+import { SiegeArt } from './siege3d';
 import { SupplyArt } from './supply3d';
 import { stashArt } from './stash3d';
 import { FameArt } from './fame3d';
@@ -221,6 +226,10 @@ export class WarScene {
   readonly forms: FormArt;
   /** The melted Power Plant and its Foreman (client/melt3d.ts). */
   readonly melt: MeltArt;
+  /** The Anvil and what a night of Zombies vs Humans hides (client/siege3d.ts); null in the war. */
+  readonly siege: SiegeArt | null = null;
+  /** The round as this player may know it (game.ts sets it before each frame). */
+  round: SiegeView | null = null;
   /** Grenades, fire and lures (client/arms3d.ts). */
   private readonly arms: ArmsArt;
   private readonly pitArt: PitArt;
@@ -278,6 +287,7 @@ export class WarScene {
     this.king = new KingArt(this.scene);
     this.forms = new FormArt(this.scene, this.combat, world, meId, (x, y) => this.blasts.push({ x, y, at: world.time }));
     this.melt = new MeltArt(war);
+    if (world.siege) this.siege = new SiegeArt(this.scene, world.map);
     this.pitArt = new PitArt(this.glows[0].material);
     war.add(this.pitArt.group);
     this.arms = new ArmsArt(this.scene, CAM_DIR, id => this.models?.loose(id) ?? null);
@@ -541,6 +551,29 @@ export class WarScene {
       return this.disposed ? null : shootRoom(this.renderer, pieces, 960, 540);
     })();
   }
+
+  /** The zombie maker's two cameras: one on the whole figure, one for the pictures of its parts. */
+  private closet: { live: ZombieCamera; near: ZombieCamera } | null = null;
+  /**
+   * A player's own zombie, `time` seconds into its walk and turned by `turn`: whole, or one part from near by. While a
+   * look's files load, the last whole one stays on (a part waits: null). The canvas is used again: copy it.
+   */
+  async zombieShot(look: ZombieLook, w: number, h: number, turn: number, time: number, near?: Closeup): Promise<HTMLCanvasElement | null> {
+    await this.modelsIn;
+    const models = this.models;
+    if (!models || this.disposed) return null;
+    this.closet ??= { live: new ZombieCamera(this.renderer), near: new ZombieCamera(this.renderer) };
+    const cam = near ? this.closet.near : this.closet.live, key = lookKey(look);
+    if (!cam.wears(key)) {
+      const fig = models.undead('risen', look);
+      if (fig) cam.wear(fig, look);
+      else { void models.ownParts(look); if (near || cam.empty) return null; }
+    }
+    models.setEyeGlow(0.6);
+    return cam.shoot(w, h, turn, time, near);
+  }
+  /** The maker closed: give its cameras back. */
+  closeCloset(): void { this.closet?.live.dispose(); this.closet?.near.dispose(); this.closet = null; }
 
   private walkerFigure(type: string): Group {
     return this.models?.undead(type as Parameters<WarModels['undead']>[0]) ?? makeZombieMesh(type);
@@ -921,6 +954,7 @@ export class WarScene {
     this.supply.update(world);
     this.forms.update(t);
     if (!world.siege) this.territory.update(world, this.meId);
+    this.siege?.update(this.round, t, dt, seen);
     this.arms.update(t, seen);
     this.beams.update(world, (x, y) => this.near(x, y), seen);
 
@@ -1023,7 +1057,7 @@ export class WarScene {
 
   private syncWalkers(world: World, t: number, seen: (x: number, y: number, head?: number, lit?: boolean) => boolean, dt: number): void {
     const alive = new Set<number>();
-    let crowned: Zombie | null = null, foreman: Zombie | null = null;
+    let crowned: Zombie | null = null, foreman: Zombie | null = null, tender: Group | null = null;
     for (const z of world.zombies) {
       alive.add(z.id);
       let fig = this.walkers.get(z.id);
@@ -1048,6 +1082,7 @@ export class WarScene {
         else if (boss) foreman = fig.visible ? z : null;
         this.models?.settle(fig, dt);
         if (!fig.visible) continue;
+        if (kind === 'lamplighter') tender = fig;
         if (king) this.kingMoves(fig, t, moving, !!z.targetId, bit, dt);
         else if (boss && this.melt.vent && t < this.melt.vent.lands + 0.3) { playLegs(fig, 'hit', 0.15, 0.4); modelRig(fig)!.mixer.update(dt); }
         else animateUndeadModel(fig, moving, kindOf(z) === 'runner', bit, dt, this.pace(fig, dt));
@@ -1055,6 +1090,7 @@ export class WarScene {
     }
     this.king.update(crowned, t, dt);
     this.melt.update(foreman, t, this.day);
+    this.siege?.lamplighter(tender);
     if (world.king.king) this.models?.wake('king');
     this.zombieKills = this.zombieKills.filter(k => Math.abs(t - k.at) < 0.6);
     for (const [id, fig] of this.walkers) {
@@ -1091,7 +1127,17 @@ export class WarScene {
     for (const s of world.soldiers.values()) {
       let fig = this.risen.get(s.id);
       if (!s.alive || !s.risen) { if (fig) { this.scene.remove(fig); this.risen.delete(s.id); } continue; }
-      if (!fig) { fig = this.zombieFigure('risen'); this.risen.set(s.id, fig); }
+      // Yours is the one you made; everybody else gets one of their own, the same every time.
+      if (!fig || fig.userData['standIn']) {
+        const look = s.id === this.meId ? savedLook() : lookOf(s.id), own = this.models?.undead('risen', look, s.id === this.meId);
+        if (own || !fig) {
+          if (fig) this.scene.remove(fig);
+          fig = own ?? this.zombieFigure('risen');
+          fig.userData['standIn'] = !own && !!this.models;
+          if (!own) void this.models?.ownParts(look);
+          this.risen.set(s.id, fig);
+        }
+      }
       this.show(fig, s.id === this.meId || (this.near(s.x, s.y) && seen(s.x, s.y)));
       this.place(fig, s.x, s.y, s.aim);
       // Every swipe plays the claw, hit or miss, so the button always answers.
@@ -1221,6 +1267,7 @@ export class WarScene {
 
   dispose(): void {
     this.disposed = true;
+    this.closeCloset();
     this.look3d?.dispose();
     this.supply.dispose();
     this.territory.dispose();
@@ -1229,6 +1276,7 @@ export class WarScene {
     this.king.dispose();
     this.forms.dispose();
     this.melt.dispose();
+    this.siege?.dispose();
     this.pitArt.dispose();
     this.arms.dispose();
     this.scene.traverse(o => {

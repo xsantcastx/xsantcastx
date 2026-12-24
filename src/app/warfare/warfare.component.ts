@@ -8,7 +8,7 @@
  * Esc (or the Locker button) opens the Locker: loadout, skins and your ledger stats, with the war zone still
  * running behind it. The Locker and the phone buttons are plain DOM so they are real, focusable, ≥ 44 px buttons.
  */
-import { FORM_MOVE_MARKS, ICONS } from './client/icons';
+import { BANNER_MARKS, FORM_MOVE_MARKS, ICONS } from './client/icons';
 import type { FormId } from './sim/skill-tree';
 import type { Stance } from './sim/rules';
 import { bagArtVars, loadStonePhoto } from './client/bag-art';
@@ -27,6 +27,8 @@ import { posterFee } from './sim/bounty';
 import { SKINS } from './sim/skins';
 import { MARKET_TABS, type MarketTab, WarfareMarketComponent } from './market.component';
 import { WarfareGunsmithComponent } from './gunsmith.component';
+import { WarfareZombieMakerComponent } from './zombie-maker.component';
+import { WARFARE_ZOMBIE_I18N } from './warfare-zombie.i18n';
 import { WarfareWatchComponent } from './watch.component';
 import type { WatchView } from './client/watch';
 import type { PetView } from './client/market-view';
@@ -57,7 +59,7 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareArenaComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareModePickerComponent, WarfareSiegeComponent, WarfareWatchComponent],
+  imports: [RouterLink, WarfareArenaComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareModePickerComponent, WarfareSiegeComponent, WarfareWatchComponent, WarfareZombieMakerComponent],
   host: { '[class.wf-siege]': "mode() === 'siege'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
@@ -94,6 +96,8 @@ export class WarfareComponent {
   readonly watch = signal<WatchView | null>(null);
   /** The gun on the gun screen (its item uid), or null. */
   readonly inspecting = signal<number | null>(null);
+  /** The zombie maker is open, over the Locker or the street. */
+  readonly making = signal(false);
   readonly touch = signal(false);
   /** What the phone's throw button throws; null hides it. */
   readonly throwable = signal<{ id: string; qty: number; next?: string } | null>(null);
@@ -101,6 +105,7 @@ export class WarfareComponent {
   /** The creature you are: its big move takes the throw button, and the gun's buttons go. */
   readonly beast = signal<{ id: FormId; moves: number; rest: number } | null>(null);
   readonly moveMarks = FORM_MOVE_MARKS;
+  readonly skull = BANNER_MARKS['skull'];
   /** The stance button's figure: standing, half as tall, or lying down, as you are now. */
   readonly posture = signal<Stance>('stand');
   /** In Haven online with room in the party: the Invite a friend button shows. */
@@ -140,6 +145,7 @@ export class WarfareComponent {
     this.i18n.register(WARFARE_I18N);
     this.i18n.register(WARFARE_ITEMS_I18N);
     this.i18n.register(WARFARE_SKILLS_I18N);
+    this.i18n.register(WARFARE_ZOMBIE_I18N);
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.touch.set(matchMedia('(pointer: coarse)').matches);
@@ -187,6 +193,7 @@ export class WarfareComponent {
           onWar: page => setTimeout(() => this.zone.run(() => { this.tab.set('war'); this.warPage.set(page); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
           onBroker: () => setTimeout(() => this.zone.run(() => { this.tab.set('exchange'); this.marketTab.set('buy'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
           onInspect: uid => setTimeout(() => this.zone.run(() => this.inspecting.set(uid)), uid !== null && this.touch() ? 300 : 0),
+          onZombieMaker: open => setTimeout(() => this.zone.run(() => { if (open) this.paint(); this.making.set(open); }), open && this.touch() ? 300 : 0),
           onWatch: v => this.zone.run(() => { if (v) this.paint(); this.watch.set(v); }),
           hud: this.hud().nativeElement,
           chat: this.chat().nativeElement,
