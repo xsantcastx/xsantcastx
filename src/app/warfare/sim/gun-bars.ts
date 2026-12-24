@@ -31,7 +31,7 @@ const SCALE: Readonly<Record<GunBar, readonly [empty: number, full: number]>> = 
   accuracy: [0.2, 0.0015], // radians either side: Mule 12 0.11 … Longreach 0.004 on a bipod
   reload: [8, 0.6], // seconds: Gravedigger 4.5 with a drum … Warden 1.1 with quick hands
   quiet: [1100, 100], // px the dead hear it: Longreach 780 with a brake … a silenced Warden 140
-  handling: [0.5, 0.12], // seconds to bring it up: 0.25, 0.39 with bipod and 8x, 0.18 with holo and angled grip
+  handling: [0.65, 0.1], // seconds to bring it up: 0.25, 0.56 with everything heavy on it, 0.12 with everything quick
 };
 
 /** What this gun does in this soldier's hands with these attachments on it. */

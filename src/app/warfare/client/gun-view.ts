@@ -3,7 +3,7 @@ import { equipped, type ItemInst } from '../sim/inventory';
 import { GUN_BARS, type GunBar, type GunNumbers, gunNumbers } from '../sim/gun-bars';
 import { GUN_TIERS, gunRecord, type TierDef } from '../sim/guns';
 import { powered } from '../sim/bag';
-import { ammoFor, GUN_CLASS, type GunClass, gunStats, itemDef, ITEMS, type Mount, MOUNTS } from '../sim/items';
+import { ammoFor, fits, GUN_CLASS, type GunClass, gunStats, itemDef, ITEMS, type Mount, mountsOf } from '../sim/items';
 import type { WeaponId } from '../sim/rules';
 import { skinDef } from '../sim/skins';
 import type { Soldier, World } from '../sim/world';
@@ -36,9 +36,6 @@ export interface GunView {
 
 const SLOTS = ['gun1', 'gun2', 'sidearm'] as const;
 
-/** The mounts anything fits on a gun class, in the order of the barrel. */
-export const mountsOf = (cls: GunClass): Mount[] => MOUNTS.filter(m => [...ITEMS.values()].some(d => d.attachment?.mount === m && d.attachment.fits.includes(cls)));
-
 const find = (s: Soldier, uid: number): ItemInst | null => { const it = s.inv.items.get(uid); return it?.serial && itemDef(it.id)?.gun ? it : null; };
 const attached = (w: World, serial: string): string[] => gunRecord(w.armory, serial)?.attachments.map(a => a.id) ?? [];
 
@@ -55,9 +52,9 @@ export function gunView(w: World, s: Soldier, uid: number): GunView | null {
   if (!it || !rec) return null;
   const weapon = itemDef(it.id)!.gun!.weapon, cls = GUN_CLASS[weapon], atts = attached(w, it.serial!);
   const bag = s.inv.bag.map(p => s.inv.items.get(p.uid)!);
-  const mounts = mountsOf(cls).map(mount => {
+  const mounts = mountsOf(weapon).map(mount => {
     const att = atts.find(a => itemDef(a)?.attachment?.mount === mount) ?? null;
-    const options = [...ITEMS.values()].filter(d => d.attachment?.mount === mount && d.attachment.fits.includes(cls) && d.id !== att)
+    const options = [...ITEMS.values()].filter(d => d.attachment?.mount === mount && fits(d.id, weapon) && d.id !== att)
       .map(d => ({ id: d.id, uid: bag.find(i => i.id === d.id)?.uid ?? null })).sort((a, b) => Number(b.uid !== null) - Number(a.uid !== null));
     return { mount, att, options };
   });

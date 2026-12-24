@@ -26,8 +26,10 @@ import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadTwice } from './city';
+import { buildGun, jointOf } from './gun-parts';
 import { type Cast, edgeLit } from './fx/figure-light';
 import { SOLDIER_SPEED, STANCES, TILE } from '../sim/rules';
+import { itemDef } from '../sim/items';
 import type { UndeadKind } from '../sim/zombies';
 
 const ROOT = 'assets/warfare/models/';
@@ -284,11 +286,14 @@ export class WarModels {
     return fig;
   }
 
-  /** Put gun `id` (a weapon id) in the figure's hands; returns false while its file is still loading. */
-  holdGun(fig: Object3D, id: string, finish?: string): boolean {
+  /** Put gun `id` (a weapon id) in the figure's hands, its attachments on; returns false while its file is still loading. */
+  holdGun(fig: Object3D, id: string, finish?: string, atts: readonly { id: string }[] = []): boolean {
     const rig = modelRig(fig);
-    const want = finish ? `${id}:${finish}` : id;
-    if (!rig || rig.gun === want) return true;
+    if (!rig) return true;
+    // An attachment goes on when its file is in; until then the gun is drawn without it.
+    let want = finish ? `${id}:${finish}` : id;
+    for (const a of atts) if (this.ready(this.pathFor(a.id))) want += `+${a.id}`;
+    if (rig.gun === want) return true;
     const file = this.ready(this.gunPath(id));
     if (!file) return false;
     const weapon = rig.bones.get('weapon');
@@ -303,6 +308,17 @@ export class WarModels {
       m.castShadow = true; m.frustumCulled = false;
       if (finish) m.material = this.painted(m.material as MeshStandardMaterial, finish);
     });
+    buildGun(gun, id, atts.flatMap(a => {
+      const mount = itemDef(a.id)?.attachment?.mount, part = mount && this.ready(this.pathFor(a.id))?.scene.clone();
+      if (!mount || !part) return [];
+      part.traverse(o => {
+        const m = o as Mesh;
+        if (!m.isMesh) return;
+        m.frustumCulled = false; // too small for a shadow of its own to be missed
+        if (finish && jointOf(id, mount)) m.material = this.painted(m.material as MeshStandardMaterial, finish);
+      });
+      return [[mount, a.id, part] as const];
+    }));
     weapon.add(gun);
     rig.gun = want;
     return true;

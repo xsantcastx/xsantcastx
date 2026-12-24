@@ -46,10 +46,12 @@ export const TABLES: Readonly<Record<string, LootTable>> = {
   ammo: { picks: 1, rolls: [it('ammo_pistol', 30, [12, 30]), it('ammo_rifle', 30, [15, 45]), it('ammo_shell', 15, [6, 14]), it('ammo_heavy', 10, [10, 25])] },
   meds: { picks: 1, rolls: [it('bandage', 60, [1, 3]), it('medkit', 15), it('antidote', 10)] },
   scrap: { picks: 1, rolls: [it('scrap', 85, [10, 40]), it('cash_box', 15)] },
-  attachCommon: { picks: 1, rolls: [it('red_dot', 1), it('compensator', 1), it('foregrip', 1), it('torch', 1), it('ext_mag_pistol', 1)] },
+  attachCommon: { picks: 1, rolls: [it('red_dot', 1), it('compensator', 1), it('foregrip', 1), it('torch', 1), it('ext_mag_pistol', 1),
+    it('barrel_short', 1), it('stock_light', 1), it('grip_rubber', 1)] },
   attachRare: {
     picks: 1, rolls: [it('holo', 3), it('scope_4x', 2), it('suppressor', 2), it('pistol_suppressor', 2), it('muzzle_brake', 2),
-      it('angled_grip', 2), it('laser', 2), it('ext_mag_rifle', 2), it('ext_mag_sniper', 1), it('bipod', 1)],
+      it('angled_grip', 2), it('laser', 2), it('ext_mag_rifle', 2), it('ext_mag_sniper', 1), it('bipod', 1),
+      it('barrel_long', 2), it('barrel_heavy', 1), it('stock_tactical', 2), it('stock_heavy', 1), it('grip_quick', 2)],
   },
   attachEpic: { picks: 1, rolls: [it('scope_8x', 2), it('drum_rifle', 2), it('heartbeat_sensor', 1)] },
   gearCommon: {

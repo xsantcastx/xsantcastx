@@ -499,7 +499,7 @@ export class WarScene {
     if (!this.models) return null;
     const [gun, ...parts] = await this.models.whole([weapon, ...atts.map(a => a[1])]);
     if (!gun || this.disposed) return null;
-    return shootGun(this.renderer, gun, new Map(atts.flatMap(([m], i) => (parts[i] ? [[m, parts[i]!] as const] : []))), paint, w, h);
+    return shootGun(this.renderer, gun, weapon, atts.flatMap(([m, id], i) => (parts[i] ? [[m, id, parts[i]!] as const] : [])), paint, w, h);
   }
 
   private room: Promise<HTMLCanvasElement | null> | null = null;
@@ -904,7 +904,8 @@ export class WarScene {
       if (this.models && modelRig(fig)) {
         // What they could swing or throw next loads ahead, so the first swing already has its blade.
         if (s.inv) this.models.loaded([equipped(s.inv, 'melee')?.id, equipped(s.inv, 'throwable')?.id].filter(i => i !== undefined));
-        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gunRecord(world.armory, s.guns[s.active].serial)?.skin)?.color);
+        const gun = gunRecord(world.armory, s.guns[s.active].serial);
+        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gun?.skin)?.color, gun?.attachments);
         const pace = this.pace(fig, dt), turn = Math.atan2(s.input.my, s.input.mx) - s.aim;
         // Dust off the boots, twice a stride.
         if (moving && s.stance === 'stand' && (fig.userData['dust'] = (fig.userData['dust'] as number ?? 0) + pace * dt) > 1.1) { fig.userData['dust'] = 0; this.combat.step(fig.position.x, fig.position.z); }

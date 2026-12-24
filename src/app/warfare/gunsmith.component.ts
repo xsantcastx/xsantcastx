@@ -17,7 +17,7 @@ import { WARFARE_GUNSMITH_I18N } from './warfare-gunsmith.i18n';
 /** Screen sizes: a desktop, a phone on its side, a phone upright. */
 type Shape = 'wide' | 'short' | 'tall';
 interface Rect { x: number; y: number; w: number; h: number }
-interface Label extends GunMount { x: number; y: number }
+interface Label extends GunMount { x: number; y: number; w: number }
 
 @Component({
   selector: 'app-warfare-gunsmith',
@@ -49,7 +49,7 @@ interface Label extends GunMount { x: number; y: number }
       <button type="button" class="g-x" data-testid="wf-smith-close" [attr.aria-label]="t('warfare.smith.close')" (click)="leave.emit()"></button>
 
       @for (l of labels(); track l.mount) {
-        <button type="button" class="g-label" [class.on]="l.att" [class.open]="pick() === l.mount" [style.left.px]="l.x" [style.top.px]="l.y" [attr.data-testid]="'wf-smith-' + l.mount"
+        <button type="button" class="g-label" [class.on]="l.att" [class.tight]="l.w < 116" [style.width.px]="l.w" [class.open]="pick() === l.mount" [style.left.px]="l.x" [style.top.px]="l.y" [attr.data-testid]="'wf-smith-' + l.mount"
           [attr.aria-expanded]="pick() === l.mount" (click)="toggle($event, l.mount)">
           @if (l.att) {
             <span class="g-icon"><img [src]="icon(l.att)" alt="" decoding="async"></span>
@@ -151,21 +151,24 @@ export class WarfareGunsmithComponent {
   readonly labels = computed<Label[]>(() => {
     const v = this.view(), shot = this.shot(), f = this.frame(), shape = this.shape(), { w, h } = this.size();
     if (!v || !shot) return [];
-    const wide = shape === 'wide', tall = wide ? 52 : 44, gap = 8;
-    const width = (m: GunMount) => (m.att ? (wide ? 236 : shape === 'short' ? 138 : 116) : wide ? 136 : 104);
+    const wide = shape === 'wide', tall = wide ? 52 : shape === 'short' ? 44 : 58, gap = shape === 'tall' ? 4 : 8;
     const top = f.y + shot.box.y0 * f.h, bottom = f.y + shot.box.y1 * f.h;
-    const row = (mounts: Mount[], y: number, from: number): Label[] => {
-      const list = v.mounts.filter(m => mounts.includes(m.mount)).map(m => ({ ...m, x: f.x + shot.at[m.mount].x * f.w - 24, y })).sort((a, b) => a.x - b.x);
+    const row = (mounts: Mount[], y: number, from: number, to: number): Label[] => {
+      const on = v.mounts.filter(m => mounts.includes(m.mount)), each = Math.floor((to - from + gap) / on.length) - gap;
+      const list = on.map(m => ({ ...m, w: Math.min(each, shape === 'tall' ? 84 : m.att ? (wide ? 236 : 138) : wide ? 136 : 104), x: f.x + shot.at[m.mount].x * f.w - 24, y })).sort((a, b) => a.x - b.x);
       let x = from;
-      for (const l of list) { l.x = Math.max(l.x, x); x = l.x + width(l) + gap; }
-      x = w - 8;
-      for (const l of [...list].reverse()) { l.x = Math.min(l.x, x - width(l)); x = l.x - gap; }
+      for (const l of list) { l.x = Math.max(l.x, x); x = l.x + l.w + gap; }
+      x = to;
+      for (const l of [...list].reverse()) { l.x = Math.min(l.x, x - l.w); x = l.x - gap; }
       return list;
     };
     const over = Math.max(shape === 'tall' ? 94 : 6, top - tall - (wide ? 26 : 8));
     const under = bottom + (wide ? 14 : 4);
     // Beside the title the upper ones start after it, and beside the war record or the bars the lower ones start after those.
-    return [...row(['muzzle', 'side', 'optic'], over, shape === 'short' ? 206 : wide && over < 140 ? 400 : 8), ...row(['under', 'mag'], under, shape === 'short' ? 340 : wide && under + tall > h - 262 ? 360 : 8)];
+    return [
+      ...row(['muzzle', 'barrel', 'side', 'optic'], over, shape === 'short' ? 206 : wide && over < 140 ? 400 : 8, over < 70 ? w - 80 : w - 8),
+      ...row(['under', 'mag', 'grip', 'stock'], under, shape === 'short' ? 340 : wide && under + tall > h - 262 ? 360 : 8, w - 8),
+    ];
   });
   readonly picked = computed(() => this.view()?.mounts.find(m => m.mount === this.pick()) ?? null);
   /** The list opens by its label, inside the screen. */
