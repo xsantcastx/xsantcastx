@@ -555,7 +555,7 @@
 .wf-l-tiles b { font-size: 24px; font-variant-numeric: tabular-nums; }
 
 .wf-l-foot { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
-.wf-l-foot .wf-l-note { margin: 0; max-width: 760px; }
+.wf-l-foot .wf-l-note { margin: 0; max-width: 760px; flex: 1 1 0; min-width: 0; }
 .wf-l-foot .wf-btn { flex: none; padding: 0 22px; }
 .wf-l-sound { display: flex; align-items: center; gap: 12px; flex: none; }
 .wf-l-sound .wf-btn { min-width: 130px; }
@@ -1574,6 +1574,8 @@
 /* Small laptops: the key list gets two or three lines, not seven (Spanish is longer), and the page the rest. */
 @media (max-height: 800px) and (min-width: 1000px) {
   .wf-locker > .wf-l-foot > .wf-l-note { flex: 1 1 0; min-width: 300px; }
+  /* Skills and Change mode joined the foot: below 1300 px wide the key list gives way, so no button runs off. */
+  @media (max-width: 1300px) { .wf-locker > .wf-l-foot > .wf-l-note { display: none; } }
   .wf-locker > .wf-l-foot .wf-btn { padding: 0 14px; font-size: 13px; }
   .wf-locker > .wf-l-foot input[type='range'] { width: 90px; }
 }
