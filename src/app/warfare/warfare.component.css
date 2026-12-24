@@ -1093,6 +1093,10 @@
 /* Skins: which gun, its kills, then the ladder. The one your kills can buy is lit; the rest wait on red. */
 .wf-l-hands { display: flex; justify-content: center; gap: 10px; margin-bottom: 12px; }
 .wf-l-hands .wf-btn.on { border-color: var(--wf-ember); color: var(--wf-ember); }
+/* Not a third gun: the way to the zombie maker. */
+.wf-l-zombie { gap: 8px; margin-left: 14px; }
+.wf-l-zombie svg { flex: none; width: 20px; height: 20px; fill: currentColor; }
+@media (max-width: 600px) { .wf-l-zombie { margin-left: 0; } .wf-l-zombie svg { display: none; } }
 .wf-l-ladder { margin-top: 14px; }
 @media (min-width: 600px) { .wf-l-ladder { grid-template-columns: repeat(4, 1fr); max-width: 760px; margin-inline: auto; } }
 .wf-l-skin.ready { border-color: var(--wf-coin); box-shadow: 0 0 16px rgb(240 200 110 / 0.35); }

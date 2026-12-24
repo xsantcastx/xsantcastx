@@ -29,6 +29,9 @@ import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
 import { carried } from '../sim/bounty';
 import { BountyBoard, mugshot } from './board3d';
 import { type GunShot, type RoomPiece, shootGun, shootRoom } from './gun-portrait';
+import { type Closeup, ZombieCamera } from './zombie-portrait';
+import { lookKey, lookOf, type ZombieLook } from '../sim/zombie-look';
+import { savedLook } from './zombie-closet';
 import type { Wanted } from './bounty-view';
 import { exitLanes, placeProps, safeZones } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
@@ -541,6 +544,29 @@ export class WarScene {
       return this.disposed ? null : shootRoom(this.renderer, pieces, 960, 540);
     })();
   }
+
+  /** The zombie maker's two cameras: one on the whole figure, one for the pictures of its parts. */
+  private closet: { live: ZombieCamera; near: ZombieCamera } | null = null;
+  /**
+   * A player's own zombie, `time` seconds into its walk and turned by `turn`: whole, or one part from near by. While a
+   * look's files load, the last whole one stays on (a part waits: null). The canvas is used again: copy it.
+   */
+  async zombieShot(look: ZombieLook, w: number, h: number, turn: number, time: number, near?: Closeup): Promise<HTMLCanvasElement | null> {
+    await this.modelsIn;
+    const models = this.models;
+    if (!models || this.disposed) return null;
+    this.closet ??= { live: new ZombieCamera(this.renderer), near: new ZombieCamera(this.renderer) };
+    const cam = near ? this.closet.near : this.closet.live, key = lookKey(look);
+    if (!cam.wears(key)) {
+      const fig = models.undead('risen', look);
+      if (fig) cam.wear(fig, look);
+      else { void models.ownParts(look); if (near || cam.empty) return null; }
+    }
+    models.setEyeGlow(0.6);
+    return cam.shoot(w, h, turn, time, near);
+  }
+  /** The maker closed: give its cameras back. */
+  closeCloset(): void { this.closet?.live.dispose(); this.closet?.near.dispose(); this.closet = null; }
 
   private walkerFigure(type: string): Group {
     return this.models?.undead(type as Parameters<WarModels['undead']>[0]) ?? makeZombieMesh(type);
@@ -1096,7 +1122,17 @@ export class WarScene {
     for (const s of world.soldiers.values()) {
       let fig = this.risen.get(s.id);
       if (!s.alive || !s.risen) { if (fig) { this.scene.remove(fig); this.risen.delete(s.id); } continue; }
-      if (!fig) { fig = this.zombieFigure('risen'); this.risen.set(s.id, fig); }
+      // Yours is the one you made; everybody else gets one of their own, the same every time.
+      if (!fig || fig.userData['standIn']) {
+        const look = s.id === this.meId ? savedLook() : lookOf(s.id), own = this.models?.undead('risen', look, s.id === this.meId);
+        if (own || !fig) {
+          if (fig) this.scene.remove(fig);
+          fig = own ?? this.zombieFigure('risen');
+          fig.userData['standIn'] = !own && !!this.models;
+          if (!own) void this.models?.ownParts(look);
+          this.risen.set(s.id, fig);
+        }
+      }
       this.show(fig, s.id === this.meId || (this.near(s.x, s.y) && seen(s.x, s.y)));
       this.place(fig, s.x, s.y, s.aim);
       // Every swipe plays the claw, hit or miss, so the button always answers.
@@ -1226,6 +1262,7 @@ export class WarScene {
 
   dispose(): void {
     this.disposed = true;
+    this.closeCloset();
     this.look3d?.dispose();
     this.supply.dispose();
     this.territory.dispose();

@@ -320,6 +320,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Cupboards, fridges and car wrecks can be searched now (162 places), and that is 4 minutes with fewer deaths (5.4 to 4)
 > and no more Scrap. After the first steps the guide names the Arena, the Judge and the nearest territory, and shows how
 > to team up with a friend who is in Haven. Cards: items-and-loot, first-steps, bot-soldiers.
+>
+> **2026-12-24, Warfare: build your own zombie (owner: "make the guns and zombies really nice, like very customizable"):**
+> Locker, Skins tab, Your zombie (`zombie-maker.component.ts`). Ten choices, each a short id (`sim/zombie-look.ts`): any body,
+> head and arms on the one skeleton (`models.ts` cuts them by bone), horns to wings (`fx/growths.ts`), skin, clothes, eyes,
+> blood and light under the skin. Kept in the browser (`xw.zombie`), worn whenever you rise as a zombie; looks only. Everybody
+> else gets a look drawn from their id until looks travel online. The Howler (bone white, cold light) and the Brute (raw, spined,
+> embers) have looks of their own, and Crawlers wear the townsfolk's clothes.
 
 > **2026-12-24, Warfare's gun screen (owner: "the guns should have the stats like this", with Modern Warfare's gunsmith):**
 > click your gun in the Bag ("Customize") or in the Locker. The gun large with its attachments on it, a label at every

@@ -16,8 +16,11 @@ import { BufferAttribute, type BufferGeometry, Color, type MeshStandardMaterial,
 export type Cast = 'soldier' | 'you' | 'undead' | 'runner' | 'bloater' | 'boss';
 interface Look { rim: { value: Color }; lift: { value: number }; gain: { value: number } }
 
-/** What one of the dead has on: skin, top, trousers. */
-export interface Outfit { skin: number; top: number; legs: number }
+/**
+ * What one of the dead has on: skin, top, trousers. A player's own zombie adds the colour of its eyes, how bloody it is
+ * (0 clean, 1 as the common dead, 2 soaked) and the light under its skin.
+ */
+export interface Outfit { skin: number; top: number; legs: number; eyes?: number; gore?: number; glow?: number }
 
 /**
  * The edge says who it is before the eye finds a face: steel for the living, warm for you, bone for the common dead, raw
@@ -31,6 +34,8 @@ const FORCE: Readonly<Record<Cast, readonly [number, number, number, number, num
 };
 const CASTS = Object.keys(NIGHT) as Cast[];
 const LOOKS = Object.fromEntries(CASTS.map(c => [c, { rim: { value: new Color() }, lift: { value: 0 }, gain: { value: 1 } }])) as Record<Cast, Look>;
+/** Seconds, for whatever pulses. */
+const BEAT = { value: 0 };
 const done = new WeakSet<MeshStandardMaterial>();
 
 /** Which part of the body each bone carries. */
@@ -58,7 +63,8 @@ export function edgeLit(mat: MeshStandardMaterial, cast: Cast, outfit?: Outfit, 
   if (done.has(mat)) return;
   done.add(mat);
   const look = LOOKS[cast], hit = { value: struck ? 1 : 0 };
-  const dress = outfit && { zoneSkin: { value: new Color(outfit.skin) }, zoneTop: { value: new Color(outfit.top) }, zoneLegs: { value: new Color(outfit.legs) }, filth: { value: outfit.skin === outfit.top || cast === 'bloater' ? 0.35 : 1 } };
+  const own = !!outfit && (outfit.eyes !== undefined || outfit.glow !== undefined);
+  const dress = outfit && { zoneSkin: { value: new Color(outfit.skin) }, zoneTop: { value: new Color(outfit.top) }, zoneLegs: { value: new Color(outfit.legs) }, filth: { value: outfit.skin === outfit.top || cast === 'bloater' ? 0.35 : 1 }, goreAt: { value: [1.6, 0.72, 0.2][outfit.gore ?? 1] }, eyeColor: { value: new Color(outfit.eyes ?? 0xffffff) }, glowColor: { value: new Color(outfit.glow ?? 0) }, beat: BEAT };
   mat.onBeforeCompile = s => {
     s.uniforms['rimColor'] = look.rim; s.uniforms['selfLift'] = look.lift; s.uniforms['selfGain'] = look.gain; s.uniforms['struck'] = hit;
     if (dress) Object.assign(s.uniforms, dress);
@@ -66,7 +72,7 @@ export function edgeLit(mat: MeshStandardMaterial, cast: Cast, outfit?: Outfit, 
       .replace('#include <common>', `#include <common>\nvarying float vTall;${dress ? '\nattribute vec4 zone; varying vec4 vZone; varying vec3 vRest;' : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\nvTall = (modelMatrix * vec4(transformed, 1.0)).y;${dress ? '\nvZone = zone; vRest = position;' : ''}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec3 rimColor; uniform float selfLift, selfGain, struck; varying float vTall;${dress ? '\nuniform vec3 zoneSkin, zoneTop, zoneLegs; uniform float filth; varying vec4 vZone; varying vec3 vRest;' : ''}`)
+      .replace('#include <common>', `#include <common>\nuniform vec3 rimColor; uniform float selfLift, selfGain, struck; varying float vTall;${dress ? '\nuniform vec3 zoneSkin, zoneTop, zoneLegs; uniform float filth, goreAt, beat; uniform vec3 eyeColor, glowColor; float veins; varying vec4 vZone; varying vec3 vRest;' : ''}`)
       .replace('#include <map_fragment>', `#include <map_fragment>${dress ? `
         {
           vec3 was = diffuseColor.rgb;
@@ -79,12 +85,16 @@ export function edgeLit(mat: MeshStandardMaterial, cast: Cast, outfit?: Outfit, 
           // How they died: gore and filth in patches, elsewhere on every outfit.
           vec3 q = vRest * 17.0 + zoneTop * 40.0;
           float patchy = sin(q.x + 1.7 * sin(q.z * 1.3)) * sin(q.y * 1.1 + 1.9 * sin(q.x * 0.8)) + 0.45 * sin(q.z * 3.1 + q.x * 2.3) * sin(q.y * 3.7);
-          blood = max(blood, smoothstep(0.72, 1.05, patchy - 0.14 * (1.0 - filth) + (light - 0.04) * 6.0) * step(z.w, 0.5));
+          blood = max(blood, smoothstep(goreAt, goreAt + 0.33, patchy - 0.14 * (1.0 - filth) + (light - 0.04) * 6.0) * step(z.w, 0.5));
           cloth *= 1.0 - 0.55 * filth * smoothstep(0.1, -0.7, patchy);
           cloth = mix(vec3(dot(cloth, vec3(0.3, 0.55, 0.15))), cloth, 0.8);
+          ${own ? 'veins = pow(1.0 - min(1.0, abs(patchy) * 4.4), 3.6) * step(z.w, 0.5) * smoothstep(-0.5, 0.7, sin(vRest.x * 9.0 + 2.0 * sin(vRest.y * 6.0)) + 0.4 * sin(vRest.z * 13.0 + 1.0)) * smoothstep(0.25, 0.85, vRest.y);' : ''}
           float fold = clamp(pow(light / 0.045, 0.85), 0.2, 1.8);
           diffuseColor.rgb = mix(cloth * fold * 0.36, vec3(0.055, 0.004, 0.003), blood * 0.9);
         }` : ''}\ndiffuseColor.rgb *= selfGain * mix(0.55, 1.25, smoothstep(0.05, 1.35, vTall));`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${own ? `
+        totalEmissiveRadiance = eyeColor * max(totalEmissiveRadiance.r, max(totalEmissiveRadiance.g, totalEmissiveRadiance.b)) * 1.3
+          + glowColor * veins * (1.8 + 0.8 * sin(beat * 2.6 - vTall * 3.0));` : ''}`)
       // View space: x right, y up, z to the lens. The edge is strongest up and to the left, where the moon hangs.
       .replace('#include <opaque_fragment>', `
         // The shape's own normal, not the bumps painted on it: those sparkle at this size.
@@ -98,11 +108,12 @@ export function edgeLit(mat: MeshStandardMaterial, cast: Cast, outfit?: Outfit, 
         outgoingLight += struck * vec3(1.0, 0.36, 0.2) * (0.08 + 0.55 * (1.0 - shape.z));
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => (dress ? 'wf-edge-dressed' : 'wf-edge');
+  mat.customProgramCacheKey = () => (own ? 'wf-edge-own' : dress ? 'wf-edge-dressed' : 'wf-edge');
 }
 
 /** Once a frame: the edge follows the hour. `day` 0 (night) … 1. */
 export function setEdgeLight(day: number): void {
+  BEAT.value = (performance.now() / 1000) % 1000;
   for (const cast of CASTS) {
     const l = LOOKS[cast], [n, d, liftN, liftD, gain] = FORCE[cast];
     l.rim.value.setHex(NIGHT[cast]).lerp(tmp.setHex(DAY[cast]), day).multiplyScalar(n + (d - n) * day);
