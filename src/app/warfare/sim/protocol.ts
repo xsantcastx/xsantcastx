@@ -229,7 +229,7 @@ export interface BagStateMsg {
   equip: Partial<Record<EquipSlot, number>>;
   atts: Record<string, string[]>;
   scrap: number;
-  /** Kills to spend and skins bought per gun model, and the skins on the two guns in hand by serial (sim/skins.ts). */
+  /** Kills to spend and skins bought per gun model, and the skins on the guns they carry by serial (sim/skins.ts). */
   skins: SkinBook;
   paint: Record<string, string>;
   /** Their pets (sim/pets.ts). */

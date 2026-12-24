@@ -392,7 +392,7 @@ export function learnGuns(w: World, atts: Record<string, string[]>, items: reado
 /** The server's view of one soldier's bag for its owner. */
 export function bagState(w: World, s: Soldier): BagStateMsg {
   const paint: Record<string, string> = {};
-  for (const g of s.guns) { const skin = gunRecord(w.armory, g.serial)?.skin; if (skin) paint[g.serial] = skin; }
+  for (const { serial } of [...s.guns, ...s.inv.items.values()]) { const skin = serial && gunRecord(w.armory, serial)?.skin; if (skin) paint[serial!] = skin; }
   return {
     skins: s.skins ?? {}, paint, ...(s.pets ? { pets: s.pets } : {}),
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
@@ -415,7 +415,7 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
   s.banner = m.banner;
   s.days = m.days;
   s.pets = m.pets;
-  for (const g of s.guns) { const r = w.armory.guns.get(g.serial); if (r) r.skin = m.paint[g.serial]; }
+  for (const { serial } of [...s.guns, ...s.inv.items.values()]) { const r = serial && w.armory.guns.get(serial); if (r) r.skin = m.paint[serial!]; }
   s.invRev = (s.invRev ?? 0) + 1;
   refreshGear(s);
 }

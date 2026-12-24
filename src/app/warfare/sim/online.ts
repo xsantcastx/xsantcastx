@@ -81,6 +81,8 @@ export interface GroundMsg {
   /** [id, x, y, items, gone at, whose bag]. */
   piles: [number, number, number, ItemView[], number, string?][];
   parts: Record<string, string[]>;
+  /** Skins on the guns lying there, by serial. */
+  skins?: Record<string, string>;
   /** Whose bags they are, for owners who have left. */
   names?: Record<string, string>;
   /** Empty crates: [tile, full again at]. */
@@ -90,7 +92,7 @@ export interface GroundMsg {
 /** `seen` remembers what this player has laid eyes on: it stays on their ground until it is gone or far behind. */
 export function groundFor(w: World, me: Soldier, names?: ReadonlyMap<string, string>, seen = new Set<number>()): GroundMsg {
   const near = (x: number, y: number) => Math.hypot(x - me.x, y - me.y) <= GROUND_RANGE;
-  const parts: GroundMsg['parts'] = {}, n = w.map.size;
+  const parts: GroundMsg['parts'] = {}, skins: Record<string, string> = {}, n = w.map.size;
   for (const id of seen) if (!w.loot.piles.some(p => p.id === id && near(p.x, p.y))) seen.delete(id);
   const known = (p: World['loot']['piles'][number]) => {
     if (p.of === me.id || seen.has(p.id)) return true;
@@ -100,16 +102,18 @@ export function groundFor(w: World, me: Soldier, names?: ReadonlyMap<string, str
   };
   const piles = w.loot.piles.filter(known).map((p): GroundMsg['piles'][number] => {
     gunParts(w, p.items, parts);
+    for (const { serial } of p.items) { const skin = serial && gunRecord(w.armory, serial)?.skin; if (skin) skins[serial!] = skin; }
     const v: [number, number, number, ItemView[], number] = [p.id, round(p.x), round(p.y), p.items.map(itemView), round(Math.min(p.until, w.time + 1e6))];
     return p.of ? [...v, p.of] : v;
   });
   const crates = [...w.loot.crates].filter(([i, at]) => at > w.time && near((i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE)).map(([i, at]): [number, number] => [i, round(at)]);
   const gone = piles.flatMap(p => (p[5] && !w.soldiers.has(p[5]) && names?.has(p[5]) ? [[p[5], names.get(p[5])!]] : []));
-  return { piles, parts, crates, ...(gone.length ? { names: Object.fromEntries(gone) } : {}) };
+  return { piles, parts, crates, ...(Object.keys(skins).length ? { skins } : {}), ...(gone.length ? { names: Object.fromEntries(gone) } : {}) };
 }
 
 export function applyGround(w: World, m: GroundMsg): void {
   learnGuns(w, m.parts, m.piles.flatMap(p => p[3]));
+  for (const serial of Object.keys(m.parts)) { const g = gunRecord(w.armory, serial); if (g) g.skin = m.skins?.[serial]; }
   w.loot.piles = m.piles.map(([id, x, y, items, until, of]) => ({ id, x, y, items: items.map(itemFrom), until, ...(of ? { of } : {}) }));
   w.loot.crates = new Map(m.crates);
   w.loot.rev++;
