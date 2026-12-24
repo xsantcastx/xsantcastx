@@ -10,10 +10,10 @@ import { BufferAttribute, BufferGeometry, Color, DataTexture, FloatType, Group, 
 import { Tile, type WarMap } from '../../sim/map';
 import { inPit, TILE } from '../../sim/rules';
 import { districtAt } from './districts';
-import { landmarks, streetLamps } from './landmarks';
+import { arena, hearths, landmarks, rails, streetLamps } from './landmarks';
 import type { Glow } from './light-map';
-import { lit } from './lit';
-import { GLOW, GLOWS, hash, PAINTS, Pile } from './pile';
+import { CAP, lit } from './lit';
+import { GLOW, GLOWS, hash, PAINT, PAINTS, Pile } from './pile';
 import { SURFACE, SURFACE_GLSL, type Surfaces, WOVEN } from './surfaces';
 
 /** Where the walls end (tiles up): the kit's 2.74 m at half a tile a metre. */
@@ -127,10 +127,13 @@ export function buildRoofs(map: WarMap, sf: Surfaces): Roofs {
     const small = Math.min(r.x1 - r.x0, r.y1 - r.y0) < 2;
     if (small || k < 0.14) rafters(p, r, seed);
     else if (k < (d.wall === 'concrete' ? 0.62 : 0.5)) storey(p, r, wall, floor, seed);
-    else gable(p, r, SURFACE[d.roof], seed);
+    else { if (d.id === 'base') p.paint = PAINT.army; gable(p, r, SURFACE[d.roof], seed); p.paint = PAINT.none; }
   });
   landmarks(map, list, p, glows);
   streetLamps(map, list, p, glows);
+  hearths(map, list, walkIn, p, glows);
+  rails(map, list, p);
+  arena(map, list, p, glows);
   const left = new Float32Array(Math.max(1, list.length)).fill(1);
   const fade = new DataTexture(left, left.length, 1, RedFormat, FloatType);
   fade.minFilter = fade.magFilter = NearestFilter;
@@ -159,11 +162,13 @@ export function buildRoofs(map: WarMap, sf: Surfaces): Roofs {
         col = mix(col, col * vec3(0.4, 0.37, 0.34), smoothstep(0.5, 0.75, n1.b * 0.6 + n2.r * 0.4));
         col = mix(col, vec3(0.05, 0.062, 0.028) * (0.6 + n2.b), smoothstep(0.52, 0.85, n2.g * 0.5 + n1.r * 0.5) * smoothstep(0.4, 0.9, face.y) * 0.45);
         col *= rfPaints[rfPaint];
+        if (face.y > 0.5) col = mix(col, vec3(dot(col, vec3(0.45, 0.45, 0.1)) * 1.4), 0.5 * wlK.y); // as in skin.ts: colour goes by moonlight
         diffuseColor.rgb = col;
         rfRough = SF_ROUGH[rfId];
         vec2 slope = (form.rg * 2.0 - 1.0) * SF_RELIEF[rfId];
         rfN = normalize(face + T * slope.x + B * slope.y);`)
       .replace('#include <emissivemap_fragment>', 'if (rfLayer >= 100) { totalEmissiveRadiance = rfGlows[rfLayer - 100] * (0.22 + 1.6 * wlK.y); diffuseColor.rgb = vec3(0.02); }')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + CAP)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rfRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(rfN, 0.0)).xyz);');
   });

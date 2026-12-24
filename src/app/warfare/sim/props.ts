@@ -206,6 +206,16 @@ function tilesClear(map: WarMap, x: number, y: number, r: number): boolean {
 /** A solid prop as the sim sees it: a circle (map px) and the height of its top in soldier heights. */
 export interface Cover { x: number; y: number; r: number; h: number }
 
+/** Furniture this tall or more has doors, drawers or shelves: counters, stoves, fridges, wardrobes, bookcases (sim/houses.ts FURNITURE). */
+const CUPBOARD_H = 0.6;
+/** What can be searched besides crates: every cupboard in the houses and every wreck in the streets. */
+export function stashesOf(map: WarMap, p: Props): NonNullable<WarMap['stash']> {
+  const out: NonNullable<WarMap['stash']> = new Map();
+  for (const [i, h] of map.furniture ?? []) if (h >= CUPBOARD_H) out.set(i, 'home');
+  for (const c of p.cars) out.set(Math.floor(c.z) * map.size + Math.floor(c.x), 'car');
+  return out;
+}
+
 /**
  * The solid props as circles: a car is three along its length, a sandbag wall four, a steel hedgehog,
  * lamp post, tent, supply stack and the fire pit one each. Kerbs, debris, bones and decals stay walk-over.

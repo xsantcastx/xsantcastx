@@ -251,6 +251,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > sounds unsuppressed until `shot` carries it. Later that day the guns, the dead, reloads, steps, doors and loot were
 > replaced with CC0 recordings (sources in `scripts/warfare-sound/README.md`).
 >
+> **2026-12-24, Warfare sound, second round (owner: "gogo send 100 more agents!"):** all but five of the 82 sounds are now
+> CC0 recordings, and what landed since had no voice of its own: frags, flashes, fire and smoke, the King's roar and
+> steps, the horde, steam, storm wind, the pit's gong and crowd, crow and drone, the horn when your point is attacked,
+> banners, money. Combat gained rounds passing your head, ricochets, pump and bolt after the shot, brass, cries when hit.
+> Long sounds now move and fade with you. What few visits hear is fetched when first wanted, so the first click costs
+> 730 KB, down from 839. Levels are measured, not judged by ear.
+>
 > **2026-12-23, Warfare online (owner: "I'm dying to test this with my friends", "yeah money is ok", "just go to vercel
 > when possible"):** the live site plays on a real server. It runs on Vercel, sleeps when nobody plays, and is woken by the
 > first player (`game-server/api/front.ts`; how it works, its limits and how to switch it off: `game-server/DEPLOY.md`).
@@ -286,7 +293,16 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > landmark (`client/world/`). Lamps are baked once into a map of the city from above. House walls, doors and windows stand
 > full height again (they were cut off a metre up). Out of sight is dim, not black; people there are still hidden. Card
 > `docs/warfare/world-look.md`; CC0 sources in `scripts/warfare-world/`.
+>
+> **Warfare world look, second pass (2026-12-24).** Painted streets, the Rail Yard's tracks, lanterns in ruins, a dressed
+> Arena, a greener Military Base, and nights that are dark blue instead of black. Drawing cost flat. Same notes file.
 > Watch: frame rate on a real phone, never measured.
+>
+> **2026-12-24, Warfare, the first half hour (owner: "gogo send 100 more agents!"):** eight simulated newcomers spent 14 of
+> their first 30 minutes with nothing happening, because the city had 22 crates and one player empties that in seven.
+> Cupboards, fridges and car wrecks can be searched now (162 places), and that is 4 minutes with fewer deaths (5.4 to 4)
+> and no more Scrap. After the first steps the guide names the Arena, the Judge and the nearest territory, and shows how
+> to team up with a friend who is in Haven. Cards: items-and-loot, first-steps, bot-soldiers.
 
 ---
 

@@ -1,13 +1,14 @@
 import { buildAshfall, Tile, tileAt } from '../../sim/map';
 import { laneDistance, placeProps } from '../../sim/props';
-import { EXIT_WIDTH, TILE } from '../../sim/rules';
+import { EXIT_WIDTH, inPit, TILE } from '../../sim/rules';
 import { FRONT_SEED } from '../../sim/protocol';
 import { DISTRICTS, districtAt, districtMix } from './districts';
-import { landmarks, streetLamps } from './landmarks';
+import { arena, hearths, landmarks, rails, streetLamps } from './landmarks';
 import type { Glow } from './light-map';
 import { Pile } from './pile';
 import type { Room } from './roofs3d';
 import { planScenery } from './scenery';
+import { planPaint } from './street-paint';
 
 describe('the look of Ashfall', () => {
   const map = buildAshfall(FRONT_SEED);
@@ -40,5 +41,28 @@ describe('the look of Ashfall', () => {
       expect(exits.some(e => laneDistance(e, x * TILE, z * TILE) < EXIT_WIDTH / 2)).toBeFalse();
       for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) expect(tileAt(map, Math.floor(x) + dx, Math.floor(z) + dy)).not.toBe(Tile.Door);
     }
+  });
+
+  it('paints streets only, and leaves the Rail Yard its tracks', () => {
+    const laid = planPaint(map);
+    expect(laid.length).toBeGreaterThan(150);
+    for (const { x, z } of laid) { expect(tileAt(map, Math.floor(x), Math.floor(z))).toBe(Tile.Road); expect(inPit(x * TILE, z * TILE)).toBeFalse(); }
+    expect(laid.some(l => l.mark === 'helipad')).toBeTrue();
+    const p = new Pile();
+    rails(map, [], p);
+    expect(p.pos.length).toBeGreaterThan(0);
+    for (let i = 1; i < p.pos.length; i += 3) expect(p.pos[i]).toBeLessThan(0.1);
+  });
+
+  it('keeps lanterns low and on open floor, and builds a pillar on every wall that stands alone in the Arena', () => {
+    const lit: Glow[] = [], rooms: Room[] = [{ x0: 4, y0: 4, x1: 10, y1: 10, high: 1.4 }, { x0: 16, y0: 16, x1: 22, y1: 22, high: 1.4 }, { x0: 28, y0: 28, x1: 34, y1: 34, high: 1.4 }], p = new Pile();
+    hearths(map, rooms, 3, p, lit);
+    for (const g of lit) expect(tileAt(map, Math.floor(g.x), Math.floor(g.y))).toBe(Tile.Floor);
+    for (let i = 1; i < p.pos.length; i += 3) expect(p.pos[i]).toBeLessThan(0.3);
+    const pit: Room[] = [];
+    arena(map, pit, p, lit);
+    const alone = pit.filter(r => r.high === 1.5);
+    expect(alone.length).toBeGreaterThan(1);
+    for (const r of alone) expect(tileAt(map, r.x0, r.y0)).toBe(Tile.Wall);
   });
 });

@@ -22,7 +22,7 @@ function sand(): CanvasTexture {
   const cv = document.createElement('canvas'), S = 512;
   cv.width = cv.height = S;
   const g = cv.getContext('2d')!;
-  g.fillStyle = '#4b3d2a'; g.fillRect(0, 0, S, S);
+  g.fillStyle = '#5a4830'; g.fillRect(0, 0, S, S);
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 9000; i++) { const v = rnd(); g.fillStyle = v < 0.5 ? `rgba(30,22,12,${0.1 + rnd() * 0.16})` : `rgba(150,124,84,${0.08 + rnd() * 0.14})`; const r = 0.6 + rnd() * 2.2; g.fillRect(rnd() * S, rnd() * S, r, r); }
