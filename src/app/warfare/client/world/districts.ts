@@ -62,6 +62,9 @@ const BY_ID: Readonly<Record<string, District>> = {
   // Cold tubes, pale tile.
   hospital: { id: 'hospital', road: 'cobble', walk: 'pavers', hole: 'rubble', room: 'tiles', over: 'grass', creep: 0.4, tint: [0.94, 1, 1], wet: 0.4,
     wall: 'plaster', roof: 'slate', lamps: [0x8ff0ea, 0x8ff0ea, 0xff3b30], mist: 0x7fa6a4, mistK: 0.55, dark: [0.8, 1.02, 1.1], bright: [1, 1.04, 1], sat: 0.9 },
+  // The machines swept it, sealed it and lit it for themselves.
+  core: { id: 'core', road: 'concrete', walk: 'pavers', hole: 'rubble', room: 'concrete', over: 'burnt', creep: 0.2, tint: [0.5, 0.68, 0.92], wet: 0.12,
+    wall: 'concrete', roof: 'tin', lamps: [0x6aa8ff, 0xdfeaff], mist: 0x4f7fb0, mistK: 0.6, dark: [0.76, 0.96, 1.22], bright: [0.96, 1.02, 1.08], sat: 0.95 },
   // Something lives here now, and the street has gone soft with it.
   hive: { id: 'hive', road: 'mud', walk: 'mud', hole: 'mud', room: 'mud', over: 'burnt', creep: 0.5, tint: [1.12, 0.62, 0.7], wet: 0.8,
     wall: 'brick', roof: 'slate', lamps: [0xc04bff, 0xff3f8e], mist: 0x7a2c6a, mistK: 0.8, dark: [1.02, 0.8, 1.14], bright: [1.12, 0.94, 0.94], sat: 1.12 },
@@ -75,7 +78,7 @@ const ASHFALL: readonly Place[] = [
 
 /** What each zone and base of a zone battle looks like: every zone its own landmark, so you can say where you are. */
 const BATTLE: Readonly<Record<string, string>> = {
-  middle: 'mall', gate_humans: 'base', gate_hive: 'woods', gate_robots: 'plant', west: 'rail', east: 'docks', south: 'hospital', humans: 'haven', hive: 'hive', robots: 'plant',
+  middle: 'mall', gate_humans: 'base', gate_hive: 'woods', gate_robots: 'plant', west: 'rail', east: 'docks', south: 'hospital', humans: 'haven', hive: 'hive', robots: 'core',
 };
 
 /** The places of the map on screen, the middle one first. There is one map at a time, and the scene says which (`useDistricts`). */

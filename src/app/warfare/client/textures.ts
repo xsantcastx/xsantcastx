@@ -217,12 +217,13 @@ export function ashTexture(): Texture {
 }
 
 /** A soft round glow for fire, lamps and embers. */
-export function glowTexture(): Texture {
+/** `cold`: white, for a light that brings its own colour; the warm one turns blue to mud. */
+export function glowTexture(cold = false): Texture {
   return paint(0, 64, (g) => {
     const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    r.addColorStop(0, 'rgba(255,230,170,1)');
-    r.addColorStop(0.25, 'rgba(255,150,50,0.75)');
-    r.addColorStop(1, 'rgba(255,80,0,0)');
+    r.addColorStop(0, cold ? 'rgba(255,255,255,1)' : 'rgba(255,230,170,1)');
+    r.addColorStop(0.25, cold ? 'rgba(200,225,255,0.55)' : 'rgba(255,150,50,0.75)');
+    r.addColorStop(1, cold ? 'rgba(150,200,255,0)' : 'rgba(255,80,0,0)');
     g.fillStyle = r;
     g.fillRect(0, 0, 64, 64);
   }, false);

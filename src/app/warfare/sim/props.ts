@@ -139,8 +139,8 @@ export interface Lane { zone: number; angle: number; x0: number; y0: number; x1:
 
 /** Room kept round a spot somebody may build on. */
 const SOCKET_CLEAR = 1.1 * TILE;
-/** How wide each side's main building stands (radius, tiles). The robots have none yet. */
-export const HEART = { humans: 1.5, hive: 2.1, robots: 0 } as const;
+/** How wide each side's main building stands (radius, tiles). */
+export const HEART = { humans: 1.5, hive: 2.1, robots: 2 } as const;
 
 /** Half the length of a sandbag wall in tiles (the kit's 1.9 m piece drawn at 1.5 × half a tile per metre). */
 const SANDBAG_HALF = 0.72;

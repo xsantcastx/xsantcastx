@@ -1,6 +1,6 @@
 /**
  * buildings3d.ts: what players put up in a zone battle (sim/buildings.ts), as models: the humans' turret, howitzer and
- * medical tent, and the hive's nest, spitter and healing pod, each at three levels.
+ * medical tent, the hive's nest, spitter and healing pod, and the robots' assembler, lance and relay, each at three levels.
  *
  * Everything is made here from simple shapes, so there is no file to wait for. One of each kind and level is built the
  * first time it is asked for and every copy shares it. All hard parts share one material and all flesh another: what a
@@ -11,10 +11,10 @@
  */
 import {
   AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeometry, type Material, Matrix4, Mesh,
-  MeshStandardMaterial, Shape, SphereGeometry, Sprite, SpriteMaterial, type Texture, TorusGeometry, TubeGeometry, Vector3,
+  MeshStandardMaterial, OctahedronGeometry, Shape, SphereGeometry, Sprite, SpriteMaterial, type Texture, TorusGeometry, TubeGeometry, Vector3,
 } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { BuildKind } from '../sim/buildings';
+import { type BuildKind, BUILDS } from '../sim/buildings';
 import { glowTexture } from './textures';
 import { lit } from './world/lit';
 
@@ -26,6 +26,8 @@ const HARD = {
   army: [0x68704a, 0.7, 0.25, 0], steel: [0x7d8285, 0.45, 0.6, 0], black: [0x1d2023, 0.4, 0.65, 0], rust: [0x8a4826, 0.75, 0.35, 0],
   bag: [0x7c7052, 0.95, 0, 0], wood: [0x7a5f40, 0.85, 0, 0], canvas: [0x737555, 0.92, 0, 0], brass: [0xb08a3c, 0.4, 0.7, 0], hazard: [0xd08a20, 0.6, 0.1, 0],
   white: [0xb4c2b6, 0.8, 0, 0.06], cross: [0x0a9a46, 0.5, 0, 1.1], lamp: [0xffc274, 0.5, 0, 2], red: [0xff4a2a, 0.5, 0, 2.2], mint: [0x9affc4, 0.6, 0, 0.8],
+  // The robots': steel too new to have rusted, and a light with no warmth in it.
+  hull: [0x4a5866, 0.42, 0.16, 0], keel: [0x232a32, 0.5, 0.16, 0], edge: [0x93a4b2, 0.36, 0.2, 0], ice: [0x2f9cf0, 0.3, 0, 1.15], core: [0x86d2ff, 0.2, 0, 1.2], plate: [0x2f8fe0, 0.4, 0, 0.45],
 } satisfies Record<string, Paint>;
 const FLESH = {
   meat: [0x7a2f2b, 0.42, 0, 0.22], dark: [0x4c2227, 0.42, 0, 0.12], sac: [0xa8602a, 0.26, 0, 0.8], chitin: [0x2f1d22, 0.28, 0, 0.08], bone: [0xc9b48c, 0.5, 0, 0], eye: [0xffa030, 0.3, 0, 2.4],
@@ -179,6 +181,18 @@ interface Draft { base: Parts; head?: Parts; beat?: Parts; beatTurns?: boolean; 
 
 const cross = (p: Parts, x: number, y: number, z: number, s: number) => { p.box(HARD.cross, s, s * 0.32, 0.08, x, y - s * 0.16, z, 0, 0.01); p.box(HARD.cross, s * 0.32, s, 0.11, x, y - s / 2, z, 0, 0.01); };
 
+// The robots build on six sides: a slab with a lighter rim, a stone of light, a plate that leans in.
+const slab = (p: Parts, paint: Paint, r: number, y: number, h: number, r2 = r) => p.bar(paint, V(0, y, 0), V(0, y + h, 0), r, r2, 6);
+const crystal = (p: Parts, x: number, y: number, z: number, r: number, tall = 1.5) => p.add(new OctahedronGeometry(r, 0), HARD.core, new Matrix4().makeScale(1, tall, 1).setPosition(x, y, z));
+const halo = (p: Parts, paint: Paint, r: number, y: number, thick: number, tilt = 0) => p.add(new TorusGeometry(r, thick, 5, 24).rotateX(Math.PI / 2 + tilt), paint, new Matrix4().makeTranslation(0, y, 0));
+/** A flat plate cut to a side view (out from the middle, up), `wide` across, at angle `a` round the building. */
+const fin = (p: Parts, paint: Paint, a: number, side: readonly (readonly [number, number])[], wide: number) => {
+  const s = new Shape();
+  side.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+  const b = 0.03;
+  p.within(new Matrix4().makeRotationY(-a), () => p.add(new ExtrudeGeometry(s, { depth: wide - 2 * b, bevelSize: b, bevelThickness: b, bevelSegments: 1 }).translate(0, 0, b - wide / 2), paint));
+};
+
 const DRAFTS: Readonly<Record<BuildKind, (level: number) => Draft>> = {
   /** Twin guns on a post behind sandbags; then plated, then four barrels and a searchlight. */
   turret(level) {
@@ -302,6 +316,70 @@ const DRAFTS: Readonly<Record<BuildKind, (level: number) => Draft>> = {
     }
     return { base, beat, size: 0.5, glow: [0xffb040, 1.9, 0.6, 0.45] };
   },
+
+  /** Ribs closed over a lit plate, and the next machine hanging half made between them. */
+  assembler(level) {
+    const base = new Parts('hard'), high = 2 + 0.16 * level;
+    slab(base, HARD.keel, 1.2, 0, 0.2); slab(base, HARD.edge, 1.08, 0.2, 0.06); slab(base, HARD.keel, 1.02, 0.26, 0.05); slab(base, HARD.plate, 0.66, 0.31, 0.03); slab(base, HARD.keel, 0.54, 0.34, 0.02); slab(base, HARD.ice, 0.2, 0.36, 0.02);
+    // Ribs that meet in a collar, open toward the camera's corner.
+    for (const k of level > 2 ? [0.5, 1, 1.5, 2] : [0.417, 1.083, 1.75]) {
+      const a = k * Math.PI;
+      fin(base, HARD.hull, a, [[0.86, 0.2], [1.24, 0.2], [1.3, high * 0.62], [0.62, high + 0.12], [0.2, high + 0.12], [0.24, high - 0.1], [0.98, high * 0.55]], 0.34);
+      fin(base, HARD.keel, a, [[1.0, 0.2], [1.42, 0.2], [1.42, 0.75], [1.2, 1.0], [1.0, 0.8]], 0.46);
+      fin(base, HARD.ice, a, [[1.24, 0.95], [1.3, 0.95], [1.345, high * 0.6], [1.28, high * 0.6]], 0.1);
+    }
+    slab(base, HARD.keel, 0.48, high - 0.12, 0.3, 0.4); slab(base, HARD.ice, 0.28, high + 0.18, 0.05);
+    // The one being made: a chest, a head, arms not yet let down.
+    base.within(new Matrix4().makeRotationY(-Math.PI / 4), () => {
+      base.bar(HARD.black, V(0, high - 0.1, 0), V(0, 1.55, 0), 0.05);
+      base.box(HARD.edge, 0.44, 0.42, 0.26, 0, 1.02, 0); base.box(HARD.hull, 0.26, 0.24, 0.2, 0, 0.8, 0); base.box(HARD.keel, 0.3, 0.12, 0.22, 0, 0.68, 0);
+      base.box(HARD.hull, 0.2, 0.22, 0.22, 0, 1.47, 0); base.box(HARD.core, 0.16, 0.05, 0.04, 0, 1.56, 0.11, 0, 0.01); base.box(HARD.ice, 0.08, 0.08, 0.04, 0, 1.2, 0.13, 0, 0.01);
+      for (const s of [-1, 1]) { base.bar(HARD.hull, V(s * 0.3, 1.38, 0), V(s * 0.42, 1.05, 0.08), 0.07); base.bar(HARD.keel, V(s * 0.42, 1.05, 0.08), V(s * 0.36, 0.78, 0.26), 0.055); base.bar(HARD.keel, V(s * 0.09, 0.68, 0), V(s * 0.12, 0.4, 0.03), 0.07); }
+      if (level > 1) for (const s of [-1, 1]) { // arms that weld it
+        base.bar(HARD.edge, V(s * 0.95, 0.3, 0.55), V(s * 0.95, 1.0, 0.6), 0.09, 0.07); base.bar(HARD.hazard, V(s * 0.95, 1.0, 0.6), V(s * 0.52, 1.35, 0.4), 0.06, 0.04); base.ball(HARD.core, 0.07, s * 0.5, 1.36, 0.38);
+      }
+    });
+    if (level > 2) { halo(base, HARD.edge, 0.62, high + 0.42, 0.05); crystal(base, 0, high + 0.55, 0, 0.2); }
+    return { base, size: 0.52, glow: [0x2f8cff, 2, 0.6, 0.32] };
+  },
+
+  /** Two long rails with a line of light between them: one beam, a long way. */
+  lance(level) {
+    const base = new Parts('hard'), head = new Parts('hard'), up = 1.42, long = 1.5 + 0.12 * level;
+    slab(base, HARD.keel, 0.98, 0, 0.2); slab(base, HARD.edge, 0.86, 0.2, 0.06); slab(base, HARD.hull, 0.66, 0.26, 0.55, 0.46); slab(base, HARD.ice, 0.44, 0.81, 0.06); slab(base, HARD.keel, 0.46, 0.87, 0.24, 0.34);
+    for (let i = 0; i < 3; i++) fin(base, HARD.hull, i * 2.094 + Math.PI / 6, [[0.5, 0.2], [1.08, 0.2], [1.0, 0.5], [0.62, 0.78], [0.46, 0.7]], 0.24);
+    head.bar(HARD.keel, V(0, up - 0.34, 0), V(0, up - 0.16, 0), 0.36, 0.36, 6);
+    for (const s of [-1, 1]) {
+      // The rail, and the cheek it grows out of.
+      head.box(HARD.keel, 0.13, 0.26, long + 0.3, s * 0.19, up - 0.1, long / 2 + 0.05, 0, 0.03); head.box(HARD.edge, 0.15, 0.06, long * 0.8, s * 0.19, up + 0.15, long / 2 + 0.1, 0, 0.015);
+      head.box(HARD.hull, 0.24, 0.62, 0.9, s * 0.39, up - 0.2, -0.12, 0, 0.09); head.box(HARD.ice, 0.03, 0.07, 0.6, s * 0.52, up + 0.12, -0.12, 0, 0.01);
+      if (level > 1) { head.box(HARD.hull, 0.09, 0.44, 0.7, s * 0.33, up - 0.06, 0.75, 0, 0.03); head.box(HARD.hazard, 0.1, 0.07, 0.72, s * 0.33, up + 0.34, 0.75, 0, 0.01); }
+      if (level > 2) head.within(new Matrix4().makeRotationZ(-s * 0.5).setPosition(s * 0.5, up + 0.3, -0.35), () => { head.box(HARD.keel, 0.08, 0.62, 0.4, 0, 0, 0, 0, 0.03); head.box(HARD.ice, 0.09, 0.4, 0.05, 0, 0.1, 0.18, 0, 0.01); });
+    }
+    head.box(HARD.ice, 0.1, 0.09, long, 0, up + 0.02, long / 2 + 0.05, 0, 0.02);
+    head.box(HARD.keel, 0.5, 0.42, 0.42, 0, up - 0.16, -0.55, 0, 0.08);
+    crystal(head, 0, up + 0.42, -0.3, 0.17 + 0.05 * level, 1.4);
+    return { base, head, size: 0.6, glow: [0x2f8cff, 1.3, 1.15, 0.3], muzzle: [long + 0.25, up + 0.06] };
+  },
+
+  /** A mast with a stone of light turning in its ring: what stands near it is made whole. */
+  relay(level) {
+    const base = new Parts('hard'), high = 1.75 + 0.2 * level, top = high + 0.55;
+    slab(base, HARD.keel, 1.0, 0, 0.2); slab(base, HARD.edge, 0.88, 0.2, 0.06); slab(base, HARD.ice, 0.72, 0.26, 0.03); slab(base, HARD.hull, 0.56, 0.26, 0.34, 0.36);
+    slab(base, HARD.keel, 0.24, 0.6, high - 0.75, 0.13); slab(base, HARD.edge, 0.27, high - 0.16, 0.1);
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2.094 + Math.PI / 6;
+      fin(base, HARD.hull, a, [[0.3, 0.3], [0.92, 0.2], [0.7, 0.62], [0.32, high * 0.72], [0.22, high * 0.72]], 0.16);
+      fin(base, HARD.ice, a + 1.047, [[0.17, 0.75], [0.27, 0.75], [0.2, high - 0.3], [0.14, high - 0.3]], 0.07);
+      // Three claws hold the ring.
+      fin(base, HARD.hull, a, [[0.1, high - 0.1], [0.34, high - 0.05], [0.66, top - 0.05], [0.6, top + 0.12], [0.5, top], [0.24, high + 0.12]], 0.12);
+      if (level > 1) { const c = Math.cos(a + 1.047) * 1.02, s = Math.sin(a + 1.047) * 1.02; base.bar(HARD.keel, V(c, 0, s), V(c, 0.62, s), 0.15, 0.11, 6); base.bar(HARD.core, V(c, 0.62, s), V(c, 0.74, s), 0.09, 0.05, 6); }
+    }
+    halo(base, HARD.edge, 0.6, top, 0.065);
+    crystal(base, 0, top, 0, 0.27 + 0.03 * level);
+    if (level > 2) { halo(base, HARD.hull, 0.78, top, 0.05, 0.5); halo(base, HARD.ice, 0.46, 0.75, 0.03); }
+    return { base, size: 0.56, glow: [0x2f8cff, 1.9, 1.25, 0.34] };
+  },
 };
 
 // ── Copies ─────────────────────────────────────────────────────────────────
@@ -310,7 +388,7 @@ interface Made { base: BufferGeometry; head: BufferGeometry | null; beat: Buffer
 const made = new Map<string, Made>();
 const materials = new Map<string, MeshStandardMaterial>();
 const glows = new Map<string, SpriteMaterial>();
-let spot: Texture | null = null;
+let spot: Texture | null = null, frost: Texture | null = null;
 
 function shape(kind: BuildKind, level: number): Made {
   const key = `${kind}:${level}`;
@@ -359,7 +437,7 @@ export function buildingModel(kind: BuildKind, level = 1): Group {
   }
   if (draft.muzzle) parts.muzzle = { out: draft.muzzle[0] * draft.size, up: draft.muzzle[1] * draft.size };
   const [color, size, up, strength] = draft.glow;
-  if (!glows.has(kind)) glows.set(kind, new SpriteMaterial({ map: spot ??= glowTexture(), color, opacity: strength, blending: AdditiveBlending, transparent: true, depthWrite: false }));
+  if (!glows.has(kind)) glows.set(kind, new SpriteMaterial({ map: BUILDS[kind].side === 'robots' ? frost ??= glowTexture(true) : spot ??= glowTexture(), color, opacity: strength, blending: AdditiveBlending, transparent: true, depthWrite: false }));
   const light = new Sprite(glows.get(kind)!);
   light.scale.setScalar(size); light.position.y = up;
   g.add(light);
@@ -380,6 +458,6 @@ export function beatBuildings(t: number): void { clock.value = t; }
 export function disposeBuildings(): void {
   for (const m of made.values()) for (const g of [m.base, m.head, m.beat]) g?.dispose();
   for (const m of [...materials.values(), ...glows.values()]) m.dispose();
-  spot?.dispose();
-  made.clear(); materials.clear(); glows.clear(); spot = null;
+  spot?.dispose(); frost?.dispose();
+  made.clear(); materials.clear(); glows.clear(); spot = frost = null;
 }

@@ -78,6 +78,7 @@ import { bestRarity } from './loot-beams';
 import { WarSound } from './sound';
 import { BATTLE, battleStart, type BattleView, battleView, hiveHp, sideIn, zoneDef } from '../sim/battle';
 import { safeBase } from '../sim/battle-map';
+import { type BuildKind, maxHpOf, place as putUp } from '../sim/buildings';
 import type { Mode } from '../mode-picker.component';
 import { siegeNotice, type SiegeScreen, siegeScreen } from './siege-view';
 import { SIEGE, siegeStart, type SiegeView, siegeView } from '../sim/siege';
@@ -687,7 +688,7 @@ export class WarfareGame {
   private replay(w: World, e: TapeEvent): void {
     const v = this.view;
     if (e[0] === 'shot') v.addTracer(e[1], e[2], e[3], e[4]);
-    else if (e[0] === 'kill') { v.addBlood(e[6], e[7], e[1]); v.addFallen(w, e[2], e[1]); }
+    else if (e[0] === 'kill') { v.addBlood(e[6], e[7], e[1], false, e[2]); v.addFallen(w, e[2], e[1]); }
     else if (e[0] === 'dead') { v.addBlood(e[2], e[3], e[1], true); v.addZombieFallen(w, e[2], e[3], e[1]); }
     else v.addArms({ type: 'burst', item: e[1], x: e[2], y: e[3] }, w.time);
   }
@@ -783,7 +784,7 @@ export class WarfareGame {
     }
     const s = bodyOf(this.world, e.who);
     this.live?.addFallen(this.world, e.who, e.by);
-    if (s) this.live?.addBlood(s.x, s.y);
+    if (s) this.live?.addBlood(s.x, s.y, '', false, e.who);
     if (e.by === ME && s) this.feedback.kill(s.x, s.y, s.id);
   }
 
@@ -1078,7 +1079,7 @@ export class WarfareGame {
       if (e.type === 'shot') {
         if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.live?.addTracer(e.x1, e.y1, e.x2, e.y2, e.by, e.weapon);
       } else if (e.type === 'hit') {
-        if (this.onScreen(e.x, e.y)) this.live?.addHit(e.x, e.y, e.zombie);
+        if (this.onScreen(e.x, e.y)) this.live?.addHit(e.x, e.y, e.zombie, e.victim);
         if (e.by === ME && e.victim !== ME) this.feedback.hit(e);
         if (e.victim === ME && e.fromX !== undefined && e.fromY !== undefined) {
           // Offline the sim knows the exact source; a silenced gun still only shows a rough bearing.
@@ -1095,7 +1096,7 @@ export class WarfareGame {
         const victim = this.world.soldiers.get(e.victim);
         this.live?.pets.cheer(e.killer);
         const at = this.diedAt(e.victim);
-        if (at) this.live?.addBlood(at.x, at.y, e.killer);
+        if (at) this.live?.addBlood(at.x, at.y, e.killer, false, e.victim);
         const t = this.host.t;
         const name = (id: string, n: string) => id === ME ? t('warfare.you') : n;
         // News is worth reading to the end: the plain line does not push it off.
@@ -1149,7 +1150,7 @@ export class WarfareGame {
         if (e.type === 'burst' && itemDef(e.item)?.throwable?.does === 'blast') this.shake = Math.max(this.shake, SHAKE_PX * (1 - Math.hypot(e.x - this.me.x, e.y - this.me.y) / (14 * TILE)));
       } else if (e.type === 'death' && e.by === 'zombie') {
         const victim = this.world.soldiers.get(e.victim);
-        if (victim) this.live?.addBlood(victim.x, victim.y);
+        if (victim) this.live?.addBlood(victim.x, victim.y, '', false, e.victim);
       }
     }
     // The slam comes down: felt as well as seen.
@@ -2674,6 +2675,12 @@ export class WarfareGame {
       /** The zone battle as you know it, and jumps in it (offline). */
       battle: () => ({ ...this.field, screen: this.fieldShown, round: this.world.battle?.round, time: this.world.time, crowd: this.world.zombies.length, hp: this.me.hp }),
       battleJump: (to: 'fight' | 'win' | 'lose') => { const b = this.world.battle!; if (to !== 'fight') for (const z of b.zones) { z.owner = (to === 'win') === (sideIn(this.world, ME) === 'hive') ? 'hive' : 'humans'; z.by = null; } b.until = Math.min(b.until, this.world.time); },
+      /** Fight for `side` (with everybody of the side you leave, when `all`), and put a building up on any spot, for pictures. */
+      battleSide: (side: 'humans' | 'hive' | 'robots', all = false) => { const b = this.world.battle!, was = sideIn(this.world, ME); for (const id of b.side.keys()) if (id === ME || all && b.side.get(id) === was) b.side.set(id, side); },
+      battlePut: (kind: BuildKind, zone: string, k: number, level = 1) => {
+        const w = this.world, plan = w.map.battle!, p = plan.zones.find(z => z.id === zone) ?? plan.bases.find(b => b.side === zone)!, s = p.sockets[k];
+        const made = putUp(w, w.battle!.buildings, ME, kind, s.x, s.y, Math.atan2(s.y - p.y, s.x - p.x)); made.level = level; made.hp = maxHpOf(made);
+      },
       battlePower: (n: number) => { this.world.battle!.power.set(ME, n); },
       /** Stand at a zone (it becomes yours when `mine`), at its spot number `k` when given. */
       battleGo: (zone: string, k?: number, mine = true) => {

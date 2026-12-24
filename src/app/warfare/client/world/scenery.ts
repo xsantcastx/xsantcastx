@@ -32,6 +32,7 @@ const GROWS: Readonly<Record<string, Mix>> = {
   suburbs: { tuft: [0.7, 0.4], tuft_low: [0.4, 0.4], shrub: [0.34, 0.03], weed: [0.2, 0.08], trashbag: [0.1, 0.01], fern: [0.1, 0.03] },
   mall: { trashbag: [0.26, 0.02], carton: [0.22, 0.03], tuft_low: [0.15, 0.03], weed: [0.12, 0.02] },
   hive: { branches: [0.3, 0.1], weed: [0.12, 0.03], stump: [0.05, 0.01] },
+  core: {},
   hospital: { tuft: [0.35, 0.12], fern: [0.2, 0.05], shrub: [0.2, 0.02], trashbag: [0.1, 0], weed: [0.2, 0.05] },
 };
 /** Upright things that would be in the way of a door or a gate. */

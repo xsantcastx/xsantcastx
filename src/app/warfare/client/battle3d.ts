@@ -15,12 +15,13 @@ import { TILE } from '../sim/rules';
 import type { WarEvent, World } from '../sim/world';
 import { beatBuildings, buildingModel, type BuildingParts, charBuilding, disposeBuildings } from './buildings3d';
 import type { CombatFx } from './fx/combat-fx';
+import { MachineFx } from './fx/machine-fx';
 
 const MINE = new Color(0x3fb8a8), THEIRS = new Color(0xb8322a), NOBODY = new Color(0x8a867c);
 /** Seconds a new building takes to stand, and the share of its health below which it smokes. */
 const RISE_S = 0.35, LOW = 0.35;
 /** How fast a gun comes round (per second), and how far a shot kicks it back (tiles). */
-const TURN = 11, KICK = { turret: 0.05, spitter: -0.12, cannon: 0.16 } as const;
+const TURN = 11, KICK = { turret: 0.05, spitter: -0.12, cannon: 0.16, lance: 0.1 } as const;
 /** What the howitzer's burst looks like (tiles); it hurts wider than it burns. */
 const SHELL = 1.35;
 /** Seconds between two looks at which spots are free. */
@@ -38,7 +39,11 @@ export class BattleArt {
   private frame = 0;
   private lookIn = 0;
 
+  /** The machines' own shots and sparks. */
+  private readonly cold: MachineFx;
+
   constructor(private readonly scene: Scene, world: World, private readonly fx: CombatFx) {
+    this.cold = new MachineFx(scene, fx);
     const plan = world.map.battle!;
     this.zones = plan.zones.map(z => {
       const ring = zoneCircle(z.radius / TILE);
@@ -125,11 +130,14 @@ export class BattleArt {
     if (s) s.kick = 1;
     if (e.build === 'cannon') this.shells.push({ ...to, left: this.fx.lob(from, to) });
     else if (e.build === 'spitter') this.fx.spit(from, to);
+    else if (e.build === 'lance') this.cold.shot(from, { ...to, y: 0.8 }, 0.7, true);
     else this.fx.shot(`build:${id}`, 'hornet', from, to, false);
   }
 
   razed(e: Extract<WarEvent, { type: 'razed' }>): void {
-    this.fx.collapse(e.x / TILE, e.y / TILE, BUILDS[e.build].side === 'hive');
+    const x = e.x / TILE, z = e.y / TILE, { side } = BUILDS[e.build];
+    this.fx.collapse(x, z, side === 'hive');
+    if (side === 'robots') this.cold.sparks({ x, y: 0.9, z }, 16);
   }
 
   /** The picture jumped somewhere else: what was in the air is gone. */

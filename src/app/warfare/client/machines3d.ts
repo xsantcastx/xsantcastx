@@ -231,6 +231,9 @@ export class MachineArt {
     return true;
   }
 
+  /** A soldier on the machines' side was hit at world (px): plate, like theirs. */
+  spark(x: number, y: number): void { this.fx.hit(x / TILE, y / TILE, false); }
+
   // ── Frame ─────────────────────────────────────────────────────────────────
 
   update(world: World, t: number, dt: number, eyes: Eyes): void {

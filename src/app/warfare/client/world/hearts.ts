@@ -1,7 +1,7 @@
 /**
- * hearts.ts: what stands in the middle of a base on a zone battle's map: the humans' command post and the hive's brood
- * heart. Each fills the round the sim keeps solid (`HEART`, sim/props.ts); the hive's roots go further, flat enough to
- * step over. The robots' base is empty until they come.
+ * hearts.ts: what stands in the middle of a base on a zone battle's map: the humans' command post, the hive's brood
+ * heart, and the machines' Core. Each fills the round the sim keeps solid (`HEART`, sim/props.ts); the hive's roots go further, flat enough to
+ * step over.
  */
 import type { WarMap } from '../../sim/map';
 import { HEART } from '../../sim/props';
@@ -87,6 +87,48 @@ function broodHeart(p: Pile, seed: number): Lights {
   return [[2.4, 1, 2.4, GLOW.spore], [-2.6, 1, 1.6, GLOW.pink], [1.6, 1, -2.6, GLOW.spore]];
 }
 
+/** The Core: a stone of cold light in its rings, over a plinth of eight sides, and four horns of steel that hold it up there. */
+function core(p: Pile): Lights {
+  const r = HEART.robots, plate = tin;
+  // Eight flat sides, not one round one: each step of the plinth is drawn face by face.
+  const step = (y0: number, y1: number, r0: number, r1: number, layer: number, top = layer) => {
+    const at = (i: number, y: number, d: number) => { const a = ((i + 0.5) / 8) * Math.PI * 2; return [Math.cos(a) * d, y, -Math.sin(a) * d]; };
+    for (let i = 0; i < 8; i++) { p.quad(at(i, y0, r0), at(i + 1, y0, r0), at(i + 1, y1, r1), at(i, y1, r1), layer); p.quad(at(i, y1, r1), at(i + 1, y1, r1), [0, y1, 0], [0, y1, 0], top); }
+  };
+  p.paint = PAINT.keel; step(0, 0.34, r, r * 0.97, plate);
+  p.paint = PAINT.steel; step(0.34, 0.42, r * 0.93, r * 0.9, plate); step(0.42, 0.8, r * 0.74, r * 0.68, plate);
+  step(0.8, 0.84, r * 0.56, r * 0.56, GLOW.blue);
+  p.paint = PAINT.keel; step(0.84, 0.94, r * 0.47, r * 0.44, plate);
+  step(0.94, 0.97, r * 0.2, r * 0.2, GLOW.white);
+  // A line of light round the foot of the second step.
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, x = Math.cos(a) * r * 0.672, z = -Math.sin(a) * r * 0.672, tx = Math.sin(a) * 0.36, tz = Math.cos(a) * 0.36; p.beam([x - tx, 0.55, z - tz], [x + tx, 0.55, z + tz], 0.07, GLOW.blue); }
+  // The horns: out, up, and in again over the stone. [out, up, how deep, half as wide]
+  const horn = [[1.6, 0.2, 0.42, 0.26], [1.72, 1, 0.36, 0.23], [1.62, 2, 0.28, 0.18], [1.2, 2.95, 0.2, 0.13], [0.72, 3.45, 0.06, 0.05]];
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2, c = Math.cos(a), s = Math.sin(a), at = (d: number, y: number, w: number) => [c * d - s * w, y, s * d + c * w];
+    for (let i = 0; i + 1 < horn.length; i++) {
+      const [d0, y0, t0, w0] = horn[i], [d1, y1, t1, w1] = horn[i + 1];
+      p.paint = i ? PAINT.steel : PAINT.keel;
+      p.quad(at(d0 + t0 / 2, y0, w0), at(d0 + t0 / 2, y0, -w0), at(d1 + t1 / 2, y1, -w1), at(d1 + t1 / 2, y1, w1), plate);
+      p.quad(at(d0 - t0 / 2, y0, -w0), at(d0 - t0 / 2, y0, w0), at(d1 - t1 / 2, y1, w1), at(d1 - t1 / 2, y1, -w1), plate);
+      p.quad(at(d0 - t0 / 2, y0, w0), at(d0 + t0 / 2, y0, w0), at(d1 + t1 / 2, y1, w1), at(d1 - t1 / 2, y1, w1), plate);
+      p.quad(at(d0 + t0 / 2, y0, -w0), at(d0 - t0 / 2, y0, -w0), at(d1 - t1 / 2, y1, -w1), at(d1 + t1 / 2, y1, -w1), plate);
+    }
+    // Power runs up its inside and its back.
+    p.limb(at(1.39, 0.9, 0), at(1.44, 1.95, 0), 0.05, 0.035, GLOW.white, 4); p.limb(at(1.93, 0.75, 0), at(1.78, 1.9, 0), 0.045, 0.03, GLOW.blue, 4);
+    p.paint = PAINT.keel;
+    p.limb(at(1.7, 0, 0), at(1.7, 0.55, 0), 0.42, 0.3, plate, 6);
+  }
+  // The stone, and two rings that turn about it.
+  p.limb([0, 2.15, 0], [0, 1.35, 0], 0.46, 0.01, GLOW.cyan, 4); p.limb([0, 2.15, 0], [0, 2.95, 0], 0.46, 0.01, GLOW.blue, 4);
+  p.paint = PAINT.steel;
+  for (const [d, tilt, way] of [[0.82, 0.35, 0.6], [1.02, -0.3, 2.2]]) for (let i = 0; i < 20; i++) {
+    const at = (k: number) => { const a = (k / 20) * Math.PI * 2, u = Math.cos(a) * d, v = Math.sin(a) * d; return [u, 2.15 + (u * Math.cos(way) + v * Math.sin(way)) * tilt, v]; };
+    p.limb(at(i), at(i + 1), 0.045, 0.045, plate, 5);
+  }
+  return [[1.5, 1.6, 1.5, GLOW.blue], [-2.1, 1.2, 1.9, GLOW.blue], [1.9, 1.2, -2.1, GLOW.blue]];
+}
+
 /** Rings round a point beside the pile's origin. */
 function round(p: Pile, x: number, z: number, rings: readonly (readonly [number, number])[], layer: number): void {
   for (let k = 0; k + 1 < rings.length; k++) p.limb([x, rings[k][0], z], [x, rings[k + 1][0], z], rings[k][1], rings[k + 1][1], layer, 9);
@@ -97,11 +139,11 @@ export function hearts(map: WarMap, rooms: Room[], p: Pile, glows: Glow[]): void
     if (!HEART[b.side]) continue;
     const x = b.heart.x / TILE, z = b.heart.y / TILE, human = b.side === 'humans';
     p.room = rooms.length;
-    own(rooms, x, z, HEART[b.side], human ? 1.6 : 1.4);
+    own(rooms, x, z, HEART[b.side], { humans: 1.6, hive: 1.4, robots: 2 }[b.side]);
     // Its name and its best side face the camera's corner.
     const turn = human ? Math.PI / 4 : 0, c = Math.cos(turn), s = Math.sin(turn);
     p.from(x, 0, z, turn);
-    for (const [lx, h, lz, g] of human ? commandPost(p) : broodHeart(p, Math.floor(x))) glows.push({ x: x + lx * c + lz * s, y: z - lx * s + lz * c, h, color: GLOWS[g - 100], power: human ? 26 : 15, reach: 10 });
+    for (const [lx, h, lz, g] of human ? commandPost(p) : b.side === 'hive' ? broodHeart(p, Math.floor(x)) : core(p)) glows.push({ x: x + lx * c + lz * s, y: z - lx * s + lz * c, h, color: GLOWS[g - 100], power: human ? 26 : b.side === 'hive' ? 15 : 20, reach: 10 });
   }
   p.from(0, 0, 0); p.paint = 0;
 }

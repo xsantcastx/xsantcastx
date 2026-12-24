@@ -15,9 +15,9 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(of: readonly T[]): T => of[Math.floor(Math.random() * of.length)];
 
 /** Whose blood: the living bleed red, the dead a thick brown black, the swollen ones bile. */
-export type Blood = 'red' | 'dead' | 'bile';
-const DROP: Readonly<Record<Blood, number>> = { red: 0x7a0a08, dead: 0x4e0a08, bile: 0x7a7a1c };
-const STAIN: Readonly<Record<Blood, number>> = { red: 0xffffff, dead: 0x9a7a70, bile: 0x8fc860 };
+export type Blood = 'red' | 'dead' | 'bile' | 'oil';
+const DROP: Readonly<Record<Blood, number>> = { red: 0x7a0a08, dead: 0x4e0a08, bile: 0x7a7a1c, oil: 0x11161c };
+const STAIN: Readonly<Record<Blood, number>> = { red: 0xffffff, dead: 0x9a7a70, bile: 0x8fc860, oil: 0x1c242c };
 
 /** How each gun's shot looks: flash size, tracer width, and how many shells' worth of smoke. */
 const SHOT: Readonly<Record<string, { flash: number; line: number; smoke: number }>> = {
@@ -181,7 +181,7 @@ export class CombatFx {
   /** A body torn apart: by a blast, or swollen until it went. */
   burstBody(x: number, z: number, blood: Blood, from: { x: number; z: number } | null, size = 1): void {
     const a = from ? Math.atan2(z - from.z, x - from.x) : 0, k = from ? 1.6 : 0;
-    this.gore.gib(x, z, this.n(12 * size), 3 * size, Math.cos(a) * k, Math.sin(a) * k, blood === 'bile' ? 0x5a5a18 : 0x3c0a07, 0.9);
+    this.gore.gib(x, z, this.n(12 * size), 3 * size, Math.cos(a) * k, Math.sin(a) * k, blood === 'bile' ? 0x5a5a18 : blood === 'oil' ? 0x4a5866 : 0x3c0a07, 0.9);
     this.gore.mark(Mark.burst, x, z, rnd(2, 2.6) * size, rnd(0, 6), { tint: STAIN[blood] });
     this.gore.mark(Mark.splash, x, z, rnd(1.3, 1.7) * size, rnd(0, 6), { tint: STAIN[blood], grow: 1 });
     for (let i = this.n(7); i > 0; i--) this.p.add({ x, y: rnd(0.4, 1), z, vx: rnd(-2.6, 2.6), vy: rnd(0.3, 1.8), vz: rnd(-2.6, 2.6), drag: 3.5, life: rnd(0.4, 0.8), cell: pick([Cell.haze, Cell.dirt]), size: 0.4, grow: rnd(1, 1.7) * size, rot: rnd(0, 6), color: DROP[blood], alpha: 0.75 });

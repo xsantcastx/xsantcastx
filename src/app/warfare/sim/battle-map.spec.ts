@@ -47,8 +47,8 @@ describe('the zone battle map', () => {
     }
     for (const at of [...zones, ...bases]) for (const s of at.sockets) expect(circleFree(map, s.x, s.y, TILE)).toBeTrue();
     for (const z of zones) { expect(circleFree(map, z.x, z.y, SOLDIER_RADIUS)).withContext(z.id).toBeTrue(); expect(zoneAt(map, z.x, z.y)).toBe(z); expect(safeBase(map, z.x, z.y)).toBeNull(); }
-    // The hearts are solid, all but the robots', who have not come yet.
-    expect(bases.map(b => circleFree(map, b.x, b.y, SOLDIER_RADIUS))).toEqual([false, false, true]);
+    // The hearts are solid.
+    expect(bases.map(b => circleFree(map, b.x, b.y, SOLDIER_RADIUS))).toEqual([false, false, false]);
   });
 
   it('has all three bases on its round map', () => {

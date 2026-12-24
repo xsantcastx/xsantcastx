@@ -74,6 +74,9 @@ export function strangerLook(id: string): readonly string[] {
   return STRANGERS[n % STRANGERS.length];
 }
 
+/** Stands in a list of worn pieces for a whole body: a soldier who fights for the machines (sand steel; their own Androids are dark). */
+export const ANDROID = '@android';
+
 /** Guns every soldier spawns with (sim/rules.ts start kit): loaded up front, the rest when first held. */
 const START_GUNS = ['ridgeback', 'warden'];
 
@@ -258,6 +261,7 @@ export class WarModels {
 
   /** The file for a catalogue item id (worn gear, guns), or a Forge item file by name (skins like `tshirt_olive`). */
   private pathFor(id: string): string {
+    if (id === ANDROID) return 'characters/machine_android_sand';
     const glb = this.catalogue[id]?.glb;
     if (glb) return glb.replace(/^assets\/warfare\/models\//, '').replace(/\.glb$/, '');
     return `items/${id}`;
@@ -361,10 +365,13 @@ export class WarModels {
 
   /** A soldier dressed in `pieces` (call `loaded` first so the signature matches what is drawn). */
   soldier(pieces: string[], you = false): Group {
-    const base = this.files.get('characters/player')!;
+    // A soldier of the machines is one of them, on the same bones and with the same moves; nothing is worn over it.
+    const steel = pieces[0] === ANDROID ? this.files.get(this.pathFor(ANDROID)) : undefined;
+    if (steel) { this.noteEyes(steel); pieces = [ANDROID]; }
+    const base = steel ?? this.files.get('characters/player')!;
     const body = cloneSkinned(base.scene);
     const bones = boneMap(body);
-    for (const id of pieces) {
+    if (!steel) for (const id of pieces) {
       const file = this.files.get(this.pathFor(id));
       if (!file) continue;
       const piece = cloneSkinned(file.scene);
@@ -380,6 +387,7 @@ export class WarModels {
     }
     const fig = this.wrap(body, base.animations, true);
     modelRig(fig)!.sig = pieces.join(',');
+    if (steel) fig.userData['blood'] = 'oil';
     if (you) { modelRig(fig)!.you = true; this.mine(fig); }
     return fig;
   }
