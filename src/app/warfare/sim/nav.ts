@@ -31,6 +31,9 @@ function floorOf(map: WarMap): Uint8Array {
   return f;
 }
 
+/** 1 = floor to stand on, 2 = a door or window (whatever its state), 0 = neither. */
+export const floorKind = (map: WarMap, i: number): number => floorOf(map)[i];
+
 /** Can a soldier walk through this tile now (opening a shut door on the way)? */
 export function walkable(map: WarMap, i: number): boolean {
   const f = floorOf(map)[i];

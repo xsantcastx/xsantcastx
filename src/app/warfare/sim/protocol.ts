@@ -26,6 +26,8 @@ import type { ZombieKind } from './zombies';
 export const PROTOCOL_VERSION = 13;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
+/** One round after another of Zombies vs Humans (sim/siege.ts). Servers before it have no such room: no new version number. */
+export const SIEGE_ROOM = 'siege';
 export const MAX_FRONT_PLAYERS = 100;
 /** Same seed as client/game.ts ASHFALL_SEED: every client and the server build the same Ashfall. */
 export const FRONT_SEED = 20261218;
@@ -91,6 +93,8 @@ export interface MeView {
   daily: number[];
   /** Rank points, powers and the ones on offer (sim/ranks.ts); null before the first kill, missing from an older server. */
   growth?: Growth | null;
+  /** Zombies vs Humans: held by the legs until then (left out when not). */
+  slowUntil?: number;
 }
 
 /** Your soldier's fields that changed since the last snapshot (see SnapshotMsg.me). */
@@ -111,6 +115,7 @@ export function meDelta(prev: MeView | null, next: MeView): MeDelta {
     if (a !== b && (typeof b !== 'object' || JSON.stringify(a) !== JSON.stringify(b))) d[k] = b;
   }
   if (JSON.stringify(prev.growth ?? null) !== JSON.stringify(next.growth ?? null)) d['growth'] = next.growth ?? null;
+  if ((prev.slowUntil ?? 0) !== (next.slowUntil ?? 0)) d['slowUntil'] = next.slowUntil ?? 0;
   return d as MeDelta;
 }
 
@@ -290,6 +295,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       case 'bet': return (r['side'] === 0 || r['side'] === 1) && (ARENA.chips as readonly unknown[]).includes(r['pay']) ? { op: 'arena', do: 'bet', side: r['side'], pay: r['pay'] as number } : null;
       default: return null;
     }
+    case 'siege': return r['do'] === 'again' ? { op: 'siege', do: 'again' } : r['do'] === 'first' && typeof r['on'] === 'boolean' ? { op: 'siege', do: 'first', on: r['on'] } : null;
     case 'banner': return BANNERS.some(b => b.id === r['id']) ? { op: 'banner', id: r['id'] as string } : null;
     case 'sell': return uid !== null ? { op: 'sell', uid } : null;
     case 'buy': return typeof r['id'] === 'string' && STOCK.some(o => o.id === r['id']) ? { op: 'buy', id: r['id'] } : null;

@@ -27,6 +27,7 @@ import { applyBagOp, bagState, heartbeat } from '../../src/app/warfare/sim/bag';
 import { HEARTBEAT_PULSE_S } from '../../src/app/warfare/sim/items';
 import { canTrade } from '../../src/app/warfare/sim/shop';
 import { boardFor, boardKey, groundFor, isNews, lookOf, pointsNow, recordOf, kingNow, supplyNow, tracksInSight, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
+import { siegeView } from '../../src/app/warfare/sim/siege';
 import { loadSoldier, saveSoldier } from '../../src/app/warfare/sim/save';
 import { stashOf, stashState } from '../../src/app/warfare/sim/stash';
 import { leaveTerritory } from '../../src/app/warfare/sim/territory';
@@ -165,6 +166,7 @@ interface Player {
   supply: string;
   points: string;
   arena: string;
+  siege: string;
   fame: string;
   fameAt: number;
   king: string;
@@ -179,7 +181,7 @@ interface Player {
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', siege: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -206,6 +208,8 @@ export class FrontRoom extends Room {
   private lastTick = 0;
   private ticks = 0;
   private events: WarEvent[] = [];
+  /** Soldiers here are the ones saved between visits (siege-room.ts: nobody's is). */
+  protected readonly keeps: boolean = true;
   /** Rows drained from the sim but not yet stored (a failed write keeps them here). */
   private unsaved: LedgerEntry[] = [];
   private flushing: Promise<void> | null = null;
@@ -220,14 +224,16 @@ export class FrontRoom extends Room {
   private readonly names = new Map<string, string>();
 
   async onCreate(): Promise<void> {
-    const fame = await hall(frontConfig.soldiers);
+    const fame = this.keeps ? await hall(frontConfig.soldiers) : null;
     this.seatReservationTimeout = 60; // a slow phone is still loading the city
     this.autoDispose = false; // closed by hand, EMPTY_S after the last player
     this.patchRate = null; // no Schema state: every client gets its own snapshot message
-    this.world = createWorld(FRONT_SEED, frontConfig.bots, Date.now() / 1000);
-    this.world.fame = fame;
-    this.fameRev = fame.rev;
-    this.world.exchange = frontConfig.exchange.book;
+    this.world = this.open();
+    if (fame) {
+      this.world.fame = fame;
+      this.world.exchange = frontConfig.exchange.book;
+    }
+    this.fameRev = this.world.fame.rev;
     this.onMessage('input', (client: Client, raw: unknown) => this.onInput(client, raw));
     this.onMessage('chat', (client: Client, raw: unknown) => this.onChat(client, raw));
     this.onMessage('party', (client: Client, raw: unknown) => this.onParty(client, raw));
@@ -241,6 +247,11 @@ export class FrontRoom extends Room {
     this.clock.setInterval(() => void this.flushLedger(), frontConfig.ledgerFlushMs);
   }
 
+  protected open(): World { return createWorld(FRONT_SEED, frontConfig.bots, Date.now() / 1000); }
+
+  /** A new player's soldier. */
+  protected enter(id: string, name: string): Soldier { return addSoldier(this.world, id, name, false); }
+
   /** Throwing here refuses the join and the client tries again: better than a stranger's blank soldier over a saved one. */
   async onJoin(client: Client, options?: { name?: unknown; token?: unknown }): Promise<void> {
     const name = maskProfanity(cleanName(options?.name) ?? '') || `Guest ${1000 + Math.floor(Math.random() * 9000)}`;
@@ -250,7 +261,7 @@ export class FrontRoom extends Room {
     if (other && other !== this) other.release(id);
     if (known) live.set(id, this);
     let saved: unknown = null;
-    try { if (known && !this.players.has(id)) saved = frontConfig.exchange.waiting(id) ?? await frontConfig.soldiers.load(id); } catch (err) {
+    try { if (known && this.keeps && !this.players.has(id)) saved = frontConfig.exchange.waiting(id) ?? await frontConfig.soldiers.load(id); } catch (err) {
       if (live.get(id) === this && !this.players.has(id)) live.delete(id);
       throw err;
     }
@@ -267,7 +278,8 @@ export class FrontRoom extends Room {
       Object.assign(p, untold(), { client, last: IDLE_INPUT, activeAt: now });
       this.world.soldiers.get(id)!.name = name;
     } else {
-      const s = addSoldier(this.world, id, name, false);
+      let s: Soldier;
+      try { s = this.enter(id, name); } catch (err) { if (live.get(id) === this) live.delete(id); throw err; }
       s.guest = !known;
       if (saved) this.restore(s, saved);
       for (const b of this.world.exchange.box) if (b.to === id) b.told = false; // what waits at the Broker is news again
@@ -338,7 +350,7 @@ export class FrontRoom extends Room {
   private save(p: Player, leaving = false, deal = false): void {
     p.savedAt = Date.now();
     p.hurry = false;
-    const s = p.keep && this.world.soldiers.get(p.id);
+    const s = p.keep && this.keeps && this.world.soldiers.get(p.id);
     if (!s) return;
     const save = saveSoldier(this.world, s);
     // While the front lives, a poster on a head stays with the head, wherever it lies: written down as well, it would be paid twice.
@@ -383,7 +395,7 @@ export class FrontRoom extends Room {
   }
 
   private saveFame(): void {
-    const f = this.world?.fame;
+    const f = this.keeps ? this.world?.fame : undefined;
     this.fameSavedAt = Date.now();
     if (!f || f.rev === this.fameRev) return;
     this.fameRev = f.rev;
@@ -531,6 +543,7 @@ export class FrontRoom extends Room {
         if (now && said !== p.arena) { p.arena = said; client.send('arena', now); }
       } else p.arena = '';
       this.sendScreen(p, me, client);
+      if (this.world.siege && (slow || !p.siege)) { const v = siegeView(this.world, p.id), said = JSON.stringify(v); if (said !== p.siege) { p.siege = said; client.send('siege', v); } }
       if (p.news.length) { client.send('news', p.news); p.news = []; }
       if (slow) { const tracks = tracksInSight(this.world, me, p.tracks); if (tracks.length) client.send('tracks', tracks); }
       if (slow || !p.supply) {
@@ -746,7 +759,7 @@ export class FrontRoom extends Room {
     }
   }
 
-  private broadcastRoster(): void {
+  protected broadcastRoster(): void {
     const roster: RosterMsg = {};
     for (const s of this.world.soldiers.values()) { roster[s.id] = s.name; this.names.set(s.id, s.name); }
     this.broadcast('roster', roster);

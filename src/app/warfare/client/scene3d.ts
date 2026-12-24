@@ -259,7 +259,7 @@ export class WarScene {
     this.rings = this.buildSafeZones(world.map);
     const city = this.buildMap(world);
     this.supply = new SupplyArt(this.scene);
-    this.territory = new TerritoryArt(this.scene);
+    this.territory = new TerritoryArt(this.scene, !!world.siege);
     this.scene.add(this.screen.group);
     this.king = new KingArt(this.scene);
     this.melt = new MeltArt(this.scene);
@@ -863,7 +863,7 @@ export class WarScene {
     this.pets.update(world, this.models, dt, id => !!this.soldiers.get(id)?.visible);
     this.syncFallen(seen, dt);
     this.supply.update(world);
-    this.territory.update(world, this.meId);
+    if (!world.siege) this.territory.update(world, this.meId);
     this.arms.update(t, seen);
     this.beams.update(world, (x, y) => this.near(x, y), seen);
 

@@ -47,6 +47,7 @@ import { createHordes, hordeFalls, type HordeHooks, type HordeNews, hordeSpeed, 
 import { type Growth, grow, has, POINTS, POWER } from './ranks';
 import { type SkinBook, skinKill, wearSkins } from './skins';
 import { createForeman, foremanFalls, foremanMinds, type ForemanNews, type ForemanState, FOREMAN, foremanStep, foremanTick, radiation } from './meltdown';
+import { createSiege, DEAD, fence, howl, maul, type Siege, SIEGE, siegeAgain, type SiegeHooks, siegeKit, type SiegeNews, type SiegeSide, siegeSpeed, siegeTick, siegeTurn, siegeWay } from './siege';
 import type { SeasonBook } from './season';
 import { createKing, KING, kingFalls, kingHurt, kingRoused, kingStep, kingTick, kingToll, type KingHooks, type KingNews, type KingState } from './king';
 import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
@@ -113,6 +114,9 @@ export interface Soldier {
   inSafe: boolean;
   /** Standing, crouched or prone: sets speed, how far you see, and whether low cover hides you. */
   stance: Stance;
+  /** Zombies vs Humans (sim/siege.ts): held by the legs until then, and last hurt. */
+  slowUntil?: number;
+  hurtAt?: number;
   /** Kills this life: players and zombies. Reset on death. */
   kills: number;
   zombieKills: number;
@@ -194,6 +198,8 @@ export interface Zombie {
   kind?: ZombieKind;
   /** Dazed by a flash until then: stands still and bites nobody (sim/arms.ts). */
   dazedUntil?: number;
+  /** Screamed into a run until then (sim/siege.ts). */
+  rageUntil?: number;
 }
 
 export type WarEvent =
@@ -253,6 +259,9 @@ export type WarEvent =
   | { type: 'arena'; what: 'down'; who: string; name: string; by: string; byName: string }
   | { type: 'arena'; what: 'paid' | 'prize'; who: string; n: number }
   | { type: 'arena'; what: 'back'; who: string; n: number; side: 0 | 1; moved: boolean }
+  // Zombies vs Humans (sim/siege.ts): `n` = the wave or the humans left; and a howler's scream.
+  | { type: 'siege'; what: SiegeNews; who?: string; name?: string; n: number; win?: SiegeSide }
+  | { type: 'howl'; x: number; y: number }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
 
@@ -312,11 +321,13 @@ export interface World {
   recap: Recap;
   /** Online only: what the server says about the prices on heads (sim/online.ts). */
   told?: Told;
+  /** This is a round of Zombies vs Humans, not the war (sim/siege.ts). */
+  siege?: Siege;
 }
 
 const CX = MAP_PX / 2;
 const CY = MAP_PX / 2;
-const BOT_NAMES = ['Vex', 'Kilo-4', 'Rook', 'Sable', 'Mako', 'Juno', 'Brask', 'Tally', 'Onyx', 'Quill'];
+const BOT_NAMES = ['Vex', 'Kilo-4', 'Rook', 'Sable', 'Mako', 'Juno', 'Brask', 'Tally', 'Onyx', 'Quill', 'Dray', 'Pike'];
 
 export const idleInput = (): SoldierInput => ({ mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null });
 
@@ -324,10 +335,10 @@ export const idleInput = (): SoldierInput => ({ mx: 0, my: 0, aim: 0, fire: fals
  * `startTime` is the world clock in seconds. Clients pass wall-clock time so the Outpost rotation
  * is the same for everyone (and matches the server once fronts are live).
  */
-export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): World {
+export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0, mode: 'war' | 'siege' = 'war'): World {
   const w: World = {
     time: startTime,
-    map: withCover(buildAshfall(seed)),
+    map: withCover(mode === 'siege' ? fence(buildAshfall(seed)) : buildAshfall(seed)),
     soldiers: new Map(),
     zombies: [],
     events: [],
@@ -355,6 +366,11 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0): Worl
     tape: createTape(),
     recap: createRecap(startTime),
   };
+  if (mode === 'siege') {
+    w.siege = createSiege(startTime, w.map);
+    for (let i = 0; i < bots; i++) addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true);
+    return w;
+  }
   for (let i = 0; i < bots; i++) deployBot(w, addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true), true);
   claimForBots(w);
   for (let i = 0; i < ZOMBIE_TARGET; i++) spawnZombie(w, true);
@@ -395,6 +411,7 @@ export function addSoldier(w: World, id: string, name: string, bot: boolean): So
   record(w.ledger, { t: w.time, kind: 'spawn', actor: id, x: s.x, y: s.y });
   rearm(w, s);
   freshBag(w, s);
+  if (w.siege) siegeKit(w, s);
   return s;
 }
 
@@ -419,7 +436,7 @@ export function step(w: World, dt: number): void {
   for (const s of w.soldiers.values()) {
     if (s.pit) continue; // the Arena moves them (sim/arena.ts)
     if (!s.alive) {
-      if (w.time >= s.respawnAt) respawn(w, s);
+      if (w.time >= s.respawnAt) { if (w.siege) siegeAgain(w, s, siegeHooks); else respawn(w, s); }
       continue;
     }
     if (s.risen) { risenStep(w, s, dt, undeadHooks); continue; }
@@ -437,6 +454,13 @@ export function step(w: World, dt: number): void {
     if (s.infection && !docIvyCures(w, s) && w.time >= s.infection.until) turn(w, s);
     const toll = s.alive ? radiation(w, s, dt) : 0;
     if (toll) damageSoldier(w, s, toll, null, null, 0, undefined, undefined, 'radiation');
+  }
+  if (w.siege) {
+    if (w.siege.phase !== 'over') for (const z of w.zombies) moveZombie(w, z, dt);
+    armsTick(w, armsHooks);
+    lootTick(w);
+    siegeTick(w, dt, siegeHooks);
+    return;
   }
   for (const z of w.zombies) moveZombie(w, z, dt);
   if (w.time >= w.spawnCheckAt) {
@@ -502,11 +526,22 @@ const undeadHooks = {
     infect(w, victim, by.id, 'risen');
   },
   respawn: (w: World, s: Soldier) => respawn(w, s),
+  shut: (w: World, s: Soldier, aim: number) => !!blockingOpening(w, s, aim),
   smash: (w: World, s: Soldier, aim: number, dmg: number) => {
     const o = blockingOpening(w, s, aim);
     if (!o) return false;
     batter(w, s.id, o, dmg);
     return true;
+  },
+};
+
+const siegeHooks: SiegeHooks = {
+  sees: (w, s, x, y) => canSee(w, s, x, y),
+  fresh: respawn,
+  bot: w => {
+    let n = 0;
+    while (w.soldiers.has(`bot-${n}`)) n++;
+    addSoldier(w, `bot-${n}`, BOT_NAMES[n % BOT_NAMES.length], true);
   },
 };
 
@@ -534,9 +569,11 @@ function respawn(w: World, s: Soldier): void {
   s.brain = null;
   s.armsNext = null;
   s.blindUntil = 0;
+  s.slowUntil = 0;
   placeInHaven(w, s);
-  if (s.bot) deployBot(w, s);
+  if (s.bot && !w.siege) deployBot(w, s);
   freshBag(w, s);
+  if (w.siege) siegeKit(w, s);
   record(w.ledger, { t: w.time, kind: 'spawn', actor: s.id, x: s.x, y: s.y });
 }
 
@@ -567,7 +604,7 @@ export function moveSoldier(w: World, s: Soldier, dt: number): void {
     s.stance = want;
     record(w.ledger, { t: w.time, kind: 'stance', actor: s.id, x: s.x, y: s.y, name: want });
   }
-  const speed = SOLDIER_SPEED * dt * (s.risen ? 1 : STANCES[s.stance].speed * (has(s, 'legs') ? POWER.legs : 1)) * climbing(w, s.x, s.y);
+  const speed = SOLDIER_SPEED * dt * (s.risen ? 1 : STANCES[s.stance].speed * (has(s, 'legs') ? POWER.legs : 1) * (w.time < (s.slowUntil ?? 0) ? DEAD.grab : 1)) * climbing(w, s.x, s.y);
   const tagged = w.time < s.combatUntil;
   const tryMove = (nx: number, ny: number) => {
     if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS)) return false;
@@ -658,7 +695,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   const bodies: { t: number; z?: Zombie; o?: Soldier; head: number }[] = [];
   for (const z of w.zombies) {
     const t = rayCircle(ox, oy, dx, dy, z.x, z.y, kindOf(z) === 'king' ? KING.radius : kindOf(z) === 'foreman' ? FOREMAN.radius : ZOMBIE_RADIUS);
-    if (t !== null && t < dist) bodies.push({ t, z, head: ZOMBIE_HEAD });
+    if (t !== null && t < dist) bodies.push({ t, z, head: headOfDead(z) });
   }
   for (const o of w.soldiers.values()) {
     if (o === s || !o.alive || sameParty(w, s.id, o.id)) continue; // shots pass through your party
@@ -768,7 +805,7 @@ const armsHooks: ArmsHooks = {
 };
 
 function canBeHurt(w: World, s: Soldier): boolean {
-  return s.alive && !s.inSafe && !s.pit && w.time >= s.shieldUntil;
+  return s.alive && !s.inSafe && !s.pit && w.time >= s.shieldUntil && w.siege?.phase !== 'over';
 }
 
 /**
@@ -788,10 +825,11 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   s.armour -= soak;
   dmg -= soak;
   s.hp -= dmg;
+  s.hurtAt = w.time;
   if (s.hp > 0) return;
   s.hp = 0;
   s.alive = false;
-  s.respawnAt = w.time + RESPAWN_S;
+  s.respawnAt = w.time + (w.siege ? SIEGE.againS : RESPAWN_S);
   s.killedBy = by ? by.name : null;
   s.firePressed = false;
   const wasRisen = !!s.risen;
@@ -843,7 +881,9 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   record(w.ledger, { t: w.time, kind: 'death', actor: s.id, target: killer, weapon: weapon ?? undefined, ...(tool ? { name: tool } : {}), x: s.x, y: s.y, ...(undead ? { zombieType: undead } : {}) });
   w.events.push({ type: 'death', victim: s.id, by: by && (tool || !by.risen) ? by.id : tool ? s.id : 'zombie' });
   // Killed by the dead: you rise and play a zombie for a minute (not when you were already one).
-  if (undead && !wasRisen) rise(w, s, killer, undead);
+  // In Zombies vs Humans every death does it, and for good.
+  if ((undead || w.siege) && !wasRisen) rise(w, s, killer, undead ?? 'risen');
+  if (w.siege && !wasRisen) siegeTurn(w, s);
 }
 
 /** The infection ran out: you die where you stand and rise as the dead (shields and safe zones don't help). */
@@ -869,6 +909,9 @@ export function lineOfSight(w: World, x1: number, y1: number, x2: number, y2: nu
   if (d < 1) return true;
   return rayToWall(w.map, x1, y1, (x2 - x1) / d, (y2 - y1) / d, d, h1, h2) >= d;
 }
+
+/** A crawler goes under a line over low cover. */
+const headOfDead = (z: Zombie): number => (kindOf(z) === 'crawler' ? STANCES.crouch.head : ZOMBIE_HEAD);
 
 /** How high a soldier's head is right now (the dead stand tall). */
 export function headOf(s: Soldier): number {
@@ -1029,11 +1072,13 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
     if (w.rand() < dt * 0.4) z.wander += (w.rand() - 0.5) * 2;
     gx = z.x + Math.cos(z.wander) * 50; gy = z.y + Math.sin(z.wander) * 50;
   }
-  const speed = hordeSpeed(w, z.id, zombieSpeed(z, w.time)) * (target || kingRoused(w, z) ? 1 : 0.45) * dt * climbing(w, z.x, z.y);
-  const d = Math.hypot(gx - z.x, gy - z.y);
+  const way = w.siege && !howl(w, z, target) ? siegeWay(w, z, target) : null;
+  if (w.siege) { if (!way) return; gx = way.x; gy = way.y; }
+  const speed = siegeSpeed(w, z, hordeSpeed(w, z.id, zombieSpeed(z, w.time))) * (target || w.siege || kingRoused(w, z) ? 1 : 0.45) * dt * climbing(w, z.x, z.y);
+  const d = target ? Math.hypot(target.x - z.x, target.y - z.y) : Math.hypot(gx - z.x, gy - z.y);
   // A goal inside a house: walk to its nearest way in first (sim/openings.ts).
-  const hunting = !!target || w.time < z.noiseUntil;
-  if (hunting && !(target && d < SOLDIER_RADIUS + ZOMBIE_RADIUS + 4)) ({ x: gx, y: gy } = zombieWaypoint(w, z, gx, gy));
+  const hunting = !!target || !!w.siege || w.time < z.noiseUntil;
+  if (hunting && !w.siege && !(target && d < SOLDIER_RADIUS + ZOMBIE_RADIUS + 4)) ({ x: gx, y: gy } = zombieWaypoint(w, z, gx, gy));
   if (target && d < SOLDIER_RADIUS + ZOMBIE_RADIUS + 4) {
     if (w.time >= z.biteAt) {
       z.biteAt = w.time + type.biteEvery;
@@ -1041,6 +1086,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
         w.events.push({ type: 'bite', target: target.id });
         record(w.ledger, { t: w.time, kind: 'bite', actor: target.id, target: `z:${z.id}`, x: target.x, y: target.y, dmg: type.bite, hpAfter: Math.max(0, target.hp - type.bite), zombieType: kindOf(z) });
         damageSoldier(w, target, type.bite, null, null, 0, z);
+        if (w.siege) maul(w, z, target);
         if (target.hp < INFECTION.below) infect(w, target, `z:${z.id}`, kindOf(z));
       }
     }
@@ -1052,7 +1098,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
   if (hunting) {
     const o = blockingOpening(w, z, base);
     if (o) {
-      if (w.time >= z.biteAt) { z.biteAt = w.time + type.biteEvery; batter(w, `z:${z.id}`, o, type.bite); }
+      if (w.time >= z.biteAt) { z.biteAt = w.time + type.biteEvery; batter(w, `z:${z.id}`, o, type.bite * (kindOf(z) === 'brute' ? DEAD.batter : 1)); }
       return;
     }
   }

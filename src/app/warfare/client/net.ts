@@ -28,6 +28,7 @@ import {
   type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg, type StashMsg, type WatchMsg,
 } from '../sim/protocol';
 import { applyBagState, type Blip, handStats } from '../sim/bag';
+import type { SiegeView } from '../sim/siege';
 import type { MarketMsg } from '../sim/exchange';
 import type { RecapView } from '../sim/recap';
 import type { CamMsg } from '../sim/warscreen';
@@ -100,6 +101,8 @@ export type NetStatus = 'connecting' | 'online' | 'back' | 'lost';
 export type NetLoss = 'idle' | 'elsewhere' | 'kicked' | 'unreachable';
 /** Seconds between tries, and how long to go on trying before the server counts as unreachable. */
 const RETRY_S = [0.3, 1, 2, 3, 5] as const, GIVE_UP_S = 60;
+/** The server is older than this mode and has no such room (Colyseus MATCHMAKE_NO_HANDLER): play the bots until it is updated. */
+const NO_ROOM = 520;
 /** Seconds one try may take, from the call to the welcome, before the next. */
 const TRY_S = 20;
 const LOSS: Readonly<Record<number, NetLoss>> = { [LEAVE.idle]: 'idle', [LEAVE.elsewhere]: 'elsewhere', [LEAVE.inputFlood]: 'kicked', [LEAVE.chatFlood]: 'kicked' };
@@ -109,6 +112,8 @@ const FRESH_SNAPS = 10;
 const QUIET_S = 0.5, DEAD_S = 8;
 /** A throw or a blow pressed longer ago than this is forgotten. */
 const STALE_S = 1;
+/** A server clock this far from ours has jumped. */
+const JUMP_S = 120;
 /** Lines kept while the line is quiet: what the server takes in one burst (sim/chat.ts). */
 const UNSAID = 3;
 
@@ -146,6 +151,7 @@ export class FrontNet {
   private fameIn: FameView | null = null;
   private marketIn: MarketMsg | null = null;
   private arenaIn: ArenaMsg | null = null;
+  private siegeIn: SiegeView | null = null;
   /** Undefined = no news; null = he is not about. */
   private kingIn: KingMsg | undefined;
   private readonly tracksIn: TracksMsg = [];
@@ -178,7 +184,7 @@ export class FrontNet {
   private doors: [number, number][] | null = null;
 
   /** `meId` is the local id game.ts uses for you; the server's id for you is mapped onto it. */
-  constructor(private readonly url: string, private name: string, private readonly meId: string) {
+  constructor(private readonly url: string, private name: string, private readonly meId: string, private readonly roomName = FRONT_ROOM) {
     void this.connect();
   }
 
@@ -198,7 +204,7 @@ export class FrontNet {
       if (this.closed || attempt !== this.attempt) return;
       if (!address) { this.lose('unreachable'); return; }
       const opts = { name: this.name, token: this.token } satisfies JoinOptions;
-      const room = await new Client(address).joinOrCreate(FRONT_ROOM, opts);
+      const room = await new Client(address).joinOrCreate(this.roomName, opts);
       if (this.closed || attempt !== this.attempt) { void room.leave(); return; }
       room.reconnection.enabled = false; // the kit only retries the same seat; joining again also works on a front that restarted
       this.room = room;
@@ -236,6 +242,7 @@ export class FrontNet {
       on<SupplyMsg>('supply', m => { this.supplyIn = this.mine(m); });
       on<PointsMsg>('points', m => { this.pointsIn = this.mine(m); });
       on<ArenaMsg>('arena', m => { this.arenaIn = this.mine(m); });
+      on<SiegeView>('siege', m => { this.siegeIn = this.mine(m); });
       on<FameView>('fame', m => { this.fameIn = this.mine(m); });
       on<MarketMsg>('market', m => { this.marketIn = m; });
       on<CamMsg>('cam', m => { this.cam.push(this.mine(m)); if (this.cam.length > 40) this.cam.shift(); });
@@ -255,6 +262,7 @@ export class FrontNet {
     } catch (err) {
       if (attempt !== this.attempt) return;
       this.attempt++;
+      if ((err as { code?: number }).code === NO_ROOM) { this.lose('unreachable'); return; }
       console.warn('[warfare] could not reach the front server', err);
       this.again();
     }
@@ -401,6 +409,7 @@ export class FrontNet {
     if (this.tracksIn.length) applyTracks(world, this.tracksIn.splice(0));
     if (this.supplyIn) { applySupply(world, this.meId, this.supplyIn); this.supplyIn = null; }
     if (this.pointsIn) { applyPoints(world, this.pointsIn); this.pointsIn = null; }
+    if (this.siegeIn && world.siege) { world.siege.told = this.siegeIn; world.siege.phase = this.siegeIn.phase; world.siege.wave = this.siegeIn.wave; this.siegeIn = null; }
     if (this.fameIn) { world.fameTold = this.fameIn; me.season = this.fameIn.season.mine; this.fameIn = null; }
     if (this.marketIn) { world.market = this.marketIn; this.marketIn = null; }
     if (this.arenaIn) {
@@ -415,6 +424,8 @@ export class FrontNet {
   private applySnapshot(world: World, m: SnapshotMsg, fresh: boolean): void {
     // Clock: nudge toward the newest server time (never jump back by more than a little).
     const est = m.t - performance.now() / 1000;
+    // The next night of Zombies vs Humans begins a day later: a new time, not a late picture.
+    if (this.offset !== null && Math.abs(est - this.offset) > JUMP_S) { this.offset = est; this.frames = []; }
     this.offset = this.offset === null ? est : this.offset + (est - this.offset) * 0.1;
 
     // Your soldier arrives as a delta: fold it into the last full view (sim/protocol.ts applyMeDelta).
@@ -435,6 +446,7 @@ export class FrontNet {
       me.prying = v.busy?.[0] ?? 0; me.cutting = v.busy?.[1] ?? 0; me.boarding = v.busy?.[2] ?? 0;
       me.daily = { day: v.daily[0], n: v.daily.slice(1) };
       me.growth = v.growth ?? undefined;
+      me.slowUntil = v.slowUntil ?? 0;
       // Replay what the server has not applied yet.
       this.pending = this.pending.filter(p => p.seq > m.ack);
       for (const p of this.pending) {
