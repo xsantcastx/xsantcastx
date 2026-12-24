@@ -464,7 +464,7 @@ export class FrontNet {
       me.risen = v.risen ? risenState(v.risen[0], v.risen[1], v.risen[2]) : null;
       me.prying = v.busy?.[0] ?? 0; me.cutting = v.busy?.[1] ?? 0; me.boarding = v.busy?.[2] ?? 0;
       me.daily = { day: v.daily[0], n: v.daily.slice(1) };
-      me.growth = v.growth ?? undefined;
+      me.skills = v.skills ?? undefined;
       me.slowUntil = v.slowUntil ?? 0;
       // Replay what the server has not applied yet.
       this.pending = this.pending.filter(p => p.seq > m.ack);

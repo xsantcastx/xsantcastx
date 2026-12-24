@@ -13,7 +13,7 @@ import { record } from './ledger';
 import { materialise, rollTable, spill } from './loot';
 import { circleFree } from './map';
 import { centreOf, clearWalk, findPath, tileOf } from './nav';
-import { rankOf } from './ranks';
+import { levelOf } from './skills';
 import { HEAT_HP_STEP, heatAt, MAP_PX, TILE, ZOMBIE_RADIUS } from './rules';
 import type { Soldier, World } from './world';
 import { pickKind, zombieHp } from './zombies';
@@ -82,7 +82,7 @@ export function hordeTick(w: World, dt: number, hooks: HordeHooks): void {
 /** Up they climb, together, on one side of `s`. */
 function raise(w: World, s: Soldier, hooks: HordeHooks): boolean {
   const mates = [...w.soldiers.values()].filter(o => o !== s && !o.bot && o.alive && !o.risen && far(o, s) < HORDE.share * TILE).length;
-  const want = Math.min(HORDE.most, HORDE.size + Math.floor(rankOf(s) / 2) + mates * HORDE.mate);
+  const want = Math.min(HORDE.most, HORDE.size + Math.min(5, Math.floor(levelOf(s) / 4)) + mates * HORDE.mate);
   for (let tries = 0; tries < 24; tries++) {
     const a = w.rand() * Math.PI * 2, d = (HORDE.near + w.rand() * (HORDE.far - HORDE.near)) * TILE, x = s.x + Math.cos(a) * d, y = s.y + Math.sin(a) * d;
     if (x < 2 * TILE || y < 2 * TILE || x > MAP_PX - 2 * TILE || y > MAP_PX - 2 * TILE) continue;
