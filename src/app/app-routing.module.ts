@@ -193,6 +193,16 @@ export const APP_ROUTES: Routes = [
         keywords: 'xsantcastx warfare, browser shooter, top-down shooter, io game, zombie shooter, free online shooter, play in browser',
       }
     },
+  {
+      // The Frontier: build a base and raid the neighbours. Its own chunk and its own save, beside the war.
+      path: 'play/warfare/frontier',
+      loadComponent: () => import('./warfare/frontier/frontier.component').then(m => m.FrontierComponent),
+      title: 'The Frontier — build a base and raid your neighbours, free in your browser',
+      data: {
+        description: 'The Frontier is a free base-building game from XsantcastX Warfare: be the humans, the hive or the machines, tap to build, grow an army, raid your neighbours and stack wild powers. Nothing to install.',
+        keywords: 'base building game, browser strategy game, free strategy game, monster army, xsantcastx warfare',
+      }
+    },
   // Old deep links (`/play?at=…`, `/play?td=1`): the RPG, unchanged.
   { path: 'play', ...REALMS_ROUTE },
   {

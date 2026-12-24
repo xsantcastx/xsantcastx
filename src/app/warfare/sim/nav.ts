@@ -28,6 +28,8 @@ function floorOf(map: WarMap): Uint8Array {
   return f;
 }
 
+/** 1 = floor to stand on, 2 = a door or window (whatever its state), 0 = neither. */
+export const floorKind = (map: WarMap, i: number): number => floorOf(map)[i];
 const footing = (map: WarMap, i: number): number => {
   const n = map.size, t = map.tiles[i];
   return t === Tile.Door || t === Tile.Window ? 2 : circleFree(map, (i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE, SOLDIER_RADIUS) ? 1 : 0;

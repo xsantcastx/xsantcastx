@@ -54,6 +54,7 @@ import { KEEPER_REACH } from '../sim/shop';
 import { ArmsArt } from './arms3d';
 import { type Blood, CombatFx } from './fx/combat-fx';
 import { setEdgeLight } from './fx/figure-light';
+import { gunSkinTime } from './fx/gun-skins';
 import { LootBeams } from './loot-beams';
 import { PetArt } from './pets3d';
 import { rainOf, weatherNow } from '../sim/weather';
@@ -265,7 +266,7 @@ export class WarScene {
     this.supply = new SupplyArt(this.scene);
     // What belongs to the war stands in a scene nobody draws while a zone battle is on.
     const war = world.map.battle ? new Scene() : this.scene;
-    this.territory = new TerritoryArt(war);
+    this.territory = new TerritoryArt(war, !!world.siege);
     war.add(this.screen.group);
     this.king = new KingArt(this.scene);
     this.melt = new MeltArt(war);
@@ -587,7 +588,7 @@ export class WarScene {
     const from = { x: x1 / TILE + dx * 0.55, y: CHEST, z: y1 / TILE + dy * 0.55 };
     if (muzzle && Math.hypot(muzzle.x - x1 / TILE, muzzle.z - y1 / TILE) < 1.6) { from.x = muzzle.x; from.y = muzzle.y; from.z = muzzle.z; }
     if (fig) kick(fig, weapon);
-    this.combat.shot(by, weapon, from, { x: x2 / TILE, z: y2 / TILE }, this.solid(x2 / TILE + dx * 0.3, y2 / TILE + dy * 0.3));
+    this.combat.shot(by, weapon, from, { x: x2 / TILE, z: y2 / TILE }, this.solid(x2 / TILE + dx * 0.3, y2 / TILE + dy * 0.3), fig ? this.models?.glowing(fig)?.style : null);
   }
 
   private solid(tx: number, ty: number): boolean {
@@ -648,6 +649,7 @@ export class WarScene {
     const killer = this.soldiers.get(by)?.position ?? null;
     const blood = zombie ? this.walkerAt(x, y)?.userData['blood'] as Blood | undefined ?? 'dead' : 'red';
     this.combat.death(x / TILE, y / TILE, blood, killer && { x: killer.x, z: killer.z });
+    this.combat.trophy(by, x / TILE, y / TILE);
   }
 
   /** Where soldier `id` stood in the last picture (world px), or null when they were not in it. */
@@ -871,6 +873,7 @@ export class WarScene {
     if (this.look3d) this.grade.set(this.look3d.mix, this.exposure, this.day, t);
     this.dressing?.update(t, dt, this.focus.x, this.focus.z, this.day, sky.sky === 'fog' ? sky.k : 0, this.look3d);
     this.weather.update(world, sky, this.focus, this.day, seen, (x, y) => this.near(x, y));
+    gunSkinTime(t);
     this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen, dt);
     this.syncRisen(world, t, seen, dt);
@@ -878,7 +881,7 @@ export class WarScene {
     this.pets.update(world, this.models, dt, id => !!this.soldiers.get(id)?.visible);
     this.syncFallen(seen, dt);
     this.supply.update(world);
-    this.territory.update(world, this.meId);
+    if (!world.siege) this.territory.update(world, this.meId);
     this.arms.update(t, seen);
     this.beams.update(world, (x, y) => this.near(x, y), seen);
 
@@ -928,7 +931,9 @@ export class WarScene {
       if (this.models && modelRig(fig)) {
         // What they could swing or throw next loads ahead, so the first swing already has its blade.
         if (s.inv) this.models.loaded([equipped(s.inv, 'melee')?.id, equipped(s.inv, 'throwable')?.id].filter(i => i !== undefined));
-        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gunRecord(world.armory, s.guns[s.active].serial)?.skin)?.color);
+        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gunRecord(world.armory, s.guns[s.active].serial)?.skin));
+        const glow = this.models.glowing(fig);
+        if (glow) this.combat.gleam(glow.style, glow.from, glow.to, dt);
         const pace = this.pace(fig, dt), turn = Math.atan2(s.input.my, s.input.mx) - s.aim;
         // Dust off the boots, twice a stride.
         if (moving && s.stance === 'stand' && (fig.userData['dust'] = (fig.userData['dust'] as number ?? 0) + pace * dt) > 1.1) { fig.userData['dust'] = 0; this.combat.step(fig.position.x, fig.position.z); }
