@@ -32,13 +32,15 @@ import { clockAt, DAY_CYCLE_S, infect, rise, RISEN, risenPrey, type ZombieKind }
 import { BARRICADE_S, MAX_PLANKS } from '../sim/houses';
 import { canBoard, nearestOpening } from '../sim/openings';
 import { wearLevel } from './grime';
-import { ELITE_TIER, GUN_TIERS, gunRecord, type HandOver, type KillType } from '../sim/guns';
+import { ELITE_TIER, GUN_NAME_MAX, GUN_TIERS, gunRecord, type HandOver, type KillType } from '../sim/guns';
 import { addTodayKill, readToday, type TodayKills } from './today';
 import { ChatPanel } from './chat-ui';
 import { type BagCell, BagPanel, type BagPile, type BagView, cellsOf, RARITY_COLOR } from './bag-ui';
+import { type GunView, gunView, numbersWith } from './gun-view';
+import type { GunShot } from './gun-portrait';
 import { applyBagOp, type BagOp, bestMedicine, type Blip, handStats, heartbeat, reserveAmmo } from '../sim/bag';
 import { BAG_COLS, bagRows, type ItemInst } from '../sim/inventory';
-import { HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, ITEMS, type Mount } from '../sim/items';
+import { GUN_CLASS, HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, ITEMS, type Mount } from '../sim/items';
 import { hasRoomFor, LOOT_REACH, materialise, nearestCrate, nearestPile, rarityRank, sizer, spill, takeFromPile } from '../sim/loot';
 import { holdsLoot } from '../sim/map';
 import { addToBag } from '../sim/inventory';
@@ -130,6 +132,8 @@ export interface GameHost {
   onBroker: () => void;
   /** What the war screen shows while you stand at it, or null once you leave. */
   onWatch: (v: WatchView | null) => void;
+  /** Show this gun on the gun screen (its item uid), or null: put the screen away. */
+  onInspect: (uid: number | null) => void;
   /** Where the DOM HUD plates go (hud-dom.ts). */
   hud: HTMLElement;
   /** Where the chat window and invite chip go (chat-ui.ts). */
@@ -149,7 +153,7 @@ export interface GunPaper {
   nextKp: number | null;
   kills: { type: KillType; n: number }[];
   victims: { name: string; n: number }[];
-  owners: { name: string; how: HandOver; from: string | null; kills: number; you: boolean }[];
+  owners: { name: string; how: HandOver; from: string | null; kills: number; you: boolean; named?: string }[];
   /** Owners left out of the middle of a long lineage. */
   hidden: number;
   totalOwners: number;
@@ -360,6 +364,7 @@ export class WarfareGame {
       shop: () => this.shop(),
       trade: (o: BagOp) => this.trade(o),
       hand: (i: 0 | 1) => { this.pressedSwap = i; },
+      inspect: uid => this.inspect(uid),
     }, host.t, host.touch);
     this.cards = new RankCards(host.rank, host.t, host.touch, id => this.bagOp({ op: 'perk', id }));
   }
@@ -389,7 +394,7 @@ export class WarfareGame {
 
   /** The Locker opened or shut: let go of everything held, so nothing walks or fires on behind it. */
   setMenu(open: boolean): void {
-    if (open) this.stopWatch();
+    if (open) { this.stopWatch(); if (this.inspecting) this.inspect(null); }
     this.menu = open;
     this.letGo();
     if (open) this.bag.setOpen(false);
@@ -752,7 +757,7 @@ export class WarfareGame {
     const g = gunRecord(this.world.armory, serial);
     if (!g) return null;
     const order: KillType[] = ['player', 'walker', 'runner', 'bloater', 'brute', 'legendaryZombie'];
-    const all = g.owners.map(o => ({ name: o.id === ME ? this.host.t('warfare.you') : o.name, how: o.how, from: o.fromOwner ? nameOf(o.fromOwner) : null, kills: o.kills, you: o.id === ME }));
+    const all = g.owners.map(o => ({ name: o.id === ME ? this.host.t('warfare.you') : o.name, how: o.how, from: o.fromOwner ? nameOf(o.fromOwner) : null, kills: o.kills, you: o.id === ME, named: o.named }));
     // A long line keeps its first owner and the last four.
     const owners = all.length > 6 ? [all[0], ...all.slice(-4)] : all;
     return {
@@ -847,6 +852,7 @@ export class WarfareGame {
     const seen = (x: number, y: number, head?: number, lit?: boolean) => this.sees(x, y, head, lit);
     this.shake *= Math.exp(-dt * 7);
     const jolt = (n: number) => this.shake > 0.3 ? Math.sin(this.world.time * n) * this.shake : 0;
+    if (this.inspecting) return; // the gun screen covers the street: nothing of it is drawn
     const shown = this.playWatch();
     if (shown) this.view.render(shown.world, shown.lead.x, shown.lead.y, dt, seen, shown.lead);
     else this.view.render(this.world, this.camX + jolt(61), this.camY + jolt(47), dt, seen);
@@ -1945,7 +1951,7 @@ export class WarfareGame {
     for (const a of rec?.attachments ?? []) { const m = itemDef(a.id)?.attachment?.mount; if (m) atts[m] = a.id; }
     const held = this.me.guns.find(g => g.serial === inst.serial);
     const kills = Object.values(rec?.kills ?? {}).reduce((a, b) => a + (b ?? 0), 0);
-    return { serial: inst.serial, ammo: held ? held.ammo : inst.ammo, atts, kills, ...(rec?.skin ? { skin: rec.skin } : {}) };
+    return { serial: inst.serial, ammo: held ? held.ammo : inst.ammo, atts, kills, name: rec?.name ?? undefined, ...(rec?.skin ? { skin: rec.skin } : {}) };
   }
 
   bagView(): BagView {
@@ -1963,6 +1969,27 @@ export class WarfareGame {
     if (this.net) { this.net.send('bag', op); return true; }
     return applyBagOp(this.world, this.me, op);
   }
+
+  // ── The gun screen (gunsmith.component.ts) ───────────────────────────────
+
+  private inspecting = false;
+  /** Open the gun screen on one of your guns, or shut it (null): the Bag is as you left it underneath. */
+  inspect(uid: number | null): void {
+    if (uid !== null && !gunView(this.world, this.me, uid)) return;
+    this.inspecting = uid !== null;
+    if (this.inspecting) { this.letGo(); this.net?.askRecord(); }
+    this.host.onInspect(uid);
+  }
+  /** The gun in a hand, for the Locker's way in. */
+  inspectHand(hand: 0 | 1): void {
+    const it = [...this.me.inv.items.values()].find(i => i.serial === this.me.guns[hand].serial);
+    if (it) this.inspect(it.uid);
+  }
+  gunView(uid: number): GunView | null { return this.me.alive && !this.me.risen ? gunView(this.world, this.me, uid) : null; }
+  gunWith(uid: number, mount: Mount, id: string | null) { return numbersWith(this.world, this.me, uid, mount, id); }
+  gunShot(v: GunView, w: number, h: number): Promise<GunShot | null> { return this.view.gunShot(v.weapon, v.mounts.flatMap(m => (m.att ? [[m.mount, m.att] as const] : [])), v.skin.color, w, h); }
+  gunRoom(): Promise<HTMLCanvasElement | null> { return this.view.gunRoom(); }
+  nameGun(uid: number, raw: string): boolean { return this.bagOp({ op: 'name', uid, name: cleanName(raw, GUN_NAME_MAX) ?? '' }); }
 
   /** Every pulse of the heartbeat sensor: who is near (offline the sim answers; online the server sends it). */
   private pulse(): void {
@@ -2337,6 +2364,12 @@ export class WarfareGame {
       if (e.code === 'Escape' && this.watching) { e.preventDefault(); this.stopWatch(); return; }
       const pit = this.pit;
       if (e.code === 'Escape' && pit) { e.preventDefault(); if (pit === 'watch') this.arena({ op: 'arena', do: 'leave' }); return; }
+      if (this.inspecting && ['Escape', 'KeyB', 'KeyI', 'Tab'].includes(e.code)) {
+        e.preventDefault();
+        this.inspect(null);
+        if (e.code !== 'Escape') this.bag.setOpen(false);
+        return;
+      }
       if (e.code === 'Escape') { if (this.bag.isOpen) { e.preventDefault(); this.bag.setOpen(false); } else this.host.onMenu(); return; }
       if ((e.target as HTMLElement)?.closest?.('button, a, input, select')) return;
       this.net?.comeBack();
@@ -2552,6 +2585,21 @@ export class WarfareGame {
           if (it) applyBagOp(this.world, me, { op: 'equip', uid: it.uid, slot });
         }
         me.invRev = (me.invRev ?? 0) + 1;
+      },
+      /** Take this gun in hand with these attachments on it, and open the gun screen (tests and screenshots). */
+      smith: (weapon: WeaponId, atts: string[] = []) => {
+        const w = this.world, me = this.me, size = sizer(w), slot = GUN_CLASS[weapon] === 'pistol' ? 'sidearm' as const : 'gun1' as const;
+        const has = () => [...me.inv.items.values()].find(i => i.id === weapon);
+        if (!has()) takeFromPile(w, me, spill(w, me.x, me.y, materialise(w, [{ id: weapon, qty: 1 }], me))!);
+        const it = has();
+        if (!it) return false;
+        applyBagOp(w, me, { op: 'equip', uid: it.uid, slot });
+        for (const id of atts) {
+          addToBag(me.inv, size, id, 1);
+          applyBagOp(w, me, { op: 'attach', uid: [...me.inv.items.values()].find(i => i.id === id)!.uid, gun: it.uid });
+        }
+        this.inspect(it.uid);
+        return true;
       },
       /** Fill the bag with a spread of loot and drop a pile at your feet (screenshots and playtests). */
       giveKit: () => {

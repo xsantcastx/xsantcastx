@@ -24,6 +24,7 @@ import { posterAmounts } from './client/bounty-view';
 import { posterFee } from './sim/bounty';
 import { SKINS } from './sim/skins';
 import { MARKET_TABS, type MarketTab, WarfareMarketComponent } from './market.component';
+import { WarfareGunsmithComponent } from './gunsmith.component';
 import { WarfareWatchComponent } from './watch.component';
 import type { WatchView } from './client/watch';
 import type { PetView } from './client/market-view';
@@ -50,7 +51,7 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareArenaComponent, WarfareMarketComponent, WarfareWatchComponent],
+  imports: [RouterLink, WarfareArenaComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareWatchComponent],
   host: { '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
@@ -75,6 +76,8 @@ export class WarfareComponent {
   readonly arenaOp = (op: ArenaOp): void => { this.game?.arena(op); };
   /** Standing at the war screen: what it shows. */
   readonly watch = signal<WatchView | null>(null);
+  /** The gun on the gun screen (its item uid), or null. */
+  readonly inspecting = signal<number | null>(null);
   readonly touch = signal(false);
   /** What the phone's throw button throws; null hides it. */
   readonly throwable = signal<{ id: string; qty: number; next?: string } | null>(null);
@@ -106,7 +109,7 @@ export class WarfareComponent {
   readonly marketTabs = MARKET_TABS;
   readonly marketTab = signal<MarketTab>('buy');
   readonly metres = metres;
-  private game: WarfareGame | null = null;
+  game: WarfareGame | null = null;
   private refresh = 0;
   private wornAt = -1;
   private readonly el = inject(ElementRef);
@@ -140,6 +143,7 @@ export class WarfareComponent {
             onWar: page => setTimeout(() => this.zone.run(() => { this.tab.set('war'); this.warPage.set(page); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
             onBroker: () => setTimeout(() => this.zone.run(() => { this.tab.set('exchange'); this.marketTab.set('buy'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
             onWatch: v => this.zone.run(() => { if (v) this.paint(); this.watch.set(v); }),
+            onInspect: uid => setTimeout(() => this.zone.run(() => this.inspecting.set(uid)), uid !== null && this.touch() ? 300 : 0),
             hud: this.hud().nativeElement,
             chat: this.chat().nativeElement,
             bag: this.bagHost().nativeElement,
@@ -163,6 +167,16 @@ export class WarfareComponent {
 
   t(key: string, vars?: Record<string, string | number>): string {
     return this.i18n.translate(key, vars);
+  }
+
+  /** From the Locker to the gun screen, and back to a page of the Locker from it. */
+  inspect(): void { this.toggleMenu(); this.game?.inspectHand(this.pick()); }
+  leaveGun(tab?: LockerTab, hand: 0 | 1 = 0): void {
+    this.game?.inspect(null);
+    if (!tab) return;
+    this.tab.set(tab);
+    if (!this.menuOpen()) this.toggleMenu();
+    this.pick.set(hand);
   }
 
   toggleMenu(): void {

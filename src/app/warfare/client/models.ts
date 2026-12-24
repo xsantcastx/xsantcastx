@@ -442,6 +442,22 @@ export class WarModels {
     return copy as Group;
   }
 
+  /** Loose copies of these items' full files, whatever the figures are drawn from (the gun screen is close up); null for any that will not load. */
+  async whole(ids: readonly string[]): Promise<(Object3D | null)[]> {
+    return Promise.all(ids.map(async id => {
+      const path = this.catalogue[id]?.slot === 'gun' || this.catalogue[id]?.slot === 'sidearm' ? this.gunPath(id) : this.pathFor(id);
+      let p = this.close.get(path);
+      if (!p) {
+        p = this.light ? loadTwice(this.loader, `${ROOT}${path}.glb`).catch(() => null) : this.file(path);
+        this.close.set(path, p);
+      }
+      const g = await p;
+      if (!g) this.close.delete(path); // ask again next time
+      return g?.scene.clone() ?? null;
+    }));
+  }
+  private readonly close = new Map<string, Promise<GLTF | null>>();
+
   /** Undead eyes glow brighter as the light goes: `night` 0 (day) to 1 (full night). */
   setEyeGlow(night: number): void {
     for (const m of this.eyeMats) m.emissiveIntensity = 0.8 + 2.2 * night;

@@ -32,6 +32,8 @@ export interface BagCell {
   kills?: number;
   /** Guns: the skin it wears (sim/skins.ts), none for factory. */
   skin?: string;
+  /** Guns: what its owner calls it. */
+  name?: string;
 }
 export interface BagPile { pile: number; of?: string; items: BagCell[] }
 export interface BagView {
@@ -56,6 +58,8 @@ export interface BagHost {
   stash?(): StashView;
   /** The I / II tabs: take that gun in hand (D2's weapon swap). */
   hand?(i: 0 | 1): void;
+  /** Look at a gun you wear, on the gun screen (gunsmith.component.ts). */
+  inspect?(uid: number): void;
 }
 
 /** What the vendor panel shows: her stock, your Scrap and what she pays for each thing in your bag. */
@@ -517,6 +521,13 @@ export class BagPanel {
       b.dataset['slot'] = slot;
       if (it.serial) b.dataset['gun'] = String(it.uid);
     }
+    // The way to the gun screen, in words: a click anywhere on the gun does the same.
+    if (it && (slot === 'gun1' || slot === 'gun2') && !this.trading && this.host.inspect) {
+      const go = el('button', 'wf-b-smith', s, this.t('warfare.bag.customize'));
+      go.type = 'button';
+      go.dataset['testid'] = `wf-b-smith-${slot}`;
+      go.addEventListener('click', () => { this.card.classList.remove('wf-b-card-on'); this.host.inspect!(it.uid); });
+    }
     // Sockets on a gun, D2R-style: holes over the weapon, filled with what is fitted.
     if (gun && it) {
       const cls = itemDef(it.id)?.gun?.cls;
@@ -616,7 +627,7 @@ export class BagPanel {
     this.card.replaceChildren();
     if (!d) return;
     this.card.style.setProperty('--rar', RARITY_COLOR[d.rarity]);
-    el('div', 'wf-b-c-name', this.card, t(`warfare.item.${d.id}`) + (cell && cell.qty > 1 ? ` x${cell.qty}` : ''));
+    el('div', 'wf-b-c-name', this.card, (cell?.name ?? t(`warfare.item.${d.id}`)) + (cell && cell.qty > 1 ? ` x${cell.qty}` : ''));
     el('div', 'wf-b-c-rar', this.card, `${t(`warfare.rarity.${d.rarity}`)} · ${t('warfare.bag.size', { w: d.w, h: d.h })}`);
     const lines = el('ul', 'wf-b-c-lines', this.card);
     const line = (s: string, cls = '') => el('li', cls, lines, s);
@@ -766,6 +777,12 @@ export class BagPanel {
         this.card.classList.remove('wf-b-card-on');
         this.drawn = '';
         this.update();
+        return;
+      }
+      // A gun you wear: one click opens it on the gun screen.
+      if (!this.trading && d.from === 'slot' && itemDef(d.cell.id)?.gun && this.host.inspect) {
+        this.card.classList.remove('wf-b-card-on');
+        this.host.inspect(d.cell.uid);
         return;
       }
       if (this.touch && d.tgt.isConnected) this.showCard(d.tgt);

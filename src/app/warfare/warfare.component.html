@@ -20,14 +20,14 @@
   <canvas #gl class="wf-canvas" [attr.aria-label]="t('warfare.canvasLabel')"></canvas>
   <canvas #cv class="wf-canvas wf-hud" aria-hidden="true"></canvas>
   <!-- HUD plates, built and updated by client/hud-dom.ts outside Angular. -->
-  <div #hud class="wf-h" [class.wf-h-off]="menuOpen() || watch()" aria-hidden="true"></div>
+  <div #hud class="wf-h" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null" aria-hidden="true"></div>
   <!-- Chat window and party invite chip, built and updated by client/chat-ui.ts outside Angular. -->
-  <div #chat class="wf-chat" [class.wf-h-off]="menuOpen() || watch()"></div>
+  <div #chat class="wf-chat" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null"></div>
   <!-- The Bag screen and its phone button, built and updated by client/bag-ui.ts outside Angular. -->
-  <div #bag class="wf-bag" [class.wf-h-off]="menuOpen() || watch()"></div>
+  <div #bag class="wf-bag" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null"></div>
 
   <!-- The powers a new rank offers, built and updated by client/rank-ui.ts outside Angular. -->
-  <div #rank class="wf-rank" role="group" [class.wf-h-off]="menuOpen()" [attr.aria-label]="t('warfare.rank.title')" data-testid="wf-rank" hidden></div>
+  <div #rank class="wf-rank" role="group" [class.wf-h-off]="menuOpen() || inspecting() !== null" [attr.aria-label]="t('warfare.rank.title')" data-testid="wf-rank" hidden></div>
 
   @if (broken()) {
     <div class="wf-loading wf-no3d" role="alert" data-testid="wf-no3d">
@@ -41,11 +41,11 @@
     <app-warfare-watch [view]="v" [touch]="touch()" [sheet]="paperBg()" (next)="nextWatch()" (leave)="stopWatch()" />
   }
 
-  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch()" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
+  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch() || inspecting() !== null" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
     {{ t('warfare.btn.menu') }}
   </button>
 
-  @if (touch() && !watch()) {
+  @if (touch() && !watch() && inspecting() === null) {
     <!-- Nearest the aim thumb last: Use and Reload are pressed most. Use keeps its word: the guide and the notices say it. -->
     <div class="wf-touch-btns">
       @if (throwable(); as g) {
@@ -77,6 +77,9 @@
     </div>
   }
 
+  @if (inspecting(); as uid) {
+    <app-warfare-gunsmith [game]="game!" [uid]="uid" [touch]="touch()" (leave)="leaveGun()" (other)="game!.inspect($event)" (record)="leaveGun('loadout', $event)" (skins)="leaveGun('skins', $event)" />
+  }
   @if (arena(); as a) {
     <app-warfare-arena [view]="a" [act]="arenaOp" />
   }
@@ -117,6 +120,7 @@
                   </button>
                 }
               </div>
+              <button type="button" class="wf-btn wf-l-inspect" data-testid="wf-inspect" (click)="inspect()">{{ t('warfare.locker.inspect') }}</button>
             </section>
 
             @if (v.guns[pick()]; as g) {
@@ -160,7 +164,7 @@
                           @case ('bought') { {{ t('warfare.paper.how.bought') }} }
                           @case ('found') { {{ t('warfare.paper.how.found') }} }
                           @default { {{ t('warfare.paper.how.start') }} }
-                        } · {{ t('warfare.paper.ownerKills', { n: o.kills }) }}</span></li>
+                        } · {{ t('warfare.paper.ownerKills', { n: o.kills }) }}@if (o.named) { · {{ t('warfare.paper.named', { name: o.named }) }} }</span></li>
                     }
                   </ol>
                   @if (p.mostWanted) { <div class="wf-paper-stamp">{{ t('warfare.paper.wanted') }}</div> }

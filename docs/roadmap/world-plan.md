@@ -298,6 +298,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > and no more Scrap. After the first steps the guide names the Arena, the Judge and the nearest territory, and shows how
 > to team up with a friend who is in Haven. Cards: items-and-loot, first-steps, bot-soldiers.
 
+> **2026-12-24, Warfare's gun screen (owner: "the guns should have the stats like this", with Modern Warfare's gunsmith):**
+> click your gun in the Bag ("Customize") or in the Locker. The gun large with its attachments on it, a label at every
+> mount, seven bars that are the numbers the fight uses (`sim/gun-bars.ts`), rounds, skin and war record. Whoever owns a
+> gun may name it; its lineage keeps what each owner called it. Card `docs/warfare/design/gun-screen.md`. Next: more parts
+> (barrels, stocks, grips), finishes, and attachments seen on the gun in the street.
+
 > **2026-12-24, Warfare stash (owner: "we should also make it feel like torkav have a stash for loot"):** two boxes in
 > Haven keep what you store, also when you die (`sim/stash.ts`). Five pages of 10 x 6, two free, the rest for Scrap. Online
 > it is a message of its own and needs no new protocol number. Card `docs/warfare/design/stash.md`.
