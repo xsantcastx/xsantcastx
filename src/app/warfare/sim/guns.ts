@@ -4,8 +4,9 @@
  *
  * Each gun gets a serial when it is made and keeps, for ever: Kill Points (KP), its tier, kills by target
  * type, its three most valuable kills (trophies), the longest kill, shots, hits and damage, its fitted
- * attachments, its name (given by the first owner who brings it to Veteran), and its lineage: every owner
- * in order, when they held it, the kills they added and how it reached them (start kit, found, taken).
+ * attachments, its name, and its lineage: every owner in order, when they held it, what they called it, the
+ * kills they added and how it reached them (start kit, found, taken). Whoever owns a gun may name it (owner,
+ * 2026-12-24; before, only the first to bring it to Veteran could).
  *
  * Every change of hands, tier-up and naming is also a ledger row (sim/ledger.ts), and shots, hits and kills
  * rows carry the gun's serial, so the whole record can be rebuilt from the rows alone.
@@ -70,6 +71,8 @@ export interface OwnerSpan {
   fromOwner?: string;
   /** How it left them: taken by their killer, dropped (they died or kept a better gun), sold on the Exchange, or still held. */
   end?: 'taken' | 'dropped' | 'sold';
+  /** What they called it. */
+  named?: string;
 }
 
 export interface Trophy { victim: string; victimName: string; kp: number; level: number; victimTier: number; t: number; dist: number }
@@ -80,10 +83,8 @@ export interface GunRecord {
   serial: string;
   weapon: WeaponId;
   createdAt: number;
-  /** Given by the first owner to bring it to Veteran; stays for ever. */
+  /** What it is called now; the next owner may change it, and the lineage keeps what each one called it. */
   name: string | null;
-  /** Who may name it (set when it first reaches Veteran). */
-  namer: string | null;
   kp: number;
   tier: number;
   kills: Partial<Record<KillType, number>>;
@@ -125,7 +126,7 @@ export function gunRecord(a: Armory, serial: string): GunRecord | undefined {
 /** Make a new gun in someone's hands (start kit, crate, …) and log it. */
 export function issueGun(a: Armory, l: Ledger, t: number, weapon: WeaponId, to: Holder, how: HandOver = 'start'): GunRecord {
   const g: GunRecord = {
-    serial: serialFor(weapon, a.nextSerial++), weapon, createdAt: t, name: null, namer: null, kp: 0, tier: 0,
+    serial: serialFor(weapon, a.nextSerial++), weapon, createdAt: t, name: null, kp: 0, tier: 0,
     kills: {}, shots: 0, hits: 0, damage: 0, longestKill: 0, victims: {}, trophies: [], attachments: [],
     owners: [{ id: to.id, name: to.name, from: t, to: null, kills: 0, kp: 0, how }], holder: to.id, lastPaid: {},
   };
@@ -180,7 +181,6 @@ function addKp(a: Armory, l: Ledger, t: number, g: GunRecord, kp: number, at: { 
   while (g.tier < tier) {
     g.tier++;
     record(l, { t, kind: 'gunTier', actor: span.id, weapon: g.weapon, serial: g.serial, tier: g.tier, kp: g.kp, x: at.x, y: at.y });
-    if (g.tier === VETERAN_TIER && !g.namer) g.namer = span.id;
   }
 }
 
@@ -219,13 +219,19 @@ export function gunPlayerKill(a: Armory, l: Ledger, t: number, serial: string, v
   return kp;
 }
 
-/** The first owner to bring a gun to Veteran names it, once, for ever. */
+export const GUN_NAME_MAX = 24;
+
+/** Its owner names a gun, or takes the name off with an empty one. */
 export function nameGun(a: Armory, l: Ledger, t: number, serial: string, by: Holder, name: string): boolean {
   const g = a.guns.get(serial);
-  const clean = name.trim().slice(0, 24);
-  if (!g || g.name !== null || g.namer !== by.id || !clean) return false;
+  const span = g?.owners[g.owners.length - 1];
+  const clean = name.trim().slice(0, GUN_NAME_MAX).trim() || null;
+  if (!g || !span || g.holder !== by.id || g.name === clean) return false;
+  // A name from before lineages kept them goes to whoever had it first.
+  if (g.name && !g.owners.some(o => o.named)) g.owners[0].named = g.name;
   g.name = clean;
-  record(l, { t, kind: 'gunNamed', actor: by.id, weapon: g.weapon, serial, name: clean, x: by.x, y: by.y });
+  if (clean) span.named = clean; else delete span.named;
+  record(l, { t, kind: 'gunNamed', actor: by.id, weapon: g.weapon, serial, name: clean ?? '', x: by.x, y: by.y });
   return true;
 }
 
@@ -272,8 +278,6 @@ export interface GunSummary {
   serial: string;
   weapon: WeaponId;
   name: string | null;
-  /** May this soldier name it now? */
-  canName: boolean;
   tier: number;
   tierId: TierDef['id'];
   kp: number;
@@ -296,14 +300,14 @@ export interface GunSummary {
   attachments: string[];
 }
 
-export function gunSummary(a: Armory, serial: string, viewer?: string): GunSummary | null {
+export function gunSummary(a: Armory, serial: string): GunSummary | null {
   const g = a.guns.get(serial);
   if (!g) return null;
   const zombieKills = Object.entries(g.kills).reduce((s, [k, n]) => s + (k === 'player' ? 0 : n ?? 0), 0);
   const next = GUN_TIERS[g.tier + 1];
   const cur = g.owners[g.owners.length - 1];
   return {
-    serial: g.serial, weapon: g.weapon, name: g.name, canName: !!viewer && g.name === null && g.namer === viewer,
+    serial: g.serial, weapon: g.weapon, name: g.name,
     tier: g.tier, tierId: GUN_TIERS[g.tier].id, kp: g.kp, nextTierKp: next ? next.kp : null,
     dmgBonusPct: damageBonusPct(g), playerKills: g.kills.player ?? 0, zombieKills, kills: { ...g.kills },
     shots: g.shots, hits: g.hits, accuracy: g.shots ? g.hits / g.shots : 0, longestKill: g.longestKill,
