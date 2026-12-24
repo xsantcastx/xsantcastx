@@ -11,6 +11,7 @@
  * - Right-click (long-press on a phone) to use medicine, to fit, or to take from the ground.
  * Pure TypeScript, no DOM: the server runs it too.
  */
+import type { BuildId } from './builds';
 import { type ArenaOp, arenaOp } from './arena';
 import { readyThrowable } from './arms';
 import { gunRecord } from './guns';
@@ -25,7 +26,7 @@ import { buy, sell } from './shop';
 import { postBounty, turnIn } from './bounty';
 import { buyOffer, cancelOffer, collectBox, offerBuy, offerSell } from './exchange';
 import { callPet, type PetId } from './pets';
-import { learn, less, more, skillsOf, unlearn } from './skills';
+import { follow, learn, less, more, skillsOf, unlearn } from './skills';
 import { buySkin, paintGun, wearSkins } from './skins';
 import { setBanner } from './territory';
 import type { BagStateMsg, ItemView } from './protocol';
@@ -47,6 +48,8 @@ export type BagOp =
   // A skill taken, with the steps to it, or taken back (null: all of them) (sim/skills.ts).
   | { op: 'skill'; id: string }
   | { op: 'unskill'; id: string | null }
+  // Play a ready-made build (sim/builds.ts).
+  | { op: 'build'; id: BuildId }
   | { op: 'buySkin'; hand: 0 | 1; id: string }
   | { op: 'paint'; hand: 0 | 1; id: string }
   | { op: 'banner'; id: string }
@@ -233,6 +236,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'turnin': ok = turnIn(w, s) > 0; break;
     case 'skill': if (!learn(w, s, op.id)) return false; refreshGear(s); return true;
     case 'unskill': if (!unlearn(w, s, op.id)) return false; refreshGear(s); return true;
+    case 'build': if (!follow(w, s, op.id)) return false; refreshGear(s); return true;
     case 'buySkin': ok = buySkin(w, s, op.hand, op.id); break;
     case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
     case 'banner': ok = setBanner(w, s, op.id); break;

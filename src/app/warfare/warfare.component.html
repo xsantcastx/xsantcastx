@@ -26,8 +26,8 @@
   <!-- The Bag screen and its phone button, built and updated by client/bag-ui.ts outside Angular. -->
   <div #bag class="wf-bag" [class.wf-h-off]="menuOpen() || watch()"></div>
 
-  <!-- "You have a skill point" and the skill tree's screen, built and updated by client/skill-chip.ts and skill-ui.ts outside Angular. -->
-  <div #chip class="wf-t-spot" [class.wf-h-off]="menuOpen()" hidden></div>
+  <!-- The three cards of a new skill point and the skill tree's screen, built and updated by client/skill-cards.ts and skill-ui.ts outside Angular. -->
+  <div #cards class="wf-rank" data-testid="wf-cards" [class.wf-h-off]="menuOpen()" hidden></div>
   <div #skills class="wf-tree" role="dialog" [attr.aria-label]="t('warfare.skills.title')" data-testid="wf-skills" hidden></div>
 
   @if (broken()) {

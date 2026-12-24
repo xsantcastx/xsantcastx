@@ -65,7 +65,7 @@ export type LedgerKind =
   // (actor bought it from target for n), the part of it that left the game, and an offer taken back.
   | 'offer' | 'deal' | 'dealTax' | 'offerBack'
   // A new level (`n`), a skill taken (name) and one taken back (name, or all) (sim/skills.ts).
-  | 'rank' | 'perk' | 'unlearn'
+  | 'rank' | 'perk' | 'unlearn' | 'build'
   // A horde on its way or beaten (sim/horde.ts): name = which, `n` = how many of the dead.
   | 'horde'
   // The Arena (sim/arena.ts), n = Scrap: a bet put down, paid out or handed back; a fight begun and a round won (`n` =

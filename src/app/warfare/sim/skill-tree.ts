@@ -62,50 +62,51 @@ interface RoadDef {
 /**
  * The numbers. The prizes are about what the old one-life powers were, so each is felt in the next fight; a step is about a
  * fifth of one. Guns: with everything on the tree that adds damage or speed a rifle does 1.8 times as much a second, and
- * pays for it with half a magazine and wide shots. Armour: a third less harm at the very most.
+ * pays for it with a smaller magazine and wide shots. The way out to every rule-changer also hurts the dead more, whatever the
+ * road: without that, simulated newcomers on any road but the reaper's died half again as often (studio `gameplay newcomer`). Armour: a third less harm at the very most.
  */
 const DEFS: Readonly<Record<Road, RoadDef>> = {
   eye: {
-    road: [{ tight: 8 }, { dmg: 2 }, { range: 5 }],
-    a: { step: { tight: 5 }, big: { name: 'steady', fx: { tight: 20 } } },
+    road: [{ tight: 8, dead: 6 }, { dmg: 2 }, { range: 5, dead: 5 }],
+    a: { step: { tight: 5, dead: 4 }, big: { name: 'steady', fx: { tight: 20 } } },
     b: { step: { range: 4 }, big: { name: 'longshot', fx: { range: 15, tight: 8 } } },
-    c: { step: { dmg: 1.5 }, big: { name: 'killer', fx: { dmg: 7 } } },
-    key: { name: 'oneshot', fx: { dmg: 20, mag: -50 } },
+    c: { step: { dmg: 1.5, dead: 3 }, big: { name: 'killer', fx: { dmg: 7 } } },
+    key: { name: 'oneshot', fx: { dmg: 30, mag: -40 } },
   },
   gun: {
-    road: [{ reload: 5 }, { mag: 6 }, { rate: 2 }],
-    a: { step: { reload: 4 }, big: { name: 'hands', fx: { reload: 20 } } },
+    road: [{ reload: 5, dead: 6 }, { mag: 6 }, { rate: 2, dead: 5 }],
+    a: { step: { reload: 4, dead: 4 }, big: { name: 'hands', fx: { reload: 20 } } },
     b: { step: { mag: 5 }, big: { name: 'drum', fx: { mag: 25 } } },
-    c: { step: { rate: 1.5 }, big: { name: 'trigger', fx: { rate: 8 } } },
-    key: { name: 'storm', fx: { rate: 18, tight: -60 } },
+    c: { step: { rate: 1.5, dead: 3 }, big: { name: 'trigger', fx: { rate: 8 } } },
+    key: { name: 'storm', fx: { rate: 20, tight: -40 } },
   },
   reaper: {
-    road: [{ dead: 6 }, { blade: 15 }, { blast: 10 }],
+    road: [{ dead: 6 }, { blade: 15 }, { blast: 10, dead: 5 }],
     a: { step: { dead: 4 }, big: { name: 'hollow', fx: { dead: 20 } } },
     b: { step: { dead: 3 }, big: { name: 'pierce', fx: { pierce: 2 } } },
-    c: { step: { blast: 6 }, big: { name: 'burst', fx: { burst: 1 } } },
-    key: { name: 'butcher', fx: { blade: 150, dmg: -20 } },
+    c: { step: { blast: 6, dead: 3 }, big: { name: 'burst', fx: { burst: 1 } } },
+    key: { name: 'butcher', fx: { blade: 200, dmg: -10 } },
   },
   iron: {
-    road: [{ armour: 5 }, { hide: 1 }, { armour: 5 }],
-    a: { step: { hide: 1 }, big: { name: 'hide', fx: { hide: 6 } } },
+    road: [{ armour: 5, dead: 6 }, { hide: 1 }, { armour: 5, dead: 5 }],
+    a: { step: { hide: 1, dead: 4 }, big: { name: 'hide', fx: { hide: 6 } } },
     b: { step: { armour: 5 }, big: { name: 'ribs', fx: { armour: 20 } } },
-    c: { step: { hide: 1 }, big: { name: 'proof', fx: { proof: 50 } } },
-    key: { name: 'wall', fx: { hide: 15, speed: -12 } },
+    c: { step: { hide: 1, dead: 3 }, big: { name: 'proof', fx: { proof: 50 } } },
+    key: { name: 'wall', fx: { hide: 22, speed: -5 } },
   },
   blood: {
-    road: [{ leech: 1 }, { heal: 10 }, { quickmed: 8 }],
-    a: { step: { leech: 1 }, big: { name: 'leech', fx: { leech: 3, leechman: 25 } } },
+    road: [{ leech: 1, dead: 6 }, { heal: 10 }, { quickmed: 8, dead: 5 }],
+    a: { step: { leech: 1, dead: 4 }, big: { name: 'leech', fx: { leech: 3, leechman: 25 } } },
     b: { step: { heal: 8 }, big: { name: 'clean', fx: { clean: 1 } } },
-    c: { step: { quickmed: 6 }, big: { name: 'surgeon', fx: { heal: 30, quickmed: 20 } } },
-    key: { name: 'pact', fx: { leech: 10, leechman: 35, heal: -60 } },
+    c: { step: { quickmed: 6, dead: 3 }, big: { name: 'surgeon', fx: { heal: 30, quickmed: 20 } } },
+    key: { name: 'pact', fx: { leech: 12, leechman: 50, heal: -40 } },
   },
   ghost: {
-    road: [{ speed: 1 }, { quiet: 8 }, { speed: 1 }],
-    a: { step: { speed: 1 }, big: { name: 'legs', fx: { speed: 5 } } },
+    road: [{ speed: 1, dead: 6 }, { quiet: 8 }, { speed: 1, dead: 5 }],
+    a: { step: { speed: 1, dead: 4 }, big: { name: 'legs', fx: { speed: 5 } } },
     b: { step: { quiet: 6 }, big: { name: 'soft', fx: { quiet: 30 } } },
-    c: { step: { loot: 5 }, big: { name: 'pockets', fx: { loot: 50 } } },
-    key: { name: 'unseen', fx: { speed: 8, quiet: 30, hide: -20 } },
+    c: { step: { loot: 5, dead: 3 }, big: { name: 'pockets', fx: { loot: 50 } } },
+    key: { name: 'unseen', fx: { speed: 12, quiet: 30, hide: -10 } },
   },
 };
 

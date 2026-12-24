@@ -61,8 +61,8 @@ import { drawPoster, MARK_COLOR } from './bounty-art';
 import { HitFeedback } from './feedback';
 import { grow, levelOf, LEVELS, MAX_LEVEL, pointsLeft, toNext, wayTo } from '../sim/skills';
 import { HORDE, hordeTick } from '../sim/horde';
-import { SkillChip } from './skill-chip';
-import type { SkillTreeScreen } from './skill-ui';
+import { SkillCards } from './skill-cards';
+import type { SkillOp, SkillTreeScreen } from './skill-ui';
 import { bestRarity } from './loot-beams';
 import { WarSound } from './sound';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
@@ -135,8 +135,8 @@ export interface GameHost {
   chat: HTMLElement;
   /** Where the Bag screen and its phone button go (bag-ui.ts). */
   bag: HTMLElement;
-  /** Where the word that you have skill points goes (skill-chip.ts), and the skill tree's screen (skill-ui.ts). */
-  chip: HTMLElement;
+  /** Where the three cards of a new skill point go (skill-cards.ts), and the skill tree's screen (skill-ui.ts). */
+  cards: HTMLElement;
   skills: HTMLElement;
 }
 
@@ -311,7 +311,7 @@ export class WarfareGame {
   private seq = 0;
   private recap: Recap | null = null;
   private savedAt = 0;
-  private readonly chip: SkillChip;
+  private readonly cards: SkillCards;
   /** The skill tree's screen, loaded the first time it is opened. */
   private tree: SkillTreeScreen | null = null;
   private treeOpen = false;
@@ -364,7 +364,7 @@ export class WarfareGame {
       hand: (i: 0 | 1) => { this.pressedSwap = i; },
     }, host.t, host.touch);
     // On a phone the page waits out the tap that asked for it, or its click lands on what opens under the thumb.
-    this.chip = new SkillChip(host.chip, host.t, host.touch, () => setTimeout(() => this.setSkills(true), host.touch ? 300 : 0));
+    this.cards = new SkillCards(host.cards, host.t, host.touch, op => this.skillOp(op));
   }
 
   start(): void {
@@ -410,11 +410,18 @@ export class WarfareGame {
     if (!open) { (document.activeElement as HTMLElement | null)?.blur?.(); return; }
     this.stopWatch();
     this.bag.setOpen(false);
-    if (this.tree) { this.tree.opened(); return; }
+    if (this.tree) { this.tree.opened(this.me.skills); return; }
     void import('./skill-ui').then(m => {
       if (!this.running || this.tree) return;
-      this.tree = new m.SkillTreeScreen(this.host.skills, { t: this.host.t, touch: this.host.touch, close: () => this.setSkills(false), act: op => { if (this.bagOp(op)) { this.sound.find(op.op === 'skill' ? 'epic' : 'common'); this.save(); } } });
+      this.tree = new m.SkillTreeScreen(this.host.skills, { t: this.host.t, touch: this.host.touch, close: () => this.setSkills(false), act: op => this.skillOp(op) });
+      this.tree.opened(this.me.skills);
     }).catch(err => { console.warn('[warfare] the skill tree did not load', err); this.setSkills(false); });
+  }
+
+  private skillOp(op: SkillOp): void {
+    if (!this.bagOp(op)) return;
+    this.sound.find(op.op === 'unskill' ? 'common' : 'epic');
+    this.save();
   }
 
   private letGo(): void {
@@ -1034,7 +1041,7 @@ export class WarfareGame {
       } else if (e.type === 'blinded') {
         if (e.victim === ME) this.me.blindUntil = e.until;
       } else if (e.type === 'rank') {
-        if (e.who === ME) { this.view.addBurst(e.x, e.y, 'glory'); this.feedback.won(this.host.t('warfare.skills.up', { n: e.n }), this.host.t(e.n === MAX_LEVEL ? 'warfare.skills.top' : 'warfare.skills.upSub')); }
+        if (e.who === ME) { this.view.addBurst(e.x, e.y, 'glory'); this.feedback.won(this.host.t('warfare.skills.up', { n: e.n }), e.n === MAX_LEVEL ? this.host.t('warfare.skills.top') : this.me.skills?.build ? this.host.t('warfare.builds.up', { name: this.host.t(`warfare.build.${this.me.skills.build}`) }) : this.host.t('warfare.skills.upSub')); }
       } else if (e.type === 'horde') {
         this.hordeNews(e);
       } else if (e.type === 'pop') {
@@ -1646,7 +1653,7 @@ export class WarfareGame {
     this.feedback.low = points > 0;
     if (this.treeOpen && (!living || this.pit)) this.setSkills(false);
     if (this.treeOpen) this.tree?.update(me.skills, me.inSafe);
-    this.chip.update(living && !this.pit && !this.bag.isOpen && !this.treeOpen ? points : 0);
+    this.cards.update(living && !this.pit && !this.bag.isOpen && !this.treeOpen ? points : 0, me.skills?.got ?? []);
     this.drawHitArcs();
     this.prompts = [];
     const pit = this.pit;
@@ -1891,7 +1898,7 @@ export class WarfareGame {
     // Haven heals you by itself: no need to spend a bandage there.
     if (this.host.touch || (me.hp >= SOLDIER_HP * 0.7 && !me.infection) || me.inSafe) return;
     const med = bestMedicine(me);
-    if (med) text(this.ctx, t('warfare.heal.hint', { what: t(`warfare.item.${med.id}`) }), this.w / 2, this.h - (pointsLeft(me) > 0 ? 90 : 40), 14, '#e8dcc4', 'center');
+    if (med) text(this.ctx, t('warfare.heal.hint', { what: t(`warfare.item.${med.id}`) }), this.w / 2, this.h - (this.cards.up ? 150 : 40), 14, '#e8dcc4', 'center');
   }
 
   /** Beside a door or window: what the keys do there, and the hammering progress while boarding up. */
@@ -2343,6 +2350,7 @@ export class WarfareGame {
       if (e.code === 'Digit1') this.pressedSwap = 0;
       if (e.code === 'Digit2') this.pressedSwap = 1;
       if (e.code === 'Digit3' && !e.repeat) this.drawSpare();
+      if (!e.repeat && this.cards.key(e.code)) return;
       if (e.code === 'KeyK' && !e.repeat) { this.setSkills(true); return; }
       // Kept until the next step, so a quick press counts on a slow frame too.
       if (e.code === 'KeyG' && !e.repeat) this.pressedThrow = true;
@@ -2579,7 +2587,8 @@ export class WarfareGame {
       hunt: (id: string) => this.hunt(id),
       /** Points of kills out of nowhere, and what they came to. */
       grow: (points: number) => { grow(this.world, this.me, points); },
-      skills: () => ({ level: levelOf(this.me), left: pointsLeft(this.me), got: [...this.me.skills?.got ?? []] }),
+      skills: () => ({ level: levelOf(this.me), build: this.me.skills?.build ?? null, left: pointsLeft(this.me), got: [...this.me.skills?.got ?? []] }),
+      openSkills: () => this.setSkills(true),
       /** Take this skill and the way to it, paid for or not (screenshots and playtests). */
       skill: (id: string) => { const got = this.me.skills?.got ?? [], way = wayTo(got, id); this.me.skills = { xp: Math.max(this.me.skills?.xp ?? 0, LEVELS[Math.min(MAX_LEVEL - 1, got.length + way.length)]), got: [...got, ...way] }; },
       /** Stand in the street east of Haven, bots away, with a horde about to rise. */

@@ -5,12 +5,16 @@
  * A mouse shows what a skill does as it passes over, with the way there lit, and a click takes it. A finger's tap picks
  * one, and its card at the foot has the one button. Built with SVG and plain DOM outside Angular, and only loaded when
  * the screen is first opened. The war goes on behind it.
+ *
+ * Whoever has not chosen anything yet is asked one thing first: how do you want to play? Six cards (sim/builds.ts), one
+ * press, and the points spend themselves from then on. The web is behind it for whoever wants to build their own.
  */
+import { BUILD_IDS, type BuildId, BUILDS } from '../sim/builds';
 import { type Fx, HUB, ROADS, SKILLS, type SkillNode, type Stat, STATS, TREE_R, WHEELS } from '../sim/skill-tree';
-import { isLoose, levelAt, LEVELS, MAX_LEVEL, type SkillBook, suggest, sumOf, wayTo } from '../sim/skills';
+import { isLoose, levelAt, LEVELS, MAX_LEVEL, planOf, type SkillBook, suggest, sumOf, wayTo } from '../sim/skills';
 import { SKILL_MARKS, STAT_MARKS } from './skill-icons';
 
-export type SkillOp = { op: 'skill'; id: string } | { op: 'unskill'; id: string | null };
+export type SkillOp = { op: 'skill'; id: string } | { op: 'unskill'; id: string | null } | { op: 'build'; id: BuildId };
 interface Host {
   t: (key: string, vars?: Record<string, string | number>) => string;
   touch: boolean;
@@ -59,6 +63,7 @@ export class SkillTreeScreen {
   private readonly nodes = new Map<string, SVGGElement>();
   private readonly ties: { a: string; b: string; bed: SVGPathElement; run: SVGPathElement }[] = [];
   private readonly at = new Map<string, [number, number]>();
+  private readonly title: HTMLElement;
   private readonly level: HTMLElement;
   private readonly bar: HTMLElement;
   private readonly next: HTMLElement;
@@ -68,6 +73,10 @@ export class SkillTreeScreen {
   private readonly pick: HTMLButtonElement;
   private readonly whole: HTMLButtonElement;
   private readonly reset: HTMLButtonElement;
+  private readonly go: HTMLButtonElement;
+  private readonly builds: HTMLElement;
+  private readonly away: HTMLElement;
+  private readonly cards = new Map<BuildId, HTMLButtonElement>();
   private book: SkillBook = EMPTY;
   private safe = false;
   private seen: SkillBook | null = null;
@@ -110,7 +119,7 @@ export class SkillTreeScreen {
     for (const n of SKILLS.values()) this.nodes.set(n.id, this.paint(n, all));
 
     const head = el('div', 'wf-t-head', root);
-    el('h2', 'wf-t-title', head, t('warfare.skills.title'));
+    this.title = el('h2', 'wf-t-title', head, t('warfare.skills.title'));
     this.level = el('b', 'wf-t-level', head);
     this.level.dataset['testid'] = 'wf-skill-level';
     this.bar = el('i', '', el('span', 'wf-t-bar', head));
@@ -124,7 +133,7 @@ export class SkillTreeScreen {
     this.sums = el('div', 'wf-t-sums', root);
     const foot = el('div', 'wf-t-foot', root);
     const button = (key: string, id: string, act: () => void): HTMLButtonElement => {
-      const b = el('button', 'wf-btn', foot, t(`warfare.skills.${key}`));
+      const b = el('button', 'wf-btn', foot, t(`warfare.${key.includes('.') ? key : `skills.${key}`}`));
       b.type = 'button'; b.dataset['testid'] = id;
       b.addEventListener('click', act);
       return b;
@@ -133,11 +142,33 @@ export class SkillTreeScreen {
     this.reset = button('reset', 'wf-skills-reset', () => this.startOver());
     this.pick = button('pick', 'wf-skills-pick', () => { const id = suggest(this.book.got); if (id) { this.host.act({ op: 'skill', id }); this.show(id); } });
     this.pick.classList.add('wf-t-main');
+    button('builds.open', 'wf-skills-builds', () => this.choose(true));
+    this.go = button('builds.go', 'wf-skills-go', () => host.close());
+    this.go.classList.add('wf-t-main');
     el('p', 'wf-t-credit', root, t('warfare.skills.credit'));
     this.card = el('div', 'wf-t-card', root);
     this.card.dataset['testid'] = 'wf-skill-card';
     this.card.setAttribute('role', 'status');
     this.card.hidden = true;
+    this.builds = el('div', 'wf-t-builds', root);
+    this.builds.dataset['testid'] = 'wf-builds';
+    el('h2', 'wf-t-title', this.builds, t('warfare.builds.title'));
+    el('p', '', this.builds, t('warfare.builds.sub'));
+    const grid = el('div', 'wf-t-grid', this.builds);
+    for (const id of BUILD_IDS) {
+      const b = el('button', 'wf-t-build', grid), road = BUILDS[id].road, key = [...SKILLS.values()].find(n => n.road === road && n.kind === 'key')!;
+      b.type = 'button'; b.dataset['testid'] = `wf-build-${id}`; b.dataset['yours'] = t('warfare.builds.yours');
+      b.style.setProperty('--c', `var(--wf-t-${road})`);
+      svg('path', { d: SKILL_MARKS[key.name!] }, svg('svg', { viewBox: '0 0 512 512', 'aria-hidden': 'true' }, b));
+      el('b', '', b, t(`warfare.build.${id}`));
+      el('span', '', b, t(`warfare.build.${id}.what`));
+      b.addEventListener('click', () => { if (this.book.build !== id) host.act({ op: 'build', id }); this.choose(false); });
+      this.cards.set(id, b);
+    }
+    this.away = el('p', 'wf-t-away', this.builds, t('warfare.builds.away'));
+    const own = el('button', 'wf-btn', this.builds, t('warfare.builds.own'));
+    own.type = 'button'; own.dataset['testid'] = 'wf-builds-own';
+    own.addEventListener('click', () => this.choose(false));
     this.listen();
     this.watch = new ResizeObserver(() => this.lay());
     this.watch.observe(root);
@@ -146,33 +177,46 @@ export class SkillTreeScreen {
 
   stop(): void { this.watch.disconnect(); cancelAnimationFrame(this.flight); }
 
-  /** The screen has just come up: the whole tree, nothing picked. */
-  opened(): void { this.show(null); this.lay(); }
+  /** The screen has just come up: the whole tree, nothing picked; the ready-made builds first if you have nothing yet. */
+  opened(book: SkillBook | undefined): void { this.show(null); this.lay(); this.choose(!book?.build && !book?.got.length); }
+
+  /** The six ready-made builds, over the tree or away. */
+  private choose(open: boolean): void { this.builds.hidden = !open; this.root.classList.toggle('wf-t-choosing', open); }
 
   /** Every frame while it is open; it only touches the page when something changed. */
   update(book: SkillBook | undefined, safe: boolean): void {
     const b = book ?? EMPTY;
     if (this.sureUntil && performance.now() > this.sureUntil) { this.sureUntil = 0; this.reset.textContent = this.host.t('warfare.skills.reset'); }
-    if (this.seen && b.xp === this.seen.xp && b.got === this.seen.got && safe === this.safe) return;
+    if (this.seen && b.xp === this.seen.xp && b.got === this.seen.got && b.build === this.seen.build && safe === this.safe) return;
     const was = this.seen ? new Set(this.seen.got) : null;
     this.book = this.seen = b; this.safe = safe;
     const { t } = this.host, left = this.left, level = levelAt(b.xp), to = LEVELS[level], from = LEVELS[level - 1];
-    this.level.textContent = t('warfare.skills.level', { n: level });
+    this.level.textContent = (b.build && this.host.touch ? `${t(`warfare.build.${b.build}`)} · ` : '') + t('warfare.skills.level', { n: level });
     this.bar.style.width = `${to === undefined ? 100 : ((b.xp - from) / (to - from)) * 100}%`;
     this.next.textContent = level >= MAX_LEVEL ? t('warfare.skills.top') : t('warfare.skills.next', { n: to - b.xp, to: level + 1 });
-    this.points.textContent = left === 1 ? t('warfare.skills.point') : left ? t('warfare.skills.points', { n: left }) : t('warfare.skills.none');
+    this.points.textContent = b.build ? t('warfare.builds.auto') : left === 1 ? t('warfare.skills.point') : left ? t('warfare.skills.points', { n: left }) : t('warfare.skills.none');
     this.points.classList.toggle('none', !left);
-    this.pick.hidden = !left || !suggest(b.got);
-    this.reset.hidden = !safe || !b.got.length;
+    this.points.classList.toggle('auto', !!b.build);
+    this.pick.hidden = !!b.build || !left || !suggest(b.got);
+    this.go.hidden = !b.build;
+    this.title.textContent = b.build ? t(`warfare.build.${b.build}`) : t('warfare.skills.title');
+    this.away.hidden = safe || !b.got.length;
+    for (const [id, c] of this.cards) c.setAttribute('aria-pressed', String(id === b.build));
+    const plan = new Set(b.build ? planOf(b.build, b.got) : []);
+    this.reset.hidden = !!b.build || !safe || !b.got.length;
     const got = new Set([HUB, ...b.got]);
     for (const [id, g] of this.nodes) {
       const n = SKILLS.get(id)!, on = got.has(id);
       g.classList.toggle('got', on);
+      g.classList.toggle('plan', !on && plan.has(id));
       g.classList.toggle('next', !on && left > 0 && n.links.some(l => got.has(l)));
       if (was && on && id !== HUB && !was.has(id)) { g.classList.remove('new'); void g.getBoundingClientRect(); g.classList.add('new'); }
       g.setAttribute('aria-pressed', String(on));
     }
-    for (const k of this.ties) k.run.classList.toggle('got', got.has(k.a) && got.has(k.b));
+    for (const k of this.ties) {
+      k.run.classList.toggle('got', got.has(k.a) && got.has(k.b));
+      k.run.classList.toggle('plan', (plan.has(k.a) || got.has(k.a)) && (plan.has(k.b) || got.has(k.b)));
+    }
     this.fillSums();
     this.show(this.chosen);
   }
@@ -190,7 +234,7 @@ export class SkillTreeScreen {
     if (n.kind === 'hub') svg('polygon', { class: 'wf-t-frame', points: star(6, r + 34, r + 2) }, g);
     svg('circle', { class: 'wf-t-rim', r }, g);
     svg('circle', { class: 'wf-t-face', r: r - (n.kind === 'small' ? 5 : 7) }, g);
-    const first = STATS.find(k => n.fx[k]) ?? 'dmg', size = r * (n.kind === 'small' ? 1.12 : 1.22);
+    const first = Object.keys(n.fx)[0] ?? 'dmg', size = r * (n.kind === 'small' ? 1.12 : 1.22);
     const sign = n.kind === 'hub' ? SKILL_MARKS['haven'] : n.name ? SKILL_MARKS[n.name] : STAT_MARKS[first];
     svg('path', { class: 'wf-t-sign', d: sign, transform: `translate(${-size / 2} ${-size / 2}) scale(${size / 512})` }, g);
     return g;

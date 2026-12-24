@@ -10,6 +10,7 @@ import { applyBagOp, bestMedicine, reserveAmmo } from '../../../src/app/warfare/
 import { nearestCrate } from '../../../src/app/warfare/sim/loot';
 import { circleFree, holdsLoot, Tile } from '../../../src/app/warfare/sim/map';
 import { BOT_COUNT, HAVEN_KEEPERS, HAVEN_RADIUS, MAP_PX, SOLDIER_RADIUS, TILE, WEAPONS } from '../../../src/app/warfare/sim/rules';
+import type { BuildId } from '../../../src/app/warfare/sim/builds';
 import { levelOf, pointsLeft, suggest } from '../../../src/app/warfare/sim/skills';
 import { sellPrice, STOCK } from '../../../src/app/warfare/sim/shop';
 import { addSoldier, canSee, canSeeSoldier, createWorld, idleInput, setInput, step, type Soldier, type World } from '../../../src/app/warfare/sim/world';
@@ -43,9 +44,10 @@ function flow(w: World, gx: number, gy: number): Int32Array {
   return dist;
 }
 
-export function playNewcomer(o: { seed?: number; minutes: number; startTime?: number }): NewcomerReport {
+export function playNewcomer(o: { seed?: number; minutes: number; startTime?: number; /** The ready-made build they pick first; without one they press "pick for me". */ build?: BuildId }): NewcomerReport {
   const w = createWorld(o.seed ?? FRONT_SEED, BOT_COUNT, o.startTime ?? 600), n = w.map.size;
   const me = addSoldier(w, 'new', 'Newcomer', false);
+  if (o.build) applyBagOp(w, me, { op: 'build', id: o.build });
   const r: NewcomerReport = { minutes: o.minutes, deaths: 0, killedBy: {}, lives: [], firstDeathS: null, kills: 0, zombieKills: 0, crates: 0, trips: 0, scrap: 0, scrapPerTrip: [], infections: 0, cured: 0, stuckS: 0, dryS: 0, spent: 0, levels: [], firstLevelS: null, hordes: 0, beaten: 0, beats: [], quietS: 0, outS: 0, homeS: 0, deadS: 0 };
   const crates: { x: number; y: number; i: number }[] = [];
   w.map.tiles.forEach((_t, i) => { if (holdsLoot(w.map, i)) crates.push({ x: (i % n + 0.5) * TILE, y: (Math.floor(i / n) + 0.5) * TILE, i }); });

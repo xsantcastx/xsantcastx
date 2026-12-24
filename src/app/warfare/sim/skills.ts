@@ -7,6 +7,7 @@
  * earned it. Players only: a bot's strength is its Heat (sim/bots.ts). Not in the Arena's pit: the odds there are for two
  * equal fighters. Pure TypeScript, no DOM; only types come from world.ts.
  */
+import { type BuildId, BUILDS, isBuild } from './builds';
 import { record } from './ledger';
 import { SOLDIER_HP } from './rules';
 import { HUB, SKILLS, type Stat, STATS } from './skill-tree';
@@ -32,7 +33,7 @@ export const LEVEL_HEAL = 40;
 export const BURST = { damage: 40, reach: 2.2 } as const;
 
 /** What was earned and what was made of it, oldest skill first. The list is never changed in place: a new one takes over. */
-export interface SkillBook { xp: number; got: readonly string[] }
+export interface SkillBook { xp: number; got: readonly string[]; /** The ready-made build that spends your points for you (sim/builds.ts), until you choose one yourself. */ build?: BuildId }
 
 export const levelAt = (xp: number): number => { let n = 0; while (n < MAX_LEVEL && xp >= LEVELS[n]) n++; return n; };
 export const levelOf = (s: Soldier): number => levelAt(s.skills?.xp ?? 0);
@@ -70,12 +71,13 @@ export const less = (pct: number): number => 1 - pct / 100;
 export function grow(w: World, s: Soldier, points: number): boolean {
   if (s.bot || !s.alive || s.risen || s.pit) return false;
   const was = levelOf(s);
-  s.skills = { xp: (s.skills?.xp ?? 0) + points, got: s.skills?.got ?? [] };
+  s.skills = { ...s.skills, xp: (s.skills?.xp ?? 0) + points, got: s.skills?.got ?? [] };
   const level = levelOf(s);
   if (level === was) return false;
   s.hp = Math.min(SOLDIER_HP, s.hp + LEVEL_HEAL);
   w.events.push({ type: 'rank', who: s.id, n: level, x: s.x, y: s.y });
   record(w.ledger, { t: w.time, kind: 'rank', actor: s.id, n: level, x: s.x, y: s.y });
+  spend(w, s);
   return true;
 }
 
@@ -101,8 +103,39 @@ export function learn(w: World, s: Soldier, id: string): boolean {
   if (!s.skills || !s.alive || s.risen || s.pit) return false;
   const way = wayTo(s.skills.got, id);
   if (!way.length || way.length > pointsLeft(s)) return false;
-  s.skills = { ...s.skills, got: [...s.skills.got, ...way] };
+  add(w, s, way);
+  s.skills = { xp: s.skills.xp, got: s.skills.got }; // chosen by hand: the build is yours now
+  return true;
+}
+function add(w: World, s: Soldier, way: readonly string[]): void {
+  s.skills = { ...s.skills!, got: [...s.skills!.got, ...way] };
   for (const name of way) record(w.ledger, { t: w.time, kind: 'perk', actor: s.id, name, n: s.skills.got.length, x: s.x, y: s.y });
+}
+
+/** What a build takes next: a step towards the first of its skills you lack. */
+export function nextOf(build: BuildId, got: readonly string[]): string | null {
+  const goal = BUILDS[build].goals.find(g => !got.includes(g));
+  return goal ? wayTo(got, goal)[0] : suggest(got);
+}
+/** Everything a build will have taken at the last level, on top of `got`. */
+export function planOf(build: BuildId, got: readonly string[]): string[] {
+  const all = [...got];
+  while (all.length < MAX_LEVEL - 1) { const id = nextOf(build, all); if (!id) break; all.push(id); }
+  return all;
+}
+/** With a build, points never wait. */
+function spend(w: World, s: Soldier): void {
+  const build = s.skills?.build, way: string[] = [];
+  if (!build) return;
+  for (let left = pointsLeft(s); left > 0; left--) { const id = nextOf(build, [...s.skills!.got, ...way]); if (!id) break; way.push(id); }
+  if (way.length) add(w, s, way);
+}
+/** Play this build from now on. In a safe zone the points already spent move over too; outside only the ones to come. */
+export function follow(w: World, s: Soldier, build: BuildId): boolean {
+  if (s.bot || !s.alive || s.risen || s.pit || (s.skills?.build === build && !s.inSafe)) return false;
+  s.skills = { xp: s.skills?.xp ?? 0, got: s.inSafe ? [] : s.skills?.got ?? [], build };
+  record(w.ledger, { t: w.time, kind: 'build', actor: s.id, name: build, x: s.x, y: s.y });
+  spend(w, s);
   return true;
 }
 
@@ -126,18 +159,39 @@ export const isLoose = (got: readonly string[], id: string): boolean => got.incl
 export function unlearn(w: World, s: Soldier, id: string | null): boolean {
   if (!s.skills?.got.length || !s.alive || s.risen || s.pit || !s.inSafe) return false;
   if (id !== null && !isLoose(s.skills.got, id)) return false;
-  s.skills = { ...s.skills, got: id === null ? [] : s.skills.got.filter(g => g !== id) };
+  s.skills = { xp: s.skills.xp, got: id === null ? [] : s.skills.got.filter(g => g !== id) };
   record(w.ledger, { t: w.time, kind: 'unlearn', actor: s.id, name: id ?? 'all', n: s.skills.got.length, x: s.x, y: s.y });
   return true;
 }
 
-/** From a save or the wire (untrusted), or undefined when there is none. Points of the old one-life ranks count as experience. */
+/** The powers somebody had under the one-life ranks (before 2026-12-24), with the way to each, first chosen first, as far as the points go. */
+function inherit(perks: unknown, most: number): string[] {
+  const got: string[] = [];
+  for (const p of Array.isArray(perks) ? perks.slice(0, 12) : []) {
+    const id = [...SKILLS.values()].find(n => n.kind === 'big' && n.name === p)?.id, way = id ? wayTo(got, id) : [];
+    if (got.length + way.length <= most) got.push(...way);
+  }
+  return got;
+}
+
+/** From a save or the wire (untrusted), or undefined when there is none. The old one-life ranks count: their points and their powers. */
 export function readSkills(raw: unknown, old?: unknown): SkillBook | undefined {
-  const b = raw as Partial<SkillBook> | null | undefined, was = old as { points?: unknown } | null | undefined;
+  const b = raw as Partial<SkillBook> | null | undefined, was = old as { points?: unknown; perks?: unknown } | null | undefined;
   const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(1e9, Math.floor(v)) : 0);
-  const xp = num(b?.xp) || num(was?.points);
-  if (!xp) return undefined;
-  return { xp, got: Array.isArray(b?.got) ? rooted([...new Set(b.got.filter(g => typeof g === 'string'))], levelAt(xp) - 1) : [] };
+  const xp = num(b?.xp) || num(was?.points), build = isBuild(b?.build) ? { build: b.build } : {};
+  if (!xp && !build.build) return undefined;
+  return { ...build, xp, got: Array.isArray(b?.got) ? rooted([...new Set(b.got.filter(g => typeof g === 'string'))], levelAt(xp) - 1) : num(b?.xp) ? [] : inherit(was?.perks, levelAt(xp) - 1) };
+}
+
+/** The nearest big skill on each road, the three nearest roads first: what a quick choice in the middle of a fight is between. */
+export function offers(got: readonly string[], most = 3): string[] {
+  const near = new Map<string, { id: string; far: number }>();
+  for (const n of SKILLS.values()) {
+    if (n.kind !== 'big' || got.includes(n.id)) continue;
+    const far = wayTo(got, n.id).length, was = near.get(n.road!);
+    if (!was || far < was.far) near.set(n.road!, { id: n.id, far });
+  }
+  return [...near.values()].sort((a, b) => a.far - b.far).slice(0, most).map(o => o.id);
 }
 
 /** Where the next point does a beginner most good: one step towards the nearest big skill, on the road they are already on. */

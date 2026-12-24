@@ -4,6 +4,7 @@
  * `studio gameplay new` scaffolds exactly that; `studio gameplay match` plays a front headless and
  * reports how fights actually go.
  */
+import { isBuild } from '../../../src/app/warfare/sim/builds';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { type DuelRow, runDuels } from '../lib/duel';
@@ -76,11 +77,11 @@ export const gameplay: Department = {
     },
     newcomer: {
       help: 'Play the first hour as someone new (slow, wide aim): how long they live, what kills them, what a trip earns.',
-      usage: '[--minutes 60] [--seeds 3] [--night]',
+      usage: '[--minutes 60] [--seeds 3] [--night] [--build vampire]',
       run(a) {
         const minutes = num(a, 'minutes', 60);
         for (let seed = 1; seed <= num(a, 'seeds', 3); seed++) {
-          const r = playNewcomer({ minutes, seed, startTime: a['night'] ? 31 * 60 : 600 });
+          const r = playNewcomer({ minutes, seed, build: isBuild(a['build']) ? a['build'] : undefined, startTime: a['night'] ? 31 * 60 : 600 });
           const mid = (xs: number[]) => (xs.length ? [...xs].sort((x, y) => x - y)[xs.length >> 1] : 0);
           console.log(table([
             [`newcomer ${seed}`, `${minutes} min of play`],

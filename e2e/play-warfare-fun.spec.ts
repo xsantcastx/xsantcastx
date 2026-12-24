@@ -1,12 +1,13 @@
 /**
- * play-warfare-fun.spec.ts — growing: a new level says you have a skill point, the skill tree opens from it (or with K),
- * fits the screen whole and takes a skill with a click or two taps; and a horde says it is coming.
+ * play-warfare-fun.spec.ts — growing: a new level offers three cards you can take with a key, a click or a thumb without
+ * anything in the way; the skill tree and the six ready-made builds fit the screen whole; and a horde says it is coming.
  */
-import { devices, expect, type Page, test } from '@playwright/test';
+import { devices, expect, type Locator, type Page, test } from '@playwright/test';
 
 interface Hooks {
   grow(points: number): void;
-  skills(): { level: number; left: number; got: string[] };
+  skills(): { level: number; build: string | null; left: number; got: string[] };
+  openSkills(): void;
   stageHorde(): void;
   hordes(): { left: number; n: number }[];
   stageZombie(): void;
@@ -18,17 +19,19 @@ const enter = async (page: Page) => {
   await page.waitForFunction(() => 'hordes' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
   await expect(page.getByTestId('wf-loading')).toBeHidden({ timeout: 60_000 });
 };
-/** Anything of the HUD lying over the word that you have a point, or that word too small for a thumb. */
+/** Anything of the HUD lying over a card, or a card too small for a thumb. */
 const trouble = (page: Page) => page.evaluate(() => {
   const box = (e: Element) => e.getBoundingClientRect(), bad: string[] = [];
-  const chip = document.querySelector('.wf-r-chip')!, a = box(chip);
-  const others = [...document.querySelectorAll('.wf-btn, .wf-h-orb, .wf-h-notes > *')].filter(e => e !== chip && box(e).width && getComputedStyle(e).visibility !== 'hidden');
-  if (matchMedia('(pointer: coarse)').matches && (a.height < 44 || a.width < 44)) bad.push('small');
-  if (a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight) bad.push('off screen');
-  if (chip.scrollWidth > chip.clientWidth + 1) bad.push('text cut');
-  // Your own soldier stands in the middle, head to feet.
-  if (a.left < innerWidth / 2 + 14 && a.right > innerWidth / 2 - 14 && a.top < innerHeight / 2 + 4 && a.bottom > innerHeight / 2 - 58) bad.push('over the soldier');
-  for (const o of others) { const b = box(o); if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`over ${o.getAttribute('class')}`); }
+  const others = [...document.querySelectorAll('.wf-btn, .wf-h-orb, .wf-h-notes > *')].filter(e => box(e).width && getComputedStyle(e).visibility !== 'hidden');
+  for (const card of document.querySelectorAll('.wf-r-card')) {
+    const a = box(card);
+    if (a.height < 44 || a.width < 44) bad.push('small');
+    if (a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight) bad.push('off screen');
+    if (card.scrollWidth > card.clientWidth + 1 || card.scrollHeight > card.clientHeight + 1) bad.push('text cut');
+    // Your own soldier stands in the middle, head to feet.
+    if (a.left < innerWidth / 2 + 14 && a.right > innerWidth / 2 - 14 && a.top < innerHeight / 2 + 4 && a.bottom > innerHeight / 2 - 58) bad.push('over the soldier');
+    for (const o of others) { const b = box(o); if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`over ${o.getAttribute('class')}`); }
+  }
   return bad;
 });
 /** What is wrong with the open tree: a skill off the screen or under a button, or anything that scrolls. */
@@ -47,24 +50,41 @@ const treeTrouble = (page: Page) => page.evaluate(() => {
   for (const b of buttons) if (matchMedia('(pointer: coarse)').matches && box(b).height < 44) bad.push(`small: ${b.textContent}`);
   return bad;
 });
+/** What is wrong with the six builds: off the screen, over one another, cut off or too small. */
+const buildsTrouble = (page: Page) => page.evaluate(() => {
+  const bad: string[] = [], box = (e: Element) => e.getBoundingClientRect(), all = [...document.querySelectorAll('.wf-t-build, [data-testid="wf-builds-own"], [data-testid="wf-skills-close"]')];
+  if (all.length !== 8) bad.push(`${all.length} buttons`);
+  for (const e of all) {
+    const a = box(e), name = e.getAttribute('data-testid');
+    if (a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight) bad.push(`${name} off screen`);
+    if (a.height < 44 || a.width < 44) bad.push(`${name} small`);
+    if (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) bad.push(`${name} cut`);
+    for (const o of all) { const b = box(o); if (o !== e && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) bad.push(`${name} over ${o.getAttribute('data-testid')}`); }
+  }
+  return bad;
+});
 const got = (page: Page) => call(page, h => h.skills().got);
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1000, height: 520 } });
-  test('a new level gives a point; K opens the tree, a click takes a skill, and a horde is announced', async ({ page }) => {
+  test('a new level offers three ways to play; K has all six and the tree; keys and clicks take skills, and a horde is announced', async ({ page }) => {
     test.setTimeout(150_000);
     await enter(page);
-    const chip = page.getByTestId('wf-skill-chip'), tree = page.getByTestId('wf-skills');
-    await expect(chip).toHaveCount(0);
-    await call(page, h => { h.stageHorde(); h.grow(11); });
-    await expect(chip).toContainText('2 skill points');
+    const cards = page.getByTestId('wf-cards').getByRole('button'), tree = page.getByTestId('wf-skills');
+    await expect(cards).toHaveCount(0);
+    await call(page, h => { h.stageHorde(); h.grow(20); }); // Level 4, three points
+    await expect(cards).toHaveCount(3);
+    await expect(cards.first()).toContainText('Vampire');
     await expect.poll(() => call(page, h => h.hordes().length), { timeout: 20_000 }).toBe(1);
     await expect(page.locator('.wf-h-kill')).toContainText('horde');
     await call(page, h => h.stageZombie()); // away from them
     expect(await trouble(page)).toEqual([]);
     await page.keyboard.press('KeyK', { delay: 60 });
-    await expect(tree).toBeVisible();
-    await expect(page.getByTestId('wf-skill-reaper.r1')).toBeVisible();
+    // First of all, how do you want to play? Behind it, the web.
+    await expect(page.getByTestId('wf-builds')).toBeVisible();
+    expect(await buildsTrouble(page)).toEqual([]);
+    await page.getByTestId('wf-builds-own').click();
+    await expect(page.getByTestId('wf-builds')).toBeHidden();
     expect(await treeTrouble(page)).toEqual([]);
     await page.getByTestId('wf-skill-reaper.r1').click();
     await expect.poll(() => got(page)).toEqual(['reaper.r1']);
@@ -72,7 +92,12 @@ test.describe('desktop', () => {
     await expect.poll(async () => (await got(page)).length).toBe(2);
     await page.keyboard.press('KeyK', { delay: 60 });
     await expect(tree).toBeHidden();
-    await expect(chip).toHaveCount(0);
+    // One point left: in the middle of a fight, three cards and a key.
+    await expect(cards).toHaveCount(3);
+    expect(await trouble(page)).toEqual([]);
+    await page.keyboard.press('Digit5', { delay: 60 });
+    await expect.poll(async () => (await got(page)).length).toBe(3);
+    await expect(cards).toHaveCount(0);
   });
 });
 
@@ -80,27 +105,30 @@ const { defaultBrowserType: _, ...phone } = devices['iPhone 13 landscape'];
 for (const [name, viewport] of [['on its side', { width: 750, height: 342 }], ['small and on its side', { width: 667, height: 375 }], ['upright', { width: 390, height: 664 }], ['upright and short', { width: 360, height: 600 }]] as const) {
   test.describe(`phone ${name}`, () => {
     test.use({ ...phone, viewport, deviceScaleFactor: 1 });
-    test('the point is clear of every button; a tap opens the tree, which fits, and two more take a skill', async ({ page }) => {
+    test('the cards are clear of every button, a tap picks a way to play, and the six styles and the tree fit', async ({ page }) => {
       test.setTimeout(150_000);
       await enter(page);
       await call(page, h => { h.stageZombie(); h.grow(4); });
-      const chip = page.getByTestId('wf-skill-chip'), tree = page.getByTestId('wf-skills');
-      await expect(chip).toBeVisible();
+      const cards = page.getByTestId('wf-cards').getByRole('button'), tree = page.getByTestId('wf-skills');
+      await expect(cards).toHaveCount(3);
       await page.waitForTimeout(600);
       expect(await trouble(page)).toEqual([]);
-      const tap = async (id: string) => { const b = (await page.getByTestId(id).boundingBox())!; await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
-      await tap('wf-skill-chip');
-      await expect(page.getByTestId('wf-skill-iron.r1')).toBeVisible();
-      await page.waitForTimeout(400);
+      const tap = async (l: Locator) => { const b = (await l.boundingBox())!; await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
+      await tap(cards.nth(2));
+      await expect.poll(() => call(page, h => h.skills().build)).toBe('wall');
+      expect(await got(page)).toEqual(['iron.r1']); // the point spent itself
+      await expect(cards).toHaveCount(0);
+      // The screen, opened from the Locker's button (or K).
+      await call(page, h => h.openSkills());
+      await expect(page.getByTestId('wf-skills-builds')).toBeVisible();
       expect(await treeTrouble(page)).toEqual([]);
-      await tap('wf-skill-iron.r1');
-      await expect(page.getByTestId('wf-skill-do')).toBeVisible();
-      await page.waitForTimeout(500);
-      await tap('wf-skill-do');
-      await expect.poll(() => got(page)).toEqual(['iron.r1']);
-      await tap('wf-skills-close');
+      await tap(page.getByTestId('wf-skills-builds'));
+      await expect(page.getByTestId('wf-builds')).toBeVisible();
+      expect(await buildsTrouble(page)).toEqual([]);
+      await tap(page.getByTestId('wf-build-storm'));
+      await expect.poll(() => call(page, h => h.skills().build)).toBe('storm');
+      await tap(page.getByTestId('wf-skills-go'));
       await expect(tree).toBeHidden();
-      await expect(chip).toHaveCount(0);
     });
   });
 }

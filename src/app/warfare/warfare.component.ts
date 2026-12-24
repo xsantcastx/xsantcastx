@@ -64,7 +64,7 @@ export class WarfareComponent {
   private readonly hud = viewChild.required<ElementRef<HTMLElement>>('hud');
   private readonly chat = viewChild.required<ElementRef<HTMLElement>>('chat');
   private readonly bagHost = viewChild.required<ElementRef<HTMLElement>>('bag');
-  private readonly chipHost = viewChild.required<ElementRef<HTMLElement>>('chip');
+  private readonly cardsHost = viewChild.required<ElementRef<HTMLElement>>('cards');
   private readonly skillsHost = viewChild.required<ElementRef<HTMLElement>>('skills');
 
   readonly started = signal(false);
@@ -144,7 +144,7 @@ export class WarfareComponent {
             hud: this.hud().nativeElement,
             chat: this.chat().nativeElement,
             bag: this.bagHost().nativeElement,
-            chip: this.chipHost().nativeElement,
+            cards: this.cardsHost().nativeElement,
             skills: this.skillsHost().nativeElement,
           });
           this.game.start();

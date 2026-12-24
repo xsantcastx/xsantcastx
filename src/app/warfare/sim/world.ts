@@ -25,7 +25,7 @@ import { attachCover, buildAshfall, circleFree, rayToWall, rng, Tile, tileAt, ty
 import { batter, blockingOpening, shatterAlong, soldierOpenings, zombieWaypoint, nearestOpening } from './openings';
 import { CLIMB_SPEED, PLANKS_CARRIED } from './houses';
 import { createParties, partyKill, sameParty, type Parties } from './party';
-import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo } from './bag';
+import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo, refreshGear } from './bag';
 import { bountyDeath, type BountyState, bountyTick, createBounties, headStep } from './bounty';
 import { botAimOffset, type BotBrain, botHurt, botsHear, botStep, deployBot } from './bots';
 import { createFame, createFameReader, type Fame, type FameReader, fameTick, type FameView } from './fame';
@@ -741,6 +741,7 @@ function zombieDies(w: World, z: Zombie, by: Soldier | null, dist: number, gun?:
 /** Points for a kill; a new level fills the gun in your hands (sim/skills.ts). */
 function ranked(w: World, s: Soldier, points: number): void {
   if (!grow(w, s, points)) return;
+  refreshGear(s); // a build may have taken armour
   s.guns[s.active].ammo = Math.max(s.guns[s.active].ammo, handStats(w, s).magazine);
   s.reloadUntil = 0;
 }

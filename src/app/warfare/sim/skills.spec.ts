@@ -1,11 +1,12 @@
 import { applyBagOp, handStats } from './bag';
+import { BUILD_IDS, BUILDS } from './builds';
 import { drainLedger } from './ledger';
 import { circleFree } from './map';
 import { sanitizeBagOp } from './protocol';
 import { HAVEN_RADIUS, MAP_PX, SOLDIER_HP, TILE } from './rules';
 import { loadSoldier, saveSoldier } from './save';
 import { HUB, ROADS, type SkillNode, SKILLS, STATS, WHEELS } from './skill-tree';
-import { BURST, grow, isLoose, KEEP_ON_DEATH, learn, less, LEVEL_HEAL, levelAt, levelOf, LEVELS, MAX_LEVEL, more, POINTS, pointsLeft, readSkills, skillsOf, suggest, sumOf, toNext, unlearn, wayTo } from './skills';
+import { BURST, follow, grow, isLoose, KEEP_ON_DEATH, learn, less, LEVEL_HEAL, levelAt, levelOf, LEVELS, MAX_LEVEL, more, offers, planOf, POINTS, pointsLeft, readSkills, skillsOf, suggest, sumOf, toNext, unlearn, wayTo } from './skills';
 import { addSoldier, createWorld, drainEvents, idleInput, type Soldier, step, type World, type Zombie } from './world';
 
 const DT = 1 / 60;
@@ -160,11 +161,31 @@ describe('Warfare: levels and skill points', () => {
     expect(readSkills({ xp: 1e6, got: ['reaper.key', 'nope', 7, 'iron.r1', 'iron.r1'] })!.got).toEqual(['iron.r1']);
     for (const junk of [null, 5, 'x', [], {}, { xp: NaN }, { xp: -4 }, { xp: '9' }]) expect(readSkills(junk)).toBeUndefined();
     // A soldier saved with the old one-life ranks keeps the points.
-    expect(readSkills(undefined, { points: 60, perks: ['legs'], offer: [] })).toEqual({ xp: 60, got: [] });
+    // and the powers, with the way to each, as far as the points go.
+    const old = readSkills(undefined, { points: 60, perks: ['legs', 'hollow'], offer: ['hands', 'drum', 'clean'] })!;
+    expect(old.xp).toBe(60);
+    expect(old.got).toContain('ghost.a!');
+    expect(old.got.length).toBeLessThanOrEqual(levelAt(60) - 1);
+    expect(readSkills(undefined, { points: 2000, perks: ['legs', 'hollow'], offer: [] })!.got).toContain('reaper.a!');
+    expect(readSkills(undefined, { points: 60, perks: ['nope', null, {}], offer: 5 })).toEqual({ xp: 60, got: [] });
     expect(sanitizeBagOp({ op: 'skill', id: 'iron.r1', x: 1 })).toEqual({ op: 'skill', id: 'iron.r1' });
     expect(sanitizeBagOp({ op: 'skill', id: '__proto__' })).toBeNull();
     expect(sanitizeBagOp({ op: 'unskill', id: null })).toEqual({ op: 'unskill', id: null });
     expect(sanitizeBagOp({ op: 'unskill', id: 4 })).toBeNull();
+  });
+
+  it('all twelve powers of the one-life ranks are big skills here', () => {
+    const big = [...SKILLS.values()].filter(n => n.kind === 'big').map(n => n.name!);
+    for (const p of ['hands', 'drum', 'trigger', 'steady', 'legs', 'hide', 'leech', 'clean', 'hollow', 'pierce', 'burst', 'pockets']) expect(big).toContain(p);
+  });
+
+  it('a quick choice is between big skills of three different roads', () => {
+    for (const got of [['iron.r1'], planOf('storm', []).slice(0, 10), planOf('vampire', [])]) {
+      const o = offers(got);
+      expect(o.length).toBe(3);
+      expect(new Set(o.map(id => SKILLS.get(id)!.road)).size).toBe(3);
+      for (const id of o) expect(got).not.toContain(id);
+    }
   });
 
   it('"pick for me" always has an answer that can be taken, up to the last point', () => {
@@ -174,6 +195,53 @@ describe('Warfare: levels and skill points', () => {
     expect(pointsLeft(me)).toBe(0);
     expect(me.skills!.got.filter(id => SKILLS.get(id)!.kind === 'big').length).toBeGreaterThanOrEqual(6);
     expect(suggest([...SKILLS.keys()].filter(id => id !== HUB))).toBeNull();
+  });
+});
+
+describe('Warfare: ready-made builds', () => {
+  it('each makes for real skills, has its big one at Level 5 and its rule-changer by Level 13, and uses every point', () => {
+    for (const id of BUILD_IDS) {
+      const { road, goals } = BUILDS[id], plan = planOf(id, []);
+      for (const g of goals) expect(SKILLS.get(g)?.kind).withContext(g).toMatch(/big|key/);
+      expect(SKILLS.get(plan[3])!.kind).withContext(id).toBe('big');
+      expect(plan.indexOf(`${road}.key`)).withContext(id).toBeLessThan(12);
+      expect(new Set(plan).size).withContext(id).toBe(MAX_LEVEL - 1);
+      for (const g of goals.slice(0, 5)) expect(plan).withContext(`${id} ${g}`).toContain(g);
+    }
+  });
+
+  it('one press before the first kill, and every level spends its own point', () => {
+    const { w, me } = street();
+    expect(applyBagOp(w, me, { op: 'build', id: 'vampire' })).toBeTrue();
+    expect(me.skills).toEqual({ xp: 0, got: [], build: 'vampire' });
+    grow(w, me, LEVELS[4]);
+    expect(pointsLeft(me)).toBe(0);
+    expect(me.skills!.got).toContain('blood.a!');
+    expect(readSkills(JSON.parse(JSON.stringify(me.skills)))).toEqual(me.skills);
+    expect(readSkills({ xp: 0, got: [], build: 'vampire' })).toEqual({ xp: 0, got: [], build: 'vampire' });
+    expect(readSkills({ xp: 9, got: [], build: 'toString' })).toEqual({ xp: 9, got: [] });
+  });
+
+  it('another build moves spent points in a safe zone and only the coming ones outside; a skill by hand makes it your own', () => {
+    const { w, me } = street();
+    grow(w, me, LEVELS[4]);
+    follow(w, me, 'vampire');
+    const old = me.skills!.got;
+    expect(follow(w, me, 'wall')).toBeTrue();
+    expect(me.skills!.got).toEqual(old);
+    grow(w, me, LEVELS[5] - LEVELS[4]);
+    expect(me.skills!.got.at(-1)).toBe('iron.r1');
+    me.inSafe = true;
+    expect(follow(w, me, 'wall')).toBeTrue();
+    expect(me.skills!.got.every(g => g.startsWith('iron'))).toBeTrue();
+    expect(pointsLeft(me)).toBe(0);
+    unlearn(w, me, me.skills!.got.at(-1)!);
+    expect(me.skills!.build).toBeUndefined();
+    grow(w, me, LEVELS[6] - LEVELS[5]);
+    expect(pointsLeft(me)).toBe(2);
+    expect(sanitizeBagOp({ op: 'build', id: 'constructor' })).toBeNull();
+    me.pit = {} as Soldier['pit'];
+    expect(follow(w, me, 'storm')).toBeFalse();
   });
 });
 
