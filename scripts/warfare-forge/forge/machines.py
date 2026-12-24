@@ -183,18 +183,25 @@ def surface(name, color, wear=0.5, dirt=0.5, rust=0.3, rough=0.6, top=0.3, strip
     tl = texlib.layer(g, 'machine_paint' if stripes else 'machine_steel', obj, scale)
     if tl and 'albedo' in tl:
         w = tl['w']['albedo']
-        k = _math(g, 'MINIMUM', _add(g, 1.0 - w, _mul(g, tl['albedo'], w)), 2.2, clamp=False)
+        a_ = _math(g, 'POWER', tl['albedo'], 1.8, clamp=False)              # the scan's own scuffs, pushed until they show at 5 mm a texel
+        k = _math(g, 'MINIMUM', _add(g, 1.0 - w, _mul(g, a_, w)), 2.4, clamp=False)
         col = _mix(g, col, g.n('ShaderNodeCombineColor', Red=k, Green=k, Blue=k).outputs[0], 1.0, 'MULTIPLY')
     up = _math(g, 'MAXIMUM', g.n('ShaderNodeSeparateXYZ', Vector=geo.outputs['Normal']).outputs['Z'], 0.0)
     side = _math(g, 'SUBTRACT', 1.0, up)
     blot = _ramp_f(g, _noise(g, 3.0 * scale, 5, 0.6, wv).outputs['Fac'], 0.4, 0.68)
-    ash = _mul(g, _mul(g, up, _add(g, 0.4, _mul(g, blot, 0.6))), top)
-    col = _mix(g, col, rgb('#77736b'), ash)
+    warm = _ramp_f(g, _noise(g, 1.7 * scale, 4, 0.6, wv).outputs['Fac'], 0.45, 0.7)
+    col = _mix(g, col, g.n('ShaderNodeCombineColor', Red=1.12, Green=0.96, Blue=0.8).outputs[0], _mul(g, warm, 0.9), 'MULTIPLY')
+    ash = _mul(g, _mul(g, up, _add(g, 0.35, _mul(g, blot, 0.65))), top)
+    col = _mix(g, col, rgb('#6e685e'), ash)
+    soot = _ramp_f(g, _noise(g, 4.3 * scale, 6, 0.7, obj).outputs['Fac'], 0.53, 0.68)
+    col = _mix(g, col, rgb('#100e0c'), _mul(g, soot, 0.75 * dirt))
+    rot = _ramp_f(g, _noise(g, 6.5 * scale, 7, 0.75, wv).outputs['Fac'], 0.6, 0.68)
+    col = _mix(g, col, rgb('#54301b'), _mul(g, rot, rust))
     # what ran down: rust first, oil over it
-    run = _ramp_f(g, _noise(g, 1.0, 3, 0.55, _vmul(g, obj, (26 * scale, 26 * scale, 1.6 * scale))).outputs['Fac'], 0.56, 0.7)
+    run = _ramp_f(g, _noise(g, 1.0, 3, 0.55, _vmul(g, obj, (26 * scale, 26 * scale, 1.6 * scale))).outputs['Fac'], 0.5, 0.64)
     pat = _ramp_f(g, _noise(g, 2.2 * scale, 3, 0.5, obj).outputs['Fac'], 0.42, 0.58)
-    col = _mix(g, col, rgb('#5b3018'), _mul(g, _mul(g, run, pat), _mul(g, _add(g, 0.25, side), rust)))
-    run2 = _ramp_f(g, _noise(g, 1.0, 3, 0.55, _vmul(g, obj, (17 * scale, 17 * scale, 1.1 * scale))).outputs['Fac'], 0.57, 0.68)
+    col = _mix(g, col, rgb('#5b3018'), _mul(g, _mul(g, run, pat), _mul(g, _add(g, 0.2, side), min(1.0, rust * 1.8))))
+    run2 = _ramp_f(g, _noise(g, 1.0, 3, 0.55, _vmul(g, obj, (17 * scale, 17 * scale, 1.1 * scale))).outputs['Fac'], 0.52, 0.64)
     oil = _mul(g, _mul(g, run2, side), 0.85 * dirt)
     col = _mix(g, col, rgb('#0a0908'), oil)
     # corners: broad and tight occlusion packed with grime, a little rust at its rim
@@ -212,8 +219,9 @@ def surface(name, color, wear=0.5, dirt=0.5, rust=0.3, rough=0.6, top=0.3, strip
     g.set(dt, 0, bev.outputs['Normal']); g.set(dt, 1, geo.outputs['Normal'])
     near = _ramp_f(g, _math(g, 'SUBTRACT', 1.0, dt.outputs['Value']), 0.012, 0.06)
     chip = _ramp_f(g, _noise(g, 16 * scale, 5, 0.7, obj).outputs['Fac'], 0.56 - 0.26 * wear, 0.62 - 0.22 * wear)
-    edge = _mul(g, _mul(g, _math(g, 'MAXIMUM', att, _mul(g, near, 0.7)), chip), _math(g, 'SUBTRACT', 1.0, _mul(g, crease, 0.8)))
-    col = _mix(g, col, rgb('#a9a8a2'), _mul(g, edge, min(0.95, 0.35 + wear * 0.6)))
+    worn = _add(g, 0.3, _mul(g, _ramp_f(g, _noise(g, 3.6 * scale, 4, 0.6, wv).outputs['Fac'], 0.42, 0.62), 0.7))      # rubbed here, still dark there
+    edge = _mul(g, _mul(g, _math(g, 'MAXIMUM', _mul(g, att, 0.8), _mul(g, near, 0.6)), _mul(g, chip, worn)), _math(g, 'SUBTRACT', 1.0, _mul(g, crease, 0.8)))
+    col = _mix(g, col, rgb('#8f8c84'), _mul(g, edge, min(0.95, 0.35 + wear * 0.6)))
     n_ = _noise(g, 40 * scale, 2, 0.5, _vmul(g, _warp(g, obj, 0.03, 20), (0.12, 1.0, 1.0))).outputs['Fac']
     ab = g.n('ShaderNodeMath', _operation='ABSOLUTE'); g.set(ab, 0, _math(g, 'SUBTRACT', n_, 0.5, clamp=False))
     scr = _mul(g, _math(g, 'SUBTRACT', 1.0, _ramp_f(g, ab.outputs[0], 0.0, 0.016)), _mul(g, pat, wear))
@@ -235,15 +243,15 @@ def surface(name, color, wear=0.5, dirt=0.5, rust=0.3, rough=0.6, top=0.3, strip
 
 
 PALETTE = {
-    'plate': dict(color='#5b5e61', wear=0.75, dirt=0.5, rust=0.35, rough=0.58, top=0.4),      # armour: the lightest value, seen first
-    'frame': dict(color='#34373b', wear=0.6, dirt=0.6, rust=0.3, rough=0.55, top=0.3),        # structure
+    'plate': dict(color='#64676a', wear=0.8, dirt=0.45, rust=0.35, rough=0.58, top=0.4),      # armour: the lightest value, seen first
+    'frame': dict(color='#2f3235', wear=0.6, dirt=0.6, rust=0.3, rough=0.55, top=0.3),        # structure
     'dark': dict(color='#1d1e20', wear=0.35, dirt=0.6, rust=0.25, rough=0.6, top=0.15),       # machinery, recesses
     'rod': dict(color='#9a9c9c', wear=0.4, dirt=0.55, rust=0.15, rough=0.38, top=0.0),        # piston rods
     'hose': dict(color='#151516', wear=0.1, dirt=0.5, rust=0.05, rough=0.75, top=0.2),
     'rubber': dict(color='#1c1b1a', wear=0.1, dirt=0.8, rust=0.0, rough=0.9, top=0.35),
     'hazard': dict(color='#b98a1e', wear=0.7, dirt=0.55, rust=0.45, rough=0.62, top=0.15, stripes=7.0),
     'yellow': dict(color='#a87a1c', wear=0.7, dirt=0.6, rust=0.5, rough=0.62, top=0.15),
-    'paint': dict(color='#b9b7ab', wear=0.2, dirt=0.35, rust=0.25, rough=0.7, top=0.0),        # stencils
+    'paint': dict(color='#d8d5c6', wear=0.0, dirt=0.08, rust=0.12, rough=0.7, top=0.0),        # stencils
     'copper': dict(color='#7a4a2a', wear=0.5, dirt=0.5, rust=0.2, rough=0.45, top=0.1),
     'glow': dict(color=COLD, emit=1.0),
     'core': dict(color=ORANGE, emit=2.0),
@@ -364,13 +372,14 @@ class Kit:
         util.set_group(o, self.bone)
         return o
 
-    def _add(self, make, mat, bevel=0.008, lo=True, lo_bevel=True, hi=True, lim=30, M=None):
+    def _add(self, make, mat, bevel=0.008, lo=True, lo_bevel=True, hi=True, lim=30, M=None, face_in_kit=False):
         """make(segs_scale) -> bmesh. Puts the low and/or high version in the lists; returns the Solid."""
         M = self.M @ (M or Matrix())
         ref = make(False)
         bmesh.ops.transform(ref, matrix=M, verts=ref.verts)
         bmesh.ops.recalc_face_normals(ref, faces=ref.faces); ref.normal_update()
         polys = [([v.co.copy() for v in f.verts], f.normal.copy(), f.calc_area()) for f in ref.faces]
+        frame = self.M if face_in_kit else M
         ref.free()
         if lo:
             bm = make(False)
@@ -382,7 +391,7 @@ class Kit:
             o = self._mesh(bm, mat, M, bevel, 3, lim); bm.free()
             util.shade_smooth(o, math.radians(40))
             self.hi.append(o)
-        return Solid(polys, M)
+        return Solid(polys, frame)
 
     # -- shapes
     def loft(self, rings, mat, bevel=0.008, **kw):
@@ -404,6 +413,12 @@ class Kit:
         M = T(*at) @ R('Z', rot[2]) @ R('Y', rot[1]) @ R('X', rot[0])
         top = [(p[0] * taper[0] + shift[0], p[1] * taper[1] + shift[1]) for p in rect(x, y)]
         return self.loft([(-z / 2, rect(x, y)), (z / 2, top)], mat, bevel, M=M, **kw)
+
+    def beam(self, a, b, w, d, mat, bevel=0.006, taper=(1, 1), over=0.0, **kw):
+        """A bar from a to b, w across and d deep; over: how far it runs past both ends."""
+        L = (Vector(b) - Vector(a)).length
+        with self.at(along(a, b)):
+            return self.box((0, 0, L / 2), (w, d, L + 2 * over), mat, bevel, taper=taper, **kw)
 
     def prism(self, outline, x0, x1, mat, bevel=0.008, **kw):
         """A side view (y, z) pushed out across X."""
@@ -440,7 +455,7 @@ class Kit:
             return bm
         flat = hs <= 8
         kw.setdefault('lo_bevel', False)
-        return self._add(make, mat, bevel, lim=30 if flat or hs >= 24 else 50, M=T(*at) @ A, **kw)
+        return self._add(make, mat, bevel, lim=30 if flat or hs >= 24 else 50, M=T(*at) @ A, face_in_kit=True, **kw)
 
     def cyl(self, a, b, r, mat, segs=8, r2=None, c=0.0, **kw):
         """A pipe, axle or rod from a to b. c: chamfer on both rims."""
@@ -576,7 +591,7 @@ class Kit:
         old, self.M = self.M, F.frame()
         S = self.loft([(-0.01, p), (t, [(x * c, y * c) for x, y in p])], mat, bevel)
         self.M = old
-        G_ = S.face(self.M.to_3x3().inverted() @ F.n, self.M.to_3x3().inverted() @ F.v)
+        G_ = S.face((0, 0, 1), (0, 1, 0))
         if bolts:
             self.bolts(G_)
         if seam:
@@ -603,8 +618,10 @@ def cull_hidden(obj):
     bm = bmesh.new(); bm.from_mesh(obj.data)
     dl = bm.verts.layers.deform.verify()
     byb = {}
+    ring = {names.index('turret'): names.index('body')} if 'turret' in names else {}       # a turret only turns on its ring: one body here
     for f in bm.faces:
-        byb.setdefault(next(iter(f.verts[0][dl].keys())), []).append(f)
+        b = next(iter(f.verts[0][dl].keys()))
+        byb.setdefault(ring.get(b, b), []).append(f)
     dirs = [Vector((math.cos(a * 2.4) * math.sqrt(1 - z * z), math.sin(a * 2.4) * math.sqrt(1 - z * z), z)) for a, z in ((i, (i + 0.5) / 26) for i in range(26))]
     dead = []
     for gi, faces in byb.items():
@@ -629,6 +646,30 @@ def cull_hidden(obj):
     bm.to_mesh(obj.data); bm.free()
     print(f'  [machines] {n} hidden tris dropped ({len(names)} bones)')
     return obj
+
+
+def spend_texels(obj):
+    """UV islands sized by what the game's high camera sees: tops grow, undersides and flat glow shrink."""
+    bm = bmesh.from_edit_mesh(obj.data)
+    uv = bm.loops.layers.uv.active
+    glow = {i for i, m in enumerate(obj.data.materials) if m.name.split('.')[0] in ('glow', 'core')}
+    todo = set(bm.faces)
+    while todo:
+        isl, stack = [], [todo.pop()]
+        while stack:
+            f = stack.pop(); isl.append(f)
+            for l in f.loops:
+                for m in l.edge.link_loops:
+                    if m.face in todo and (m[uv].uv - l.link_loop_next[uv].uv).length < 1e-5 and (m.link_loop_next[uv].uv - l[uv].uv).length < 1e-5:
+                        todo.discard(m.face); stack.append(m.face)
+        a = sum(f.calc_area() for f in isl) or 1e-9
+        z = sum(f.normal.z * f.calc_area() for f in isl) / a
+        k = 0.4 if isl[0].material_index in glow else 0.45 if z < -0.6 else 0.8 if z < -0.2 else 1.25 if z > 0.5 else 1.0
+        P = [l for f in isl for l in f.loops]
+        c = sum((l[uv].uv for l in P), Vector((0, 0))) / len(P)
+        for l in P:
+            l[uv].uv = c + (l[uv].uv - c) * k
+    bmesh.update_edit_mesh(obj.data)
 
 
 def weigh_normals(obj):
@@ -693,7 +734,7 @@ def build(spec, out_dir=None, do_bake=True):
     master = util.tri_count(lo)
     if do_bake:
         g = spec.get('game', {})
-        bake.bake(lo, size=g.get('color', 512), name=spec['id'], samples=spec.get('samples', 4), game=g, high=hi,
+        bake.bake(lo, size=g.get('color', 512), name=spec['id'], samples=spec.get('samples', 4), game=g, high=hi, islands=spend_texels,
                   highpoly={'cage': spec.get('cage', 0.012), 'dents': 0, 'wrinkles': 0, 'ao': 0.25})
     else:
         bpy.data.objects.remove(hi)
@@ -721,16 +762,18 @@ def hexr(r, sx=1.0, sy=1.0, at=(0, 0)):
 
 
 def core_housing(k, at, tilt, r, depth, ribs=6, core_bone=None):
-    """The weak point: a glowing hexagon in a deep collar with bars over it, looking back and up."""
+    """The weak point: a glowing hexagon in a deep collar, bars arched over it, looking back and up."""
+    u = r / 0.2
     with k.at(T(*at) @ R('X', -(90 - tilt))):                          # local Z points backwards (and up by tilt)
-        k.lathe([(r * 1.5, -depth), (r * 1.55, -0.02), (r * 1.4, 0.06 * r / 0.2), (r * 1.08, 0.06 * r / 0.2), (r * 1.0, -depth * 0.5)], 'frame', segs=6, bevel=0.008 * k.s)
+        k.lathe([(r * 1.45, -depth), (r * 1.55, -0.02), (r * 1.38, 0.05 * u), (r * 1.1, 0.05 * u), (r * 1.0, -depth * 0.5)], 'frame', segs=6, bevel=0.008 * k.s)
         with k.at(Matrix(), core_bone):
-            k.lathe([(r * 1.02, -depth * 0.5), (r * 0.9, -depth * 0.05), (r * 0.5, 0.05 * r / 0.2)], 'core', segs=6, bevel=0)
+            k.lathe([(r * 1.02, -depth * 0.5), (r * 0.95, -0.02 * u), (r * 0.55, 0.06 * u)], 'core', segs=6, bevel=0)
         for i in range(ribs):
             with k.at(R('Z', 60 * i + 30)):
-                w = r * 0.13
-                k.box((r * 0.92, 0, 0.055 * r / 0.2), (r * 0.62, w, w * 1.1), 'dark', 0.004 * k.s, lo_bevel=False, rot=(0, 14, 0))
-        k.lathe([(r * 0.36, 0.06 * r / 0.2), (r * 0.36, 0.1 * r / 0.2), (r * 0.26, 0.12 * r / 0.2)], 'frame', segs=6, bevel=0.004 * k.s)
+                w = r * 0.12
+                k.box((r * 1.12, 0, 0.07 * u), (r * 0.2, w * 1.6, 0.09 * u), 'plate', 0.004 * k.s, lo_bevel=False)
+                k.box((r * 0.70, 0, 0.125 * u), (r * 0.85, w, w), 'dark', 0.004 * k.s, lo_bevel=False, rot=(0, 16, 0))
+        k.lathe([(r * 0.34, 0.13 * u), (r * 0.34, 0.165 * u), (r * 0.24, 0.185 * u)], 'frame', segs=6, bevel=0.004 * k.s)
 
 
 def m_sentinel(k):
@@ -752,6 +795,16 @@ def m_sentinel(k):
     core_housing(k, (0, 0.50, 0.90), 32, 0.15, 0.22)
     for s in (-1, 1):
         k.tube([(s * 0.14, 0.46, 0.80), (s * 0.24, 0.44, 0.68), (s * 0.20, 0.20, 0.64)], 0.022)
+    for s in (-1, 1):                                                  # lockers and a grille low on the flanks
+        bx = k.box((s * 0.47, 0.20, 0.80), (0.10, 0.20, 0.13), 'dark', 0.01, rot=(0, 0, s * 30), taper=(0.8, 0.9))
+        k.vent(bx.face((s, 0, 0)), 0, 0, 0.14, 0.08, 4)
+        k.tube([(s * 0.40, 0.30, 0.98), (s * 0.45, 0.10, 1.01), (s * 0.44, -0.12, 0.99)], 0.016)
+    # what the years bolted on: a ram under the chin, a slab welded over one flank, exhausts beside the core
+    for s in (-1, 1):
+        k.box((s * 0.15, -0.50, 0.735), (0.07, 0.16, 0.10), 'dark', 0.01, rot=(24, 0, s * 8), taper=(0.7, 0.8), lo_bevel=False)
+        k.cyl((s * 0.27, 0.40, 0.93), (s * 0.33, 0.52, 1.07), 0.036, 'dark', segs=7, r2=0.042, bevel=0.004)
+    slab = k.box((-0.50, -0.02, 0.90), (0.05, 0.34, 0.20), 'yellow', 0.01, rot=(0, -20, 4), taper=(1, 0.8))
+    k.bolts(slab.face((-1, 0, 0)), 0.03); k.border(slab.face((-1, 0, 0)), 0.055)
     # one leg, standing at the front left; the other three are the same leg turned round
     H = bone_matrix('sentinel', 'hip_1')
     copies = [(bone_matrix('sentinel', f'hip_{i}') @ H.inverted(), {f'{n}_1': f'{n}_{i}' for n in ('hip', 'knee', 'foot')}) for i in (2, 3, 4)]
@@ -759,6 +812,8 @@ def m_sentinel(k):
     with k.share(copies), k.at(H, 'hip_1'):
         k.lathe([(0.10, -0.12), (0.125, -0.09), (0.125, 0.08), (0.095, 0.115)], 'dark', segs=10, bevel=0.006)
         k.lathe([(0.07, 0.11), (0.07, 0.14), (0.045, 0.15)], 'frame', segs=6, bevel=0.004)
+        g_ = k.loft([(0.02, [(-0.13, -0.17), (0.13, -0.17), (0.15, 0.02), (-0.15, 0.02)]), (0.135, [(-0.07, -0.13), (0.07, -0.13), (0.09, 0.02), (-0.09, 0.02)])], 'plate', 0.01)
+        k.bolts(g_.face((0, -1, 0.6)), 0.03)
         L = (Vector(K)).length
         with k.at(along((0, 0, 0), K)):
             k.box((0, -0.005, L * 0.50), (0.12, 0.12, L * 0.80), 'frame', 0.012, taper=(0.8, 0.9))
@@ -766,7 +821,7 @@ def m_sentinel(k):
                           (0.30, [(-0.105, 0.03), (0.105, 0.03), (0.08, 0.15), (-0.08, 0.15)]),
                           (L + 0.05, [(-0.075, 0.05), (0.075, 0.05), (0.045, 0.115), (-0.045, 0.115)])], 'plate', 0.011)
             F = arm.face((0, 1, 0.25), (0, 0, 1))
-            k.border(F, 0.03); k.bolt(F, 0, 0.05)
+            k.border(F, 0.022); k.text(F, 0, -0.02, '07', 0.095)
             k.piston((0, -0.10, 0.06), (0, -0.085, L * 0.92), 0.03)
             for s in (-1, 1):
                 k.box((s * 0.072, 0, L), (0.03, 0.13, 0.15), 'frame', 0.008, lo_bevel=False)
@@ -776,7 +831,8 @@ def m_sentinel(k):
         L = (Vector(F_) - Vector(K)).length
         with k.at(along(K, F_)):
             k.box((0, 0, L * 0.50), (0.095, 0.115, L * 0.94), 'frame', 0.011, taper=(0.55, 0.55))
-            shin = k.loft([(-0.05, [(-0.06, 0.05), (0.06, 0.05), (0.04, 0.09), (-0.04, 0.09)]),
+            shin = k.loft([(-0.17, [(-0.018, 0.075), (0.018, 0.075), (0.010, 0.095), (-0.010, 0.095)]),
+                           (-0.03, [(-0.065, 0.045), (0.065, 0.045), (0.04, 0.105), (-0.04, 0.105)]),
                            (0.13, [(-0.09, 0.03), (0.09, 0.03), (0.06, 0.125), (-0.06, 0.125)]),
                            (0.70, [(-0.045, 0.028), (0.045, 0.028), (0.028, 0.062), (-0.028, 0.062)])], 'plate', 0.01)
             F = shin.face((0, 1, 0), (0, 0, -1))
@@ -790,7 +846,7 @@ def m_sentinel(k):
         k.lathe([(0.115, -0.10), (0.115, -0.075), (0.05, -0.02)], 'frame', segs=6, bevel=0.006)
         for a in (0, 118, -118):
             with k.at(R('Z', a)):
-                k.box((0, -0.12, -0.075), (0.062, 0.16, 0.05), 'plate', 0.008, rot=(9, 0, 0), taper=(0.6, 0.8), shift=(0, 0.015))
+                k.prism([(-0.05, -0.10), (-0.235, -0.10), (-0.225, -0.075), (-0.12, -0.022), (-0.05, -0.02)], -0.038, 0.038, 'plate', 0.008)
     # the turret: a long low hexagon, a cooler on its left, the eye on its right
     k.bone = 'turret'
     k.lathe([(0.265, 1.0), (0.265, 1.035)], 'dark', segs=12, bevel=0.004)
@@ -814,6 +870,8 @@ def m_sentinel(k):
     k.lathe([(0.036, 0.03), (0.024, 0.052)], 'glow', segs=8, at=f.pt(0, -0.005, 0), axis='-Y', bevel=0)
     k.patch(eye.face((-1, 0, 0)), 0, 0.03, 0.10, 0.018, 'glow', t=0.004, lo=True, lo_bevel=False)
     k.box((-0.25, 0.03, 1.13), (0.12, 0.12, 0.08), 'dark', 0.008, lo_bevel=False)
+    k.tube([(0.30, 0.20, 1.18), (0.26, 0.30, 1.30), (0.10, 0.24, 1.33), (0.05, 0.10, 1.27)], 0.017)
+    k.tube([(0.32, -0.10, 1.12), (0.27, -0.26, 1.10), (0.14, -0.34, 1.10)], 0.017)
     k.cyl((-0.14, 0.30, 1.18), (-0.17, 0.36, 1.50), 0.009, 'dark', segs=4, r2=0.004, bevel=0)
     k.cyl((-0.14, 0.30, 1.16), (-0.145, 0.31, 1.24), 0.02, 'frame', segs=6, bevel=0.002)
     for s in (-1, 1):
@@ -864,7 +922,7 @@ def m_drone(k):
     X, Y, Zr = D_ROT
     cop = [(Matrix.Diagonal((sx, sy, 1, 1)), {'rotor_1': f'rotor_{i}'}) for i, sx, sy in ((2, -1, 1), (3, 1, -1), (4, -1, -1))]
     with k.share(cop), k.at(T(X, -Y, 0)):
-        k.lathe([(0.112, 0.175), (0.128, 0.170), (0.140, 0.190), (0.137, 0.245), (0.122, 0.252), (0.114, 0.240)], 'plate', segs=12, closed=True, bevel=0.003)
+        k.lathe([(0.112, 0.175), (0.128, 0.170), (0.140, 0.190), (0.137, 0.245), (0.122, 0.252), (0.114, 0.240)], 'plate', segs=16, closed=True, bevel=0.003)
         k.lathe([(0.143, 0.198), (0.143, 0.218)], 'hazard', segs=12, bevel=0, lo=False)
         k.lathe([(0.026, 0.165), (0.030, 0.175), (0.030, 0.205), (0.02, 0.212)], 'dark', segs=6, bevel=0.003)
         for a in (20, 140, 260):
@@ -873,8 +931,8 @@ def m_drone(k):
         with k.at(R('Z', math.degrees(math.atan2(Y, -X)))):
             k.box((0.18, 0, 0.198), (0.10, 0.045, 0.036), 'frame', 0.006, taper=(1, 0.7))
         with k.at(R('Z', math.degrees(math.atan2(-Y, X)))):
-            k.box((0.145, 0, 0.14), (0.02, 0.02, 0.09), 'dark', 0, taper=(0.8, 0.8), rot=(0, 14, 0), lo_bevel=False)
-            k.box((0.125, 0, 0.045), (0.016, 0.022, 0.12), 'frame', 0.003, taper=(1.1, 1.4), rot=(0, 16, 0), shift=(0.012, 0), lo_bevel=False)
+            k.beam((0.118, 0, 0.185), (0.158, 0, 0.09), 0.026, 0.018, 'frame', 0.003, over=0.008, lo_bevel=False)
+            k.beam((0.158, 0, 0.09), (0.132, 0, 0.0), 0.030, 0.016, 'dark', 0.003, taper=(0.4, 0.6), over=0.004, lo_bevel=False)
     with k.share(cop), k.at(T(X, -Y, Zr), 'rotor_1'):
         k.lathe([(0.02, -0.012), (0.024, 0.0), (0.02, 0.012), (0.006, 0.022)], 'frame', segs=6, bevel=0.002)
         for i in range(5):
@@ -906,7 +964,12 @@ def m_mender(k):
     for sx in (-1, 1):
         for sy in (-1, 1):
             fe = k.loft([(0.405, rect(0.17, 0.40)), (0.43, rect(0.17, 0.40)), (0.455, rect(0.13, 0.26))], 'plate' if sx * sy > 0 else 'plate', 0.008, M=T(sx * 0.40, sy * 0.35, 0))
-            k.patch(fe.face((sx, 0, 0.1)), 0, 0, 0.30, 0.018, 'hazard', t=0.004)
+            f = fe.face((0, 0, 1), (0, 1, 0))
+            k.patch(fe.face((sx, 0, 1)), 0, 0, 0.24, 0.028, 'hazard', t=0.004)
+            if sx * sy < 0:
+                k.text(f, 0, 0, 'M2', 0.085, turn=-90 * sx)
+            else:
+                k.bolts(f, 0.02)
             k.box((sx * 0.315, sy * 0.35, 0.26), (0.10, 0.10, 0.12), 'dark', 0.01, lo_bevel=False)
     # wheels
     W = bone_matrix('mender', 'wheel_1')
@@ -1008,96 +1071,128 @@ def m_colossus(k):
     cop = [(Matrix.Diagonal((-1, 1, 1, 1)), {f'{n}_l': f'{n}_r' for n in ('hip', 'knee', 'foot')})]
     K, F_ = Vector(C_KNEE), Vector(C_FOOT)
     with k.share(cop), k.at(H, 'hip_l'):
-        k.cyl((-0.20, 0, 0), (0.22, 0, 0), 0.31, 'dark', segs=14, c=0.03, bevel=0.012)
-        cap = k.lathe([(0.25, 0.20), (0.25, 0.25), (0.19, 0.29)], 'plate', segs=6, axis='X', bevel=0.016)
-        f = cap.face((1, 0, 0)); k.bolts(f, 0.05, 0.028); k.lathe([(0.07, 0.28), (0.05, 0.31)], 'rod', segs=8, axis='X', bevel=0.006)
+        k.cyl((-0.20, 0, 0), (0.24, 0, 0), 0.33, 'dark', segs=14, c=0.03, bevel=0.012)
+        cap = k.lathe([(0.30, 0.22), (0.30, 0.27), (0.22, 0.32)], 'plate', segs=6, axis='X', bevel=0.016)
+        f = cap.face((1, 0, 0)); k.bolts(f, 0.05, 0.028); k.lathe([(0.08, 0.31), (0.055, 0.35)], 'rod', segs=8, axis='X', bevel=0.006)
         L = K.length
         with k.at(along((0, 0, 0), K)):
-            k.box((0, 0, L * 0.52), (0.30, 0.36, L * 0.78), 'frame', 0.03, taper=(0.85, 0.8))
-            th = k.loft([(0.10, [(-0.24, 0.10), (0.24, 0.10), (0.20, 0.30), (-0.20, 0.30)]),
-                         (0.42, [(-0.25, 0.08), (0.25, 0.08), (0.20, 0.34), (-0.20, 0.34)]),
-                         (L - 0.10, [(-0.19, 0.08), (0.19, 0.08), (0.13, 0.24), (-0.13, 0.24)])], 'plate', 0.028)
-            f = th.face((0, 1, 0.15), (0, 0, -1)); k.border(f, 0.06); k.bolts(f, 0.1)
+            k.box((0, 0, L * 0.52), (0.34, 0.40, L * 0.80), 'frame', 0.03, taper=(0.9, 0.85))
+            th = k.loft([(0.06, [(-0.28, 0.08), (0.28, 0.08), (0.23, 0.32), (-0.23, 0.32)]),
+                         (0.40, [(-0.31, 0.04), (0.31, 0.04), (0.24, 0.40), (-0.24, 0.40)]),
+                         (L - 0.06, [(-0.24, 0.06), (0.24, 0.06), (0.16, 0.27), (-0.16, 0.27)])], 'plate', 0.028)
+            f = th.face((0, 1, 0.3), (0, 0, -1)); k.border(f, 0.06); k.bolts(f, 0.11)
+            f = th.face((0, 1, -0.3), (0, 0, -1)); k.bolts(f, 0.06)
+            k.box((0.30, -0.02, 0.44), (0.12, 0.24, 0.34), 'dark', 0.016, taper=(0.8, 0.9))
+            k.tube([(0.30, -0.10, 0.62), (0.32, -0.16, 0.80), (0.28, -0.10, 0.98)], 0.035)
             for s in (-1, 1):
-                k.piston((s * 0.13, -0.22, 0.10), (s * 0.12, -0.17, L - 0.05), 0.055)
-                k.box((s * 0.19, 0, L), (0.07, 0.34, 0.36), 'frame', 0.018)
+                k.piston((s * 0.14, -0.26, 0.10), (s * 0.13, -0.20, L - 0.05), 0.065)
+                k.box((s * 0.215, 0, L), (0.08, 0.38, 0.40), 'frame', 0.018)
     with k.share(cop), k.at(H, 'knee_l'):
-        k.cyl((-0.29, K.y, K.z), (0.29, K.y, K.z), 0.155, 'dark', segs=12, c=0.02, bevel=0.01)
-        k.cyl((-0.31, K.y, K.z), (0.31, K.y, K.z), 0.075, 'rod', segs=8, bevel=0.008)
+        k.cyl((-0.33, K.y, K.z), (0.33, K.y, K.z), 0.165, 'dark', segs=12, c=0.02, bevel=0.01)
+        k.lathe([(0.12, 0.32), (0.12, 0.37), (0.08, 0.40)], 'rod', segs=6, at=(0, K.y, K.z), axis='X', bevel=0.01)
         L = (F_ - K).length
         with k.at(along(K, F_)):
-            k.box((0, 0, L * 0.50), (0.26, 0.32, L * 0.92), 'frame', 0.028, taper=(0.75, 0.62))
-            sh = k.loft([(-0.04, [(-0.16, 0.10), (0.16, 0.10), (0.11, 0.20), (-0.11, 0.20)]),
-                         (0.26, [(-0.25, 0.06), (0.25, 0.06), (0.17, 0.33), (-0.17, 0.33)]),
-                         (0.92, [(-0.17, 0.06), (0.17, 0.06), (0.11, 0.20), (-0.11, 0.20)])], 'plate', 0.028)
-            f = sh.face((0, 1, 0.2), (0, 0, -1)); k.border(f, 0.05); k.bolts(f, 0.09)
-            k.patch(f, 0, -0.22, 0.20, 0.10, 'hazard', t=0.008)
-            guard = k.box((0, -0.20, 0.02), (0.30, 0.10, 0.34), 'plate', 0.02, taper=(0.7, 0.7), rot=(10, 0, 0))
-            k.piston((0, -0.24, 0.20), (0, -0.14, L - 0.06), 0.06)
-            k.tube([(0.14, -0.14, 0.05), (0.21, -0.12, 0.40), (0.13, -0.06, 0.95)], 0.03)
+            k.box((0, 0, L * 0.50), (0.32, 0.36, L * 0.92), 'frame', 0.028, taper=(0.9, 0.8))
+            # the shin widens to the ground: a pile driver, not a bird's leg
+            sh = k.loft([(-0.10, [(-0.15, 0.12), (0.15, 0.12), (0.10, 0.22), (-0.10, 0.22)]),
+                         (0.22, [(-0.25, 0.04), (0.25, 0.04), (0.17, 0.33), (-0.17, 0.33)]),
+                         (0.80, [(-0.32, 0.0), (0.32, 0.0), (0.24, 0.33), (-0.24, 0.33)]),
+                         (1.02, [(-0.27, 0.02), (0.27, 0.02), (0.20, 0.24), (-0.20, 0.24)])], 'plate', 0.028)
+            f = sh.face((0, 1, 0), (0, 0, -1)); k.border(f, 0.05); k.bolts(f, 0.1)
+            k.vent(f, 0, -0.02, 0.20, 0.20, 5)
+            k.patch(sh.face((0, 1, 1), (0, 0, -1)), 0, 0, 0.36, 0.10, 'hazard', t=0.01)
+            k.box((0, -0.24, 0.0), (0.36, 0.12, 0.42), 'plate', 0.02, taper=(0.7, 0.6), rot=(10, 0, 0))
+            for s in (-1, 1):
+                k.piston((s * 0.10, -0.24, 0.24), (s * 0.12, -0.17, L - 0.04), 0.055)
+            k.tube([(0.16, -0.14, 0.05), (0.27, -0.14, 0.40), (0.17, -0.08, 0.95)], 0.035)
     with k.share(cop), k.at(H @ T(*C_FOOT), 'foot_l'):
-        k.cyl((-0.20, 0, 0), (0.20, 0, 0), 0.13, 'dark', segs=10, bevel=0.01)
-        k.loft([(-0.30, ngon(6, 0.34, 0.95, 1.05)), (-0.20, ngon(6, 0.34, 0.95, 1.05)), (-0.02, ngon(6, 0.17, 1.0, 1.0))], 'frame', 0.022)
-        for a, x in ((0, 0), (32, 0.15), (-32, -0.15), (180, 0)):
-            with k.at(T(x, 0, 0) @ R('Z', a)):
-                l = 0.50 if a != 180 else 0.34
-                toe = k.prism([(-0.14, -0.32), (-0.20 - l, -0.32), (-0.20 - l, -0.25), (-0.18 - l * 0.55, -0.15), (-0.16, -0.06)], -0.105, 0.105, 'plate', 0.02)
-                if a in (0, 180):
-                    k.patch(toe.face((0, -0.3, 1), (0, -1, 0)), 0, 0, 0.14, 0.10, 'hazard', t=0.008)
-    # the hull: a hexagon wider than long, heavy at the shoulders, its brow pushed out over the eyes
+        k.cyl((-0.24, 0, 0), (0.24, 0, 0), 0.15, 'dark', segs=10, bevel=0.01)
+        k.loft([(-0.24, hexr(0.42, 0.95, 1.05)), (-0.12, hexr(0.40, 0.95, 1.05)), (0.0, hexr(0.20))], 'frame', 0.022)
+        # a hoof in three plates: two in front with a slot between them, one behind
+        for s in (-1, 1):
+            toe = k.prism([(-0.02, -0.32), (-0.66, -0.32), (-0.70, -0.24), (-0.52, -0.13), (-0.12, -0.08)], s * 0.035, s * 0.40, 'plate', 0.024)
+            f = toe.face((0, -0.3, 1), (0, -1, 0)); k.border(f, 0.05); k.bolts(f, 0.09)
+            k.patch(toe.face((0, -0.9, 0.7)), 0, 0, 0.28, 0.07, 'hazard', t=0.01)
+        k.prism([(0.10, -0.32), (0.56, -0.32), (0.58, -0.25), (0.30, -0.10), (0.12, -0.08)], -0.27, 0.27, 'plate', 0.024)
+    # the hull: a hunched back over a low prow, no face; one upright line of cold light, as on the buildings
     k.bone = 'turret'
     k.lathe([(0.46, 2.48), (0.46, 2.56)], 'frame', segs=12, bevel=0.01)
-    hull = k.loft([(2.54, hexr(0.55, 1.0, 1.0)), (2.78, hexr(0.92, 1.0, 0.92)), (3.28, hexr(0.98, 1.0, 0.92)), (3.62, hexr(0.62, 1.0, 1.0, (0, 0.02)))], 'frame', 0.035)
-    for a in (-30, -150, 30, 150):
-        d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0))
-        P = k.armour(hull.face(d), 0.05, 0.07, 'plate', 0.025, c=0.95)
-        Q = k.armour(hull.face((d.x, d.y, 1.1)), 0.05, 0.05, 'plate', 0.022, seam=True, bolts=False)
-        k.armour(hull.face((d.x, d.y, -1.0)), 0.06, 0.04, 'frame', 0.02, bolts=False)
-        if a == 30:
-            k.text(P, 0, 0, 'C-01', 0.26)
-    brow = k.loft([(2.86, rect(1.02, 0.34)), (3.18, rect(1.10, 0.46)), (3.34, rect(0.86, 0.26))], 'plate', 0.03, M=T(0, -0.94, 0))
-    f = brow.face((0, -1, 0)); k.border(f, 0.05)
-    k.box((0, -1.135, 2.92), (0.86, 0.06, 0.10), 'dark', 0.01, lo_bevel=False)
-    k.box((0.10, -1.16, 2.92), (0.46, 0.03, 0.045), 'glow', 0, lo_bevel=False)
-    k.box((-0.32, -1.16, 2.92), (0.10, 0.03, 0.06), 'glow', 0, lo_bevel=False)
-    k.patch(brow.face((0, -1, 1)), 0, 0, 0.62, 0.09, 'hazard', t=0.01)
-    chin = k.loft([(2.52, rect(0.46, 0.16)), (2.84, rect(0.74, 0.30))], 'plate', 0.025, M=T(0, -0.84, 0))
-    k.vent(chin.face((0, -1, 0)), 0, 0.02, 0.36, 0.16, 5)
-    top = hull.face((0, 0, 1), (0, -1, 0))
-    k.border(top, 0.07)
-    deck = k.loft([(3.60, ngon(6, 0.36, 1.05, 1.0, 0, (0, -0.10))), (3.72, ngon(6, 0.36, 1.05, 1.0, 0, (0, -0.10))), (3.78, ngon(6, 0.28, 1.05, 1.0, 0, (0, -0.10)))], 'plate', 0.02)
-    dt = deck.face((0, 0, 1), (0, -1, 0)); k.vent(dt, 0, 0, 0.30, 0.30, 5)
+    side = [(-0.62, 2.54), (-1.08, 2.74), (-1.12, 2.98), (-0.34, 3.60), (0.36, 3.72), (0.78, 3.48), (0.84, 2.86), (0.52, 2.54)]
+    hull = k.prism(side, -0.74, 0.74, 'frame', 0.05)
+    front, slope, crown = hull.face((0, -1, 0.05)), hull.face((0, -0.65, 0.75), (0, 1, 0)), hull.face((0, -0.1, 1), (0, 1, 0))
     for s in (-1, 1):
-        k.cyl((s * 0.40, 0.42, 3.45), (s * 0.44, 0.50, 3.98), 0.075, 'dark', segs=8, bevel=0.01, r2=0.085)
-        k.cyl((s * 0.435, 0.49, 3.90), (s * 0.44, 0.50, 3.99), 0.10, 'frame', segs=8, bevel=0.01)
-    k.cyl((0.24, -0.02, 3.76), (0.27, 0.05, 4.32), 0.014, 'dark', segs=4, r2=0.007, bevel=0)
-    core_housing(k, (0, 0.86, 3.10), 24, 0.33, 0.42, core_bone='core')
+        # flank armour, stepped twice
+        x0, x1 = sorted((s * 0.72, s * 0.86))
+        fl = k.prism(inset(side, 0.09), x0, x1, 'plate', 0.03)
+        F = fl.face((s, 0, 0)); k.border(F, 0.07)
+        k.vent(F, s * 0.30, 0.02, 0.34, 0.30, 6)
+        k.row(F, -0.55, -0.36, 0.40, -0.36, 7)
+        # deck plates either side of the spine
+        w, h = 0.46, slope.h - 0.10
+        P = k.armour(slope, 0, 0.06, 'plate', 0.024, poly=[(x + s * 0.44, y) for x, y in rect(w, h, 0.07)], seam=True)
+        if s > 0:
+            k.text(P, 0, 0.12, 'C', 0.30); k.text(P, 0, -0.12, '01', 0.22)
+        else:
+            k.patch(P, 0, -0.02, 0.30, 0.16, 'yellow', t=0.008)
+        P = k.armour(crown, 0, 0.05, 'plate', 0.022, poly=[(x + s * 0.44, y) for x, y in rect(w, crown.h - 0.08, 0.07)])
+        k.vent(P, 0, 0, 0.26, 0.34, 5)
+        # prow cheeks
+        P = k.armour(front, 0, 0.09, 'plate', 0.022, poly=[(x + s * 0.44, y) for x, y in rect(0.50, front.h + 0.12, 0.05)], c=0.97)
+        k.patch(P, 0, -0.02, 0.44, 0.07, 'hazard', t=0.01)
+        k.box((s * 0.36, -0.80, 2.60), (0.34, 0.50, 0.12), 'dark', 0.02, rot=(-22, 0, 0), lo_bevel=False)
+    # the spine, with the light let into it
+    k.prism([(-1.16, 2.70), (-1.24, 2.80), (-1.24, 3.02), (-0.40, 3.70), (0.34, 3.82), (0.44, 3.70), (0.40, 3.50), (-0.9, 2.70)], -0.15, 0.15, 'plate', 0.028)
+    k.box((0, -1.243, 2.91), (0.055, 0.02, 0.20), 'glow', 0, lo_bevel=False)
+    k.beam((0, -1.12, 3.125), (0, -0.52, 3.612), 0.055, 0.025, 'glow', 0, lo_bevel=False)
+    # two horns of the Core itself, rising round the light and barred across it
     for s in (-1, 1):
-        k.tube([(s * 0.34, 0.98, 2.92), (s * 0.66, 1.02, 2.86), (s * 0.86, 0.62, 3.0), (s * 0.98, 0.30, 3.12)], 0.055, sides=6)
-        k.tube([(s * 0.30, 0.96, 3.40), (s * 0.60, 0.92, 3.60), (s * 0.80, 0.45, 3.50)], 0.04)
-    # shoulders and the two cannons
+        x0, x1 = sorted((s * 0.60, s * 0.76))
+        horn = k.prism([(0.62, 2.62), (1.00, 2.70), (1.30, 3.14), (1.34, 3.62), (1.16, 4.02), (1.00, 4.08), (1.10, 3.62), (1.02, 3.36), (0.66, 3.30)], x0, x1, 'plate', 0.026)
+        F = horn.face((s, 0, 0)); k.row(F, s * 0.12, -0.45, s * 0.30, 0.10, 4)
+        k.box((s * 0.775, 1.17, 3.40), (0.02, 0.045, 0.42), 'glow', 0, rot=(-4, 0, 0), lo_bevel=False)
+        k.cyl((s * 0.50, 0.40, 3.50), (s * 0.56, 0.50, 3.98), 0.085, 'dark', segs=8, bevel=0.01, r2=0.095)
+        k.cyl((s * 0.553, 0.488, 3.88), (s * 0.563, 0.505, 3.99), 0.115, 'frame', segs=8, bevel=0.01)
+        k.tube([(s * 0.42, 0.92, 2.76), (s * 0.60, 1.08, 2.62), (s * 0.84, 0.70, 2.70), (s * 0.96, 0.34, 3.02)], 0.055, sides=6)
+    k.cyl((-0.66, 1.27, 3.70), (0.66, 1.27, 3.70), 0.045, 'dark', segs=6, bevel=0)
+    k.cyl((0.30, 0.10, 3.70), (0.34, 0.18, 4.34), 0.014, 'dark', segs=4, r2=0.007, bevel=0)
+    # radiators beside the light, a listening head on one side of the crown, a slab welded over the other
+    for s in (-1, 1):
+        for i in range(5):
+            k.box((s * 0.665, 0.88 + i * 0.0, 2.80 + i * 0.085), (0.10, 0.30, 0.028), 'dark', 0, lo_bevel=False)
+        k.tube([(s * 0.64, 0.30, 3.70), (s * 0.80, 0.10, 3.74), (s * 0.84, -0.20, 3.60), (s * 0.80, -0.44, 3.38)], 0.032)
+        k.cyl((s * 0.62, -0.98, 2.62), (s * 0.62, -1.22, 2.56), 0.045, 'dark', segs=6, bevel=0.006)
+        k.beam((s * 0.80, -0.55, 2.50), (s * 0.80, 0.45, 2.50), 0.12, 0.16, 'dark', 0.016)
+        k.row(k.beam((s * 0.88, -0.45, 3.42), (s * 0.88, 0.25, 3.56), 0.07, 0.10, 'yellow', 0.01).face((s, 0, 0)), 0, -0.3, 0, 0.3, 5)
+    k.cyl((-0.42, -0.02, 3.70), (-0.42, 0.0, 3.92), 0.045, 'frame', segs=6, bevel=0.006)
+    hd = k.box((-0.42, -0.04, 3.98), (0.26, 0.24, 0.15), 'plate', 0.018, taper=(0.8, 0.8))
+    k.lathe([(0.055, 0.0), (0.055, 0.05), (0.03, 0.06)], 'glow', segs=6, at=(-0.45, -0.15, 3.965), axis='-Y', bevel=0)
+    k.patch(hd.face((-1, 0, 0)), 0, 0, 0.12, 0.05, 'hazard', t=0.008)
+    core_housing(k, (0, 0.88, 3.10), 24, 0.36, 0.40, core_bone='core')
+    # the shoulders: a hexagonal trunnion on the hull, the cannon hung outside it
     with k.share([(Matrix.Diagonal((-1, 1, 1, 1)), {'cannon_l': 'cannon_r'})]):
-        k.box((0.96, 0.02, 3.20), (0.30, 0.62, 0.46), 'dark', 0.025)
-        sh = k.loft([(3.34, rect(0.66, 1.04)), (3.52, rect(0.70, 1.08)), (3.74, rect(0.44, 0.78))], 'plate', 0.03, M=T(1.20, 0.05, 0))
-        f = sh.face((0, 0, 1), (0, -1, 0)); k.border(f, 0.06); k.bolts(f, 0.11)
-        k.patch(sh.face((1, 0, 0.9)), 0, 0, 0.70, 0.10, 'hazard', t=0.01)
-        k.border(sh.face((0, -1, 0.9)), 0.05)
+        k.lathe([(0.42, 0.80), (0.42, 0.92), (0.34, 0.99)], 'dark', segs=6, at=(0, -0.05, 3.22), axis='X', turn=30, bevel=0.02)
     with k.share([(Matrix.Diagonal((-1, 1, 1, 1)), {'cannon_l': 'cannon_r'})]), k.at(T(1.22, -0.05, 3.22), 'cannon_l'):
-        k.cyl((-0.24, 0, 0), (0.27, 0, 0), 0.12, 'rod', segs=10, bevel=0.01)
-        br = k.loft([(-0.24, rect(0.36, 0.92)), (-0.12, rect(0.44, 1.0)), (0.12, rect(0.44, 1.0)), (0.20, rect(0.36, 0.92))], 'frame', 0.025, M=T(0, -0.10, 0))
-        P = k.armour(br.face((1, 0, 0)), 0.02, 0.05, 'plate', 0.02)
-        k.vent(P, 0.14, 0, 0.30, 0.13, 4)
-        k.lathe([(0.185, 0.58), (0.185, 0.86), (0.135, 0.92), (0.125, 1.50)], 'frame', segs=10, axis='-Y', bevel=0.014)
-        k.lathe([(0.20, 0.66), (0.20, 0.78)], 'hazard', segs=10, axis='-Y', bevel=0.008)
-        for t in (1.02, 1.14, 1.26):
-            k.lathe([(0.155, t), (0.155, t + 0.05)], 'dark', segs=10, axis='-Y', bevel=0.006)
-        k.lathe([(0.14, 1.46), (0.21, 1.52), (0.21, 1.86), (0.18, 1.92), (0.13, 1.92), (0.12, 1.75)], 'plate', segs=8, axis='-Y', turn=22.5, bevel=0.018)
-        k.lathe([(0.125, 1.76), (0.03, 1.78)], 'dark', segs=8, axis='-Y', turn=22.5, bevel=0)
-        for a in (0, 180):
-            with k.at(R('Y', a)):
-                k.box((0.195, -1.69, 0), (0.05, 0.20, 0.10), 'dark', 0, lo_bevel=False)
-        k.piston((0, 0.10, -0.29), (0, -0.88, -0.17), 0.055)
-        k.box((0, 0.44, 0.0), (0.26, 0.16, 0.26), 'dark', 0.02)
+        br = k.loft([(-0.26, rect(0.40, 1.00)), (-0.16, rect(0.46, 1.10)), (0.16, rect(0.46, 1.10)), (0.27, rect(0.34, 0.96))], 'frame', 0.025, M=T(0, 0.02, 0))
+        # the shield: a hexagon on its outer side and a sloped roof, all of it tipping with the gun
+        sh = k.lathe([(0.50, 0.20), (0.54, 0.26), (0.54, 0.32), (0.40, 0.38)], 'plate', segs=6, axis='X', turn=30, bevel=0.022)
+        F = sh.face((1, 0, 0)); k.border(F, 0.06); k.bolts(F, 0.12); k.text(F, 0, 0.0, '01', 0.26)
+        roof = k.loft([(0.22, rect(0.56, 1.02)), (0.33, rect(0.60, 1.08)), (0.45, rect(0.34, 0.80))], 'plate', 0.026, M=T(-0.02, 0.0, 0))
+        F = roof.face((0, 0, 1), (0, 1, 0)); k.border(F, 0.05); k.vent(F, 0, 0.12, 0.18, 0.28, 5)
+        k.patch(roof.face((0, -1, 1.4)), 0, 0, 0.40, 0.10, 'hazard', t=0.01)
+        k.bolts(roof.face((1, 0, 1)), 0.05)
+        # the lance: two rails, cold light in the slot, clamps, a square mouth
+        k.lathe([(0.20, 0.45), (0.20, 0.72), (0.13, 0.78), (0.12, 1.78)], 'dark', segs=8, axis='-Y', turn=22.5, bevel=0.014)
+        for s in (-1, 1):
+            rl = k.box((s * 0.135, -1.20, 0.015), (0.10, 1.10, 0.27), 'plate', 0.02)
+            k.row(rl.face((s, 0, 0)), -0.44, 0, 0.44, 0, 6)
+        k.box((0, -1.24, 0.115), (0.10, 0.92, 0.04), 'glow', 0, lo_bevel=False)
+        for t in (0.86, 1.20, 1.52):
+            k.box((0, -t, 0), (0.44, 0.11, 0.36), 'dark', 0.018)
+        mz = k.lathe([(0.17, 1.64), (0.25, 1.70), (0.25, 1.88), (0.20, 1.93), (0.13, 1.93), (0.12, 1.78)], 'hazard', segs=6, axis='-Y', bevel=0.02)
+        k.lathe([(0.125, 1.79), (0.03, 1.81)], 'dark', segs=6, axis='-Y', bevel=0)
+        k.piston((0, 0.10, -0.30), (0, -0.84, -0.19), 0.06)
+        k.box((0, 0.58, 0.02), (0.30, 0.16, 0.30), 'dark', 0.02)
+        k.tube([(0.10, 0.60, 0.10), (0.14, 0.72, 0.30), (0.0, 0.50, 0.50), (-0.06, 0.30, 0.44)], 0.04)
 
 
 MAKE = {'sentinel': m_sentinel, 'drone': m_drone, 'mender': m_mender, 'colossus': m_colossus}

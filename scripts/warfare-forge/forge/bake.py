@@ -38,11 +38,12 @@ INSTANCE_DATA = {}
 PROBE = {}
 
 
-def unwrap(obj, size=1024, margin_px=2.5):
+def unwrap(obj, size=1024, margin_px=2.5, islands=None):
     """Smart-project, then even out texel density and repack tightly. Smart project's own packing
     (a fixed 0.004 margin per island, thousands of islands on armour) used only ~7% of the map, so
     engraving and bump detail were averaged away in the bake; this packs to ~30%, about 4x the texel
-    density. The gap is a fixed number of pixels at the bake size."""
+    density. The gap is a fixed number of pixels at the bake size. islands(obj): may rescale the UV
+    islands before they are packed (machines.py gives faces the camera never sees less of the map)."""
     bpy.context.view_layer.update()
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
@@ -54,6 +55,8 @@ def unwrap(obj, size=1024, margin_px=2.5):
     bpy.ops.mesh.select_all(action='SELECT')
     bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.001, area_weight=0.6, scale_to_bounds=False)
     bpy.ops.uv.average_islands_scale()
+    if islands:
+        islands(obj)
     bpy.ops.uv.pack_islands(margin_method='FRACTION', margin=margin_px / size, rotate=True, shape_method='CONCAVE')
     bpy.ops.object.mode_set(mode='OBJECT')
 
@@ -515,7 +518,7 @@ def _drop_alpha_cards(obj):
     bm.to_mesh(obj.data); bm.free()
 
 
-def bake(obj, size=1024, out_dir=None, name=None, samples=4, game=None, highpoly=None, high=None):
+def bake(obj, size=1024, out_dir=None, name=None, samples=4, game=None, highpoly=None, high=None, islands=None):
     """Returns the new single (master instance) material. Textures are packed into the .blend and
     written by glTF export. game (or GAME[item id]): {"tris": decimate to this and bake high to low,
     "color"/"normal"/"rough": map sizes; defaults size, size, size // 2}. highpoly (or HIGH[item id]):
@@ -541,7 +544,7 @@ def bake(obj, size=1024, out_dir=None, name=None, samples=4, game=None, highpoly
     cs, ns, rs = game.get('color', size), game.get('normal', size), game.get('rough', size // 2)
     tris = game.get('tris')
     flipped = _outward(obj) if hp else 0
-    unwrap(obj, max(cs, ns))                       # on the full mesh: decimation keeps the islands whole
+    unwrap(obj, max(cs, ns), islands=islands)                       # on the full mesh: decimation keeps the islands whole
     decimate = bool(tris and _tris(obj) > tris) or high is not None
     if high is None:
         high = _high_low(obj, tris if decimate else None) if (decimate or hp) else None
