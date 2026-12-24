@@ -9,6 +9,7 @@ import type { ChatChannel } from './chat';
 import type { WarEvent } from './world';
 import type { Stance, WeaponId } from './rules';
 import type { BagOp } from './bag';
+import { GUN_NAME_MAX } from './guns';
 import { tradeables } from './exchange';
 import { ARENA } from './arena';
 import { STOCK } from './shop';
@@ -176,13 +177,13 @@ const NAME_MAX = 16;
 /** Half of an emoji (a surrogate without its partner): shows as a box and some databases reject it. */
 export const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
 
-/** Trimmed, printable, at most 16 characters (never a split emoji or a trailing space); null when nothing usable is left. */
-export function cleanName(raw: unknown): string | null {
+/** Trimmed, printable, at most `max` characters (never a split emoji or a trailing space); null when nothing usable is left. */
+export function cleanName(raw: unknown, max = NAME_MAX): string | null {
   if (typeof raw !== 'string') return null;
   // eslint-disable-next-line no-control-regex
   const s = raw.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '').replace(LONE_SURROGATE, '').trim();
   // Cut by characters, not UTF-16 units (never half an emoji), then trim again (never a trailing space).
-  const cut = Array.from(s).slice(0, NAME_MAX).join('').trim();
+  const cut = Array.from(s).slice(0, max).join('').trim();
   return cut || null;
 }
 
@@ -233,6 +234,8 @@ export interface BagStateMsg {
   /** Kills to spend and skins bought per gun model, and the skins on the two guns in hand by serial (sim/skins.ts). */
   skins: SkinBook;
   paint: Record<string, string>;
+  /** What your named guns are called, by serial. */
+  names?: Record<string, string>;
   /** Their pets (sim/pets.ts). */
   pets?: PetBook;
   /** Medicine being used: [item id, sim time it takes effect]. */
@@ -280,6 +283,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
     case 'use': return uid !== null ? { op: 'use', uid } : null;
     case 'buySkin':
     case 'paint': return typeof r['id'] === 'string' && skinDef(r['id']) && (r['hand'] === 0 || r['hand'] === 1) ? { op: r['op'], hand: r['hand'], id: r['id'] } : null;
+    case 'name': return uid !== null && typeof r['name'] === 'string' ? { op: 'name', uid, name: cleanName(r['name'], GUN_NAME_MAX) ?? '' } : null;
     case 'arena': switch (r['do']) {
       case 'watch': case 'leave': return { op: 'arena', do: r['do'] };
       case 'fight': return r['size'] === 1 || r['size'] === 2 ? { op: 'arena', do: 'fight', size: r['size'] } : null;

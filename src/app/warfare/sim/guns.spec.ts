@@ -3,7 +3,7 @@ import { drainLedger } from './ledger';
 import { HAVEN_RADIUS, MAP_PX, TILE, WEAPONS } from './rules';
 import {
   createArmory, damageBonusPct, fitAttachment, gunDamage, gunPlayerKill, gunRecord, gunSummary, gunZombieKill,
-  issueGun, nameGun, playerKillKp, settleKillLoot, tierFor, type Holder,
+  dropGun, issueGun, nameGun, transferGun, playerKillKp, settleKillLoot, tierFor, type Holder,
 } from './guns';
 import { applyBagOp } from './bag';
 import { createLedger } from './ledger';
@@ -45,20 +45,35 @@ describe('Warfare guns: serials, records and lineage', () => {
     gunPlayerKill(a, l, 4, g.serial, who('b', 50), 0, 40);
     gunPlayerKill(a, l, 5, g.serial, who('c', 1), 3, 40);
     gunPlayerKill(a, l, 6, g.serial, who('d', 1), 0, 40);
-    const s = gunSummary(a, g.serial, 'me')!;
+    const s = gunSummary(a, g.serial)!;
     expect(s.kills).toEqual({ walker: 1, player: 5 });
     expect(s.kp).toBe(1 + 12 + 20 + 35 + 10);
     expect(s.longestKill).toBe(300);
     expect(s.trophies.map(t => t.victim)).toEqual(['c', 'b', 'a']);
     expect(s.killsThisOwner).toBe(6);
-    // Push it to Veteran: two tier rows, and the owner who got it there may name it, once.
+    // Push it to Veteran: two tier rows.
     for (let i = 0; i < 1000; i++) gunZombieKill(a, l, 10 + i, g.serial, 'walker', 10, { x: 0, y: 0 });
     expect(gunRecord(a, g.serial)!.tier).toBe(2);
     expect(drainLedger(l).filter(r => r.kind === 'gunTier').map(r => r.tier)).toEqual([1, 2]);
     expect(nameGun(a, l, 2000, g.serial, who('x'), 'Nope')).toBeFalse();
     expect(nameGun(a, l, 2000, g.serial, who('me'), 'Old Faithful')).toBeTrue();
-    expect(nameGun(a, l, 2001, g.serial, who('me'), 'Again')).toBeFalse();
     expect(gunRecord(a, g.serial)!.name).toBe('Old Faithful');
+  });
+
+  it('takes a name from whoever owns it, and its lineage keeps what each owner called it', () => {
+    const a = createArmory(), l = createLedger();
+    const g = issueGun(a, l, 0, 'ridgeback', who('me'));
+    expect(nameGun(a, l, 1, g.serial, who('me'), '  Mercy ')).toBeTrue();
+    expect(nameGun(a, l, 2, g.serial, who('me'), 'Mercy')).toBeFalse();
+    dropGun(a, l, 3, g.serial, who('me'));
+    expect(nameGun(a, l, 4, g.serial, who('you'), 'Mine')).toBeFalse();
+    transferGun(a, l, 5, g.serial, who('you'), 'found');
+    expect(g.name).toBe('Mercy');
+    expect(nameGun(a, l, 6, g.serial, who('you'), 'Widow')).toBeTrue();
+    expect(g.owners.map(o => o.named)).toEqual(['Mercy', 'Widow']);
+    expect(nameGun(a, l, 7, g.serial, who('you'), '')).toBeTrue();
+    expect(g.name).toBeNull();
+    expect(g.owners.map(o => o.named)).toEqual(['Mercy', undefined]);
   });
 
   it('adds tier and attachment damage, capped at +60%', () => {
