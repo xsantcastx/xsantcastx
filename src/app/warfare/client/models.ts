@@ -428,7 +428,11 @@ export class WarModels {
   }
 
   /** One of the machines (client/machines3d.ts): the file as it is, and the android as a figure with the soldiers' layers. */
-  async machine(kind: string): Promise<GLTF | null> { return this.file(`characters/machine_${kind}`); }
+  async machine(kind: string): Promise<GLTF | null> {
+    const g = await this.file(`characters/machine_${kind}`);
+    if (g && kind === 'android') this.noteEyes(g); // its visor burns by night like the eyes of the dead
+    return g;
+  }
   android(): Group | null {
     const g = this.files.get('characters/machine_android');
     return g ? this.wrap(cloneSkinned(g.scene), g.animations, true) : null;

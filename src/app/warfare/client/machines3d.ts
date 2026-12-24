@@ -13,7 +13,7 @@ import {
   AdditiveBlending, CircleGeometry, Color, Euler, Group, InstancedMesh, type Material, Matrix4, type Mesh, MeshBasicMaterial, type MeshStandardMaterial, type Object3D, Quaternion, type Scene, type SkinnedMesh, Vector3,
 } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { isMachine, type MachineEvent, type MachineKind } from '../sim/machines';
+import { isMachine, type MachineEvent, type MachineKind, MACHINES } from '../sim/machines';
 import { TILE } from '../sim/rules';
 import type { World, Zombie } from '../sim/world';
 import { animateSoldier, makeSoldierMesh } from './figures';
@@ -114,7 +114,7 @@ export class MachineArt {
     if (this.asked || !models) return;
     this.asked = true;
     for (const kind of KINDS) void models.machine(kind).then(g => {
-      g?.scene.traverse(o => { const mat = (o as Mesh).material as MeshStandardMaterial | undefined; if (mat?.isMeshStandardMaterial) this.lights.add(mat); });
+      if (kind !== 'android') g?.scene.traverse(o => { const mat = (o as Mesh).material as MeshStandardMaterial | undefined; if (mat?.isMeshStandardMaterial) this.lights.add(mat); });
       this.files.set(kind, g?.scene ?? null);
     });
   }
@@ -145,7 +145,7 @@ export class MachineArt {
       if (!mesh.isMesh) return;
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false; // bounds are those of the pose it was made in, and they are few
-      if (!file && (mesh.material as MeshStandardMaterial).isMeshStandardMaterial) { edgeLit(mesh.material as MeshStandardMaterial, 'soldier'); this.dress(mesh.material as Material); }
+      if (!file && kind !== 'android' && (mesh.material as MeshStandardMaterial).isMeshStandardMaterial) { edgeLit(mesh.material as MeshStandardMaterial, 'soldier'); this.dress(mesh.material as Material); }
     });
     const yaw = z.aim ?? z.wander;
     return {
@@ -208,15 +208,16 @@ export class MachineArt {
     this.combat.ends.push({ x: x2, z: z2, h: 0.92, dx: (x2 - x) / d, dz: (z2 - z) / d, wall: true });
   }
 
-  private at(x: number, z: number, reach: number): Mech | null {
-    let best: Mech | null = null, near = reach;
-    for (const m of this.mechs.values()) { const d = Math.hypot(m.x - x, m.z - z); if (d < near) { near = d; best = m; } }
+  /** The machine a hit at (x, z) belongs to; one of the dead beside it bleeds as ever. */
+  private at(x: number, z: number): Mech | null {
+    let best: Mech | null = null, near = 1;
+    for (const m of this.mechs.values()) { const d = Math.hypot(m.x - x, m.z - z) / (MACHINES[m.kind].radius / TILE + 0.35); if (d < near) { near = d; best = m; } }
     return best;
   }
 
   /** A bullet hit something at world (px): true if it was a machine, and then the sparks are drawn. */
   hit(x: number, y: number): boolean {
-    const m = this.at(x / TILE, y / TILE, 1.3);
+    const m = this.at(x / TILE, y / TILE);
     if (!m) return false;
     const shot = this.combat.ends.find(e => Math.hypot(e.x - x / TILE, e.z - y / TILE) < 0.6), dx = shot?.dx ?? 0, dz = shot?.dz ?? 0;
     // From behind, on the two that keep their core there (sim/machines.ts counts it double).
@@ -496,7 +497,7 @@ export class MachineArt {
         d = mat.clone();
         d.emissiveIntensity = 0;
         d.color.multiply(new Color(0x77706a));
-        edgeLit(d, 'soldier');
+        if (!d.flatShading) edgeLit(d, 'soldier'); // the plain soldier's paint has no normal to light
         this.dress(d);
         this.dead.set(mat, d);
       }
