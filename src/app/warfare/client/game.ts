@@ -49,6 +49,7 @@ import { addToBag } from '../sim/inventory';
 import { blade, BUTT, inHand } from '../sim/arms';
 import { skinKill, type SkinView, skinView } from '../sim/skins';
 import type { StashView } from './stash-ui';
+import { kitView } from '../sim/kits';
 import { nextPagePrice, STASH, stashOf } from '../sim/stash';
 import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/shop';
 import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challenges';
@@ -387,7 +388,7 @@ export class WarfareGame {
       view: () => this.bagView(),
       rev: () => this.bagRev(),
       armour: () => ({ n: this.me.armour, max: this.me.maxArmour ?? 0 }),
-      op: (o: BagOp) => { const ok = this.bagOp(o); if (ok && o.op.includes('stash')) this.save(); return ok; },
+      op: (o: BagOp) => { const ok = this.bagOp(o); if (ok && /stash|kit/.test(o.op)) this.save(); return ok; },
       stash: () => this.stashView(),
       shop: () => this.shop(),
       trade: (o: BagOp) => this.trade(o),
@@ -601,6 +602,7 @@ export class WarfareGame {
     return {
       open, cols: BAG_COLS, rows: STASH.rows, scrap: me.scrap ?? 0, next: nextPagePrice(pages.length),
       pages: pages.map(p => cellsOf(p, uid => size(p.items.get(uid)!), uid => this.gunCell(p.items.get(uid)!)).items),
+      kits: open ? stashOf(this.world, me).kits?.map(k => k && kitView(this.world, me, stashOf(this.world, me), k)) : undefined,
     };
   }
 

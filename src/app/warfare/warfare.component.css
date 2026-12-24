@@ -914,7 +914,30 @@
 :host ::ng-deep .wf-b-snew.wf-b-c-poor { color: rgb(230 80 64); }
 :host ::ng-deep .wf-b-sort { margin-left: auto; }
 :host ::ng-deep .wf-b-safe { margin: 6px 0 0; text-align: center; font: 400 16px var(--wf-serif); color: var(--wf-good); }
-:host ::ng-deep .wf-b-store { min-height: 44px; margin-right: 12px; white-space: nowrap; }
+:host ::ng-deep .wf-b-safe.wf-b-c-poor { color: rgb(240 110 92); }
+:host ::ng-deep .wf-b-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font: 400 17px var(--wf-serif); color: rgb(200 184 150); text-align: center; }
+:host ::ng-deep .wf-b-kits { display: none; }
+:host ::ng-deep .wf-b-kitting :is(.wf-b-stabs, .wf-b-grid) { display: none; }
+/* As big as the page it stands in for, so nothing jumps. */
+:host ::ng-deep .wf-b-kitting .wf-b-kits { display: flex; flex-direction: column; gap: 4px; width: calc(var(--cell) * 10 + 12px); height: calc(var(--cell) * var(--rows) + 62px); }
+:host ::ng-deep .wf-b-kit { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 4px; background: rgb(3 4 10 / 0.75); border: 1px solid rgb(84 80 72); }
+:host ::ng-deep .wf-b-kpics { display: flex; gap: 2px; height: min(var(--cell), 38px); }
+:host ::ng-deep .wf-b-kpics:empty { display: none; }
+:host ::ng-deep .wf-b-kpic { position: relative; flex: 0 0 calc((100% - 16px) / 9); display: grid; place-items: center; overflow: hidden; background: rgb(16 20 60 / 0.75); border: 1px solid rgb(50 58 120); box-sizing: border-box; }
+:host ::ng-deep .wf-b-kwide { flex-basis: calc((100% - 16px) / 4.5 + 2px); }
+:host ::ng-deep .wf-b-kpic .wf-b-icon { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+:host ::ng-deep .wf-b-kpic .wf-b-qty { font-size: 12px; }
+:host ::ng-deep .wf-b-kmore { font: 400 14px var(--wf-serif); color: rgb(220 186 124); }
+:host ::ng-deep .wf-b-lack { background: rgb(90 12 10 / 0.85); border-color: rgb(200 60 48); }
+:host ::ng-deep .wf-b-lack .wf-b-icon { opacity: 0.45; }
+:host ::ng-deep .wf-b-kfoot { display: flex; align-items: center; gap: 4px; }
+:host ::ng-deep .wf-b-kname { margin-right: auto; font: 400 16px var(--wf-display); color: rgb(226 190 120); white-space: nowrap; }
+:host ::ng-deep .wf-b-kfoot .wf-b-btn { min-width: 44px; padding: 0 12px; white-space: nowrap; }
+:host ::ng-deep .wf-b-kwear { border-color: rgb(196 158 92); }
+:host ::ng-deep .wf-b-kwear.on { color: var(--wf-good); }
+:host ::ng-deep .wf-b-kitsb.on { color: rgb(255 255 255); border-color: rgb(196 158 92); }
+:host ::ng-deep .wf-b-store { min-height: 44px; margin-right: 6px; padding: 0 9px; letter-spacing: 0.02em; white-space: nowrap; }
+:host ::ng-deep .wf-b-stashing .wf-b-gold { width: 120px; }
 
 /* Hover card, D2R-style: black glass, centred lines, the name in its rarity colour. */
 :host ::ng-deep .wf-b-card {
@@ -962,7 +985,9 @@
 :host ::ng-deep .wf-b-small .wf-b-stabs { gap: 2px; margin: 0 -8px 6px; }
 :host ::ng-deep .wf-b-small :is(.wf-b-sort, .wf-b-snew) { font-size: 14px; letter-spacing: 0; }
 :host ::ng-deep .wf-b-small .wf-b-safe { margin-top: 3px; font-size: 14px; line-height: 17px; }
-:host ::ng-deep .wf-b-small.wf-b-stashing .wf-b-gold { width: 130px; }
+:host ::ng-deep .wf-b-small.wf-b-stashing .wf-b-gold { width: 96px; }
+:host ::ng-deep .wf-b-small .wf-b-store { margin-right: 4px; padding: 0 7px; font-size: 15px; letter-spacing: 0; }
+:host ::ng-deep .wf-b-small .wf-b-kfoot .wf-b-btn { padding: 0 8px; font-size: 15px; letter-spacing: 0; }
 :host ::ng-deep .wf-b-upright .wf-b-stage { flex-direction: column; justify-content: flex-end; gap: 40px; padding: 40px 4px 8px; }
 
 /* Phones: the Bag button never sits on the armour orb (it did, top right). Tall: under the orb, mirroring
