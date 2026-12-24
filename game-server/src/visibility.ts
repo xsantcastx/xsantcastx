@@ -9,6 +9,7 @@ import { handStats } from '../../src/app/warfare/sim/bag';
 import { dailyOf } from '../../src/app/warfare/sim/challenges';
 import { itemDef } from '../../src/app/warfare/sim/items';
 import { TILE } from '../../src/app/warfare/sim/rules';
+import { LOUD } from '../../src/app/warfare/sim/secret';
 import { skyNoise } from '../../src/app/warfare/sim/weather';
 import { GUN_NOISE } from '../../src/app/warfare/sim/zombies';
 import { partyOf, sameParty } from '../../src/app/warfare/sim/party';
@@ -88,6 +89,8 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       case 'horde': if (e.who === me.id || Math.hypot(e.x - me.x, e.y - me.y) < KING_NEAR) out.push(e); break;
       // Zombies vs Humans (sim/siege.ts): who turned and what comes is for everyone; a scream for whoever is near enough.
       case 'siege': out.push(e); break;
+      // What the night hides: each step is said to everybody, the small things to whoever stands near.
+      case 'secret': if (LOUD.has(e.what) || e.who === me.id || Math.hypot(e.x - me.x, e.y - me.y) < KING_NEAR) out.push(e); break;
       case 'howl': if (Math.hypot(e.x - me.x, e.y - me.y) < BLAST_HEARD) out.push(e); break;
       case 'pop': if (canSee(w, me, e.x, e.y)) out.push(e); break;
       // Who went down in the pit is for those who see it; a payout for whoever it is paid to.

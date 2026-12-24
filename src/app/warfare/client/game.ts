@@ -11,7 +11,7 @@ import {
 } from '../sim/rules';
 import { SOLDIER_RADIUS, type Stance, STANCES, VISION_RANGE } from '../sim/rules';
 import { statsOf, type SoldierStats } from '../sim/ledger';
-import { crown, paintMap, trefoil, WarHud, type ChipTone } from './hud-dom';
+import { crown, flame, paintMap, trefoil, WarHud, type ChipTone } from './hud-dom';
 import { buildBattleMap } from '../sim/battle-map';
 import { activeGunSummary, addSoldier, aimEnd, canSee, gogglesOn, torchLit, headOf, lineOfSight, lootAtHand, createWorld, drainEvents, idleInput, setInput, step, visionFan, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 import { ARENA, type ArenaOp, bodyOf, everybody, seatOf } from '../sim/arena';
@@ -45,7 +45,7 @@ import { applyBagOp, type BagOp, bestMedicine, type Blip, handStats, heartbeat, 
 import { BAG_COLS, bagRows, type ItemInst } from '../sim/inventory';
 import { GUN_CLASS, HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, ITEMS, type Mount } from '../sim/items';
 import { hasRoomFor, LOOT_REACH, materialise, nearestCrate, nearestPile, rarityRank, sizer, spill, takeFromPile } from '../sim/loot';
-import { holdsLoot } from '../sim/map';
+import { circleFree, holdsLoot } from '../sim/map';
 import { addToBag } from '../sim/inventory';
 import { blade, BUTT, inHand } from '../sim/arms';
 import { skinKill, type SkinView, skinView } from '../sim/skins';
@@ -73,7 +73,9 @@ import { SkillCards } from './skill-cards';
 import type { SkillOp, SkillTreeScreen } from './skill-ui';
 import { bestRarity } from './loot-beams';
 import { WarSound } from './sound';
-import { siegeNotice, type SiegeScreen, siegeScreen } from './siege-view';
+import { BOSSES, secretNews, siegeNotice, type SiegeScreen, siegeScreen } from './siege-view';
+import { ANVIL, anvilAt, ashOf, atAnvil, type Forged, forge, levelInHand, nextCost, payAsh } from '../sim/anvil';
+import { lanternHere, secretFall } from '../sim/secret';
 import { SIEGE, siegeStart, type SiegeView, siegeView } from '../sim/siege';
 import { FRONT_ROOM, SIEGE_ROOM } from '../sim/protocol';
 import { PARTY_MAX, sameParty } from '../sim/party';
@@ -697,7 +699,7 @@ export class WarfareGame {
     this.tagBoxes = [];
     for (const z of s.world.zombies) {
       if (!this.onScreen(z.x, z.y)) continue;
-      if (z.kind === 'king' || z.kind === 'foreman') { this.bossBar(z); continue; }
+      if (BOSSES.has(z.kind)) { this.bossBar(z); continue; }
       if (z.hp >= z.maxHp) continue;
       const p = this.view.toScreen(z.x, z.y, 1.45);
       this.bar(p.x, p.y, 26, z.hp, '#7c9a5a');
@@ -997,7 +999,7 @@ export class WarfareGame {
       const feet = this.view.toScreen(o.x, o.y), top = this.view.toScreen(o.x, o.y, tall), off = Math.abs(px - feet.x);
       if (off < near && py < feet.y + 6 && py > top.y - 4 && this.sees(o.x, o.y, head)) { best = o; near = off; }
     };
-    for (const z of this.world.zombies) look(z, z.kind === 'king' || z.kind === 'foreman' ? 2.5 : 1.6);
+    for (const z of this.world.zombies) look(z, BOSSES.has(z.kind) ? 2.5 : 1.6);
     for (const s of everybody(this.world)) if (s !== this.me && s.alive && !(this.world.siege && this.friend(s.id))) look(s, s.stance === 'prone' ? 0.6 : s.stance === 'crouch' ? 1.1 : 1.6, headOf(s));
     return best;
   }
@@ -1056,6 +1058,7 @@ export class WarfareGame {
   private consumeEvents(): void {
     for (const e of drainEvents(this.world)) {
       if (e.type === 'siege') { this.siegeNews(e); this.sound.event(e); continue; }
+      if (e.type === 'secret') { this.secretSaid(e); this.live?.siege?.event(e); this.sound.event(e); continue; }
       this.social.onEvent(e);
       this.sound.event(e);
       if (e.type === 'heard') continue; // only a sound
@@ -1156,7 +1159,7 @@ export class WarfareGame {
 
   private showSiege(): void {
     const { me, world } = this;
-    this.round = siegeView(world, ME);
+    this.round = this.view.round = siegeView(world, ME);
     this.deadMax = me.alive && me.risen ? Math.max(this.deadMax, me.hp) : 0;
     const alone = ![...world.soldiers.values()].some(s => s !== me && !s.bot) && !this.net;
     const v = siegeScreen(this.round, me, world.time, alone), said = JSON.stringify(v);
@@ -1175,6 +1178,69 @@ export class WarfareGame {
     else if (e.what === 'turned') { if (!mine) this.tell(t(e.n === 1 ? 'warfare.siege.turned1' : 'warfare.siege.turned', { name: e.name ?? '?', n: e.n })); }
     else if (e.what === 'wave') { big('wave', { n: e.n }, NEW_DEAD[e.n] ?? ''); this.shake = Math.max(this.shake, SHAKE_PX * 0.4); }
     else if (e.what === 'last') { if (mine) big('youLast', {}, 'youLastSub'); else this.tell(t('warfare.siege.last', { name: e.name ?? '?' })); }
+  }
+
+  /** The Anvil and the secret (sim/anvil.ts, sim/secret.ts): the big steps in gold for the living, the rest in one line. */
+  private secretSaid(e: Extract<WarEvent, { type: 'secret' }>): void {
+    const said = secretNews(e, ME, this.host.t, this.me.guns[this.me.active].id);
+    if (!said) return;
+    if (said.sub === undefined || !this.me.alive || this.me.risen) this.tell(said.text);
+    else this.feedback.won(said.text, said.sub);
+    if (e.what === 'came' || e.what === 'laid') this.shake = Math.max(this.shake, SHAKE_PX);
+  }
+
+  /** Your Ash over the rounds, out of what the next level of this gun costs, and a mark for each level it has. */
+  private drawAsh(x: number, y: number, align: 'left' | 'right'): void {
+    if (!this.world.siege) return;
+    const g = this.ctx, cost = nextCost(this.world, this.me), ash = ashOf(this.world, ME), k = levelInHand(this.world, this.me);
+    const line = cost === null ? String(ash) : `${ash} / ${cost}`, color = cost !== null && ash >= cost ? '#ffcf5a' : '#e0a066';
+    g.font = '600 14px Alegreya, Georgia, "Times New Roman", serif';
+    const w = g.measureText(line).width, left = align === 'left' ? x : x - w - 16 - k * 9;
+    flame(g, left + 5, y - 5, 6);
+    text(g, line, left + 15, y, 14, color, 'left');
+    for (let i = 0; i < k; i++) {
+      const cx = left + 24 + w + i * 9;
+      g.fillStyle = '#ff9a3a'; g.strokeStyle = '#1a0a02'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(cx, y - 10); g.lineTo(cx + 4, y - 5); g.lineTo(cx, y); g.lineTo(cx - 4, y - 5); g.closePath(); g.stroke(); g.fill();
+    }
+  }
+
+  /** At the Anvil: what the next level costs. At a dark lantern: light it. The order is sim/world.ts's: they take the key before any loot. */
+  private drawAnvilHint(): boolean {
+    const me = this.me, w = this.world, t = this.host.t;
+    if (!w.siege) return false;
+    const at = atAnvil(w, me) && anvilAt(w);
+    if (at) {
+      const cost = nextCost(w, me), ash = ashOf(w, me.id);
+      if (cost === null) this.prompt(at.x, at.y, 1.5, 'E', t('warfare.anvil.top'), { off: true });
+      else if (ash < cost) { if (this.round?.phase === 'night' && !this.feedback.saying) this.prompt(at.x, at.y, 1.5, 'E', t('warfare.anvil.short', { n: cost - ash }), { off: true }); }
+      else this.prompt(at.x, at.y, 1.5, 'E', t('warfare.anvil.use', { k: levelInHand(w, me) + 1, n: cost }));
+      return true;
+    }
+    const lamp = lanternHere(w, me);
+    if (lamp) this.prompt(lamp.x, lamp.y, 1.6, 'E', t('warfare.secret.light'));
+    return !!lamp;
+  }
+
+  /** For the living: the boss, the hungry Anvil, or the Anvil when you can pay for the next level. */
+  private anvilWay(): Pointer[] {
+    const v = this.round, me = this.me, w = this.world, t = this.host.t;
+    if (!v || v.phase === 'over' || !v.anvil) return [];
+    const m = (x: number, y: number) => metres(Math.hypot(x - me.x, y - me.y));
+    const boss = v.secret?.boss, [x, y] = v.anvil;
+    if (boss) return [{ x: boss[0], y: boss[1], color: '255, 138, 42', label: t('warfare.secret.wayBoss', { m: m(...boss) }) }];
+    if (v.secret?.stage === 1 && v.secret.fed < v.secret.need) return [{ x, y, color: '255, 138, 42', label: t('warfare.secret.wayFeed', { k: v.secret.fed, n: v.secret.need, m: m(x, y) }) }];
+    const cost = nextCost(w, me);
+    return cost !== null && ashOf(w, me.id) >= cost && !atAnvil(w, me) ? [{ x, y, color: '255, 206, 96', label: t('warfare.anvil.way', { m: m(x, y) }) }] : [];
+  }
+
+  /** Over the hungry Anvil itself: how much it has had. */
+  private drawHunger(): void {
+    const s = this.round?.secret, a = this.round?.anvil;
+    if (!s || !a || s.stage !== 1 || !this.onScreen(a[0], a[1])) return;
+    const p = this.view.toScreen(a[0], a[1], 1.9);
+    this.tag(this.host.t('warfare.secret.fed', { k: s.fed, n: s.need }), p.x, p.y - 8, '#ffb35a');
+    this.bar(p.x, p.y, 64, s.need ? s.fed / s.need : 0, '#ff8a2a');
   }
 
   /** The last human is given away to everyone else. */
@@ -1587,7 +1653,7 @@ export class WarfareGame {
   private drawTags(): void {
     const g = this.ctx;
     for (const z of this.world.zombies) {
-      if (z.kind === 'king' || z.kind === 'foreman') { this.bossBar(z); continue; }
+      if (BOSSES.has(z.kind)) { this.bossBar(z); continue; }
       if (z.hp >= z.maxHp || !this.onScreen(z.x, z.y) || !this.sees(z.x, z.y)) continue;
       const p = this.view.toScreen(z.x, z.y, 1.45);
       this.bar(p.x, p.y, 26, z.hp / z.maxHp, '#7c9a5a');
@@ -1683,6 +1749,13 @@ export class WarfareGame {
     });
   }
 
+  /** Where a plate this long may have its middle and still be whole on the screen. */
+  private within(label: string, x: number): number {
+    this.ctx.font = '700 11px Cinzel, Georgia, "Times New Roman", serif';
+    const half = this.ctx.measureText(label).width / 2 + 9;
+    return Math.max(half, Math.min(this.w - half, x));
+  }
+
   private tag(name: string, x: number, y: number, color: string): { x0: number; y0: number; x1: number; y1: number; cx: number } {
     const g = this.ctx;
     g.font = '700 11px Cinzel, Georgia, "Times New Roman", serif';
@@ -1719,9 +1792,9 @@ export class WarfareGame {
   private bossBar(z: Zombie): void {
     if (!this.onScreen(z.x, z.y) || !this.sees(z.x, z.y)) return;
     const g = this.ctx, p = this.view.toScreen(z.x, z.y, 2.5), w = this.w < 900 ? 78 : 110, k = Math.max(0, z.hp / z.maxHp);
-    if (z.kind === 'king') crown(g, p.x, p.y - 12, 9); else trefoil(g, p.x, p.y - 13, 10);
+    if (z.kind === 'king') crown(g, p.x, p.y - 12, 9); else if (z.kind === 'lamplighter') flame(g, p.x, p.y - 12, 9); else trefoil(g, p.x, p.y - 13, 10);
     g.fillStyle = '#0a0808'; g.fillRect(Math.round(p.x - w / 2) - 2, Math.round(p.y) - 1, w + 4, 9);
-    g.strokeStyle = z.kind === 'king' ? '#b8862f' : '#8fbf2f'; g.lineWidth = 1; g.strokeRect(Math.round(p.x - w / 2) - 1.5, Math.round(p.y) - 0.5, w + 3, 8);
+    g.strokeStyle = z.kind === 'king' ? '#b8862f' : z.kind === 'lamplighter' ? '#d9772b' : '#8fbf2f'; g.lineWidth = 1; g.strokeRect(Math.round(p.x - w / 2) - 1.5, Math.round(p.y) - 0.5, w + 3, 8);
     g.fillStyle = '#b3231b'; g.fillRect(Math.round(p.x - w / 2), Math.round(p.y) + 1, Math.round(w * k), 5);
   }
 
@@ -1796,12 +1869,13 @@ export class WarfareGame {
     if (me.alive && !me.risen) {
       if (!me.inSafe) this.drawStashes();
       if (!this.world.siege) this.drawPoint();
-      if (!this.drawTalkHint() && !this.drawStashHint() && !this.drawWallHint() && !this.drawCrateHint() && !this.drawHeadHint() && !this.drawLootHint()) this.drawDoorHint();
+      this.drawHunger();
+      if (!this.drawAnvilHint() && !this.drawTalkHint() && !this.drawStashHint() && !this.drawWallHint() && !this.drawCrateHint() && !this.drawHeadHint() && !this.drawLootHint()) this.drawDoorHint();
       this.drawHeal();
       this.drawGains();
       for (const p of this.pointers()) {
         const at = drawPointer(g, p, me, (x, y) => this.view.toScreen(x, y), { w: this.w, h: this.h }, now);
-        if (at) this.tag(p.label, at.x, at.y, `rgb(${p.color})`);
+        if (at) this.tag(p.label, this.within(p.label, at.x), at.y, `rgb(${p.color})`);
       }
     }
     this.drawHeartbeat();
@@ -1865,7 +1939,7 @@ export class WarfareGame {
   /** Where to go: the guide's next step, your dropped bag, and Haven when you are bitten, hurt or carrying Scrap. */
   private pointers(): Pointer[] {
     const me = this.me, t = this.host.t, out: Pointer[] = [];
-    if (this.world.siege) return this.lastHuman();
+    if (this.world.siege) return [...this.anvilWay(), ...this.lastHuman()];
     if (this.atKeeper() || this.atStash()) return out; // the button to talk to them stands where the arrows would
     const m = (x: number, y: number) => metres(Math.hypot(x - me.x, y - me.y));
     const c = MAP_PX / 2;
@@ -2441,6 +2515,7 @@ export class WarfareGame {
       text(g, tail, x, y, 13, '#7a6a52', 'right');
       text(g, String(gun.ammo), x - tw, y, 16, low ? '#e8574a' : '#d9c08a', 'right');
     }
+    this.drawAsh(x, y - (this.host.touch && this.h < 600 ? 20 : 21), align);
     // What the throw key throws, under the rounds; a phone has it on the button.
     const held = this.host.touch ? undefined : inHand(me);
     if (held) text(g, `G  ${this.host.t(`warfare.item.${held.id}`)}${held.qty > 1 ? ` ×${held.qty}` : ''}`, x, y + 16, 12, '#8d7a5c', 'left');
@@ -2541,6 +2616,7 @@ export class WarfareGame {
       if (e.code === 'KeyH' && !e.repeat) this.heal();
       const go = e.code === 'KeyE' ? this.useHere() : null;
       if (go) { this.keys.delete(e.code); if (!e.repeat) go(); return; }
+      if (e.code === 'KeyE' && !e.repeat) this.pressedUse = true;
       if (e.code === 'KeyQ') this.pressedSwap = this.me.active === 0 ? 1 : 0;
       if (e.code === 'KeyC') this.pressedStance = this.me.stance === 'crouch' ? 'stand' : 'crouch';
       if (e.code === 'KeyM' && this.hasMap()) this.mapOpen = !this.mapOpen;
@@ -2608,6 +2684,21 @@ export class WarfareGame {
         else if (to === 'wave') g.waveAt = 0;
         else if (to === 'dawn') w.time = g.until - 0.1;
         else for (const s of w.soldiers.values()) if (s !== this.me && !s.risen) { s.alive = false; s.respawnAt = w.time + 0.5; g.turned.set(s.id, w.time); rise(w, s, 'siege', 'risen', true); }
+      },
+      /** The Anvil and the secret (offline): Ash to spend, the gun in hand at a level, and the quest's next step at once. */
+      ash: (n: number) => payAsh(this.world, this.me, n),
+      forged: (k?: Forged) => { if (k) forge(this.world, this.me, k); return { level: levelInHand(this.world, this.me), ash: ashOf(this.world, ME), mag: handStats(this.world, this.me).magazine }; },
+      secret: () => { const q = this.world.siege?.secret; return q ? { ...q, boss: this.world.zombies.find(z => z.id === q.boss) } : null; },
+      /** The Anvil has all it wants, and he has fallen: as if you had done it. */
+      feedAnvil: () => { const w = this.world, q = w.siege!.secret!; for (let n = q.need - q.fed; n > 0; n--) secretFall(w, { id: -1, x: q.anvil.x, y: q.anvil.y } as Zombie, this.me); },
+      layBoss: () => { const w = this.world, z = w.zombies.find(o => o.id === w.siege!.secret!.boss); if (z) secretFall(w, z, this.me); },
+      /** Stand beside the Anvil, lantern `i`, drummer `i` or the machine. */
+      stageSecret: (at: 'anvil' | 'lantern' | 'drummer' | 'machine', i = 0, off = 1.3) => {
+        const q = this.world.siege!.secret!, o = at === 'anvil' ? q.anvil : at === 'machine' ? q.machine : at === 'lantern' ? q.lanterns[i] : q.drummers[i];
+        for (let a = Math.PI / 4; a < 7; a += Math.PI / 4) {
+          const x = o.x + Math.cos(a) * off * TILE, y = o.y + Math.sin(a) * off * TILE;
+          if (circleFree(this.world.map, x, y, SOLDIER_RADIUS)) { this.me.x = x; this.me.y = y; return; }
+        }
       },
       state: () => ({
         x: this.me.x, y: this.me.y, alive: this.me.alive, inSafe: this.me.inSafe, hp: this.me.hp,
