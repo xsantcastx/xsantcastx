@@ -334,6 +334,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > else gets a look drawn from their id until looks travel online. The Howler (bone white, cold light) and the Brute (raw, spined,
 > embers) have looks of their own, and Crawlers wear the townsfolk's clothes.
 
+> **2026-12-24, guns you can build (owner: "very customizable", "go full throttle"):** barrels, stocks and grips join the
+> attachments (eight mounts, eight new parts from the Forge), every part shows on the gun in the street, on yours and on other
+> players'; eight patterned finishes (woods, digital, tiger, contour, hazard, carbon, damascus, cinder) on a second ladder of kills,
+> the first at 40; the gun screen says in words what each part does. Watch: real phone speed with many dressed guns in view.
+> Card: `docs/warfare/design/gun-screen.md`.
+
 > **2026-12-24, Warfare's gun screen (owner: "the guns should have the stats like this", with Modern Warfare's gunsmith):**
 > click your gun in the Bag ("Customize") or in the Locker. The gun large with its attachments on it, a label at every
 > mount, seven bars that are the numbers the fight uses (`sim/gun-bars.ts`), rounds, skin and war record. Whoever owns a

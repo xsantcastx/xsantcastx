@@ -95,7 +95,7 @@ describe('Warfare: gun skins', () => {
     kills(w, me, 24);
     expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'ash' })).toBeFalse(); // one short, and Scrap is no help
     kills(w, me, 36);
-    expect(w.events.filter(e => e.type === 'skinReady').length).toBe(1);
+    expect(w.events.flatMap(e => (e.type === 'skinReady' ? [e.name] : []))).toEqual(['ash', 'woodland']); // the first of each ladder, once
     expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'moss' })).toBeFalse(); // Ash comes first
     expect(applyBagOp(w, me, { op: 'paint', hand: 0, id: 'ash' })).toBeFalse(); // not bought
     expect(applyBagOp(w, me, { op: 'buySkin', hand: 1, id: 'ash' })).toBeFalse(); // the pistol made none

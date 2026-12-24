@@ -40,7 +40,7 @@ describe('Warfare: the gun screen', () => {
     const change = (b: GunBar, n = numbersWith(w, me, gun.uid, 'muzzle', 'suppressor')!) => barFill(b, n[b]) - barFill(b, before.now[b]);
     expect(change('quiet')).toBeGreaterThan(0);
     expect(change('range')).toBeLessThan(0);
-    expect(before.mounts.find(m => m.mount === 'muzzle')!.options[0]).toEqual({ id: 'suppressor', uid });
+    expect(before.mounts.find(m => m.mount === 'muzzle')!.options[0]).toEqual({ id: 'suppressor', uid, does: [{ what: 'quiet', up: true }, { what: 'range', up: false }] });
     const said = numbersWith(w, me, gun.uid, 'muzzle', 'suppressor');
     expect(applyBagOp(w, me, { op: 'attach', uid, gun: gun.uid })).toBeTrue();
     const after = gunView(w, me, gun.uid)!;

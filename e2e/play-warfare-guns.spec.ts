@@ -60,7 +60,7 @@ test('the gun screen: stats, attachments and a name', async ({ page }) => {
   for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [1180, 820], [1024, 768], [844, 390], [750, 342], [390, 664], [360, 600]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(400);
-    expect(await clashes(page), `${width}x${height}`).toEqual([]);
+    expect.soft(await clashes(page), `${width}x${height}`).toEqual([]);
   }
   await page.setViewportSize({ width: 640, height: 400 });
   await page.keyboard.press('Escape');

@@ -44,7 +44,7 @@ interface Label extends GunMount { x: number; y: number; w: number }
           </form>
         } @else {
           <h2 [style.font-size.px]="titleSize(v.name ?? model(v))">{{ v.name ?? model(v) }}</h2>
-          <p class="g-level" data-testid="wf-smith-level">{{ t('warfare.smith.level', { tier: t('warfare.tier.' + v.tierId), n: v.tier + 1 }) }}<i> {{ t('warfare.smith.of', { n: v.tiers }) }}</i>
+          <p class="g-level" data-testid="wf-smith-level">{{ t('warfare.smith.level', { n: v.tier + 1 }) }}<i> {{ t('warfare.smith.of', { n: v.tiers }) }}</i>
             <button type="button" class="g-name" data-testid="wf-smith-name" (click)="naming.set(true)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14l1-4 8-8 3 3-8 8z"/></svg>{{ t(v.name ? 'warfare.smith.rename' : 'warfare.smith.name') }}</button></p>
         }
       </header>
@@ -93,7 +93,7 @@ interface Label extends GunMount { x: number; y: number; w: number }
 
       <section class="g-stats">
         @if (v.hand !== null) {
-          <button type="button" class="g-box" data-testid="wf-smith-record" (click)="record.emit(v.hand)"><img src="/assets/warfare/icons/dog_tags.webp" alt="" decoding="async"><span><b>{{ v.name ?? model(v) }}</b><em>{{ t('warfare.smith.record') }}</em></span></button>
+          <button type="button" class="g-box" data-testid="wf-smith-record" (click)="record.emit(v.hand)"><img src="/assets/warfare/icons/dog_tags.webp" alt="" decoding="async"><span><b>{{ v.name ?? model(v) }}</b><em>{{ t('warfare.tier.' + v.tierId) }} · {{ t('warfare.smith.record') }}</em></span></button>
         }
         <p class="g-mods" data-testid="wf-smith-mods">{{ t('warfare.smith.mods') }}: <span aria-hidden="true">@for (m of v.mounts; track m.mount; let i = $index) { <i [class.on]="i < v.fitted"></i> }</span> <b>{{ v.fitted }}</b> / {{ v.mounts.length }}</p>
         <div class="g-table">
@@ -161,7 +161,7 @@ export class WarfareGunsmithComponent {
   readonly frame = computed<Rect>(() => {
     const { w, h } = this.size();
     const s = this.shape();
-    const r = s === 'wide' ? { x: w * 0.08, y: h * 0.2, w: w * 0.86, h: h * 0.47 } : s === 'short' ? { x: w * 0.14, y: 54, w: w * 0.74, h: h - 54 - 146 } : { x: 14, y: h * 0.24, w: w - 28, h: h * 0.26 };
+    const r = s === 'wide' ? { x: w * 0.08, y: h * 0.2, w: w * 0.86, h: h * 0.47 } : s === 'short' ? { x: w * 0.14, y: 54, w: w * 0.74, h: h - 54 - 146 } : { x: 14, y: h * 0.25, w: w - 28, h: h * 0.25 };
     return { x: Math.round(r.x), y: Math.round(r.y), w: Math.max(1, Math.round(r.w)), h: Math.max(1, Math.round(r.h)) };
   });
 
@@ -180,11 +180,11 @@ export class WarfareGunsmithComponent {
       for (const l of [...list].reverse()) { l.x = Math.min(l.x, x - l.w); x = l.x - gap; }
       return list;
     };
-    const over = Math.max(shape === 'tall' ? 94 : 6, top - tall - (wide ? 26 : 8));
-    const under = bottom + (wide ? 14 : 4);
+    const over = Math.max(shape === 'tall' ? 102 : 6, top - tall - (wide ? 26 : 8));
+    const under = Math.min(bottom + (wide ? 14 : 4), shape === 'short' ? h - 150 : shape === 'tall' ? h - 270 : h); // on a phone, clear of what is at the bottom
     // Beside the title the upper ones start after it, and beside the war record or the bars the lower ones start after those.
     return [
-      ...row(['muzzle', 'barrel', 'side', 'optic'], over, shape === 'short' ? 206 : wide && over < 140 ? 400 : 8, over < 70 ? w - 80 : w - 8),
+      ...row(['muzzle', 'barrel', 'side', 'optic'], over, shape === 'short' ? 222 : wide && over < 140 ? 400 : 8, over < 70 ? w - 80 : w - 8),
       ...row(['under', 'mag', 'grip', 'stock'], under, shape === 'short' ? 340 : wide && under + tall > h - 262 ? 360 : 8, w - 8),
     ];
   });
