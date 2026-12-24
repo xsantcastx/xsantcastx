@@ -37,7 +37,8 @@ import {
   applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, applyKing, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg, type KingMsg, type TracksMsg,
 } from '../sim/online';
 import { TILE } from '../sim/rules';
-import { applyBeast, applyOther } from '../sim/forms';
+import { applyBeast, applyOther, beastAhead, bigKey } from '../sim/forms';
+import { isBuild } from '../sim/builds';
 import { risenWalk } from '../sim/zombies';
 import { addSoldier, idleInput, inSafeZone, moveSoldier, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 
@@ -145,6 +146,9 @@ export class FrontNet {
   private serverId: string | null = null;
   private seq = 0;
   private pending: InputMsg[] = [];
+  /** The last input the server has applied: which keys were down already. And its clock when it said so. */
+  private acked: InputMsg | null = null;
+  private toldAt = 0;
   private readonly unsaid: [type: string, msg: object][] = [];
   /** Presses made while the line was quiet, for the first message after it. */
   private held: Pick<SoldierInput, 'reload' | 'swap' | 'toss' | 'strike' | 'morph'> = { reload: false, swap: null };
@@ -228,7 +232,7 @@ export class FrontNet {
         this.serverId = m.id;
         this.code = m.code ?? null;
         this.meView = null;
-        this.pending = []; this.inbox = []; this.frames = [];
+        this.acked = null; this.pending = []; this.inbox = []; this.frames = [];
         this.offset = m.time - performance.now() / 1000;
         this.fresh = true;
         this.heardAt = performance.now() / 1000;
@@ -401,15 +405,19 @@ export class FrontNet {
     }
     for (const [type, msg] of this.unsaid.splice(0)) this.room.send(type, msg);
     // Predict your own movement now; guns, hits and kills wait for the server.
-    me.input = input;
-    this.walk(world, me);
+    me.input = { ...input, toss: press.toss, strike: press.strike, morph: press.morph };
+    this.walk(world, me, this.pending.length);
     this.interpolate(world);
     drainLedger(world.ledger); // the server keeps the real ledger; your own rows come as news
   }
 
-  private walk(world: World, me: Soldier): void {
+  /** One step of your own soldier, at the time the server will take its `n`th input from here: what a leap waits for and a web lasts until is on the server's clock. */
+  private walk(world: World, me: Soldier, n: number): void {
     if (!me.alive) return;
-    if (me.risen) risenWalk(world, me, STEP, inSafeZone); else moveSoldier(world, me, STEP);
+    const now = world.time;
+    if (this.meView) world.time = this.toldAt + n * STEP;
+    if (me.risen) risenWalk(world, me, STEP, inSafeZone); else { moveSoldier(world, me, STEP); beastAhead(world, me, STEP, inSafeZone); }
+    world.time = now;
   }
 
   /** The slower messages that came in since the last step. */
@@ -465,15 +473,19 @@ export class FrontNet {
       me.risen = v.risen ? risenState(v.risen[0], v.risen[1], v.risen[2]) : null;
       me.prying = v.busy?.[0] ?? 0; me.cutting = v.busy?.[1] ?? 0; me.boarding = v.busy?.[2] ?? 0;
       me.daily = { day: v.daily[0], n: v.daily.slice(1) };
-      me.skills = v.skills ?? undefined;
+      // A build from a newer server than this page: the skills count, the plan is unknown here.
+      me.skills = v.skills ? { ...v.skills, build: isBuild(v.skills.build) ? v.skills.build : undefined } : undefined;
       me.slowUntil = v.slowUntil ?? 0;
-      applyBeast(me, v.beast);
+      applyBeast(me, v.beast, m.t);
       // Replay what the server has not applied yet.
+      this.toldAt = m.t;
+      this.acked = this.pending.filter(p => p.seq <= m.ack).pop() ?? this.acked;
       this.pending = this.pending.filter(p => p.seq > m.ack);
-      for (const p of this.pending) {
-        me.input = { mx: p.mx, my: p.my, aim: p.aim, fire: p.fire, reload: false, swap: null, stance: p.stance };
-        this.walk(world, me);
-      }
+      if (me.beast && this.acked) { me.beast.pressed = this.acked.morph; me.beast.moved = bigKey(this.acked); }
+      this.pending.forEach((p, i) => {
+        me.input = { mx: p.mx, my: p.my, aim: p.aim, fire: p.fire, reload: false, swap: null, stance: p.stance, toss: p.toss, strike: p.strike, morph: p.morph };
+        this.walk(world, me, i + 1);
+      });
     }
 
     this.partyView = m.party ?? null;

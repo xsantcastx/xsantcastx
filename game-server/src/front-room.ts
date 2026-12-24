@@ -744,7 +744,7 @@ export class FrontRoom extends Room {
       if (next) { p.last = next; p.ack = next.seq; p.silent = 0; }
       // Not a word for a while (a hidden tab, a bad line): the soldier stops instead of running on.
       else if (++p.silent === SILENT_STEPS) p.last = { ...IDLE_INPUT, aim: p.last.aim };
-      const inp = next ?? { ...p.last, reload: false, swap: null, stance: null, toss: 0, strike: false, morph: false };
+      const inp = next ?? { ...p.last, reload: false, swap: null, stance: null, toss: 0, strike: false };
       setInput(this.world, id, { mx: inp.mx, my: inp.my, aim: inp.aim, fire: inp.fire, reload: inp.reload, swap: inp.swap, stance: inp.stance ?? null, use: !!inp.use, barricade: !!inp.barricade, toss: inp.toss ?? 0, strike: !!inp.strike, morph: !!inp.morph });
     }
     step(this.world, STEP);

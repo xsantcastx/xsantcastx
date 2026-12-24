@@ -1,11 +1,13 @@
-import { APEX, applyBeast, applyOther, BEAST, beastView, FORM_IDS, type FormId, formOf, FORMS, formTool, otherBeast, toughness, turnInto } from './forms';
+import { APEX, applyBeast, applyOther, BEAST, beastView, FORM_IDS, type FormId, formOf, FORMS, formTool, leaveBeast, otherBeast, toughness, turnInto } from './forms';
 import { drainLedger } from './ledger';
+import { spill } from './loot';
 import { Tile } from './map';
 import { accept, invite } from './party';
 import { sanitizeInput } from './protocol';
 import { HAVEN_RADIUS, MAP_PX, SOLDIER_HP, TILE } from './rules';
 import { SKILLS } from './skill-tree';
 import { LEVELS, MAX_LEVEL } from './skills';
+import { infect } from './zombies';
 import { addSoldier, createWorld, drainEvents, idleInput, type Soldier, type SoldierInput, step, type WarEvent, type World, type Zombie } from './world';
 
 const C = MAP_PX / 2, DT = 1 / 60;
@@ -208,12 +210,64 @@ describe('Warfare: what each creature does', () => {
   });
 });
 
+describe('Warfare: a creature and everything else in the city', () => {
+  it('opens doors and searches, but nails no planks', () => {
+    const { w, me } = street('wolf'), i = Math.floor(me.y / TILE) * w.map.size + Math.floor(me.x / TILE) + 1;
+    w.map.tiles[i] = Tile.Door;
+    const door = { i, kind: 'door' as const, house: 0, inner: false, ox: 0, oy: 1, hp: 100, planks: 0, plankHp: 0, open: false, broken: false };
+    w.map.openings!.set(i, door);
+    turn(w, me);
+    press(w, me, { use: true });
+    expect(door.open).toBeTrue();
+    me.input = { ...idleInput(), barricade: true };
+    run(w, 6);
+    expect(door.planks).toBe(0);
+    const uid = w.loot.uids.n++;
+    spill(w, me.x, me.y, [{ uid, id: 'medkit', qty: 1 }]);
+    w.map.openings!.clear();
+    press(w, me, { use: true });
+    expect([...me.inv.items.values()].some(q => q.id === 'medkit')).toBeTrue();
+  });
+
+  it('is never infected by a bite, its kill counts for the day, the price on a head and the charge', () => {
+    const { w, me } = street('brute'), foe = soldier(w, 'foe', 1);
+    turn(w, me);
+    infect(w, me, 'z:1', 'walker');
+    expect(me.infection ?? null).toBeNull();
+    foe.hp = 1;
+    foe.x = me.x + TILE;
+    press(w, me, { fire: true });
+    expect(foe.alive).toBeFalse();
+    expect(me.kills).toBe(1);
+    expect(drainLedger(w.ledger)).toContain(jasmine.objectContaining({ kind: 'kill', actor: 'me', target: 'foe', name: 'form_brute' }));
+  });
+
+  it('dies back into a soldier with no charge', () => {
+    const { w, me } = street('bat');
+    turn(w, me);
+    me.beast!.on!.hp = 1; me.hp = 1;
+    const foe = soldier(w, 'foe', 4);
+    for (let t = 0; t < 6 && me.alive; t += DT) { foe.input = { ...idleInput(), aim: Math.PI, fire: true, reload: foe.guns[0].ammo === 0 }; step(w, DT); }
+    expect(me.alive).toBeFalse();
+    expect(me.beast!.on).toBeUndefined();
+    expect(me.beast!.charge).toBeLessThan(0.2);
+  });
+
+  it('leaves the creature at the door of the Arena, and keeps some of the charge', () => {
+    const { w, me } = street('wolf');
+    turn(w, me);
+    leaveBeast(w, me);
+    expect(me.beast).toEqual(jasmine.objectContaining({ on: undefined }));
+    expect(me.beast!.charge).toBeGreaterThan(0.7);
+  });
+});
+
 describe('Warfare: creatures on the wire', () => {
   it('your own and the next soldier\'s arrive as they were sent', () => {
     const { w, me } = street('bat');
     turn(w, me);
     const twin = soldier(w, 'twin', 3);
-    applyBeast(twin, beastView(me));
+    applyBeast(twin, beastView(w, me), w.time);
     expect(twin.beast!.on).toEqual(jasmine.objectContaining({ id: 'bat', hp: FORMS.bat.hp, max: FORMS.bat.hp }));
     applyOther(twin, otherBeast(me.beast!.on!));
     expect(twin.beast!.on!.id).toBe('bat');

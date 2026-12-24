@@ -825,7 +825,7 @@ const armsHooks: ArmsHooks = {
   botHurt: (w, s, by) => botHurt(w, s, by, false),
 };
 
-const beastHooks: BeastHooks = armsHooks;
+const beastHooks: BeastHooks = { ...armsHooks, botAim: botAimOffset };
 
 function canBeHurt(w: World, s: Soldier): boolean {
   return s.alive && !s.inSafe && !s.pit && w.time >= s.shieldUntil && w.siege?.phase !== 'over';

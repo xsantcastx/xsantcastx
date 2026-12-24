@@ -81,10 +81,10 @@ export interface WelcomeMsg {
 /** Server → everyone when someone joins or leaves: id → name. */
 export type RosterMsg = Record<string, string>;
 
-/** Your own soldier, in full (only you get this). */
-/** Your creature: [charge 0 to 50, webbed until], and as one: [which, until, health, most, next hit, next big move, hits, big moves]. */
-export type BeastView = [number, number, [number, number, number, number, number, number, number, number]?];
+/** Your creature: [charge 0 to 50, webbed until], and as one: [which, until (or minus the seconds left while its clock waits), health, most, next hit, next big move, hits, big moves, and in the middle of a leap: which way, how far still]. */
+export type BeastView = [number, number, [number, number, number, number, number, number, number, number, number?, number?]?];
 
+/** Your own soldier, in full (only you get this). */
 export interface MeView {
   x: number; y: number; aim: number; hp: number; alive: boolean; respawnAt: number;
   guns: [[WeaponId, number], [WeaponId, number]];
