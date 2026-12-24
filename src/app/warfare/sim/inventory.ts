@@ -248,3 +248,29 @@ export function equip(inv: Inventory, size: Sizer, uid: number, slot: EquipSlot)
 
 /** Every item this soldier carries, bag and body. */
 export const allItems = (inv: Inventory): ItemInst[] => [...inv.items.values()];
+
+/**
+ * Pour part stacks of the same thing in the bag into each other (fullest first) and free the emptied
+ * cells. Used when a save is read, so boxes kept under an older, smaller stack size join up.
+ */
+export function mergeStacks(inv: Inventory): void {
+  const byId = new Map<string, ItemInst[]>();
+  for (const p of inv.bag) {
+    const it = inv.items.get(p.uid);
+    const cap = it ? itemDef(it.id)?.stack ?? 1 : 1;
+    if (!it || cap <= 1 || it.serial || it.head !== undefined) continue;
+    (byId.get(it.id) ?? byId.set(it.id, []).get(it.id)!).push(it);
+  }
+  for (const stacks of byId.values()) {
+    if (stacks.length < 2) continue;
+    const cap = itemDef(stacks[0].id)!.stack;
+    stacks.sort((a, b) => b.qty - a.qty);
+    for (let i = 0, j = stacks.length - 1; i < j;) {
+      const room = cap - stacks[i].qty;
+      if (room <= 0) { i++; continue; }
+      const n = Math.min(room, stacks[j].qty);
+      stacks[i].qty += n; stacks[j].qty -= n;
+      if (!stacks[j].qty) { release(inv, stacks[j].uid); j--; }
+    }
+  }
+}
