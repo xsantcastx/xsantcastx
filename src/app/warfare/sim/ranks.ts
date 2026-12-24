@@ -85,7 +85,8 @@ export function grow(w: World, s: Soldier, points: number): boolean {
 function offer(w: World, s: Soldier): void {
   const g = s.growth!;
   if (g.offer.length || rankAt(g.points) - 1 <= g.perks.length) return;
-  const left = PERKS.filter(p => !g.perks.includes(p));
+  // In Zombies vs Humans no bite infects anybody: nothing for clean blood to do.
+  const left = PERKS.filter(p => !g.perks.includes(p) && !(w.siege && p === 'clean'));
   while (g.offer.length < OFFERED && left.length) g.offer.push(...left.splice(Math.floor(w.rand() * left.length), 1));
 }
 

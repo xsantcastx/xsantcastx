@@ -63,6 +63,10 @@ import { HORDE, hordeTick } from '../sim/horde';
 import { PERK_KEYS, RankCards } from './rank-ui';
 import { bestRarity } from './loot-beams';
 import { WarSound } from './sound';
+import { siegeNotice, type SiegeScreen, siegeScreen } from './siege-view';
+import { SIEGE, siegeStart, type SiegeView, siegeView } from '../sim/siege';
+import { FRONT_ROOM, SIEGE_ROOM } from '../sim/protocol';
+import { sameParty } from '../sim/party';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
 
 /** Same seed for everyone, so every client and the server build the same Ashfall. */
@@ -99,12 +103,18 @@ const PILE_LINES = 5;
 const VEIL = { night: 0.42, day: 0.24 } as const;
 /** The sight mask's pixels per CSS pixel. */
 const MASK_SCALE = 0.5;
+/** Zombies vs Humans: the wave a new kind of the dead comes with, and the line that says so. */
+const NEW_DEAD: Readonly<Record<number, string>> = { 2: 'new.runner', 3: 'new.howler', 4: 'new.bloater', 5: 'new.brute' };
 /** The keys that still do something in the pit. */
 const PIT_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyR', 'KeyQ', 'Digit1', 'Digit2', 'KeyC', 'KeyZ', 'Space']);
 /** "The dead got you" stays this long over the start of the zombie minute. */
 const ROSE_LINE_S = 5;
 
 export interface GameHost {
+  /** The war, or Zombies vs Humans (sim/siege.ts): a world of its own that nothing is saved from. */
+  mode: 'war' | 'siege';
+  /** Zombies vs Humans: the choice before dusk and the result; null in between. */
+  onSiege: (v: SiegeScreen | null) => void;
   t: (key: string, vars?: Record<string, string | number>) => string;
   touch: boolean;
   onMenu: () => void;
@@ -327,12 +337,13 @@ export class WarfareGame {
   constructor(glCanvas: HTMLCanvasElement, private readonly canvas: HTMLCanvasElement, private readonly host: GameHost) {
     this.ctx = canvas.getContext('2d')!;
     const server = frontServerUrl();
-    const now = Date.now() / 1000, saved = server ? null : readProfile();
-    this.world = createWorld(ASHFALL_SEED, server ? 0 : undefined, server ? now : saved ? morning(now) : firstMorning(now));
+    const now = Date.now() / 1000, siege = host.mode === 'siege', saved = server || siege ? null : readProfile();
+    this.world = siege ? createWorld(ASHFALL_SEED, server ? 0 : SIEGE.seats - 1, siegeStart(now), 'siege')
+      : createWorld(ASHFALL_SEED, server ? 0 : undefined, server ? now : saved ? morning(now) : firstMorning(now));
     this.me = addSoldier(this.world, ME, guestName(), false);
     if (saved) loadSoldier(this.world, this.me, saved);
-    if (!server) this.world.fame = readFame(readHall()) ?? this.world.fame;
-    this.net = server ? new FrontNet(server, this.me.name, ME) : null;
+    if (!server && !siege) this.world.fame = readFame(readHall()) ?? this.world.fame;
+    this.net = server ? new FrontNet(server, this.me.name, ME, siege ? SIEGE_ROOM : FRONT_ROOM) : null;
     this.view = new WarScene(glCanvas, this.world, ME, host.touch);
     void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => host.onReady()); }); // one frame later, so it is drawn
     this.dom = new WarHud(host.hud);
@@ -493,7 +504,7 @@ export class WarfareGame {
 
   /** Offline, your soldier lives on this device (profile.ts). */
   private save(): void {
-    if (this.net) return;
+    if (this.net || this.world.siege) return;
     this.savedAt = this.world.time;
     writeProfile(saveSoldier(this.world, this.me));
     writeHall(this.world.fame);
@@ -783,7 +794,7 @@ export class WarfareGame {
     this.readLedger();
     this.skyNews();
     if (this.net) this.world.ledger.pending = [];
-    this.guide.update(this.world, this.me, this.news);
+    if (this.world.siege) this.showSiege(); else this.guide.update(this.world, this.me, this.news);
     this.news = { killed: false, looted: false, traded: false };
     if (this.world.time - this.savedAt >= SAVE_S || this.world.time < this.savedAt) this.save();
     this.readBounties();
@@ -877,7 +888,7 @@ export class WarfareGame {
       if (off < near && py < feet.y + 6 && py > top.y - 4 && this.sees(o.x, o.y, head)) { best = o; near = off; }
     };
     for (const z of this.world.zombies) look(z, z.kind === 'king' || z.kind === 'foreman' ? 2.5 : 1.6);
-    for (const s of everybody(this.world)) if (s !== this.me && s.alive) look(s, s.stance === 'prone' ? 0.6 : s.stance === 'crouch' ? 1.1 : 1.6, headOf(s));
+    for (const s of everybody(this.world)) if (s !== this.me && s.alive && !(this.world.siege && this.friend(s.id))) look(s, s.stance === 'prone' ? 0.6 : s.stance === 'crouch' ? 1.1 : 1.6, headOf(s));
     return best;
   }
 
@@ -905,7 +916,7 @@ export class WarfareGame {
       if (d < bd && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= half + (wide ? Math.asin(Math.min(1, SOLDIER_RADIUS / Math.max(1, d))) : 0) && this.sees(o.x, o.y, head)) { best = o; bd = d; }
     };
     for (const z of this.world.zombies) look(z);
-    for (const s of everybody(this.world)) if (s !== this.me && s.alive && !s.inSafe && !this.social.inParty(s.id)) look(s, headOf(s));
+    for (const s of everybody(this.world)) if (s !== this.me && s.alive && !s.inSafe && !this.friend(s.id)) look(s, headOf(s));
     return best;
   }
 
@@ -932,6 +943,7 @@ export class WarfareGame {
 
   private consumeEvents(): void {
     for (const e of drainEvents(this.world)) {
+      if (e.type === 'siege') { this.siegeNews(e); this.sound.event(e); continue; }
       this.social.onEvent(e);
       this.sound.event(e);
       if (e.type === 'heard') continue; // only a sound
@@ -954,7 +966,7 @@ export class WarfareGame {
         this.live?.pets.cheer(e.killer);
         this.live?.addBlood(e.x, e.y, e.killer, true);
         this.live?.addZombieFallen(this.world, e.x, e.y, e.killer);
-        if (e.killer === ME) { this.today = addTodayKill('zombies'); this.feedback.kill(e.x, e.y); const n = this.gunKills(); if (n) this.feedback.note(n === 1 ? this.host.t('warfare.feed.gunKill1') : this.host.t('warfare.feed.gunKills', { n })); }
+        if (e.killer === ME) { this.countToday('zombies'); this.feedback.kill(e.x, e.y); const n = this.gunKills(); if (n) this.feedback.note(n === 1 ? this.host.t('warfare.feed.gunKill1') : this.host.t('warfare.feed.gunKills', { n })); }
       } else if (e.type === 'kill') {
         const victim = this.world.soldiers.get(e.victim);
         this.live?.pets.cheer(e.killer);
@@ -967,7 +979,7 @@ export class WarfareGame {
           this.killLine = { text: `${name(e.killer, e.killerName)} ${t('warfare.feed.killed')} ${name(e.victim, e.victimName)} · ${t(e.tool ? `warfare.item.${e.tool}` : `warfare.gun.${e.weapon}`)}`, age: 0, life: KILL_LINE_S };
         }
         if (e.killer === ME) {
-          this.today = addTodayKill('players');
+          this.countToday('players');
           if (victim) this.feedback.kill(victim.x, victim.y, victim.id);
           const n = e.tool || e.asZombie ? 0 : this.gunKills();
           const how = t(e.tool ? `warfare.item.${e.tool}` : `warfare.gun.${e.weapon}`);
@@ -1019,6 +1031,48 @@ export class WarfareGame {
     this.sound.update();
   }
 
+  /** Today's kills are the war's: a round of the other mode leaves them alone. */
+  private countToday(what: 'zombies' | 'players'): void { if (!this.world.siege) this.today = addTodayKill(what); }
+
+  // ── Zombies vs Humans (sim/siege.ts, client/siege-view.ts) ───────────────
+
+  /** The round as you may know it, looked up once a frame. */
+  private round: SiegeView | null = null;
+  private roundSaid = '';
+  /** The most health this turn among the dead began with: the first ones are tougher. */
+  private deadMax = 0;
+
+  private showSiege(): void {
+    const { me, world } = this;
+    this.round = siegeView(world, ME);
+    this.deadMax = me.alive && me.risen ? Math.max(this.deadMax, me.hp) : 0;
+    const alone = ![...world.soldiers.values()].some(s => s !== me && !s.bot) && !this.net;
+    const v = siegeScreen(this.round, me, world.time, alone), said = JSON.stringify(v);
+    if (said === this.roundSaid) return;
+    this.roundSaid = said;
+    if (v?.phase === 'over') { this.bag.setOpen(false); this.letGo(); }
+    this.host.onSiege(v);
+  }
+
+  /** On your side: in the war your party, in the other mode the living or the dead. */
+  private friend(id: string): boolean { return this.world.siege ? sameParty(this.world, ME, id) : this.social.inParty(id); }
+
+  private siegeNews(e: Extract<WarEvent, { type: 'siege' }>): void {
+    const t = this.host.t, mine = e.who === ME, big = (key: string, vars: Record<string, string | number> = {}, sub = '') => this.feedback.won(t(`warfare.siege.${key}`, vars), sub && t(`warfare.siege.${sub}`));
+    if (e.what === 'first') { if (mine) big('youFirst', {}, this.host.touch ? 'biteTouch' : 'bite'); else this.tell(t(this.me.risen ? 'warfare.siege.firstToo' : 'warfare.siege.first', { name: e.name ?? '?' })); }
+    else if (e.what === 'turned') { if (!mine) this.tell(t(e.n === 1 ? 'warfare.siege.turned1' : 'warfare.siege.turned', { name: e.name ?? '?', n: e.n })); }
+    else if (e.what === 'wave') { big('wave', { n: e.n }, NEW_DEAD[e.n] ?? ''); this.shake = Math.max(this.shake, SHAKE_PX * 0.4); }
+    else if (e.what === 'last') { if (mine) big('youLast', {}, 'youLastSub'); else this.tell(t('warfare.siege.last', { name: e.name ?? '?' })); }
+  }
+
+  /** The last human is given away to everyone else. */
+  private lastHuman(): Pointer[] {
+    const last = this.round?.last, me = this.me;
+    if (!last || last.id === ME) return [];
+    const [x, y] = last.at;
+    return [{ x, y, color: '255, 206, 96', label: this.host.t('warfare.siege.way', { name: last.name, m: metres(Math.hypot(x - me.x, y - me.y)) }) }];
+  }
+
   /** Every kill the gun in your hands has made, whoever held it. */
   private gunKills(): number {
     const g = this.me.risen ? null : gunRecord(this.world.armory, this.me.guns[this.me.active].serial);
@@ -1051,6 +1105,7 @@ export class WarfareGame {
 
   /** Twice a second: who is wanted, for the arrow, the tags, the map and the board by the Judge. */
   private readBounties(): void {
+    if (this.world.siege) return;
     const now = this.world.time;
     if (now - this.wantedAt < 0.5 && now >= this.wantedAt) return;
     this.wantedAt = now;
@@ -1444,8 +1499,9 @@ export class WarfareGame {
     for (const s of this.world.soldiers.values()) {
       if (s.id === ME || !s.alive || mates.has(s.id) || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y, headOf(s), torchLit(this.world, s))) continue;
       const p = this.view.toScreen(s.x, s.y, 1.6);
-      this.bar(p.x, p.y, 30, s.hp / SOLDIER_HP, '#b8322a');
+      this.bar(p.x, p.y, 30, Math.min(1, s.hp / (this.world.siege && s.risen ? SIEGE.hp : SOLDIER_HP)), this.world.siege && this.friend(s.id) ? '#3fb8a8' : '#b8322a');
       const price = this.wanted.find(q => q.id === s.id);
+      if (this.world.siege) { this.tag(s.name, p.x, p.y - 5, this.friend(s.id) ? '#5fd4c4' : '#e0c38a'); continue; }
       const box = price ? this.tag(`${s.name} · ${price.pay.toLocaleString()}`, p.x, p.y - 5, `rgb(${MARK_COLOR[price.sack ? 'head' : price.gun ? 'gun' : 'poster']})`) : this.tag(s.name, p.x, p.y - 5, '#e0c38a');
       if (canInvite) {
         this.tagHits.push({ id: s.id, x0: box.x0 - 6, y0: box.y0 - 14, x1: box.x1 + 6, y1: p.y + 10 });
@@ -1593,7 +1649,7 @@ export class WarfareGame {
       chip: me.alive && !inf && !this.pit && !this.justRose() ? this.notice() : null,
       killLine: kl ? { text: kl.text, alpha: Math.min(1, (kl.life - kl.age) / 0.4) } : null,
       hp: me.hp,
-      hpMax: me.risen ? RISEN.hp : SOLDIER_HP,
+      hpMax: me.risen ? this.world.siege ? Math.max(SIEGE.hp, this.deadMax) : RISEN.hp : SOLDIER_HP,
       risen: !!me.risen,
       // Loud when it happens and when time runs out; one small line in between, or it stands in front of the fight for three minutes.
       infected: inf ? { title: this.host.t('warfare.infected.title', { time: clock(Math.max(0, inf.until - now)) }), sub: this.host.t('warfare.infected.sub'), loud: now - inf.since < 5 || inf.until - now < 30 } : null,
@@ -1621,7 +1677,7 @@ export class WarfareGame {
     }
     this.drawLoot();
     if (me.alive && !me.risen) {
-      this.drawPoint();
+      if (!this.world.siege) this.drawPoint();
       if (!this.drawTalkHint() && !this.drawWallHint() && !this.drawCrateHint() && !this.drawHeadHint() && !this.drawLootHint()) this.drawDoorHint();
       this.drawHeal();
       this.drawGains();
@@ -1645,9 +1701,9 @@ export class WarfareGame {
       const t = this.host.t;
       g.fillStyle = 'rgba(10,10,10,0.55)';
       g.fillRect(0, 0, this.w, this.h);
-      this.drawRecap(me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t(this.recap?.weapon === 'radiation' ? 'warfare.dead.radiation' : this.recap?.own ? 'warfare.dead.self' : 'warfare.dead.zombie'), t('warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }));
+      this.drawRecap(me.killedBy ? t('warfare.dead.by', { name: me.killedBy }) : t(this.recap?.weapon === 'radiation' ? 'warfare.dead.radiation' : this.recap?.own ? 'warfare.dead.self' : 'warfare.dead.zombie'), t(this.world.siege ? 'warfare.siege.again' : 'warfare.dead.respawn', { s: Math.max(1, Math.ceil(me.respawnAt - now)) }));
     } else if (this.justRose()) {
-      this.drawRecap(this.host.t('warfare.dead.zombie'), this.host.t(this.host.touch ? 'warfare.dead.riseTouch' : 'warfare.dead.rise'));
+      this.drawRecap(this.host.t('warfare.dead.zombie'), this.host.t(this.world.siege ? this.host.touch ? 'warfare.siege.riseTouch' : 'warfare.siege.rise' : this.host.touch ? 'warfare.dead.riseTouch' : 'warfare.dead.rise'));
     }
   }
 
@@ -1689,6 +1745,7 @@ export class WarfareGame {
   /** Where to go: the guide's next step, your dropped bag, and Haven when you are bitten, hurt or carrying Scrap. */
   private pointers(): Pointer[] {
     const me = this.me, t = this.host.t, out: Pointer[] = [];
+    if (this.world.siege) return this.lastHuman();
     if (this.atKeeper()) return out; // the button to talk to them stands where the arrows would
     const m = (x: number, y: number) => metres(Math.hypot(x - me.x, y - me.y));
     const c = MAP_PX / 2;
@@ -1940,9 +1997,11 @@ export class WarfareGame {
       g.strokeStyle = `rgba(230,40,30,${0.55 + 0.45 * pulse})`; g.lineWidth = 3;
       g.beginPath(); g.ellipse(p.x, p.y, 22, 11, 0, 0, Math.PI * 2); g.stroke();
     }
-    if (near && best > RISEN.reach + RISEN.lunge) {
+    // Online the browser only knows whom you see: the server says roughly where the nearest one is.
+    const smell = near ?? (this.round?.scent ? { x: this.round.scent[0], y: this.round.scent[1] } : null);
+    if (smell && best > RISEN.reach + RISEN.lunge) {
       const o = this.view.toScreen(me.x, me.y);
-      const q = this.view.toScreen(near.x, near.y);
+      const q = this.view.toScreen(smell.x, smell.y);
       const a = Math.atan2(q.y - o.y, q.x - o.x);
       const close = Math.max(0, 1 - best / (TILE * 40));
       const r = 58, x = o.x + Math.cos(a) * r, y = o.y + Math.sin(a) * r;
@@ -2058,6 +2117,7 @@ export class WarfareGame {
     const me = this.me;
     const now = this.world.time;
     if (this.net && this.net.status !== 'online') return { text: t(`warfare.net.${this.net.loss ?? this.net.status}`, { s: this.net.waited }), tone: 'warn' };
+    if (this.round) return siegeNotice(this.round, me, now, t);
     if (me.risen) return { text: t(this.host.touch ? 'warfare.risenTouch' : 'warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), tone: 'alert' };
     const { drop, mark } = this.world.supply;
     if (mark?.id === ME) return { text: t('warfare.supply.marked', { time: clock(mark.until - now) }), tone: 'alert' };
@@ -2340,6 +2400,16 @@ export class WarfareGame {
   private exposeTestHooks(): void {
     this.world.sky = 'clear'; // the real sky depends on the hour a test happens to run
     (window as unknown as Record<string, unknown>)['__warfare'] = {
+      /** Zombies vs Humans: the round as you know it, and jumps in it (offline). */
+      siege: () => ({ ...this.round, side: this.me.risen || !this.me.alive ? 'dead' : 'humans', round: this.world.siege?.round, time: this.world.time, crowd: this.world.zombies.map(z => z.kind ?? 'walker') }),
+      /** Now: dusk falls, the next wave comes, everybody else dies, or dawn. */
+      siegeJump: (to: 'dusk' | 'wave' | 'last' | 'dawn') => {
+        const w = this.world, g = w.siege!;
+        if (to === 'dusk') w.time = g.until;
+        else if (to === 'wave') g.waveAt = 0;
+        else if (to === 'dawn') w.time = g.until - 0.1;
+        else for (const s of w.soldiers.values()) if (s !== this.me && !s.risen) { s.alive = false; s.respawnAt = w.time + 0.5; g.turned.set(s.id, w.time); rise(w, s, 'siege', 'risen', true); }
+      },
       state: () => ({
         x: this.me.x, y: this.me.y, alive: this.me.alive, inSafe: this.me.inSafe, hp: this.me.hp,
         kills: this.me.kills, zombieKills: this.me.zombieKills, ammo: this.me.guns[this.me.active].ammo,
