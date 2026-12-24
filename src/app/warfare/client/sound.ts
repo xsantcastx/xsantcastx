@@ -628,7 +628,7 @@ export class WarSound {
       const moved = Math.hypot(z.x - t.x, z.y - t.y);
       t.x = z.x; t.y = z.y;
       if (moved < JUMP) t.walked += moved;
-      const heavy = z.kind === 'king' || z.kind === 'foreman';
+      const heavy = z.kind === 'king' || z.kind === 'foreman' || z.kind === 'lamplighter';
       if (heavy) { if (t.walked >= HEAVY_STRIDE) { t.walked = 0; this.play('stomp', z, `z${z.id}`, z.kind === 'king' ? 1 : 0.6); } }
       else if (t.walked >= DRAG) { t.walked = 0; if (d < SOUNDS.shuffle.range) this.play('shuffle', z, `z${z.id}`); }
       const hunting = !!z.targetId;

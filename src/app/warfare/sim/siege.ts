@@ -42,7 +42,7 @@ export const SIEGE = {
   /** Health of the first ones, until they fall: alone against everybody, they need it. */
   firstHp: 250,
   /** Health of everybody else who turned, and what their bite takes: there is no end of them, so each is worth less than the war's risen. */
-  hp: 90, bite: 15,
+  hp: 130, bite: 15,
   /** Shot down, the dead are back after this. */
   againS: 8,
   /** A wave this often. How many: `size` and `grow` more each time, for a full round of humans; fewer for fewer. */
@@ -53,8 +53,8 @@ export const SIEGE = {
   trickleS: 0.5,
   /** They climb out this far away along the streets (tiles), and out of every human's sight. */
   near: 11, far: 28,
-  /** Each wave is this much tougher than the one before. */
-  tougher: 0.2,
+  /** Each wave is this much tougher than the one before: the pace the Anvil sets (sim/anvil.ts); without it bots win 5 nights in 48, with it 28. */
+  tougher: 0.45,
   /** Humans heal after this long without a scratch, this fast. */
   restS: 5, healPerS: 12,
   /** Rounds every human is topped up to when a wave starts, in magazines, for each gun. */

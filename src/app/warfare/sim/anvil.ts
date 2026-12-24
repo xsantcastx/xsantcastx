@@ -21,7 +21,7 @@ import type { ZombieKind } from './zombies';
 export const ANVIL = {
   /** Ash for each level. Bots alone reach the first about wave 3 and the second about wave 6; the third is for a good night, or for whoever lays the Lamplighter (sim/secret.ts). */
   cost: [250, 700, 1500] as readonly number[],
-  /** Damage to Ashfall's dead at each level: waves grow 12% tougher a minute, so a level is worth about four waves. */
+  /** Damage to Ashfall's dead at each level: waves grow by almost half of the first one's health each minute (SIEGE.tougher), and whoever never comes here falls behind. */
   dmg: [1, 1.5, 2.2, 3.2],
   /** To the soldiers who turned it is worth far less: they are players, and three shots must not become one. */
   turned: [1, 1.1, 1.2, 1.3],
