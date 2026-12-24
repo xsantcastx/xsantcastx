@@ -15,6 +15,7 @@ import {
   bagRows, blockFree, createInventory, equipped, findSpot, inBag, type Inventory, type ItemInst, moveInBag, type Placed, placeInBag, release, rowsEmptyFrom, slotOf,
 } from './inventory';
 import { ammoFor, type ItemDef, itemDef } from './items';
+import { type Kit, kitNow, KITS, readKits, wearKit } from './kits';
 import { record } from './ledger';
 import { sizer, spill } from './loot';
 import type { StashMsg } from './protocol';
@@ -31,7 +32,7 @@ export const STASH = {
 } as const;
 export const STASH_PAGES = STASH.free + STASH.prices.length;
 
-export interface Stash { pages: Inventory[]; /** Rises on every change, so it is only drawn and sent then. */ rev: number }
+export interface Stash { pages: Inventory[]; /** Saved kits (sim/kits.ts), null where none is saved; missing when the server knows of none. */ kits?: (Kit | null)[]; /** Rises on every change, so it is only drawn and sent then. */ rev: number }
 
 export type StashOp =
   /** From the bag or the body into the stash: to a cell of a page, or wherever there is room, that page first. */
@@ -43,12 +44,15 @@ export type StashOp =
   /** All the loot you do not need out there; tidy up; buy the next page. */
   | { op: 'stashAll' }
   | { op: 'stashSort' }
-  | { op: 'stashPage' };
+  | { op: 'stashPage' }
+  /** Write down what you have on as kit `n`; put kit `n` on. */
+  | { op: 'kitSave'; n: number }
+  | { op: 'kitWear'; n: number };
 
 const newPage = (w: World): Inventory => ({ ...createInventory(w.loot.uids), rows: STASH.rows });
 
 export function stashOf(w: World, s: Soldier): Stash {
-  return s.stash ??= { pages: Array.from({ length: STASH.free }, () => newPage(w)), rev: 1 };
+  return s.stash ??= { pages: Array.from({ length: STASH.free }, () => newPage(w)), kits: Array.from({ length: KITS }, () => null), rev: 1 };
 }
 
 /** What the next page costs, or null when you have them all. */
@@ -79,6 +83,18 @@ function run(w: World, s: Soldier, st: Stash, op: StashOp): boolean {
       return n > 0;
     }
     case 'stashSort': return sort(w, st);
+    case 'kitSave': {
+      if (!st.kits || !(op.n in st.kits)) return false;
+      st.kits[op.n] = kitNow(w, s);
+      return true;
+    }
+    case 'kitWear': {
+      const kit = st.kits?.[op.n];
+      if (!kit) return false;
+      wearKit(w, s, st, kit);
+      record(w.ledger, { t: w.time, kind: 'kit', actor: s.id, n: op.n + 1, x: s.x, y: s.y });
+      return true;
+    }
     case 'stashPage': {
       const price = nextPagePrice(st.pages.length);
       if (price === null || (s.scrap ?? 0) < price) return false;
@@ -195,12 +211,12 @@ function sort(w: World, st: Stash): boolean {
 
 // ── Kept between visits (sim/save.ts), through death too ───────────────────
 
-export interface StashSave { pages: Placed[][]; items: ItemInst[]; guns: GunRecord[] }
+export interface StashSave { pages: Placed[][]; items: ItemInst[]; guns: GunRecord[]; kits?: (Kit | null)[] }
 
 export function saveStash(w: World, s: Soldier): StashSave | undefined {
   if (!s.stash) return undefined;
   const items = s.stash.pages.flatMap(p => [...p.items.values()]);
-  return { pages: s.stash.pages.map(p => p.bag), items, guns: items.map(i => i.serial && gunRecord(w.armory, i.serial)).filter(g => !!g) as GunRecord[] };
+  return { pages: s.stash.pages.map(p => p.bag), items, guns: items.map(i => i.serial && gunRecord(w.armory, i.serial)).filter(g => !!g) as GunRecord[], kits: s.stash.kits };
 }
 
 /** Put a saved stash (untrusted) back. `clean` reads one gun's record, or null when it is no gun we know. What has no room any more is laid at your feet. */
@@ -208,6 +224,7 @@ export function loadStash(w: World, s: Soldier, m: StashSave | undefined, clean:
   s.stash = undefined;
   if (!m || typeof m !== 'object' || !Array.isArray(m.pages) || !Array.isArray(m.items)) return;
   const st = stashOf(w, s), size = sizer(w), lost: ItemInst[] = [];
+  st.kits = readKits(m.kits);
   while (st.pages.length < Math.min(STASH_PAGES, m.pages.length)) st.pages.push(newPage(w));
   const guns = new Map((Array.isArray(m.guns) ? m.guns : []).map(g => [g?.serial, g]));
   const at = new Map<number, { page: number; p: Placed }>();
@@ -244,8 +261,8 @@ const whole = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 // ── On the wire: a message of its own ('stash'), so a shot fired never sends the whole stash again ──
 
 export function stashState(w: World, s: Soldier): StashMsg {
-  const pages = stashOf(w, s).pages, items = pages.flatMap(p => [...p.items.values()]);
-  return { pages: pages.map(p => p.bag.map(q => [q.uid, q.x, q.y, q.rot ? 1 : 0])), items: items.map(itemView), atts: gunParts(w, items), paint: gunPaint(w, items) };
+  const { pages, kits } = stashOf(w, s), items = pages.flatMap(p => [...p.items.values()]);
+  return { pages: pages.map(p => p.bag.map(q => [q.uid, q.x, q.y, q.rot ? 1 : 0])), items: items.map(itemView), atts: gunParts(w, items), paint: gunPaint(w, items), kits };
 }
 
 /** The client side. */
@@ -255,6 +272,7 @@ export function applyStash(w: World, s: Soldier, m: StashMsg): void {
   learnPaint(w, items.values(), m.paint);
   s.stash = {
     rev: (s.stash?.rev ?? 0) + 1,
+    kits: m.kits,
     pages: m.pages.map(list => ({ ...newPage(w), items: new Map(list.map(([uid]) => [uid, items.get(uid)!])), bag: list.map(([uid, x, y, rot]) => ({ uid, x, y, rot: rot === 1 })) })),
   };
 }

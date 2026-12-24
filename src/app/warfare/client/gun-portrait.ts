@@ -27,7 +27,7 @@ const LEAST_WIDE = 0.5;
 const PAINT_LIFT = 1.5;
 
 /** Straight-alpha sRGB with a soft shoulder, so bright edges roll off instead of clipping. */
-const develop = new ShaderMaterial({
+export const develop = new ShaderMaterial({
   uniforms: { shot: { value: null as Texture | null }, exposure: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `uniform sampler2D shot; uniform float exposure; varying vec2 vUv;

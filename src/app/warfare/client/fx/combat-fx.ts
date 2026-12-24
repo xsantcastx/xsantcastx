@@ -162,6 +162,22 @@ export class CombatFx {
     for (let k = this.n(8); k > 0; k--) this.p.add({ x, y: rnd(0.7, 1.2), z, vx: dx * rnd(0.5, 4) + rnd(-1.2, 1.2), vy: rnd(1, 3.4), vz: dz * rnd(0.5, 4) + rnd(-1.2, 1.2), fall: -10, life: 1.2, cell: Cell.streak, size: rnd(0.05, 0.12), long: 2.6, color: DROP[blood], land: () => undefined });
   }
 
+  /** A head goes: a burst at its height, most of it thrown on along the shot. */
+  head(x: number, z: number, y: number, blood: Blood, dx: number, dz: number): void {
+    const color = DROP[blood];
+    this.p.add({ x, y, z, vx: dx * 1.4, vy: 0.5, vz: dz * 1.4, drag: 3, life: 0.45, cell: Cell.dirt, size: 0.4, grow: 1.3, rot: rnd(0, 6), color, alpha: 1 });
+    this.p.add({ x: x + dx * 0.2, y, z: z + dz * 0.2, vx: dx, vy: 0.2, vz: dz, drag: 2, life: 0.7, cell: Cell.haze, size: 0.5, grow: 1.6, rot: rnd(0, 6), color, alpha: 0.7 });
+    for (let i = this.n(16); i > 0; i--) this.p.add({ x, y, z, vx: dx * rnd(0.5, 5) + rnd(-1.6, 1.6), vy: rnd(0.8, 4.4), vz: dz * rnd(0.5, 5) + rnd(-1.6, 1.6), fall: -10, life: 1.3, cell: Cell.streak, size: rnd(0.05, 0.13), long: 2.8, color,
+      land: Math.random() < 0.35 ? (lx, lz, vx, vz) => this.gore.mark(Mark.spatter, lx, lz, rnd(0.35, 0.8), Math.atan2(vz, vx), { tint: STAIN[blood] }) : () => undefined });
+    this.gore.gib(x, z, this.n(4), 2.2, dx * 2, dz * 2, 0x3c0a07);
+  }
+
+  /** A body meets the street: dust goes out from under it, and what was on it lands round it. */
+  thud(x: number, z: number, blood: Blood): void {
+    for (let i = this.n(7); i > 0; i--) { const a = rnd(0, 6.28), v = rnd(0.8, 1.7); this.p.add({ x: x + Math.cos(a) * 0.15, y: 0.08, z: z + Math.sin(a) * 0.15, vx: Math.cos(a) * v, vy: rnd(0.1, 0.35), vz: Math.sin(a) * v, drag: 3.2, life: rnd(0.5, 0.9), cell: pick([Cell.haze, Cell.billow]), size: 0.2, grow: rnd(0.5, 0.9), rot: rnd(0, 6), color: 0x8a7a66, alpha: 0.42, rise: 0.08 }); }
+    this.gore.mark(Mark.splash, x, z, rnd(0.6, 0.9), rnd(0, 6.28), { tint: STAIN[blood], grow: 0.4 });
+  }
+
   /** A body torn apart: by a blast, or swollen until it went. */
   burstBody(x: number, z: number, blood: Blood, from: { x: number; z: number } | null, size = 1): void {
     const a = from ? Math.atan2(z - from.z, x - from.x) : 0, k = from ? 1.6 : 0;
