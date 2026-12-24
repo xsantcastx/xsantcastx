@@ -45,7 +45,7 @@ import type { GunShot } from './gun-portrait';
 import { finishSwatch } from './fx/gun-finish';
 import type { Closeup } from './zombie-portrait';
 import type { ZombieLook } from '../sim/zombie-look';
-import { applyBagOp, type BagOp, bestMedicine, type Blip, handStats, heartbeat, reserveAmmo } from '../sim/bag';
+import { applyBagOp, type BagOp, bestMedicine, type Blip, handStats, heartbeat, medicine, reserveAmmo } from '../sim/bag';
 import { BAG_COLS, bagRows, type ItemInst } from '../sim/inventory';
 import { GUN_CLASS, HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, ITEMS, type Mount } from '../sim/items';
 import { hasRoomFor, LOOT_REACH, materialise, nearestCrate, nearestPile, rarityRank, sizer, spill, takeFromPile } from '../sim/loot';
@@ -119,6 +119,8 @@ const NEWS_LINE_S = 5;
 const SAVE_S = 5;
 /** Below this health, out in the war, the way to Haven shows. */
 const HURT_HP = 40;
+/** Under this share of your health the heal key's hint (or the phone's button) lights up. */
+const HEAL_AT = 0.7;
 /** A thumb is this rough (radians): aim within it of someone you can see and the shot goes to them. */
 const THUMB_AIM = 0.16;
 /** A gun is held this high (tiles): the mouse aims at the point above the ground there, where the shot is seen to pass. */
@@ -158,6 +160,8 @@ export interface GameHost {
   onMenu: () => void;
   /** Your soldier and the city can be shown (scene3d.ts `ready`): lift the loading cover. */
   onReady: () => void;
+  /** What the heal button would use, how many you hold, and whether you need it now; null with none. */
+  onMedicine: (med: { id: string; qty: number; now: boolean } | null) => void;
   /** What is in the throwing hand changed (the phone's throw button shows it). */
   onThrowable: (held: { id: string; qty: number; /** The other kind you could switch to. */ next?: string } | null) => void;
   onStance: (s: Stance) => void;
@@ -317,6 +321,7 @@ export class WarfareGame {
   private pressedMorph = false;
   /** What the throw button last showed, and how hard the last blast still shakes the view (px). */
   private held = '';
+  private medWas = '';
   private shake = 0;
   private holdBarricade = false;
   private moveStick: Stick | null = null;
@@ -1113,6 +1118,8 @@ export class WarfareGame {
     const on = beastOn(this.me), beast = on ? `${on.id}:${on.moves}` : '';
     if (beast !== this.beastWas) { this.beastWas = beast; this.host.onBeast(on && { id: on.id, moves: on.moves, rest: FORMS[on.id].move.every }); }
     if (this.me.stance !== this.posture) this.host.onStance(this.posture = this.me.stance);
+    const med = this.host.touch && this.me.alive && !this.me.risen ? this.medicineAtHand() : null, medNow = med ? `${med.id}:${med.qty}:${med.now}` : '';
+    if (medNow !== this.medWas) { this.medWas = medNow; this.host.onMedicine(med); }
     const held = this.me.alive && !this.me.risen ? inHand(this.me) : undefined, next = held && this.otherThrowable()?.id, now = held ? `${held.id}:${held.qty}:${next}` : '';
     if (now === this.held) return;
     this.held = now;
@@ -1962,16 +1969,17 @@ export class WarfareGame {
 
   /** Where a plate this long may have its middle and still be whole on the screen. */
   private within(label: string, x: number): number {
-    this.ctx.font = '700 11px Cinzel, Georgia, "Times New Roman", serif';
+    this.ctx.font = `700 ${this.host.touch ? 12 : 13}px Cinzel, Georgia, "Times New Roman", serif`;
     const half = this.ctx.measureText(label).width / 2 + 9;
-    return Math.max(half, Math.min(this.w - half, x));
+    return Math.max(half, Math.min(this.w - half - (this.host.touch && this.w < 480 ? 112 : 0), x)); // on an upright phone, clear of the two columns of buttons
   }
 
   private tag(name: string, x: number, y: number, color: string): { x0: number; y0: number; x1: number; y1: number; cx: number } {
     const g = this.ctx;
-    g.font = '700 11px Cinzel, Georgia, "Times New Roman", serif';
+    const px = this.host.touch ? 12 : 13;
+    g.font = `700 ${px}px Cinzel, Georgia, "Times New Roman", serif`;
     g.textAlign = 'center';
-    const w = Math.ceil(g.measureText(name).width) + 10, h = 15;
+    const w = Math.ceil(g.measureText(name).width) + 10, h = px + 4;
     let box = { x0: x - w / 2, y0: y - 11, x1: x + w / 2, y1: y - 11 + h, cx: x };
     for (let tries = 0; tries < 6; tries++) {
       const hit = this.tagBoxes.find(b => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0);
@@ -1991,7 +1999,7 @@ export class WarfareGame {
     g.fillRect(Math.round(box.x0), Math.round(box.y0), w, h);
     g.strokeStyle = 'rgba(120,96,66,0.45)'; g.lineWidth = 1;
     g.strokeRect(Math.round(box.x0) + 0.5, Math.round(box.y0) + 0.5, w - 1, h - 1);
-    const ty = box.y0 + 11;
+    const ty = box.y0 + px;
     g.fillStyle = '#000';
     g.fillText(name, box.cx + 1, ty + 1);
     g.fillStyle = color;
@@ -2130,9 +2138,9 @@ export class WarfareGame {
   /** The arrows, with their words. */
   private drawWays(now: number): void {
     for (const p of this.pointers()) {
-      const at = drawPointer(this.ctx, p, this.me, (x, y) => this.view.toScreen(x, y), { w: this.w, h: this.h }, now)
-        ?? (this.world.raid && p.label && this.onScreen(p.x, p.y) ? this.view.toScreen(p.x, p.y, 1) : null); // a way out in sight still says what it is
-      if (at && p.label) this.tag(p.label, this.world.raid ? this.within(p.label, at.x) : at.x, at.y, `rgb(${p.color})`);
+      const at = drawPointer(this.ctx, p, this.me, (x, y) => this.view.toScreen(x, y), { w: this.w, h: this.h }, now, this.prompts)
+        ?? ((this.world.raid || p.named) && p.label && this.onScreen(p.x, p.y) ? this.view.toScreen(p.x, p.y, 1) : null); // a way out in sight, or the guide's place, still says what it is
+      if (at && p.label) this.tag(p.label, this.world.raid || this.w < 480 ? this.within(p.label, at.x) : at.x, at.y, `rgb(${p.color})`);
     }
   }
 
@@ -2182,11 +2190,14 @@ export class WarfareGame {
       const z = this.field && battleWay(this.world, this.field, me);
       return z ? [{ x: z.x, y: z.y, color: z.ours ? '240, 90, 70' : '255, 206, 96', label: t('warfare.battle.way', { place: t(`warfare.zone.${z.id}`), m: metres(Math.hypot(z.x - me.x, z.y - me.y)) }) }] : [];
     }
-    if (this.atKeeper() || this.atStash()) return out; // the button to talk to them stands where the arrows would
     const m = (x: number, y: number) => metres(Math.hypot(x - me.x, y - me.y));
+    const { next } = this.guide, step = this.guide.step ? this.guide.target(this.world, me) : next.target(me);
+    const way = step && { x: step.x, y: step.y, color: '255, 206, 96', label: t('warfare.way.prey', { name: t(step.name), m: m(step.x, step.y) }), named: !HAVEN_KEEPERS.some(k => step.name.endsWith(`.${k.id}`)) };
+    // Beside a keeper or the stash the button to talk stands where the arrows would; only the guide's own arrow stays, or its line says to follow nothing.
+    if (this.atKeeper() || this.atStash()) return way && m(way.x, way.y) > 3 ? [way] : out;
     const c = MAP_PX / 2;
     const inHaven = Math.hypot(me.x - c, me.y - c) < HAVEN_RADIUS;
-    const home = (color: string, key: string | null) => out.push({ x: c, y: c, color, label: key ? t(key, { m: m(c, c) }) : '' });
+    const home = (color: string, key: string | null) => out.push({ x: c, y: c, color, label: key ? t(key, { m: m(c, c) }) : '', named: true });
     if (!inHaven && me.infection) home('150, 220, 90', 'warfare.way.ivy');
     else if (!inHaven && me.hp < HURT_HP) home('240, 120, 90', 'warfare.way.haven');
     // A head in your bag goes to the Judge; otherwise the one you picked at the board: their body, themselves in sight, or the last report.
@@ -2196,13 +2207,12 @@ export class WarfareGame {
     const prey = this.wanted.find(p => p.id === this.hunting), live = prey && this.world.soldiers.get(prey.id);
     const spot = prey && (prey.body ?? (live?.alive && this.sees(live.x, live.y, headOf(live), torchLit(this.world, live)) ? live : prey.seen));
     if (prey && spot && out.length < 2) out.push({ x: spot.x, y: spot.y, color: MARK_COLOR[prey.body ? 'head' : prey.gun ? 'gun' : 'poster'], label: t(prey.body ? 'warfare.way.body' : 'warfare.way.prey', { name: prey.name, m: m(spot.x, spot.y) }) });
-    const { next } = this.guide, pal = next.friend && this.world.soldiers.get(next.friend.id);
+    const pal = next.friend && this.world.soldiers.get(next.friend.id);
     if (pal && !out.length) out.push({ x: pal.x, y: pal.y, color: '95, 212, 196', label: pal.name });
     // Your party, once they are off the screen: the nearest one.
     const mate = this.social.party()?.members.filter(q => !q.me && q.alive && m(q.x, q.y) > MATE_FAR_M).sort((a, b) => m(a.x, a.y) - m(b.x, b.y))[0];
     if (mate && out.length < 2) out.push({ x: mate.x, y: mate.y, color: '95, 212, 196', label: t('warfare.way.prey', { name: mate.name, m: m(mate.x, mate.y) }) });
-    const step = this.guide.step ? this.guide.target(this.world, me) : next.target(me);
-    if (step && out.every(p => p.label && p.color === '95, 212, 196')) out.push({ ...step, color: '255, 206, 96', label: `${m(step.x, step.y)} m` });
+    if (way && out.every(p => p.label && p.color === '95, 212, 196')) out.push(way);
     const bag = this.myBag();
     if (bag && m(bag.x, bag.y) > 3) out.push({ x: bag.x, y: bag.y, color: '255, 170, 70', label: t('warfare.way.bag', { m: m(bag.x, bag.y), time: clock(bag.until - this.world.time) }) });
     // The point you picked in the Locker, then one of yours that somebody is pulling down.
@@ -2210,6 +2220,7 @@ export class WarfareGame {
     if (this.alarm && now > this.alarm.until) this.alarm = null;
     const site = TERRITORIES.find(d => d.id === (this.alarm?.site ?? this.going));
     if (site && Math.hypot(site.x - me.x, site.y - me.y) > TERRITORY.radius) out.push({ x: site.x, y: site.y, color: this.alarm ? '240, 90, 70' : '95, 212, 196', label: t(this.alarm ? 'warfare.point.wayAttack' : 'warfare.point.way', { place: t(`warfare.point.${site.id}`), m: m(site.x, site.y) }) });
+    if (this.guide.step) return out.slice(0, 2); // the first steps: no planes and kings to run after yet
     // The supply drop, then whoever carries it off (never you: you know).
     const { drop, mark } = this.world.supply;
     const carrier = mark && mark.id !== ME ? this.world.soldiers.get(mark.id) : null;
@@ -2337,20 +2348,31 @@ export class WarfareGame {
     return true;
   }
 
+  /** Hurt or bitten out in the streets. Haven heals you by itself: no need to spend a bandage there. */
+  private needsMed(): boolean {
+    const me = this.me;
+    return me.alive && !me.risen && !me.inSafe && (me.hp < SOLDIER_HP * HEAL_AT || !!me.infection);
+  }
+
+  /** The phone's heal button: the medicine it would take, or while you are well the smallest you hold. */
+  private medicineAtHand(): { id: string; qty: number; now: boolean } | null {
+    const me = this.me, bag = me.inv.bag.map(p => me.inv.items.get(p.uid)!);
+    const id = (bestMedicine(me) ?? bag.filter(i => itemDef(i.id)?.med?.heal).sort((a, b) => itemDef(a.id)!.med!.heal - itemDef(b.id)!.med!.heal)[0])?.id;
+    return id ? { id, qty: bag.reduce((n, i) => n + (i.id === id ? i.qty : 0), 0), now: this.needsMed() && !me.using && !!bestMedicine(me) } : null;
+  }
+
   /** Medicine: a ring filling round you while you use it; hurt with some in the bag, the key that takes it. */
   private drawHeal(): void {
     const me = this.me, t = this.host.t;
     if (me.using) {
-      const total = itemDef(me.using.id)?.med?.useS ?? 1;
+      const total = medicine(me, me.using.id)?.useS ?? 1;
       const p = this.view.toScreen(me.x, me.y, 0.7);
       this.ring(p.x, p.y, 34, Math.max(0, Math.min(1, 1 - (me.using.until - this.world.time) / total)));
-      text(this.ctx, t(`warfare.item.${me.using.id}`), p.x, p.y + 54, 12, '#e8dcc4', 'center');
+      text(this.ctx, t(`warfare.item.${me.using.id}`), p.x, p.y + 54, this.host.touch ? 12 : 14, '#e8dcc4', 'center');
       return;
     }
-    // Haven heals you by itself: no need to spend a bandage there.
-    if (this.host.touch || (me.hp >= SOLDIER_HP * 0.7 && !me.infection) || me.inSafe) return;
-    const med = bestMedicine(me);
-    if (med) text(this.ctx, t('warfare.heal.hint', { what: t(`warfare.item.${med.id}`) }), this.w / 2, this.h - (this.cards.up ? 150 : 40), 14, '#e8dcc4', 'center');
+    const med = this.host.touch || !this.needsMed() ? null : bestMedicine(me), does = med && medicine(me, med.id); // on a phone its button lights up
+    if (med && does) text(this.ctx, t(does.cures ? 'warfare.heal.cure' : 'warfare.heal.hint', { what: t(`warfare.item.${med.id}`), n: Math.round(does.heal), s: Math.round(does.useS * 10) / 10 }), this.w / 2, this.h - (this.cards.up ? 150 : 40), 14, '#e8dcc4', 'center');
   }
 
   /** Beside a door or window: what the keys do there, and the hammering progress while boarding up. */
@@ -2657,13 +2679,13 @@ export class WarfareGame {
     const pal = this.guide.next.friend;
     if (pal) return { text: t(`warfare.next.team${this.host.touch ? 'Touch' : ''}`, { name: pal.name }), tone: 'info' };
     if (this.guide.step) return { text: t(`warfare.guide.${this.guide.step}${this.host.touch ? 'Touch' : ''}`), tone: 'info' };
+    if (this.guide.next.step) return { text: t(`warfare.next.${this.guide.next.step}`), tone: 'info' }; // its arrow is up: the words stay with it
     if (now < me.shieldUntil) return { text: t('warfare.shield'), tone: 'warn' };
     const sky = weatherAt(now);
     if (sky.untilChange < WEATHER.warn && sky.next !== sky.sky) return { text: t(`warfare.sky.soon.${sky.next}`, { time: clock(sky.untilChange) }), tone: 'warn' };
     const { king } = this.world.king;
     if (king && now < king.rises) return { text: t('warfare.king.warn', { time: clock(king.rises - now) }), tone: 'alert' };
     if (drop && now < drop.lands) return { text: t('warfare.supply.inbound', { time: clock(drop.lands - now) }), tone: 'warn' };
-    if (this.guide.next.step) return { text: t(`warfare.next.${this.guide.next.step}`), tone: 'info' };
     // In Haven the quiet line takes turns: what is left to do today, then the outposts.
     const left = me.inSafe && Math.floor(now / 8) % 2 ? this.todayView().goals.find(c => c.n < c.need) : undefined;
     // And, for somebody who never took one, what the banners in the streets are for.

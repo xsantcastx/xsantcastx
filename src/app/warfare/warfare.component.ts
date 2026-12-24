@@ -113,6 +113,7 @@ export class WarfareComponent {
   readonly making = signal(false);
   readonly touch = signal(false);
   /** What the phone's throw button throws; null hides it. */
+  readonly medicine = signal<{ id: string; qty: number; now: boolean } | null>(null);
   readonly throwable = signal<{ id: string; qty: number; next?: string } | null>(null);
   readonly icons = ICONS;
   /** The creature you are: its big move takes the throw button, and the gun's buttons go. */
@@ -202,6 +203,7 @@ export class WarfareComponent {
           onMenu: () => this.zone.run(() => this.toggleMenu()),
           onReady: () => this.zone.run(() => this.started.set(true)),
           // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
+          onMedicine: med => this.medicine.set(med),
           onThrowable: held => this.throwable.set(held),
           onStance: s => this.posture.set(s),
           onBeast: b => this.beast.set(b),

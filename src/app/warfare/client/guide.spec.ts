@@ -1,3 +1,4 @@
+import { createWorld, addSoldier } from '../sim/world';
 import { FormHints, Guide, Next, type NextNews } from './guide';
 
 const NOTHING: NextNews = { arena: false, judge: false, claim: false, friend: null };
@@ -6,6 +7,31 @@ describe('Warfare guide: what comes after the first steps', () => {
   const keep = ['xw.guide', 'xw.next', 'xw.form'].map(k => [k, localStorage.getItem(k)] as const);
   beforeEach(() => { localStorage.removeItem('xw.guide'); localStorage.removeItem('xw.next'); localStorage.removeItem('xw.form'); });
   afterAll(() => keep.forEach(([k, v]) => (v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v))));
+
+  it('ticks "carry it home" only with something found in this life, never by a new visit or a respawn in Haven', () => {
+    const w = createWorld(1), me = addSoldier(w, 'me', 'Me', false), none = { killed: false, looted: false, traded: false };
+    const at = (safe: boolean) => { me.inSafe = safe; };
+    localStorage.setItem('xw.guide', '4'); // left the game on the way home
+    const g = new Guide();
+    at(true);
+    g.update(w, me, none);
+    expect(g.step).toBe('search');
+    at(false);
+    g.update(w, me, { ...none, looted: true });
+    expect(g.step).toBe('home');
+    me.alive = false;
+    g.update(w, me, none);
+    me.alive = true;
+    at(true);
+    g.update(w, me, none);
+    expect(g.step).toBe('search');
+    at(false);
+    g.update(w, me, { ...none, looted: true });
+    at(true);
+    g.update(w, me, none);
+    expect(g.step).toBe('trade');
+    expect(g.target(w, me)?.name).toBe('warfare.spot.mags');
+  });
 
   it('says nothing to somebody who never did the first steps, or skipped them', () => {
     const g = new Guide();
