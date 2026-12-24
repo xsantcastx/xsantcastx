@@ -40,6 +40,8 @@ import { type BagCell, BagPanel, type BagPile, type BagView, cellsOf, RARITY_COL
 import { type GunView, gunView, numbersWith } from './gun-view';
 import type { GunShot } from './gun-portrait';
 import { finishSwatch } from './fx/gun-finish';
+import type { Closeup } from './zombie-portrait';
+import type { ZombieLook } from '../sim/zombie-look';
 import { applyBagOp, type BagOp, bestMedicine, type Blip, handStats, heartbeat, reserveAmmo } from '../sim/bag';
 import { BAG_COLS, bagRows, type ItemInst } from '../sim/inventory';
 import { GUN_CLASS, HEARTBEAT_PULSE_S, HEARTBEAT_RANGE, itemDef, ITEMS, type Mount } from '../sim/items';
@@ -49,6 +51,7 @@ import { addToBag } from '../sim/inventory';
 import { blade, BUTT, inHand } from '../sim/arms';
 import { skinDef, skinKill, type SkinView, skinView } from '../sim/skins';
 import type { StashView } from './stash-ui';
+import { kitView } from '../sim/kits';
 import { nextPagePrice, STASH, stashOf } from '../sim/stash';
 import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/shop';
 import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challenges';
@@ -149,6 +152,8 @@ export interface GameHost {
   onWatch: (v: WatchView | null) => void;
   /** Show this gun on the gun screen (its item uid), or null: put the screen away. */
   onInspect: (uid: number | null) => void;
+  /** Show the zombie maker, or put it away. */
+  onZombieMaker: (open: boolean) => void;
   /** Where the DOM HUD plates go (hud-dom.ts). */
   hud: HTMLElement;
   /** Where the chat window and invite chip go (chat-ui.ts). */
@@ -382,7 +387,7 @@ export class WarfareGame {
       view: () => this.bagView(),
       rev: () => this.bagRev(),
       armour: () => ({ n: this.me.armour, max: this.me.maxArmour ?? 0 }),
-      op: (o: BagOp) => { const ok = this.bagOp(o); if (ok && o.op.includes('stash')) this.save(); return ok; },
+      op: (o: BagOp) => { const ok = this.bagOp(o); if (ok && /stash|kit/.test(o.op)) this.save(); return ok; },
       stash: () => this.stashView(),
       shop: () => this.shop(),
       trade: (o: BagOp) => this.trade(o),
@@ -596,6 +601,7 @@ export class WarfareGame {
     return {
       open, cols: BAG_COLS, rows: STASH.rows, scrap: me.scrap ?? 0, next: nextPagePrice(pages.length),
       pages: pages.map(p => cellsOf(p, uid => size(p.items.get(uid)!), uid => this.gunCell(p.items.get(uid)!)).items),
+      kits: open ? stashOf(this.world, me).kits?.map(k => k && kitView(this.world, me, stashOf(this.world, me), k)) : undefined,
     };
   }
 
@@ -921,7 +927,7 @@ export class WarfareGame {
     const seen = (x: number, y: number, head?: number, lit?: boolean) => this.sees(x, y, head, lit);
     this.shake *= Math.exp(-dt * 7);
     const jolt = (n: number) => this.shake > 0.3 ? Math.sin(this.world.time * n) * this.shake : 0;
-    if (this.inspecting) return; // the gun screen covers the street: nothing of it is drawn
+    if (this.inspecting || this.making) return; // the gun screen covers the street: nothing of it is drawn
     const shown = this.playWatch();
     if (shown) this.view.render(shown.world, shown.lead.x, shown.lead.y, dt, seen, shown.lead);
     else this.view.render(this.world, this.camX + jolt(61), this.camY + jolt(47), dt, seen);
@@ -2115,6 +2121,19 @@ export class WarfareGame {
   gunRoom(): Promise<HTMLCanvasElement | null> { return this.view.gunRoom(); }
   nameGun(uid: number, raw: string): boolean { return this.bagOp({ op: 'name', uid, name: cleanName(raw, GUN_NAME_MAX) ?? '' }); }
 
+  // ── The zombie maker (zombie-maker.component.ts) ─────────────────────────
+
+  private making = false;
+  /** Make your own zombie: over whatever is open, which is as you left it afterwards. */
+  openZombieMaker(): void { this.making = true; this.letGo(); this.host.onZombieMaker(true); }
+  closeZombieMaker(): void {
+    if (!this.making) return;
+    this.making = false;
+    this.view.closeCloset();
+    this.host.onZombieMaker(false);
+  }
+  zombieShot(look: ZombieLook, w: number, h: number, turn: number, time: number, near?: Closeup): Promise<HTMLCanvasElement | null> { return this.view.zombieShot(look, w, h, turn, time, near); }
+
   /** Every pulse of the heartbeat sensor: who is near (offline the sim answers; online the server sends it). */
   private pulse(): void {
     const now = this.world.time;
@@ -2487,6 +2506,7 @@ export class WarfareGame {
     ro.observe(this.canvas);
     this.cleanups.push(() => ro.disconnect());
     on(window, 'keydown', e => {
+      if (this.making) { if (e.code === 'Escape') { e.preventDefault(); this.closeZombieMaker(); } return; }
       // Esc closes the inventory first (owner, 2026-12-19); only with nothing open does it bring up the menu.
       if (e.code === 'Escape' && this.watching) { e.preventDefault(); this.stopWatch(); return; }
       const pit = this.pit;

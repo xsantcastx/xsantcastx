@@ -19,21 +19,24 @@
  * that fails or takes too long. Pieces and guns put on later appear as their files arrive.
  */
 import {
-  AnimationClip, AnimationMixer, type AnimationAction, type Bone, Color, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Material, type Mesh, type MeshStandardMaterial,
+  AnimationClip, AnimationMixer, BufferGeometry, MeshStandardMaterial as Standard, OctahedronGeometry, type AnimationAction, type Bone, Color, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Material, Mesh as Mesh3, type Mesh, type MeshStandardMaterial,
   type Object3D, Quaternion, Skeleton, type SkinnedMesh, Vector3,
 } from 'three';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadTwice } from './city';
 import { buildGun, jointOf } from './gun-parts';
-import { type Cast, edgeLit } from './fx/figure-light';
+import { type Cast, edgeLit, type Outfit, zones } from './fx/figure-light';
 import { paintGunMaterial } from './fx/gun-skins';
 import { type GunStyle, gunStyle } from './gun-style';
 import { gunFinish } from './fx/gun-finish';
 import type { Skin } from '../sim/skins';
 import { SOLDIER_SPEED, STANCES, TILE } from '../sim/rules';
 import { itemDef } from '../sim/items';
+import { growth } from './fx/growths';
+import { lookKey, type ZombieLook } from '../sim/zombie-look';
 import type { UndeadKind } from '../sim/zombies';
 
 const ROOT = 'assets/warfare/models/';
@@ -48,7 +51,7 @@ export const MODEL_SCALE = 0.72;
  * Living and dead figures alone: taller than the props, and broader than they are tall. Seen from above, true
  * proportions read as sticks; isometric games thicken everyone (their shoulders stay inside the sim's hit circle).
  */
-const FIGURE_SCALE = 0.82, FIGURE_WIDE = 1.16;
+const FIGURE_SCALE = 0.9, FIGURE_WIDE = 1.16;
 
 /**
  * What a soldier has on where nothing is worn: the clothes they were found in. Looks only: no slot, no armour, gone
@@ -56,6 +59,9 @@ const FIGURE_SCALE = 0.82, FIGURE_WIDE = 1.16;
  * for gear.
  */
 export const RAGS: Readonly<Record<string, string>> = { torso: 'jacket_field_urban', legs: 'trousers_cargo_urban', feet: 'boots_combat_black', hands: 'gloves_tactical_tan', face: 'mask_shemagh_black' };
+
+/** Your own rags are not grey: a brown field jacket and a red scarf, so your eye finds you in any crowd. Colour, and how far it is lifted over the dark weave (0: dyed through, no weave left). */
+const YOUR_COLOURS: Readonly<Record<string, readonly [number, number]>> = { jacket_field_urban: [0xa8713c, 3], mask_shemagh_black: [0x74120a, 0] };
 
 /** Strangers' kits, one each by who they are: a street of raiders, not of twins. No plates or helmets, which they may not have. */
 const STRANGERS: readonly (readonly string[])[] = [
@@ -90,8 +96,50 @@ const UNDEAD_FILES: Record<UndeadKind, string[]> = {
 };
 /** Who else walks among the common dead, once their files are in: a horde of one man is not a horde. Looks only. */
 const CROWD = ['characters/walker', 'characters/ghoul', 'characters/soldier_zombie'];
-/** Dead a day, a week, drowned, burnt: the colour each body is stained. */
-const STAINS = [0xffffff, 0xaebccd, 0xd6bd8e, 0x9aa88c];
+/**
+ * What the dead died in, by body: every colour here is a real one at full daylight, kept apart from the street's greys and
+ * from each other so a horde reads as people, not as a mass. Runners are flayed and pale,
+ * bloaters sick yellow, soldiers in the drab of three armies.
+ */
+const O = (skin: number, top: number, legs: number): Outfit => ({ skin, top, legs });
+const TOWNSFOLK = [
+  O(0x9c9a82, 0x9a2f26, 0x35507c), O(0x8f9b94, 0xc4b893, 0x33302c), O(0xa39a88, 0x33688a, 0x5a4a38), O(0x87917a, 0xc08a2c, 0x2f3a4c),
+  O(0x9aa3a0, 0x4f6f45, 0x6e6250), O(0xa89684, 0xb9bcb8, 0x40506a), O(0x8c9488, 0x6d3f66, 0x3a3a3e), O(0x99917c, 0xb4592c, 0x51606a),
+];
+/** Nothing left on top but themselves. */
+const STARVED = [O(0xa9a797, 0xa9a797, 0x55462f), O(0x8d9ba3, 0x8d9ba3, 0x34405a), O(0xb09a86, 0xb09a86, 0x3a3a34), O(0x9a9f86, 0x7b2a24, 0x4a4238)];
+const OUTFITS: Readonly<Record<string, readonly Outfit[]>> = {
+  walker: TOWNSFOLK, ghoul: STARVED,
+  soldier_zombie: [O(0x6f7350, 0x64693e, 0x575a38), O(0x8c7a56, 0x96825a, 0x86734e), O(0x5a6470, 0x4c5a6c, 0x3c4654)],
+  runner: [O(0xc9ada0, 0xb4877a, 0x3a2a2a), O(0xc4b4a6, 0xb0705f, 0x2c2e38)],
+  brute: [O(0x8d8474, 0x7a7062, 0x3f3a38), O(0x7b8a86, 0x6a7672, 0x3a3f4a), O(0x9a7a6a, 0x8a6a5c, 0x45403a)],
+  crawler: TOWNSFOLK,
+  bloated: [O(0xaca06c, 0xa3935c, 0x5a4a38), O(0xb8a07c, 0xb08a60, 0x44444a)],
+};
+
+/** A player's own zombie: whose file each part comes from, and what each colour id is. */
+const PART_FILES: Readonly<Record<ZombieLook['body'], string>> = { drifter: 'walker', starved: 'ghoul', trooper: 'soldier_zombie', runner: 'runner', swollen: 'bloated', brute: 'brute' };
+export const LOOK_COLOURS = {
+  skin: { rot: 0x97a07a, bone: 0xcfc4ac, ash: 0x8a8c90, drowned: 0x6f95a8, moss: 0x5f8a48, flayed: 0xb0564a, plum: 0x86608c, coal: 0x3c3836 },
+  top: { bare: 0, red: 0x9a2f26, blue: 0x2f6a98, mustard: 0xc08a2c, cream: 0xc8bb98, green: 0x477040, violet: 0x6d3f80, black: 0x2c2a2c },
+  legs: { jeans: 0x35507c, black: 0x2a2a2e, khaki: 0x8a7a54, olive: 0x575a38, grey: 0x74767a, maroon: 0x6a2a2c, white: 0xb8b4aa, orange: 0xb4602c },
+  eyes: { white: 0xffffff, yellow: 0xffd23a, red: 0xff2a14, green: 0x5aff3a, blue: 0x3aa8ff, violet: 0xc060ff },
+  glow: { none: 0, ember: 0xff5a14, toxic: 0x6aff1e, frost: 0x3cc0ff, void: 0xa03cff, gold: 0xffb428 },
+} as const satisfies { [S in 'skin' | 'top' | 'legs' | 'eyes' | 'glow']: Record<ZombieLook[S], number> };
+const GORE = { clean: 0, bitten: 1, soaked: 2 } as const;
+/** Where every Forge skull has its eyes, from its head bone (measured off their own glowing texture), a little proud of the lids. */
+let balls: BufferGeometry | null = null;
+const eyeballs = (): BufferGeometry => balls ??= mergeGeometries([1, -1].map(k => new OctahedronGeometry(0.0125, 1).translate(k * 0.039, 0.121, 0.081)))!;
+/** The bones that make a head and a pair of arms: cut there, one body's fit another's. */
+const HEAD_BONES = /^head/, ARM_BONES = /^(forearm|hand)/;
+type Part = 'head' | 'arms' | 'trunk' | 'headless' | 'armless';
+
+/** The dead that change a fight have to be known at a glance: a shape and a light nothing else in the horde has. */
+const SPECIAL_DEAD: Partial<Record<UndeadKind, { outfit: Outfit; scale: number; growth: ZombieLook['growth']; skin: ZombieLook['skin'] }>> = {
+  howler: { outfit: { skin: 0xd9d2c6, top: 0xd9d2c6, legs: 0x2c2430, eyes: 0x7fe8ff, gore: 0, glow: 0x35c8ff }, scale: 1.18, growth: 'crest', skin: 'bone' },
+  brute: { outfit: { skin: 0x8a5a50, top: 0x8a5a50, legs: 0x35302e, eyes: 0xff3a14, gore: 2, glow: 0xff4a10 }, scale: 1.12, growth: 'spines', skin: 'ash' },
+};
+
 /** The dead whose LOD1 files carry every clip (scripts/warfare-forge/clips.py). */
 const LIGHT_BODIES = /\/(walker|runner|ghoul|soldier_zombie|bloated|brute)$/;
 /** Bosses few will see today: fetched when one is about (wake), not with the rest. */
@@ -130,6 +178,13 @@ export interface ModelRig {
   /** Tiles its legs cover at one leg length a second (GAIT), and how far the hips are turned to where it goes. */
   leg: number;
   twist: number;
+  /** The figure is you: its pieces and its gun are lit as yours. */
+  you?: boolean;
+  /** It has landed; it has no head left. */
+  down?: boolean;
+  headless?: boolean;
+  /** What it wore before a bullet lit it up, and how long that still lasts. */
+  flare?: { left: number; was: Map<Mesh, Material> };
   /** It runs backwards rather than turning its hips all the way round. */
   back: boolean;
   /** Bones turned by hand after the clip, as the clip left them: the mixer skips a bone whose key did not change. */
@@ -147,6 +202,8 @@ interface Catalogue { [id: string]: { glb?: string | null; slot?: string } }
 
 export class WarModels {
   private readonly paints = new Map<string, MeshStandardMaterial>();
+  /** Who wears each figure material, and which outfit: a copy keeps both. */
+  private readonly casts = new Map<Material, { cast: Cast; outfit?: Outfit }>();
   private readonly files = new Map<string, GLTF>();
   private readonly pending = new Map<string, Promise<GLTF | null>>();
   private readonly failed = new Set<string>();
@@ -238,8 +295,32 @@ export class WarModels {
   /** Everything a figure is made of gets its edge light (fx/figure-light.ts); scenery does not. */
   private light3d(path: string, g: GLTF): void {
     if (!/^(characters|items|guns)\//.test(path)) return;
-    const name = path.split('/')[1], cast: Cast = /^(zombie_king|foreman)/.test(name) ? 'boss' : UNDEAD_NAMES.has(name) ? 'undead' : 'soldier';
-    g.scene.traverse(o => { if ((o as Mesh).isMesh) edgeLit((o as Mesh).material as MeshStandardMaterial, cast); });
+    const name = path.split('/')[1];
+    const cast: Cast = /^(zombie_king|foreman)/.test(name) ? 'boss' : name === 'runner' ? 'runner' : name === 'bloated' ? 'bloater' : UNDEAD_NAMES.has(name) ? 'undead' : 'soldier';
+    g.scene.traverse(o => {
+      const m = o as SkinnedMesh;
+      if (!m.isMesh) return;
+      edgeLit(m.material as MeshStandardMaterial, cast);
+      this.casts.set(m.material as Material, { cast });
+      if (OUTFITS[name] && m.isSkinnedMesh) zones(m);
+    });
+  }
+
+  /** A copy of a figure's material, one per `key`: it keeps its edge, the street's light and its glowing eyes, which clone() drops. */
+  private copy(base: MeshStandardMaterial, key: string, how: { cast?: Cast; outfit?: Outfit; struck?: boolean } = {}, tune?: (m: MeshStandardMaterial) => void): MeshStandardMaterial {
+    key = `${base.uuid}:${key}`;
+    let mat = this.paints.get(key);
+    if (!mat) {
+      const had = this.casts.get(base), cast = how.cast ?? had?.cast ?? 'soldier', outfit = how.outfit ?? had?.outfit;
+      mat = base.clone();
+      edgeLit(mat, cast, outfit, how.struck);
+      this.onMaterial?.(mat);
+      this.casts.set(mat, { cast, outfit });
+      if (this.eyeMats.has(base)) this.eyeMats.add(mat);
+      tune?.(mat);
+      this.paints.set(key, mat);
+    }
+    return mat;
   }
 
   private readonly tip = new Vector3();
@@ -279,7 +360,7 @@ export class WarModels {
   }
 
   /** A soldier dressed in `pieces` (call `loaded` first so the signature matches what is drawn). */
-  soldier(pieces: string[]): Group {
+  soldier(pieces: string[], you = false): Group {
     const base = this.files.get('characters/player')!;
     const body = cloneSkinned(base.scene);
     const bones = boneMap(body);
@@ -290,6 +371,8 @@ export class WarModels {
       const meshes: SkinnedMesh[] = [];
       piece.traverse(o => { if ((o as SkinnedMesh).isSkinnedMesh) meshes.push(o as SkinnedMesh); });
       for (const m of meshes) {
+        const mine = you && YOUR_COLOURS[id];
+        if (mine) m.material = this.copy(m.material as MeshStandardMaterial, 'yours', {}, c => { c.color.set(mine[0]).multiplyScalar(mine[1] || 1); if (!mine[1]) { c.map = c.metalnessMap = c.roughnessMap = null; c.metalness = 0; c.roughness = 0.95; } });
         const mapped = m.skeleton.bones.map(b => bones.get(b.name) ?? b);
         m.bind(new Skeleton(mapped as Bone[], m.skeleton.boneInverses), m.bindMatrix);
         body.add(m);
@@ -297,7 +380,13 @@ export class WarModels {
     }
     const fig = this.wrap(body, base.animations, true);
     modelRig(fig)!.sig = pieces.join(',');
+    if (you) { modelRig(fig)!.you = true; this.mine(fig); }
     return fig;
+  }
+
+  /** Light these meshes as yours. */
+  private mine(o: Object3D): void {
+    o.traverse(c => { const m = c as Mesh; if (m.isMesh) m.material = this.copy(m.material as MeshStandardMaterial, 'you', { cast: 'you' }); });
   }
 
   /** Put gun `id` (a weapon id) in the figure's hands, its attachments on; returns false while its file is still loading. */
@@ -316,6 +405,7 @@ export class WarModels {
     const gun = file.scene.clone();
     gun.name = 'gun-model';
     gun.rotation.set(-Math.PI / 2, 0, Math.PI); // down the barrel, sights up
+    if (rig.you) this.mine(gun); // before the paint: a copy would lose it
     gun.traverse(o => {
       const m = o as Mesh;
       if (!m.isMesh) return;
@@ -325,6 +415,7 @@ export class WarModels {
     buildGun(gun, id, atts.flatMap(a => {
       const mount = itemDef(a.id)?.attachment?.mount, part = mount && this.ready(this.pathFor(a.id))?.scene.clone();
       if (!mount || !part) return [];
+      if (rig.you) this.mine(part);
       part.traverse(o => {
         const m = o as Mesh;
         if (!m.isMesh) return;
@@ -397,52 +488,185 @@ export class WarModels {
 
   /** A gun material in a finish: the scan's own wear and light, in the skin's colours. One per material and skin. */
   private painted(base: MeshStandardMaterial, skin: Skin, mesh: Mesh): MeshStandardMaterial {
-    const key = `${base.uuid}:${skin.id}`;
-    let mat = this.paints.get(key);
-    if (!mat) {
-      mat = base.clone();
-      edgeLit(mat, 'soldier');
-      this.onMaterial?.(mat); // a copy leaves the street's light behind
-      paintGunMaterial(mat, skin);
-      gunFinish(mat, mesh, skin);
-      this.paints.set(key, mat);
-    }
-    return mat;
+    return this.copy(base, skin.id, {}, m => { paintGunMaterial(m, skin); gunFinish(m, mesh, skin); });
   }
 
-  /** One of the dead's materials in another stain. One per material and colour. */
-  private stained(base: MeshStandardMaterial, stain: number): MeshStandardMaterial {
-    const key = `${base.uuid}:${stain}`;
-    let mat = this.paints.get(key);
-    if (!mat) {
-      mat = base.clone();
-      edgeLit(mat, 'undead');
-      this.onMaterial?.(mat);
-      mat.color.multiply(new Color(stain));
-      if (this.eyeMats.has(base)) this.eyeMats.add(mat);
-      this.paints.set(key, mat);
-    }
-    return mat;
+  /** A bullet landed: the whole body flares for `seconds`. */
+  strike(fig: Object3D, seconds = 0.07): void {
+    const rig = modelRig(fig);
+    if (!rig) return;
+    if (rig.flare) { rig.flare.left = seconds; return; }
+    const was = new Map<Mesh, Material>();
+    fig.traverse(o => {
+      const m = o as Mesh;
+      if (!m.isMesh || !this.casts.has(m.material as Material)) return;
+      was.set(m, m.material as Material);
+      m.material = this.copy(m.material as MeshStandardMaterial, 'struck', { struck: true });
+    });
+    rig.flare = { left: seconds, was };
+  }
+
+  /** Count a flare down, and put it out when it is done (`dt` Infinity: now). */
+  settle(fig: Object3D, dt: number): void {
+    const rig = modelRig(fig);
+    if (!rig?.flare || (rig.flare.left -= dt) > 0) return;
+    for (const [m, mat] of rig.flare.was) m.material = mat;
+    rig.flare = undefined;
   }
 
   /** One of the undead (Walker, Runner, Bloater, a risen soldier); null if none of its files loaded. */
-  undead(kind: UndeadKind): Group | null {
+  undead(kind: UndeadKind, look?: ZombieLook, yours = false): Group | null {
+    if (look) return this.own(look, yours);
     const path = this.undeadFile.get(kind);
     const crowd = kind === 'walker' ? CROWD.filter(c => this.files.has(c)) : [];
-    const file = path ? this.files.get(crowd[Math.floor(Math.random() * crowd.length)] ?? path) : undefined;
+    const from = crowd[Math.floor(Math.random() * crowd.length)] ?? path, file = from && this.files.get(from);
     if (!file) return null;
-    const fig = this.wrap(cloneSkinned(file.scene), file.animations, false);
+    const body = cloneSkinned(file.scene), special = SPECIAL_DEAD[kind];
+    if (special) this.graft(body, special.growth, special.skin, special.outfit.glow!, special.outfit.eyes);
+    const fig = this.wrap(body, file.animations, false);
     // A crowd: each has a walk of its own, and no two are quite the same size.
     const walks = file.animations.map(c => c.name).filter(n => n.startsWith('walk'));
     fig.userData['walk'] = walks[Math.floor(Math.random() * walks.length)];
-    if (!LATE.includes(kind)) {
-      fig.scale.setScalar(0.95 + Math.random() * 0.12);
-      const stain = STAINS[Math.floor(Math.random() * STAINS.length)];
-      if (stain !== STAINS[0]) fig.traverse(o => { const m = o as Mesh; if (m.isMesh) m.material = this.stained(m.material as MeshStandardMaterial, stain); });
+    if (special) {
+      fig.scale.setScalar(special.scale);
+      fig.traverse(o => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) m.material = this.copy(m.material as MeshStandardMaterial, kind, { cast: 'undead', outfit: special.outfit }); });
+    } else if (!LATE.includes(kind)) {
+      // The swollen ones loom, the runners are slight, and no two of a crowd are of one size.
+      fig.scale.setScalar((kind === 'bloater' ? 1.1 : kind === 'runner' ? 0.94 : 0.95) + Math.random() * 0.12);
+      const worn = OUTFITS[from!.split('/')[1]], n = Math.floor(Math.random() * (worn?.length ?? 0));
+      if (worn) fig.traverse(o => { const m = o as Mesh; if (m.isMesh) m.material = this.copy(m.material as MeshStandardMaterial, `outfit${n}`, { outfit: worn[n] }); });
     }
     playLegs(fig, kind === 'runner' ? 'run' : fig.userData['walk'] as string, 0);
     fig.userData['blood'] = kind === 'bloater' ? 'bile' : 'dead';
     return fig;
+  }
+
+  /** Have what this look is made of ready. */
+  async ownParts(look: ZombieLook): Promise<void> {
+    await Promise.all([look.body, look.head, look.arms].map(p => this.file(`characters/${PART_FILES[p]}`).then(f => { if (f) this.noteEyes(f); })));
+  }
+
+  /** The triangles of a body that are its head, its arms, or what is left without them; they share the body's points. */
+  private readonly cuts = new Map<string, BufferGeometry>();
+  private cut(mesh: SkinnedMesh, part: Part): BufferGeometry {
+    const key = `${mesh.geometry.uuid}:${part}`;
+    let out = this.cuts.get(key);
+    if (out) return out;
+    const g = mesh.geometry, at = g.getAttribute('skinIndex'), w = g.getAttribute('skinWeight'), index = g.getIndex()!;
+    const kind = mesh.skeleton.bones.map(b => (HEAD_BONES.test(b.name) ? 1 : ARM_BONES.test(b.name) ? 2 : 0));
+    const of = new Uint8Array(at.count);
+    for (let i = 0; i < at.count; i++) {
+      const sum = [0, 0, 0];
+      for (let k = 0; k < 4; k++) sum[kind[at.getComponent(i, k)] ?? 0] += w.getComponent(i, k);
+      // The body keeps a little of what it loses, to reach into limbs made for another.
+      const share = part === 'head' || part === 'arms' ? 0.5 : 0.95;
+      of[i] = sum[1] > share ? 1 : sum[2] > share ? 2 : 0;
+    }
+    // A triangle across the cut goes to both sides, so no gap shows.
+    const keep = (a: number, b: number, c: number): boolean => {
+      const has = (n: number) => a === n || b === n || c === n, all = (n: number) => a === n && b === n && c === n;
+      return part === 'head' ? has(1) : part === 'arms' ? has(2) : part === 'headless' ? !all(1) : part === 'armless' ? !all(2) : !all(1) && !all(2);
+    };
+    const kept: number[] = [];
+    // A limb's open end is drawn to a point up inside the body, so that a thick arm on a thin elbow is closed, not a cup.
+    const mine = part === 'head' ? 1 : part === 'arms' ? 2 : 0;
+    const pos = g.getAttribute('position').clone(), ends = new Map<string, { sum: Vector3; past: Set<number> }>();
+    for (let i = 0; i < index.count; i += 3) {
+      const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      if (!keep(of[tri[0]], of[tri[1]], of[tri[2]])) continue;
+      kept.push(...tri);
+      if (mine) for (const v of tri) if (of[v] !== mine) {
+        const which = mine === 1 ? 'neck' : pos.getX(v) > 0 ? 'left' : 'right', end = ends.get(which) ?? { sum: new Vector3(), past: new Set() };
+        ends.set(which, end);
+        if (!end.past.has(v)) { end.past.add(v); end.sum.add(new Vector3(pos.getX(v), pos.getY(v), pos.getZ(v))); }
+      }
+    }
+    for (const { sum, past } of ends.values()) for (const v of past) pos.setXYZ(v, sum.x / past.size, sum.y / past.size, sum.z / past.size);
+    out = new BufferGeometry();
+    for (const [name, attr] of Object.entries(g.attributes)) out.setAttribute(name, name === 'position' ? pos : attr);
+    out.setIndex(kept);
+    this.cuts.set(key, out);
+    return out;
+  }
+
+  /** A player's own zombie, any mix of parts on the one skeleton; null while its files load. */
+  private own(look: ZombieLook, yours: boolean): Group | null {
+    const files = Object.fromEntries((['body', 'head', 'arms'] as const).map(s => [s, this.ready(`characters/${PART_FILES[look[s]]}`)])) as Record<'body' | 'head' | 'arms', GLTF | null>;
+    if (!files.body || !files.head || !files.arms) return null;
+    const skin = LOOK_COLOURS.skin[look.skin], glow = LOOK_COLOURS.glow[look.glow];
+    const outfit: Outfit = { skin, top: LOOK_COLOURS.top[look.top] || skin, legs: LOOK_COLOURS.legs[look.legs], eyes: LOOK_COLOURS.eyes[look.eyes], gore: GORE[look.gore], glow };
+    const key = `own:${yours}:${lookKey(look)}`, cast: Cast = yours ? 'you' : 'undead'; // the one you steer keeps your own warm edge
+    const dressed = (root: Object3D, part: Part | null): SkinnedMesh[] => {
+      const out: SkinnedMesh[] = [];
+      root.traverse(o => {
+        const m = o as SkinnedMesh;
+        if (!m.isSkinnedMesh) return;
+        if (part) m.geometry = this.cut(m, part);
+        m.material = this.copy(m.material as MeshStandardMaterial, key, { cast, outfit });
+        out.push(m);
+      });
+      return out;
+    };
+    const body = cloneSkinned(files.body.scene), bones = boneMap(body);
+    const head = look.head !== look.body, arms = look.arms !== look.body;
+    dressed(body, head && arms ? 'trunk' : head ? 'headless' : arms ? 'armless' : null);
+    for (const [on, file, part] of [[head, files.head, 'head'], [arms, files.arms, 'arms']] as const) {
+      if (!on) continue;
+      for (const m of dressed(cloneSkinned(file.scene), part)) {
+        m.bind(new Skeleton(m.skeleton.bones.map(b => bones.get(b.name) ?? b) as Bone[], m.skeleton.boneInverses), m.bindMatrix);
+        body.add(m);
+      }
+    }
+    this.graft(body, look.growth, look.skin, glow, outfit.eyes);
+    const fig = this.wrap(body, files.body.animations, false);
+    fig.userData['walk'] = 'walk';
+    fig.userData['blood'] = look.body === 'swollen' ? 'bile' : 'dead';
+    playLegs(fig, 'walk', 0);
+    return fig;
+  }
+
+  /** Hang what has grown out of a body on it, and burning eyes in its skull. Before it moves: both are set by how it stands as made. */
+  private graft(body: Object3D, kind: ZombieLook['growth'], skin: ZombieLook['skin'], glow: number, eyes?: number): void {
+    const bones = boneMap(body), hang = (bone: string, geometry: BufferGeometry, mat: MeshStandardMaterial) => {
+      const on = bones.get(bone);
+      if (!on) return;
+      const mesh = new Mesh3(geometry, mat);
+      on.getWorldQuaternion(mesh.quaternion).invert().multiply(body.getWorldQuaternion(new Quaternion()));
+      on.add(mesh);
+    };
+    body.updateMatrixWorld(true);
+    if (kind !== 'none') { const g = growth(kind); hang(g.bone, g.geometry, this.horn(skin, glow)); }
+    // At this height painted eyes are a pixel, and the phones' lighter bodies have lost them.
+    if (eyes !== undefined) hang('head', eyeballs(), this.ember(eyes));
+  }
+
+  /** Burning eyes in one colour: they go out with the rest when it dies. */
+  private ember(color: number): MeshStandardMaterial {
+    const key = `ember:${color}`;
+    let mat = this.paints.get(key);
+    if (!mat) {
+      mat = new Standard({ color: 0x050505, roughness: 1, emissive: color });
+      mat.userData['own'] = true;
+      edgeLit(mat, 'undead');
+      this.casts.set(mat, { cast: 'undead' });
+      this.eyeMats.add(mat);
+      this.paints.set(key, mat);
+    }
+    return mat;
+  }
+
+  /** Bone and torn skin, a little of the body's own colour in it, lit from inside with the rest. */
+  private horn(skin: ZombieLook['skin'], glow: number): MeshStandardMaterial {
+    const key = `horn:${skin}:${glow}`;
+    let mat = this.paints.get(key);
+    if (!mat) {
+      mat = new Standard({ color: new Color(0x6e5c44).lerp(new Color(LOOK_COLOURS.skin[skin]), 0.3).multiplyScalar(0.7), roughness: 0.85, vertexColors: true, emissive: glow, emissiveIntensity: 0.05 });
+      edgeLit(mat, 'undead');
+      this.onMaterial?.(mat);
+      this.casts.set(mat, { cast: 'undead' });
+      this.paints.set(key, mat);
+    }
+    return mat;
   }
 
   /** One of Haven's keepers (Mags, Doc Ivy): a single model that idles, or talks when you are close. */
@@ -481,24 +705,19 @@ export class WarModels {
 
   /** Undead eyes glow brighter as the light goes: `night` 0 (day) to 1 (full night). */
   setEyeGlow(night: number): void {
-    for (const m of this.eyeMats) m.emissiveIntensity = 0.8 + 2.2 * night;
+    // A chosen eye colour stays a colour: any brighter and the lens burns it white.
+    for (const m of this.eyeMats) m.emissiveIntensity = m.userData['own'] ? 0.9 + 0.4 * night : 0.8 + 2.2 * night;
   }
 
   /** The light goes out of a killed zombie's eyes (one dark-eyed copy per material; the living keep theirs). */
   dimEyes(fig: Object3D): void {
+    this.settle(fig, Infinity);
     fig.traverse(o => {
-      const mesh = o as Mesh;
-      if (!this.eyeMats.has(mesh.material as MeshStandardMaterial)) return;
-      const base = mesh.material as MeshStandardMaterial, key = `${base.uuid}:dead`;
-      let dead = this.paints.get(key);
-      if (!dead) {
-        dead = base.clone();
-        edgeLit(dead, 'undead'); // the copy keeps its edge and the street's light, or the body turns black as it falls
-        this.onMaterial?.(dead);
-        dead.emissiveIntensity = 0;
-        this.paints.set(key, dead);
-      }
-      mesh.material = dead;
+      const mesh = o as Mesh, base = mesh.material as MeshStandardMaterial;
+      if (!this.eyeMats.has(base)) return;
+      mesh.material = this.copy(base, 'dead');
+      this.eyeMats.delete(mesh.material as MeshStandardMaterial);
+      (mesh.material as MeshStandardMaterial).emissiveIntensity = 0;
     });
   }
 
@@ -688,23 +907,40 @@ export function kick(fig: Object3D, weapon: string): void {
 }
 const KICK: Readonly<Record<string, number>> = { longreach: 1.7, mule12: 1.6, stag: 1.3, vigil: 1.1, gravedigger: 0.9, hornet: 0.6, warden: 0.8 };
 
-/** A bullet hit one of the dead: it reels for a moment, and keeps coming. */
-export function flinch(fig: Object3D): void {
+/** A bullet hit one of the dead: it reels for a moment, longer from a big gun, and keeps coming. */
+export function flinch(fig: Object3D, weapon = ''): void {
   const rig = modelRig(fig);
-  if (rig && rig.stagger < -0.25) rig.stagger = 0.26;
+  if (rig && rig.stagger < -0.25) rig.stagger = (KICK[weapon] ?? 0.8) >= BIG ? 0.36 : 0.26;
 }
 
+/** Guns that kick this hard take people off their feet. */
+const BIG = 1.3;
+export const bigGun = (weapon: string): boolean => (KICK[weapon] ?? 0) >= BIG;
+
+/** How a body goes down: `die` on its back, `die_front` on its face, `die_blown` off its feet, `die_spin` turned round, `die_drop` as if switched off. */
+export type Fall = 'die' | 'die_front' | 'die_blown' | 'die_spin' | 'die_drop';
+
 /**
- * Start a soldier's or a zombie's fall, once: onto their back when shot from the front, onto their
- * face otherwise. From a crouch or prone the forward fall is joined where the body is already that low.
+ * Start a soldier's or a zombie's fall, once. From a crouch or prone the forward fall is joined where the body is
+ * already that low. A body without the clip (soldiers, bosses) falls on its back or its face.
  */
-export function fallModel(fig: Group, stance: Stance, fromFront: boolean): void {
+export function fallModel(fig: Group, stance: Stance, fall: Fall): void {
   const rig = modelRig(fig)!;
-  const clip = stance === 'stand' && fromFront || !rig.legs.has('die_front') ? 'die' : 'die_front';
-  playLegs(fig, clip, 0.15);
-  playUpper(fig, clip, 0.15);
-  const at = clip === 'die' || stance === 'stand' ? 0 : stance === 'crouch' ? 0.42 : 0.8;
+  const plain: Fall = stance === 'stand' && fall !== 'die_front' ? 'die' : 'die_front';
+  const clip = stance === 'stand' && rig.legs.has(fall) ? fall : rig.legs.has(plain) ? plain : 'die';
+  playLegs(fig, clip, clip === 'die_blown' ? 0.05 : 0.12);
+  playUpper(fig, clip, clip === 'die_blown' ? 0.05 : 0.12);
+  const at = clip !== 'die_front' || stance === 'stand' ? 0 : stance === 'crouch' ? 0.42 : 0.8;
   for (const a of [rig.legs.get(clip), rig.upper.get(clip)]) if (a) a.time = at * a.getClip().duration;
+}
+
+/** A fallen body one frame on. True on the frame its head meets the street. */
+export function animateFallen(fig: Group, dt: number): boolean {
+  const rig = modelRig(fig)!, head = rig.bones.get('head');
+  rig.mixer.update(dt);
+  if (rig.headless) head?.scale.setScalar(0.01);
+  if (rig.down || !head || head.matrixWorld.elements[13] > 0.42) return false;
+  return rig.down = true;
 }
 
 /**

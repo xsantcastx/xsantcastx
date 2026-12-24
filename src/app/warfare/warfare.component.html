@@ -20,14 +20,14 @@
   <canvas #gl class="wf-canvas" [attr.aria-label]="t('warfare.canvasLabel')"></canvas>
   <canvas #cv class="wf-canvas wf-hud" aria-hidden="true"></canvas>
   <!-- HUD plates, built and updated by client/hud-dom.ts outside Angular. -->
-  <div #hud class="wf-h" [class.wf-h-off]="menuOpen() || watch() || ended() || inspecting() !== null" aria-hidden="true"></div>
+  <div #hud class="wf-h" [class.wf-h-off]="menuOpen() || watch() || ended() || making() || inspecting() !== null" aria-hidden="true"></div>
   <!-- Chat window and party invite chip, built and updated by client/chat-ui.ts outside Angular. -->
-  <div #chat class="wf-chat" [class.wf-h-off]="menuOpen() || watch() || ended() || inspecting() !== null"></div>
+  <div #chat class="wf-chat" [class.wf-h-off]="menuOpen() || watch() || ended() || making() || inspecting() !== null"></div>
   <!-- The Bag screen and its phone button, built and updated by client/bag-ui.ts outside Angular. -->
-  <div #bag class="wf-bag" [class.wf-h-off]="menuOpen() || watch() || ended() || inspecting() !== null"></div>
+  <div #bag class="wf-bag" [class.wf-h-off]="menuOpen() || watch() || ended() || making() || inspecting() !== null"></div>
 
   <!-- The three cards of a new skill point and the skill tree's screen, built and updated by client/skill-cards.ts and skill-ui.ts outside Angular. -->
-  <div #cards class="wf-rank" data-testid="wf-cards" [class.wf-h-off]="menuOpen() || ended() || inspecting() !== null" hidden></div>
+  <div #cards class="wf-rank" data-testid="wf-cards" [class.wf-h-off]="menuOpen() || ended() || making() || inspecting() !== null" hidden></div>
   <div #skills class="wf-tree" role="dialog" [attr.aria-label]="t('warfare.skills.title')" data-testid="wf-skills" hidden></div>
 
   @if (broken()) {
@@ -44,14 +44,14 @@
     <app-warfare-watch [view]="v" [touch]="touch()" [sheet]="paperBg()" (next)="nextWatch()" (leave)="stopWatch()" />
   }
 
-  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch() || ended() || inspecting() !== null" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
+  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch() || ended() || making() || inspecting() !== null" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
     {{ t('warfare.btn.menu') }}
   </button>
   @if (canShare()) {
-    <button type="button" class="wf-btn wf-share" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null" data-testid="wf-share" (click)="share($event)">{{ t('warfare.party.share') }}</button>
+    <button type="button" class="wf-btn wf-share" [class.wf-h-off]="menuOpen() || watch() || making() || inspecting() !== null" data-testid="wf-share" (click)="share($event)">{{ t('warfare.party.share') }}</button>
   }
 
-  @if (touch() && !watch() && !ended() && inspecting() === null) {
+  @if (touch() && !watch() && !ended() && !making() && inspecting() === null) {
     <!-- Nearest the aim thumb last: Use and Reload are pressed most. Use keeps its word: the guide and the notices say it. -->
     <div class="wf-touch-btns">
       @if (throwable(); as g) {
@@ -84,16 +84,19 @@
   }
 
   @if (siege(); as s) {
-    @if (started() && !menuOpen()) { <app-warfare-siege [view]="s" [touch]="touch()" [act]="siegeOp" /> }
+    @if (started() && !menuOpen() && !making()) { <app-warfare-siege [view]="s" [touch]="touch()" [act]="siegeOp" /> }
   }
   @if (!ended() && inspecting(); as uid) {
     <app-warfare-gunsmith [game]="game!" [uid]="uid" [touch]="touch()" (leave)="leaveGun()" (other)="game!.inspect($event)" (record)="leaveGun('loadout', $event)" (skins)="leaveGun('skins', $event)" />
+  }
+  @if (making()) {
+    <app-warfare-zombie-maker [game]="game!" [touch]="touch()" (leave)="game!.closeZombieMaker()" />
   }
   @if (arena(); as a) {
     <app-warfare-arena [view]="a" [act]="arenaOp" />
   }
   @if (menuOpen()) {
-    <div class="wf-locker" role="dialog" aria-modal="false" [attr.aria-label]="t('warfare.locker.title')" data-testid="wf-menu-panel">
+    <div class="wf-locker" role="dialog" [attr.inert]="making() ? '' : null" aria-modal="false" [attr.aria-label]="t('warfare.locker.title')" data-testid="wf-menu-panel">
       <div class="wf-l-dim"></div>
       <!-- One stone page in an iron frame, like Mags' store and the Bag (D2's stash): title plaque, tabs, close. -->
       <div class="wf-l-page">
@@ -425,6 +428,7 @@
                 @for (g of v.guns; track g.id; let i = $index) {
                   <button type="button" class="wf-btn" [class.on]="pick() === i" [attr.aria-pressed]="pick() === i" [attr.data-testid]="'wf-skin-gun-' + i" (click)="pick.set($any(i))">{{ t('warfare.gun.' + g.id) }}</button>
                 }
+                <button type="button" class="wf-btn wf-l-zombie" data-testid="wf-your-zombie" (click)="game!.openZombieMaker()"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="skull" /></svg>{{ t('warfare.zombie.title') }}</button>
               </div>
               <p class="wf-l-purse"><span>{{ t('warfare.skin.kills') }}</span> <b data-testid="wf-skin-kills">{{ mine.kills.toLocaleString() }}</b></p>
               <div class="wf-l-skins wf-l-ladder">
