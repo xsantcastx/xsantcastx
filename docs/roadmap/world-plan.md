@@ -326,6 +326,9 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Haven keep what you store, also when you die (`sim/stash.ts`). Five pages of 10 x 6, two free, the rest for Scrap. Online
 > it is a message of its own and needs no new protocol number. Card `docs/warfare/design/stash.md`.
 >
+> **2026-12-24, Warfare saved kits (idea 81, owner: Yes):** "Kits" at the stash keeps three lists of what you wear and
+> carry; one click puts one on again from the stash (`sim/kits.ts`). Card `docs/warfare/design/saved-kits.md`.
+>
 > **2026-12-24, Warfare's skill tree (owner: "the skills should be like a skill tree like path of exile", "created for like
 > 10-year-olds just to click here, here, here"):** kills raise a level (1 to 40), and each level
 > gives a point for one web of 120 skills on six roads. Six ready-made builds need one press and spend their own points;
