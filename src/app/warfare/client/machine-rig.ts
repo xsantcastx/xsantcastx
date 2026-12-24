@@ -138,6 +138,8 @@ export interface GaitLook {
 export class Gait {
   readonly feet: Foot[];
   private still = 0;
+  /** The group that went last: one that has just come down ahead of its place is not the one left behind. */
+  private last = -1;
   private lost = true;
 
   constructor(homes: readonly { ahead: number; side: number; group: number }[], private readonly look: GaitLook) {
@@ -177,9 +179,10 @@ export class Gait {
     if (this.feet.some(f => f.k < 1)) return down;
     // Everyone stands: the group left furthest behind goes. Standing still, they tidy themselves up under the body.
     const behind = new Map<number, number>();
-    for (const f of this.feet) { const h = home(f), off = Math.hypot(h.x - f.x, h.z - f.z); behind.set(f.group, Math.max(behind.get(f.group) ?? 0, off)); }
+    for (const f of this.feet) { const h = home(f), off = Math.hypot(h.x - f.x, h.z - f.z); behind.set(f.group, Math.max(behind.get(f.group) ?? 0, f.group === this.last && speed ? off * 0.6 : off)); }
     const [group, off] = [...behind].reduce((a, b) => (b[1] > a[1] ? b : a));
     if (off < (this.still > 0.2 ? look.drift * 0.3 : look.drift * 0.8)) return down;
+    this.last = group;
     for (const f of this.feet) if (f.group === group) { const h = home(f); Object.assign(f, { fx: f.x, fz: f.z, tx: h.x, tz: h.z, k: 0 }); }
     return down;
   }
