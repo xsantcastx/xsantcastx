@@ -55,6 +55,7 @@ const treeTrouble = (page: Page) => page.evaluate(() => {
   const box = (e: Element) => e.getBoundingClientRect();
   const buttons = [...tree.querySelectorAll('button')].filter(b => box(b).width);
   const skills = [...tree.querySelectorAll('[data-testid^="wf-skill-"]')].filter(e => /^wf-skill-[a-z-]+\./.test(e.getAttribute('data-testid')!));
+  for (const n of tree.querySelectorAll('.wf-t-road')) if (box(n).left < 12 || box(n).right > innerWidth - 12) bad.push(`${n.textContent} past the frame`);
   if (skills.length !== 144) bad.push(`${skills.length} skills`);
   for (const s of skills) {
     const a = box(s), x = a.left + a.width / 2, y = a.top + a.height / 2;
@@ -94,7 +95,7 @@ test.describe('desktop', () => {
     await expect(page.locator('.wf-h-kill')).toContainText('horde');
     await call(page, h => h.stageZombie()); // away from them
     expect(await trouble(page)).toEqual([]);
-    await page.keyboard.press('KeyK', { delay: 60 });
+    await page.getByTestId('wf-level').click(); // your level on the health orb, or K
     // First of all, how do you want to play? Behind it, the web.
     await expect(page.getByTestId('wf-builds')).toBeVisible();
     expect(await buildsTrouble(page)).toEqual([]);
@@ -135,8 +136,8 @@ for (const [name, viewport] of [['on its side', { width: 750, height: 342 }], ['
       await expect.poll(() => call(page, h => h.skills().build)).toBe('wall');
       expect(await got(page)).toEqual(['iron.r1']); // the point spent itself
       await expect(cards).toHaveCount(0);
-      // The screen, opened from the Locker's button (or K).
-      await call(page, h => h.openSkills());
+      // The screen, opened by the level on the health orb (or the Locker, or K).
+      await tap(page.getByTestId('wf-level'));
       await expect(page.getByTestId('wf-skills-builds')).toBeVisible();
       expect(await treeTrouble(page)).toEqual([]);
       expect(await covered(page)).toEqual([]);
@@ -150,7 +151,7 @@ for (const [name, viewport] of [['on its side', { width: 750, height: 342 }], ['
       await tap(page.getByTestId('wf-skills-go'));
       await expect(tree).toBeHidden();
       // A new life: build the old one again?
-      await call(page, h => h.reborn(['iron.r1', 'reaper.r1', 'reaper.a0', 'reaper.ax1', 'reaper.a!']));
+      await call(page, h => { h.stageZombie(); h.reborn(['iron.r1', 'reaper.r1', 'reaper.a0', 'reaper.ax1', 'reaper.a!']); });
       await expect(cards).toHaveCount(2);
       await page.waitForTimeout(400);
       expect(await trouble(page)).toEqual([]);
@@ -163,6 +164,27 @@ for (const [name, viewport] of [['on its side', { width: 750, height: 342 }], ['
       await tap(page.getByTestId('wf-skills-go'));
       await call(page, h => h.grow(4));
       await expect.poll(() => got(page)).toEqual(['iron.r1', 'reaper.r1']);
+      // Your own way: from afar what you can take wears a ring; after learning one, the main buttons are back.
+      await call(page, h => { h.stageZombie(); h.reborn([]); h.grow(6); });
+      await page.waitForTimeout(400);
+      await tap(page.getByTestId('wf-level'));
+      await tap(page.getByTestId('wf-builds-own'));
+      const step = page.getByTestId('wf-skill-reaper.r1'), pick = page.getByTestId('wf-skills-pick'), learn = page.getByTestId('wf-skill-do');
+      await expect.poll(async () => (await step.locator('.wf-t-halo').boundingBox())!.width).toBeGreaterThan(26);
+      await tap(step.locator('.wf-t-face'));
+      await expect(learn).toBeVisible();
+      await expect(pick).toBeHidden();
+      await tap(learn);
+      await expect.poll(() => got(page)).toEqual(['reaper.r1']);
+      await expect(pick).toBeVisible();
+      await page.waitForTimeout(400); // it has come closer
+      expect(await covered(page)).toEqual([]);
+      await tap(step.locator('.wf-t-face'));
+      await expect(pick).toBeHidden();
+      await tap(page.getByTestId('wf-skills-whole'));
+      await expect(pick).toBeVisible();
+      await expect(page.getByTestId('wf-skills-whole')).toBeHidden();
+      expect(await treeTrouble(page)).toEqual([]);
     });
   });
 }

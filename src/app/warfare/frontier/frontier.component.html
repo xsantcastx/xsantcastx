@@ -11,8 +11,8 @@
 @if (hud(); as h) {
   <div class="fr-tr">
     @if (h.phase === 'play') {
-      <button type="button" class="fr-icon" [class.on]="mine()" (click)="mine.set(!mine()); sure.set(false)" data-testid="fr-my" [attr.aria-label]="t('frontier.my')"><svg viewBox="0 0 24 24"><path [attr.d]="signs.dna"/></svg></button>
-      <button type="button" class="fr-icon" [class.on]="h.map" (click)="game!.toggleMap()" data-testid="fr-map" [attr.aria-label]="t('frontier.map')"><svg viewBox="0 0 24 24"><path [attr.d]="signs.map"/></svg></button>
+      <button type="button" class="fr-icon named" [class.on]="mine()" (click)="mine.set(!mine()); sure.set(false)" data-testid="fr-my"><svg viewBox="0 0 24 24"><path [attr.d]="signs.dna"/></svg><small>{{ t('frontier.powers') }}</small></button>
+      <button type="button" class="fr-icon named" [class.on]="h.map" (click)="game!.toggleMap()" data-testid="fr-map"><svg viewBox="0 0 24 24"><path [attr.d]="signs.map"/></svg><small>{{ t('frontier.map') }}</small></button>
     }
     <button type="button" class="fr-icon" (click)="sound()" [attr.aria-label]="t('frontier.sound')" [attr.aria-pressed]="!muted()"><svg viewBox="0 0 24 24"><path [attr.d]="muted() ? signs.mute : signs.sound"/></svg></button>
     <a class="fr-icon" routerLink="/play" data-testid="fr-exit" [attr.aria-label]="t('frontier.exit')"><svg viewBox="0 0 24 24"><path [attr.d]="signs.exit"/></svg></a>
@@ -102,7 +102,7 @@
                   <button type="button" class="fr-card" [class.dim]="f.shield > 0" [class.pulse]="h.pulse === 'card-' + f.id" (click)="game!.attack(f.id)" [attr.data-testid]="'fr-foe-' + f.id">
                     <img [src]="heart(f.side)" alt=""><b>{{ t('frontier.name.' + f.id) }}</b>
                     @if (f.shield) { <small>{{ t('frontier.resting', { time: clock(f.shield) }) }}</small> }
-                    @else { <span class="fr-skulls" [attr.aria-label]="t('frontier.level', { n: f.level })">@for (i of times(f.level); track i) {<svg viewBox="0 0 24 24"><path [attr.d]="signs.skull"/></svg>}</span> }
+                    @else { <small class="fr-hard" [class]="'fr-hard h-' + f.level">{{ hard(f.level) }}</small><span class="fr-skulls" aria-hidden="true">@for (i of times(f.level); track i) {<svg viewBox="0 0 24 24"><path [attr.d]="signs.skull"/></svg>}</span> }
                   </button>
                 }
               }

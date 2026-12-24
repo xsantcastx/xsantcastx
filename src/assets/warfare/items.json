@@ -98,6 +98,69 @@
   "stack": 5,
   "w": 1
  },
+ "barrel_heavy": {
+  "fits": [
+   "smg",
+   "assault_rifle",
+   "lmg",
+   "dmr",
+   "sniper"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/barrel_heavy.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/barrel_heavy.webp",
+  "lods": [
+   "assets/warfare/models/guns/attachments/barrel_heavy_lod1.glb",
+   "assets/warfare/models/guns/attachments/barrel_heavy_lod2.glb"
+  ],
+  "mount": "barrel",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 2
+ },
+ "barrel_long": {
+  "fits": [
+   "smg",
+   "assault_rifle",
+   "lmg",
+   "dmr",
+   "sniper"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/barrel_long.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/barrel_long.webp",
+  "lods": [
+   "assets/warfare/models/guns/attachments/barrel_long_lod1.glb",
+   "assets/warfare/models/guns/attachments/barrel_long_lod2.glb"
+  ],
+  "mount": "barrel",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 2
+ },
+ "barrel_short": {
+  "fits": [
+   "smg",
+   "assault_rifle",
+   "lmg",
+   "dmr",
+   "sniper"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/barrel_short.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/barrel_short.webp",
+  "lods": [
+   "assets/warfare/models/guns/attachments/barrel_short_lod1.glb",
+   "assets/warfare/models/guns/attachments/barrel_short_lod2.glb"
+  ],
+  "mount": "barrel",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 2
+ },
  "beanie": {
   "glb": "assets/warfare/models/items/beanie.glb",
   "glb_female": "assets/warfare/models/items/beanie@base_female.glb",
@@ -599,6 +662,48 @@
   "slot": "shoulders",
   "stack": 1,
   "w": 2
+ },
+ "grip_quick": {
+  "fits": [
+   "assault_rifle",
+   "smg",
+   "shotgun",
+   "lmg",
+   "dmr"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/grip_quick.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/grip_quick.webp",
+  "lods": [
+   "assets/warfare/models/guns/attachments/grip_quick_lod1.glb",
+   "assets/warfare/models/guns/attachments/grip_quick_lod2.glb"
+  ],
+  "mount": "grip",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
+ },
+ "grip_rubber": {
+  "fits": [
+   "assault_rifle",
+   "smg",
+   "shotgun",
+   "lmg",
+   "dmr"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/grip_rubber.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/grip_rubber.webp",
+  "lods": [
+   "assets/warfare/models/guns/attachments/grip_rubber_lod1.glb",
+   "assets/warfare/models/guns/attachments/grip_rubber_lod2.glb"
+  ],
+  "mount": "grip",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 1
  },
  "heartbeat_sensor": {
   "fits": [
@@ -1196,6 +1301,69 @@
   "slot": "gun",
   "stack": 1,
   "w": 5
+ },
+ "stock_heavy": {
+  "fits": [
+   "assault_rifle",
+   "smg",
+   "shotgun",
+   "lmg",
+   "dmr"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/stock_heavy.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/stock_heavy.webp",
+  "lods": [
+   "assets/warfare/models/guns/attachments/stock_heavy_lod1.glb",
+   "assets/warfare/models/guns/attachments/stock_heavy_lod2.glb"
+  ],
+  "mount": "stock",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 2
+ },
+ "stock_light": {
+  "fits": [
+   "assault_rifle",
+   "smg",
+   "shotgun",
+   "lmg",
+   "dmr"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/stock_light.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/stock_light.webp",
+  "lods": [
+   "assets/warfare/models/guns/attachments/stock_light_lod1.glb",
+   "assets/warfare/models/guns/attachments/stock_light_lod2.glb"
+  ],
+  "mount": "stock",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 2
+ },
+ "stock_tactical": {
+  "fits": [
+   "assault_rifle",
+   "smg",
+   "shotgun",
+   "lmg",
+   "dmr"
+  ],
+  "glb": "assets/warfare/models/guns/attachments/stock_tactical.glb",
+  "glb_female": null,
+  "h": 1,
+  "icon": "assets/warfare/icons/stock_tactical.webp",
+  "lods": [
+   "assets/warfare/models/guns/attachments/stock_tactical_lod1.glb",
+   "assets/warfare/models/guns/attachments/stock_tactical_lod2.glb"
+  ],
+  "mount": "stock",
+  "slot": "attachment",
+  "stack": 1,
+  "w": 2
  },
  "suppressor": {
   "fits": [

@@ -14,7 +14,7 @@
  */
 import { type GunRecord, gunRecord, serialFor } from './guns';
 import { type ItemInst, inBag, placeInBag, release } from './inventory';
-import { ITEMS, itemDef, type Rarity } from './items';
+import { fits, ITEMS, itemDef, type Rarity } from './items';
 import { record, statsOf } from './ledger';
 import { materialise, sizer } from './loot';
 import { rng } from './map';
@@ -293,7 +293,7 @@ function botTraders(w: World, x: Exchange, first: boolean): void {
   if (stall.length >= B.stall && x.rand() < 0.08) { drop(x, stall[0]); stall = stall.slice(1); x.rev++; }
   while (stall.length < B.stall) {
     const pet = !stall.some(o => petDef(o.goods.id)), d = pick(wares.filter(q => !stall.some(o => o.goods.id === q.id)));
-    const fit = d.gun && x.rand() < 0.4 ? wares.filter(q => q.attachment?.fits.includes(d.gun!.cls)) : [];
+    const fit = d.gun && x.rand() < 0.4 ? wares.filter(q => fits(q.id, d.gun!.weapon)) : [];
     const goods: Goods = pet ? { id: pick(PETS).id } : { id: d.id, ...(fit.length ? { atts: [pick(fit).id] } : {}) };
     const o: Offer = { n: x.next++, side: 'sell', by: null, name: pick(TRADERS), goods, price: Math.round(worthOf(goods) * (1.05 + x.rand() * 0.35)), at: w.time };
     stall.push(o); x.offers.push(o); x.rev++;

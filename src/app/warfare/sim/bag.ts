@@ -13,8 +13,9 @@
  */
 import type { BuildId } from './builds';
 import { type ArenaOp, arenaOp } from './arena';
-import { type SiegeOp, siegeOp } from './siege';
-import { type BattleOp, battleOp } from './battle';
+import { siegeArms, type SiegeOp, siegeOp } from './siege';
+import { type BattleOp, battleOp, topUp } from './battle';
+import { type BringOp, bringOp } from './bring';
 import { tempered } from './anvil';
 import { readyThrowable } from './arms';
 import { gunRecord, nameGun } from './guns';
@@ -60,6 +61,8 @@ export type BagOp =
   | { op: 'paint'; hand: 0 | 1; id: string }
   /** Name one of your guns (empty: its model's name again). */
   | { op: 'name'; uid: number; name: string }
+  // What you bring into a round of the other modes (sim/bring.ts).
+  | BringOp
   | { op: 'banner'; id: string }
   | { op: 'pet'; id: PetId | null }
   // The Exchange (sim/exchange.ts): sell this, buy that offer, wish for one, take an offer back, empty the box.
@@ -210,6 +213,7 @@ const FIELD_OPS: ReadonlySet<BagOp['op']> = new Set<BagOp['op']>(['move', 'equip
 
 /** Apply one action from the Bag screen. False (and nothing changed) when it is not allowed. */
 export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
+  if (op.op === 'bring') return bringOp(w, s, op, w.siege ? siegeArms : topUp);
   if (op.op === 'battle') return !!w.battleHooks && battleOp(w, s, op, w.battleHooks);
   if (w.battle && !FIELD_OPS.has(op.op)) return false;
   if (op.op === 'arena') return arenaOp(w, s, op);
@@ -426,7 +430,8 @@ export function learnPaint(w: World, guns: Iterable<{ serial?: string }>, paint:
 /** The client side of `gunParts`: a record for each gun it is told about, enough for sizes, cards and stats. */
 export function learnGuns(w: World, atts: Record<string, string[]>, items: readonly ItemView[]): void {
   for (const [serial, ids] of Object.entries(atts)) {
-    const attachments = ids.map(id => ({ id, dmgPct: itemDef(id)?.attachment?.fx.dmgPct ?? 0 }));
+    // A newer server may name a part this browser has not heard of: it is left off, not asked for by a made-up file name.
+    const attachments = ids.flatMap(id => { const a = itemDef(id)?.attachment; return a ? [{ id, dmgPct: a.fx.dmgPct ?? 0 }] : []; });
     const g = w.armory.guns.get(serial);
     if (g) { g.attachments = attachments; continue; }
     const weapon = itemDef(items.find(v => v[3] === serial)?.[1] ?? '')?.gun?.weapon;

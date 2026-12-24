@@ -292,6 +292,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > and one press builds what a card says. Nests hatch monsters that attack, follow or guard. Rules `sim/battle.ts` and
 > `sim/buildings.ts`, server room `game-server/src/battle-room.ts`, card `docs/warfare/design/zone-battle.md`. Watch: the
 > balance, measured with bots only. Next, in its own thread: the robots in the third base.
+>
+> **2026-12-24, Warfare: your own gun and zombie in the new modes (owner: "make the guns and zombies really nice, like very
+> customizable"):** the browser remembers the last gun you built in the war (`xw.build`) and every round and battle starts
+> with a copy of it; death in the war does not forget it. Friends see the zombie you made, in every mode. `sim/bring.ts`.
 
 > **2026-12-23, Warfare: ranks, powers and hordes (owner: "now make it fun!"):** kills raise your rank during a life
 > (1 to 10) and every new rank offers one of three powers, all lost on death (`sim/ranks.ts`, `client/rank-ui.ts`, keys
@@ -336,6 +340,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > else gets a look drawn from their id until looks travel online. The Howler (bone white, cold light) and the Brute (raw, spined,
 > embers) have looks of their own, and Crawlers wear the townsfolk's clothes.
 
+> **2026-12-24, guns you can build (owner: "very customizable", "go full throttle"):** barrels, stocks and grips join the
+> attachments (eight mounts, eight new parts from the Forge), every part shows on the gun in the street, on yours and on other
+> players'; eight patterned finishes (woods, digital, tiger, contour, hazard, carbon, damascus, cinder) on a second ladder of kills,
+> the first at 40; the gun screen says in words what each part does. Watch: real phone speed with many dressed guns in view.
+> Card: `docs/warfare/design/gun-screen.md`.
+
 > **2026-12-24, Warfare's gun screen (owner: "the guns should have the stats like this", with Modern Warfare's gunsmith):**
 > click your gun in the Bag ("Customize") or in the Locker. The gun large with its attachments on it, a label at every
 > mount, seven bars that are the numbers the fight uses (`sim/gun-bars.ts`), rounds, skin and war record. Whoever owns a
@@ -364,6 +374,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > `client/skill-cards.ts`; card `docs/warfare/design/skill-tree.md`. Death takes level and skills (owner: "wipe everything like
 > if it was hardcore"); one tap builds the old build again, level by level. Watch: a Level 40 against a beginner, never measured on
 > people. Next, in its own thread: forms you turn into.
+> Made easier the same day (PR 181): the health orb opens the tree, roads carry their style's name, and on phones the steps
+> you can take wear a ring and the main buttons come back after learning.
 >
 > **2026-12-24, Warfare: a bigger map for zone battles (owner: "we need a bigger map ... Battlefield style"):** 195 x 195
 > tiles beside Ashfall, which is unchanged: seven zones, a safe base for the humans, a hive, and an empty third base for

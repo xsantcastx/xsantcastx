@@ -22,7 +22,7 @@ import { Tile, tileAt, type WarMap } from '../sim/map';
 import { activeOutpost, EXIT_WIDTH, HAVEN_KEEPERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, PIT, STANCES, TILE } from '../sim/rules';
 import { gogglesOn, type Goggles, type Soldier, torchLit, type World, type Zombie, type WarEvent } from '../sim/world';
 import { gunRecord } from '../sim/guns';
-import { skinDef } from '../sim/skins';
+import { type Skin, skinDef } from '../sim/skins';
 import { buildCity, type CityKit } from './city';
 import { buildHouseArt, planHouses, type HouseArt } from './houses3d';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
@@ -31,7 +31,6 @@ import { BountyBoard, mugshot } from './board3d';
 import { type GunShot, type RoomPiece, shootGun, shootRoom } from './gun-portrait';
 import { type Closeup, ZombieCamera } from './zombie-portrait';
 import { lookKey, lookOf, type ZombieLook } from '../sim/zombie-look';
-import { savedLook } from './zombie-closet';
 import type { Wanted } from './bounty-view';
 import { exitLanes, placeProps, safeZones } from '../sim/props';
 import { animateSoldier, animateZombie, FIGURE_CHEST, makeSoldierMesh, makeZombieMesh } from './figures';
@@ -51,6 +50,7 @@ import { leanShading } from './lean-shading';
 import { bodyOf, everybody, GLADIATORS } from '../sim/arena';
 import { sideIn } from '../sim/battle';
 import { PIT_MID, PitArt, pitCut, type PitFrame } from './pit3d';
+import { outlineOf } from './gun-parts';
 import { animateFallen, animateSoldierModel, animateUndeadModel, bigGun, type Fall, fallModel, flinch, kick, modelRig, RAGS, strangerLook, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
 import { GEAR_SLOTS, itemDef, type Mount } from '../sim/items';
 import { BUTT } from '../sim/arms';
@@ -530,12 +530,12 @@ export class WarScene {
   }
 
   /** This gun, its attachments on, photographed for the gun screen; null if its file fails. */
-  async gunShot(weapon: string, atts: readonly (readonly [Mount, string])[], paint: string | undefined, w: number, h: number): Promise<GunShot | null> {
+  async gunShot(weapon: string, atts: readonly (readonly [Mount, string])[], paint: Skin | undefined, w: number, h: number): Promise<GunShot | null> {
     await this.modelsIn;
     if (!this.models) return null;
     const [gun, ...parts] = await this.models.whole([weapon, ...atts.map(a => a[1])]);
     if (!gun || this.disposed) return null;
-    return shootGun(this.renderer, gun, new Map(atts.flatMap(([m], i) => (parts[i] ? [[m, parts[i]!] as const] : []))), paint, w, h);
+    return shootGun(this.renderer, gun, weapon, atts.flatMap(([m, id], i) => (parts[i] ? [[m, id, parts[i]!] as const] : [])), paint, w, h);
   }
 
   private room: Promise<HTMLCanvasElement | null> | null = null;
@@ -1018,7 +1018,8 @@ export class WarScene {
         this.models.settle(fig, dt);
         if (this.forms.wear(s, fig, this.models, dt, () => this.pace(fig, dt))) continue;
         if (s.inv) this.models.loaded([equipped(s.inv, 'melee')?.id, equipped(s.inv, 'throwable')?.id].filter(i => i !== undefined));
-        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gunRecord(world.armory, s.guns[s.active].serial)?.skin));
+        const gun = gunRecord(world.armory, s.guns[s.active].serial);
+        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gun?.skin), this.light && s.id !== this.meId ? outlineOf(gun?.attachments) : gun?.attachments);
         const glow = this.models.glowing(fig);
         if (glow) this.combat.gleam(glow.style, glow.from, glow.to, dt);
         const pace = this.pace(fig, dt), turn = Math.atan2(s.input.my, s.input.mx) - s.aim;
@@ -1139,12 +1140,14 @@ export class WarScene {
     for (const s of world.soldiers.values()) {
       let fig = this.risen.get(s.id);
       if (!s.alive || !s.risen) { if (fig) { this.scene.remove(fig); this.risen.delete(s.id); } continue; }
-      // Yours is the one you made; everybody else gets one of their own, the same every time.
-      if (!fig || fig.userData['standIn']) {
-        const look = s.id === this.meId ? savedLook() : lookOf(s.id), own = this.models?.undead('risen', look, s.id === this.meId);
+      // The one they made; whoever made none (a bot) gets one of their own, the same every time.
+      const look = s.look ??= lookOf(s.id), wears = lookKey(look);
+      if (!fig || fig.userData['standIn'] || fig.userData['wears'] !== wears) {
+        const own = this.models?.undead('risen', look, s.id === this.meId);
         if (own || !fig) {
           if (fig) this.scene.remove(fig);
           fig = own ?? this.zombieFigure('risen');
+          fig.userData['wears'] = wears;
           fig.userData['standIn'] = !own && !!this.models;
           if (!own) void this.models?.ownParts(look);
           this.risen.set(s.id, fig);

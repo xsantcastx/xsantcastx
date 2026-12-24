@@ -27,11 +27,14 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadTwice } from './city';
+import { buildGun, jointOf } from './gun-parts';
 import { type Cast, edgeLit, type Outfit, zones } from './fx/figure-light';
 import { paintGunMaterial } from './fx/gun-skins';
 import { type GunStyle, gunStyle } from './gun-style';
+import { gunFinish } from './fx/gun-finish';
 import type { Skin } from '../sim/skins';
 import { SOLDIER_SPEED, STANCES, TILE } from '../sim/rules';
+import { itemDef } from '../sim/items';
 import { growth } from './fx/growths';
 import { lookKey, type ZombieLook } from '../sim/zombie-look';
 import type { UndeadKind } from '../sim/zombies';
@@ -394,11 +397,14 @@ export class WarModels {
     o.traverse(c => { const m = c as Mesh; if (m.isMesh) m.material = this.copy(m.material as MeshStandardMaterial, 'you', { cast: 'you' }); });
   }
 
-  /** Put gun `id` (a weapon id) in the figure's hands; returns false while its file is still loading. */
-  holdGun(fig: Object3D, id: string, finish?: Skin): boolean {
+  /** Put gun `id` (a weapon id) in the figure's hands, its attachments on; returns false while its file is still loading. */
+  holdGun(fig: Object3D, id: string, finish?: Skin, atts: readonly { id: string }[] = []): boolean {
     const rig = modelRig(fig);
-    const want = finish ? `${id}:${finish.id}` : id;
-    if (!rig || rig.gun === want) return true;
+    if (!rig) return true;
+    // An attachment goes on when its file is in; until then the gun is drawn without it.
+    let want = finish ? `${id}:${finish.id}` : id;
+    for (const a of atts) if (this.ready(this.pathFor(a.id))) want += `+${a.id}`;
+    if (rig.gun === want) return true;
     const file = this.ready(this.gunPath(id));
     if (!file) return false;
     const weapon = rig.bones.get('weapon');
@@ -412,8 +418,20 @@ export class WarModels {
       const m = o as Mesh;
       if (!m.isMesh) return;
       m.castShadow = true; m.frustumCulled = false;
-      if (finish) m.material = this.painted(m.material as MeshStandardMaterial, finish);
+      if (finish) m.material = this.painted(m.material as MeshStandardMaterial, finish, m);
     });
+    buildGun(gun, id, atts.flatMap(a => {
+      const mount = itemDef(a.id)?.attachment?.mount, part = mount && this.ready(this.pathFor(a.id))?.scene.clone();
+      if (!mount || !part) return [];
+      if (rig.you) this.mine(part);
+      part.traverse(o => {
+        const m = o as Mesh;
+        if (!m.isMesh) return;
+        m.frustumCulled = false; // too small for a shadow of its own to be missed
+        if (finish && jointOf(id, mount)) m.material = this.painted(m.material as MeshStandardMaterial, finish, m);
+      });
+      return [[mount, a.id, part] as const];
+    }));
     weapon.add(gun);
     rig.gun = want;
     rig.style = gunStyle(finish?.id);
@@ -477,8 +495,8 @@ export class WarModels {
   }
 
   /** A gun material in a finish: the scan's own wear and light, in the skin's colours. One per material and skin. */
-  private painted(base: MeshStandardMaterial, skin: Skin): MeshStandardMaterial {
-    return this.copy(base, skin.id, {}, m => paintGunMaterial(m, skin));
+  private painted(base: MeshStandardMaterial, skin: Skin, mesh: Mesh): MeshStandardMaterial {
+    return this.copy(base, skin.id, {}, m => { paintGunMaterial(m, skin); gunFinish(m, mesh, skin); });
   }
 
   /** A bullet landed: the whole body flares for `seconds`. */

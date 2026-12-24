@@ -24,6 +24,19 @@ describe('Warfare online messages', () => {
     expect(lookOf(browser, other)).toEqual(lookOf(server, b));
   });
 
+  it('fits another soldier\'s guns with their parts, but for one this browser does not know', () => {
+    const { server, b, browser, other } = pair(), on = (ids: string[]) => ids.map(id => ({ id, dmgPct: 0 }));
+    const parts = () => gunRecord(browser.armory, other.guns[0].serial)?.attachments.map(a => a.id);
+    gunRecord(server.armory, b.guns[0].serial)!.attachments = on(['barrel_long', 'stock_light', 'from_tomorrow']);
+    const look = over(lookOf(server, b));
+    applyLook(browser, other, look);
+    expect(parts()).toEqual(['barrel_long', 'stock_light']);
+    expect(JSON.stringify(look)).not.toContain(b.guns[0].serial);
+    gunRecord(server.armory, b.guns[0].serial)!.attachments = [];
+    applyLook(browser, other, over(lookOf(server, b)));
+    expect(parts()).toEqual([]);
+  });
+
   it('carries your bag, your guns and their papers', () => {
     const { server, a, browser, me } = pair();
     a.scrap = 321;

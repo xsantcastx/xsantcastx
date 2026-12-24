@@ -15,11 +15,12 @@
 import { BLIND_S, BURN_EVERY_S } from '../sim/arms';
 import type { BagOp } from '../sim/bag';
 import type { Inventory } from '../sim/inventory';
-import { type EquipSlot, type GunClass, gunStats, type ItemDef, itemDef, ITEMS, type Mount, MOUNTS, type Rarity } from '../sim/items';
+import { type EquipSlot, fits, gunStats, type ItemDef, itemDef, ITEMS, type Mount, MOUNTS, mountsOf, type Rarity } from '../sim/items';
 import { WEAPONS } from '../sim/rules';
 import { skinDef } from '../sim/skins';
 import { STASH, stashable } from '../sim/stash';
 import { bagArtVars, loadStonePhoto } from './bag-art';
+import { finishSwatch } from './fx/gun-finish';
 import { gunGlow } from './gun-style';
 import type { Translate } from './social';
 import { layAt, StashPage, type StashView } from './stash-ui';
@@ -114,9 +115,6 @@ const SIL: Readonly<Partial<Record<EquipSlot, string>>> = {
   legs: 'trousers_cargo', knees: 'knee_pads', face: 'mask_shemagh', shoulders: 'gravewarden_pauldrons', arms: 'gravewarden_arms', cape: 'gravewarden_cape',
   melee: 'knife', throwable: 'frag',
 };
-
-/** The mounts any attachment fits on a gun class (a pistol has no under-barrel rail). */
-const mountsFor = (cls: GunClass): Mount[] => MOUNTS.filter(m => [...ITEMS.values()].some(d => d.attachment?.mount === m && d.attachment.fits.includes(cls)));
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -610,9 +608,9 @@ export class BagPanel {
     }
     // Sockets on a gun, D2R-style: holes over the weapon, filled with what is fitted.
     if (gun && it) {
-      const cls = itemDef(it.id)?.gun?.cls;
+      const weapon = itemDef(it.id)?.gun?.weapon;
       const socks = el('div', 'wf-b-socks wf-b-socks-s', s);
-      for (const m of cls ? mountsFor(cls) : MOUNTS) {
+      for (const m of weapon ? mountsOf(weapon) : MOUNTS) {
         const k = el('div', 'wf-b-sock', socks);
         k.title = this.t(`warfare.mount.${m}`);
         k.dataset['mount'] = m;
@@ -650,7 +648,7 @@ export class BagPanel {
     } else el('span', `wf-b-name${w <= 1 ? ' wf-b-name-s' : ''}`, b, this.t(`warfare.item.${itemDef(id)?.id ?? id}`));
   }
 
-  /** A painted gun's picture wears its skin; one that glows also shines and twinkles. */
+  /** A painted gun's picture wears its skin, pattern and all; one that glows also shines and twinkles. */
   private paint(b: HTMLElement, skin: string | undefined): void {
     const def = skinDef(skin), img = b.querySelector<HTMLImageElement>('img.wf-b-icon');
     if (!def || !img) return;
@@ -658,6 +656,8 @@ export class BagPanel {
     b.classList.add('wf-b-skinned');
     b.style.cssText += `;--gs-skin:${def.color};${glow ?? ''}`;
     for (const cls of glow ? ['gs-coat', 'gs-shine'] : ['gs-coat']) el('i', `wf-b-icon ${cls}`, b).style.maskImage = `url("${img.src}")`;
+    const coat = def.pattern && b.querySelector<HTMLElement>('.gs-coat');
+    if (coat) { coat.classList.add('pat'); coat.style.backgroundImage = finishSwatch(def); }
     if (glow) { b.classList.add('gs-glows'); el('i', 'gs-stars', b); }
   }
 
@@ -1033,9 +1033,8 @@ export function wanted(it: BagCell, v: BagView, guns: BagCell[]): boolean {
 
 function fitsGun(attId: string, gun: BagCell): boolean {
   const g = itemDef(gun.id)?.gun;
-  return !!g && !!itemDef(attId)?.attachment?.fits.includes(gunClassOf(g.weapon));
+  return !!g && fits(attId, g.weapon);
 }
-const gunClassOf = (w: keyof typeof WEAPONS) => itemDef(w)!.gun!.cls;
 
 /** The numbers a hover card shows for an item (guns with their fitted attachments). */
 export function statLines(d: ItemDef, t: Translate, cell?: BagCell): string[] {
