@@ -483,7 +483,7 @@ export class MachineArt {
   private wreck(m: Mech, k: { dx: number; dz: number }): void {
     m.act = null; m.weld = null;
     this.darken(m.fig);
-    if (m.kind === 'android' && modelRig(m.fig)) fallModel(m.fig, 'stand', k.dx * Math.cos(m.yaw) + k.dz * Math.sin(m.yaw) < 0.2);
+    if (m.kind === 'android' && modelRig(m.fig)) fallModel(m.fig, 'stand', k.dx * Math.cos(m.yaw) + k.dz * Math.sin(m.yaw) < 0.2 ? 'die' : 'die_front');
     this.wrecks.push({ m, age: 0, dx: k.dx, dz: k.dz, blown: false, bounces: 0, y: HOVER, vy: 0.6, spun: 0, next: 0 });
     this.fx.sparks({ x: m.x, y: m.kind === 'drone' ? HOVER * SCALE : m.kind === 'colossus' ? 2.2 : 0.9, z: m.z }, 14);
     if (this.wrecks.length > WRECKS) this.scene.remove(this.wrecks.shift()!.m.fig);

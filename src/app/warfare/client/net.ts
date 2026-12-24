@@ -34,11 +34,11 @@ import type { RecapView } from '../sim/recap';
 import type { CamMsg } from '../sim/warscreen';
 import { gunRecord } from '../sim/guns';
 import {
-  applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, applyKing, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg, type KingMsg, type TracksMsg,
+  applyBattle, type BattleMsg, applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, applyKing, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg, type KingMsg, type TracksMsg,
 } from '../sim/online';
 import { TILE } from '../sim/rules';
 import { risenWalk } from '../sim/zombies';
-import { addSoldier, idleInput, inSafeZone, moveSoldier, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
+import { addSoldier, idleInput, moveSoldier, safeGround, type Soldier, type SoldierInput, type WarEvent, type World, type Zombie } from '../sim/world';
 
 /**
  * Where the live site finds its front server; empty = offline with bots. Everywhere else (your own machine, tests,
@@ -161,6 +161,8 @@ export class FrontNet {
   private marketIn: MarketMsg | null = null;
   private arenaIn: ArenaMsg | null = null;
   private siegeIn: SiegeView | null = null;
+  /** Each holds only what changed, so none may be skipped. */
+  private battleIn: BattleMsg[] = [];
   /** Undefined = no news; null = he is not about. */
   private kingIn: KingMsg | undefined;
   private readonly tracksIn: TracksMsg = [];
@@ -227,7 +229,7 @@ export class FrontNet {
         this.serverId = m.id;
         this.code = m.code ?? null;
         this.meView = null;
-        this.pending = []; this.inbox = []; this.frames = [];
+        this.pending = []; this.inbox = []; this.frames = []; this.battleIn = [];
         this.offset = m.time - performance.now() / 1000;
         this.fresh = true;
         this.heardAt = performance.now() / 1000;
@@ -253,6 +255,7 @@ export class FrontNet {
       on<PointsMsg>('points', m => { this.pointsIn = this.mine(m); });
       on<ArenaMsg>('arena', m => { this.arenaIn = this.mine(m); });
       on<SiegeView>('siege', m => { this.siegeIn = this.mine(m); });
+      on<BattleMsg>('battle', m => { this.battleIn.push(this.mine(m)); });
       on<FameView>('fame', m => { this.fameIn = this.mine(m); });
       on<MarketMsg>('market', m => { this.marketIn = m; });
       on<CamMsg>('cam', m => { this.cam.push(this.mine(m)); if (this.cam.length > 40) this.cam.shift(); });
@@ -408,7 +411,9 @@ export class FrontNet {
 
   private walk(world: World, me: Soldier): void {
     if (!me.alive) return;
-    if (me.risen) risenWalk(world, me, STEP, inSafeZone); else moveSoldier(world, me, STEP);
+    if (!me.risen) { moveSoldier(world, me, STEP); return; }
+    risenWalk(world, me, STEP, safeGround);
+    if (world.battle) me.inSafe = safeGround(world, me.x, me.y); // the hive has a home of its own
   }
 
   /** The slower messages that came in since the last step. */
@@ -429,6 +434,7 @@ export class FrontNet {
     if (this.supplyIn) { applySupply(world, this.meId, this.supplyIn); this.supplyIn = null; }
     if (this.pointsIn) { applyPoints(world, this.pointsIn); this.pointsIn = null; }
     if (this.siegeIn && world.siege) { world.siege.told = this.siegeIn; world.siege.phase = this.siegeIn.phase; world.siege.wave = this.siegeIn.wave; this.siegeIn = null; }
+    for (const m of this.battleIn.splice(0)) applyBattle(world, this.meId, m);
     if (this.fameIn) { world.fameTold = this.fameIn; me.season = this.fameIn.season.mine; this.fameIn = null; }
     if (this.marketIn) { world.market = this.marketIn; this.marketIn = null; }
     if (this.arenaIn) {
@@ -485,6 +491,9 @@ export class FrontNet {
       else if (e.type === 'throw' && itemDef(e.item)?.throwable?.does === 'smoke') this.cloud(world, e);
       else if (!fresh && e.type !== 'death') continue; // the tab slept: no volley of old shots
       if (e.type === 'bite') this.bitten(world, e);
+      // A gun looks where it shot last (sim/online.ts BattleMsg).
+      const gun = e.type === 'fired' && world.battle?.buildings.list.find(b => Math.hypot(b.x - e.x1, b.y - e.y1) < TILE);
+      if (gun && e.type === 'fired') gun.rot = Math.atan2(e.y2 - e.y1, e.x2 - e.x1);
       if (me && (e.type === 'zombieKill' || (e.type === 'kill' && !e.tool && !e.asZombie)) && e.killer === this.meId) this.counted(world, me, e.type);
       world.events.push(e);
     }
@@ -532,7 +541,7 @@ export class FrontNet {
       const x = lerp(va[1], vb[1]), y = lerp(va[2], vb[2]);
       s.input.mx = x - s.x; s.input.my = y - s.y; // walking animation
       s.x = x; s.y = y; s.aim = lerpAngle(va[3], vb[3]); s.hp = vb[4]; s.active = vb[5]; s.stance = vb[6] ?? 'stand'; s.alive = true;
-      s.inSafe = inSafeZone(x, y, world.time);
+      s.inSafe = safeGround(world, x, y);
       const doing = vb[7] ?? 0;
       s.risen = doing >= 2 ? risenState(Infinity, doing - 2, 0) : null;
       if (doing !== 1) s.reloadUntil = 0;

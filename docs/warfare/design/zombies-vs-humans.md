@@ -80,4 +80,4 @@ Nothing is saved or taken home: no Scrap, no loot, no record, and today's kills 
 ## Open questions
 
 - Balance is measured with bots only. Watch who wins when people play.
-- Next: the zone battle on its own map, with turrets, and a hive whose monsters take orders.
+- The zone battle on its own map has a card of its own: `zone-battle.md`.

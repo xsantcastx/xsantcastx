@@ -66,6 +66,9 @@ export class HitFeedback {
   /** The power cards are up: an upright phone has them where the banner goes, a low window or a phone on its side just under it, so there it goes over the soldier. */
   low = false;
 
+  /** Big words are up. */
+  get loud(): boolean { return !!this.banner; }
+
   /** Something won: a new rank, a horde beaten. Said in gold. */
   won(text: string, sub: string): void { this.banner = { text, sub, age: 0, run: 0, gold: true }; }
 

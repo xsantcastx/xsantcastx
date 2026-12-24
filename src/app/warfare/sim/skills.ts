@@ -81,7 +81,7 @@ export const less = (pct: number): number => 1 - pct / 100;
 
 /** `s` killed something worth `points`. True when it was a new level. */
 export function grow(w: World, s: Soldier, points: number): boolean {
-  if (s.bot || !s.alive || s.risen || s.pit) return false;
+  if (s.bot || !s.alive || s.risen || s.pit || w.battle) return false; // a zone battle has a price list of its own (sim/battle.ts)
   const was = levelOf(s);
   s.skills = { ...s.skills, xp: (s.skills?.xp ?? 0) + points, got: s.skills?.got ?? [] };
   const level = levelOf(s);

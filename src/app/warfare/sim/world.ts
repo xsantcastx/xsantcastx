@@ -23,6 +23,7 @@ import { createTape, screenTick, type Tape } from './warscreen';
 import { createLedger, record, type Ledger } from './ledger';
 import { coverOf, placeProps, stashesOf } from './props';
 import { attachCover, buildAshfall, circleFree, rayToWall, rng, Tile, tileAt, type WarMap } from './map';
+import { clearWalk } from './nav';
 import { batter, blockingOpening, shatterAlong, soldierOpenings, toggleDoor, zombieWaypoint, nearestOpening } from './openings';
 import { CLIMB_SPEED, PLANKS_CARRIED } from './houses';
 import { createParties, partyKill, sameParty, type Parties } from './party';
@@ -47,9 +48,12 @@ import { createHordes, hordeFalls, type HordeHooks, type HordeNews, hordeSpeed, 
 import { BURST, grow, less, more, POINTS, type SkillBook, skillsOf, wiped } from './skills';
 import { paintBotGun, type SkinBook, skinKill, wearSkins } from './skins';
 import { createForeman, foremanFalls, foremanMinds, type ForemanNews, type ForemanState, FOREMAN, foremanStep, foremanTick, radiation } from './meltdown';
+import { battleAgain, type Battle, battleKit, type BattleHooks, type BattleNews, battleTick, boostOf, broodKill, broodWay, buildingInReach, BATTLE, createBattle, sideIn } from './battle';
+import { buildBattleMap, safeBase, type Side } from './battle-map';
+import { type Building, BUILDING, type BuildKind, hurtBuilding } from './buildings';
 import { createSiege, DEAD, fence, howl, maul, type Siege, SIEGE, siegeAgain, type SiegeHooks, siegeKit, type SiegeNews, type SiegeSide, siegeSpeed, siegeTick, siegeTurn, siegeWay } from './siege';
 import type { SeasonBook } from './season';
-import { foesNear, isMachine, type MachineEvent, machineFalls, type MachineHooks, machineHurt, type MachineKind, type MachineMind, type MachineOrder, machineRadius, type MachineState, machineTurn, type Side } from './machines';
+import { foesNear, isMachine, type MachineEvent, machineFalls, type MachineHooks, machineHurt, type MachineKind, type MachineMind, type MachineOrder, machineRadius, type MachineState, machineTurn } from './machines';
 import { createKing, KING, kingFalls, kingHurt, kingRoused, kingStep, kingTick, kingToll, type KingHooks, type KingNews, type KingState } from './king';
 import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
 import { type BannerState, claimForBots, createTerritory, type TerritoryNews, type TerritoryState, territoryTick } from './territory';
@@ -117,6 +121,8 @@ export interface Soldier {
   stance: Stance;
   /** Zombies vs Humans (sim/siege.ts): held by the legs until then, and last hurt. */
   slowUntil?: number;
+  /** Zone battle (sim/buildings.ts): being healed by a building, this much a second. */
+  healed?: number;
   hurtAt?: number;
   /** Kills this life: players and zombies. Reset on death. */
   kills: number;
@@ -199,6 +205,8 @@ export interface Zombie {
   kind?: ZombieKind;
   /** Dazed by a flash until then: stands still and bites nobody (sim/arms.ts). */
   dazedUntil?: number;
+  /** The nest it came out of (sim/buildings.ts): it is on the hive's side and does what that nest's owner says. */
+  nest?: number;
   /** Screamed into a run until then (sim/siege.ts). */
   rageUntil?: number;
   /** Whose it is, for the zone battle; the war's dead have none. */
@@ -272,6 +280,10 @@ export type WarEvent =
   // Zombies vs Humans (sim/siege.ts): `n` = the wave or the humans left; and a howler's scream.
   | { type: 'siege'; what: SiegeNews; who?: string; name?: string; n: number; win?: SiegeSide }
   | { type: 'howl'; x: number; y: number }
+  // The zone battle (sim/battle.ts): a zone changed hands (`n` = how many that side holds now), or it is over; a building shot, and one came down.
+  | { type: 'battle'; what: BattleNews; zone?: string; side?: Side; n?: number }
+  | { type: 'fired'; build: BuildKind; x1: number; y1: number; x2: number; y2: number }
+  | { type: 'razed'; build: BuildKind; x: number; y: number }
   // A door or window changed (sim/openings.ts): tile index and packed state (houses.ts openingState).
   | { type: 'opening'; i: number; s: number; why: 'open' | 'close' | 'plank' | 'unplank' | 'break' | 'damage' };
 
@@ -335,6 +347,10 @@ export interface World {
   told?: Told;
   /** This is a round of Zombies vs Humans, not the war (sim/siege.ts). */
   siege?: Siege;
+  /** This is a zone battle on the big map (sim/battle.ts). */
+  battle?: Battle;
+  /** What a player's battle orders need of this file: sim/bag.ts, which passes them on, cannot import it. */
+  battleHooks?: BattleHooks;
 }
 
 const CX = MAP_PX / 2;
@@ -347,10 +363,10 @@ export const idleInput = (): SoldierInput => ({ mx: 0, my: 0, aim: 0, fire: fals
  * `startTime` is the world clock in seconds. Clients pass wall-clock time so the Outpost rotation
  * is the same for everyone (and matches the server once fronts are live).
  */
-export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0, mode: 'war' | 'siege' = 'war'): World {
+export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0, mode: 'war' | 'siege' | 'battle' = 'war'): World {
   const w: World = {
     time: startTime,
-    map: withCover(mode === 'siege' ? fence(buildAshfall(seed)) : buildAshfall(seed)),
+    map: withCover(mode === 'battle' ? buildBattleMap(seed).map : mode === 'siege' ? fence(buildAshfall(seed)) : buildAshfall(seed)),
     soldiers: new Map(),
     zombies: [],
     events: [],
@@ -378,8 +394,8 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0, mode:
     tape: createTape(),
     recap: createRecap(startTime),
   };
-  if (mode === 'siege') {
-    w.siege = createSiege(startTime, w.map);
+  if (mode !== 'war') {
+    if (mode === 'battle') { w.battle = createBattle(startTime, w); w.battleHooks = battleHooks; } else w.siege = createSiege(startTime, w.map);
     for (let i = 0; i < bots; i++) addSoldier(w, `bot-${i}`, BOT_NAMES[i % BOT_NAMES.length], true);
     return w;
   }
@@ -424,6 +440,7 @@ export function addSoldier(w: World, id: string, name: string, bot: boolean): So
   rearm(w, s);
   freshBag(w, s);
   if (w.siege) siegeKit(w, s);
+  if (w.battle) battleKit(w, s);
   return s;
 }
 
@@ -448,7 +465,7 @@ export function step(w: World, dt: number): void {
   for (const s of w.soldiers.values()) {
     if (s.pit) continue; // the Arena moves them (sim/arena.ts)
     if (!s.alive) {
-      if (w.time >= s.respawnAt) { if (w.siege) siegeAgain(w, s, siegeHooks); else respawn(w, s); }
+      if (w.time >= s.respawnAt) { if (w.siege) siegeAgain(w, s, siegeHooks); else if (w.battle) battleAgain(w, s, battleHooks); else respawn(w, s); }
       continue;
     }
     if (s.risen) { risenStep(w, s, dt, undeadHooks); continue; }
@@ -464,14 +481,14 @@ export function step(w: World, dt: number): void {
     useGun(w, s);
     bagTick(w, s);
     if (s.infection && !docIvyCures(w, s) && w.time >= s.infection.until) turn(w, s);
-    const toll = s.alive ? radiation(w, s, dt) : 0;
+    const toll = s.alive && !w.battle ? radiation(w, s, dt) : 0;
     if (toll) damageSoldier(w, s, toll, null, null, 0, undefined, undefined, 'radiation');
   }
-  if (w.siege) {
-    if (w.siege.phase !== 'over') for (const z of w.zombies) moveZombie(w, z, dt);
+  if (w.siege || w.battle) {
+    if ((w.siege ?? w.battle!).phase !== 'over') for (const z of w.zombies) moveZombie(w, z, dt);
     armsTick(w, armsHooks);
     lootTick(w);
-    siegeTick(w, dt, siegeHooks);
+    if (w.siege) siegeTick(w, dt, siegeHooks); else battleTick(w, dt, battleHooks);
     return;
   }
   for (const z of w.zombies) moveZombie(w, z, dt);
@@ -523,10 +540,15 @@ function soldierLoot(w: World, s: Soldier): void {
   s.invRev = (s.invRev ?? 0) + 1;
 }
 
-const botHooks = { inSafeZone, canSee: (w: World, s: Soldier, x: number, y: number) => canSee(w, s, x, y), canSeeSoldier };
+/** Ground nobody fights on: Haven and the open Outpost, or a side's base in a zone battle (which the other side cannot enter). */
+export const safeGround = (w: World, x: number, y: number): boolean => (w.battle ? !!safeBase(w.map, x, y) : inSafeZone(x, y, w.time));
+/** Safe for this soldier: in a zone battle only their own base. */
+const safeFor = (w: World, s: Soldier, x: number, y: number): boolean => (w.battle ? safeBase(w.map, x, y)?.side === sideIn(w, s.id) : inSafeZone(x, y, w.time));
+
+const botHooks = { canSee: (w: World, s: Soldier, x: number, y: number) => canSee(w, s, x, y), canSeeSoldier };
 
 const undeadHooks = {
-  inSafeZone,
+  safeGround,
   bite: (w: World, victim: Soldier, dmg: number, by: Soldier) => {
     victim.combatUntil = w.time + COMBAT_TAG_S;
     // Grabbed: a bitten soldier flinches and can't fire for a moment, so up close the dead win and at
@@ -540,6 +562,8 @@ const undeadHooks = {
   respawn: (w: World, s: Soldier) => respawn(w, s),
   shut: (w: World, s: Soldier, aim: number) => !!blockingOpening(w, s, aim),
   smash: (w: World, s: Soldier, aim: number, dmg: number) => {
+    const b = w.battle && buildingInReach(w, sideIn(w, s.id), s.x + Math.cos(aim) * SOLDIER_RADIUS, s.y + Math.sin(aim) * SOLDIER_RADIUS, SOLDIER_RADIUS * 2);
+    if (b) { hitBuilding(w, b, dmg * boostOf(w, s.id), s.id); return true; }
     const o = blockingOpening(w, s, aim);
     if (!o) return false;
     batter(w, s.id, o, dmg);
@@ -547,13 +571,38 @@ const undeadHooks = {
   },
 };
 
-const siegeHooks: SiegeHooks = {
-  sees: (w, s, x, y) => canSee(w, s, x, y),
-  fresh: respawn,
-  bot: w => {
-    let n = 0;
-    while (w.soldiers.has(`bot-${n}`)) n++;
-    addSoldier(w, `bot-${n}`, BOT_NAMES[n % BOT_NAMES.length], true);
+function oneMoreBot(w: World): void {
+  let n = 0;
+  while (w.soldiers.has(`bot-${n}`)) n++;
+  addSoldier(w, `bot-${n}`, BOT_NAMES[n % BOT_NAMES.length], true);
+}
+const siegeHooks: SiegeHooks = { sees: (w, s, x, y) => canSee(w, s, x, y), fresh: respawn, bot: oneMoreBot };
+
+function hitBuilding(w: World, b: Building, dmg: number, by: string): void {
+  w.events.push({ type: 'hit', x: b.x, y: b.y, zombie: false, by, dmg });
+  hurtBuilding(w, w.battle!.buildings, b, dmg, by);
+}
+
+export const battleHooks: BattleHooks = {
+  fresh: respawn, bot: oneMoreBot, sideOf: (w, s) => sideIn(w, s.id), canBeHurt,
+  clear: (w, x, y, x2, y2) => {
+    const a = Math.atan2(y2 - y, x2 - x), r = BUILDING.radius + 2;
+    return lineOfSight(w, x + Math.cos(a) * r, y + Math.sin(a) * r, x2, y2, STANCES.stand.eye, STANCES.crouch.head);
+  },
+  hurtSoldier: (w, s, dmg, b) => damageSoldier(w, s, dmg, w.soldiers.get(b.owner) ?? null, null, 0, undefined, undefined, b.kind),
+  hurtZombie: (w, z, dmg, b) => {
+    z.hp -= dmg;
+    if (z.hp <= 0) zombieDies(w, z, w.soldiers.get(b.owner) ?? null, 0, undefined, b.kind);
+  },
+  hatch: (w, b, kind) => {
+    if (w.zombies.length >= BATTLE.crowd) return;
+    for (let k = 0; k < 12; k++) {
+      const a = w.rand() * Math.PI * 2, r = BUILDING.radius + ZOMBIE_RADIUS + 6, x = b.x + Math.cos(a) * r, y = b.y + Math.sin(a) * r;
+      if (!circleFree(w.map, x, y, ZOMBIE_RADIUS)) continue;
+      const hp = Math.round(ZOMBIE_TYPES[kind].hp * (1 + 0.2 * (b.level - 1)));
+      w.zombies.push({ id: w.nextZombieId++, x, y, hp, maxHp: hp, heat: 1, targetId: null, biteAt: 0, wander: a, noiseX: 0, noiseY: 0, noiseUntil: 0, kind, nest: b.id });
+      return;
+    }
   },
 };
 
@@ -586,6 +635,7 @@ function respawn(w: World, s: Soldier): void {
   if (s.bot && !w.siege) deployBot(w, s);
   freshBag(w, s);
   if (w.siege) siegeKit(w, s);
+  if (w.battle) battleKit(w, s);
   record(w.ledger, { t: w.time, kind: 'spawn', actor: s.id, x: s.x, y: s.y });
 }
 
@@ -623,7 +673,7 @@ export function moveSoldier(w: World, s: Soldier, dt: number): void {
   const tryMove = (nx: number, ny: number) => {
     if (!circleFree(w.map, nx, ny, SOLDIER_RADIUS)) return false;
     // Combat tag: a tagged soldier outside Haven cannot step in.
-    if (tagged && !s.inSafe && inSafeZone(nx, ny, w.time)) return false;
+    if (w.battle ? safeGround(w, nx, ny) && !safeFor(w, s, nx, ny) : tagged && !s.inSafe && safeGround(w, nx, ny)) return false;
     s.x = nx; s.y = ny;
     return true;
   };
@@ -638,7 +688,7 @@ export function moveSoldier(w: World, s: Soldier, dt: number): void {
   }
 
   const wasIn = s.inSafe;
-  s.inSafe = inSafeZone(s.x, s.y, w.time);
+  s.inSafe = safeFor(w, s, s.x, s.y);
   if (wasIn && !s.inSafe) s.shieldUntil = w.time + SPAWN_SHIELD_S;
   if (wasIn !== s.inSafe) record(w.ledger, { t: w.time, kind: s.inSafe ? 'enterSafe' : 'leaveSafe', actor: s.id, x: s.x, y: s.y });
   if (s.inSafe) {
@@ -685,7 +735,7 @@ function useGun(w: World, s: Soldier): void {
   s.shieldUntil = 0;
   if (gun.ammo === 0 && reserveAmmo(s) > 0) s.reloadUntil = w.time + st.reloadS;
   gunShot(w.armory, gun.serial);
-  const dmg = gunDamage(w.armory, gun.serial, gun.id) * more(skillsOf(s).dmg);
+  const dmg = gunDamage(w.armory, gun.serial, gun.id) * more(skillsOf(s).dmg) * boostOf(w, s.id);
   // Gunfire draws the dead: the louder the gun, the wider the circle (a can cuts it).
   const loud = GUN_NOISE[gun.id] * st.noiseMul * skyNoise(w);
   makeNoise(w, s.x, s.y, loud);
@@ -705,8 +755,8 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   let dist = rayToWall(w.map, ox, oy, dx, dy, range, eye);
 
   // Bodies on the line, nearest first: a zombie or another soldier who can be hurt.
-  const met: { t: number; z?: Zombie; o?: Soldier }[] = [];
-  const bodies: { t: number; z?: Zombie; o?: Soldier; head: number }[] = [];
+  const met: Met[] = [];
+  const bodies: (Met & { head: number })[] = [];
   for (const z of w.zombies) {
     const t = rayCircle(ox, oy, dx, dy, z.x, z.y, kindOf(z) === 'king' ? KING.radius : kindOf(z) === 'foreman' ? FOREMAN.radius : machineRadius(z) ?? ZOMBIE_RADIUS);
     if (t !== null && t < dist) bodies.push({ t, z, head: headOfDead(z) });
@@ -715,6 +765,11 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
     if (o === s || !o.alive || sameParty(w, s.id, o.id)) continue; // shots pass through your party
     const t = rayCircle(ox, oy, dx, dy, o.x, o.y, SOLDIER_RADIUS);
     if (t !== null && t < dist) bodies.push({ t, o, head: o.risen ? ZOMBIE_HEAD : STANCES[o.stance].head });
+  }
+  // What the other side built is in the way like a wall, so it is met just before it.
+  for (const b of w.battle?.buildings.list ?? []) {
+    const t = b.side === sideIn(w, s.id) ? null : rayCircle(ox, oy, dx, dy, b.x, b.y, BUILDING.radius);
+    if (t !== null && t < dist + 2) bodies.push({ t: Math.max(0, t - 3), b, head: BUILDING.height });
   }
   bodies.sort((p, q) => p.t - q.t);
   for (const b of bodies) {
@@ -735,9 +790,12 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   for (const b of met) strike(w, s, gun, dmg, b, ox + dx * b.t, oy + dy * b.t, silenced);
 }
 
+interface Met { t: number; z?: Zombie; o?: Soldier; b?: Building }
+
 /** The bullet meets one body at (x2, y2), `dist` along its way. */
-function strike(w: World, s: Soldier, gun: GunState, dmg: number, { t: dist, z: hitZ, o: hitS }: { t: number; z?: Zombie; o?: Soldier }, x2: number, y2: number, silenced: boolean): void {
-  if (hitZ) {
+function strike(w: World, s: Soldier, gun: GunState, dmg: number, { t: dist, z: hitZ, o: hitS, b: hitB }: Met, x2: number, y2: number, silenced: boolean): void {
+  if (hitB) hitBuilding(w, hitB, dmg * BUILDING.bullets, s.id);
+  else if (hitZ) {
     if (!w.zombies.includes(hitZ)) return; // the one before it burst and took it along
     dmg = machineHurt(w, hitZ, kingToll(hitZ, s, dmg * (isMachine(hitZ) ? 1 : more(skillsOf(s).dead))), s);
     hitZ.hp -= dmg;
@@ -805,7 +863,7 @@ function burstDead(w: World, z: Zombie, by: Soldier): void {
 
 /** What sim/arms.ts needs of the world: the same damage paths a bullet takes, with the item's name instead of a gun. */
 const armsHooks: ArmsHooks = {
-  inSafeZone, canBeHurt,
+  safeGround, canBeHurt,
   hurtZombie: (w, z, dmg, by, item, dist) => {
     dmg = machineHurt(w, z, kingToll(z, by, dmg), by, item);
     z.hp -= dmg;
@@ -821,7 +879,7 @@ const armsHooks: ArmsHooks = {
 };
 
 function canBeHurt(w: World, s: Soldier): boolean {
-  return s.alive && !s.inSafe && !s.pit && w.time >= s.shieldUntil && w.siege?.phase !== 'over';
+  return s.alive && !s.inSafe && !s.pit && w.time >= s.shieldUntil && (w.siege ?? w.battle)?.phase !== 'over';
 }
 
 /**
@@ -845,7 +903,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   if (s.hp > 0) return;
   s.hp = 0;
   s.alive = false;
-  s.respawnAt = w.time + (w.siege ? SIEGE.againS : RESPAWN_S);
+  s.respawnAt = w.time + (w.siege ? SIEGE.againS : w.battle ? BATTLE.againS : RESPAWN_S);
   s.killedBy = by ? by.name : null;
   s.firePressed = false;
   const wasRisen = !!s.risen;
@@ -899,7 +957,7 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   w.events.push({ type: 'death', victim: s.id, by: by && (tool || !by.risen) ? by.id : tool ? s.id : machine ? 'machine' : 'zombie' });
   // Killed by the dead: you rise and play a zombie for a minute (not when you were already one).
   // In Zombies vs Humans every death does it, and for good.
-  if ((undead || w.siege) && !wasRisen) rise(w, s, killer, undead ?? 'risen');
+  if ((undead || w.siege) && !wasRisen && !w.battle) rise(w, s, killer, undead ?? 'risen');
   if (w.siege && !wasRisen) siegeTurn(w, s);
 }
 
@@ -973,7 +1031,7 @@ export function canSee(w: World, s: Soldier, x: number, y: number, targetHead = 
   if (inPit(x, y) || inPit(s.x, s.y)) return inPit(x, y) && seesPit(w, s);
   if (d <= AWARENESS) return true;
   // Inside a safe zone there is no cone: you see the whole zone (owner, 2026-12-18).
-  if (s.inSafe && inSafeZone(x, y, w.time) && sameSafeZone(s.x, s.y, x, y)) return true;
+  if (s.inSafe && safeGround(w, x, y) && (w.battle ? safeBase(w.map, x, y) === safeBase(w.map, s.x, s.y) : sameSafeZone(s.x, s.y, x, y))) return true;
   if (blinded(w, s)) return false;
   const st = s.risen ? STANCES.stand : STANCES[s.stance];
   // Lightning shows everyone in the open, in front of you or behind.
@@ -1081,7 +1139,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
   // Closest soldier it can see, outside Haven (the dead never cross the Haven line).
   const type = ZOMBIE_TYPES[kindOf(z)];
   // An Outpost opened round it: straight out again, biting nobody.
-  const out = wayOut(z.x, z.y, w.time);
+  const out = w.battle ? null : wayOut(z.x, z.y, w.time);
   if (out !== null) {
     const step = zombieSpeed(z, w.time) * dt;
     z.targetId = null;
@@ -1111,13 +1169,25 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
     if (w.rand() < dt * 0.4) z.wander += (w.rand() - 0.5) * 2;
     gx = z.x + Math.cos(z.wander) * 50; gy = z.y + Math.sin(z.wander) * 50;
   }
-  const way = w.siege && !howl(w, z, target) ? siegeWay(w, z, target) : null;
+  const quiet = !!(w.siege || w.battle) && howl(w, z, target);
+  if (w.battle) {
+    const b = buildingInReach(w, 'hive', z.x, z.y, ZOMBIE_RADIUS + 8);
+    // Claws on whatever the other side built, unless there is somebody to eat.
+    if (b && !(target && Math.hypot(target.x - z.x, target.y - z.y) < 2 * TILE)) {
+      if (w.time >= z.biteAt) { z.biteAt = w.time + type.biteEvery; hitBuilding(w, b, type.bite * (kindOf(z) === 'brute' ? 2 : 1), w.battle.buildings.list.find(q => q.id === z.nest)?.owner ?? `z:${z.id}`); }
+      return;
+    }
+    const to = quiet ? null : target && clearWalk(w.map, z.x, z.y, target.x, target.y) ? target : target ?? broodWay(w, z);
+    if (!to) return;
+    gx = to.x; gy = to.y;
+  }
+  const way = w.siege && !quiet ? siegeWay(w, z, target) : null;
   if (w.siege) { if (!way) return; gx = way.x; gy = way.y; }
-  const speed = siegeSpeed(w, z, hordeSpeed(w, z.id, zombieSpeed(z, w.time))) * (target || w.siege || kingRoused(w, z) ? 1 : 0.45) * dt * climbing(w, z.x, z.y);
+  const speed = siegeSpeed(w, z, hordeSpeed(w, z.id, zombieSpeed(z, w.time))) * (target || w.siege || w.battle || kingRoused(w, z) ? 1 : 0.45) * dt * climbing(w, z.x, z.y);
   const d = target ? Math.hypot(target.x - z.x, target.y - z.y) : Math.hypot(gx - z.x, gy - z.y);
   // A goal inside a house: walk to its nearest way in first (sim/openings.ts).
-  const hunting = !!target || !!w.siege || w.time < z.noiseUntil;
-  if (hunting && !w.siege && !(target && d < SOLDIER_RADIUS + ZOMBIE_RADIUS + 4)) ({ x: gx, y: gy } = zombieWaypoint(w, z, gx, gy));
+  const hunting = !!target || !!w.siege || !!w.battle || w.time < z.noiseUntil;
+  if (hunting && !w.siege && !w.battle && !(target && d < SOLDIER_RADIUS + ZOMBIE_RADIUS + 4)) ({ x: gx, y: gy } = zombieWaypoint(w, z, gx, gy));
   if (target && d < SOLDIER_RADIUS + ZOMBIE_RADIUS + 4) {
     if (w.time >= z.biteAt) {
       z.biteAt = w.time + type.biteEvery;
@@ -1125,7 +1195,8 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
         w.events.push({ type: 'bite', target: target.id });
         record(w.ledger, { t: w.time, kind: 'bite', actor: target.id, target: `z:${z.id}`, x: target.x, y: target.y, dmg: type.bite, hpAfter: Math.max(0, target.hp - type.bite), zombieType: kindOf(z) });
         damageSoldier(w, target, type.bite, null, null, 0, z);
-        if (w.siege) maul(w, z, target);
+        if (w.siege || w.battle) maul(w, z, target);
+        if (w.battle && !target.alive) broodKill(w, z, target);
         if (target.hp < INFECTION.below) infect(w, target, `z:${z.id}`, kindOf(z));
       }
     }
@@ -1145,7 +1216,7 @@ function moveZombie(w: World, z: Zombie, dt: number): void {
   for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
     const a = base + off;
     const nx = z.x + Math.cos(a) * speed, ny = z.y + Math.sin(a) * speed;
-    if (circleFree(w.map, nx, ny, ZOMBIE_RADIUS) && !inSafeZone(nx, ny, w.time)) {
+    if (circleFree(w.map, nx, ny, ZOMBIE_RADIUS) && !(safeGround(w, nx, ny) && !(w.battle && safeBase(w.map, nx, ny)?.side === 'hive'))) {
       z.x = nx; z.y = ny;
       if (!target && off !== 0) z.wander = a;
       return;

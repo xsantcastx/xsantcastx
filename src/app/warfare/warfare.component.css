@@ -248,6 +248,9 @@
 :host ::ng-deep .wf-h-infect.quiet .wf-h-infect-s { display: none; }
 @media (prefers-reduced-motion: reduce) { :host ::ng-deep .wf-h-rot { animation: none; } }
 
+/* A zone battle keeps its score at the top (battle.component.css): the notices go under it. */
+:host(.wf-battle) ::ng-deep .wf-h-notes { top: calc(max(20px, env(safe-area-inset-top)) + 42px); }
+
 /* The map, only with a compass (M). */
 :host ::ng-deep .wf-h-map {
   position: absolute;
@@ -260,6 +263,9 @@
   box-shadow: 0 0 0 2px var(--wf-brass), 0 0 0 4px rgb(0 0 0), 0 10px 30px rgb(0 0 0);
   background: rgb(18 15 12);
 }
+
+/* In a zone battle it is always there, so it makes room for the Bag's button. */
+:host(.wf-battle) ::ng-deep .wf-h-map { top: calc(max(20px, env(safe-area-inset-top)) + 50px); }
 
 /*
  * Phones and small windows: the thumbs own the bottom corners, so the orbs go small into the top
@@ -290,6 +296,13 @@
   .wf-share { top: calc(max(8px, env(safe-area-inset-top)) + 52px); right: calc(max(8px, env(safe-area-inset-right)) + 100px); }
   :host ::ng-deep .wf-h-notes { top: max(8px, env(safe-area-inset-top)); bottom: auto; left: 212px; right: 212px; }
   :host ::ng-deep .wf-h-chip { text-wrap: balance; }
+}
+
+/* A zone battle on a phone: a smaller map, under the armour orb or (upright, where the buttons stand there) under Chat; the notices over the cards. */
+@media (max-width: 700px), (max-height: 520px) { :host(.wf-battle) ::ng-deep .wf-h-map { width: 96px; height: 96px; border-width: 3px; top: calc(max(4px, env(safe-area-inset-top)) + 90px); } }
+@media (max-width: 700px) and (min-height: 521px) {
+  :host(.wf-battle) ::ng-deep .wf-h-map { right: auto; left: max(9px, env(safe-area-inset-left)); top: calc(max(4px, env(safe-area-inset-top)) + 186px); }
+  :host(.wf-battle) ::ng-deep .wf-h-notes { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 228px); }
 }
 
 /* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */

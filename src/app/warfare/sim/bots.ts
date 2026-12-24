@@ -27,6 +27,7 @@ import { partyOf, sameParty } from './party';
 import {
   activeOutpost, HAVEN_RADIUS, heatAt, inPit, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, SOLDIER_RADIUS, SOLDIER_SPEED, STANCES, TILE, type WeaponId, WEAPONS, ZOMBIE_HEAD,
 } from './rules';
+import { battleGoal, buildingInReach, sideIn, wayTo } from './battle';
 import { siegeCamp } from './siege';
 import { supplyGoal } from './supply';
 import { TERRITORY, territoryGoal } from './territory';
@@ -151,7 +152,6 @@ export interface BotBrain {
 
 /** What world.ts lends (its sight rules), so this file needs only types from it. */
 export interface BotHooks {
-  inSafeZone(x: number, y: number, t: number): boolean;
   canSee(w: World, s: Soldier, x: number, y: number): boolean;
   canSeeSoldier(w: World, s: Soldier, o: Soldier): boolean;
 }
@@ -162,7 +162,7 @@ export const skillAt = (x: number, y: number): BotSkill => BOT_SKILL[heatAt(x, y
 function skillAgainst(w: World, s: Soldier, id: string | undefined): BotSkill {
   const you = id ? w.soldiers.get(id) : undefined;
   const fresh = !!you && !you.bot && (w.ledger.stats.get(you.id)?.kills ?? 0) < NEW_KILLS;
-  const heat = heatAt(s.x, s.y);
+  const heat = w.battle ? 3 : heatAt(s.x, s.y);
   return BOT_SKILL[fresh && heat > 1 && heat < 4 ? heat - 1 : heat];
 }
 
@@ -184,6 +184,7 @@ const line = (w: World, x1: number, y1: number, h1: number, x2: number, y2: numb
 
 /** Distance to the edge of the nearest safe zone open now (negative inside). */
 function toSafeEdge(w: World, x: number, y: number): number {
+  if (w.battle) return Infinity;
   const o = OUTPOSTS[activeOutpost(w.time).index];
   return Math.min(Math.hypot(x - MAP_PX / 2, y - MAP_PX / 2) - HAVEN_RADIUS, Math.hypot(x - o.x, y - o.y) - OUTPOST_RADIUS);
 }
@@ -291,7 +292,7 @@ function sense(w: World, s: Soldier, b: BotBrain, k: BotSkill, hooks: BotHooks):
       const mad = (b.hurtBy === o.id && w.time - b.hurtAt < 10) || w.supply.mark?.id === o.id;
       if (!o.risen && !mad && toSafeEdge(w, o.x, o.y) < GATE_TRUCE) continue;
       // Bots leave each other be in Heat 1: they are on their way out, and it keeps Haven's streets for beginners.
-      if (o.bot && !o.risen && !mad && heatAt(o.x, o.y) < 2) continue;
+      if (o.bot && !o.risen && !mad && !w.battle && heatAt(o.x, o.y) < 2) continue;
       consider(o.id, o.x, o.y, o.risen ? ZOMBIE_HEAD : STANCES[o.stance].head, !!o.risen, mad ? 0.5 : botWants(w, o.id) ? 0.75 : 1, () => hooks.canSeeSoldier(w, s, o));
     }
   }
@@ -478,6 +479,7 @@ function calm(w: World, s: Soldier, b: BotBrain, dt: number): void {
     if (s.hp < 100) b.waitUntil = Math.max(b.waitUntil, w.time + 1);
   }
   if (w.siege) { holdOut(w, s, b, dt); return; }
+  if (w.battle) { takeZone(w, s, b, dt); return; }
   const lead = leaderOf(w, s);
   if (lead && inPit(lead.x, lead.y)) { lookRound(w, s, b, dt); return; } // no way in there: wait
   if (lead) {
@@ -565,6 +567,27 @@ function holdOut(w: World, s: Soldier, b: BotBrain, dt: number): void {
   if (!b.goal || go(w, s, b, b.goal.x, b.goal.y, dt, dist(s, camp) > 6 * TILE ? 1 : 0.6)) { b.waitUntil = w.time + (b.goal?.hold ?? 1); b.goal = null; }
 }
 
+/** A zone battle: patch up, then into the zone that needs it and about its circle until it is ours (sim/battle.ts). */
+function takeZone(w: World, s: Soldier, b: BotBrain, dt: number): void {
+  if (s.hp < 50 && !s.inSafe && patchUp(s, w)) { s.input.stance = 'crouch'; lookRound(w, s, b, dt); return; }
+  const nest = buildingInReach(w, sideIn(w, s.id), s.x, s.y, 8 * TILE);
+  if (nest && line(w, s.x, s.y, STANCES.stand.eye, nest.x + Math.sign(s.x - nest.x) * TILE, nest.y + Math.sign(s.y - nest.y) * TILE, STANCES.stand.eye)) {
+    const a = Math.atan2(nest.y - s.y, nest.x - s.x);
+    turnTo(s, a, 6, dt);
+    s.input.fire = Math.abs(angle(a - s.input.aim)) < 0.1 && Math.floor(w.time * 2) % 3 !== 0;
+    return;
+  }
+  const z = battleGoal(w, s), k = s.name.length;
+  if (dist(s, z) > z.radius * 0.8) {
+    b.goal = null;
+    const to = wayTo(w, z.id, s);
+    if (to) { const a = Math.atan2(to.y - s.y, to.x - s.x); s.input.mx = Math.cos(a); s.input.my = Math.sin(a); turnTo(s, a, 6, dt); openAhead(w, s, a); }
+    return;
+  }
+  if (!b.goal || w.time > b.waitUntil) { const a = k * 2 + w.time; b.goal = { x: z.x + Math.cos(a) * z.radius * 0.6, y: z.y + Math.sin(a) * z.radius * 0.6, hold: 0 }; b.waitUntil = w.time + 3 + w.rand() * 3; }
+  if (go(w, s, b, b.goal.x, b.goal.y, dt, 0.7)) lookRound(w, s, b, dt);
+}
+
 /** The player this bot follows, when a player leads its party. */
 function leaderOf(w: World, s: Soldier): Soldier | null {
   const p = partyOf(w, s.id);
@@ -641,7 +664,7 @@ function go(w: World, s: Soldier, b: BotBrain, x: number, y: number, dt: number,
     // Round the safe zones, not through them, unless that is where you are going; shut to you while tagged.
     const tagged = w.time < s.combatUntil && !s.inSafe;
     const o = OUTPOSTS[activeOutpost(w.time).index];
-    const zones = [[MAP_PX / 2, HAVEN_RADIUS, MAP_PX / 2], [o.x, OUTPOST_RADIUS, o.y]];
+    const zones = w.battle ? [] : [[MAP_PX / 2, HAVEN_RADIUS, MAP_PX / 2], [o.x, OUTPOST_RADIUS, o.y]];
     const cost = (i: number) => {
       const cx = (i % n + 0.5) * TILE, cy = (Math.floor(i / n) + 0.5) * TILE;
       for (const [zx, r, zy] of zones) if ((cx - zx) ** 2 + (cy - zy) ** 2 < (r + TILE) ** 2) return tagged ? Infinity : 3;
@@ -666,11 +689,15 @@ function go(w: World, s: Soldier, b: BotBrain, x: number, y: number, dt: number,
   const v = Math.min(pace, left / (SOLDIER_SPEED * dt));
   s.input.mx = Math.cos(a) * v; s.input.my = Math.sin(a) * v;
   if (!b.foe && !b.alarm) turnTo(s, a, 6, dt);
-  if (!circleFree(map, s.x + Math.cos(a) * 8, s.y + Math.sin(a) * 8, SOLDIER_RADIUS)) {
-    const door = nearestOpening(w, s.x + Math.cos(a) * 14, s.y + Math.sin(a) * 14, q => q.kind === 'door' && !q.open && !q.broken && q.planks === 0);
-    if (door) toggleDoor(w, door, s.id);
-  }
+  openAhead(w, s, a);
   return false;
+}
+
+/** A shut door in the way. */
+function openAhead(w: World, s: Soldier, a: number): void {
+  if (circleFree(w.map, s.x + Math.cos(a) * 8, s.y + Math.sin(a) * 8, SOLDIER_RADIUS)) return;
+  const door = nearestOpening(w, s.x + Math.cos(a) * 14, s.y + Math.sin(a) * 14, q => q.kind === 'door' && !q.open && !q.broken && q.planks === 0);
+  if (door) toggleDoor(w, door, s.id);
 }
 
 /** Walking but getting nowhere for a second: step aside and find another way. */
