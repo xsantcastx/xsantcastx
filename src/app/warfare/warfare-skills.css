@@ -135,6 +135,7 @@
 :host ::ng-deep .wf-t-builds { position: absolute; inset: 0; z-index: 1; padding: 34px 70px 28px; box-sizing: border-box; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; justify-items: center; align-content: center; gap: 8px; text-align: center; background: rgb(6 5 4 / 0.94); }
 :host ::ng-deep .wf-t-builds .wf-t-title { font-size: clamp(20px, 4.4vmin, 34px); }
 :host ::ng-deep .wf-t-builds > p { margin: 0; font-size: 17px; color: rgb(214 200 172); }
+:host ::ng-deep .wf-t-more { display: flex; justify-content: center; gap: 12px; }
 :host ::ng-deep .wf-t-builds > .wf-t-away { font-size: 15px; color: rgb(236 178 110); }
 :host ::ng-deep .wf-t-grid { width: 100%; max-width: 860px; max-height: 470px; align-self: center; height: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 12px; }
 :host ::ng-deep .wf-t-build {

@@ -6,7 +6,7 @@ import { sanitizeBagOp } from './protocol';
 import { HAVEN_RADIUS, MAP_PX, SOLDIER_HP, TILE } from './rules';
 import { loadSoldier, saveSoldier } from './save';
 import { HUB, ROADS, type SkillNode, SKILLS, STATS, WHEELS } from './skill-tree';
-import { BURST, follow, grow, isLoose, KEEP_ON_DEATH, learn, less, LEVEL_HEAL, levelAt, levelOf, LEVELS, MAX_LEVEL, more, offers, planOf, POINTS, pointsLeft, readSkills, skillsOf, suggest, sumOf, toNext, unlearn, wayTo } from './skills';
+import { BURST, follow, grow, isLoose, learn, less, LEVEL_HEAL, levelAt, levelOf, LEVELS, MAX_LEVEL, more, offers, planFor, planOf, POINTS, pointsLeft, readSkills, rebuild, skillsOf, suggest, sumOf, toNext, unlearn, wayTo, wiped, WORTH } from './skills';
 import { addSoldier, createWorld, drainEvents, idleInput, type Soldier, step, type World, type Zombie } from './world';
 
 const DT = 1 / 60;
@@ -67,10 +67,10 @@ describe('Warfare: the skill tree', () => {
 });
 
 describe('Warfare: levels and skill points', () => {
-  it('each level asks for more than the last, and the first come fast', () => {
+  it('no level asks for less than the last, and the first come fast', () => {
     expect(levelAt(0)).toBe(1);
-    for (let i = 2; i < LEVELS.length; i++) expect(LEVELS[i] - LEVELS[i - 1]).toBeGreaterThan(LEVELS[i - 1] - LEVELS[i - 2]);
-    expect(LEVELS.slice(0, 5)).toEqual([0, 4, 11, 20, 33]);
+    for (let i = 2; i < LEVELS.length; i++) expect(LEVELS[i] - LEVELS[i - 1]).toBeGreaterThanOrEqual(LEVELS[i - 1] - LEVELS[i - 2]);
+    expect(LEVELS.slice(0, 5)).toEqual([0, 2, 4, 6, 9]);
     expect(levelAt(1e9)).toBe(MAX_LEVEL);
   });
 
@@ -121,21 +121,21 @@ describe('Warfare: levels and skill points', () => {
     expect(drainLedger(w.ledger).filter(r => r.kind === 'unlearn').map(r => r.name)).toEqual(['reaper.a!', 'all']);
   });
 
-  it('bots do not grow, and death leaves a player what they learned', () => {
+  it('bots do not grow, and death takes the level and the skills and remembers them', () => {
     const { w, me } = street();
     const bot = addSoldier(w, 'b', 'b', true);
     expect(grow(w, bot, 500)).toBeFalse();
     expect(bot.skills).toBeFalsy();
     grow(w, me, 60);
     learn(w, me, 'iron.r1');
-    const before = me.skills;
+    const before = me.skills!.got;
     me.hp = 1;
     w.zombies.push({ ...dead(2, me.x + 20, me.y, 60), biteAt: 0 });
     let died = false;
     for (let t = 0; t < 90 && !(died && me.alive && !me.risen); t += 0.1) { step(w, 0.1); died ||= !me.alive || !!me.risen; }
     expect(died).toBeTrue();
     expect(me.alive).toBeTrue();
-    expect(me.skills).toEqual(KEEP_ON_DEATH ? before : undefined);
+    expect(me.skills).toEqual({ xp: 0, got: [], last: { got: before } });
   });
 
   it('nothing of it counts in the Arena: no points, no skills, no spending', () => {
@@ -242,6 +242,66 @@ describe('Warfare: ready-made builds', () => {
     expect(sanitizeBagOp({ op: 'build', id: 'constructor' })).toBeNull();
     me.pit = {} as Soldier['pit'];
     expect(follow(w, me, 'storm')).toBeFalse();
+  });
+});
+
+describe('Warfare: building it again after death', () => {
+  const reborn = (got: readonly string[], build?: 'vampire') => { const { w, me } = street(); me.skills = wiped({ xp: 200, got, ...(build ? { build } : {}) }); return { w, me }; };
+
+  it('one press, and every level puts the next skill back in the order it was taken; whole again, you go on yourself', () => {
+    const mine = ['iron.r1', 'reaper.r1', 'reaper.a0', 'reaper.ax1', 'reaper.a!', 'iron.r2'];
+    const { w, me } = reborn(mine);
+    expect(levelOf(me)).toBe(1);
+    expect(applyBagOp(w, me, sanitizeBagOp({ op: 'again', x: 1 })!)).toBeTrue();
+    expect(rebuild(w, me)).toBeFalse(); // it is being built
+    expect(planFor(me.skills!)).toEqual(mine);
+    for (let n = 1; n <= mine.length; n++) { grow(w, me, LEVELS[n] - LEVELS[n - 1]); expect(me.skills!.got).toEqual(mine.slice(0, n)); }
+    expect(me.skills!.again).toBeUndefined();
+    grow(w, me, LEVELS[7] - LEVELS[6]);
+    expect(pointsLeft(me)).toBe(1);
+    expect(learn(w, me, 'iron.r3')).toBeTrue();
+    expect(wiped(me.skills)!.last).toEqual({ got: [...mine, 'iron.r3'] });
+  });
+
+  it('a ready-made build goes on being that build', () => {
+    const had = planOf('vampire', []).slice(0, 6), { w, me } = reborn(had, 'vampire');
+    rebuild(w, me);
+    grow(w, me, LEVELS[9]);
+    expect(me.skills!.got).toEqual(planOf('vampire', []).slice(0, 9));
+    expect(me.skills!.build).toBe('vampire');
+    expect(me.skills!.again).toBeUndefined();
+  });
+
+  it('dying again on the way loses nothing of the plan, and a life of a few skills does not take its place', () => {
+    const mine = planOf('storm', []).slice(0, 12), { w, me } = reborn(mine);
+    rebuild(w, me);
+    grow(w, me, LEVELS[3]);
+    expect(wiped(me.skills)).toEqual({ xp: 0, got: [], last: { got: mine } });
+    expect(wiped(wiped(me.skills))).toEqual(wiped(me.skills));
+    const other = planOf('wall', []);
+    expect(wiped({ xp: 9, got: other.slice(0, WORTH - 1), last: { got: mine } })!.last!.got).toEqual(mine);
+    expect(wiped({ xp: 9, got: other.slice(0, WORTH), last: { got: mine } })!.last!.got).toEqual(other.slice(0, WORTH));
+    expect(wiped({ xp: 1, got: [] })).toBeUndefined();
+    expect(wiped(undefined)).toBeUndefined();
+  });
+
+  it('another way of playing keeps the memory; it is saved, and never trusted', () => {
+    const mine = planOf('storm', []).slice(0, 8), { w, me } = reborn(mine);
+    grow(w, me, LEVELS[3]);
+    learn(w, me, 'iron.r1');
+    follow(w, me, 'wall');
+    me.inSafe = true;
+    unlearn(w, me, null);
+    expect(me.skills!.last!.got).toEqual(mine);
+    expect(rebuild(w, me)).toBeTrue();
+    expect(me.skills!.got).toEqual(mine.slice(0, 3));
+    expect(readSkills(JSON.parse(JSON.stringify(me.skills)))).toEqual(me.skills);
+    expect(readSkills({ xp: 0, got: [], last: { got: ['nope', 'reaper.key', 4], build: 'x' }, again: true })).toBeUndefined();
+    expect(readSkills({ xp: 5, got: [], again: true })).toEqual({ xp: 5, got: [] });
+    expect(readSkills({ xp: 0, got: [], last: { got: [...SKILLS.keys()] } })!.last!.got.length).toBe(MAX_LEVEL - 1);
+    // Dead when it was saved: as if already back in Haven.
+    me.alive = false;
+    expect((saveSoldier(w, me) as { skills?: unknown }).skills).toEqual({ xp: 0, got: [], last: { got: mine } });
   });
 });
 

@@ -11,10 +11,10 @@
  */
 import { BUILD_IDS, type BuildId, BUILDS } from '../sim/builds';
 import { type Fx, HUB, ROADS, SKILLS, type SkillNode, type Stat, STATS, TREE_R, WHEELS } from '../sim/skill-tree';
-import { isLoose, levelAt, LEVELS, MAX_LEVEL, planOf, type SkillBook, suggest, sumOf, wayTo } from '../sim/skills';
+import { isLoose, levelAt, LEVELS, MAX_LEVEL, planFor, type SkillBook, suggest, sumOf, wayTo } from '../sim/skills';
 import { SKILL_MARKS, STAT_MARKS } from './skill-icons';
 
-export type SkillOp = { op: 'skill'; id: string } | { op: 'unskill'; id: string | null } | { op: 'build'; id: BuildId };
+export type SkillOp = { op: 'skill'; id: string } | { op: 'unskill'; id: string | null } | { op: 'build'; id: BuildId } | { op: 'again' };
 interface Host {
   t: (key: string, vars?: Record<string, string | number>) => string;
   touch: boolean;
@@ -73,6 +73,7 @@ export class SkillTreeScreen {
   private readonly sums: HTMLElement;
   private readonly card: HTMLElement;
   private readonly pick: HTMLButtonElement;
+  private readonly old: HTMLButtonElement;
   private readonly whole: HTMLButtonElement;
   private readonly reset: HTMLButtonElement;
   private readonly go: HTMLButtonElement;
@@ -171,7 +172,11 @@ export class SkillTreeScreen {
       this.cards.set(id, b);
     }
     this.away = el('p', 'wf-t-away', this.builds, t('warfare.builds.away'));
-    const own = el('button', 'wf-btn', this.builds, t('warfare.builds.own'));
+    const row = el('div', 'wf-t-more', this.builds);
+    this.old = el('button', 'wf-btn wf-t-main', row, t('warfare.builds.again'));
+    this.old.type = 'button'; this.old.dataset['testid'] = 'wf-builds-again';
+    this.old.addEventListener('click', () => { host.act({ op: 'again' }); this.choose(false); });
+    const own = el('button', 'wf-btn', row, t('warfare.builds.own'));
     own.type = 'button'; own.dataset['testid'] = 'wf-builds-own';
     own.addEventListener('click', () => this.choose(false));
     this.listen();
@@ -183,7 +188,7 @@ export class SkillTreeScreen {
   stop(): void { this.watch.disconnect(); cancelAnimationFrame(this.flight); }
 
   /** The screen has just come up: the whole tree, nothing picked; the ready-made builds first if you have nothing yet. */
-  opened(book: SkillBook | undefined): void { this.show(null); this.lay(); this.choose(!book?.build && !book?.got.length); }
+  opened(book: SkillBook | undefined): void { this.show(null); this.lay(); this.choose(!book?.build && !book?.again && !book?.got.length); }
 
   /** The six ready-made builds, over the tree or away. */
   private choose(open: boolean): void { this.builds.hidden = !open; this.root.classList.toggle('wf-t-choosing', open); }
@@ -192,24 +197,25 @@ export class SkillTreeScreen {
   update(book: SkillBook | undefined, safe: boolean): void {
     const b = book ?? EMPTY;
     if (this.sureUntil && performance.now() > this.sureUntil) { this.sureUntil = 0; this.reset.textContent = this.host.t('warfare.skills.reset'); }
-    if (this.seen && b.xp === this.seen.xp && b.got === this.seen.got && b.build === this.seen.build && safe === this.safe) return;
+    if (this.seen && b.xp === this.seen.xp && b.got === this.seen.got && b.build === this.seen.build && b.again === this.seen.again && b.last === this.seen.last && safe === this.safe) return;
     const was = this.seen ? new Set(this.seen.got) : null;
     this.book = this.seen = b; this.safe = safe;
-    const { t } = this.host, left = this.left, level = levelAt(b.xp), to = LEVELS[level], from = LEVELS[level - 1];
-    this.level.textContent = (b.build && this.host.touch ? `${t(`warfare.build.${b.build}`)} · ` : '') + t('warfare.skills.level', { n: level });
+    const { t } = this.host, auto = !!b.build || !!b.again, name = b.build ? t(`warfare.build.${b.build}`) : b.again ? t('warfare.builds.old') : '', left = this.left, level = levelAt(b.xp), to = LEVELS[level], from = LEVELS[level - 1];
+    this.level.textContent = (name && this.host.touch ? `${name} · ` : '') + t('warfare.skills.level', { n: level });
     this.bar.style.width = `${to === undefined ? 100 : ((b.xp - from) / (to - from)) * 100}%`;
     this.next.textContent = level >= MAX_LEVEL ? t('warfare.skills.top') : t('warfare.skills.next', { n: to - b.xp, to: level + 1 });
-    this.points.textContent = b.build ? t('warfare.builds.auto') : left === 1 ? t('warfare.skills.point') : left ? t('warfare.skills.points', { n: left }) : t('warfare.skills.none');
+    this.points.textContent = auto ? t(b.again ? 'warfare.builds.autoOld' : 'warfare.builds.auto') : left === 1 ? t('warfare.skills.point') : left ? t('warfare.skills.points', { n: left }) : t('warfare.skills.none');
     this.points.classList.toggle('none', !left);
-    this.points.classList.toggle('auto', !!b.build);
-    this.pick.hidden = !!b.build || !left || !suggest(b.got);
-    this.go.hidden = !b.build;
-    this.title.textContent = b.build ? t(`warfare.build.${b.build}`) : t('warfare.skills.title');
+    this.points.classList.toggle('auto', auto);
+    this.pick.hidden = auto || !left || !suggest(b.got);
+    this.go.hidden = !auto;
+    this.title.textContent = name || t('warfare.skills.title');
     this.war.hidden = safe || !this.host.live;
     this.away.hidden = safe || !b.got.length;
     for (const [id, c] of this.cards) c.setAttribute('aria-pressed', String(id === b.build));
-    const plan = new Set(b.build ? planOf(b.build, b.got) : []);
-    this.reset.hidden = !!b.build || !safe || !b.got.length;
+    const plan = new Set(auto ? planFor(b) : []);
+    this.old.hidden = !b.last || !!b.again;
+    this.reset.hidden = auto || !safe || !b.got.length;
     const got = new Set([HUB, ...b.got]);
     for (const [id, g] of this.nodes) {
       const n = SKILLS.get(id)!, on = got.has(id);

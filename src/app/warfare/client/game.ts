@@ -64,7 +64,7 @@ import { carried, HEAD_S, headFits } from '../sim/bounty';
 import { type BountyView, bountyView, headHere, JUDGE, mapMarks, type Wanted, wantedList } from './bounty-view';
 import { drawPoster, MARK_COLOR } from './bounty-art';
 import { HitFeedback } from './feedback';
-import { grow, levelOf, LEVELS, MAX_LEVEL, pointsLeft, toNext, wayTo } from '../sim/skills';
+import { grow, levelOf, LEVELS, MAX_LEVEL, pointsLeft, toNext, wayTo, wiped } from '../sim/skills';
 import { HORDE, hordeTick } from '../sim/horde';
 import { SkillCards } from './skill-cards';
 import type { SkillOp, SkillTreeScreen } from './skill-ui';
@@ -379,7 +379,7 @@ export class WarfareGame {
       inspect: uid => this.inspect(uid),
     }, host.t, host.touch);
     // On a phone the page waits out the tap that asked for it, or its click lands on what opens under the thumb.
-    this.cards = new SkillCards(host.cards, host.t, host.touch, op => this.skillOp(op));
+    this.cards = new SkillCards(host.cards, host.t, host.touch, op => this.skillOp(op), () => this.setSkills(true));
   }
 
   start(): void {
@@ -1104,7 +1104,7 @@ export class WarfareGame {
       } else if (e.type === 'blinded') {
         if (e.victim === ME) this.me.blindUntil = e.until;
       } else if (e.type === 'rank') {
-        if (e.who === ME) { this.view.addBurst(e.x, e.y, 'glory'); this.feedback.won(this.host.t('warfare.skills.up', { n: e.n }), e.n === MAX_LEVEL ? this.host.t('warfare.skills.top') : this.me.skills?.build ? this.host.t('warfare.builds.up', { name: this.host.t(`warfare.build.${this.me.skills.build}`) }) : this.host.t('warfare.skills.upSub')); }
+        if (e.who === ME) { this.view.addBurst(e.x, e.y, 'glory'); this.feedback.won(this.host.t('warfare.skills.up', { n: e.n }), e.n === MAX_LEVEL ? this.host.t('warfare.skills.top') : this.me.skills?.build ? this.host.t('warfare.builds.up', { name: this.host.t(`warfare.build.${this.me.skills.build}`) }) : this.me.skills?.again ? this.host.t('warfare.builds.up', { name: this.host.t('warfare.builds.old') }) : this.host.t('warfare.skills.upSub')); }
       } else if (e.type === 'horde') {
         this.hordeNews(e);
       } else if (e.type === 'pop') {
@@ -1717,7 +1717,8 @@ export class WarfareGame {
     this.feedback.low = points > 0;
     if (this.treeOpen && (!living || this.pit)) this.setSkills(false);
     if (this.treeOpen) this.tree?.update(me.skills, me.inSafe);
-    this.cards.update(living && !this.pit && !this.bag.isOpen && !this.treeOpen && !this.inspecting ? points : 0, me.skills?.got ?? []);
+    this.cards.update(living && !this.pit && !this.bag.isOpen && !this.treeOpen && !this.inspecting ? points : null, me.skills);
+    if (!me.alive) this.cards.died();
     this.drawHitArcs();
     this.prompts = [];
     const pit = this.pit;
@@ -1792,6 +1793,7 @@ export class WarfareGame {
     if (r) {
       if (r.weapon && r.weapon !== 'radiation') put(t('warfare.dead.how', { gun: t(`warfare.item.${r.weapon}`), m: r.distM }), '#e8dcc4');
       put(t('warfare.dead.life', { r: r.level, time: clock(r.livedS), k: r.kills, z: r.dead }), '#c9b48a');
+      if (r.level > 1) put(t('warfare.dead.skills'), '#c9b48a');
       if (r.dropped) put(t('warfare.dead.bag', { n: r.dropped }), '#c9b48a');
       if (this.me.stash?.pages.some(p => p.bag.length)) put(t('warfare.stash.dead'), '#8fb37a');
     }
@@ -2708,6 +2710,8 @@ export class WarfareGame {
       grow: (points: number) => { grow(this.world, this.me, points); },
       skills: () => ({ level: levelOf(this.me), build: this.me.skills?.build ?? null, left: pointsLeft(this.me), got: [...this.me.skills?.got ?? []] }),
       openSkills: () => this.setSkills(true),
+      /** A new life after one that ended with these skills (playtests). */
+      reborn: (got: string[]) => { this.me.skills = wiped({ xp: 0, got }); this.cards.died(); },
       /** Take this skill and the way to it, paid for or not (screenshots and playtests). */
       skill: (id: string) => { const got = this.me.skills?.got ?? [], way = wayTo(got, id); this.me.skills = { xp: Math.max(this.me.skills?.xp ?? 0, LEVELS[Math.min(MAX_LEVEL - 1, got.length + way.length)]), got: [...got, ...way] }; },
       /** Stand in the street east of Haven, bots away, with a horde about to rise. */

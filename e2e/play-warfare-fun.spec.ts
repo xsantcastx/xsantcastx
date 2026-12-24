@@ -8,6 +8,7 @@ interface Hooks {
   grow(points: number): void;
   skills(): { level: number; build: string | null; left: number; got: string[] };
   openSkills(): void;
+  reborn(got: string[]): void;
   stageHorde(): void;
   hordes(): { left: number; n: number }[];
   stageZombie(): void;
@@ -66,8 +67,8 @@ const treeTrouble = (page: Page) => page.evaluate(() => {
 });
 /** What is wrong with the six builds: off the screen, over one another, cut off or too small. */
 const buildsTrouble = (page: Page) => page.evaluate(() => {
-  const bad: string[] = [], box = (e: Element) => e.getBoundingClientRect(), all = [...document.querySelectorAll('.wf-t-build, [data-testid="wf-builds-own"], [data-testid="wf-skills-close"]')];
-  if (all.length !== 8) bad.push(`${all.length} buttons`);
+  const bad: string[] = [], box = (e: Element) => e.getBoundingClientRect(), all = [...document.querySelectorAll('.wf-t-build, [data-testid="wf-builds-own"], [data-testid="wf-builds-again"], [data-testid="wf-skills-close"]')].filter(e => box(e).width);
+  if (all.length !== 8 && all.length !== 9) bad.push(`${all.length} buttons`);
   for (const e of all) {
     const a = box(e), name = e.getAttribute('data-testid');
     if (a.left < 0 || a.right > innerWidth || a.top < 0 || a.bottom > innerHeight) bad.push(`${name} off screen`);
@@ -86,7 +87,7 @@ test.describe('desktop', () => {
     await enter(page);
     const cards = page.getByTestId('wf-cards').getByRole('button'), tree = page.getByTestId('wf-skills');
     await expect(cards).toHaveCount(0);
-    await call(page, h => { h.stageHorde(); h.grow(20); }); // Level 4, three points
+    await call(page, h => { h.stageHorde(); h.grow(6); }); // Level 4, three points
     await expect(cards).toHaveCount(3);
     await expect(cards.first()).toContainText('Vampire');
     await expect.poll(() => call(page, h => h.hordes().length), { timeout: 20_000 }).toBe(1);
@@ -124,7 +125,7 @@ for (const [name, viewport] of [['on its side', { width: 750, height: 342 }], ['
     test('the cards are clear of every button, a tap picks a way to play, and the six styles and the tree fit', async ({ page }) => {
       test.setTimeout(150_000);
       await enter(page);
-      await call(page, h => { h.stageZombie(); h.grow(4); });
+      await call(page, h => { h.stageZombie(); h.grow(2); });
       const cards = page.getByTestId('wf-cards').getByRole('button'), tree = page.getByTestId('wf-skills');
       await expect(cards).toHaveCount(3);
       await page.waitForTimeout(600);
@@ -147,6 +148,20 @@ for (const [name, viewport] of [['on its side', { width: 750, height: 342 }], ['
       await expect.poll(() => call(page, h => h.skills().build)).toBe('storm');
       await tap(page.getByTestId('wf-skills-go'));
       await expect(tree).toBeHidden();
+      // A new life: build the old one again?
+      await call(page, h => h.reborn(['iron.r1', 'reaper.r1', 'reaper.a0', 'reaper.ax1', 'reaper.a!']));
+      await expect(cards).toHaveCount(2);
+      await page.waitForTimeout(400);
+      expect(await trouble(page)).toEqual([]);
+      await tap(cards.nth(1)); // something new: the six styles, and still the old one
+      await expect(page.getByTestId('wf-builds-again')).toBeVisible();
+      expect(await buildsTrouble(page)).toEqual([]);
+      await tap(page.getByTestId('wf-builds-again'));
+      await expect(page.getByTestId('wf-builds')).toBeHidden();
+      expect(await treeTrouble(page)).toEqual([]);
+      await tap(page.getByTestId('wf-skills-go'));
+      await call(page, h => h.grow(4));
+      await expect.poll(() => got(page)).toEqual(['iron.r1', 'reaper.r1']);
     });
   });
 }

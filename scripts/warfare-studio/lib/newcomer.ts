@@ -106,6 +106,7 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
       if (!foe) foeSeen = -1; else if (foeSeen < 0) foeSeen = w.time;
       const gun = me.guns[me.active], rounds = gun.ammo + reserveAmmo(me, me.active);
       const med = me.hp < 55 && !me.using ? bestMedicine(me) : null;
+      if (me.skills?.last && !me.skills.again && !me.skills.build && !me.skills.got.length) applyBagOp(w, me, { op: 'again' });
       if (pointsLeft(me) > 0) applyBagOp(w, me, { op: 'skill', id: suggest(me.skills!.got)! });
       if (med) applyBagOp(w, me, { op: 'use', uid: med.uid });
       if (!me.inSafe && (me.infection || me.hp < 40 && !bestMedicine(me) || looted >= FULL || w.time - left > TRIP_S || rounds < 15)) home = true;

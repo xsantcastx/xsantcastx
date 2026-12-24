@@ -583,9 +583,9 @@ test('a territory, its banner and the day\'s board reach a friend, and the board
 test('skills and hordes: your level, skills and horde are yours alone, and only what you can pay for is taken', async () => {
   const a = await Tab.join('Ana', secret('a')), b = await Tab.join('Ben', secret('b'));
   const w = a.front.world;
-  a.me.skills = { xp: 21, got: [] }; // Level 4, three points
-  await until('the level', () => JSON.stringify(a.got).includes('"skills":{"xp":21,"got":[]}'));
-  assert.ok(!JSON.stringify(b.got).includes('"skills":{"xp":21'), 'nobody else is told');
+  a.me.skills = { xp: 6, got: [] }; // Level 4, three points
+  await until('the level', () => JSON.stringify(a.got).includes('"skills":{"xp":6,"got":[]}'));
+  assert.ok(!JSON.stringify(b.got).includes('"skills":{"xp":6'), 'nobody else is told');
   a.room.send('bag', { op: 'skill', id: 'iron.key' });
   a.room.send('bag', { op: 'skill', id: 'reaper.ax1' });
   await until('the skill', () => a.me.skills!.got.length > 0);

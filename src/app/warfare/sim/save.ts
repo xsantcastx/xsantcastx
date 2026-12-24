@@ -20,7 +20,7 @@ import { sizer, spill } from './loot';
 import { WEAPONS, type WeaponId } from './rules';
 import { type BoxItem, EXCHANGE, type Goods, type Offer, tradeable, tradeOf, type TradeSave } from './exchange';
 import { type PetBook, readPets } from './pets';
-import { KEEP_ON_DEATH, readSkills, type SkillBook } from './skills';
+import { readSkills, type SkillBook, wiped } from './skills';
 import { readSeason, type SeasonBook } from './season';
 import { loadStash, saveStash, type StashSave } from './stash';
 import { readSkins, type SkinBook, wearSkins } from './skins';
@@ -64,7 +64,7 @@ export interface FallenSave { v: number; dead: true; scrap: number; pity: number
 export function saveSoldier(w: World, now: Soldier): SoldierSave | FallenSave {
   // In the Arena's pit: what is theirs, not what they were lent. A bet they could still take back is theirs too.
   const s: Soldier = { ...now, ...(now.pit ? { ...now.pit, alive: true } : {}), scrap: (now.scrap ?? 0) + openStake(w, now.id) };
-  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, skills: KEEP_ON_DEATH ? s.skills : undefined, stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, []), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s), pitDay: s.pitDay, season: s.season, stash: saveStash(w, s) };
+  if (!s.alive || s.risen) return { v: SAVE_VERSION, dead: true, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, skills: wiped(s.skills), stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, []), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s), pitDay: s.pitDay, season: s.season, stash: saveStash(w, s) };
   handsToBag(w, s); // the rounds in the magazine
   const items = [...s.inv.items.values()];
   const serials = new Set([...items.map(i => i.serial), ...s.guns.map(g => g.serial)]);

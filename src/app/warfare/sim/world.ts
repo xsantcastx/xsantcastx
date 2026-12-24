@@ -44,7 +44,7 @@ import {
 } from './rules';
 import type { Told } from './online';
 import { createHordes, hordeFalls, type HordeHooks, type HordeNews, hordeSpeed, type HordeState, hordeTick } from './horde';
-import { BURST, grow, KEEP_ON_DEATH, less, more, POINTS, type SkillBook, skillsOf } from './skills';
+import { BURST, grow, less, more, POINTS, type SkillBook, skillsOf, wiped } from './skills';
 import { paintBotGun, type SkinBook, skinKill, wearSkins } from './skins';
 import { createForeman, foremanFalls, foremanMinds, type ForemanNews, type ForemanState, FOREMAN, foremanStep, foremanTick, radiation } from './meltdown';
 import type { SeasonBook } from './season';
@@ -521,7 +521,7 @@ function respawn(w: World, s: Soldier): void {
   s.combatUntil = 0;
   s.kills = 0;
   s.zombieKills = 0;
-  if (!KEEP_ON_DEATH) s.skills = undefined;
+  s.skills = wiped(s.skills);
   s.killedBy = null;
   s.inSafe = true;
   s.risen = null;

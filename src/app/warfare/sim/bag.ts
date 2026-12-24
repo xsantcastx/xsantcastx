@@ -26,7 +26,7 @@ import { buy, sell } from './shop';
 import { postBounty, turnIn } from './bounty';
 import { buyOffer, cancelOffer, collectBox, offerBuy, offerSell } from './exchange';
 import { callPet, type PetId } from './pets';
-import { follow, learn, less, more, skillsOf, unlearn } from './skills';
+import { follow, learn, less, more, rebuild, skillsOf, unlearn } from './skills';
 import { stashOp, type StashOp } from './stash';
 import { buySkin, paintGun, wearSkins } from './skins';
 import { setBanner } from './territory';
@@ -51,6 +51,8 @@ export type BagOp =
   | { op: 'unskill'; id: string | null }
   // Play a ready-made build (sim/builds.ts).
   | { op: 'build'; id: BuildId }
+  // What you had made when you died, built again (sim/skills.ts).
+  | { op: 'again' }
   | { op: 'buySkin'; hand: 0 | 1; id: string }
   | { op: 'paint'; hand: 0 | 1; id: string }
   /** Name one of your guns (empty: its model's name again). */
@@ -246,6 +248,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'skill': if (!learn(w, s, op.id)) return false; refreshGear(s); return true;
     case 'unskill': if (!unlearn(w, s, op.id)) return false; refreshGear(s); return true;
     case 'build': if (!follow(w, s, op.id)) return false; refreshGear(s); return true;
+    case 'again': if (!rebuild(w, s)) return false; refreshGear(s); return true;
     case 'buySkin': ok = buySkin(w, s, op.hand, op.id); break;
     case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
     case 'name': { const g = gunItem(s, op.uid); ok = !!g && nameGun(w.armory, w.ledger, w.time, g.serial!, s, op.name); break; }

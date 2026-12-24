@@ -386,6 +386,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.way.bag': { en: 'Your bag {{m}} m · {{time}}', es: 'Tu bolsa {{m}} m · {{time}}' },
   'warfare.dead.how': { en: '{{gun}} · {{m}} m away', es: '{{gun}} · a {{m}} m' },
   'warfare.dead.life': { en: 'Level {{r}} · lasted {{time}} · soldiers {{k}} · zombies {{z}}', es: 'Nivel {{r}} · aguantaste {{time}} · soldados {{k}} · zombis {{z}}' },
+  'warfare.dead.skills': { en: 'Your level and skills are gone. One tap in Haven builds them again as you level up.', es: 'Pierdes tu nivel y tus habilidades. Un toque en Haven las reconstruye al subir de nivel.' },
   'warfare.dead.bag': { en: 'Your bag ({{n}} things) lies where you fell for 10 minutes. Follow the arrow to it.', es: 'Tu bolsa ({{n}} cosas) queda donde caíste durante 10 minutos. Sigue la flecha.' },
   'warfare.dead.rise': { en: 'You rise as one of them. Hold E to go back to Haven instead.', es: 'Te levantas como uno de ellos. Mantén E para volver ya a Haven.' },
   'warfare.dead.riseTouch': { en: 'You rise as one of them. Hold Use to go back to Haven instead.', es: 'Te levantas como uno de ellos. Mantén Usar para volver ya a Haven.' },
