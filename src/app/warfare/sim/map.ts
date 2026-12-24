@@ -37,6 +37,8 @@ export interface WarMap extends Partial<HouseData> {
   cover?: Cover[];
   /** Tile index → indexes into `cover` of every circle that reaches into that tile. */
   coverCells?: Map<number, number[]>;
+  /** Tiles you can search besides crates: cupboards and fridges in the houses, car wrecks in the streets (sim/props.ts stashesOf). */
+  stash?: Map<number, 'home' | 'car'>;
 }
 
 /** Index solid props by the tiles they touch, so collision and rays only look at nearby ones. */
@@ -211,9 +213,9 @@ function digPit(n: number, tiles: Uint8Array, houses: HouseData): void {
 /** Is this tile in the Arena's pit? Only Ashfall has one. */
 export const pitTile = (map: WarMap, tx: number, ty: number): boolean => !map.battle && inPit((tx + 0.5) * TILE, (ty + 0.5) * TILE);
 
-/** A crate somebody can search: the Arena's are cover, behind a wall with no door. */
+/** A crate, cupboard or car somebody can search. The Arena's crates are cover, behind a wall with no door. */
 export const holdsLoot = (map: WarMap, i: number): boolean =>
-  map.tiles[i] === Tile.Crate && !pitTile(map, i % map.size, Math.floor(i / map.size));
+  !!map.stash?.has(i) || map.tiles[i] === Tile.Crate && !pitTile(map, i % map.size, Math.floor(i / map.size));
 
 export function tileAt(map: WarMap, tx: number, ty: number): Tile {
   if (tx < 0 || ty < 0 || tx >= map.size || ty >= map.size) return Tile.Wall;

@@ -5,7 +5,7 @@
  * (owner's playtest: zombies walked through the cover he hid behind).
  */
 import { BLOCK, isSolid, ROAD, rng, Tile, tileAt, type WarMap } from './map';
-import { DOOR_CLEAR, EXIT_MAX, EXIT_MIN_APART, EXIT_RUN, EXIT_WIDTH, HAVEN_BOARD, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_SCREEN, MAP_PX, PIT, TILE, warZones } from './rules';
+import { DOOR_CLEAR, EXIT_MAX, EXIT_MIN_APART, EXIT_RUN, EXIT_WIDTH, HAVEN_BOARD, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_SCREEN, HAVEN_STASH, MAP_PX, PIT, TILE, warZones } from './rules';
 
 /** A prop in tile units: centre (x, z), turn about the vertical, scale. */
 export interface Placed { x: number; z: number; rot: number; s: number }
@@ -217,6 +217,16 @@ function tilesClear(map: WarMap, x: number, y: number, r: number): boolean {
 /** A solid prop as the sim sees it: a circle (map px) and the height of its top in soldier heights. */
 export interface Cover { x: number; y: number; r: number; h: number }
 
+/** Furniture this tall or more has doors, drawers or shelves: counters, stoves, fridges, wardrobes, bookcases (sim/houses.ts FURNITURE). */
+const CUPBOARD_H = 0.6;
+/** What can be searched besides crates: every cupboard in the houses and every wreck in the streets. */
+export function stashesOf(map: WarMap, p: Props): NonNullable<WarMap['stash']> {
+  const out: NonNullable<WarMap['stash']> = new Map();
+  for (const [i, h] of map.furniture ?? []) if (h >= CUPBOARD_H) out.set(i, 'home');
+  for (const c of p.cars) out.set(Math.floor(c.z) * map.size + Math.floor(c.x), 'car');
+  return out;
+}
+
 /**
  * The solid props as circles: a car is three along its length, a sandbag wall four, a steel hedgehog,
  * lamp post, tent, supply stack and the fire pit one each. Kerbs, debris, bones and decals stay walk-over.
@@ -229,10 +239,11 @@ export function coverOf(p: Props): Cover[] {
   add('keeper', HAVEN_KEEPERS.map(k => ({ x: MAP_PX / 2 / TILE + k.dx, z: MAP_PX / 2 / TILE + k.dy, rot: 0, s: 1 })));
   add('board', [HAVEN_BOARD, HAVEN_LEADERS, HAVEN_SCREEN].map(b => ({ x: MAP_PX / 2 / TILE + b.dx, z: MAP_PX / 2 / TILE + b.dy, rot: b.rot, s: 1 })));
   add('statue', [{ x: MAP_PX / 2 / TILE + HAVEN_HALL.dx, z: MAP_PX / 2 / TILE + HAVEN_HALL.dy, rot: HAVEN_HALL.rot, s: 1 }]);
+  add('stash', [{ x: MAP_PX / 2 / TILE + HAVEN_STASH.dx, z: MAP_PX / 2 / TILE + HAVEN_STASH.dy, rot: HAVEN_STASH.rot, s: 1 }]);
   return out;
 }
 
-type PropKind = 'car' | 'bags' | 'hog' | 'lamp' | 'tent' | 'camp' | 'pit' | 'keeper' | 'board' | 'statue' | 'heart';
+type PropKind = 'car' | 'bags' | 'hog' | 'lamp' | 'tent' | 'camp' | 'pit' | 'keeper' | 'board' | 'statue' | 'heart' | 'stash';
 
 /** One solid prop's circles, sized to what is drawn: a body bumps what it can see, never air beside it. */
 function circlesOf(kind: PropKind, q: Placed): Cover[] {
@@ -254,5 +265,6 @@ function circlesOf(kind: PropKind, q: Placed): Cover[] {
     case 'keeper': return along([0], 0.3, 0.95);
     case 'board': return along([-0.75, -0.25, 0.25, 0.75], 0.22, 2);
     case 'statue': return along([0], 0.65, 1.9);
+    case 'stash': return along([-0.28, 0.28], 0.3, 0.45);
   }
 }

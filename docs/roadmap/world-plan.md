@@ -291,6 +291,21 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > **Warfare world look, second pass (2026-12-24).** Painted streets, the Rail Yard's tracks, lanterns in ruins, a dressed
 > Arena, a greener Military Base, and nights that are dark blue instead of black. Drawing cost flat. Same notes file.
 > Watch: frame rate on a real phone, never measured.
+>
+> **2026-12-24, Warfare, the first half hour (owner: "gogo send 100 more agents!"):** eight simulated newcomers spent 14 of
+> their first 30 minutes with nothing happening, because the city had 22 crates and one player empties that in seven.
+> Cupboards, fridges and car wrecks can be searched now (162 places), and that is 4 minutes with fewer deaths (5.4 to 4)
+> and no more Scrap. After the first steps the guide names the Arena, the Judge and the nearest territory, and shows how
+> to team up with a friend who is in Haven. Cards: items-and-loot, first-steps, bot-soldiers.
+
+> **2026-12-24, Warfare stash (owner: "we should also make it feel like torkav have a stash for loot"):** two boxes in
+> Haven keep what you store, also when you die (`sim/stash.ts`). Five pages of 10 x 6, two free, the rest for Scrap. Online
+> it is a message of its own and needs no new protocol number. Card `docs/warfare/design/stash.md`.
+>
+> **2026-12-24, Warfare: a bigger map for zone battles (owner: "we need a bigger map ... Battlefield style"):** 195 x 195
+> tiles beside Ashfall, which is unchanged: seven zones, a safe base for the humans, a hive, and an empty third base for
+> the robots (`sim/battle-map.ts`). Not in the game yet: the Zombies vs Humans mode brings the rules that open it. Notes
+> and numbers `docs/warfare/battle-map.md`.
 
 ---
 

@@ -11,7 +11,7 @@
  */
 import { stampHouses } from './houses';
 import { attachCover, BLOCK, circleFree, rng, ROAD, ruinBlock, Tile, type WarMap } from './map';
-import { coverOf, placeProps } from './props';
+import { coverOf, placeProps, stashesOf } from './props';
 import { SOLDIER_RADIUS, TILE } from './rules';
 
 /** 16 blocks and the street that closes them. A soldier crosses it corner to corner in about 50 seconds. */
@@ -107,7 +107,9 @@ export function buildBattleMap(seed: number, plots: readonly Plot[] = []): { map
   for (let i = 0; i < n; i++) for (const [x, y] of [[i, 0], [i, n - 1], [0, i], [n - 1, i]]) paint(x, y, Tile.Wall);
 
   const map: WarMap = { size: n, tiles, ...houses, battle: { zones, bases, plots } };
-  attachCover(map, coverOf(placeProps(map)));
+  const props = placeProps(map);
+  attachCover(map, coverOf(props));
+  map.stash = stashesOf(map, props);
   // Spawns once everything solid stands: rings round the heart, wherever there is room.
   for (const b of bases) for (const r of [4, 5.2]) for (let k = 0; k < 8; k++) {
     const a = (k + (r > 5 ? 0.5 : 0)) * Math.PI / 4, x = b.x + Math.cos(a) * r * TILE, y = b.y + Math.sin(a) * r * TILE;
