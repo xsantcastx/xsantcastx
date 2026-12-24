@@ -1,0 +1,29 @@
+{
+  "id": "machine_colossus",
+  "kind": "machine",
+  "machine": "colossus",
+  "about": "The war machine: two reverse-jointed legs, a cannon on each shoulder, the caged orange core on its back",
+  "tags": [
+    "machine",
+    "robots",
+    "enemy"
+  ],
+  "detail": 2.0,
+  "cage": 0.022,
+  "game": {
+    "color": 1024,
+    "normal": 512,
+    "rough": 512
+  },
+  "lods": {
+    "ratios": [
+      0.5
+    ],
+    "error": [
+      0.02
+    ],
+    "maps": [
+      512
+    ]
+  }
+}

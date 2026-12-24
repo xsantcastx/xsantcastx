@@ -44,6 +44,8 @@ A player on this side is a soldier drawn as an android: same guns, same speed, s
   `machine_sentinel`: root, body, turret, barrel, and for leg i of 1..4 (front left, front right, back left, back right)
   hip_i, knee_i, foot_i. `machine_mender`: root, body, head, wheel_1..4, and arm_l / arm_r with elbow_l / elbow_r and
   tip_l / tip_r. `machine_colossus`: root, body, turret, cannon_l, cannon_r, core, and hip / knee / foot _l and _r.
+- Joint places, rest turns, limb lengths, muzzles and which axis bends what: `scripts/warfare-forge/library/machine_joints.json`
+  (written by the build; the GLB nodes match it). Limbs bend on local X, turrets, hips and rotors turn on local Y.
 - Everything except the android is moved by code (`client/machines3d.ts`): feet that stay planted and step in turn.
 - Events: `{ type: 'machine', what: 'shot' | 'aim' | 'beam' | 'stomp' | 'sweep' | 'mark' | 'mend' | 'boot', id, kind, x, y,
   x2?, y2?, at?, lands?, r? }`. World px and world seconds. `aim`, `stomp` and `sweep` come `lands - at` before the blow,

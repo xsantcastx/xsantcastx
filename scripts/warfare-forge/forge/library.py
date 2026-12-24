@@ -32,7 +32,7 @@ REGISTRY = os.path.join(HERE, 'library', 'registry.json')
 THUMBS = os.path.join(HERE, 'catalogue')
 
 FOLDER_KIND = {'env': 'env', 'items': 'item', 'characters': 'character', 'guns': 'gun', 'players': 'base',
-               'loadouts': 'loadout', 'districts': 'district', 'loot': 'loot', 'prefabs': 'prefab'}
+               'loadouts': 'loadout', 'districts': 'district', 'loot': 'loot', 'prefabs': 'prefab', 'machines': 'machine'}
 OPS = ('remove', 'keep', 'params', 'materials', 'scale', 'seed', 'texture')
 
 
@@ -98,7 +98,7 @@ def kind_of(spec, path):
 
 def glb_of(spec, kind):
     i = spec['id']
-    return {'env': f'env/{i}.glb', 'loot': f'loot/{i}.glb', 'item': f'items/{i}.glb', 'character': f'characters/{i}.glb',
+    return {'env': f'env/{i}.glb', 'loot': f'loot/{i}.glb', 'item': f'items/{i}.glb', 'character': f'characters/{i}.glb', 'machine': f'characters/{i}.glb',
             'gun': f'guns/{i}.glb', 'base': 'characters/player.glb'}.get(kind)
 
 
@@ -137,7 +137,7 @@ def _entry(spec, kind, spec_path, parent=None, ops=None):
     thumb = os.path.join(THUMBS, spec['id'] + '.jpg')
     e = {
         'id': spec['id'], 'kind': kind,
-        'category': spec.get('category') or {'item': 'wearables/' + spec.get('slot', ''), 'character': 'characters',
+        'category': spec.get('category') or {'item': 'wearables/' + spec.get('slot', ''), 'character': 'characters', 'machine': 'characters/machines',
                                              'gun': 'guns', 'base': 'characters', 'loadout': 'presets', 'district': 'districts'}.get(kind, kind),
         'tags': spec.get('tags', []),
         'about': spec.get('about', ''),
