@@ -7,7 +7,7 @@
  */
 import type { MeshStandardMaterial } from 'three';
 import { CAP, lit } from './lit';
-import { SURFACE, SURFACE_GLSL, WOVEN, type Surface, type Surfaces } from './surfaces';
+import { SURFACE, surfaceGlsl, WOVEN, type Surface, type Surfaces } from './surfaces';
 
 /** `trim`: this piece has stone sills and copings to keep apart from its wall. */
 export function skinWall(mat: MeshStandardMaterial, sf: Surfaces, wall: Surface, trim: boolean, roof: Surface = wall): void {
@@ -18,7 +18,7 @@ export function skinWall(mat: MeshStandardMaterial, sf: Surfaces, wall: Surface,
   lit(mat, trim ? 'wall-trim' : 'wall', s => {
     Object.assign(s.uniforms, { sfColor: sf.color, sfForm: sf.form, sfNoise: sf.noise, wsLayer: layer, wsRoof: tiles });
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SURFACE_GLSL}\nuniform int wsLayer, wsRoof; float wsRough; vec3 wsN;`)
+      .replace('#include <common>', `#include <common>\n${surfaceGlsl(sf)}\nuniform int wsLayer, wsRoof; float wsRough; vec3 wsN;`)
       // The surface normal is wanted before three.js works it out.
       .replace('#include <map_fragment>', /* glsl */ `
         ${WOVEN('opacity')}
@@ -32,8 +32,8 @@ export function skinWall(mat: MeshStandardMaterial, sf: Surfaces, wall: Surface,
         int id = face.y > 0.2 && face.y < 0.97 && wsAt.y > 1.2 ? wsRoof : isWall > 0.5 ? wsLayer : ${SURFACE.wall_concrete};
         float k = 1.0 / SF_SPAN[id];
         vec3 uv = vec3(p * k, float(id)); vec2 ux = dFdx(p) * k, uy = dFdy(p) * k;
-        vec3 col = textureGrad(sfColor, uv, ux, uy).rgb;
-        vec4 form = ${sf.lite ? 'vec4(0.5, 0.5, 0.6, 1.0)' : 'textureGrad(sfForm, uv, ux, uy)'};
+        vec3 col = sfAt(sfColor, uv, ux, uy).rgb;
+        vec4 form = ${sf.lite ? 'vec4(0.5, 0.5, 0.6, 1.0)' : 'sfAt(sfForm, uv, ux, uy)'};
         vec4 n1 = texture2D(sfNoise, (wsAt.xz + wsAt.y) / 11.0), n2 = ${sf.lite ? 'n1.gbar' : 'texture2D(sfNoise, p / 3.7)'};
         // By moonlight colour goes and shape stays: blue light on orange tiles is black, which is not what an eye sees.
         if (id == wsRoof && face.y > 0.2) col = mix(col, vec3(dot(col, vec3(0.45, 0.45, 0.1)) * 1.5), 0.65 * wlK.y);

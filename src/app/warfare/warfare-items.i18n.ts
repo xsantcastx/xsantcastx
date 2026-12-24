@@ -180,6 +180,7 @@ export const WARFARE_ITEMS_I18N: Readonly<Record<string, { en: string; es: strin
   'warfare.bag.fits': { en: 'Fits: {{v}}', es: 'Encaja en: {{v}}' },
   'warfare.bag.using': { en: 'Using {{name}}…', es: 'Usando {{name}}…' },
   'warfare.bag.swapGuns': { en: 'Swap I / II', es: 'Cambiar I / II' },
+  'warfare.istat.skin': { en: '{{v}} skin ({{r}})', es: 'Aspecto {{v}} ({{r}})' },
   'warfare.istat.kills': { en: 'Kills with it: {{v}}', es: 'Bajas con ella: {{v}}' },
   'warfare.istat.damage': { en: 'Damage {{v}}', es: 'Daño {{v}}' },
   'warfare.istat.rate': { en: '{{v}} shots/s', es: '{{v}} disparos/s' },

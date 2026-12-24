@@ -17,8 +17,10 @@ import type { BagOp } from '../sim/bag';
 import type { Inventory } from '../sim/inventory';
 import { type EquipSlot, fits, gunStats, type ItemDef, itemDef, ITEMS, type Mount, MOUNTS, mountsOf, type Rarity } from '../sim/items';
 import { WEAPONS } from '../sim/rules';
+import { skinDef } from '../sim/skins';
 import { STASH, stashable } from '../sim/stash';
 import { bagArtVars, loadStonePhoto } from './bag-art';
+import { gunGlow } from './gun-style';
 import type { Translate } from './social';
 import { layAt, StashPage, type StashView } from './stash-ui';
 
@@ -28,6 +30,8 @@ export interface BagCell {
   serial?: string; ammo?: number; atts?: Partial<Record<Mount, string>>;
   /** Guns: every kill this gun has made (its war record). */
   kills?: number;
+  /** Guns: the skin it wears (sim/skins.ts), none for factory. */
+  skin?: string;
   /** Guns: what its owner calls it. */
   name?: string;
 }
@@ -549,6 +553,7 @@ export class BagPanel {
     b.style.setProperty('--rar', RARITY_COLOR[d?.rarity ?? 'common']);
     if (small) { b.style.width = `calc(var(--cell) * ${Math.min(it.w, 4)})`; b.style.height = `calc(var(--cell) * ${Math.min(it.h, 3)})`; }
     this.face(b, it.id, it.w);
+    this.paint(b, it.skin);
     if (it.qty > 1) el('span', 'wf-b-qty', b, String(it.qty));
     return b;
   }
@@ -559,6 +564,17 @@ export class BagPanel {
       const img = el('img', 'wf-b-icon', b);
       img.src = src; img.alt = this.t(`warfare.item.${itemDef(id)?.id ?? id}`); img.draggable = false;
     } else el('span', `wf-b-name${w <= 1 ? ' wf-b-name-s' : ''}`, b, this.t(`warfare.item.${itemDef(id)?.id ?? id}`));
+  }
+
+  /** A painted gun's picture wears its skin; one that glows also shines and twinkles. */
+  private paint(b: HTMLElement, skin: string | undefined): void {
+    const def = skinDef(skin), img = b.querySelector<HTMLImageElement>('img.wf-b-icon');
+    if (!def || !img) return;
+    const glow = gunGlow(def.id);
+    b.classList.add('wf-b-skinned');
+    b.style.cssText += `;--gs-skin:${def.color};${glow ?? ''}`;
+    for (const cls of glow ? ['gs-coat', 'gs-shine'] : ['gs-coat']) el('i', `wf-b-icon ${cls}`, b).style.maskImage = `url("${img.src}")`;
+    if (glow) { b.classList.add('gs-glows'); el('i', 'gs-stars', b); }
   }
 
   // ── Hover card ─────────────────────────────────────────────────────────
@@ -612,6 +628,8 @@ export class BagPanel {
     el('div', 'wf-b-c-rar', this.card, `${t(`warfare.rarity.${d.rarity}`)} · ${t('warfare.bag.size', { w: d.w, h: d.h })}`);
     const lines = el('ul', 'wf-b-c-lines', this.card);
     const line = (s: string, cls = '') => el('li', cls, lines, s);
+    const skin = skinDef(cell?.skin);
+    if (skin) line(t('warfare.istat.skin', { v: skin.id.startsWith('day-') ? t('warfare.skin.day') : t(`warfare.skin.${skin.id}`), r: t(`warfare.rarity.${skin.rarity}`) })).style.color = RARITY_COLOR[skin.rarity];
     if (cell?.kills !== undefined) line(t('warfare.istat.kills', { v: cell.kills.toLocaleString() }), 'wf-b-c-kills');
     for (const s of statLines(d, t, cell)) line(s);
     el('div', 'wf-b-c-found', this.card, t('warfare.bag.found', { v: t(`warfare.found.${d.found}`) }));

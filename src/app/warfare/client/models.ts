@@ -28,6 +28,9 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { loadTwice } from './city';
 import { buildGun, jointOf } from './gun-parts';
 import { type Cast, edgeLit } from './fx/figure-light';
+import { paintGunMaterial } from './fx/gun-skins';
+import { type GunStyle, gunStyle } from './gun-style';
+import type { Skin } from '../sim/skins';
 import { SOLDIER_SPEED, STANCES, TILE } from '../sim/rules';
 import { itemDef } from '../sim/items';
 import type { UndeadKind } from '../sim/zombies';
@@ -77,6 +80,9 @@ const UNDEAD_FILES: Record<UndeadKind, string[]> = {
   walker: ['walker'],
   runner: ['runner', 'ghoul'],
   bloater: ['bloated', 'brute'],
+  crawler: ['crawler', 'walker'],
+  brute: ['brute', 'bloated'],
+  howler: ['ghoul', 'walker'],
   risen: ['soldier_zombie', 'walker'],
   king: ['zombie_king', 'brute'],
   foreman: ['foreman', 'brute'],
@@ -113,6 +119,8 @@ export interface ModelRig {
   /** Signature of the worn pieces it was dressed in, and the gun it holds. */
   sig: string;
   gun: string;
+  /** How the gun in hand glows (client/gun-style.ts); null or missing for a plain one. */
+  style?: GunStyle | null;
   /** A swing or a throw being played, and how long it still has. */
   act?: { clip: Act; left: number; prop: Object3D | null };
   /** Recoil still in the arms (1 = just fired), and how long a hit still staggers. */
@@ -135,9 +143,6 @@ const LOOT_SCALE: Readonly<Record<string, number>> = { frag: 3, molotov: 1.8, no
 const HELD_SCALE = 1.3;
 
 interface Catalogue { [id: string]: { glb?: string | null; slot?: string } }
-
-/** How far a finish is brightened over the gun's dark steel texture. */
-const PAINT_LIFT = 3.2;
 
 export class WarModels {
   private readonly paints = new Map<string, MeshStandardMaterial>();
@@ -237,6 +242,14 @@ export class WarModels {
   }
 
   private readonly tip = new Vector3();
+  private readonly grip = new Vector3();
+  /** The glowing gun in this figure's hands: its style, and where it runs from and to in the scene. Null for a plain one. */
+  glowing(fig: Object3D): { style: GunStyle; from: Vector3; to: Vector3 } | null {
+    const rig = modelRig(fig), gun = rig?.style && rig.bones.get('weapon');
+    const to = gun && gun.children[0]?.visible ? this.muzzle(fig) : null;
+    return to ? { style: rig!.style!, from: gun!.getWorldPosition(this.grip), to } : null;
+  }
+
   /** Where the barrel of the gun in this figure's hands ends, in the scene; null without one. */
   muzzle(fig: Object3D): Vector3 | null {
     const end = modelRig(fig)?.bones.get('weapon')?.getObjectByName('socket_muzzle');
@@ -287,11 +300,11 @@ export class WarModels {
   }
 
   /** Put gun `id` (a weapon id) in the figure's hands, its attachments on; returns false while its file is still loading. */
-  holdGun(fig: Object3D, id: string, finish?: string, atts: readonly { id: string }[] = []): boolean {
+  holdGun(fig: Object3D, id: string, finish?: Skin, atts: readonly { id: string }[] = []): boolean {
     const rig = modelRig(fig);
     if (!rig) return true;
     // An attachment goes on when its file is in; until then the gun is drawn without it.
-    let want = finish ? `${id}:${finish}` : id;
+    let want = finish ? `${id}:${finish.id}` : id;
     for (const a of atts) if (this.ready(this.pathFor(a.id))) want += `+${a.id}`;
     if (rig.gun === want) return true;
     const file = this.ready(this.gunPath(id));
@@ -321,6 +334,7 @@ export class WarModels {
     }));
     weapon.add(gun);
     rig.gun = want;
+    rig.style = gunStyle(finish?.id);
     return true;
   }
 
@@ -380,17 +394,15 @@ export class WarModels {
     return true;
   }
 
-  /** A gun material in a finish: the scan's own wear and light, over the finish's colour. One per material and colour. */
-  private painted(base: MeshStandardMaterial, color: string): MeshStandardMaterial {
-    const key = `${base.uuid}:${color}`;
+  /** A gun material in a finish: the scan's own wear and light, in the skin's colours. One per material and skin. */
+  private painted(base: MeshStandardMaterial, skin: Skin): MeshStandardMaterial {
+    const key = `${base.uuid}:${skin.id}`;
     let mat = this.paints.get(key);
     if (!mat) {
       mat = base.clone();
       edgeLit(mat, 'soldier');
       this.onMaterial?.(mat); // a copy leaves the street's light behind
-      // Gun textures are dark steel: the finish is lifted so it reads from the camera's height.
-      mat.color.set(color).multiplyScalar(PAINT_LIFT);
-      mat.metalness = Math.min(mat.metalness, 0.35);
+      paintGunMaterial(mat, skin);
       this.paints.set(key, mat);
     }
     return mat;

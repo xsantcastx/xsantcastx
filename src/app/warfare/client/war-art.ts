@@ -6,6 +6,7 @@ import { type FameView } from '../sim/fame';
 import type { Champion } from '../sim/season';
 import { ownsPoint } from './war-view';
 import { bannerDef, TERRITORIES } from '../sim/territory';
+import type { BattlePlan, Side } from '../sim/battle-map';
 import { MAP_PX } from '../sim/rules';
 import type { World } from '../sim/world';
 import { paperUrl } from './grime';
@@ -54,6 +55,26 @@ export function drawPoints(g: CanvasRenderingContext2D, world: World, me: string
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
     if (h.by) drawBanner(g, h.banner, x - r * 0.48, y - r * 0.7, r * 0.96, r * 1.45);
   });
+}
+
+/** The sides' colours on the round map, and an open street's. */
+const BASE_INK: Readonly<Record<Side, string>> = { humans: '#7fb2ff', hive: '#d257e8', robots: '#9aa3a0' };
+
+/** Under everything on a zone battle's round map: the three homes, the zones between them and the streets that join them. */
+export function drawBattle(g: CanvasRenderingContext2D, { zones, bases, round }: BattlePlan, k: number, size: number): void {
+  const wash = () => g.fillRect(round.x * k - size / 2, round.y * k - size / 2, size, size);
+  g.fillStyle = '#17130f'; wash();
+  const at = new Map<string, { x: number; y: number }>([...zones.map(z => [z.id, z] as const), ...bases.map(b => [b.side, b] as const)]);
+  for (const b of bases) {
+    const glow = g.createRadialGradient(b.x * k, b.y * k, 0, b.x * k, b.y * k, size * 0.42);
+    glow.addColorStop(0, BASE_INK[b.side] + '55'); glow.addColorStop(1, BASE_INK[b.side] + '00');
+    g.fillStyle = glow; wash();
+  }
+  g.strokeStyle = 'rgba(176,138,74,0.4)'; g.lineWidth = 1.5;
+  for (const from of [...zones, ...bases]) for (const to of from.links) { const b = at.get(to)!; g.beginPath(); g.moveTo(from.x * k, from.y * k); g.lineTo(b.x * k, b.y * k); g.stroke(); }
+  const disc = (x: number, y: number, r: number, ink: string) => { g.fillStyle = 'rgba(8,6,5,0.8)'; g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.arc(x * k, y * k, Math.max(4, r * k), 0, Math.PI * 2); g.fill(); g.stroke(); };
+  for (const z of zones) disc(z.x, z.y, z.radius, '#b08a4a');
+  for (const b of bases) { disc(b.x, b.y, b.radius, BASE_INK[b.side]); g.fillStyle = BASE_INK[b.side]; g.beginPath(); g.arc(b.x * k, b.y * k, Math.max(2, b.radius * k * 0.4), 0, Math.PI * 2); g.fill(); }
 }
 
 export const SHEET_W = 640, SHEET_H = 480;

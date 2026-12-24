@@ -1,7 +1,7 @@
 /**
  * gun-bars.ts — the seven bars of the gun screen (owner's reference: Modern Warfare's gunsmith, 2026-12-24).
  *
- * Every bar is a number the fight really uses, with the attachments, the gun's tier and your powers in it. Modern
+ * Every bar is a number the fight really uses, with the attachments, the gun's tier and your skills in it. Modern
  * Warfare's Recoil control and Mobility are not here because no gun in Warfare kicks its aim or slows its owner; in their
  * places stand the two things our attachments do change: how fast it reloads, and how far the dead hear it.
  *
@@ -11,7 +11,7 @@
 import { powered } from './bag';
 import { damageBonusPct, type GunRecord } from './guns';
 import { gunStats, itemDef } from './items';
-import { has, POWER } from './ranks';
+import { more, skillsOf } from './skills';
 import { SWAP_S, type WeaponId, WEAPONS } from './rules';
 import type { Soldier } from './world';
 import { GUN_NOISE } from './zombies';
@@ -26,7 +26,7 @@ export type GunNumbers = Readonly<Record<GunBar, number>>;
  */
 const SCALE: Readonly<Record<GunBar, readonly [empty: number, full: number]>> = {
   damage: [6, 170], // a shot, every pellet: Hornet 13 … Stag 95, +60% at most
-  rate: [0.4, 18], // shots a second: Stag 0.67 … Hornet 14.3, faster with the Trigger power
+  rate: [0.4, 18], // shots a second: Stag 0.67 … Hornet 14.3, faster with skills
   range: [150, 1600], // px: Mule 12 300 … Longreach 1,100 with an 8x
   accuracy: [0.2, 0.0015], // radians either side: Mule 12 0.11 … Longreach 0.004 on a bipod
   reload: [8, 0.6], // seconds: Gravedigger 4.5 with a drum … Warden 1.1 with quick hands
@@ -39,8 +39,8 @@ export function gunNumbers(s: Soldier, weapon: WeaponId, rec: GunRecord | undefi
   const d = WEAPONS[weapon], st = powered(s, gunStats(weapon, attachments));
   const pct = rec ? damageBonusPct({ ...rec, attachments: attachments.map(id => ({ id, dmgPct: itemDef(id)?.attachment?.fx.dmgPct ?? 0 })) }) : 0;
   return {
-    damage: Math.round(d.damage * (1 + pct / 100)) * (d.pellets ?? 1),
-    rate: 1 / (d.interval * (has(s, 'trigger') ? POWER.trigger : 1)),
+    damage: Math.round(d.damage * (1 + pct / 100) * more(skillsOf(s).dmg)) * (d.pellets ?? 1),
+    rate: more(skillsOf(s).rate) / d.interval,
     range: st.range,
     accuracy: st.spread,
     reload: st.reloadS,

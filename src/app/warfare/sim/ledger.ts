@@ -66,8 +66,8 @@ export type LedgerKind =
   // The Exchange (sim/exchange.ts), name = item or pet id: an offer put up (`how` = sell or buy, n = price), a deal
   // (actor bought it from target for n), the part of it that left the game, and an offer taken back.
   | 'offer' | 'deal' | 'dealTax' | 'offerBack'
-  // A new rank this life (`n`), and the power taken for it (name) (sim/ranks.ts).
-  | 'rank' | 'perk'
+  // A new level (`n`), a skill taken (name) and one taken back (name, or all) (sim/skills.ts).
+  | 'rank' | 'perk' | 'unlearn' | 'build'
   // A horde on its way or beaten (sim/horde.ts): name = which, `n` = how many of the dead.
   | 'horde'
   // The Arena (sim/arena.ts), n = Scrap: a bet put down, paid out or handed back; a fight begun and a round won (`n` =
@@ -77,7 +77,9 @@ export type LedgerKind =
   | 'seasonRank'
   // The melted Power Plant (sim/meltdown.ts): somebody walked into the glow; its Foreman (name = rose, vent or slain), and
   // whoever landed the killing shot, with their gun.
-  | 'radiation' | 'foreman' | 'foremanSlain';
+  | 'radiation' | 'foreman' | 'foremanSlain'
+  // Zombies vs Humans (sim/siege.ts): name = first, turned, wave, last or over:<who won>, `n` = the wave or the humans left; a howler's scream.
+  | 'siege' | 'howl';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

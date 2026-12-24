@@ -13,13 +13,14 @@
  */
 import { record } from './ledger';
 import { circleFree } from './map';
-import { has } from './ranks';
+import { skillsOf } from './skills';
 import { HAVEN_RADIUS, heatAt, MAP_PX, SOLDIER_RADIUS, SOLDIER_SPEED, TILE, WALKER, wayOut, type WeaponId } from './rules';
+import { SIEGE, siegeWay } from './siege';
 import type { Soldier, World, Zombie } from './world';
 
 // ── Roster ─────────────────────────────────────────────────────────────────
 
-export type ZombieKind = 'walker' | 'runner' | 'bloater' | 'king' | 'foreman';
+export type ZombieKind = 'walker' | 'runner' | 'bloater' | 'crawler' | 'brute' | 'howler' | 'king' | 'foreman';
 /** What can bite or kill you: a zombie type, or a soldier playing a zombie. */
 export type UndeadKind = ZombieKind | 'risen';
 
@@ -43,6 +44,11 @@ export const ZOMBIE_TYPES: Readonly<Record<ZombieKind, ZombieType>> = {
   walker: { hp: WALKER.hp, speed: WALKER.speed, bite: WALKER.bite, biteEvery: WALKER.biteEvery, sight: WALKER.sight, hearing: 1 },
   runner: { hp: 35, speed: 118, bite: 8, biteEvery: 0.55, sight: 420, hearing: 1.2 },
   bloater: { hp: 150, speed: 40, bite: 16, biteEvery: 1.2, sight: 280, hearing: 0.8 },
+  // Only in Zombies vs Humans (sim/siege.ts has what else they do): low and quick and holds your legs; a wall that walks;
+  // and one that hangs back and screams the rest into a run.
+  crawler: { hp: 28, speed: 104, bite: 7, biteEvery: 0.8, sight: 360, hearing: 1 },
+  brute: { hp: 420, speed: 72, bite: 34, biteEvery: 1.5, sight: 420, hearing: 1 },
+  howler: { hp: 80, speed: 92, bite: 9, biteEvery: 0.9, sight: 420, hearing: 1 },
   // One a night (sim/king.ts). His health is about four magazines of the start rifle; on foot anyone outruns him, which is what his charge is for.
   king: { hp: 2400, speed: 80, bite: 25, biteEvery: 1, sight: 520, hearing: 0 },
   // The melted Power Plant's own (sim/meltdown.ts). Two magazines and a half of the start rifle, slower than a soldier walks backwards: his vent is what kills.
@@ -259,7 +265,7 @@ export interface Infection {
 
 /** A bite you lived through. Already infected, risen or dead: nothing changes. */
 export function infect(w: World, s: Soldier, by: string, byKind: UndeadKind): void {
-  if (!s.alive || s.risen || s.infection || has(s, 'clean')) return;
+  if (!s.alive || s.risen || s.infection || w.siege || skillsOf(s).clean) return;
   s.infection = { since: w.time, until: w.time + INFECTION.seconds, by, byKind };
   w.events.push({ type: 'bitten', victim: s.id, until: s.infection.until });
   record(w.ledger, { t: w.time, kind: 'bitten', actor: s.id, target: by, zombieType: byKind, x: s.x, y: s.y });
@@ -283,19 +289,22 @@ export interface UndeadHooks {
   respawn(w: World, s: Soldier): void;
   /** Claw at a door, window or its planks in front of you; true when something was there to hit. */
   smash(w: World, s: Soldier, aim: number, dmg: number): boolean;
+  /** Something shut in front of them. */
+  shut(w: World, s: Soldier, aim: number): boolean;
 }
 
-/** Called by world.ts when a soldier dies to a zombie, a Bloater's blast, or a risen soldier's bite. */
-export function rise(w: World, s: Soldier, by: string, byKind: UndeadKind): void {
+/** Called by world.ts when a soldier dies to a zombie, a Bloater's blast, or a risen soldier's bite. In Zombies vs Humans it is for good, and `quiet` after the first time. */
+export function rise(w: World, s: Soldier, by: string, byKind: UndeadKind, quiet = false): void {
   s.alive = true;
-  s.hp = RISEN.hp;
+  s.hp = w.siege ? SIEGE.hp : RISEN.hp;
   s.inSafe = false;
   s.shieldUntil = 0;
   s.combatUntil = 0;
   s.reloadUntil = 0;
   s.firePressed = false;
-  s.risen = { until: w.time + RISEN.seconds, kind: 'walker', by, byKind, bites: 0, kills: 0, damage: 0, biteAt: 0 };
+  s.risen = { until: w.siege ? w.siege.until + 60 : w.time + RISEN.seconds, kind: 'walker', by, byKind, bites: 0, kills: 0, damage: 0, biteAt: 0 };
   w.undead.camp.delete(s.id);
+  if (quiet) return;
   w.events.push({ type: 'infected', victim: s.id, by: byKind });
   record(w.ledger, { t: w.time, kind: 'infected', actor: s.id, target: by, zombieType: byKind, x: s.x, y: s.y });
 }
@@ -324,14 +333,14 @@ export function risenWalk(w: World, s: Soldier, dt: number, inSafeZone: UndeadHo
 export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks): void {
   const r = s.risen!;
   // Nobody has to play the minute out: hold use to go back to Haven now.
-  r.quit = !s.bot && (s.input.use || s.input.barricade) ? (r.quit ?? 0) + dt : 0;
-  if (w.time >= r.until || r.quit >= RISEN.quitS) {
+  r.quit = !s.bot && !w.siege && (s.input.use || s.input.barricade) ? (r.quit ?? 0) + dt : 0;
+  if ((w.time >= r.until && !w.siege) || r.quit >= RISEN.quitS) {
     record(w.ledger, { t: w.time, kind: 'riseEnd', actor: s.id, x: s.x, y: s.y, n: r.kills, dmg: r.damage });
     s.risen = null;
     hooks.respawn(w, s);
     return;
   }
-  if (s.bot) driveRisenBot(w, s);
+  if (s.bot) driveRisenBot(w, s, hooks);
   const inp = s.input;
   const inside = hooks.inSafeZone(s.x, s.y, w.time);
   const tryMove = risenWalk(w, s, dt, hooks.inSafeZone);
@@ -357,7 +366,7 @@ export function risenStep(w: World, s: Soldier, dt: number, hooks: UndeadHooks):
   }
   if (Math.hypot(prey.x - s.x, prey.y - s.y) > RISEN.reach) return;
   r.bites++;
-  const dmg = RISEN.bite * (s.bot && !prey.bot ? RISEN.botBite : 1);
+  const dmg = w.siege ? SIEGE.bite : RISEN.bite * (s.bot && !prey.bot ? RISEN.botBite : 1);
   r.damage += Math.min(prey.hp, dmg);
   hooks.bite(w, prey, dmg, s);
 }
@@ -377,7 +386,7 @@ export function risenPrey(w: World, s: Soldier): Soldier | null {
 }
 
 /** A bot that rose: chase the closest living soldier outside the safe zones, bite when close. */
-function driveRisenBot(w: World, s: Soldier): void {
+function driveRisenBot(w: World, s: Soldier, hooks: UndeadHooks): void {
   const inp = s.input;
   inp.reload = false; inp.swap = null;
   const out = wayOut(s.x, s.y, w.time);
@@ -386,6 +395,14 @@ function driveRisenBot(w: World, s: Soldier): void {
     if (o === s || !o.alive || o.risen || o.inSafe) continue;
     const d = Math.hypot(o.x - s.x, o.y - s.y);
     if (d < best) { best = d; prey = o; }
+  }
+  if (w.siege) {
+    // Along the streets to whoever is nearest, through the door if need be (sim/siege.ts).
+    const to = siegeWay(w, s, prey);
+    if (to) inp.aim = Math.atan2(to.y - s.y, to.x - s.x);
+    inp.fire = (to === prey && best < RISEN.reach + RISEN.lunge * 0.6) || !!hooks.shut(w, s, inp.aim);
+    inp.mx = to ? Math.cos(inp.aim) : 0; inp.my = to ? Math.sin(inp.aim) : 0;
+    return;
   }
   if (out !== null) { inp.aim = out; inp.fire = false; }
   else if (prey) {
