@@ -12,9 +12,15 @@ import { record } from './ledger';
 import { WEAPONS, type WeaponId } from './rules';
 import type { Soldier, World } from './world';
 
-export interface Skin { id: string; color: string; kills: number }
+/** What is painted over the plain colour (client/fx/gun-finish.ts). */
+export type Pattern = 'woodland' | 'digital' | 'tiger' | 'contour' | 'hazard' | 'carbon' | 'damascus' | 'cinder';
+/** A patterned skin has a second colour as well. */
+export interface Skin { id: string; color: string; kills: number; pattern?: Pattern; color2?: string }
 
-/** In the order you buy them. The first comes on the first evening; all seven on one gun take 3,075 kills. */
+/**
+ * In the order you buy them; saves count how many you bought, so new ones only ever go at the end. The first comes on
+ * the first evening; the seven plain ones on one gun take 3,075 kills.
+ */
 export const SKINS: readonly Skin[] = [
   { id: 'factory', color: '#5b544a', kills: 0 },
   { id: 'ash', color: '#8d877c', kills: 25 },
@@ -24,6 +30,16 @@ export const SKINS: readonly Skin[] = [
   { id: 'night', color: '#1f2633', kills: 400 },
   { id: 'ember', color: '#c4541f', kills: 800 },
   { id: 'blood', color: '#6e1717', kills: 1500 },
+  // The patterned ones, for a gun you stay with. Each must cost more than the last, but only just: doubling on would
+  // ask 384,000 kills for the eighth. This way each is about as far off as Blood was, and never further.
+  { id: 'woodland', color: '#47502f', color2: '#3a2c1f', kills: 1525, pattern: 'woodland' },
+  { id: 'digital', color: '#737a76', color2: '#3c4549', kills: 1550, pattern: 'digital' },
+  { id: 'tiger', color: '#857047', color2: '#15120e', kills: 1575, pattern: 'tiger' },
+  { id: 'contour', color: '#33403d', color2: '#c2ac78', kills: 1600, pattern: 'contour' },
+  { id: 'hazard', color: '#b87f14', color2: '#161310', kills: 1625, pattern: 'hazard' },
+  { id: 'carbon', color: '#5a616c', color2: '#22252b', kills: 1650, pattern: 'carbon' },
+  { id: 'damascus', color: '#979da6', color2: '#53565c', kills: 1675, pattern: 'damascus' },
+  { id: 'cinder', color: '#2a211d', color2: '#ff5a14', kills: 1700, pattern: 'cinder' },
 ];
 
 /** One soldier's skins for one gun model: kills left to spend, how many skins are bought, and the one they wear. */

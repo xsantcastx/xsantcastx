@@ -429,7 +429,7 @@
                     <span class="wf-l-skin-art" aria-hidden="true">
                       <img [src]="'/assets/warfare/icons/' + v.guns[pick()].id + '.webp'" alt="" decoding="async">
                       @if (s.id !== 'factory') {
-                        <i [style.background-color]="s.color" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
+                        <i [class.pat]="s.pattern" [style.background-color]="s.color" [style.background-image]="game!.skinArt(s.id)" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
                       }
                     </span>
                     <b>{{ t('warfare.skin.' + s.id) }}</b>

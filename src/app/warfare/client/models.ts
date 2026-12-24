@@ -28,6 +28,8 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { loadTwice } from './city';
 import { buildGun, jointOf } from './gun-parts';
 import { type Cast, edgeLit } from './fx/figure-light';
+import { gunFinish } from './fx/gun-finish';
+import type { Skin } from '../sim/skins';
 import { SOLDIER_SPEED, STANCES, TILE } from '../sim/rules';
 import { itemDef } from '../sim/items';
 import type { UndeadKind } from '../sim/zombies';
@@ -287,11 +289,11 @@ export class WarModels {
   }
 
   /** Put gun `id` (a weapon id) in the figure's hands, its attachments on; returns false while its file is still loading. */
-  holdGun(fig: Object3D, id: string, finish?: string, atts: readonly { id: string }[] = []): boolean {
+  holdGun(fig: Object3D, id: string, finish?: Skin, atts: readonly { id: string }[] = []): boolean {
     const rig = modelRig(fig);
     if (!rig) return true;
     // An attachment goes on when its file is in; until then the gun is drawn without it.
-    let want = finish ? `${id}:${finish}` : id;
+    let want = finish ? `${id}:${finish.id}` : id;
     for (const a of atts) if (this.ready(this.pathFor(a.id))) want += `+${a.id}`;
     if (rig.gun === want) return true;
     const file = this.ready(this.gunPath(id));
@@ -306,7 +308,7 @@ export class WarModels {
       const m = o as Mesh;
       if (!m.isMesh) return;
       m.castShadow = true; m.frustumCulled = false;
-      if (finish) m.material = this.painted(m.material as MeshStandardMaterial, finish);
+      if (finish) m.material = this.painted(m.material as MeshStandardMaterial, finish, m);
     });
     buildGun(gun, id, atts.flatMap(a => {
       const mount = itemDef(a.id)?.attachment?.mount, part = mount && this.ready(this.pathFor(a.id))?.scene.clone();
@@ -315,7 +317,7 @@ export class WarModels {
         const m = o as Mesh;
         if (!m.isMesh) return;
         m.frustumCulled = false; // too small for a shadow of its own to be missed
-        if (finish && jointOf(id, mount)) m.material = this.painted(m.material as MeshStandardMaterial, finish);
+        if (finish && jointOf(id, mount)) m.material = this.painted(m.material as MeshStandardMaterial, finish, m);
       });
       return [[mount, a.id, part] as const];
     }));
@@ -380,17 +382,18 @@ export class WarModels {
     return true;
   }
 
-  /** A gun material in a finish: the scan's own wear and light, over the finish's colour. One per material and colour. */
-  private painted(base: MeshStandardMaterial, color: string): MeshStandardMaterial {
-    const key = `${base.uuid}:${color}`;
+  /** A gun material in a finish: the scan's own wear and light, over the finish's colour. One per material and skin. */
+  private painted(base: MeshStandardMaterial, skin: Skin, mesh: Mesh): MeshStandardMaterial {
+    const key = `${base.uuid}:${skin.id}`;
     let mat = this.paints.get(key);
     if (!mat) {
       mat = base.clone();
       edgeLit(mat, 'soldier');
       this.onMaterial?.(mat); // a copy leaves the street's light behind
       // Gun textures are dark steel: the finish is lifted so it reads from the camera's height.
-      mat.color.set(color).multiplyScalar(PAINT_LIFT);
+      mat.color.set(skin.color).multiplyScalar(PAINT_LIFT);
       mat.metalness = Math.min(mat.metalness, 0.35);
+      gunFinish(mat, mesh, skin);
       this.paints.set(key, mat);
     }
     return mat;

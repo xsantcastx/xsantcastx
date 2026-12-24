@@ -22,7 +22,7 @@ import { Tile, tileAt, type WarMap } from '../sim/map';
 import { activeOutpost, EXIT_WIDTH, HAVEN_KEEPERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, PIT, STANCES, TILE } from '../sim/rules';
 import { gogglesOn, type Goggles, type Soldier, torchLit, type World, type Zombie, type WarEvent } from '../sim/world';
 import { gunRecord } from '../sim/guns';
-import { skinDef } from '../sim/skins';
+import { type Skin, skinDef } from '../sim/skins';
 import { buildCity, type CityKit } from './city';
 import { buildHouseArt, planHouses, type HouseArt } from './houses3d';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
@@ -494,7 +494,7 @@ export class WarScene {
   }
 
   /** This gun, its attachments on, photographed for the gun screen; null if its file fails. */
-  async gunShot(weapon: string, atts: readonly (readonly [Mount, string])[], paint: string | undefined, w: number, h: number): Promise<GunShot | null> {
+  async gunShot(weapon: string, atts: readonly (readonly [Mount, string])[], paint: Skin | undefined, w: number, h: number): Promise<GunShot | null> {
     await this.modelsIn;
     if (!this.models) return null;
     const [gun, ...parts] = await this.models.whole([weapon, ...atts.map(a => a[1])]);
@@ -905,7 +905,7 @@ export class WarScene {
         // What they could swing or throw next loads ahead, so the first swing already has its blade.
         if (s.inv) this.models.loaded([equipped(s.inv, 'melee')?.id, equipped(s.inv, 'throwable')?.id].filter(i => i !== undefined));
         const gun = gunRecord(world.armory, s.guns[s.active].serial);
-        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gun?.skin)?.color, gun?.attachments);
+        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gun?.skin), gun?.attachments);
         const pace = this.pace(fig, dt), turn = Math.atan2(s.input.my, s.input.mx) - s.aim;
         // Dust off the boots, twice a stride.
         if (moving && s.stance === 'stand' && (fig.userData['dust'] = (fig.userData['dust'] as number ?? 0) + pace * dt) > 1.1) { fig.userData['dust'] = 0; this.combat.step(fig.position.x, fig.position.z); }
