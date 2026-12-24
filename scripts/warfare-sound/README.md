@@ -9,19 +9,22 @@ node scripts/warfare-sound/build.mjs groan bite   # just these
 node scripts/warfare-sound/build.mjs --check      # recipes, files, client table and size agree (studio gate `sounds`)
 ```
 
-- `sounds.mjs`: the recipes. Struck parts, friction noise, formant voices.
+- `recordings.mjs`: which part of which recording each take is, and who made it. `cut.mjs` cuts and levels them.
+- `sounds.mjs`: every sound's takes, and the recipes of the few that are still made from code.
 - `dsp.mjs`: noise, filters, envelopes, mixing.
-- `src/app/warfare/client/sound-bank.ts`: how loud each sound is, how far it carries, how many takes.
+- `src/app/warfare/client/sound-bank.ts`: how loud each sound is, how far it carries, how many takes, and `later`.
 - `src/app/warfare/client/sound.ts`: when each one plays, and where it is heard from.
 
-**New sound:** a recipe in `RECIPES`, a line in `SOUNDS` with the same name and takes, build, then play it from
-`event` (something happened) or `update` (something is going on).
+**New sound:** a line in `RECIPES` (`[takes, null]` for a recording, with its cut in `CUTS`), a line in `SOUNDS` with the
+same name and takes, cut or build, then play it from `event` (something happened) or `update` (something is going on).
+Most visits never hear it? Give it a `later` group: it is fetched the first time it is wanted and still plays if it lands
+within a second and a half. `--check` fails on a sound nothing plays.
 
 ## Recordings
 
-The guns, the dead, reloads, steps, doors, glass and loot are CC0 recordings, because a real one beats a made one.
-Their recipe in `RECIPES` is `[takes, null]`, so `build.mjs` never renders over them. `recordings.mjs` says which part
-of which file each take is, and `node scripts/warfare-sound/cut.mjs <download folder> [names]` cuts and levels them.
+A real sound beats a made one, so nearly everything is a CC0 recording. `node scripts/warfare-sound/cut.mjs <download
+folder> [names]` cuts them; put Freesound's previews in `<download folder>/fs/<id>.mp3`. Freesound credits are in
+`recordings.mjs` (`FREESOUND`, each page is `https://freesound.org/s/<id>/`); the packs and older ones are here.
 Only CC0, checked on the source page:
 
 | Source | By | Used for |

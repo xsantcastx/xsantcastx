@@ -9,6 +9,7 @@ import { buildGround, type Ground } from './ground3d';
 import { bakeLight, type Glow } from './light-map';
 import { LIGHT, lit } from './lit';
 import { buildRoofs, type Roofs } from './roofs3d';
+import { buildPaint } from './street-paint';
 import { skinWall } from './skin';
 import { loadSurfaces, type Surface, type Surfaces } from './surfaces';
 
@@ -34,7 +35,7 @@ export class WorldArt {
     LIGHT.wlDir.value = baked.dir;
     LIGHT.wlK.value.z = map.size;
     const ground = buildGround(map, surfaces);
-    scene.add(ground.mesh, roofs.mesh);
+    scene.add(ground.mesh, roofs.mesh, buildPaint(map, surfaces));
     return new WorldArt(surfaces, ground, roofs);
   }
 

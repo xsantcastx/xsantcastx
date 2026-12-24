@@ -39,7 +39,17 @@ the crane I turn left for home."
 - Budget: under 400 draws and 1.5 M triangles on a phone (`e2e/play-warfare-phone.spec.ts`). Roofs are one mesh per 12
   tiles, plants go through `instance-field.ts`, phones get half-size scans and two thirds of the plants.
 - Phones, and computers that draw without a graphics card, skip the bump maps on walls and roofs (`WarScene.light`).
+  Read the scan arrays with `sfAt` (surfaces.ts), never `textureGrad`: that one call was a quarter of a phone's frame.
   Test browsers have no card, so they show that lighter look: set `xw.full` in localStorage to picture the full one.
+
+## Second pass (2026-12-24)
+
+- `street-paint.ts`: crossings, lane lines, bays, hatching, a helipad, hopscotch: one mesh, streets only. Add a mark by
+  giving it a size, a drawing and a district.
+- `landmarks.ts` also lays the Rail Yard's tracks, leaves a lantern or embers in two ruins of three (baked light, so
+  free), and dresses the Arena: pillars, torches, war cloths, its name in bulbs.
+- Night is dark blue, not black: more sky light, a lighter picture edge, and roofs lose colour by moonlight (blue light
+  on orange tiles is black otherwise). A torch held to a wall is capped (`CAP` in lit.ts), so it never burns white.
 
 ## Sources
 
