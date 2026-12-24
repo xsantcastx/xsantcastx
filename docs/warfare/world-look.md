@@ -41,6 +41,15 @@ the crane I turn left for home."
 - Phones, and computers that draw without a graphics card, skip the bump maps on walls and roofs (`WarScene.light`).
   Test browsers have no card, so they show that lighter look: set `xw.full` in localStorage to picture the full one.
 
+## Second pass (2026-12-24)
+
+- `street-paint.ts`: crossings, lane lines, bays, hatching, a helipad, hopscotch: one mesh, streets only. Add a mark by
+  giving it a size, a drawing and a district.
+- `landmarks.ts` also lays the Rail Yard's tracks, leaves a lantern or embers in two ruins of three (baked light, so
+  free), and dresses the Arena: pillars, torches, war cloths, its name in bulbs.
+- Night is dark blue, not black: more sky light, a lighter picture edge, and roofs lose colour by moonlight (blue light
+  on orange tiles is black otherwise). A torch held to a wall is capped (`CAP` in lit.ts), so it never burns white.
+
 ## Sources
 
 Scans and plants are from Poly Haven, all CC0 (https://polyhaven.com/license), listed one by one in

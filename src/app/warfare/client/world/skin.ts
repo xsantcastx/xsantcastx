@@ -6,7 +6,7 @@
  * and dust lie along its top. What the kit painted grey (sills, lintels, copings) stays stone.
  */
 import type { MeshStandardMaterial } from 'three';
-import { lit } from './lit';
+import { CAP, lit } from './lit';
 import { SURFACE, SURFACE_GLSL, WOVEN, type Surface, type Surfaces } from './surfaces';
 
 /** `trim`: this piece has stone sills and copings to keep apart from its wall. */
@@ -35,6 +35,8 @@ export function skinWall(mat: MeshStandardMaterial, sf: Surfaces, wall: Surface,
         vec3 col = textureGrad(sfColor, uv, ux, uy).rgb;
         vec4 form = ${sf.lite ? 'vec4(0.5, 0.5, 0.6, 1.0)' : 'textureGrad(sfForm, uv, ux, uy)'};
         vec4 n1 = texture2D(sfNoise, (wsAt.xz + wsAt.y) / 11.0), n2 = ${sf.lite ? 'n1.gbar' : 'texture2D(sfNoise, p / 3.7)'};
+        // By moonlight colour goes and shape stays: blue light on orange tiles is black, which is not what an eye sees.
+        if (id == wsRoof && face.y > 0.2) col = mix(col, vec3(dot(col, vec3(0.45, 0.45, 0.1)) * 1.5), 0.65 * wlK.y);
         // The kit's own shade in the corners and under the sills is kept.
         col *= mix(1.0, clamp(peak * 2.6, 0.45, 1.35), 0.7) * (0.68 + 0.64 * n1.g);
         // Damp and soot from the ground up, black runs from the top down, moss and dust along it.
@@ -47,6 +49,7 @@ export function skinWall(mat: MeshStandardMaterial, sf: Surfaces, wall: Surface,
         wsRough = mix(SF_ROUGH[id], 0.55, foot * 0.4);
         vec2 slope = (form.rg * 2.0 - 1.0) * SF_RELIEF[id];
         wsN = normalize(face + T * slope.x + B * slope.y);`)
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + CAP)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wsRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(wsN, 0.0)).xyz);');
   });
