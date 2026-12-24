@@ -16,6 +16,7 @@ export const WARFARE_GUNSMITH_I18N: Readonly<Record<string, { en: string; es: st
   'warfare.smith.takeOff': { en: 'Take it off', es: 'Quitar' },
   'warfare.smith.more': { en: 'More to find in crates and on the dead', es: 'Más en cajas y en los muertos' },
   'warfare.smith.tap': { en: 'Tap one to see what it does', es: 'Toca uno para ver qué hace' },
+  'warfare.smith.point': { en: 'Point at one to see what it does', es: 'Apunta a uno para ver qué hace' },
   'warfare.smith.full': { en: 'No room in your Bag', es: 'No cabe en tu mochila' },
   'warfare.smith.found': { en: 'Found in crates and on the dead', es: 'En cajas y en los muertos' },
   'warfare.smith.bar.damage': { en: 'Damage', es: 'Daño' },

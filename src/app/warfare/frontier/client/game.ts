@@ -46,7 +46,7 @@ export interface Hud {
   hint: string | null;
   pulse: string | null;
   map: boolean;
-  /** Real players: not yet (before your first win), your base is not shared, or it is. */
+  /** Real players: not yet (before your first win, or the database does not answer), your base is not shared, or it is. */
   online: 'later' | 'off' | 'on';
   /** Plots nobody has claimed. */
   free: number[];
@@ -443,7 +443,7 @@ export class FrontierGame {
       build: kindsOf(side).filter(k => BUILDINGS[k].job !== 'heart').map(kind => ({ kind, cost: BUILDINGS[kind].cost, have: w.buildings.filter(x => x.owner === ME && x.kind === kind).length, poor: money < BUILDINGS[kind].cost })),
       units: [BUILDINGS[kindFor(side, 'small')].makes!, BUILDINGS[kindFor(side, 'big')].makes!, TITAN[side]].map(kind => this.unitCard(kind, side, money, room)),
       foes: w.bases.filter(x => x.id !== ME).map(x => ({ id: x.id, side: x.side, level: x.level, shield: Math.max(0, Math.ceil(x.shieldUntil - w.time)), real: !!x.copy, revenge: this.raiders.has(x.id) })).sort((x, y) => +y.real - +x.real || x.level - y.level),
-      online: !w.wins ? 'later' : this.on.online.me ? 'on' : 'off',
+      online: !w.wins || !this.on.online.open ? 'later' : this.on.online.me ? 'on' : 'off',
       chosen: b ? { kind: b.kind, level: b.level, cost: upgradeCost(b), poor: money < upgradeCost(b), top: b.level >= BALANCE.maxLevel, busy: b.doneAt > w.time, heart: BUILDINGS[b.kind].job === 'heart' } : null,
       placing: this.placing ? { kind: this.placing.kind, ok: !canPlace(w, ME, this.placing.kind, this.placing.x, this.placing.y) } : null,
       draft: w.draft, mutations: me?.mutations ?? {}, combos: combosOf(me?.mutations ?? {}), notice: this.notice, hint, pulse, map: this.map, free: this.phase === 'land' ? freeLands(w).map(l => l.id) : [],
