@@ -21,7 +21,7 @@ import { dropGun, issueGun, transferGun } from './guns';
 import { findSpot, addToBag, allItems, equipped, type ItemInst, release, type UidSource, placeInBag } from './inventory';
 import { gunSize, type ItemDef, itemDef, type Rarity, RARITIES } from './items';
 import { record } from './ledger';
-import { holdsLoot } from './map';
+import { holdsLoot, Tile, tileAt } from './map';
 import { irradiated, MELTDOWN } from './meltdown';
 import { TILE, WEAPONS } from './rules';
 import type { Soldier, World } from './world';
@@ -83,6 +83,9 @@ export const TABLES: Readonly<Record<string, LootTable>> = {
     picks: 2, rolls: [none(12), tc('throwables', 6), tc('melee', 2), tc('ammo', 30), tc('meds', 15), tc('scrap', 15), tc('attachCommon', 8), tc('gearCommon', 8),
       tc('gearGood', 3), tc('attachRare', 3), tc('guns', 2), tc('attachEpic', 0.5), tc('gearEpic', 0.15)],
   },
+  /** Cupboards and car wrecks (WarMap.stash): one small useful thing each, never nothing. The good finds stay in crates, on the dead and in the sky. */
+  home: { picks: 1, rolls: [tc('meds', 26), tc('ammo', 30), it('scrap', 8, [3, 8]), tc('gearCommon', 14), tc('melee', 8), tc('throwables', 6), tc('attachCommon', 5), tc('gearGood', 1)] },
+  car: { picks: 1, rolls: [tc('ammo', 44), it('scrap', 12, [3, 8]), tc('throwables', 12), tc('melee', 10), tc('meds', 10), tc('attachCommon', 7), tc('attachRare', 1)] },
   walker: { picks: 1, rolls: [none(70), it('scrap', 15, [1, 8]), tc('ammo', 8), it('bandage', 5), tc('attachCommon', 1.5), tc('gearCommon', 0.5)] },
   runner: { picks: 1, rolls: [none(60), it('scrap', 20, [2, 10]), tc('ammo', 12), it('bandage', 6), tc('attachCommon', 2)] },
   bloater: { picks: 1, rolls: [none(55), it('scrap', 20, [4, 14]), it('antidote', 10), tc('meds', 10), tc('attachCommon', 5)] },
@@ -203,7 +206,20 @@ export function nearestPile(w: World, x: number, y: number, reach = LOOT_REACH):
   return best;
 }
 
-/** Nearest crate tile within reach that is full (not searched since it restocked). */
+/** Nothing solid between a soldier and what they search: no emptying a kitchen through its wall. */
+function reaches(w: World, x: number, y: number, tile: number): boolean {
+  const n = w.map.size, X = (tile % n + 0.5) * TILE, Y = (Math.floor(tile / n) + 0.5) * TILE;
+  const steps = Math.ceil(Math.hypot(X - x, Y - y) / (TILE / 4)), here = Math.floor(y / TILE) * n + Math.floor(x / TILE);
+  for (let k = 1; k < steps; k++) {
+    const tx = Math.floor((x + (X - x) * k / steps) / TILE), ty = Math.floor((y + (Y - y) * k / steps) / TILE), i = ty * n + tx;
+    if (i === here) continue; // the doorway you stand in
+    const t = tileAt(w.map, tx, ty), door = t === Tile.Door ? w.map.openings?.get(i) : null;
+    if (t === Tile.Wall || t === Tile.Window || (door && !door.open && !door.broken)) return false;
+  }
+  return true;
+}
+
+/** Nearest crate, cupboard or wreck within reach that is full (not searched since it restocked). */
 export function nearestCrate(w: World, x: number, y: number): number | null {
   const n = w.map.size;
   const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE);
@@ -214,21 +230,22 @@ export function nearestCrate(w: World, x: number, y: number): number | null {
     const i = cy * n + cx;
     if (!holdsLoot(w.map, i) || (w.loot.crates.get(i) ?? 0) > w.time) continue;
     const d = Math.hypot((cx + 0.5) * TILE - x, (cy + 0.5) * TILE - y);
-    if (d < bd) { bd = d; best = i; }
+    if (d < bd && reaches(w, x, y, i)) { bd = d; best = i; }
   }
   return best;
 }
 
-/** Search a crate: its loot spills at its foot. Night rolls twice, the melted plant once more (sim/meltdown.ts); the pity counter guarantees a rare. */
+/** Search a crate, cupboard or wreck: its loot spills at its foot. Night rolls twice, the melted plant once more (sim/meltdown.ts); the pity counter guarantees a rare (crates only). */
 export function searchCrate(w: World, s: Soldier, tile: number): Pile | null {
   const n = w.map.size;
   const x = (tile % n + 0.5) * TILE, y = (Math.floor(tile / n) + 0.5) * TILE;
   w.loot.crates.set(tile, w.time + CRATE_RESTOCK_S);
   const times = (clockAt(w.time).night ? 2 : 1) + (irradiated(w.time, x, y) ? MELTDOWN.crates : 0);
-  const roll = rollTable(w.rand, 'crate', times);
+  const stash = w.map.stash?.get(tile);
+  const roll = rollTable(w.rand, stash ?? 'crate', times);
   let drops = roll.drops;
-  s.pity = roll.rare ? 0 : (s.pity ?? 0) + 1;
-  if (s.pity >= RARE_PITY) { drops = drops.concat(rollTable(w.rand, 'rare').drops); s.pity = 0; }
+  if (!stash) s.pity = roll.rare ? 0 : (s.pity ?? 0) + 1;
+  if (!stash && s.pity! >= RARE_PITY) { drops = drops.concat(rollTable(w.rand, 'rare').drops); s.pity = 0; }
   record(w.ledger, { t: w.time, kind: 'search', actor: s.id, n: drops.length, x, y });
   // Spill on the soldier's side of the crate, so it never lands inside the crate's tile.
   const a = Math.atan2(s.y - y, s.x - x);

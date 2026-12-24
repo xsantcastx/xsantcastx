@@ -49,6 +49,8 @@ built on how the genre already does it.)
 | AMMO_STACK | 60 / 60 / 20 / 40 | Two mags per cell for pistol and rifle; shells and heavy rounds are bulkier |
 | Start kit | 90 rifle, 36 pistol, 2 bandages | Enough for two fights, then you loot |
 | RARE_PITY | 12 | About one rare every 12 crates even with bad luck (a crate finds a rare about 16% of the time) |
+| Places to search | 162 (22 crates, 64 cupboards, 76 wrecks) | With 22 crates alone one player had emptied the city in seven minutes (simulated newcomer, 2026-12-24); now a half hour never runs dry |
+| `home`, `car` tables | one thing, never nothing | Mostly medicine, rounds and a little Scrap: the good finds, and the sure rare after 12, stay with crates. Eight simulated newcomers earned no more Scrap in half an hour than before (1,255 against 1,353), so the economy model is unchanged |
 | CRATE_RESTOCK_S | 600 | A crate refills in ten minutes, so camping one crate pays less than moving |
 | PILE_S / DEATH_BAG_S | 300 / 600 | Loose loot lies five minutes; a death bag ten, time to come back for it |
 | Night rolls | x2 | The design doc's "night = double loot" |
@@ -61,7 +63,7 @@ the reason for each; loot weights are in `sim/loot.ts` TABLES with their reasons
 
 ## Meaning
 
-- **Source:** crates (Tile.Crate, every block), zombies (by type), the dead (drop bags), the start kit.
+- **Source:** crates (Tile.Crate, every block), counters, stoves, fridges, wardrobes and bookcases in the houses and car wrecks in the streets (`WarMap.stash`, marked with a small brass diamond when close), zombies (by type), the dead (drop bags), the start kit.
 - **Use:** fight longer (ammo, medicine, armour), fight better (guns, attachments), carry more
   (backpack, belt), earn (valuables banked for Scrap), see (heartbeat sensor, NVG, thermal).
 - **Visible:** ground labels in rarity colour, the Bag screen with hover cards (found / used for), the

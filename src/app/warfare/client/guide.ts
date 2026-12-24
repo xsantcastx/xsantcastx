@@ -5,8 +5,13 @@
  * Taught by doing, one thing at a time, in the real war (the Left 4 Dead and Zelda way, no tutorial level): a
  * step is done when you have done it, in any order you like, and the guide never blocks anything. Kept on this device; the
  * Locker can skip it or start it again.
+ *
+ * Then `Next`: once the loop is known, the three things nobody finds alone (Lucky's Arena, the Judge's heads, a
+ * territory), each where you already are and gone once done or once it has been up long enough. And for friends: as
+ * long as somebody you could team up with stands in Haven beside you, how to.
  */
-import { HAVEN_KEEPERS, MAP_PX, TILE } from '../sim/rules';
+import { HAVEN_KEEPERS, type KeeperId, MAP_PX, TILE } from '../sim/rules';
+import { TERRITORIES } from '../sim/territory';
 import { nearestKind } from './guide-targets';
 import type { Soldier, World } from '../sim/world';
 
@@ -22,11 +27,17 @@ const DONE_S = 9;
 /** What happened since the last frame that a step may be waiting for. */
 export interface GuideNews { killed: boolean; looted: boolean; traded: boolean }
 
+const keeper = (id: KeeperId): { x: number; y: number } => {
+  const k = HAVEN_KEEPERS.find(q => q.id === id)!;
+  return { x: MAP_PX / 2 + k.dx * TILE, y: MAP_PX / 2 + k.dy * TILE };
+};
+
 export class Guide {
   private at: number;
   private from: { x: number; y: number } | null = null;
   private doneAt = 0;
   private readonly did = new Set<GuideStep>();
+  readonly next = new Next();
 
   constructor() {
     let n = 0;
@@ -41,6 +52,7 @@ export class Guide {
   set(on: boolean): void {
     this.did.clear();
     this.from = null;
+    this.next.stop();
     this.go(on ? 0 : GUIDE_STEPS.length);
   }
 
@@ -52,7 +64,7 @@ export class Guide {
     if (!me.alive || me.risen) return;
     this.from ??= { x: me.x, y: me.y };
     if (Math.hypot(me.x - this.from.x, me.y - this.from.y) > MOVED) this.did.add('move');
-    if (!me.inSafe) this.did.add('leave');
+    if (!me.inSafe) this.did.add('move').add('leave'); // whoever is out here can walk
     // Home counts only as a return trip: with something found, back behind the sandbags.
     if (this.step === 'home' && me.inSafe) this.did.add('home');
     if (this.step === 'done') {
@@ -70,14 +82,75 @@ export class Guide {
       case 'kill': return me.inSafe ? nearestKind(w, me, 'gate') : nearestKind(w, me, 'dead');
       case 'search': return me.inSafe ? nearestKind(w, me, 'gate') : nearestKind(w, me, 'loot');
       case 'home': return { x: MAP_PX / 2, y: MAP_PX / 2 };
-      case 'trade': return { x: MAP_PX / 2 + HAVEN_KEEPERS[0].dx * TILE, y: MAP_PX / 2 + HAVEN_KEEPERS[0].dy * TILE };
+      case 'trade': return keeper('mags');
       default: return null;
     }
   }
 
   private go(n: number): void {
+    // Walked to the end, not skipped: on to what else there is.
+    if (n === GUIDE_STEPS.length && this.step === 'done') this.next.begin();
     this.at = n;
     this.doneAt = 0;
     try { localStorage.setItem(KEY, String(n)); } catch { /* this session only */ }
   }
+}
+
+/** What is left to find after the first steps. The first two are in Haven, the last is out in the streets. */
+export const NEXT_STEPS = ['arena', 'judge', 'claim'] as const;
+export type NextStep = (typeof NEXT_STEPS)[number];
+const NEXT_KEY = 'xw.next';
+/** Seconds a line stays up before it counts as read: nobody has to do any of it. */
+const NEXT_S = 75;
+/** And the one about a friend, each visit. */
+const TEAM_S = 40;
+
+/** What game.ts knows that says a step is done, and who is here to team up with. */
+export interface NextNews { arena: boolean; judge: boolean; claim: boolean; /** A real player beside you in Haven, while you are in no party. */ friend: { id: string; name: string } | null }
+
+export class Next {
+  /** Null: not begun, or skipped. */
+  private done: Set<NextStep> | null = null;
+  private up = 0;
+  private teamed = 0;
+  friend: NextNews['friend'] = null;
+  step: NextStep | null = null;
+
+  constructor() {
+    try {
+      const v: unknown = JSON.parse(localStorage.getItem(NEXT_KEY) ?? 'null');
+      if (Array.isArray(v)) this.done = new Set(NEXT_STEPS.filter(k => v.includes(k)));
+    } catch { /* unreadable: not begun */ }
+  }
+
+  begin(): void { this.done ??= new Set(); this.save(); }
+
+  stop(): void {
+    this.done = null;
+    this.step = null;
+    try { localStorage.removeItem(NEXT_KEY); } catch { /* this session only */ }
+  }
+
+  update(dt: number, inSafe: boolean, news: NextNews): void {
+    this.friend = news.friend && this.teamed < TEAM_S ? news.friend : null;
+    if (this.friend) this.teamed += dt;
+    if (!this.done) return;
+    for (const k of NEXT_STEPS) if (news[k] && !this.done.has(k)) this.tick(k);
+    // Out in the streets, only what is in the streets.
+    const step = NEXT_STEPS.find(k => !this.done!.has(k) && (inSafe || k === 'claim')) ?? null;
+    if (step !== this.step) { this.step = step; this.up = 0; }
+    if (step && !this.friend && (this.up += dt) > NEXT_S) this.tick(step);
+  }
+
+  target(me: Soldier): { x: number; y: number } | null {
+    if (this.step === 'arena') return keeper('lucky');
+    if (this.step === 'judge') return keeper('judge');
+    if (this.step !== 'claim') return null;
+    const far = (p: { x: number; y: number }) => Math.hypot(p.x - me.x, p.y - me.y);
+    const { x, y } = [...TERRITORIES].sort((a, b) => far(a) - far(b))[0];
+    return { x, y };
+  }
+
+  private tick(k: NextStep): void { this.done!.add(k); this.save(); }
+  private save(): void { try { localStorage.setItem(NEXT_KEY, JSON.stringify([...this.done!])); } catch { /* this session only */ } }
 }
