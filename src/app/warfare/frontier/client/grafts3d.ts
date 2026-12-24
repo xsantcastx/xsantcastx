@@ -48,9 +48,9 @@ const FRAMES: readonly Frame[] = [
   { tall: 1.2, wide: 0.45, part: 0.42, head: [0.56, 1.12], arm: [0.42, 0.32, 0.9], back: [0.4, 0.5, 1.4] }, // crawler
   { tall: 3.4, wide: 0.9, part: 0.8, head: [3, 0.35], arm: [2.8, 0.66, 0], back: [2.4, -0.5, 0.35] }, // brute
   { tall: 5.9, wide: 1.6, part: 1.35, head: [6.1, 1], arm: [5.6, 1.15, 0.4], back: [4.8, -0.35, 0.3] }, // behemoth
-  { tall: 2.2, wide: 0.5, part: 0.46, head: [1.92, 0], arm: [2.05, 0.68, 0], back: [1.75, -0.36, 0] }, // drone
-  { tall: 2.3, wide: 1.1, part: 0.66, head: [2.08, -0.05], arm: [1.85, 0.62, -0.25], back: [1.65, -0.72, 0] }, // sentinel
-  { tall: 6, wide: 1.9, part: 1.45, head: [5.9, 0], arm: [4.3, 1.2, -0.2], back: [3.5, -1.5, 0] }, // colossus
+  { tall: 2.8, wide: 0.5, part: 0.5, head: [2.6, 0], arm: [2.5, 0.7, 0], back: [2.35, -0.45, 0] }, // drone
+  { tall: 2.5, wide: 1.1, part: 0.66, head: [2.3, -0.1], arm: [1.9, 0.55, -0.25], back: [1.7, -0.7, 0] }, // sentinel
+  { tall: 6.2, wide: 1.9, part: 1.45, head: [5.8, 0], arm: [5.5, 1.75, 0], back: [4.6, -1.3, 0] }, // colossus
   { tall: 1.9, wide: 1.3, part: 0.75, head: [1.4, -0.1], arm: [0.92, 0.9, -0.2], back: [1, -1.15, 0] }, // tank
   { tall: 3.9, wide: 1.6, part: 1.05, head: [3.45, 0.05], arm: [3.55, 1.3, 0], back: [2.9, -0.95, 0] }, // juggernaut
 ];
