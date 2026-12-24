@@ -78,6 +78,8 @@ const UNDEAD_FILES: Record<UndeadKind, string[]> = {
   risen: ['soldier_zombie', 'walker'],
   king: ['zombie_king', 'brute'],
   foreman: ['foreman', 'brute'],
+  // The machines (sim/machines.ts). None is about in the war: fetched when one is.
+  android: ['machine_android'], drone: ['machine_drone'], sentinel: ['machine_sentinel'], mender: ['machine_mender'], colossus: ['machine_colossus'],
 };
 /** Who else walks among the common dead, once their files are in: a horde of one man is not a horde. Looks only. */
 const CROWD = ['characters/walker', 'characters/ghoul', 'characters/soldier_zombie'];
@@ -86,7 +88,7 @@ const STAINS = [0xffffff, 0xaebccd, 0xd6bd8e, 0x9aa88c];
 /** The dead whose LOD1 files carry every clip (scripts/warfare-forge/clips.py). */
 const LIGHT_BODIES = /\/(walker|runner|ghoul|soldier_zombie|bloated|brute)$/;
 /** Bosses few will see today: fetched when one is about (wake), not with the rest. */
-const LATE: readonly UndeadKind[] = ['king', 'foreman'];
+const LATE: readonly UndeadKind[] = ['king', 'foreman', 'android', 'drone', 'sentinel', 'mender', 'colossus'];
 export type Boss = 'king' | 'foreman';
 
 /** Bones the upper-body layer owns (aim, reload); the rest (root, hips, legs) belong to the legs layer.
