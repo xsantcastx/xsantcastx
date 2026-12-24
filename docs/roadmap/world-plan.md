@@ -275,6 +275,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > of the dark, and so is what a shot lights. Every screen holds 11 tiles. Watch: frame rate on a real phone, never
 > measured (the drawing budget holds).
 >
+> **2026-12-24, Warfare fighters, second pass:** the dead are dressed in the shader: one texture gives folds and blood, an
+> outfit gives skin, top and trousers by bone (`OUTFITS` in `client/models.ts`, `zones` in `fx/figure-light.ts`), so three
+> bodies make a crowd at no extra draw. Runners are flayed red, bloaters big and yellow. Your own soldier is lit warm, in a
+> brown jacket and red scarf. Bodies flare and jolt when hit; three more recorded falls (`die_blown`, `die_spin`,
+> `die_drop`), picked by gun, distance and luck. Every material copy goes through `WarModels.copy`.
+>
 > **2026-12-23, Warfare: the look of Ashfall (owner: "still looks bad, keep trying go hard", "hallucinate make a marvelous
 > game"):** Haven and the eight districts each have their own scanned ground and walls, roofs, lamp colours, mist, grade and
 > landmark (`client/world/`). Lamps are baked once into a map of the city from above. House walls, doors and windows stand
