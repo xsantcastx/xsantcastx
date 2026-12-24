@@ -283,8 +283,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > asks what to play (`mode-picker.component.ts`; `?mode=war`, `?mode=zombies`). A round is one night for twelve, bots in
 > the empty places: one or two turn at dusk, whoever dies joins the dead, a bigger wave comes every minute, and one human
 > alive at dawn wins it. Rules `sim/siege.ts`, server room `game-server/src/siege-room.ts`, card
-> `docs/warfare/design/zombies-vs-humans.md`. Nothing of it touches the soldier of the war. Next: the zone battle with
-> turrets and a hive.
+> `docs/warfare/design/zombies-vs-humans.md`. Nothing of it touches the soldier of the war.
+>
+> **2026-12-24, Warfare: Zone Battle and the hive (owner: "Battlefield style", "Zergs", "click here, here, here"):** the third
+> choice when you press play (`?mode=battle`). Eight against eight on the big map: pick Humans or the Hive, take seven zones,
+> and one press builds what a card says. Nests hatch monsters that attack, follow or guard. Rules `sim/battle.ts` and
+> `sim/buildings.ts`, server room `game-server/src/battle-room.ts`, card `docs/warfare/design/zone-battle.md`. Watch: the
+> balance, measured with bots only. Next, in its own thread: the robots in the third base.
 
 > **2026-12-23, Warfare: ranks, powers and hordes (owner: "now make it fun!"):** kills raise your rank during a life
 > (1 to 10) and every new rank offers one of three powers, all lost on death (`sim/ranks.ts`, `client/rank-ui.ts`, keys
@@ -353,8 +358,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 >
 > **2026-12-24, Warfare: a bigger map for zone battles (owner: "we need a bigger map ... Battlefield style"):** 195 x 195
 > tiles beside Ashfall, which is unchanged: seven zones, a safe base for the humans, a hive, and an empty third base for
-> the robots (`sim/battle-map.ts`). Not in the game yet: the Zombies vs Humans mode brings the rules that open it. Notes
-> and numbers `docs/warfare/battle-map.md`.
+> the robots (`sim/battle-map.ts`). Opened by the Zone Battle above. Notes and
+> numbers `docs/warfare/battle-map.md`.
 >
 > **2026-12-24, Warfare invite link (ideas board 83, owner: yes):** Invite a friend in Haven shares or copies a link; whoever
 > opens it lands in your party (`sim/party.ts` `join`), and waits for you if you are away. Online only, no new protocol

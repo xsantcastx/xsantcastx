@@ -18,7 +18,7 @@ import { ammoFor } from './items';
 import { addToBag } from './inventory';
 import { record, statsOf } from './ledger';
 import { circleFree, Tile, type WarMap } from './map';
-import { centreOf, clearWalk, floorKind, tileOf } from './nav';
+import { centreOf, clearWalk, downhill, floorKind, flow, tileOf } from './nav';
 import { MAP_TILES, SOLDIER_HP, SOLDIER_RADIUS, TILE, WEAPONS, ZOMBIE_RADIUS } from './rules';
 import { gunRecord } from './guns';
 import { sizer } from './loot';
@@ -183,46 +183,13 @@ export const humansOf = (w: World): Soldier[] => [...w.soldiers.values()].filter
 
 // ── The way to the humans ──────────────────────────────────────────────────
 
-/** Steps to the nearest human, for every tile at once: one search serves all of the dead (a "flow field"). Doors cost what it takes to break them. */
-function spread(w: World, g: Siege): void {
-  const map = w.map, n = map.size, f = g.field;
-  f.fill(Infinity);
-  const line: number[] = [];
-  for (const s of humansOf(w)) { const i = tileOf(map, s.x, s.y); f[i] = 0; line.push(i); }
-  for (let k = 0; k < line.length; k++) {
-    const i = line[k], x = i % n, y = Math.floor(i / n), d = f[i];
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      if ((!dx && !dy) || !within(x + dx, y + dy)) continue;
-      const j = i + dy * n + dx, c = d + stepCost(w, i, j, dx, dy);
-      if (c < f[j] - 0.01) { f[j] = c; line.push(j); }
-    }
-  }
-}
-
-/** From tile i to its neighbour j, or Infinity. No cutting corners; doors and windows straight through. */
-function stepCost(w: World, i: number, j: number, dx: number, dy: number): number {
-  const map = w.map, kind = floorKind(map, j);
-  if (!kind) return Infinity;
-  if (dx && dy && (kind === 2 || floorKind(map, i) !== 1 || floorKind(map, i + dx) !== 1 || floorKind(map, i + dy * map.size) !== 1)) return Infinity;
-  const o = kind === 2 ? map.openings?.get(j) : undefined;
-  return (dx && dy ? 1.4142 : 1) + (o ? (openingBlocksMove(o) ? 5 + 4 * o.planks : o.kind === 'window' ? 3 : 0) : 0);
-}
-
-/** The next place to walk to on the way to the nearest human, or null when there is none. */
-function downhill(w: World, x: number, y: number): { x: number; y: number } | null {
-  const map = w.map, n = map.size, i = tileOf(map, x, y), f = w.siege!.field;
-  let best = -1, bd = f[i];
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-    const j = i + dy * n + dx;
-    if ((dx || dy) && f[j] < bd && stepCost(w, i, j, dx, dy) < Infinity) { bd = f[j]; best = j; }
-  }
-  return best < 0 ? null : centreOf(map, best);
-}
+/** Steps to the nearest human, for every tile at once: one search serves all of the dead. */
+const spread = (w: World, g: Siege): void => void flow(w.map, g.field, humansOf(w).map(s => tileOf(w.map, s.x, s.y)), within);
 
 /** Where one of the dead walks: straight at a human it can walk straight to, along the field otherwise. */
 export function siegeWay(w: World, at: { x: number; y: number }, prey: Soldier | null): { x: number; y: number } | null {
   if (prey && far(prey, at) < 6 * TILE && clearWalk(w.map, at.x, at.y, prey.x, prey.y)) return prey;
-  return downhill(w, at.x, at.y) ?? prey;
+  return downhill(w.map, w.siege!.field, at.x, at.y) ?? prey;
 }
 
 // ── The dead ───────────────────────────────────────────────────────────────

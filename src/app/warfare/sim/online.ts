@@ -6,6 +6,8 @@
  * cannot leave a browser with half the truth. Nobody is sent more than the solo game would show them.
  * Pure TypeScript, no DOM: builders run on the server, `apply…` in the browser.
  */
+import { type BattleView, battleView, type Hold, sideIn } from './battle';
+import { type Building, solids } from './buildings';
 import { gunPaint, gunParts, itemFrom, itemView, learnGuns, learnPaint } from './bag';
 import { LOOT_REACH } from './loot';
 import { carried, type Head, type HeadOnBody, linesOn, type PriceLine } from './bounty';
@@ -202,6 +204,59 @@ export function kingNow(w: World): KingMsg {
 
 export function applyKing(w: World, m: KingMsg): void {
   w.king.king = m && newKing({ x: m[0], y: m[1] }, m[2], m[3]);
+}
+
+// ── The zone battle ('battle': the parts that changed, like your own soldier in the snapshots) ──
+
+/**
+ * A whole answer would be several kilobytes twice a second once both sides have built. Which way a gun looks changes
+ * with every shot and is no news by itself: the browser turns it by the 'fired' events.
+ */
+export interface BattleMsg extends Partial<Omit<BattleView, 'zones' | 'buildings'>> {
+  /** The first one after joining: forget what you had. */
+  all?: 1;
+  zones?: Hold[];
+  put?: Building[];
+  gone?: number[];
+  /** Who fights for whom, the unseen and the fallen too. */
+  sides?: Record<'humans' | 'hive', string[]>;
+}
+
+/** `told`: what this player knows by part, kept by the room; empty for somebody new. Null when nothing changed. */
+export function battleNews(w: World, id: string, told: Map<string, string>): BattleMsg | null {
+  const { zones, buildings, ...rest } = battleView(w, id)!, msg: BattleMsg = told.size ? {} : { all: 1 };
+  const isNew = (part: string, v: unknown) => { const said = JSON.stringify(v); if (told.get(part) === said) return false; told.set(part, said); return true; };
+  if (rest.phase !== 'over') { told.delete('win'); told.delete('board'); }
+  Object.assign(msg, Object.fromEntries(Object.entries(rest).filter(([part, v]) => isNew(part, v))));
+  const ids = [...w.soldiers.keys()], of = (side: string) => ids.filter(q => sideIn(w, q) === side), sides = { humans: of('humans'), hive: of('hive') };
+  if (isNew('sides', sides)) msg.sides = sides;
+  const held = zones.filter(z => isNew(`zone:${z.id}`, z)), put = buildings.filter(b => isNew(`built:${b.id}`, { ...b, rot: 0 }));
+  const stand = new Set(buildings.map(b => `built:${b.id}`)), gone = [...told.keys()].filter(k => k.startsWith('built:') && !stand.has(k));
+  for (const k of gone) told.delete(k);
+  if (held.length) msg.zones = held;
+  if (put.length) msg.put = put;
+  if (gone.length) msg.gone = gone.map(k => Number(k.slice('built:'.length)));
+  return Object.keys(msg).length ? msg : null;
+}
+
+export function applyBattle(w: World, meId: string, m: BattleMsg): void {
+  const b = w.battle;
+  if (!b) return;
+  const { all, zones, put = [], gone = [], sides, ...rest } = m;
+  if (zones) b.zones = b.zones.map(z => zones.find(q => q.id === z.id) ?? z);
+  const had = new Map((all ? [] : b.buildings.list).map(q => [q.id, q])), list = new Map(had);
+  for (const id of gone) list.delete(id);
+  for (const q of put) list.set(q.id, q);
+  b.buildings.list = [...list.values()];
+  // Only when something went up or came down: every shot at one is a new health, and the ground is indexed anew. A new battle counts from 1 again.
+  if (all || gone.length || put.some(q => { const was = had.get(q.id); return was?.x !== q.x || was.y !== q.y; })) solids(w, b.buildings);
+  if (sides) b.side = new Map((['humans', 'hive'] as const).flatMap(side => sides[side].map(id => [id, side] as const)));
+  const told: BattleView = { ...(all ? {} : b.told), ...rest, zones: b.zones, buildings: b.buildings.list } as BattleView;
+  if (told.phase !== 'over') { delete told.win; delete told.board; }
+  b.told = told;
+  b.phase = told.phase; b.until = told.until;
+  b.side.set(meId, told.side);
+  b.boost.set(meId, told.boost); // your full health goes by it
 }
 
 // ── Footprints in the ash ('tracks': each one once, when it is first in your sight; never whose it is) ──

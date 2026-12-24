@@ -8,6 +8,7 @@
  *
  * Each sound: file → loudness and distance → a low-pass (distance and walls) → left/right → the master volume.
  */
+import { sideIn } from '../sim/battle';
 import { audioHidden, guardAudioContext } from '../../shared/sound/audio-visibility';
 import { bodyOf, everybody } from '../sim/arena';
 import { handStats } from '../sim/bag';
@@ -364,6 +365,22 @@ export class WarSound {
         else if (e.what === 'turned') this.play('infected', undefined, 'siege', 0.7);
         else this.play(e.win === (bodyOf(this.world, me)?.risen ? 'dead' : 'humans') ? 'find_epic' : 'drum');
         break;
+      // The zone battle (sim/battle.ts): what buildings do is heard where they stand.
+      case 'battle': {
+        const side = this.world.battle && sideIn(this.world, me);
+        if (e.what === 'start') this.play('drum');
+        else if (e.what === 'taken') this.play(e.side === side ? 'find_rare' : 'infected', undefined, 'zone', 1);
+        else if (e.what === 'over') this.play(e.side === side ? 'find_epic' : 'drum');
+        break;
+      }
+      case 'fired': {
+        const at = { x: e.x1, y: e.y1 };
+        if (e.build === 'turret') this.play(shotSound('hornet', false), at, `f${Math.round(e.x1)}`, 0.5);
+        else if (e.build === 'cannon') this.play('blast', at, 'cannon', 0.7, 1.3);
+        else this.play('hit_flesh', at, 'spit', 1.2, 0.6);
+        break;
+      }
+      case 'razed': this.play('blast', e, 'razed', 0.9, 0.8); break;
       case 'howl': void this.need('night'); this.play('roar', e, 'howl', 0.8, 1.5); break;
       // The Anvil, the Lamplighter and the small things (sim/secret.ts). What the whole district hears is in both ears.
       case 'secret':

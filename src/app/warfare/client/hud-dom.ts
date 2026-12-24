@@ -401,7 +401,7 @@ export class WarHud {
     this.prop(this.map, 'show', String(f.map), () => { this.map.style.display = f.map ? '' : 'none'; });
     if (f.map && (world.time - this.mapAt >= 0.1 || world.time < this.mapAt)) {
       this.mapAt = world.time;
-      paintMap(this.map, world, me, f.mates ?? [], f.marks ?? [], true);
+      paintMap(this.map, world, me, f.mates ?? [], f.marks ?? [], !world.battle);
     }
   }
 }
@@ -456,7 +456,7 @@ export function paintMap(cv: HTMLCanvasElement, world: World, me: Soldier, mates
   g.save();
   g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); g.clip();
   if (view) g.translate(size / 2 - view.x * k, size / 2 - view.y * k);
-  if (world.map.battle) drawBattle(g, world.map.battle, k, size); else {
+  if (world.map.battle) drawBattle(g, world.map.battle, k, size, world.battle?.zones); else {
   const heat = ['#1b1712', '#211812', '#281813', '#2f1714', '#371514'];
   for (let h = 5; h >= 1; h--) {
     g.fillStyle = heat[h - 1];
