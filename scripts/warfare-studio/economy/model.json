@@ -37,6 +37,7 @@
     "hoursToDearest": [0.8, 4],
     "hoursToFirstSkin": [0.2, 1.5],
     "hoursToAllSkins": [20, 150],
+    "hoursToAllPatterned": [15, 110],
     "sinkShare": [0.55, 1.0],
     "exchangeTax": [0.01, 0.1],
     "arenaRtpMax": 0.99

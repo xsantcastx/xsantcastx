@@ -52,8 +52,23 @@ The name travels as the `name` Bag action and `names` in the bag state; neither 
 
 ## Tests
 
-`sim/gun-bars.spec.ts`, `sim/guns.spec.ts`, `e2e/play-warfare-guns.spec.ts` (seven screen sizes, nothing overlaps).
+`sim/gun-bars.spec.ts`, `sim/guns.spec.ts`, `e2e/play-warfare-guns.spec.ts` (nine screen sizes, nothing overlaps), `client/gun-parts.spec.ts`, `sim/gun-build.spec.ts`.
+
+## Parts, and what they say (2026-12-24, second round)
+
+- Eight mounts: muzzle, barrel, side, optic, under, magazine, grip, stock. New parts: long, short and heavy barrel; skeleton,
+  tactical and marksman stock; rubber and quick grip. Each trades something (a longer barrel reaches further and is slower to
+  raise). They are found in crates and on the dead, sell on the Exchange, and are lost with the gun like the rest.
+- The Mule 12 and the Warden keep their own barrel; the Warden and the Stag their own stock and grip (`sim/items.ts` `fits`).
+- Every part says what it does in words, green for better, red for worse (`client/gun-view.ts` `doesOf`). The list shows what
+  you carry as rows and the rest as small pictures you can ask about.
+- A gun is one baked mesh. `client/gun-parts.ts` drops the factory barrel, stock or grip out of it and hangs the new part at the
+  joint; the joints (`client/gun-joints.json`) come from the Forge: `python -m forge.gun_joints`. The same function dresses the
+  gun on this screen and in the street, for you and for others; phones draw only the parts that change another's outline.
+- `sim/gun-build.ts` keeps a gun choice as plain data (weapon, parts, skin) for modes that hand you a gun. It does not check that
+  you own the parts: that is the mode's rule. The war never uses it.
+- Patterned finishes: gun-skins.md.
 
 ## Open questions
 
-- More parts (barrels, stocks, grips), finishes, and attachments seen on the gun in the street: next.
+None.

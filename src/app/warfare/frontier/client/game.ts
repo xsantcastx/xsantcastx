@@ -234,6 +234,8 @@ export class FrontierGame {
   orders(o: 'follow' | 'guard'): void { order(this.w, o); this.w.events = this.w.events.filter(e => e.type !== 'lostRaid'); this.say(o, 'plain', undefined, 2); }
   attack(id: string): void {
     const no = raid(this.w, id);
+    // Nobody to send: back to the big buttons, where the one that makes fighters glows.
+    if (no === 'noArmy') { this.panel = 'home'; this.map = false; }
     if (no) return this.refuse(no);
     this.panel = 'home';
     this.map = false;
@@ -394,6 +396,11 @@ export class FrontierGame {
     if (raiding && !army(w, ME).used && makerOf(w, ME, small)) return p === 'army' ? say(me.salvage < d.cost ? 'save' : 'more', `card-${small}`) : say('more', p === 'home' ? 'army' : 'back');
     if (raiding) return ready ? say('form', form) : say(w.wins < 2 ? 'fight' : null);
     if (w.raids.some(x => x.on === ME)) return ready ? say('form', form) : say('defend');
+    if (p === 'attack') {
+      if (!w.units.some(u => u.owner === ME && u.kind !== 'hero')) return say('first', 'back');
+      const f = w.bases.filter(b => b.id !== ME && b.shieldUntil <= w.time && !b.beaten).sort((a, b) => a.level - b.level)[0];
+      return w.wins > 2 || !f ? say(null) : say('foe', `card-${f.id}`);
+    }
     const need = (job: 'mine' | 'small' | 'gun', hint: string) => {
       if (p === 'build') return me.salvage < BUILDINGS[kindFor(me.side, job)].cost ? say('save') : say(`${hint}Card`, `card-${kindFor(me.side, job)}`);
       return say(hint, p === 'home' ? 'build' : 'back');
@@ -409,7 +416,6 @@ export class FrontierGame {
     if (w.wins && !have('gun')) return need('gun', 'gun');
     if (w.jobs.some(j => j.owner === ME) && !w.wins) return say('hatching');
     if (w.wins > 2) return say(null);
-    if (p === 'attack') { const f = w.bases.filter(b => b.id !== ME && b.shieldUntil <= w.time && !b.beaten).sort((a, b) => a.level - b.level)[0]; return f ? say('foe', `card-${f.id}`) : say(null); }
     return say('attack', p === 'home' ? 'attack' : 'back');
   }
 

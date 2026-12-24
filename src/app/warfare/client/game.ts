@@ -40,6 +40,7 @@ import { ChatPanel } from './chat-ui';
 import { type BagCell, BagPanel, type BagPile, type BagView, cellsOf, RARITY_COLOR } from './bag-ui';
 import { type GunView, gunView, numbersWith } from './gun-view';
 import type { GunShot } from './gun-portrait';
+import { finishSwatch } from './fx/gun-finish';
 import type { Closeup } from './zombie-portrait';
 import type { ZombieLook } from '../sim/zombie-look';
 import { applyBagOp, type BagOp, bestMedicine, type Blip, handStats, heartbeat, reserveAmmo } from '../sim/bag';
@@ -51,7 +52,7 @@ import { addToBag } from '../sim/inventory';
 import { blade, BUTT, inHand } from '../sim/arms';
 import { beastOn, type BeastOn, canTurn, type FormId, FORMS, formOf, lasts, turnBack, turnInto } from '../sim/forms';
 import { BeastHud } from './beast-hud';
-import { skinKill, type SkinView, skinView } from '../sim/skins';
+import { skinDef, skinKill, type SkinView, skinView } from '../sim/skins';
 import type { StashView } from './stash-ui';
 import { kitView } from '../sim/kits';
 import { nextPagePrice, STASH, stashOf } from '../sim/stash';
@@ -2385,7 +2386,9 @@ export class WarfareGame {
   }
   gunView(uid: number): GunView | null { return this.me.alive && !this.me.risen ? gunView(this.world, this.me, uid) : null; }
   gunWith(uid: number, mount: Mount, id: string | null) { return numbersWith(this.world, this.me, uid, mount, id); }
-  gunShot(v: GunView, w: number, h: number): Promise<GunShot | null> { return this.view.gunShot(v.weapon, v.mounts.flatMap(m => (m.att ? [[m.mount, m.att] as const] : [])), v.skin.color, w, h); }
+  gunShot(v: GunView, w: number, h: number): Promise<GunShot | null> { return this.view.gunShot(v.weapon, v.mounts.flatMap(m => (m.att ? [[m.mount, m.att] as const] : [])), v.skin.color ? skinDef(v.skin.id) : undefined, w, h); }
+  /** A patterned skin as a CSS background; '' for a plain one. */
+  skinArt(id: string): string { const s = skinDef(id); return s ? finishSwatch(s) : ''; }
   gunRoom(): Promise<HTMLCanvasElement | null> { return this.view.gunRoom(); }
   nameGun(uid: number, raw: string): boolean { return this.bagOp({ op: 'name', uid, name: cleanName(raw, GUN_NAME_MAX) ?? '' }); }
 

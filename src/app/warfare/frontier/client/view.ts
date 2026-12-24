@@ -432,11 +432,11 @@ export class FrontierView {
       if (!on(p)) continue;
       const down = base.beaten || base.shieldUntil > w.time;
       say(this.labels.name(base.id), p.x, p.y, small ? 14 : 17, down ? 'rgb(170 160 145)' : `#${new Color(SIDE_COLOR[base.side]).lerp(new Color(0xffffff), 0.35).getHexString()}`);
-      if (base.id !== ME && !down) this.skulls(p.x, p.y + 15, Math.min(6, base.level));
+      if (base.id !== ME && !down) this.skulls(p.x, p.y + 15, Math.min(3, base.level));
     }
     if (this.mode === 'claim') for (const l of freeLands(w)) { const p = this.screen(l.x, 0, l.y), s = 1 + 0.05 * Math.sin(uTime.value * 3); say(this.labels.pick, p.x, p.y + 5, (this.w < 700 ? 15 : 20) * s, 'rgb(255 240 205)'); }
   }
-  /** How hard a neighbour is: one mark for each level. */
+  /** How hard a neighbour is: one mark for each level, three at most. */
   private skulls(x: number, y: number, n: number): void {
     const g = this.pen;
     for (let i = 0; i < n; i++) {
