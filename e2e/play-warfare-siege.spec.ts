@@ -8,6 +8,7 @@ interface Hooks {
   siege(): { phase: string; side: string; round: number; wave: number; humans: number; win?: string };
   siegeJump(to: 'dusk' | 'wave' | 'last' | 'dawn'): void;
   ash(n: number): void;
+  hurt(n: number): void;
   forged(): { level: number; ash: number };
   secret(): { stage: number; lanterns: { lit: boolean }[] } | null;
   stageSecret(at: 'anvil' | 'lantern', i?: number, off?: number): void;
@@ -104,7 +105,8 @@ for (const [name, viewport] of [['a small screen', { width: 640, height: 400 }],
     await page.setViewportSize(viewport);
     await enter(page);
     await call(page, h => h.siegeJump('dusk'));
-    await call(page, h => { h.stageSecret('anvil'); h.ash(300); });
+    // Health to stand still in the street among them: whoever dies is no longer paid at the end.
+    await call(page, h => { h.hurt(-1e6); h.stageSecret('anvil'); h.ash(300); });
     const use = async (done: () => Promise<boolean>) => {
       await expect.poll(async () => { if (await done()) return true; await page.keyboard.press('KeyE', { delay: 250 }); return done(); }, { timeout: 30_000 }).toBe(true);
     };
@@ -117,6 +119,7 @@ for (const [name, viewport] of [['a small screen', { width: 640, height: 400 }],
     expect((await call(page, h => h.secret()))!.stage).toBe(1);
     await call(page, h => { h.stageSecret('anvil', 0, 3); h.feedAnvil(); });
     await expect.poll(() => call(page, h => h.secret()!.stage), { timeout: 30_000 }).toBe(2);
+    expect((await call(page, h => h.siege())).side).toBe('humans');
     await call(page, h => h.layBoss());
     expect((await call(page, h => h.secret()))!.stage).toBe(3);
     expect((await call(page, h => h.forged())).level).toBe(3);
