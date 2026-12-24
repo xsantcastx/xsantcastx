@@ -1,7 +1,7 @@
 import { circleFree } from './map';
 import { HAVEN_RADIUS, MAP_PX, TILE } from './rules';
 import { drainLedger } from './ledger';
-import { accept, decline, invite, leave, PARTY_MAX, partyOf, sameParty, INVITE_TTL_S } from './party';
+import { accept, decline, invite, join, leave, PARTY_MAX, partyOf, sameParty, INVITE_TTL_S } from './party';
 import { chatRecipients, cleanChat, CHAT_MAX, createBucket, maskProfanity, NEARBY_TILES, recordChat, takeToken } from './chat';
 import { addSoldier, createWorld, step, type SoldierInput } from './world';
 
@@ -49,6 +49,20 @@ describe('Warfare parties', () => {
     expect(kinds).toContain('partyCreate');
     expect(kinds).toContain('partyJoin');
     expect(kinds.filter(k => k === 'partyLeave').length).toBe(2);
+  });
+
+  it('a friend who comes by the invite link is in at once, never beyond four', () => {
+    const { w } = front(6);
+    expect(join(w, 's0', 's0')).toBeNull();
+    expect(join(w, 's1', 'nobody')).toBeNull();
+    expect(invite(w, 's5', 's1')).toBe('sent');
+    expect(join(w, 's1', 's0')!.members).toEqual(['s0', 's1']);
+    expect(accept(w, 's1')).toBeNull(); // the other invite went with it
+    expect(join(w, 's1', 's5')).toBeNull(); // leave first
+    expect(join(w, 's2', 's1')!.leader).toBe('s0'); // any member's link leads to the same party
+    expect(join(w, 's3', 's0')!.members.length).toBe(PARTY_MAX);
+    expect(join(w, 's4', 's0')).toBeNull();
+    expect(partyOf(w, 's4')).toBeNull();
   });
 
   it('holds at most four, and a soldier in a party must leave it first', () => {

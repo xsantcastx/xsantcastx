@@ -107,7 +107,7 @@
 
 /* Everything in the DOM sits over both canvases; the Locker over the HUD. */
 .wf-loading { z-index: 1; }
-.wf-menu-btn, .wf-touch-btns, .wf-h { z-index: 2; }
+.wf-menu-btn, .wf-share, .wf-touch-btns, .wf-h { z-index: 2; }
 .wf-locker { z-index: 3; }
 
 /* The Locker button: small, top-left (the minimap is gone; the map is an item). */
@@ -116,6 +116,12 @@
   top: max(20px, env(safe-area-inset-top));
   left: max(20px, env(safe-area-inset-left));
   width: 96px;
+}
+/* Invite a friend: beside the Locker button, only in Haven. On phones it goes under the Bag button. */
+.wf-share {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  left: calc(max(20px, env(safe-area-inset-left)) + 104px);
 }
 
 /*
@@ -160,9 +166,9 @@
 
 .wf-h { position: absolute; inset: 0; pointer-events: none; font-family: var(--wf-sans); }
 /* The Locker covers the war zone; the HUD steps aside while it is open. */
-.wf-h.wf-h-off, .wf-bag.wf-h-off, .wf-menu-btn.wf-h-off { visibility: hidden; }
+.wf-h.wf-h-off, .wf-bag.wf-h-off, .wf-menu-btn.wf-h-off, .wf-share.wf-h-off { visibility: hidden; }
 /* At the Arena: Lucky's plates take the screen. In the pit you keep your orbs and the thumb buttons that work there. */
-:host(.wf-pit) .wf-chat, :host(.wf-pit) .wf-bag, :host(.wf-pit) .wf-menu-btn, :host(.wf-rail) .wf-h, :host(.wf-rail) .wf-touch-btns { visibility: hidden; }
+:host(.wf-pit) .wf-chat, :host(.wf-pit) .wf-bag, :host(.wf-pit) .wf-menu-btn, :host(.wf-pit) .wf-share, :host(.wf-rail) .wf-h, :host(.wf-rail) .wf-touch-btns { visibility: hidden; }
 :host(.wf-pit) .wf-touch-btns [data-war], :host(.wf-pit) .wf-touch-btns .wf-throw { display: none; }
 /* The HUD canvas draws its own crosshair at the mouse. */
 .wf-hud { cursor: none; }
@@ -224,6 +230,7 @@
 @media (max-width: 700px) and (min-height: 521px) and (max-height: 640px) {
   .wf-rank.wf-r-touch { top: calc(max(4px, env(safe-area-inset-top)) + 146px); }
   :host:has(.wf-rank:not([hidden])) ::ng-deep .wf-chat:not(.wf-c-open) .wf-c-toggle { visibility: hidden; }
+  :host:has(.wf-rank:not([hidden])) .wf-share { visibility: hidden; }
 }
 
 /* The one notice that matters now, and the kill line under it. */
@@ -298,6 +305,7 @@
  */
 @media (max-width: 700px), (max-height: 520px) {
   .wf-menu-btn { top: calc(max(8px, env(safe-area-inset-top)) + 92px); left: max(8px, env(safe-area-inset-left)); }
+  .wf-share { top: calc(max(8px, env(safe-area-inset-top)) + 144px); left: auto; right: max(8px, env(safe-area-inset-right)); width: 96px; padding: 0 4px; font-size: 0.68rem; line-height: 1.15; letter-spacing: 0.04em; }
   :host ::ng-deep .wf-h-orb { width: 84px; height: 84px; bottom: auto; top: max(4px, env(safe-area-inset-top)); }
   :host ::ng-deep .wf-h-orb-hp { left: max(4px, env(safe-area-inset-left)); }
   :host ::ng-deep .wf-h-orb-ar { right: max(4px, env(safe-area-inset-right)); }
@@ -317,6 +325,7 @@
 /* Phone on its side: the Locker goes beside the health orb; the notice in the top strip between the corners. */
 @media (max-height: 520px) {
   .wf-menu-btn { top: max(8px, env(safe-area-inset-top)); left: calc(max(8px, env(safe-area-inset-left)) + 100px); }
+  .wf-share { top: calc(max(8px, env(safe-area-inset-top)) + 52px); right: calc(max(8px, env(safe-area-inset-right)) + 100px); }
   :host ::ng-deep .wf-h-notes { top: max(8px, env(safe-area-inset-top)); bottom: auto; left: 212px; right: 212px; }
   :host ::ng-deep .wf-h-chip { text-wrap: balance; }
 }
@@ -930,6 +939,7 @@
 :host ::ng-deep .wf-b-snew.wf-b-c-poor { color: rgb(230 80 64); }
 :host ::ng-deep .wf-b-sort { margin-left: auto; }
 :host ::ng-deep .wf-b-safe { margin: 6px 0 0; text-align: center; font: 400 16px var(--wf-serif); color: var(--wf-good); }
+:host ::ng-deep .wf-b-safe.wf-b-c-poor { color: rgb(240 110 92); }
 :host ::ng-deep .wf-b-kits { display: none; }
 :host ::ng-deep .wf-b-kitting :is(.wf-b-stabs, .wf-b-grid) { display: none; }
 /* As big as the page it stands in for, so nothing jumps. */

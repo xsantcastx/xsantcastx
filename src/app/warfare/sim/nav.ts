@@ -22,13 +22,21 @@ function floorOf(map: WarMap): Uint8Array {
   if (!f) {
     const n = map.size;
     f = new Uint8Array(n * n);
-    for (let i = 0; i < n * n; i++) {
-      const t = map.tiles[i];
-      f[i] = t === Tile.Door || t === Tile.Window ? 2 : circleFree(map, (i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE, SOLDIER_RADIUS) ? 1 : 0;
-    }
+    for (let i = 0; i < n * n; i++) f[i] = footing(map, i);
     standable.set(map, f);
   }
   return f;
+}
+
+const footing = (map: WarMap, i: number): number => {
+  const n = map.size, t = map.tiles[i];
+  return t === Tile.Door || t === Tile.Window ? 2 : circleFree(map, (i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE, SOLDIER_RADIUS) ? 1 : 0;
+};
+
+/** Something solid went up or came down within `r` px of (x, y): paths take it into account from now on. */
+export function replan(map: WarMap, x: number, y: number, r: number): void {
+  const f = floorOf(map), reach = r + SOLDIER_RADIUS, at = (v: number) => Math.max(0, Math.min(map.size - 1, Math.floor(v / TILE)));
+  for (let ty = at(y - reach); ty <= at(y + reach); ty++) for (let tx = at(x - reach); tx <= at(x + reach); tx++) f[ty * map.size + tx] = footing(map, ty * map.size + tx);
 }
 
 /** Can a soldier walk through this tile now (opening a shut door on the way)? */

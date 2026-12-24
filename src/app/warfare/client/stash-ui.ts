@@ -72,7 +72,9 @@ export class StashPage {
     if (!v.kits) this.kitsOn = false;
     this.panel.classList.toggle('wf-b-kitting', this.kitsOn);
     this.panel.style.setProperty('--rows', String(v.rows));
-    this.safe.textContent = this.t(!this.kitsOn ? 'warfare.stash.safe' : v.kits!.some(k => k?.lines.some(l => l.lack)) ? 'warfare.kit.missing' : 'warfare.kit.hint');
+    const lack = this.kitsOn && v.kits!.some(k => k?.lines.some(l => l.lack));
+    this.safe.classList.toggle('wf-b-c-poor', lack);
+    this.safe.textContent = this.t(lack ? 'warfare.kit.missing' : this.kitsOn ? 'warfare.kit.hint' : 'warfare.stash.safe');
     if (this.kitsOn) { this.drawKits(v.kits!); return; }
     if (this.want && v.pages[this.want]) { this.page = this.want; this.want = 0; }
     this.page = Math.min(this.page, v.pages.length - 1);
