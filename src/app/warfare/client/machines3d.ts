@@ -254,7 +254,7 @@ export class MachineArt {
     this.marked(world, t, dt, eyes);
     this.fx.update(t);
     this.rotors();
-    for (const m of this.lights) m.emissiveIntensity = 2.6 - 1.2 * eyes.day;
+    for (const m of this.lights) m.emissiveIntensity = 1.7 - 0.8 * eyes.day;
   }
 
   private keep(m: Mech): void { this.mechs.set(m.id, m); this.figs.set(m.id, m.fig); }
