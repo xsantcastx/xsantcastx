@@ -7,7 +7,9 @@
  */
 import type { ChatChannel } from './chat';
 import type { WarEvent } from './world';
+import { cleanBuild } from './gun-build';
 import type { Stance, WeaponId } from './rules';
+import { cleanLook } from './zombie-look';
 import type { BagOp } from './bag';
 import { GUN_NAME_MAX } from './guns';
 import { tradeables } from './exchange';
@@ -348,6 +350,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
     case 'siege': return r['do'] === 'again' ? { op: 'siege', do: 'again' } : r['do'] === 'first' && typeof r['on'] === 'boolean' ? { op: 'siege', do: 'first', on: r['on'] } : null;
     case 'raid': return r['do'] === 'ready' ? { op: 'raid', do: 'ready' } : r['do'] === 'go' && typeof r['own'] === 'boolean' ? { op: 'raid', do: 'go', own: r['own'] } : null;
     case 'battle': return sanitizeBattleOp(r);
+    case 'bring': return { op: 'bring', ...(r['gun'] ? { gun: cleanBuild(r['gun']) } : {}), ...(r['look'] ? { look: cleanLook(r['look']) } : {}) };
     case 'banner': return BANNERS.some(b => b.id === r['id']) ? { op: 'banner', id: r['id'] as string } : null;
     case 'sell': return uid !== null ? { op: 'sell', uid } : null;
     case 'buy': return typeof r['id'] === 'string' && STOCK.some(o => o.id === r['id']) ? { op: 'buy', id: r['id'] } : null;

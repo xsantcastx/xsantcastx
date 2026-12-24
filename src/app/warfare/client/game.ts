@@ -77,6 +77,8 @@ import { SkillCards } from './skill-cards';
 import type { SkillOp, SkillTreeScreen } from './skill-ui';
 import { bestRarity } from './loot-beams';
 import { WarSound } from './sound';
+import { keepBuild, savedBuild } from './bring';
+import { madeLook, savedLook } from './zombie-closet';
 import { BATTLE, battleStart, type BattleView, battleView, hiveHp, sideIn, zoneDef } from '../sim/battle';
 import { safeBase } from '../sim/battle-map';
 import type { Mode } from '../mode-picker.component';
@@ -181,6 +183,8 @@ export interface GameHost {
   /** Where the Bag screen and its phone button go (bag-ui.ts). */
   bag: HTMLElement;
   /** Where the three cards of a new skill point go (skill-cards.ts), and the skill tree's screen (skill-ui.ts). */
+  /** The button over the health orb that opens the skill tree. */
+  level: HTMLButtonElement;
   cards: HTMLElement;
   skills: HTMLElement;
   /** Where the button that turns you into your creature goes (beast-hud.ts). */
@@ -362,6 +366,7 @@ export class WarfareGame {
   private seq = 0;
   private recap: Recap | null = null;
   private savedAt = 0;
+  private keptAt = 0;
   private readonly cards: SkillCards;
   /** The skill tree's screen, loaded the first time it is opened. */
   private tree: SkillTreeScreen | null = null;
@@ -401,8 +406,9 @@ export class WarfareGame {
     if (raid) this.me.alive = false; // at the gate until they go in (sim/raid.ts)
     if (!server && !round) this.world.fame = readFame(readHall()) ?? this.world.fame;
     this.net = server ? new FrontNet(server, this.me.name, ME, { war: FRONT_ROOM, siege: SIEGE_ROOM, battle: BATTLE_ROOM, raid: RAID_ROOM }[host.mode]) : null;
+    if (this.net) this.net.onWelcome = () => this.bring(); else this.bring();
     this.view = new WarScene(glCanvas, this.world, ME, host.touch);
-    void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => { this.shown = true; host.onReady(); }); }); // one frame later, so it is drawn
+    void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => { this.shown = true; host.onReady(); this.sayGun(); }); }); // one frame later, so it is drawn
     this.dom = new WarHud(host.hud);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
     this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
@@ -475,6 +481,18 @@ export class WarfareGame {
       this.tree = new m.SkillTreeScreen(this.host.skills, { t: this.host.t, touch: this.host.touch, live: !!this.net, siege: !!this.world.siege, close: () => this.setSkills(false), act: op => this.skillOp(op) });
       this.tree.opened(this.me.skills);
     }).catch(err => { console.warn('[warfare] the skill tree did not load', err); this.setSkills(false); });
+  }
+
+  private levelWas = '';
+
+  /** The way into the skill tree on the health orb: away at 0, lit while a point waits. */
+  private showLevel(n: number, waiting: boolean): void {
+    if (this.levelWas === (this.levelWas = `${n}:${waiting}`)) return;
+    const b = this.host.level;
+    b.hidden = !n;
+    b.classList.toggle('wf-lvl-new', waiting);
+    b.title = `${this.host.t('warfare.skills.title')} · ${this.host.t('warfare.skills.level', { n })}`;
+    b.setAttribute('aria-label', b.title);
   }
 
   private skillOp(op: SkillOp): void {
@@ -588,6 +606,17 @@ export class WarfareGame {
 
   /** From the Locker: skip the first-steps guide, or start it again. */
   setGuide(on: boolean): void { this.guide.set(on); if (on) this.formHints.again(); }
+
+  /** The zombie you made and, in the other modes, a copy of the gun you built in the war (sim/bring.ts). */
+  private bring(): void {
+    const gun = this.war ? null : savedBuild(), look = madeLook();
+    this.me.look = savedLook();
+    if (gun || look) this.bagOp({ op: 'bring', ...(look ? { look } : {}), ...(gun ? { gun } : {}) });
+  }
+  private sayGun(): void {
+    const gun = this.war ? null : savedBuild();
+    if (gun && !this.me.risen) this.tell(this.host.t('warfare.bring.gun', { gun: this.host.t(`warfare.gun.${gun.weapon}`) }));
+  }
 
   /** Offline, your soldier lives on this device (profile.ts). */
   private save(): void {
@@ -938,6 +967,7 @@ export class WarfareGame {
     }
     this.formHints.update(dt, canTurn(this.world, this.me), !!beastOn(this.me), this.shown && !this.treeOpen && !this.bag.isOpen && !this.menu && !this.watching && !this.inspecting);
     this.news = { killed: false, looted: false, traded: false };
+    if (this.war && !this.world.raid && this.world.time - this.keptAt >= 2) { this.keptAt = this.world.time; keepBuild(this.world, this.me); }
     if (this.world.time - this.savedAt >= SAVE_S || this.world.time < this.savedAt) this.save();
     this.readBounties();
     this.social.update(this.world.time);
@@ -1980,7 +2010,7 @@ export class WarfareGame {
     const g = this.ctx;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
-    if (this.atGate) { this.living = false; this.prompts = []; this.tagHits = []; g.fillStyle = 'rgba(8,6,5,0.6)'; g.fillRect(0, 0, this.w, this.h); return; }
+    if (this.atGate) { this.living = false; this.showLevel(0, false); this.prompts = []; this.tagHits = []; g.fillStyle = 'rgba(8,6,5,0.6)'; g.fillRect(0, 0, this.w, this.h); return; }
     // The dark closes in at the edges.
     const v = g.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.3, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
     v.addColorStop(0, 'rgba(0,0,0,0)');
@@ -2024,6 +2054,7 @@ export class WarfareGame {
     if (this.treeOpen && (!living || this.pit)) this.setSkills(false);
     if (this.treeOpen) this.tree?.update(me.skills, me.inSafe);
     this.cards.update(living && !this.pit && !this.world.battle && !this.bag.isOpen && !this.treeOpen && !this.inspecting && !this.trip?.outAt ? points : null, me.skills, !!this.world.siege);
+    this.showLevel(living && !this.pit && !this.world.battle ? levelOf(me) : 0, points > 0);
     if (!me.alive) this.cards.died();
     this.showBeast(living && !this.pit && this.war);
     this.drawHitArcs();
@@ -2400,6 +2431,7 @@ export class WarfareGame {
   closeZombieMaker(): void {
     if (!this.making) return;
     this.making = false;
+    this.bring();
     this.view.closeCloset();
     this.host.onZombieMaker(false);
   }
@@ -2906,6 +2938,8 @@ export class WarfareGame {
       /** The zone battle as you know it, and jumps in it (offline). */
       battle: () => ({ ...this.field, screen: this.fieldShown, round: this.world.battle?.round, time: this.world.time, crowd: this.world.zombies.length, hp: this.me.hp }),
       battleJump: (to: 'fight' | 'win' | 'lose') => { const b = this.world.battle!; if (to !== 'fight') for (const z of b.zones) { z.owner = (to === 'win') === (sideIn(this.world, ME) === 'hive') ? 'hive' : 'humans'; z.by = null; } b.until = Math.min(b.until, this.world.time); },
+      /** What is on your main gun. */
+      brought: () => gunRecord(this.world.armory, this.me.guns[0].serial)!.attachments.map(a => a.id).sort(),
       battlePower: (n: number) => { this.world.battle!.power.set(ME, n); },
       /** Stand at a zone (it becomes yours when `mine`), at its spot number `k` when given. */
       battleGo: (zone: string, k?: number, mine = true) => {
@@ -3140,7 +3174,7 @@ export class WarfareGame {
       skills: () => ({ level: levelOf(this.me), build: this.me.skills?.build ?? null, left: pointsLeft(this.me), got: [...this.me.skills?.got ?? []] }),
       openSkills: () => this.setSkills(true),
       /** A new life after one that ended with these skills (playtests). */
-      reborn: (got: string[]) => { this.me.skills = wiped({ xp: 0, got }); this.cards.died(); },
+      reborn: (got: string[]) => { this.me.skills = wiped({ xp: 0, got }); this.me.hp = SOLDIER_HP; this.cards.died(); },
       /** Your creature: which, whether you are it, its charge, health, hits and big moves, and the line the guide says. */
       beast: () => { const on = beastOn(this.me); return { form: formOf(this.me), on: on && { id: on.id, hp: on.hp, max: on.max, hits: on.hits, moves: on.moves, left: on.until - this.world.time }, charge: this.me.beast?.charge ?? null, hint: this.formHints.now }; },
       /** Set its charge (screenshots). */

@@ -6,6 +6,8 @@ import { matchMaker, type Server } from '@colyseus/core';
 import { type BagStateMsg, SIEGE_ROOM, type RosterMsg, type SnapshotMsg } from '../../src/app/warfare/sim/protocol';
 import { forge, payAsh } from '../../src/app/warfare/sim/anvil';
 import { lightLantern } from '../../src/app/warfare/sim/secret';
+import type { LookMsg } from '../../src/app/warfare/sim/online';
+import { randomLook } from '../../src/app/warfare/sim/zombie-look';
 import { humansOf, SIEGE, type SiegeView } from '../../src/app/warfare/sim/siege';
 import { frontConfig } from '../src/front-room';
 import { startServer } from '../src/index';
@@ -14,17 +16,18 @@ import { MemorySoldiers, soldierId, SoldierVault } from '../src/soldier-store';
 
 const port = 26000 + Math.floor(Math.random() * 2000);
 const token = (c: string) => c.repeat(48);
-interface Seat { room: ClientRoom; id: string; view: SiegeView | null; roster: RosterMsg; events: string[]; secret: string[]; bag: BagStateMsg | null }
+interface Seat { room: ClientRoom; id: string; view: SiegeView | null; roster: RosterMsg; events: string[]; secret: string[]; bag: BagStateMsg | null; looks: LookMsg }
 let server: Server, room: SiegeRoom, a: Seat, b: Seat;
 
 async function join(name: string, secret: string): Promise<Seat> {
   const r = await new Client(`ws://127.0.0.1:${port}`).joinOrCreate(SIEGE_ROOM, { name, token: secret });
-  const seat: Seat = { room: r, id: '', view: null, roster: {}, events: [], secret: [], bag: null };
+  const seat: Seat = { room: r, id: '', view: null, roster: {}, events: [], secret: [], bag: null, looks: {} };
   r.onMessage('*', () => {});
   r.onMessage('welcome', (m: { id: string }) => { seat.id = m.id; });
   r.onMessage('roster', (m: RosterMsg) => { seat.roster = m; });
   r.onMessage('siege', (m: SiegeView) => { seat.view = m; });
   r.onMessage('snap', (m: SnapshotMsg) => { for (const e of m.e) { if (e.type === 'siege') seat.events.push(e.what); if (e.type === 'secret') seat.secret.push(e.what); } });
+  r.onMessage('look', (m: LookMsg) => { Object.assign(seat.looks, m); });
   r.onMessage('bag', (m: BagStateMsg) => { seat.bag = m; });
   return seat;
 }
@@ -66,6 +69,17 @@ test('each knows their own Ash, the Anvil\'s place, their gun\'s level, and only
   await until('everybody hears of a lantern', () => a.secret.includes('lantern') && b.secret.includes('lantern'));
 });
 
+test('you start with a copy of your own gun, and a friend is told which zombie you made', async () => {
+  const look = randomLook(() => 0.99);
+  a.room.send('bag', { op: 'bring', gun: { weapon: 'hornet', atts: { optic: 'red_dot' } }, look });
+  await until('the gun', () => room.world.soldiers.get(a.id)!.guns[0].id === 'hornet');
+  await until('the bag says so', () => !!a.bag && JSON.stringify(a.bag).includes('red_dot'));
+  room.world.soldiers.get(b.id)!.x = room.world.soldiers.get(a.id)!.x;
+  room.world.soldiers.get(b.id)!.y = room.world.soldiers.get(a.id)!.y;
+  await until('the friend sees the gun', () => b.looks[a.id]?.guns[0] === 'hornet');
+  assert.equal(b.looks[a.id].zombie, undefined, 'still a human');
+});
+
 test('whoever asks turns first, and everybody hears it', async () => {
   a.room.send('bag', { op: 'siege', do: 'first', on: true });
   await until('the server heard', () => a.view?.eager === true);
@@ -73,6 +87,8 @@ test('whoever asks turns first, and everybody hears it', async () => {
   room.world.time = room.world.siege!.until;
   await until('the news', () => a.events.includes('first') && b.events.includes('first'));
   assert.ok(room.world.soldiers.get(a.id)!.risen);
+  Object.assign(room.world.soldiers.get(b.id)!, { x: room.world.soldiers.get(a.id)!.x, y: room.world.soldiers.get(a.id)!.y });
+  await until('the friend knows my zombie', () => b.looks[a.id]?.zombie?.body === randomLook(() => 0.99).body);
   await until('the dead smell the living', () => !!a.view?.scent);
   assert.equal(b.view!.scent, undefined, 'the living do not');
 });

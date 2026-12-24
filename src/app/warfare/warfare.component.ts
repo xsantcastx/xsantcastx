@@ -82,6 +82,7 @@ export class WarfareComponent {
   private readonly bagHost = viewChild.required<ElementRef<HTMLElement>>('bag');
   private readonly cardsHost = viewChild.required<ElementRef<HTMLElement>>('cards');
   private readonly skillsHost = viewChild.required<ElementRef<HTMLElement>>('skills');
+  private readonly levelHost = viewChild.required<ElementRef<HTMLButtonElement>>('level');
   private readonly beastHost = viewChild.required<ElementRef<HTMLElement>>('beastBtn');
 
   readonly started = signal(false);
@@ -214,6 +215,7 @@ export class WarfareComponent {
           hud: this.hud().nativeElement,
           chat: this.chat().nativeElement,
           bag: this.bagHost().nativeElement,
+          level: this.levelHost().nativeElement,
           cards: this.cardsHost().nativeElement,
           skills: this.skillsHost().nativeElement,
           beast: this.beastHost().nativeElement,
@@ -231,7 +233,7 @@ export class WarfareComponent {
     return this.i18n.translate(key, vars);
   }
 
-  /** From the Locker to the skill tree; on a phone once the tap that asked is over. */
+  /** From the Locker or the health orb to the skill tree; on a phone once the tap that asked is over. */
   openSkills(): void {
     if (this.menuOpen()) this.toggleMenu();
     setTimeout(() => this.game?.setSkills(true), this.touch() ? 300 : 0);

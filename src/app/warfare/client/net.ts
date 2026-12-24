@@ -206,6 +206,9 @@ export class FrontNet {
     void this.connect();
   }
 
+  /** In, for the first time or again: what the server has to hear from you first. */
+  onWelcome?: () => void;
+
   private async connect(): Promise<void> {
     const attempt = ++this.attempt;
     clearTimeout(this.patience);
@@ -246,6 +249,7 @@ export class FrontNet {
         this.loss = null;
         this.tries = 0;
         this.doors = m.doors ?? null;
+        this.onWelcome?.();
       });
       on<RosterMsg>('roster', m => { this.roster = m; this.rosterIn = true; });
       on<SnapshotMsg>('snap', m => { this.inbox.push(m); this.heardAt = performance.now() / 1000; });

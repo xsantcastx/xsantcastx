@@ -2,8 +2,8 @@
  * gun-build.ts — a gun put together before the round (Zombies vs Humans): which gun, what is on it and its finish.
  *
  * A build is plain JSON the client keeps (BUILD_KEY) and may send, so `cleanBuild` reads it as junk until proven.
- * `applyBuild` makes a gun out of nothing, so only the mode calls it, when it starts a round. Never wire it to a BagOp
- * or a message (sim/protocol.ts): in the war every gun is found, bought or taken.
+ * `applyBuild` makes a gun out of nothing, so only the modes that keep nothing call it (sim/bring.ts). Never let the
+ * war reach it: there every gun is found, bought or taken.
  *
  * Whether the player has earned the gun, a part or the finish is not known here: a mode that sells them asks first.
  * Pure TypeScript, no DOM: the server runs it too.
