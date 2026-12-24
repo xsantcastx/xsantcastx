@@ -1,0 +1,32 @@
+{
+  "id": "machine_android",
+  "kind": "character",
+  "maker": "machines_android",
+  "clips": "soldier",
+  "clips_from": "player",
+  "about": "The machines' android: a soldier's skeleton in scraped dark steel, one cold light in the visor and an orange core slit at the back. Same bones, weapon socket and clips as characters/player.glb; every part rigid on one bone.",
+  "tags": ["machine", "robot", "npc", "android"],
+  "body": {"height": 1.8},
+  "texture": 512,
+  "game": {"color": 512, "normal": 512, "rough": 256},
+  "lods": {"ratios": [0.5, 0.25], "error": [0.015, 0.03], "maps": [512, 256]},
+  "materials": {
+    "plate": {"kind": "metal_painted", "color": "#2d3339", "wear": 0.3, "dirt": 0.5},
+    "hazard": {"kind": "metal_painted", "color": "#8f6216", "wear": 0.3, "dirt": 0.7},
+    "frame": {"kind": "gunmetal", "color": "#17191d", "wear": 0, "dirt": 0.4},
+    "steel": {"kind": "gunmetal", "color": "#4d545b", "wear": 0, "dirt": 0.5},
+    "glass": {"kind": "polymer", "color": "#08090c", "wear": 0, "dirt": 0},
+    "rag": {"kind": "cloth_torn", "color": "#4c1c16", "wear": 0.3, "dirt": 0.5},
+    "light": {"kind": "eyes_glow", "color": "#bfe8ff", "emit": 0.45, "wear": 0, "dirt": 0},
+    "core": {"kind": "eyes_glow", "color": "#ff8a30", "emit": 0.45, "wear": 0, "dirt": 0}
+  },
+  "variants": {
+    "sand": {"materials": {
+      "plate": {"color": "#6a5237", "dirt": 0.75},
+      "frame": {"color": "#231811"},
+      "steel": {"color": "#4f3b2b", "dirt": 0.8},
+      "hazard": {"color": "#6e2a16"},
+      "rag": {"color": "#3a3a30"}
+    }}
+  }
+}
