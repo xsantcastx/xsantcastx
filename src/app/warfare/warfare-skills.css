@@ -3,6 +3,23 @@
  * Angular, hence ::ng-deep. Dark slate under wrought iron, gold where you have been: the Locker's and the Bag's own look.
  */
 
+/* Your level on the health orb is the way in: the whole orb takes the press, and a small web says what it opens. */
+.wf-lvl { position: absolute; z-index: 2; left: calc(max(8px, env(safe-area-inset-left)) + 28px); bottom: calc(max(6px, env(safe-area-inset-bottom)) + 28px); width: 120px; height: 120px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.wf-lvl[hidden] { display: none; }
+.wf-lvl.wf-h-off { visibility: hidden; }
+.wf-lvl svg { position: absolute; left: 50%; bottom: -8px; width: 34px; height: 34px; margin-left: -17px; border-radius: 50%; border: 2px solid rgb(176 138 74); background: rgb(28 20 13); box-shadow: 0 0 0 1px rgb(0 0 0), 0 2px 6px rgb(0 0 0 / 0.8); box-sizing: border-box; fill: rgb(255 219 138); }
+.wf-lvl path { fill: none; stroke: rgb(176 138 74); stroke-width: 3; }
+.wf-lvl kbd { position: absolute; left: calc(50% + 14px); bottom: -10px; min-width: 18px; padding: 0 4px; text-align: center; font: 700 12px/16px var(--wf-display); color: rgb(28 18 8); background: rgb(224 190 120); border: 1px solid rgb(0 0 0); border-radius: 3px; }
+.wf-lvl:hover svg { filter: brightness(1.35); }
+.wf-lvl:focus-visible { outline: 3px solid var(--wf-ember); }
+.wf-lvl-new svg { border-color: rgb(255 214 130); animation: wf-lvl-lit 1.4s ease-in-out infinite; }
+@keyframes wf-lvl-lit { 50% { box-shadow: 0 0 0 1px rgb(0 0 0), 0 0 0 5px rgb(255 190 80 / 0.55), 0 0 18px rgb(255 160 50 / 0.9); } }
+@media (max-width: 700px), (max-height: 520px) {
+  .wf-lvl { left: max(4px, env(safe-area-inset-left)); bottom: auto; top: max(4px, env(safe-area-inset-top)); width: 84px; height: 84px; }
+  .wf-lvl svg { bottom: 0; width: 26px; height: 26px; margin-left: -13px; }
+}
+@media (prefers-reduced-motion: reduce) { .wf-lvl-new svg { animation: none; } }
+
 /* A skill point to spend: three cards (client/skill-cards.ts): at the foot of the screen, between the orbs. */
 .wf-rank, .wf-tree {
   --wf-t-eye: rgb(122 176 240); --wf-t-gun: rgb(255 158 66); --wf-t-reaper: rgb(158 200 96);
@@ -57,7 +74,7 @@
 }
 .wf-tree[hidden] { display: none; }
 /* Nothing of the street lies over it: the Bag's button is above every other page. */
-.wf-root:has(> .wf-tree:not([hidden])) > :is(.wf-bag, .wf-chat, .wf-menu-btn, .wf-share, .wf-touch-btns, .wf-h, app-warfare-siege) { visibility: hidden; }
+.wf-root:has(> .wf-tree:not([hidden])) > :is(.wf-bag, .wf-chat, .wf-menu-btn, .wf-share, .wf-touch-btns, .wf-h, .wf-lvl, app-warfare-siege) { visibility: hidden; }
 /* The iron frame every Warfare page stands in; the pointer goes through it. */
 .wf-tree::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 22px solid transparent; border-image: var(--wf-b-frame) 44 / 22px round; }
 :host ::ng-deep .wf-t-stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
@@ -92,6 +109,9 @@
 :host ::ng-deep :is(.wf-t-big, .wf-t-key) .wf-t-sign { fill: color-mix(in srgb, var(--c) 78%, rgb(120 108 92)); }
 :host ::ng-deep .wf-t-n.next .wf-t-halo { stroke: rgb(255 214 130 / 0.6); animation: wf-t-breathe 1.8s ease-in-out infinite; }
 :host ::ng-deep .wf-t-n.next .wf-t-sign { fill: var(--c); }
+/* The whole tree on a phone: too small to read, so the ones you can take wear a ring you cannot miss (skill-ui.ts sizes it). */
+:host ::ng-deep .wf-t-far .wf-t-n.next:not(.wf-t-beast) .wf-t-halo { stroke: rgb(255 214 130); stroke-width: var(--wf-t-ring); animation-name: wf-t-call; }
+@keyframes wf-t-call { 50% { stroke: rgb(255 214 130 / 0.45); } }
 @keyframes wf-t-breathe { 50% { stroke: rgb(255 214 130 / 0.12); } }
 :host ::ng-deep .wf-t-n.got :is(.wf-t-rim, .wf-t-frame) { fill: url(#wf-t-gold); }
 :host ::ng-deep .wf-t-n.got .wf-t-face { fill: color-mix(in srgb, var(--c) 34%, rgb(24 16 10)); }
@@ -142,7 +162,7 @@
 :host ::ng-deep .wf-tree .wf-btn { min-height: 44px; padding: 0 18px; }
 :host ::ng-deep .wf-t-touch .wf-t-foot .wf-btn { padding: 0 10px; font-size: 12px; letter-spacing: 0.04em; }
 :host ::ng-deep .wf-tree .wf-t-main { color: rgb(255 219 138); box-shadow: var(--wf-rim), 0 0 0 1px rgb(236 178 62 / 0.8), 0 0 16px rgb(255 150 50 / 0.3); }
-:host ::ng-deep .wf-t-credit { position: absolute; right: 36px; bottom: 26px; margin: 0; font-size: 12px; color: rgb(140 128 108); pointer-events: none; }
+:host ::ng-deep .wf-t-credit { position: absolute; right: 36px; bottom: 26px; margin: 0; font-size: 13px; color: rgb(140 128 108); pointer-events: none; }
 
 /* ── "How do you want to play?": two pages of six cards, one press ── */
 :host ::ng-deep .wf-t-builds { position: absolute; inset: 0; z-index: 1; padding: 34px 70px 28px; box-sizing: border-box; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto; justify-items: center; align-content: center; gap: 8px; text-align: center; background: rgb(6 5 4 / 0.94); }
