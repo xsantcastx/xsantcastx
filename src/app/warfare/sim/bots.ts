@@ -19,6 +19,7 @@ import { equipped } from './inventory';
 import { itemDef } from './items';
 import { LOOT_REACH, nearestCrate, nearestPile, type Pile } from './loot';
 import { circleFree, rayToWall, Tile } from './map';
+import { machineDanger } from './machines';
 import { irradiated } from './meltdown';
 import { centreOf, clearWalk, findPath, tileOf, walkable } from './nav';
 import { nearestOpening, toggleDoor } from './openings';
@@ -222,7 +223,7 @@ export function botAimOffset(w: World, s: Soldier): number {
 }
 
 /** A bullet hit this bot: it knows roughly where from (a silenced one only which side). */
-export function botHurt(w: World, s: Soldier, by: Soldier, silenced: boolean): void {
+export function botHurt(w: World, s: Soldier, by: Pick<Soldier, 'id' | 'x' | 'y'>, silenced: boolean): void {
   if (!s.bot) return;
   const b = brainOf(w, s);
   b.hurtBy = by.id; b.hurtAt = w.time;
@@ -266,8 +267,8 @@ export function botStep(w: World, s: Soldier, dt: number, hooks: BotHooks): void
 
   if (b.foe && !s.inSafe) fight(w, s, b, k, dt, wasFiring);
   else calm(w, s, b, dt);
-  // A live frag or a fire at their feet comes before everything else.
-  const hot = s.inSafe ? null : dangerNear(w, s.x, s.y);
+  // A live frag or a fire at their feet comes before everything else; so does a machine's drawn blow, once they look up from their sights.
+  const hot = s.inSafe ? null : dangerNear(w, s.x, s.y) ?? (w.time < b.burstEnds ? null : machineDanger(w, s.x, s.y, k.react * 1.5));
   if (hot) { inp.stance = 'stand'; backOff(w, s, hot); }
   unstick(w, s, b);
 }
@@ -330,7 +331,7 @@ function fight(w: World, s: Soldier, b: BotBrain, k: BotSkill, dt: number, wasFi
   if (foe.dead) {
     // The dead only win up close: back off while shooting (a Bloater needs more room, the King most of all), and never stop to hide.
     const z = w.zombies.find(q => `z:${q.id}` === foe.id);
-    const kind = z && kindOf(z), room = kind === 'king' || kind === 'foreman' ? 8 * TILE : kind === 'bloater' ? 5 * TILE : 3.5 * TILE;
+    const kind = z && kindOf(z), room = kind === 'king' || kind === 'foreman' || kind === 'colossus' ? 8 * TILE : kind === 'bloater' ? 5 * TILE : 3.5 * TILE;
     if (d < room || (hurt && d < 6 * TILE)) backOff(w, s, foe);
     trigger(w, s, b, k, def.auto, def.interval, wasFiring, d);
     return;

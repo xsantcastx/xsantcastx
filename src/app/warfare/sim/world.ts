@@ -23,7 +23,7 @@ import { createTape, screenTick, type Tape } from './warscreen';
 import { createLedger, record, type Ledger } from './ledger';
 import { coverOf, placeProps, stashesOf } from './props';
 import { attachCover, buildAshfall, circleFree, rayToWall, rng, Tile, tileAt, type WarMap } from './map';
-import { batter, blockingOpening, shatterAlong, soldierOpenings, zombieWaypoint, nearestOpening } from './openings';
+import { batter, blockingOpening, shatterAlong, soldierOpenings, toggleDoor, zombieWaypoint, nearestOpening } from './openings';
 import { CLIMB_SPEED, PLANKS_CARRIED } from './houses';
 import { createParties, partyKill, sameParty, type Parties } from './party';
 import { bagTick, freshBag, handStats, handsToBag, loadFromBag, reserveAmmo, refreshGear } from './bag';
@@ -49,6 +49,7 @@ import { paintBotGun, type SkinBook, skinKill, wearSkins } from './skins';
 import { createForeman, foremanFalls, foremanMinds, type ForemanNews, type ForemanState, FOREMAN, foremanStep, foremanTick, radiation } from './meltdown';
 import { createSiege, DEAD, fence, howl, maul, type Siege, SIEGE, siegeAgain, type SiegeHooks, siegeKit, type SiegeNews, type SiegeSide, siegeSpeed, siegeTick, siegeTurn, siegeWay } from './siege';
 import type { SeasonBook } from './season';
+import { foesNear, isMachine, type MachineEvent, machineFalls, type MachineHooks, machineHurt, type MachineKind, type MachineMind, type MachineOrder, machineRadius, type MachineState, machineTurn, type Side } from './machines';
 import { createKing, KING, kingFalls, kingHurt, kingRoused, kingStep, kingTick, kingToll, type KingHooks, type KingNews, type KingState } from './king';
 import { createSupply, pryCrate, supplyTick, type SupplyNews, type SupplyState } from './supply';
 import { type BannerState, claimForBots, createTerritory, type TerritoryNews, type TerritoryState, territoryTick } from './territory';
@@ -200,6 +201,13 @@ export interface Zombie {
   dazedUntil?: number;
   /** Screamed into a run until then (sim/siege.ts). */
   rageUntil?: number;
+  /** Whose it is, for the zone battle; the war's dead have none. */
+  side?: Side;
+  /** A machine (sim/machines.ts): what it was told, the id of the building that made it, which way it faces and what it knows. */
+  order?: MachineOrder;
+  home?: string;
+  aim?: number;
+  mech?: MachineMind;
 }
 
 export type WarEvent =
@@ -224,6 +232,8 @@ export type WarEvent =
   | { type: 'blast'; x: number; y: number }
   // One of the dead burst over the others (sim/skill-tree.ts).
   | { type: 'pop'; x: number; y: number }
+  // The machines (sim/machines.ts).
+  | MachineEvent
   // Online only: a shot out of your sight but within earshot, placed roughly (game-server visibility.ts).
   | { type: 'heard'; weapon: WeaponId; silenced: boolean; x: number; y: number }
   // Thrown and swung (sim/arms.ts): the flight, what happened where it landed, and a swing.
@@ -294,6 +304,8 @@ export interface World {
   hordes: HordeState;
   /** The melted plant's Foreman (sim/meltdown.ts). */
   foreman: ForemanState;
+  /** The machines' squads, ways and marks (sim/machines.ts); missing on a front that never had one. */
+  machines?: MachineState;
   /** Everything thrown and not yet spent (sim/arms.ts). */
   arms: ArmsState;
   /** Footprints in the ash and the last sky logged (sim/weather.ts); `sky` holds one sky for a staged test. */
@@ -696,7 +708,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   const met: { t: number; z?: Zombie; o?: Soldier }[] = [];
   const bodies: { t: number; z?: Zombie; o?: Soldier; head: number }[] = [];
   for (const z of w.zombies) {
-    const t = rayCircle(ox, oy, dx, dy, z.x, z.y, kindOf(z) === 'king' ? KING.radius : kindOf(z) === 'foreman' ? FOREMAN.radius : ZOMBIE_RADIUS);
+    const t = rayCircle(ox, oy, dx, dy, z.x, z.y, kindOf(z) === 'king' ? KING.radius : kindOf(z) === 'foreman' ? FOREMAN.radius : machineRadius(z) ?? ZOMBIE_RADIUS);
     if (t !== null && t < dist) bodies.push({ t, z, head: headOfDead(z) });
   }
   for (const o of w.soldiers.values()) {
@@ -727,7 +739,7 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
 function strike(w: World, s: Soldier, gun: GunState, dmg: number, { t: dist, z: hitZ, o: hitS }: { t: number; z?: Zombie; o?: Soldier }, x2: number, y2: number, silenced: boolean): void {
   if (hitZ) {
     if (!w.zombies.includes(hitZ)) return; // the one before it burst and took it along
-    dmg = kingToll(hitZ, s, dmg * more(skillsOf(s).dead));
+    dmg = machineHurt(w, hitZ, kingToll(hitZ, s, dmg * (isMachine(hitZ) ? 1 : more(skillsOf(s).dead))), s);
     hitZ.hp -= dmg;
     gunHit(w.armory, gun.serial, dmg);
     hitZ.targetId = s.id;
@@ -752,9 +764,10 @@ function strike(w: World, s: Soldier, gun: GunState, dmg: number, { t: dist, z: 
 /** A zombie is dead: the killer's count, the drop, and a Bloater's burst. A gun gets its record, anything else (`tool`) does not. */
 function zombieDies(w: World, z: Zombie, by: Soldier | null, dist: number, gun?: GunState, tool?: string): void {
   if (!w.zombies.includes(z)) return;
+  if (isMachine(z)) { machineFalls(w, z, by, dist, gun, tool); if (by && !by.risen) ranked(w, by, POINTS[kindOf(z)]); return; }
   w.zombies.splice(w.zombies.indexOf(z), 1);
   hordeFalls(w, z.id, z.x, z.y, by);
-  const zombieType = kindOf(z);
+  const zombieType = kindOf(z) as Exclude<ZombieKind, MachineKind>;
   if (by) {
     by.zombieKills++;
     partyKill(w, by.id, true);
@@ -794,7 +807,7 @@ function burstDead(w: World, z: Zombie, by: Soldier): void {
 const armsHooks: ArmsHooks = {
   inSafeZone, canBeHurt,
   hurtZombie: (w, z, dmg, by, item, dist) => {
-    dmg = kingToll(z, by, dmg);
+    dmg = machineHurt(w, z, kingToll(z, by, dmg), by, item);
     z.hp -= dmg;
     record(w.ledger, { t: w.time, kind: 'hit', actor: by?.id ?? 'world', target: `z:${z.id}`, name: item, x: z.x, y: z.y, dmg, hpAfter: Math.max(0, z.hp), dist, zombieType: kindOf(z) });
     if (z.hp <= 0) zombieDies(w, z, by, dist, undefined, item);
@@ -838,7 +851,8 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   const wasRisen = !!s.risen;
   s.risen = null;
   s.infection = null;
-  const undead: UndeadKind | undefined = zombie ? kindOf(zombie) : by?.risen && !tool ? 'risen' : turned?.byKind;
+  const machine = zombie && isMachine(zombie) ? kindOf(zombie) : undefined;
+  const undead: UndeadKind | undefined = machine ? undefined : zombie ? kindOf(zombie) : by?.risen && !tool ? 'risen' : turned?.byKind;
   const lost = s.guns[s.active];
   if (by && wasRisen) {
     by.zombieKills++;
@@ -881,8 +895,8 @@ function damageSoldier(w: World, s: Soldier, dmg: number, by: Soldier | null, we
   // Bank it or lose it: the bag and worn gear fall in a drop bag here, with a gun that left their hands.
   deathDrop(w, s, !by && !!tool);
   const killer = by ? by.id : turned ? turned.by : tool ? s.id : `z:${zombie?.id ?? 0}`; // no one else and a tool: their own grenade
-  record(w.ledger, { t: w.time, kind: 'death', actor: s.id, target: killer, weapon: weapon ?? undefined, ...(tool ? { name: tool } : {}), x: s.x, y: s.y, ...(undead ? { zombieType: undead } : {}) });
-  w.events.push({ type: 'death', victim: s.id, by: by && (tool || !by.risen) ? by.id : tool ? s.id : 'zombie' });
+  record(w.ledger, { t: w.time, kind: 'death', actor: s.id, target: killer, weapon: weapon ?? undefined, ...(tool || machine ? { name: tool ?? machine } : {}), x: s.x, y: s.y, ...(undead ? { zombieType: undead } : {}) });
+  w.events.push({ type: 'death', victim: s.id, by: by && (tool || !by.risen) ? by.id : tool ? s.id : machine ? 'machine' : 'zombie' });
   // Killed by the dead: you rise and play a zombie for a minute (not when you were already one).
   // In Zombies vs Humans every death does it, and for good.
   if ((undead || w.siege) && !wasRisen) rise(w, s, killer, undead ?? 'risen');
@@ -1041,7 +1055,29 @@ const kingHooks: KingHooks = {
   reaches: (w, z, s) => lineOfSight(w, z.x, z.y, s.x, s.y, ZOMBIE_HEAD, headOf(s)),
 };
 
+const machineHooks: MachineHooks = {
+  inSafeZone, noise: makeNoise,
+  foes: (w, z, x, y, r) => foesNear(w, z, x, y, r, headOf),
+  sees: (w, x1, y1, h1, x2, y2, h2) => lineOfSight(w, x1, y1, x2, y2, h1, h2) && !smoked(w, x1, y1, x2, y2),
+  hurt: (w, z, foe, dmg, how, dist) => {
+    if (foe.dead) { armsHooks.hurtZombie(w, foe.body as Zombie, dmg, null, `${kindOf(z)}:${how}`, dist); return; }
+    const s = foe.body as Soldier;
+    if (!canBeHurt(w, s)) return;
+    w.events.push({ type: 'hit', x: s.x, y: s.y, zombie: !!s.risen, victim: s.id, fromX: z.x, fromY: z.y, ...dealt(undefined, dmg, s) });
+    record(w.ledger, { t: w.time, kind: 'machineHit', actor: s.id, target: `z:${z.id}`, name: how, x: s.x, y: s.y, dmg, hpAfter: Math.max(0, s.hp - dmg), dist, zombieType: kindOf(z) });
+    botHurt(w, s, { id: `z:${z.id}`, x: z.x, y: z.y }, false);
+    damageSoldier(w, s, dmg, null, null, dist, z);
+  },
+  door: (w, z, a, dmg) => {
+    const o = blockingOpening(w, z, a);
+    if (o && !toggleDoor(w, o, `z:${z.id}`)) batter(w, `z:${z.id}`, o, dmg);
+    return !!o;
+  },
+  dead: (w, z) => ({ ...ZOMBIE_TYPES[kindOf(z)], speed: hordeSpeed(w, z.id, zombieSpeed(z, w.time)) }),
+};
+
 function moveZombie(w: World, z: Zombie, dt: number): void {
+  if (machineTurn(w, z, dt, machineHooks)) return;
   // Closest soldier it can see, outside Haven (the dead never cross the Haven line).
   const type = ZOMBIE_TYPES[kindOf(z)];
   // An Outpost opened round it: straight out again, biting nobody.

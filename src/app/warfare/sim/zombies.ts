@@ -17,10 +17,11 @@ import { skillsOf } from './skills';
 import { HAVEN_RADIUS, heatAt, MAP_PX, SOLDIER_RADIUS, SOLDIER_SPEED, TILE, WALKER, wayOut, type WeaponId } from './rules';
 import { SIEGE, siegeWay } from './siege';
 import type { Soldier, World, Zombie } from './world';
+import { MACHINES, type MachineKind } from './machines';
 
 // ── Roster ─────────────────────────────────────────────────────────────────
 
-export type ZombieKind = 'walker' | 'runner' | 'bloater' | 'crawler' | 'brute' | 'howler' | 'king' | 'foreman';
+export type ZombieKind = 'walker' | 'runner' | 'bloater' | 'crawler' | 'brute' | 'howler' | 'king' | 'foreman' | MachineKind;
 /** What can bite or kill you: a zombie type, or a soldier playing a zombie. */
 export type UndeadKind = ZombieKind | 'risen';
 
@@ -53,6 +54,7 @@ export const ZOMBIE_TYPES: Readonly<Record<ZombieKind, ZombieType>> = {
   king: { hp: 2400, speed: 80, bite: 25, biteEvery: 1, sight: 520, hearing: 0 },
   // The melted Power Plant's own (sim/meltdown.ts). Two magazines and a half of the start rifle, slower than a soldier walks backwards: his vent is what kills.
   foreman: { hp: 1400, speed: 66, bite: 22, biteEvery: 1, sight: 440, hearing: 0 },
+  ...machineTypes(),
 };
 
 /** A Bloater bursts when it dies: full damage at its feet, down to 40% at the edge, players and all. */
@@ -76,6 +78,11 @@ export const ZOMBIE_MIX: Readonly<Record<number, readonly [number, number, numbe
 export function pickKind(heat: number, roll: number): ZombieKind {
   const [w, r] = ZOMBIE_MIX[Math.max(1, Math.min(5, Math.round(heat)))];
   return roll < w ? 'walker' : roll < w + r ? 'runner' : 'bloater';
+}
+
+/** The machines share the list of the dead and nothing else: they never bite and no noise moves them (sim/machines.ts). */
+function machineTypes(): Record<MachineKind, ZombieType> {
+  return Object.fromEntries(Object.entries(MACHINES).map(([k, { hp, speed, sight }]) => [k, { hp, speed, sight, bite: 0, biteEvery: 1, hearing: 0 }])) as Record<MachineKind, ZombieType>;
 }
 
 export const kindOf = (z: Zombie): ZombieKind => z.kind ?? 'walker';

@@ -79,7 +79,10 @@ export type LedgerKind =
   // whoever landed the killing shot, with their gun.
   | 'radiation' | 'foreman' | 'foremanSlain'
   // Zombies vs Humans (sim/siege.ts): name = first, turned, wave, last or over:<who won>, `n` = the wave or the humans left; a howler's scream.
-  | 'siege' | 'howl';
+  | 'siege' | 'howl'
+  // The machines (sim/machines.ts): name = boot, aim, stomp, sweep, mark or mend (`n` = health welded back); one hit somebody
+  // (actor = the soldier, name = how) or was bitten (actor 'world'); and one was broken, by whom and with what.
+  | 'machine' | 'machineHit' | 'machineKill';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */
@@ -167,6 +170,9 @@ export interface SoldierStats {
   bountyScrap: number;
   zombieKillsByType: Partial<Record<UndeadKind, number>>;
   deathsByZombieType: Partial<Record<UndeadKind, number>>;
+  /** Machines broken, by kind, and deaths to them (sim/machines.ts); missing until the first. */
+  machineKills?: Partial<Record<UndeadKind, number>>;
+  deathsToMachines?: number;
 }
 
 export const emptyStats = (): SoldierStats => ({
@@ -235,10 +241,14 @@ export function record(l: Ledger, e: Omit<LedgerEntry, 'seq'>): void {
       else if (e.name) a.killsByTool[e.name] = (a.killsByTool[e.name] ?? 0) + 1;
       if (e.zombieType) a.zombieKillsByType[e.zombieType] = (a.zombieKillsByType[e.zombieType] ?? 0) + 1;
       break;
+    case 'machineKill': if (e.zombieType) (a.machineKills ??= {})[e.zombieType] = (a.machineKills[e.zombieType] ?? 0) + 1; break;
+    case 'machineHit': a.damageTaken += e.dmg ?? 0; break;
     case 'death': {
       a.deaths++;
       const by = e.target ?? 'zombie';
-      if (by.startsWith('z:') || by === 'zombie' || e.zombieType) a.deathsToZombies++;
+      // One of w.zombies with a name on the row is a machine: an ordinary death.
+      if (by.startsWith('z:') && e.name) a.deathsToMachines = (a.deathsToMachines ?? 0) + 1;
+      else if (by.startsWith('z:') || by === 'zombie' || e.zombieType) a.deathsToZombies++;
       if (e.zombieType) a.deathsByZombieType[e.zombieType] = (a.deathsByZombieType[e.zombieType] ?? 0) + 1;
       a.deathsByKiller[by] = (a.deathsByKiller[by] ?? 0) + 1;
       break;

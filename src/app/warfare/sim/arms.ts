@@ -15,6 +15,7 @@ import { itemDef, type MeleeDef, type ThrowDef } from './items';
 import { record } from './ledger';
 import { sizer } from './loot';
 import { circleFree, rayToWall } from './map';
+import { machineRadius } from './machines';
 import { batter } from './openings';
 import { sameParty } from './party';
 import { COMBAT_TAG_S, SOLDIER_RADIUS, TILE, ZOMBIE_RADIUS } from './rules';
@@ -308,7 +309,7 @@ function swing(w: World, s: Soldier, hooks: ArmsHooks): void {
     return reaches(w, s.x, s.y, x, y) ? d : null;
   };
   const hit: { d: number; z?: Zombie; o?: Soldier }[] = [];
-  for (const z of w.zombies) { const d = ahead(z.x, z.y, ZOMBIE_RADIUS); if (d !== null) hit.push({ d, z }); }
+  for (const z of w.zombies) { const d = ahead(z.x, z.y, machineRadius(z) ?? ZOMBIE_RADIUS); if (d !== null) hit.push({ d, z }); }
   for (const o of w.soldiers.values()) {
     if (o === s || !hooks.canBeHurt(w, o) || sameParty(w, s.id, o.id)) continue;
     const d = ahead(o.x, o.y, SOLDIER_RADIUS);
@@ -318,7 +319,7 @@ function swing(w: World, s: Soldier, hooks: ArmsHooks): void {
   for (const { d, z, o } of hit.slice(0, def.sweep)) {
     if (z) {
       const nx = z.x + Math.cos(s.aim) * SHOVE, ny = z.y + Math.sin(s.aim) * SHOVE;
-      if (circleFree(w.map, nx, ny, ZOMBIE_RADIUS) && !hooks.inSafeZone(nx, ny, w.time)) { z.x = nx; z.y = ny; }
+      if (machineRadius(z) === null && circleFree(w.map, nx, ny, ZOMBIE_RADIUS) && !hooks.inSafeZone(nx, ny, w.time)) { z.x = nx; z.y = ny; }
       z.biteAt = Math.max(z.biteAt, w.time + STAGGER_S);
       z.targetId = s.id;
       const hurt = Math.round(def.damage * more(skillsOf(s).blade));
