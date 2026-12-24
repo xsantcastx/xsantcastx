@@ -10,8 +10,8 @@ import { Color, type MeshStandardMaterial } from 'three';
 export type Cast = 'soldier' | 'undead' | 'boss';
 interface Look { rim: { value: Color }; lift: { value: number }; gain: { value: number } }
 
-/** Steel for the living, a sick cold green for the dead, embers for those who rule them. */
-const NIGHT: Readonly<Record<Cast, number>> = { soldier: 0x9fb8e8, undead: 0x86b59a, boss: 0xff7a30 };
+/** Steel for the living, a sick pale green for the dead, embers for those who rule them. */
+const NIGHT: Readonly<Record<Cast, number>> = { soldier: 0x9fb8e8, undead: 0xa6baa4, boss: 0xff7a30 };
 const DAY: Readonly<Record<Cast, number>> = { soldier: 0xffdcae, undead: 0xcfd8b4, boss: 0xffa860 };
 const LOOKS: Record<Cast, Look> = {
   soldier: { rim: { value: new Color() }, lift: { value: 0 }, gain: { value: 1 } },
@@ -48,8 +48,8 @@ export function edgeLit(mat: MeshStandardMaterial, cast: Cast): void {
 export function setEdgeLight(day: number): void {
   for (const cast of Object.keys(LOOKS) as Cast[]) {
     const l = LOOKS[cast];
-    l.rim.value.setHex(NIGHT[cast]).lerp(tmp.setHex(DAY[cast]), day).multiplyScalar(cast === 'boss' ? 1.7 : cast === 'undead' ? 2.8 - 1.3 * day : 1.9 - 0.4 * day);
-    l.lift.value = cast === 'soldier' ? 0.22 + 0.12 * day : 0.65 - 0.2 * day;
+    l.rim.value.setHex(NIGHT[cast]).lerp(tmp.setHex(DAY[cast]), day).multiplyScalar(cast === 'boss' ? 1.7 : cast === 'undead' ? 2.5 - 1 * day : 1.9 - 0.4 * day);
+    l.lift.value = cast === 'soldier' ? 0.22 + 0.12 * day : 0.7 - 0.25 * day;
     l.gain.value = cast === 'undead' ? 1.6 : 1.25;
   }
 }

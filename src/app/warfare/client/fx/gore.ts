@@ -40,7 +40,7 @@ export class Gore {
     this.cells = new InstancedBufferAttribute(new Float32Array(MARKS), 1).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
     geo.setAttribute('cell', this.cells);
     // Low roughness over real normals: the torch and the fires glint in it.
-    const mat = new MeshStandardMaterial({ map, normalMap, normalScale: new Vector2(0.4, 0.4), roughness: 0.42, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+    const mat = new MeshStandardMaterial({ map, normalMap, normalScale: new Vector2(0.4, 0.4), roughness: 0.55, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
     mat.onBeforeCompile = s => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float cell;')
         .replace('#include <uv_vertex>', `#include <uv_vertex>
