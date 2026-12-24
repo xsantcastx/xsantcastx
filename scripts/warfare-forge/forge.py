@@ -13,7 +13,7 @@ src/assets/warfare/items.json (forge/icons.py; --no-icons skips both).
 
 Spec kinds: base (players/), item (items/: one equippable piece + its skins), loadout (presets),
 env (env/: city pieces, props, ground slabs; variants via "from" + "ops", see forge/library.py),
-character (all-in-one NPCs and the undead), gun (guns/).
+character (all-in-one NPCs and the undead), machine (machines/: the robots), gun (guns/).
 
 Runs on Blender-as-a-module (`pip install bpy`, Python 3.13). Writes to src/assets/warfare/models/
 (characters/, guns/, guns/attachments/), then compresses each GLB with meshopt via
@@ -115,7 +115,12 @@ def main(argv):
         if kind == 'loadout':
             print(f'{spec["id"]}: loadout (preset, nothing to export; render it with preview.py)')
             continue
-        if kind == 'character':
+        if kind == 'machine':              # the robots: rigid parts on bones, moved by the game (forge/machines.py)
+            from forge import machines
+            mesh, rig, path = machines.build(spec, os.path.join(OUT, 'characters'))
+            machines.write_card()
+            print(f'{spec["id"]}: {util.tri_count(mesh)} tris')
+        elif kind == 'character':
             mesh, rig, path = character.build(spec, os.path.join(OUT, 'characters'))
             print(f'{spec["id"]}: {util.tri_count(mesh)} tris')
         else:
@@ -126,7 +131,7 @@ def main(argv):
             print(f'{spec["id"]}: {util.tri_count(obj)} tris')
         built.append(path)
         if all_lods or spec.get('lods'):
-            t = 'gun' if kind == 'gun' else 'character' if kind in ('character', 'base') else 'item'
+            t = 'gun' if kind == 'gun' else 'character' if kind in ('character', 'base', 'machine') else 'item'
             for bp in built[n_before:]:
                 lods[bp] = (t, spec.get('lods') if isinstance(spec.get('lods'), dict) else None)
     if attachments:

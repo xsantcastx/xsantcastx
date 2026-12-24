@@ -515,12 +515,13 @@ def _drop_alpha_cards(obj):
     bm.to_mesh(obj.data); bm.free()
 
 
-def bake(obj, size=1024, out_dir=None, name=None, samples=4, game=None, highpoly=None):
+def bake(obj, size=1024, out_dir=None, name=None, samples=4, game=None, highpoly=None, high=None):
     """Returns the new single (master instance) material. Textures are packed into the .blend and
     written by glTF export. game (or GAME[item id]): {"tris": decimate to this and bake high to low,
     "color"/"normal"/"rough": map sizes; defaults size, size, size // 2}. highpoly (or HIGH[item id]):
     {"wrinkles", "dents" (metres), "engrave": [slot keys or kinds], "engrave_depth", "tris" (high-poly
-    target), "cage" (metres)}; see HIGH_DEFAULTS. Set FORGE_BAKE_DEBUG=<dir> to write every map as PNG."""
+    target), "cage" (metres)}; see HIGH_DEFAULTS. high: a hand-built high mesh (machines.py): every pass
+    comes off it, and it is not subdivided. Set FORGE_BAKE_DEBUG=<dir> to write every map as PNG."""
     import numpy as np
     name = name or obj.name
     _drop_alpha_cards(obj)
@@ -541,8 +542,11 @@ def bake(obj, size=1024, out_dir=None, name=None, samples=4, game=None, highpoly
     tris = game.get('tris')
     flipped = _outward(obj) if hp else 0
     unwrap(obj, max(cs, ns))                       # on the full mesh: decimation keeps the islands whole
-    decimate = bool(tris and _tris(obj) > tris)
-    high = _high_low(obj, tris if decimate else None) if (decimate or hp) else None
+    decimate = bool(tris and _tris(obj) > tris) or high is not None
+    if high is None:
+        high = _high_low(obj, tris if decimate else None) if (decimate or hp) else None
+    elif hp:
+        hp['tris'] = 0
     cage = None
     stats = {}
     if hp:
