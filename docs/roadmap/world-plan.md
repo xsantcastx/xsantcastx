@@ -139,6 +139,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > soldier takes no orders behind the Locker (`WarfareGame.setMenu`) and takes them again once it shuts; Haven's posters
 > no longer come up blank; no 3D in the browser says so instead of loading for ever; a lost model file is asked for twice.
 >
+> **2026-12-24, Warfare on phones: the new look for less.** The marvelous look had made a phone's frame about 70% slower to
+> draw. The ground, walls and roofs now read their scans in a cheaper way (`sfAt`), lights that add nothing to a pixel are
+> skipped (`client/lean-shading.ts`), and the glow is made at half the size. Same picture, about a quarter less time a
+> frame in the test browser. Not yet timed on a real phone.
+>
 > **2026-12-24, Warfare online: bodies where people died.** The server tells every death to everyone, and a browser drew the
 > body where it had last seen the soldier, so Haven filled with those who died elsewhere. Now only whoever was in the last
 > picture leaves a body and blood (`game.ts` diedAt).
@@ -297,6 +302,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Cupboards, fridges and car wrecks can be searched now (162 places), and that is 4 minutes with fewer deaths (5.4 to 4)
 > and no more Scrap. After the first steps the guide names the Arena, the Judge and the nearest territory, and shows how
 > to team up with a friend who is in Haven. Cards: items-and-loot, first-steps, bot-soldiers.
+
+> **2026-12-24, Warfare's gun screen (owner: "the guns should have the stats like this", with Modern Warfare's gunsmith):**
+> click your gun in the Bag ("Customize") or in the Locker. The gun large with its attachments on it, a label at every
+> mount, seven bars that are the numbers the fight uses (`sim/gun-bars.ts`), rounds, skin and war record. Whoever owns a
+> gun may name it; its lineage keeps what each owner called it. Card `docs/warfare/design/gun-screen.md`. Next: more parts
+> (barrels, stocks, grips), finishes, and attachments seen on the gun in the street.
 
 > **2026-12-24, Warfare stash (owner: "we should also make it feel like torkav have a stash for loot"):** two boxes in
 > Haven keep what you store, also when you die (`sim/stash.ts`). Five pages of 10 x 6, two free, the rest for Scrap. Online
