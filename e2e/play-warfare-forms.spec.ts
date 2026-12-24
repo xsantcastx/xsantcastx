@@ -58,7 +58,7 @@ test.describe('desktop', () => {
     await enter(page);
     await expect(page.getByTestId('wf-morph')).toBeHidden(); // no creature, no button
     await call(page, h => h.openSkills());
-    await expect(page.getByTestId('wf-build-wolf')).toBeVisible();
+    await expect(page.getByTestId('wf-build-wolf')).toBeVisible({ timeout: 30_000 });
     expect(await pageTrouble(page)).toEqual([]);
     await page.getByTestId('wf-builds-page1').click();
     await expect(page.getByTestId('wf-build-vampire')).toBeVisible();

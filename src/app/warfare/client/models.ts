@@ -114,6 +114,8 @@ const CHANGED: Outfit = O(0xb9b6b0, 0xb9b6b0, 0x5a0f0c);
 
 /** The edge light also brightens a soldier's drab cloth; creatures keep to the dark they were painted in. */
 const CREATURE_DARK = 0.72;
+/** The bat's thin wings came out salmon in the street's sun: this much of the red, green and blue stays. */
+const BAT_WINGS = new Color(0.42, 0.3, 0.32);
 
 /** The dead whose LOD1 files carry every clip (scripts/warfare-forge/clips.py). */
 const LIGHT_BODIES = /\/(walker|runner|ghoul|soldier_zombie|bloated|brute|form_\w+)$/;
@@ -504,7 +506,7 @@ export class WarModels {
     if (!g || have?.userData['as'] === as) return have;
     this.noteEyes(g);
     const fig = this.wrap(cloneSkinned(g.scene), g.animations, split || !own);
-    fig.traverse(o => { const m = o as Mesh; if (m.isMesh) m.material = this.copy(m.material as MeshStandardMaterial, `form-${cast}`, { cast, outfit: as === 'ghoul' ? CHANGED : undefined }, c => { c.color.multiplyScalar(CREATURE_DARK); }); });
+    fig.traverse(o => { const m = o as Mesh; if (m.isMesh) m.material = this.copy(m.material as MeshStandardMaterial, `form-${cast}`, { cast, outfit: as === 'ghoul' ? CHANGED : undefined }, c => { c.color.multiplyScalar(CREATURE_DARK); if (as === 'form_bat') c.color.multiply(BAT_WINGS); }); });
     fig.userData['as'] = as;
     return fig;
   }

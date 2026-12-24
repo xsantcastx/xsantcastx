@@ -62,7 +62,7 @@ export const FORMS: Readonly<Record<FormId, FormDef>> = {
 export const BEAST = {
   /** How long a creature lasts (s): long enough for one good fight. */
   seconds: 25,
-  /** From empty to ready with no kills at all (s), and what each point of a kill (sim/skills.ts POINTS) adds: twenty of the dead fill it. */
+  /** From empty to ready with no kills at all (s), and what each point of a kill (sim/skills.ts POINTS) adds: thirty-three of the dead fill it. */
   rest: 90, perPoint: 0.03,
   /** Turned back by your own key, this share of the time left is kept as charge. */
   keep: 0.8,
