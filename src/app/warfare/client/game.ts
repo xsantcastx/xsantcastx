@@ -330,7 +330,7 @@ export class WarfareGame {
     const server = frontServerUrl();
     const now = Date.now() / 1000, saved = server ? null : readProfile();
     this.world = createWorld(ASHFALL_SEED, server ? 0 : undefined, server ? now : saved ? morning(now) : firstMorning(now));
-    if (navigator.webdriver && localStorage.getItem('xw.map') === 'battle') Object.assign(this.world, { map: buildBattleMap(ASHFALL_SEED), soldiers: new Map(), zombies: [] }); // tests: a walk round the zone battle's map
+    if (navigator.webdriver && localStorage.getItem('xw.map') === 'battle') Object.assign(this.world, { map: buildBattleMap(ASHFALL_SEED).map, soldiers: new Map(), zombies: [] }); // tests: a walk round the zone battle's map
     this.me = addSoldier(this.world, ME, guestName(), false);
     if (saved) loadSoldier(this.world, this.me, saved);
     if (!server) this.world.fame = readFame(readHall()) ?? this.world.fame;
@@ -2359,11 +2359,11 @@ export class WarfareGame {
       tracks: () => this.world.weather.tracks.map(t => ({ x: t.x, y: t.y })),
       /** Jump the world clock to `phase` seconds into the 40-minute day (0–1800 day, 1800–2400 night). */
       setClock: (phase: number) => { const w = this.world; w.time = Math.floor(w.time / 2400) * 2400 + phase; },
-      /** Stand by a zone or in a base of the zone battle's map (localStorage xw.map = battle). `off`: tiles from its middle, toward the camera. */
+      /** Stand by a zone or in a base of the zone battle's map (localStorage xw.map = battle). `off`: tiles from its middle, to the right on screen. */
       goPlace: (id: string, off = 3) => {
-        const { zones, bases } = this.world.map.battle!, at = zones.find(z => z.id === id) ?? bases.find(b => b.side === id)!, x = at.x + off * TILE, y = at.y + off * TILE;
+        const { zones, bases } = this.world.map.battle!, at = zones.find(z => z.id === id) ?? bases.find(b => b.side === id)!, x = at.x + off * TILE, y = at.y - off * TILE;
         Object.assign(this.me, { x, y, inSafe: false, combatUntil: 0, shieldUntil: Infinity }); this.camX = x; this.camY = y;
-        this.world.zombies.length = 0; this.world.spawnCheckAt = Infinity;
+        const w = this.world; w.zombies.length = 0; w.spawnCheckAt = Infinity; w.supply.drop = null; w.king.king = null;
       },
       /** Die to the dead right now and rise as a zombie (screenshots and playtests). */
       infect: () => rise(this.world, this.me, 'z:0', 'walker'),

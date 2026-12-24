@@ -15,7 +15,7 @@ import { SURFACE } from './surfaces';
 
 /** Wall tops (tiles up). */
 const TOP = 1.36;
-const { tin, planks, brick, slate, plaster, wall_concrete: concrete } = SURFACE;
+const { mud, tin, planks, brick, slate, plaster, wall_concrete: concrete } = SURFACE;
 
 /** Pixel letters five high, a row to a digit (4 left, 2 middle, 1 right); M is five wide, so its rows are written out. */
 const LETTERS: Readonly<Record<string, string>> = {
@@ -207,11 +207,11 @@ const LANDMARKS: Readonly<Record<string, Build>> = {
     p.paint = PAINT.bone;
     for (let i = 0; i < 5; i++) {
       const a = i * 1.3 + hash(seed, i, 141), h = 0.9 + 1.3 * hash(seed, i, 142), out = 0.25 + 0.4 * hash(seed, i, 143), x = Math.cos(a), z = Math.sin(a);
-      p.limb([x * out, -0.3, z * out], [x * out * 2.2, h * 0.6, z * out * 2.2], 0.13, 0.09, plaster);
-      p.limb([x * out * 2.2, h * 0.6, z * out * 2.2], [x * out * 1.5, h, z * out * 1.5], 0.09, 0.01, plaster);
+      p.limb([x * out, -0.3, z * out], [x * out * 2.2, h * 0.6, z * out * 2.2], 0.13, 0.09, concrete);
+      p.limb([x * out * 2.2, h * 0.6, z * out * 2.2], [x * out * 1.5, h, z * out * 1.5], 0.09, 0.01, concrete);
     }
     p.paint = PAINT.flesh;
-    p.turned([[-0.3, 0.7], [0, 0.62], [0.35, 0.34], [0.5, 0.02]], plaster, 10);
+    p.turned([[-0.3, 0.7], [0, 0.62], [0.35, 0.34], [0.5, 0.02]], mud, 10);
     p.turned([[0.36, 0.2], [0.62, 0.17], [0.74, 0.02]], GLOW.spore, 8);
     return { high: 2.2, wide: 0.8, lights: [[0.6, 0.6, 0.6, GLOW.spore]] };
   },

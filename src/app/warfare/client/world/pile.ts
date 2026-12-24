@@ -4,7 +4,7 @@
  */
 
 /** Painted over the scan. */
-export const PAINTS = [0xffffff, 0xd0583c, 0x4f86b4, 0xe0a83a, 0x5a5550, 0x7d8a52, 0xf0eee6, 0x6b5442, 0xc2506a, 0xe6d3a6] as const;
+export const PAINTS = [0xffffff, 0xd0583c, 0x4f86b4, 0xe0a83a, 0x5a5550, 0x7d8a52, 0xf0eee6, 0x6b5442, 0xb0485a, 0xe6d3a6] as const;
 export const PAINT = { none: 0, red: 1, blue: 2, yellow: 3, iron: 4, army: 5, white: 6, bark: 7, flesh: 8, bone: 9 } as const;
 
 /** What shines by itself: a layer of 100 and up. */

@@ -2,9 +2,8 @@
  * battle-map.ts: the ground for zone battles, almost four times Ashfall: a base for each of three sides, and seven zones
  * to take between them. The war keeps its own map (sim/map.ts buildAshfall).
  *
- * Laid out the way the genre settled it (researched 2026-12-24): Battlefield's Conquest puts five to seven flags between
- * bases nobody can take, one flag close to each base and the rest fought over; PlanetSide 2 puts three sides round a
- * hexagon so that none is nearer the middle. Here the seven zones are that hexagon and its middle. Its left and right
+ * After the shooters it borrows from: Battlefield's Conquest (bases nobody can take, a flag close to each, the rest
+ * fought over) and PlanetSide 2 (three sides round a hexagon, so that none is nearer the middle). Here the seven zones are that hexagon and its middle. Its left and right
  * halves are cut from the same ruins, mirrored, so the humans and the hive have the same walk (battle-map.spec.ts
  * measures it).
  *

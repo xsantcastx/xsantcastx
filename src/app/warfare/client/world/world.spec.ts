@@ -2,7 +2,9 @@ import { buildAshfall, Tile, tileAt } from '../../sim/map';
 import { laneDistance, placeProps } from '../../sim/props';
 import { EXIT_WIDTH, inPit, TILE } from '../../sim/rules';
 import { FRONT_SEED } from '../../sim/protocol';
-import { DISTRICTS, districtAt, districtMix } from './districts';
+import { buildBattleMap } from '../../sim/battle-map';
+import { DISTRICTS, districtAt, districtMix, useDistricts } from './districts';
+import { hearts } from './hearts';
 import { arena, hearths, landmarks, rails, streetLamps } from './landmarks';
 import type { Glow } from './light-map';
 import { Pile } from './pile';
@@ -64,5 +66,31 @@ describe('the look of Ashfall', () => {
     const alone = pit.filter(r => r.high === 1.5);
     expect(alone.length).toBeGreaterThan(1);
     for (const r of alone) expect(tileAt(map, r.x0, r.y0)).toBe(Tile.Wall);
+  });
+});
+
+describe('the look of the zone battle map', () => {
+  const { map, zones, bases } = buildBattleMap(FRONT_SEED);
+  beforeAll(() => useDistricts(map));
+  afterAll(() => useDistricts(buildAshfall(FRONT_SEED)));
+
+  it('gives every zone its own look, the hive one nobody else has, and each a landmark', () => {
+    const looks = zones.map(z => districtAt(z.x / TILE, z.y / TILE).id), hive = bases.find(b => b.side === 'hive')!;
+    expect(new Set(looks).size).toBe(zones.length);
+    expect(districtAt(hive.x / TILE, hive.y / TILE).id).toBe('hive');
+    expect(looks).not.toContain('hive');
+    const rooms: Room[] = [];
+    landmarks(map, rooms, new Pile(), []);
+    for (const z of zones) expect(rooms.some(r => Math.hypot((r.x0 + r.x1 + 1) / 2 - z.x / TILE, (r.y0 + r.y1 + 1) / 2 - z.y / TILE) < 12)).withContext(z.id).toBeTrue();
+  });
+
+  it('builds the hive and the command post, paints the streets and grows what grows', () => {
+    const rooms: Room[] = [], p = new Pile(), glows: Glow[] = [];
+    hearts(map, rooms, p, glows);
+    expect(rooms.length).toBe(2);
+    expect(p.pos.every(Number.isFinite)).toBeTrue();
+    expect(planPaint(map).length).toBeGreaterThan(100);
+    expect(planPaint(map).some(m => m.mark === 'haven')).toBeFalse();
+    expect(planScenery(map, placeProps(map).exits).size).toBeGreaterThan(5);
   });
 });

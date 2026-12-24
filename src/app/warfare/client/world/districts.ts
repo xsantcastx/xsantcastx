@@ -63,7 +63,7 @@ const BY_ID: Readonly<Record<string, District>> = {
   hospital: { id: 'hospital', road: 'cobble', walk: 'pavers', hole: 'rubble', room: 'tiles', over: 'grass', creep: 0.4, tint: [0.94, 1, 1], wet: 0.4,
     wall: 'plaster', roof: 'slate', lamps: [0x8ff0ea, 0x8ff0ea, 0xff3b30], mist: 0x7fa6a4, mistK: 0.55, dark: [0.8, 1.02, 1.1], bright: [1, 1.04, 1], sat: 0.9 },
   // Something lives here now, and the street has gone soft with it.
-  hive: { id: 'hive', road: 'mud', walk: 'mud', hole: 'mud', room: 'mud', over: 'leaves', creep: 0.5, tint: [1.3, 0.62, 0.78], wet: 0.85,
+  hive: { id: 'hive', road: 'mud', walk: 'mud', hole: 'mud', room: 'mud', over: 'burnt', creep: 0.5, tint: [1.12, 0.62, 0.7], wet: 0.8,
     wall: 'brick', roof: 'slate', lamps: [0xc04bff, 0xff3f8e], mist: 0x7a2c6a, mistK: 0.8, dark: [1.02, 0.8, 1.14], bright: [1.12, 0.94, 0.94], sat: 1.12 },
 };
 

@@ -849,7 +849,7 @@ export class WarScene {
     const near = this.map.battle!.bases.reduce((a, b) => (far(b) < far(a) ? b : a)), camp = near.side === 'humans';
     this.havenFire.color.setHex(camp ? 0xff9a3c : 0xd050ff);
     if (camp) this.havenFire.position.set(near.x / TILE + HAVEN_FIRE[0], 1.6, near.y / TILE + HAVEN_FIRE[1]);
-    else { this.havenFire.position.set(near.x / TILE + 1.6, 3.4, near.y / TILE + 1.6); this.havenFire.intensity = near.side === 'hive' ? 24 + 14 * Math.sin(t * 1.6) : 0; }
+    else { this.havenFire.position.set(near.x / TILE + 1.6, 3.4, near.y / TILE + 1.6); this.havenFire.intensity = near.side === 'hive' ? 13 + 7 * Math.sin(t * 1.6) : 0; }
   }
 
   /** Haven's fire is out of sight from here: its light hangs over the pit instead, and your torch shines down into it. */

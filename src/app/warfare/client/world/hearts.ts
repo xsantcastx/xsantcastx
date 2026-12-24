@@ -12,7 +12,7 @@ import { GLOW, GLOWS, hash, PAINT, type Pile } from './pile';
 import type { Room } from './roofs3d';
 import { SURFACE } from './surfaces';
 
-const { tin, planks, plaster, wall_concrete: concrete } = SURFACE;
+const { mud, tin, planks, wall_concrete: concrete } = SURFACE;
 type Lights = number[][];
 
 /** A squat bunker with a mast, an aerial and its name, so you find home from two streets off. */
@@ -44,16 +44,22 @@ function commandPost(p: Pile): Lights {
 function broodHeart(p: Pile, seed: number): Lights {
   const r = HEART.hive, out = (a: number, d: number, y: number) => [Math.cos(a) * d, y, Math.sin(a) * d];
   p.paint = PAINT.flesh;
-  p.turned([[0, r * 0.92], [0.35, r * 0.84], [0.8, r * 0.7], [1.35, r * 0.6], [1.9, r * 0.44], [2.25, r * 0.3], [2.5, r * 0.34], [2.6, r * 0.24]], plaster, 16);
+  p.turned([[0, r * 0.92], [0.35, r * 0.84], [0.8, r * 0.7], [1.35, r * 0.6], [1.9, r * 0.44], [2.25, r * 0.3], [2.5, r * 0.34], [2.6, r * 0.24]], mud, 18);
+  // Swellings, so nothing about it is turned on a lathe.
+  for (let i = 0; i < 13; i++) {
+    const a = i * 2.4, y = 0.25 + 1.5 * (i / 13), s = 0.5 - 0.22 * (i / 13), at = out(a, r * (0.72 - 0.3 * (i / 13)), 0), dome: [number, number][] = [];
+    for (let k = 0; k <= 5; k++) { const t = (k / 5) * Math.PI; dome.push([y + s * (1 - Math.cos(t)) * 0.75 - s * 0.6, Math.max(0.01, s * Math.sin(t))]); }
+    round(p, at[0], at[2], dome, mud);
+  }
   // The mouth on top: a throat of light behind a ring of teeth.
   p.turned([[2.58, r * 0.25], [2.4, r * 0.02]], GLOW.spore, 16);
   p.paint = PAINT.bone;
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; p.limb(out(a, r * 0.29, 2.5), out(a, r * 0.17, 3.05 + 0.15 * hash(seed, i, 151)), 0.07, 0.008, plaster, 5); }
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; p.limb(out(a, r * 0.29, 2.5), out(a, r * 0.17, 3.05 + 0.15 * hash(seed, i, 151)), 0.07, 0.008, concrete, 5); }
   // Ribs that rise from the ground and close over it.
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2 + 0.25, lean = 0.16 * (hash(seed, i, 152) - 0.5), top = 2.3 + 0.7 * hash(seed, i, 153);
     const at = [out(a, r * 0.98, -0.05), out(a + lean, r * 0.93, 0.9), out(a + lean * 2, r * 0.76, top * 0.72), out(a + lean * 2, r * 0.5, top + 0.2)];
-    for (let k = 0; k < 3; k++) p.limb(at[k], at[k + 1], [0.17, 0.13, 0.09][k], [0.13, 0.09, 0.01][k], plaster, 6);
+    for (let k = 0; k < 3; k++) p.limb(at[k], at[k + 1], [0.17, 0.13, 0.09][k], [0.13, 0.09, 0.01][k], concrete, 6);
   }
   // Light in the seams between them.
   for (let i = 0; i < 7; i++) {
@@ -65,19 +71,19 @@ function broodHeart(p: Pile, seed: number): Lights {
     const a = (i / 8) * Math.PI * 2 + 0.3 * hash(seed, i, 154), s = 0.2 + 0.12 * hash(seed, i, 155), at = out(a, r * 0.95 - s, 0);
     const ring = (y: number, w: number) => [y * s, w * s] as const;
     p.paint = i % 2 ? PAINT.flesh : PAINT.bone;
-    round(p, at[0], at[2], [ring(0, 0.9), ring(0.6, 1.1), ring(1.3, 0.95)], plaster);
+    round(p, at[0], at[2], [ring(0, 0.9), ring(0.6, 1.1), ring(1.3, 0.95)], mud);
     round(p, at[0], at[2], [ring(1.3, 0.93), ring(1.8, 0.6), ring(2, 0.05)], GLOW.spore);
   }
-  // Roots over the paving, low enough to walk on.
+  // Roots through the mud, low enough to walk on, thinning as they fork.
   p.paint = PAINT.flesh;
-  for (let i = 0; i < 11; i++) {
-    let a = (i / 11) * Math.PI * 2 + 0.4 * hash(seed, i, 156), d = r * 0.85, w = 0.16;
-    for (let k = 0; k < 5; k++) {
-      const b = a + (hash(seed, i * 7 + k, 157) - 0.5) * 0.5, e = d + 0.7 + 0.5 * hash(seed, i * 7 + k, 158);
-      p.limb(out(a, d, k ? -0.02 : 0.08), out(b, e, -0.02), w, w * 0.72, plaster, 6);
-      a = b; d = e; w *= 0.72;
-    }
-  }
+  const creep = (a: number, d: number, w: number, k: number, way: number): void => {
+    if (w < 0.035) return;
+    const b = a + way + (hash(seed, k, 157) - 0.5) * 0.16, e = d + 0.34 + 0.12 * hash(seed, k, 158);
+    p.limb(out(a, d, w * 0.1), out(b, e, w * 0.08), w, w * 0.9, mud, 7);
+    creep(b, e, w * 0.9, k + 1, way * 0.8 + (hash(seed, k, 159) - 0.5) * 0.12);
+    if (k % 5 === 4) creep(b, e, w * 0.62, k * 3 + 50, way > 0 ? -0.14 : 0.14);
+  };
+  for (let i = 0; i < 13; i++) creep((i / 13) * Math.PI * 2 + 0.3 * hash(seed, i, 156), r * 0.8, 0.2 + 0.07 * hash(seed, i, 160), i * 100, 0);
   return [[2.4, 1, 2.4, GLOW.spore], [-2.6, 1, 1.6, GLOW.pink], [1.6, 1, -2.6, GLOW.spore]];
 }
 
@@ -95,7 +101,7 @@ export function hearts(map: WarMap, rooms: Room[], p: Pile, glows: Glow[]): void
     // Its name and its best side face the camera's corner.
     const turn = human ? Math.PI / 4 : 0, c = Math.cos(turn), s = Math.sin(turn);
     p.from(x, 0, z, turn);
-    for (const [lx, h, lz, g] of human ? commandPost(p) : broodHeart(p, Math.floor(x))) glows.push({ x: x + lx * c + lz * s, y: z - lx * s + lz * c, h, color: GLOWS[g - 100], power: 26, reach: 10 });
+    for (const [lx, h, lz, g] of human ? commandPost(p) : broodHeart(p, Math.floor(x))) glows.push({ x: x + lx * c + lz * s, y: z - lx * s + lz * c, h, color: GLOWS[g - 100], power: human ? 26 : 15, reach: 10 });
   }
   p.from(0, 0, 0); p.paint = 0;
 }
