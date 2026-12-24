@@ -121,6 +121,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > before they land. The killing shot takes a Legendary (his crown, or thermal goggles); bots wear him down but leave
 > the kill to players. `sim/king.ts`, `client/king3d.ts`, card `docs/warfare/design/zombie-king.md`. The protocol number
 > stays. Lore line waits for the owner's review.
+> 2026-12-24: his browser test failed about half the time. The test only: its soldier had made-up health, levelling up put it
+> back to 100, and the horde killed him. `stageKing` with a health now stages the King alone (15 of 15 runs pass).
 >
 > **2026-12-23, Warfare with friends (owner: "I'm dying to test this with my friends"):** the server now sends everything
 > the solo game shows: how others are dressed and armed, loot on the ground, prices on heads, the supply drop, your own
@@ -283,10 +285,15 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > asks what to play (`mode-picker.component.ts`; `?mode=war`, `?mode=zombies`). A round is one night for twelve, bots in
 > the empty places: one or two turn at dusk, whoever dies joins the dead, a bigger wave comes every minute, and one human
 > alive at dawn wins it. Rules `sim/siege.ts`, server room `game-server/src/siege-room.ts`, card
-> `docs/warfare/design/zombies-vs-humans.md`. Nothing of it touches the soldier of the war. Next: the zone battle with
-> turrets and a hive.
+> `docs/warfare/design/zombies-vs-humans.md`. Nothing of it touches the soldier of the war.
 >
-> **2026-12-24, Warfare: the Raid (owner's Yes on the ideas board, a third mode beside the war):** go into the sealed east
+> **2026-12-24, Warfare: Zone Battle and the hive (owner: "Battlefield style", "Zergs", "click here, here, here"):** the third
+> choice when you press play (`?mode=battle`). Eight against eight on the big map: pick Humans or the Hive, take seven zones,
+> and one press builds what a card says. Nests hatch monsters that attack, follow or guard. Rules `sim/battle.ts` and
+> `sim/buildings.ts`, server room `game-server/src/battle-room.ts`, card `docs/warfare/design/zone-battle.md`. Watch: the
+> balance, measured with bots only. Next, in its own thread: the robots in the third base.
+>
+> **2026-12-24, Warfare: the Raid (owner's Yes on the ideas board, a fourth choice beside the war):** go into the sealed east
 > side of Ashfall, fill your bag, reach one of your two ways out within five minutes, or lose what you found (`?mode=raid`).
 > With the free kit your own gear and skills stay home; with your own you risk them. It is the war's soldier who goes, so
 > finds land in the stash. Rules `sim/raid.ts`, server room `game-server/src/raid-room.ts`, card
@@ -346,6 +353,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Haven keep what you store, also when you die (`sim/stash.ts`). Five pages of 10 x 6, two free, the rest for Scrap. Online
 > it is a message of its own and needs no new protocol number. Card `docs/warfare/design/stash.md`.
 >
+> **2026-12-24, Warfare's creatures (owner: "crazy ass builds that people could just build ... from zombies to who knows what
+> else they could transform into"):** one skill, one key (X, or one round button on a phone) and you are a Werewolf, Spider, Bat
+> Demon, Ghoul, Brute or War Machine for about 25 seconds, with its own health, bite and big move. Six skills round Haven on the
+> tree with a rule-changer each, six more one-tap builds, a few bots in Heat 4 and 5 who turn too. Off in the Arena and in
+> Zombies vs Humans. Rules `sim/forms.ts`, looks `client/forms3d.ts`, card `docs/warfare/design/creature-forms.md`. Watch: never
+> played by a person yet, sounds never heard by ear, frame rate on a real phone unmeasured.
+>
 > **2026-12-24, Warfare saved kits (idea 81, owner: Yes):** "Kits" at the stash keeps three lists of what you wear and
 > carry; one click puts one on again from the stash (`sim/kits.ts`). Card `docs/warfare/design/saved-kits.md`.
 >
@@ -360,8 +374,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 >
 > **2026-12-24, Warfare: a bigger map for zone battles (owner: "we need a bigger map ... Battlefield style"):** 195 x 195
 > tiles beside Ashfall, which is unchanged: seven zones, a safe base for the humans, a hive, and an empty third base for
-> the robots (`sim/battle-map.ts`). Not in the game yet: the Zombies vs Humans mode brings the rules that open it. Notes
-> and numbers `docs/warfare/battle-map.md`.
+> the robots (`sim/battle-map.ts`). Opened by the Zone Battle above. Notes and
+> numbers `docs/warfare/battle-map.md`.
 >
 > **2026-12-24, Warfare invite link (ideas board 83, owner: yes):** Invite a friend in Haven shares or copies a link; whoever
 > opens it lands in your party (`sim/party.ts` `join`), and waits for you if you are away. Online only, no new protocol

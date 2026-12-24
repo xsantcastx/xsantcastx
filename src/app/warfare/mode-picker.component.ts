@@ -1,14 +1,14 @@
 /**
- * mode-picker.component.ts: what you are about to play, asked once as you press play. Three pictures, one tap: the war,
- * a night of Zombies vs Humans (sim/siege.ts), or the Raid (sim/raid.ts). The one you played last is lit. A link can skip it (`?mode=war`,
- * `?mode=zombies`, `?mode=raid`), and choosing writes that into the address, so a reload stays where you were.
+ * mode-picker.component.ts: what you are about to play, asked once as you press play. Four pictures, one tap: the war,
+ * a night of Zombies vs Humans (sim/siege.ts), a battle for the zones (sim/battle.ts) or the Raid (sim/raid.ts). The one you played last is lit.
+ * A link can skip it (`?mode=war`, `?mode=zombies`, `?mode=battle`, `?mode=raid`), and choosing writes that into the address, so a reload stays where you were.
  */
 import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslationService } from '../translation.service';
 
-export type Mode = 'war' | 'siege' | 'raid';
-const IN_URL: Readonly<Record<Mode, string>> = { war: 'war', siege: 'zombies', raid: 'raid' };
+export type Mode = 'war' | 'siege' | 'battle' | 'raid';
+const IN_URL: Readonly<Record<Mode, string>> = { war: 'war', siege: 'zombies', battle: 'battle', raid: 'raid' };
 const KEY = 'xw.mode';
 
 /** What the address asks for; null: ask. Scripts that drive the page land in the war, as they always have, unless they say. */
@@ -51,7 +51,7 @@ export function askMode(): void { location.assign(`${location.pathname}?mode=pic
 export class WarfareModePickerComponent {
   private readonly i18n = inject(TranslationService);
   readonly pick = output<Mode>();
-  readonly modes: readonly Mode[] = ['war', 'siege', 'raid'];
+  readonly modes: readonly Mode[] = ['war', 'siege', 'battle', 'raid'];
   readonly last: Mode;
 
   constructor() {

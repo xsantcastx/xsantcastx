@@ -36,6 +36,8 @@ export interface HudFrame {
   rank: { n: number; k: number } | null;
   armour: number;
   armourMax: number;
+  /** The creature you are (sim/forms.ts): its health is a ring of its own colour over the health orb. Null as a soldier. */
+  beast: { hp: number; max: number } | null;
   /** The minimap, only with a compass and M pressed. */
   map: boolean;
   /** Your party (not you): teal on the map wherever they are (client/social.ts). */
@@ -125,6 +127,8 @@ export function ironTexture(): HTMLCanvasElement {
 const BOX = 220, C = BOX / 2, R = 62;
 /** Where the rank's ring runs: down the middle of the stone. */
 const RING = R + 7;
+/** And your creature's health: outside it, over the iron teeth. */
+const BEAST_RING = R + 27;
 
 class Orb {
   private readonly cv: HTMLCanvasElement;
@@ -299,6 +303,8 @@ export class WarHud {
   private readonly rank: SVGSVGElement;
   private readonly rankArc: SVGCircleElement;
   private readonly rankN: SVGTextElement;
+  private readonly beast: SVGSVGElement;
+  private readonly beastArc: SVGCircleElement;
 
   constructor(private readonly root: HTMLElement) {
     root.replaceChildren();
@@ -330,11 +336,17 @@ export class WarHud {
     svg('path', { d: `M${C} ${C - RING - 21}l23 21-23 21-23-21z`, class: 'wf-h-rank-plate' }, this.rank);
     this.rankN = svg('text', { x: C, y: C - RING + 8, 'text-anchor': 'middle' }, this.rank);
     root.appendChild(this.rank);
+    this.beast = svg('svg', { viewBox: `0 0 ${BOX} ${BOX}`, class: 'wf-h-orb wf-h-orb-hp wf-h-beast' });
+    this.beast.style.display = 'none';
+    svg('circle', { cx: C, cy: C, r: BEAST_RING, class: 'wf-h-beast-bed' }, this.beast);
+    this.beastArc = svg('circle', { cx: C, cy: C, r: BEAST_RING, class: 'wf-h-beast-arc', pathLength: 100, transform: `rotate(-90 ${C} ${C})` }, this.beast);
+    root.appendChild(this.beast);
     this.armour = new Orb(root, 'wf-h-orb-ar', false, 8);
   }
 
   private rankWas = '';
   private arcWas = 'x';
+  private beastWas = '';
 
   /** Write a string only when it changed (no DOM work on a quiet frame). */
   private set(e: HTMLElement, v: string): void {
@@ -390,6 +402,8 @@ export class WarHud {
       this.rankWas = this.rankN.textContent = n;
     }
     if (arc !== this.arcWas) { this.arcWas = arc; this.rank.style.display = r ? '' : 'none'; this.rankArc.setAttribute('stroke-dasharray', arc); }
+    const beast = f.beast && alive ? `${Math.max(0.1, f.beast.hp / f.beast.max * 100).toFixed(1)} 200` : '';
+    if (beast !== this.beastWas) { this.beastWas = beast; this.beast.style.display = beast ? '' : 'none'; this.beastArc.setAttribute('stroke-dasharray', beast); }
     const wear = String(f.wear);
     this.prop(this.root, 'wear', wear, () => { this.root.dataset['wear'] = wear; });
 
@@ -401,7 +415,7 @@ export class WarHud {
     this.prop(this.map, 'show', String(f.map), () => { this.map.style.display = f.map ? '' : 'none'; });
     if (f.map && (world.time - this.mapAt >= 0.1 || world.time < this.mapAt)) {
       this.mapAt = world.time;
-      paintMap(this.map, world, me, f.mates ?? [], f.marks ?? [], true);
+      paintMap(this.map, world, me, f.mates ?? [], f.marks ?? [], !world.battle);
     }
   }
 }
@@ -456,7 +470,7 @@ export function paintMap(cv: HTMLCanvasElement, world: World, me: Soldier, mates
   g.save();
   g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); g.clip();
   if (view) g.translate(size / 2 - view.x * k, size / 2 - view.y * k);
-  if (world.map.battle) drawBattle(g, world.map.battle, k, size); else {
+  if (world.map.battle) drawBattle(g, world.map.battle, k, size, world.battle?.zones); else {
   const heat = ['#1b1712', '#211812', '#281813', '#2f1714', '#371514'];
   for (let h = 5; h >= 1; h--) {
     g.fillStyle = heat[h - 1];

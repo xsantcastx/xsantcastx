@@ -10,6 +10,7 @@ import { applyBagOp, bestMedicine, reserveAmmo } from '../../../src/app/warfare/
 import { nearestCrate } from '../../../src/app/warfare/sim/loot';
 import { circleFree, holdsLoot, Tile } from '../../../src/app/warfare/sim/map';
 import { BOT_COUNT, HAVEN_KEEPERS, HAVEN_RADIUS, MAP_PX, SOLDIER_RADIUS, TILE, WEAPONS } from '../../../src/app/warfare/sim/rules';
+import { beastOn, canTurn, FORMS } from '../../../src/app/warfare/sim/forms';
 import type { BuildId } from '../../../src/app/warfare/sim/builds';
 import { levelOf, pointsLeft, suggest } from '../../../src/app/warfare/sim/skills';
 import { sellPrice, STOCK } from '../../../src/app/warfare/sim/shop';
@@ -27,6 +28,8 @@ export interface NewcomerReport {
   /** Seconds outside Haven, alive, with nothing to shoot in sight. */
   quietS: number; outS: number; homeS: number; deadS: number;
   /** The skill level at each death and at the end, seconds to the second level, and hordes met and beaten. */
+  /** Times it turned into its creature, seconds spent as one, times it was beaten out of it, and kills made as one. */
+  turns: number; beastS: number; broken: number; beastKills: number;
   levels: number[]; firstLevelS: number | null; hordes: number; beaten: number;
 }
 
@@ -48,7 +51,7 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
   const w = createWorld(o.seed ?? FRONT_SEED, BOT_COUNT, o.startTime ?? 600), n = w.map.size;
   const me = addSoldier(w, 'new', 'Newcomer', false);
   if (o.build) applyBagOp(w, me, { op: 'build', id: o.build });
-  const r: NewcomerReport = { minutes: o.minutes, deaths: 0, killedBy: {}, lives: [], firstDeathS: null, kills: 0, zombieKills: 0, crates: 0, trips: 0, scrap: 0, scrapPerTrip: [], infections: 0, cured: 0, stuckS: 0, dryS: 0, spent: 0, levels: [], firstLevelS: null, hordes: 0, beaten: 0, beats: [], quietS: 0, outS: 0, homeS: 0, deadS: 0 };
+  const r: NewcomerReport = { minutes: o.minutes, deaths: 0, killedBy: {}, lives: [], firstDeathS: null, kills: 0, zombieKills: 0, crates: 0, trips: 0, scrap: 0, scrapPerTrip: [], infections: 0, cured: 0, stuckS: 0, dryS: 0, spent: 0, levels: [], firstLevelS: null, hordes: 0, beaten: 0, beats: [], turns: 0, beastS: 0, broken: 0, beastKills: 0, quietS: 0, outS: 0, homeS: 0, deadS: 0 };
   const crates: { x: number; y: number; i: number }[] = [];
   w.map.tiles.forEach((_t, i) => { if (holdsLoot(w.map, i)) crates.push({ x: (i % n + 0.5) * TILE, y: (Math.floor(i / n) + 0.5) * TILE, i }); });
   const maps = new Map<string, Int32Array>();
@@ -85,6 +88,9 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
       if (e.kind === 'rank') r.firstLevelS ??= Math.round(e.t - (o.startTime ?? 600));
       if (e.kind === 'death') r.levels.push(levelOf(me));
       if (e.kind === 'horde') r[e.name === 'coming' ? 'hordes' : 'beaten']++;
+      if (e.kind === 'form') r.turns++;
+      if (e.kind === 'formEnd' && e.how === 'broke') r.broken++;
+      if ((e.kind === 'kill' || e.kind === 'zombieKill') && e.name?.startsWith('form_')) r.beastKills++;
       if (e.kind === 'kill') r.kills++;
       if (e.kind === 'zombieKill') r.zombieKills++;
       if (e.kind === 'search') { r.crates++; looted++; }
@@ -96,7 +102,7 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
 
   const steps = o.minutes * 60 * HZ;
   for (let t = 0; t < steps; t++) {
-    Object.assign(input, { mx: 0, my: 0, fire: false, reload: false, swap: null, use: false });
+    Object.assign(input, { mx: 0, my: 0, fire: false, reload: false, swap: null, use: false, morph: false, toss: 0 });
     if (me.alive && !me.risen) {
       // The nearest thing it can see that would hurt it.
       let foe: { x: number; y: number } | null = null, best = 12 * TILE;
@@ -146,7 +152,16 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
         const wobble = Math.sin(w.time * 5) * AIM_ERROR;
         input.aim = Math.atan2(foe.y - me.y, foe.x - me.x) + wobble;
         input.fire = WEAPONS[gun.id].auto ? w.time % 1 < 0.7 : t % 8 < 3;
-        if (best < 4 * TILE) { input.mx = -Math.cos(input.aim); input.my = -Math.sin(input.aim); }
+        // A creature: turn when something is near and the ring is full, walk up and bite, and press the other button now and then.
+        const beast = beastOn(me);
+        if (canTurn(w, me) && best < 8 * TILE && t % 2) input.morph = true;
+        if (beast) {
+          const { hit, move } = FORMS[beast.id];
+          r.beastS += 1 / HZ;
+          input.fire = w.time % 1 < 0.7;
+          if (w.time >= beast.moveAt && best < Math.max(move.reach, move.radius) && w.time % 2 < 0.1) input.toss = best;
+          if (hit.spread === undefined && best > hit.reach * 0.6) go(foe.x, foe.y);
+        } else if (best < 4 * TILE) { input.mx = -Math.cos(input.aim); input.my = -Math.sin(input.aim); }
       } else if (input.mx || input.my) input.aim = Math.atan2(input.my, input.mx);
       if (gun.ammo === 0 || (!foe && gun.ammo < 12)) input.reload = true;
       if (gun.ammo === 0 && reserveAmmo(me, me.active) === 0) { r.dryS += 1 / HZ; if (me.guns[me.active ? 0 : 1].ammo > 0) input.swap = me.active ? 0 : 1; }

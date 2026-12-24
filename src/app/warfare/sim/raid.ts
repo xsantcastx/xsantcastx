@@ -1,5 +1,5 @@
 /**
- * raid.ts: the Raid, the third mode: go into a sealed part of Ashfall, fill your bag, and reach a way out before the
+ * raid.ts: the Raid, a mode beside the war: go into a sealed part of Ashfall, fill your bag, and reach a way out before the
  * filter in your mask is spent. Get out and what you found is yours; die or stay too long and it is gone.
  *
  * The genre's rules (researched 2026-12-24: Escape from Tarkov, ARC Raiders, Marathon, Dark and Darker), cut down to
@@ -80,7 +80,7 @@ export type Fate = 'stash' | 'bag' | 'sold' | 'lost';
 export interface Find { id: string; qty: number; to: Fate }
 export interface RaidResult { finds: Find[]; /** Scrap that came home (or was lost), sales included. */ scrap: number; soldiers: number; dead: number; secs: number; /** Lost because the filter ran out. */ late?: boolean; own: boolean }
 
-type Away = Pick<Soldier, 'inv' | 'guns' | 'active' | 'skills'>;
+type Away = Pick<Soldier, 'inv' | 'guns' | 'active' | 'skills' | 'beast'>;
 
 /** One soldier's raid. */
 export interface RaidSelf {
@@ -187,6 +187,7 @@ function park(s: Soldier): void {
   s.infection = null;
   s.risen = null;
   s.using = null;
+  if (s.beast?.on) s.beast = { ...s.beast, on: undefined };
   s.inSafe = false;
 }
 
@@ -218,7 +219,7 @@ function placeNear(w: World, s: Soldier, x: number, y: number): void {
 function enter(w: World, s: Soldier, hooks: RaidHooks, own = false): void {
   const r = s.raid = { ...newSelf(), phase: 'in' as const, own, since: w.time, until: w.time + RAID.lastS };
   if (!own && !s.bot) {
-    r.away = { inv: s.inv, guns: s.guns, active: s.active, skills: s.skills };
+    r.away = { inv: s.inv, guns: s.guns, active: s.active, skills: s.skills, beast: s.beast };
     s.guns = [{ ...s.guns[0], serial: '' }, { ...s.guns[1], serial: '' }];
   }
   if (own) {

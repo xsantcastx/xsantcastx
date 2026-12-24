@@ -88,6 +88,23 @@ describe('the Raid', () => {
     expect([count(me, 'vigil'), inStash(w, me, 'mule12')]).toEqual([1, 1]);
   });
 
+  it('creatures: with your own skills you may turn, the free kit leaves it at home, and nobody comes back as one', () => {
+    const { w, me } = gate();
+    me.skills = { xp: 40, got: ['wolf.form'] };
+    const turn = () => { me.input.morph = true; step(w, DT); me.input.morph = false; step(w, DT); };
+    me.beast = { charge: 0.4 };
+    goIn(w, me); turn();
+    expect(me.beast?.on).withContext('free kit').toBeUndefined();
+    getOut(w, me);
+    expect(me.beast?.charge).toBe(0.4);
+    applyBagOp(w, me, { op: 'raid', do: 'ready' }); step(w, DT);
+    me.beast = { charge: 1 };
+    goIn(w, me, true); turn();
+    expect(me.beast.on?.id).withContext('own gear').toBe('wolf');
+    getOut(w, me);
+    expect([me.raid!.phase, me.beast.on]).toEqual(['home', undefined]);
+  });
+
   it('free kit: falling costs only what you found', () => {
     const { w, me } = gate();
     find(w, me, 'vigil'); me.skills = { xp: 40, got: [] };

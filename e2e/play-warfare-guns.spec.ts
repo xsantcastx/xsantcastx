@@ -30,7 +30,7 @@ test('the gun screen: stats, attachments and a name', async ({ page }) => {
   await ready(page);
   await give(page, 'suppressor');
   await page.keyboard.press('KeyB');
-  await page.getByTestId('wf-b-smith-gun1').click();
+  await page.getByTestId('wf-b-smith').click();
   await expect(page.getByTestId('wf-gunsmith')).toBeVisible();
   await expect(page.getByTestId('wf-smith-gun')).toHaveClass(/ready/, { timeout: 60_000 });
   await expect(page.locator('.g-bar')).toHaveCount(7);
@@ -56,11 +56,11 @@ test('the gun screen: stats, attachments and a name', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 400 });
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('wf-gunsmith')).toHaveCount(0);
-  await expect(page.getByTestId('wf-b-smith-gun1')).toBeVisible();
+  await expect(page.getByTestId('wf-b-smith')).toBeVisible();
 
   await page.reload();
   await ready(page);
   await page.keyboard.press('KeyB');
-  await page.getByTestId('wf-b-smith-gun1').click();
+  await page.getByTestId('wf-b-smith').click();
   await expect(page.getByTestId('wf-gunsmith').locator('h2')).toHaveText('Big Bill');
 });

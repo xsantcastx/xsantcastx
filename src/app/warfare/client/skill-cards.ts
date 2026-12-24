@@ -3,8 +3,9 @@
  * their keys, over the buttons on a phone on its side, under Locker and Bag upright. The war goes on behind them, so each
  * says what it does in a few words, and they wait until you have a moment.
  *
- * A new life asks one thing first: build what you had when you died again? With nothing chosen yet they are three ways to play (sim/builds.ts); after that the three nearest big skills, and a card
- * takes the next step towards one. Whoever plays a ready-made build never sees them: its points spend themselves. The whole
+ * A new life asks one thing first: build what you had when you died again? With nothing chosen yet they are three ways to play
+ * (sim/builds.ts); after that the nearest big skills, one of them a creature until you have one, and a card takes the next step
+ * towards it. Whoever plays a ready-made build never sees them: its points spend themselves. The whole
  * tree is a key away (client/skill-ui.ts).
  */
 import { type BuildId, BUILDS } from '../sim/builds';
@@ -14,8 +15,10 @@ import type { SkillOp } from './skill-ui';
 
 /** The keys that take the first, second and third (1 to 3 are the guns). */
 export const CARD_KEYS = ['Digit4', 'Digit5', 'Digit6'] as const;
-/** The three ways to play a newcomer is offered in the middle of a fight; the screen has all six. */
-const FIRST: readonly BuildId[] = ['vampire', 'storm', 'wall'];
+/** The three ways to play a newcomer is offered in the middle of a fight, a creature first; the screen has all twelve. */
+const FIRST: readonly BuildId[] = ['wolf', 'vampire', 'wall'];
+/** The same in Zombies vs Humans, which has no creatures. */
+const FIRST_SIEGE: readonly BuildId[] = ['vampire', 'storm', 'wall'];
 interface Card { mark: string; road: string; name: string; what: string; steps: number; /** Null: no, something new. */ op: SkillOp | null }
 
 export class SkillCards {
@@ -56,8 +59,8 @@ export class SkillCards {
     this.shown = key;
     const { t } = this;
     this.cards = !key ? [] : last ? this.oldOrNew(last) : !got.length
-      ? FIRST.map(id => { const road = BUILDS[id].road; return { mark: SKILLS.get(`${road}.key`)!.name!, road, name: t(`warfare.build.${id}`), what: t(`warfare.build.${id}.what`), steps: 1, op: { op: 'build', id } }; })
-      : offers(got, 3, siege ? 'clean' : undefined).map(id => { const n = SKILLS.get(id)!, way = wayTo(got, id); return { mark: n.name!, road: n.road!, name: t(`warfare.skill.${n.name}`), what: t(`warfare.quick.${n.name}`), steps: way.length, op: { op: 'skill', id: way[0] } }; });
+      ? (siege ? FIRST_SIEGE : FIRST).map(id => { const { road, form } = BUILDS[id]; return { mark: form ?? SKILLS.get(`${road}.key`)!.name!, road: form ? 'form' : road, name: t(`warfare.build.${id}`), what: t(`warfare.build.${id}.what`), steps: 1, op: { op: 'build', id } }; })
+      : offers(got, 3, siege ? 'clean' : undefined).map(id => { const n = SKILLS.get(id)!, way = wayTo(got, id); return { mark: n.name!, road: n.road ?? 'form', name: t(`warfare.skill.${n.name}`), what: t(`warfare.quick.${n.name}`), steps: way.length, op: { op: 'skill', id: way[0] } }; });
     this.root.hidden = !this.cards.length;
     this.root.replaceChildren();
     if (!this.cards.length) return;

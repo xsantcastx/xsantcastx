@@ -30,6 +30,9 @@
   <div #cards class="wf-rank" data-testid="wf-cards" [class.wf-h-off]="menuOpen() || ended() || making() || inspecting() !== null" hidden></div>
   <div #skills class="wf-tree" role="dialog" [attr.aria-label]="t('warfare.skills.title')" data-testid="wf-skills" hidden></div>
 
+  <!-- The button that turns you into your creature, built and updated by client/beast-hud.ts outside Angular. -->
+  <div #beastBtn class="wf-x" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null" hidden></div>
+
   @if (broken()) {
     <div class="wf-loading wf-no3d" role="alert" data-testid="wf-no3d">
       <p>{{ t('warfare.no3d') }} <a routerLink="/play">{{ t('warfare.menu.library') }}</a></p>
@@ -54,6 +57,13 @@
   @if (touch() && !watch() && !ended() && !making() && inspecting() === null) {
     <!-- Nearest the aim thumb last: Use and Reload are pressed most. Use keeps its word: the guide and the notices say it. -->
     <div class="wf-touch-btns">
+      @if (beast(); as b) {
+        <!-- A creature has no gun: its big move stands where the grenade was, dark until it is ready again. -->
+        <button type="button" class="wf-btn wf-throw wf-paw" data-testid="wf-throw" [attr.aria-label]="t('warfare.form.' + b.id + '.move')" (click)="toss()">
+          <svg viewBox="0 0 512 512" aria-hidden="true"><path [attr.d]="moveMarks[b.id]" /></svg>
+          @for (n of [b.moves]; track n) { @if (n) { <i [style.animation-duration.s]="b.rest"></i> } }
+        </button>
+      } @else {
       @if (throwable(); as g) {
         @if (g.next) {
           <button type="button" class="wf-btn wf-throw wf-next" data-testid="wf-next-throw" [attr.aria-label]="t('warfare.btn.nextThrow', { what: t('warfare.item.' + g.next) })" (click)="nextThrow()">
@@ -73,12 +83,15 @@
       <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.swap')" (click)="swap()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.swap" /></svg>
       </button>
+      }
       <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.heal')" data-testid="wf-heal" data-war (click)="heal()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.heal" /></svg>
       </button>
+      @if (!beast()) {
       <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.reload')" (click)="reload()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.reload" /></svg>
       </button>
+      }
       <button type="button" class="wf-btn" data-testid="wf-use" data-war (pointerdown)="useDown()" (pointerup)="useUp()" (pointercancel)="useUp()" (pointerleave)="useUp()">{{ t('warfare.btn.use') }}</button>
     </div>
   }
@@ -88,6 +101,9 @@
   }
   @if (raid(); as r) {
     @if (started() && !menuOpen()) { <app-warfare-raid [view]="r" [act]="raidOp" /> }
+  }
+  @if (battle(); as b) {
+    @if (started() && !menuOpen() && inspecting() === null) { <app-warfare-battle [view]="b" [touch]="touch()" [act]="battleOp" /> }
   }
   @if (!ended() && inspecting(); as uid) {
     <app-warfare-gunsmith [game]="game!" [uid]="uid" [touch]="touch()" (leave)="leaveGun()" (other)="game!.inspect($event)" (record)="leaveGun('loadout', $event)" (skins)="leaveGun('skins', $event)" />
@@ -495,7 +511,7 @@
               </div>
               <!-- On a phone held upright the Locker's foot lives here, so every other tab gets the height. -->
               <div class="wf-l-settings">
-                <button type="button" class="wf-btn" (click)="openSkills()">{{ t('warfare.skills.title') }}</button>
+                @if (mode() !== 'battle') { <button type="button" class="wf-btn" (click)="openSkills()">{{ t('warfare.skills.title') }}</button> }
                 @if (mode() === 'war') { <button type="button" class="wf-btn" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button> }
                 <button type="button" class="wf-btn" (click)="changeMode()">{{ t('warfare.mode.change') }}</button>
                 <button type="button" class="wf-btn" [attr.aria-pressed]="!muted()" (click)="toggleSound()">{{ t(muted() ? 'warfare.sound.off' : 'warfare.sound.on') }}</button>
@@ -562,7 +578,7 @@
 
       <div class="wf-l-foot">
         <p class="wf-l-note">{{ touch() ? t('warfare.menu.touch') : t('warfare.menu.keys') }} · {{ t('warfare.menu.running') }}</p>
-        <button type="button" class="wf-btn" data-testid="wf-skills-open" (click)="openSkills()">{{ t('warfare.skills.title') }}</button>
+        @if (mode() !== 'battle') { <button type="button" class="wf-btn" data-testid="wf-skills-open" (click)="openSkills()">{{ t('warfare.skills.title') }}</button> }
         <button type="button" class="wf-btn" data-testid="wf-change-mode" (click)="changeMode()">{{ t('warfare.mode.change') }}</button>
         @if (mode() === 'war' && view(); as v) {
           <button type="button" class="wf-btn" data-testid="wf-guide" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button>

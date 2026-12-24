@@ -248,7 +248,7 @@ export function searchCrate(w: World, s: Soldier, tile: number): Pile | null {
   w.loot.crates.set(tile, w.time + CRATE_RESTOCK_S);
   const times = (clockAt(w.time).night ? 2 : 1) + (irradiated(w.time, x, y) ? MELTDOWN.crates : 0);
   const stash = w.map.stash?.get(tile);
-  const roll = w.siege ? rollTable(w.rand, stash ? 'siegeHome' : 'siegeCrate') : w.raid && !stash ? rollTable(w.rand, 'raidCrate', irradiated(w.time, x, y) ? 2 : 1) : rollTable(w.rand, stash ?? 'crate', times);
+  const roll = w.siege || w.battle ? rollTable(w.rand, stash ? 'siegeHome' : 'siegeCrate') : w.raid && !stash ? rollTable(w.rand, 'raidCrate', irradiated(w.time, x, y) ? 2 : 1) : rollTable(w.rand, stash ?? 'crate', times);
   let drops = roll.drops;
   if (!stash) s.pity = roll.rare ? 0 : (s.pity ?? 0) + 1;
   if (!stash && s.pity! >= RARE_PITY) { drops = drops.concat(rollTable(w.rand, 'rare').drops); s.pity = 0; }
@@ -260,7 +260,7 @@ export function searchCrate(w: World, s: Soldier, tile: number): Pile | null {
 
 /** A zombie died: maybe a drop where it fell (double at night). */
 export function zombieDrop(w: World, kind: string, x: number, y: number, luck = 1): Pile | null {
-  if (w.siege) return spill(w, x, y, materialise(w, rollTable(w.rand, 'siegeDead', luck).drops, { x, y }));
+  if (w.siege || w.battle) return spill(w, x, y, materialise(w, rollTable(w.rand, 'siegeDead', luck).drops, { x, y }));
   const table = TABLES[kind] ? kind : 'walker';
   const { drops } = rollTable(w.rand, table, luck * (clockAt(w.time).night ? 2 : 1));
   return spill(w, x, y, materialise(w, drops, { x, y }));
@@ -343,7 +343,7 @@ export function deathDrop(w: World, s: Soldier, own = false): Pile | null {
     items.push(inst);
   }
   // Nobody is paid for a soldier who blew themselves up, or it would be a way to print Scrap.
-  if (!own && !w.siege) items.push(...materialise(w, [{ id: 'scrap', qty: SOLDIER_PAY }], s));
+  if (!own && !w.siege && !w.battle) items.push(...materialise(w, [{ id: 'scrap', qty: SOLDIER_PAY }], s));
   return spill(w, s.x, s.y, items, DEATH_BAG_S, s.id);
 }
 

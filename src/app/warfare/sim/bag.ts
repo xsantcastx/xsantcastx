@@ -14,6 +14,7 @@
 import type { BuildId } from './builds';
 import { type ArenaOp, arenaOp } from './arena';
 import { type SiegeOp, siegeOp } from './siege';
+import { type BattleOp, battleOp } from './battle';
 import { tempered } from './anvil';
 import type { RaidOp } from './raid';
 import { readyThrowable } from './arms';
@@ -74,7 +75,9 @@ export type BagOp =
   // Zombies vs Humans: be the first zombie, or play the next night now (sim/siege.ts).
   | SiegeOp
   // The Raid: go in, or back to the choice after the result (sim/raid.ts).
-  | RaidOp;
+  | RaidOp
+  // The zone battle: pick a side, build, order the monsters about (sim/battle.ts).
+  | BattleOp;
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
@@ -205,8 +208,13 @@ export function bareSlot(s: Soldier, id: string): EquipSlot | null {
   return slot && !equipped(s.inv, slot) ? slot : null;
 }
 
+/** What a bag does in a zone battle. The rest is Haven's, and the shops there go by a spot that is an open street on this map. */
+const FIELD_OPS: ReadonlySet<BagOp['op']> = new Set<BagOp['op']>(['move', 'equip', 'attach', 'detach', 'drop', 'take', 'use']);
+
 /** Apply one action from the Bag screen. False (and nothing changed) when it is not allowed. */
 export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
+  if (op.op === 'battle') return !!w.battleHooks && battleOp(w, s, op, w.battleHooks);
+  if (w.battle && !FIELD_OPS.has(op.op)) return false;
   if (op.op === 'arena') return arenaOp(w, s, op);
   if (op.op === 'siege') return siegeOp(w, s, op);
   if (op.op === 'raid') { if (!w.raid || !s.raid || s.raid.phase === 'in') return false; w.raid.asked.set(s.id, op); return true; }

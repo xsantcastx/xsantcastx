@@ -8,7 +8,8 @@
  * Esc (or the Locker button) opens the Locker: loadout, skins and your ledger stats, with the war zone still
  * running behind it. The Locker and the phone buttons are plain DOM so they are real, focusable, ≥ 44 px buttons.
  */
-import { BANNER_MARKS, ICONS } from './client/icons';
+import { BANNER_MARKS, FORM_MOVE_MARKS, ICONS } from './client/icons';
+import type { FormId } from './sim/skill-tree';
 import type { Stance } from './sim/rules';
 import { bagArtVars, loadStonePhoto } from './client/bag-art';
 import { gunGlow } from './client/gun-style';
@@ -19,6 +20,10 @@ import {
 import { RouterLink } from '@angular/router';
 import { TranslationService } from '../translation.service';
 import { WARFARE_I18N } from './warfare.i18n';
+import { WARFARE_BATTLE_I18N } from './warfare-battle.i18n';
+import { WarfareBattleComponent } from './battle.component';
+import type { BattleScreen } from './client/battle-view';
+import type { BattleOp } from './sim/battle';
 import { WARFARE_ITEMS_I18N } from './warfare-items.i18n';
 import { WARFARE_SKILLS_I18N } from './warfare-skills.i18n';
 import { posterAmounts } from './client/bounty-view';
@@ -61,8 +66,8 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareArenaComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareModePickerComponent, WarfareRaidComponent, WarfareSiegeComponent, WarfareWatchComponent, WarfareZombieMakerComponent],
-  host: { '[class.wf-siege]': "mode() === 'siege'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
+  imports: [RouterLink, WarfareArenaComponent, WarfareBattleComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareModePickerComponent, WarfareRaidComponent, WarfareSiegeComponent, WarfareWatchComponent, WarfareZombieMakerComponent],
+  host: { '[class.wf-siege]': "mode() === 'siege' || mode() === 'battle'", '[class.wf-battle]': "mode() === 'battle'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
   styleUrls: ['./warfare.component.css', './warfare-skills.css'],
@@ -77,22 +82,25 @@ export class WarfareComponent {
   private readonly bagHost = viewChild.required<ElementRef<HTMLElement>>('bag');
   private readonly cardsHost = viewChild.required<ElementRef<HTMLElement>>('cards');
   private readonly skillsHost = viewChild.required<ElementRef<HTMLElement>>('skills');
+  private readonly beastHost = viewChild.required<ElementRef<HTMLElement>>('beastBtn');
 
   readonly started = signal(false);
   /** What is being played; null until you say (`asking`: in the browser, with nothing in the address). */
   readonly mode = signal<Mode | null>(null);
   readonly asking = signal(false);
   readonly siege = signal<SiegeScreen | null>(null);
+  readonly battle = signal<BattleScreen | null>(null);
   /** The Raid: the choice before it or its result; null while you are in there. */
   readonly raid = signal<RaidScreen | null>(null);
   /** The night is over, or you are not on a raid: that page has the screen. */
-  readonly ended = computed(() => this.siege()?.phase === 'over' || !!this.raid());
+  readonly ended = computed(() => (this.siege() ?? this.battle())?.phase === 'over' || !!this.raid());
   readonly changeMode = askMode;
   /** This browser gives us no 3D: say so instead of loading for ever. */
   readonly broken = signal(false);
   readonly menuOpen = signal(false);
   /** Lucky's screen, while you are at the Arena. */
   readonly arena = signal<ArenaView | null>(null);
+  readonly battleOp = (op: BattleOp): void => { this.game?.bagOp(op); };
   readonly siegeOp = (op: SiegeOp): void => { this.game?.bagOp(op); };
   readonly raidOp = (op: RaidOp): void => { this.game?.bagOp(op); };
   readonly arenaOp = (op: ArenaOp): void => { this.game?.arena(op); };
@@ -106,6 +114,9 @@ export class WarfareComponent {
   /** What the phone's throw button throws; null hides it. */
   readonly throwable = signal<{ id: string; qty: number; next?: string } | null>(null);
   readonly icons = ICONS;
+  /** The creature you are: its big move takes the throw button, and the gun's buttons go. */
+  readonly beast = signal<{ id: FormId; moves: number; rest: number } | null>(null);
+  readonly moveMarks = FORM_MOVE_MARKS;
   readonly skull = BANNER_MARKS['skull'];
   /** The stance button's figure: standing, half as tall, or lying down, as you are now. */
   readonly posture = signal<Stance>('stand');
@@ -146,6 +157,7 @@ export class WarfareComponent {
     this.i18n.register(WARFARE_I18N);
     this.i18n.register(WARFARE_ITEMS_I18N);
     this.i18n.register(WARFARE_SKILLS_I18N);
+    this.i18n.register(WARFARE_BATTLE_I18N);
     this.i18n.register(WARFARE_ZOMBIE_I18N);
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
@@ -179,6 +191,7 @@ export class WarfareComponent {
       try {
         this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
           mode,
+          onBattle: v => this.zone.run(() => this.battle.set(v)),
           onSiege: v => this.zone.run(() => this.siege.set(v)),
           // Home or down with the Locker open: it makes way for the news.
           onRaid: v => this.zone.run(() => { this.raid.set(v); if (v && this.menuOpen()) this.toggleMenu(); }),
@@ -189,6 +202,7 @@ export class WarfareComponent {
           // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
           onThrowable: held => this.throwable.set(held),
           onStance: s => this.posture.set(s),
+          onBeast: b => this.beast.set(b),
           onCanShare: on => this.canShare.set(on),
           onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
           onArena: v => this.arena.set(v),
@@ -202,6 +216,7 @@ export class WarfareComponent {
           bag: this.bagHost().nativeElement,
           cards: this.cardsHost().nativeElement,
           skills: this.skillsHost().nativeElement,
+          beast: this.beastHost().nativeElement,
         });
         this.game.start();
       } catch (err) {
