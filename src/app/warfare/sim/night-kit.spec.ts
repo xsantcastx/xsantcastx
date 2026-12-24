@@ -101,7 +101,7 @@ describe('Warfare: gun skins', () => {
     expect(applyBagOp(w, me, { op: 'buySkin', hand: 1, id: 'ash' })).toBeFalse(); // the pistol made none
     expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'ash' })).toBeTrue();
     expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'ash' })).toBeFalse();
-    expect(skinView(w, me, 0)).toEqual({ kills: 35, owned: ['factory', 'ash'], on: 'ash', next: skinDef('moss')! });
+    expect(skinView(w, me, 0)).toEqual({ kills: 35, owned: ['factory', 'ash'], on: 'ash', next: ['moss', 'woodland'] });
     expect(paint(w, me)).toBe('ash');
     expect(me.scrap).toBe(9999);
     expect(applyBagOp(w, me, { op: 'paint', hand: 0, id: 'factory' })).toBeTrue();
@@ -170,16 +170,21 @@ describe('Warfare: gun skins', () => {
     expect(sanitizeBagOp({ op: 'buySkin', hand: 0, id: '__proto__' })).toBeNull();
     expect(sanitizeBagOp({ op: 'buySkin', id: 'ash' })).toBeNull();
     expect(sanitizeBagOp({ op: 'paint', hand: 1, id: 'ash' })).toEqual({ op: 'paint', hand: 1, id: 'ash' });
-    expect(SKINS.every((s, i) => i === 0 || s.kills > SKINS[i - 1].kills)).toBeTrue();
+    for (const ladder of [SKINS.filter(s => !s.pattern), SKINS.filter(s => s.pattern)]) expect(ladder.every((s, i) => i === 0 || s.kills > ladder[i - 1].kills)).toBeTrue();
+    expect(new Set(SKINS.map(s => s.kills)).size).toBe(SKINS.length);
   });
 
-  it('puts the patterned skins after Blood, so an old save keeps what it bought, and gives each a second colour', () => {
+  it('keeps the patterned skins on a ladder of their own, bought with the same kills, and leaves an old save alone', () => {
     expect(SKINS.slice(0, 8).map(s => s.id)).toEqual(['factory', 'ash', 'moss', 'rust', 'bone', 'night', 'ember', 'blood']);
     expect(SKINS.slice(8).every(s => s.pattern && /^#[0-9a-f]{6}$/.test(s.color2 ?? ''))).toBeTrue();
-    expect(readSkins({ ridgeback: { kills: 1600, bought: 7, on: 'blood' } })).toEqual({ ridgeback: { kills: 1600, bought: 7, on: 'blood' } });
+    const old = { ridgeback: { kills: 60, bought: 2, on: 'moss' } };
+    expect(readSkins(old)).toEqual(old);
     const { w, me } = front(DAY);
-    me.skins = { ridgeback: { kills: 1600, bought: 7, on: 'blood' } };
-    expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: SKINS[8].id })).toBeTrue();
-    expect(skinView(w, me, 0)).toEqual(jasmine.objectContaining({ kills: 1600 - SKINS[8].kills, on: SKINS[8].id, next: SKINS[9] }));
+    me.skins = old;
+    expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'digital' })).toBeFalse(); // Woods comes first
+    expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'woodland' })).toBeTrue();
+    expect(skinView(w, me, 0)).toEqual({ kills: 20, owned: ['factory', 'ash', 'moss', 'woodland'], on: 'woodland', next: ['rust', 'digital'] });
+    expect(readSkins(JSON.parse(JSON.stringify(me.skins)))).toEqual(me.skins!);
+    expect(readSkins({ ridgeback: { kills: 0, bought: 0, patterned: 1, on: 'cinder' } })['ridgeback']!.on).toBe('factory');
   });
 });

@@ -435,7 +435,7 @@
                 @for (s of skins; track s.id) {
                   @let own = mine.owned.includes(s.id);
                   @let on = mine.on === s.id;
-                  @let can = own || (mine.next?.id === s.id && mine.kills >= s.kills);
+                  @let can = own || (mine.next.includes(s.id) && mine.kills >= s.kills);
                   <button type="button" [class]="'wf-l-skin wf-l-offer r-' + s.rarity" [style]="s.glow" [class.gs-glows]="s.glow" [class.on]="on" [class.locked]="!can" [class.ready]="can && !own" [attr.aria-pressed]="on" [attr.data-testid]="'wf-skin-' + s.id"
                     [disabled]="on || !can" (click)="skin(s.id)">
                     <!-- The picked gun's Forge icon, recoloured by the skin (keeps the icon's light, takes the skin's hue). -->

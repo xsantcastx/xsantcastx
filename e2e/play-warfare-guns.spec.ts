@@ -1,6 +1,6 @@
 /**
  * play-warfare-guns.spec.ts — the gun screen: opened from the Bag, its bars and rounds, one click fits an attachment and
- * the bars move, the gun takes a name that the Bag and a reload keep; nothing lies outside the screen or on top of anything.
+ * the bars move, a barrel is swapped, the gun takes a name that the Bag and a reload keep; nothing lies outside the screen or on top of anything.
  */
 import { expect, type Page, test } from '@playwright/test';
 
@@ -19,6 +19,7 @@ const clashes = (page: Page) => page.evaluate(() => {
       && ![a, b].every(q => q.n === 'wf-smith-name' || q.e.tagName === 'H2')
       && a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1 && a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1) bad.push(`${a.n} covers ${b.n}`);
   }
+  for (const l of host.querySelectorAll('.g-label')) if (l.scrollWidth > l.clientWidth + 1) bad.push(`the words of ${(l as HTMLElement).dataset['testid']} run out of it`);
   return bad;
 });
 
@@ -29,6 +30,7 @@ test('the gun screen: stats, attachments and a name', async ({ page }) => {
   await page.goto('/play/warfare');
   await ready(page);
   await give(page, 'suppressor');
+  await give(page, 'barrel_long');
   await page.keyboard.press('KeyB');
   await page.getByTestId('wf-b-smith').click();
   await expect(page.getByTestId('wf-gunsmith')).toBeVisible();
@@ -36,19 +38,26 @@ test('the gun screen: stats, attachments and a name', async ({ page }) => {
   await expect(page.locator('.g-bar')).toHaveCount(7);
   await expect(page.getByTestId('wf-smith-rounds')).toHaveText('30');
 
-  await expect(page.getByTestId('wf-smith-mods')).toContainText('0 / 5');
+  await expect(page.getByTestId('wf-smith-mods')).toContainText('0 / 8');
   await page.getByTestId('wf-smith-muzzle').click();
   await page.getByTestId('wf-smith-fit-suppressor').click();
-  await expect(page.getByTestId('wf-smith-mods')).toContainText('1 / 5');
+  await expect(page.getByTestId('wf-smith-mods')).toContainText('1 / 8');
   await expect(page.getByTestId('wf-bar-quiet').locator('.up')).toHaveCount(1);
   await expect(page.getByTestId('wf-bar-range').locator('.down')).toHaveCount(1);
+
+  await page.getByTestId('wf-smith-barrel').click();
+  await expect(page.getByTestId('wf-smith-fit-barrel_long')).toContainText('+ Range');
+  await page.getByTestId('wf-smith-miss-barrel_short').click(); // one you don't have: it says what it does, and nothing is fitted
+  await expect(page.getByTestId('wf-smith-pick').getByRole('status')).toContainText('Short barrel');
+  await page.getByTestId('wf-smith-fit-barrel_long').click();
+  await expect(page.getByTestId('wf-smith-mods')).toContainText('2 / 8');
 
   await page.getByTestId('wf-smith-name').click();
   await page.keyboard.type('Big Bill'); // B and I shut the screen when you are not typing
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('wf-gunsmith').locator('h2')).toHaveText('Big Bill');
 
-  for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [844, 390], [750, 342], [390, 664], [360, 600]]) {
+  for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [1180, 820], [1024, 768], [844, 390], [750, 342], [390, 664], [360, 600]]) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(400);
     expect(await clashes(page), `${width}x${height}`).toEqual([]);

@@ -17,7 +17,7 @@ sim: loot and soldier pay (`sim/loot.ts`), Mags' prices (`sim/shop.ts`), posters
 
 **Gates:** `arena-odds`: the odds the crowd bets by are the odds the fights have, and the best bet pays back under 100%.
 `scrap-model`: every faucet and sink has a source, the first armour takes 0.3-1.5 hours and
-the dearest gear 0.8-4, the first skin 0.2-1.5 hours and all of one gun's 20-150, sinks remove 55-100% of the Scrap made each day, the Exchange tax
+the dearest gear 0.8-4, the first skin 0.2-1.5 hours, all of one gun's plain ones 20-150 and its patterned ones 15-110, sinks remove 55-100% of the Scrap made each day, the Exchange tax
 stays 1-10%, and the Arena pays back under 100%.
 
 **Owner rules:** no real money for anything game-like, no loot boxes, chance games show their odds

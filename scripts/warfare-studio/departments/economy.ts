@@ -20,18 +20,18 @@ export interface Model {
   faucets: Faucet[];
   sinks: Sink[];
   players: Player[];
-  targets: { hoursToStarterArmour: [number, number]; hoursToDearest: [number, number]; hoursToFirstSkin: [number, number]; hoursToAllSkins: [number, number]; hoursToNextFinish: [number, number]; sinkShare: [number, number]; exchangeTax: [number, number]; arenaRtpMax: number };
+  targets: { hoursToStarterArmour: [number, number]; hoursToDearest: [number, number]; hoursToFirstSkin: [number, number]; hoursToAllSkins: [number, number]; hoursToAllPatterned: [number, number]; sinkShare: [number, number]; exchangeTax: [number, number]; arenaRtpMax: number };
 }
 
 export const loadModel = (): Model => JSON.parse(read(path.join(STUDIO, 'economy', 'model.json')));
 
-export interface PlayerFlow { id: string; incomePerHour: number; incomePerDay: number; sinkPerDay: number; sinkShare: number; hoursToStarterArmour: number; hoursToDearest: number; hoursToFirstSkin: number; hoursToAllSkins: number; hoursToNextFinish: number }
+export interface PlayerFlow { id: string; incomePerHour: number; incomePerDay: number; sinkPerDay: number; sinkShare: number; hoursToStarterArmour: number; hoursToDearest: number; hoursToFirstSkin: number; hoursToAllSkins: number; hoursToAllPatterned: number }
 
 const price = (id: string): number => STOCK.find(o => o.id === id)!.price;
 /** What a new soldier saves for first, and the dearest thing on Mags' shelf. */
 const STARTER_ARMOUR = price('helmet_bump') + price('vest_soft'), DEAREST = Math.max(...STOCK.map(o => o.price));
-/** The plain colours are the ladder everybody climbs (`all skins`); the patterned ones after it are for a gun you stay with, so each is timed alone. */
-const FIRST_SKIN = SKINS[1].kills, ALL_SKINS = SKINS.reduce((n, k) => n + (k.pattern ? 0 : k.kills), 0), DEAREST_FINISH = Math.max(...SKINS.map(k => (k.pattern ? k.kills : 0)));
+/** Two ladders spend the same kills, the plain skins and the patterned ones: each is timed alone. */
+const FIRST_SKIN = SKINS[1].kills, ALL_SKINS = SKINS.reduce((n, k) => n + (k.pattern ? 0 : k.kills), 0), ALL_PATTERNED = SKINS.reduce((n, k) => n + (k.pattern ? k.kills : 0), 0);
 
 export function flows(m: Model): PlayerFlow[] {
   const scrap = new Map(m.faucets.map(f => [f.id, f.scrap]));
@@ -50,7 +50,7 @@ export function flows(m: Model): PlayerFlow[] {
     return {
       id: p.id, incomePerHour, incomePerDay: perDay, sinkPerDay, sinkShare: out,
       hoursToStarterArmour: STARTER_ARMOUR / incomePerHour, hoursToDearest: DEAREST / incomePerHour,
-      hoursToFirstSkin: FIRST_SKIN / killsPerHour, hoursToAllSkins: ALL_SKINS / killsPerHour, hoursToNextFinish: DEAREST_FINISH / killsPerHour,
+      hoursToFirstSkin: FIRST_SKIN / killsPerHour, hoursToAllSkins: ALL_SKINS / killsPerHour, hoursToAllPatterned: ALL_PATTERNED / killsPerHour,
     };
   });
 }
@@ -85,8 +85,8 @@ export function checkModel(m: Model): GateResult {
   const rtp = 1 - rake;
   out.push(rtp <= m.targets.arenaRtpMax ? pass(`Arena pays back ${fmt(rtp * 100)}% (under 100%: a Scrap sink, odds shown)`) : fail(`Arena pays back ${fmt(rtp * 100)}%: must stay at or under ${m.targets.arenaRtpMax * 100}%`));
   for (const f of flows(m)) {
-    const a = `${f.id}: ${fmt(f.incomePerHour, 0)} Scrap/hour, first armour in ${fmt(f.hoursToStarterArmour)} h, dearest gear in ${fmt(f.hoursToDearest)} h; first skin in ${fmt(f.hoursToFirstSkin)} h, all of one gun's plain ones in ${fmt(f.hoursToAllSkins)} h, each patterned one in up to ${fmt(f.hoursToNextFinish)} h`;
-    const off = (['hoursToStarterArmour', 'hoursToDearest', 'hoursToFirstSkin', 'hoursToAllSkins', 'hoursToNextFinish'] as const).filter(k => !inBand(f[k], m.targets[k]));
+    const a = `${f.id}: ${fmt(f.incomePerHour, 0)} Scrap/hour, first armour in ${fmt(f.hoursToStarterArmour)} h, dearest gear in ${fmt(f.hoursToDearest)} h; first skin in ${fmt(f.hoursToFirstSkin)} h, all of one gun's plain ones in ${fmt(f.hoursToAllSkins)} h, all its patterned ones in ${fmt(f.hoursToAllPatterned)} h`;
+    const off = (['hoursToStarterArmour', 'hoursToDearest', 'hoursToFirstSkin', 'hoursToAllSkins', 'hoursToAllPatterned'] as const).filter(k => !inBand(f[k], m.targets[k]));
     out.push(off.length ? fail(`${a} (outside target: ${off.map(k => `${k} ${m.targets[k].join('-')}`).join(', ')})`) : pass(a));
   }
   const share = populationSinkShare(m);
@@ -118,8 +118,8 @@ export const economy: Department = {
       help: 'Scrap earned and spent per player type, time to gear and to the skins, and the population sink share.',
       run() {
         const m = loadModel();
-        const rows: (string | number)[][] = [['player', 'Scrap/h', 'Scrap/day', 'leaves/day', 'sink %', 'first armour h', 'dearest gear h', 'first skin h', 'plain skins h', 'one finish h']];
-        for (const f of flows(m)) rows.push([f.id, fmt(f.incomePerHour, 0), fmt(f.incomePerDay, 0), fmt(f.sinkPerDay, 0), fmt(f.sinkShare * 100), fmt(f.hoursToStarterArmour), fmt(f.hoursToDearest), fmt(f.hoursToFirstSkin), fmt(f.hoursToAllSkins), fmt(f.hoursToNextFinish)]);
+        const rows: (string | number)[][] = [['player', 'Scrap/h', 'Scrap/day', 'leaves/day', 'sink %', 'first armour h', 'dearest gear h', 'first skin h', 'plain skins h', 'patterned skins h']];
+        for (const f of flows(m)) rows.push([f.id, fmt(f.incomePerHour, 0), fmt(f.incomePerDay, 0), fmt(f.sinkPerDay, 0), fmt(f.sinkShare * 100), fmt(f.hoursToStarterArmour), fmt(f.hoursToDearest), fmt(f.hoursToFirstSkin), fmt(f.hoursToAllSkins), fmt(f.hoursToAllPatterned)]);
         console.log(table(rows));
         console.log(`\nWhole population: sinks remove ${fmt(populationSinkShare(m) * 100)}% of the Scrap made each day.`);
       },

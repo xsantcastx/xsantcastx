@@ -8,8 +8,10 @@ import type { WeaponId } from '../sim/rules';
 import { skinDef } from '../sim/skins';
 import type { Soldier, World } from '../sim/world';
 
-export interface GunOption { id: string; /** One in your bag, or null when you have none. */ uid: number | null }
-export interface GunMount { mount: Mount; att: string | null; options: readonly GunOption[] }
+/** One thing a part changes: a bar, or `rounds`, `view`, `light`, `laser` or `pulse` (i18n warfare.smith.bar.* and .does.*). */
+export interface Does { what: string; up: boolean }
+export interface GunOption { id: string; /** One in your bag, or null when you have none. */ uid: number | null; does: readonly Does[] }
+export interface GunMount { mount: Mount; att: string | null; /** What the part on it does. */ does: readonly Does[]; options: readonly GunOption[] }
 export interface GunView {
   uid: number;
   weapon: WeaponId;
@@ -34,6 +36,21 @@ export interface GunView {
   guns: readonly { uid: number; weapon: WeaponId }[];
 }
 
+/** What a part does, in a few words: the good first, then what it costs. */
+export function doesOf(id: string): Does[] {
+  const fx = itemDef(id)?.attachment?.fx, out: Does[] = [];
+  if (!fx) return out;
+  const say = (what: string, mul: number | undefined, less: boolean) => { if (mul !== undefined && mul !== 1) out.push({ what, up: mul < 1 === less }); };
+  for (const [what, on] of [['light', fx.light], ['laser', fx.laser], ['pulse', fx.heartbeat], ['rounds', fx.magPct]] as const) if (on) out.push({ what, up: true });
+  say('quiet', fx.noiseMul, true);
+  say('range', fx.rangeMul, false);
+  say('view', fx.viewMul, false);
+  say('accuracy', fx.spreadMul, true);
+  say('handling', fx.handlingMul, true);
+  say('reload', fx.reloadMul, true);
+  return out.sort((a, b) => Number(b.up) - Number(a.up));
+}
+
 const SLOTS = ['gun1', 'gun2', 'sidearm'] as const;
 
 const find = (s: Soldier, uid: number): ItemInst | null => { const it = s.inv.items.get(uid); return it?.serial && itemDef(it.id)?.gun ? it : null; };
@@ -55,8 +72,8 @@ export function gunView(w: World, s: Soldier, uid: number): GunView | null {
   const mounts = mountsOf(weapon).map(mount => {
     const att = atts.find(a => itemDef(a)?.attachment?.mount === mount) ?? null;
     const options = [...ITEMS.values()].filter(d => d.attachment?.mount === mount && fits(d.id, weapon) && d.id !== att)
-      .map(d => ({ id: d.id, uid: bag.find(i => i.id === d.id)?.uid ?? null })).sort((a, b) => Number(b.uid !== null) - Number(a.uid !== null));
-    return { mount, att, options };
+      .map(d => ({ id: d.id, uid: bag.find(i => i.id === d.id)?.uid ?? null, does: doesOf(d.id) })).sort((a, b) => Number(b.uid !== null) - Number(a.uid !== null));
+    return { mount, att, does: att ? doesOf(att) : [], options };
   });
   const hand = s.guns.findIndex(g => g.serial === it.serial), ammoId = ammoFor(weapon);
   const skin = rec.skin ?? 'factory';
