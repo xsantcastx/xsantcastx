@@ -12,6 +12,13 @@ export const WARFARE_ITEMS_I18N: Readonly<Record<string, { en: string; es: strin
   'warfare.item.vigil': { en: 'Vigil marksman rifle', es: 'Rifle de tirador Vigil' },
   'warfare.item.longreach': { en: 'Longreach sniper', es: 'Francotirador Longreach' },
   'warfare.item.stag': { en: 'Stag hunting rifle', es: 'Rifle de caza Stag' },
+  // The creatures you can turn into (sim/forms.ts): what a kill or a death was done with
+  'warfare.item.form_ghoul': { en: 'Ghoul', es: 'Necrófago' },
+  'warfare.item.form_brute': { en: 'Brute', es: 'Bruto' },
+  'warfare.item.form_wolf': { en: 'Werewolf', es: 'Hombre lobo' },
+  'warfare.item.form_spider': { en: 'Spider', es: 'Araña' },
+  'warfare.item.form_bat': { en: 'Bat Demon', es: 'Demonio murciélago' },
+  'warfare.item.form_machine': { en: 'War Machine', es: 'Máquina de guerra' },
   // Attachments
   'warfare.item.red_dot': { en: 'Red dot sight', es: 'Mira de punto rojo' },
   'warfare.item.holo': { en: 'Holo sight', es: 'Mira holográfica' },

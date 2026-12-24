@@ -160,7 +160,8 @@ for (const [how, width, height] of [['upright', 390, 664], ['sideways', 750, 342
     await page.setViewportSize({ width, height });
     await page.goto('/play/warfare');
     await ready(page);
-    await call(page, h => { const s = h.state(); h.teleport(s.x + 96, s.y + 96); });
+    // Beside Mags, wherever in Haven this soldier woke up.
+    await call(page, h => { h.teleport(1696, 1696); });
     await page.keyboard.press('KeyE');
     for (const on of ['.wf-b-close', '.wf-b-vgrid', '.wf-b-main .wf-b-grid', '.wf-b-gold']) await expect(page.locator(on)).toBeInViewport({ ratio: 1 });
   });

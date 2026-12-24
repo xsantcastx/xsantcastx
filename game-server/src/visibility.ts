@@ -12,6 +12,7 @@ import { TILE } from '../../src/app/warfare/sim/rules';
 import { LOUD } from '../../src/app/warfare/sim/secret';
 import { skyNoise } from '../../src/app/warfare/sim/weather';
 import { GUN_NOISE } from '../../src/app/warfare/sim/zombies';
+import { type BeastEvent, beastView, otherBeast } from '../../src/app/warfare/sim/forms';
 import { partyOf, sameParty } from '../../src/app/warfare/sim/party';
 import { meDelta, type MeView, type PartyView, type SnapshotMsg, type SoldierView, type ZombieView } from '../../src/app/warfare/sim/protocol';
 
@@ -35,7 +36,7 @@ export function meView(w: World, s: Soldier): MeView {
     infectedUntil: s.infection ? r2(s.infection.until) : 0,
     stance: s.stance, armour: r1(s.armour), maxArmour: s.maxArmour, planks: s.planks,
     risen: s.risen ? [r2(s.risen.until), s.risen.swings ?? 0, s.risen.kills] : null,
-    busy: busy.some(n => n > 0) ? busy : null, daily: [daily.day, ...daily.n], skills: s.skills ?? null,
+    busy: busy.some(n => n > 0) ? busy : null, daily: [daily.day, ...daily.n], skills: s.skills ?? null, beast: beastView(w, s),
     ...((s.slowUntil ?? 0) > w.time ? { slowUntil: r2(s.slowUntil!) } : {}),
   };
 }
@@ -48,7 +49,8 @@ export function visibleTo(w: World, me: Soldier): { s: SoldierView[]; z: ZombieV
     // Standing and doing nothing is the default (the client reads it so when left out): bytes saved per soldier.
     const v: SoldierView = [o.id, r1(o.x), r1(o.y), r3(o.aim), Math.ceil(o.hp), o.active];
     const doing = o.risen ? 2 + (o.risen.swings ?? 0) : o.reloadUntil > w.time ? 1 : 0;
-    if (doing) v.push(o.stance, doing); else if (o.stance !== 'stand') v.push(o.stance);
+    if (o.beast?.on) v.push(o.stance, doing, otherBeast(o.beast.on));
+    else if (doing) v.push(o.stance, doing); else if (o.stance !== 'stand') v.push(o.stance);
     s.push(v);
   }
   const z: ZombieView[] = [];
@@ -123,6 +125,7 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       case 'throw': break; // throwsInSight: it may come into view after it was thrown
       // An explosion is heard streets away.
       case 'burst': case 'blast': if (Math.hypot(e.x - me.x, e.y - me.y) < BLAST_HEARD || canSee(w, me, e.x, e.y)) out.push(e); break;
+      case 'beast': { const b = beastNews(w, me, e); if (b) out.push(b); break; }
       case 'swing': if (e.by === me.id || canSee(w, me, e.x, e.y)) out.push(e); break;
       case 'shot': {
         if (e.by === me.id || canSee(w, me, e.x1, e.y1)) { out.push(e); break; }
@@ -159,6 +162,8 @@ export function throwsInSight(w: World, me: Soldier, told: Set<number>): WarEven
 
 /** A charge is this long, and so is the longest shot of what players build; behind his back you still see the ground light up. */
 const KING_NEAR = 14 * TILE;
+/** A creature's howl, scream or slam carries this far. */
+const BEAST_HEARD = 16 * TILE;
 /** Further than anyone looks, so no smoke is missing from a browser that needs it. */
 const CLOUD_SEEN = 30 * TILE;
 
@@ -169,12 +174,23 @@ const EARS = 2;
 
 const sees = (w: World, me: Soldier, id: string): boolean => { const o = bodyOf(w, id); return !!o && canSeeSoldier(w, me, o); };
 
+const rough = (v: number) => (Math.floor(v / HEARD_GRID) + 0.5) * HEARD_GRID;
 /** A shot from out of sight, if the gun is loud enough to be heard from here: which gun, and roughly where. */
 function heard(w: World, me: Soldier, e: Extract<WarEvent, { type: 'shot' }>): WarEvent | null {
   const s = bodyOf(w, e.by), gun = s ? handStats(w, s) : null;
   if (Math.hypot(e.x1 - me.x, e.y1 - me.y) > GUN_NOISE[e.weapon] * (gun?.noiseMul ?? 1) * skyNoise(w) * EARS) return null;
-  const rough = (v: number) => (Math.floor(v / HEARD_GRID) + 0.5) * HEARD_GRID;
   return { type: 'heard', weapon: e.weapon, silenced: !!gun?.silenced, x: rough(e.x1), y: rough(e.y1) };
+}
+
+/**
+ * A creature turned or made a move. Seen: all of it. Only where it lands seen (spit, a web, a leap over the wall): from where it
+ * comes into sight, by nobody. Neither: heard some way off, like a gun, roughly where; of its shots only the machine's are that loud.
+ */
+function beastNews(w: World, me: Soldier, e: BeastEvent): BeastEvent | null {
+  if (e.by === me.id || canSee(w, me, e.x, e.y)) return e;
+  if (e.x2 !== undefined && e.y2 !== undefined) { const from = clipShot(w, me, e.x, e.y, e.x2, e.y2); if (from) return { ...e, by: '', x: from.x, y: from.y }; }
+  if (Math.hypot(e.x - me.x, e.y - me.y) > BEAST_HEARD || (e.what === 'shot' && e.form !== 'machine')) return null;
+  return { type: 'beast', what: e.what, by: '', form: e.form, x: rough(e.x), y: rough(e.y) };
 }
 
 /** Walk back from the shot's end toward its start while still in sight; null if the end is hidden. */

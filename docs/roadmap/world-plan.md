@@ -346,6 +346,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Haven keep what you store, also when you die (`sim/stash.ts`). Five pages of 10 x 6, two free, the rest for Scrap. Online
 > it is a message of its own and needs no new protocol number. Card `docs/warfare/design/stash.md`.
 >
+> **2026-12-24, Warfare's creatures (owner: "crazy ass builds that people could just build ... from zombies to who knows what
+> else they could transform into"):** one skill, one key (X, or one round button on a phone) and you are a Werewolf, Spider, Bat
+> Demon, Ghoul, Brute or War Machine for about 25 seconds, with its own health, bite and big move. Six skills round Haven on the
+> tree with a rule-changer each, six more one-tap builds, a few bots in Heat 4 and 5 who turn too. Off in the Arena and in
+> Zombies vs Humans. Rules `sim/forms.ts`, looks `client/forms3d.ts`, card `docs/warfare/design/creature-forms.md`. Watch: never
+> played by a person yet, sounds never heard by ear, frame rate on a real phone unmeasured.
+>
 > **2026-12-24, Warfare saved kits (idea 81, owner: Yes):** "Kits" at the stash keeps three lists of what you wear and
 > carry; one click puts one on again from the stash (`sim/kits.ts`). Card `docs/warfare/design/saved-kits.md`.
 >

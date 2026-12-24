@@ -41,6 +41,8 @@ export interface SoldierSave {
   active: 0 | 1;
   /** Experience and skills (sim/skills.ts). */
   skills?: SkillBook;
+  /** How far their creature is charged, 0 to 1 (sim/forms.ts): coming back is no way to fill it. */
+  charge?: number;
   records: GunRecord[];
   stats: SoldierStats;
   bounties?: BountySave;
@@ -58,7 +60,7 @@ export interface SoldierSave {
 export interface BountySave { mine: { target: string; pay: number }[]; onMe: PriceLine[]; heads: Head[] }
 
 /** What outlives a death: banked Scrap, gun skins and the kills to buy them, the luck counter, the totals, today's challenges, the banner, the days won and the stash. Written while dead, so closing the page never undoes one. */
-export interface FallenSave { v: number; dead: true; scrap: number; pity: number; skins?: SkinBook; skills?: SkillBook; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave; pitDay?: PitDay; season?: SeasonBook; stash?: StashSave }
+export interface FallenSave { v: number; dead: true; scrap: number; pity: number; skins?: SkinBook; skills?: SkillBook; charge?: number; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave; pitDay?: PitDay; season?: SeasonBook; stash?: StashSave }
 
 /** Everything, while alive; only what outlives a death otherwise. */
 export function saveSoldier(w: World, now: Soldier): SoldierSave | FallenSave {
@@ -69,7 +71,7 @@ export function saveSoldier(w: World, now: Soldier): SoldierSave | FallenSave {
   const items = [...s.inv.items.values()];
   const serials = new Set([...items.map(i => i.serial), ...s.guns.map(g => g.serial)]);
   return {
-    v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active, skills: s.skills,
+    v: SAVE_VERSION, scrap: s.scrap ?? 0, pity: s.pity ?? 0, skins: s.skins ?? {}, items, bag: s.inv.bag, equip: s.inv.equip, guns: s.guns, active: s.active, skills: s.skills, charge: s.beast?.charge,
     records: [...w.armory.guns.values()].filter(g => serials.has(g.serial)), stats: w.ledger.stats.get(s.id) ?? emptyStats(), bounties: saveBounties(w, s, items), daily: s.daily, banner: s.banner, days: s.days, pets: s.pets, trade: tradeOf(w, s), pitDay: s.pitDay, season: s.season, stash: saveStash(w, s),
   };
 }
@@ -109,8 +111,8 @@ const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(
 
 /** Put a save (parsed JSON, untrusted) onto a freshly spawned soldier. False, and nothing changed, when it is unusable. */
 export function loadSoldier(w: World, s: Soldier, raw: unknown): boolean {
-  const { inv, guns, active, scrap, pity, skins, skills, daily, banner, days, pets, pitDay, season, stash } = s, kit = guns.map(g => gunRecord(w.armory, g.serial));
-  const was = { inv: { ...inv }, guns, active, scrap, pity, skins, skills, daily, banner, days, pets, pitDay, season, stash }, stats = w.ledger.stats.get(s.id);
+  const { inv, guns, active, scrap, pity, skins, skills, beast, daily, banner, days, pets, pitDay, season, stash } = s, kit = guns.map(g => gunRecord(w.armory, g.serial));
+  const was = { inv: { ...inv }, guns, active, scrap, pity, skins, skills, beast, daily, banner, days, pets, pitDay, season, stash }, stats = w.ledger.stats.get(s.id);
   try { return load(w, s, raw); } catch (err) {
     // A damaged save must never lock its owner out: they start again with the fresh kit.
     console.warn('[warfare] this save could not be read', err);
@@ -213,8 +215,9 @@ function load(w: World, s: Soldier, raw: unknown): boolean {
   return true;
 }
 
-function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: SkinBook; skills?: SkillBook; growth?: unknown; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave; pitDay?: PitDay; season?: SeasonBook; stash?: StashSave }): void {
+function keep(w: World, s: Soldier, m: { scrap: number; pity: number; skins?: SkinBook; skills?: SkillBook; charge?: number; growth?: unknown; stats: SoldierStats; bounties?: BountySave; daily?: Daily; banner?: BannerState; days?: number[]; pets?: PetBook; trade?: TradeSave; pitDay?: PitDay; season?: SeasonBook; stash?: StashSave }): void {
   s.skills = readSkills(m.skills, m.growth); // `growth`: the ranks of one life, before 2026-12-24
+  if (typeof m.charge === 'number' && m.charge >= 0 && m.charge <= 1) s.beast = { charge: m.charge };
   refreshGear(s);
   s.scrap = count(m.scrap);
   s.pity = count(m.pity);

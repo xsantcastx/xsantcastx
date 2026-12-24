@@ -265,7 +265,7 @@ export function smoked(w: World, x1: number, y1: number, x2: number, y2: number)
 /** What a hit event says to the one who made it: the damage, and whether armour took it or gave way. */
 export function dealt(by: string | undefined, dmg: number, o?: Soldier): { by?: string; dmg: number; armour?: 'soak' | 'broke' } {
   const n = o?.risen ? dmg * RISEN.hurt : dmg;
-  return { by, dmg: n, ...(o && o.armour > 0 ? { armour: o.armour > n ? 'soak' as const : 'broke' as const } : {}) };
+  return { by, dmg: n, ...(o && o.armour > 0 && !o.beast?.on ? { armour: o.armour > n ? 'soak' as const : 'broke' as const } : {}) };
 }
 
 /**

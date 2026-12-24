@@ -14,6 +14,7 @@
  */
 import { dealt } from './arms';
 import { dayOf } from './challenges';
+import { leaveBeast } from './forms';
 import { createInventory, equipped, type Inventory } from './inventory';
 import { GEAR_SLOTS, gunStats, type EquipSlot } from './items';
 import { record } from './ledger';
@@ -332,6 +333,7 @@ function begin(w: World): void {
   a.sides.forEach((list, side) => list.forEach((q, at) => {
     if (q.house !== undefined) { a.house.push(houseBody(q)); return; }
     const s = w.soldiers.get(q.id)!;
+    leaveBeast(w, s); // hands and a gun only, down there
     const { x, y, aim, hp, armour, maxArmour, guns, active, inv, stance, inSafe, nextShotAt, reloadUntil } = s;
     s.pit = { x, y, aim, hp, armour, maxArmour, guns, active, inv, stance, inSafe, nextShotAt, reloadUntil };
     s.using = null; s.armsNext = null;
