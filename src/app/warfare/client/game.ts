@@ -92,7 +92,7 @@ const THROWABLES = [...ITEMS.values()].filter(d => d.throwable).map(d => d.id);
 /** The white of a flash clears over this long after your sight is back. */
 const BLIND_FADE_S = 0.8;
 /** Half the width of a body on screen (px): the crosshair is on them inside it. */
-const BODY_PX = 15;
+const BODY_PX = 15, BODY_WIDE = 0.24;
 /** Lines of a pile's contents shown when you stand over it. */
 const PILE_LINES = 5;
 /** The sight mask's pixels per CSS pixel. */
@@ -580,8 +580,8 @@ export class WarfareGame {
   private replay(w: World, e: TapeEvent): void {
     const v = this.view;
     if (e[0] === 'shot') v.addTracer(e[1], e[2], e[3], e[4]);
-    else if (e[0] === 'kill') { v.addBlood(e[6], e[7]); v.addFallen(w, e[2], e[1]); }
-    else if (e[0] === 'dead') { v.addBlood(e[2], e[3]); v.addZombieFallen(w, e[2], e[3], e[1]); }
+    else if (e[0] === 'kill') { v.addBlood(e[6], e[7], e[1]); v.addFallen(w, e[2], e[1]); }
+    else if (e[0] === 'dead') { v.addBlood(e[2], e[3], e[1], true); v.addZombieFallen(w, e[2], e[3], e[1]); }
     else v.addArms({ type: 'burst', item: e[1], x: e[2], y: e[3] }, w.time);
   }
 
@@ -869,7 +869,7 @@ export class WarfareGame {
    * someone's chest is a step past them: without this a shot at the chest flies by (D2 picks the body too).
    */
   private foeUnder(px: number, py: number): { x: number; y: number } | null {
-    let best: { x: number; y: number } | null = null, near = BODY_PX;
+    let best: { x: number; y: number } | null = null, near = Math.max(BODY_PX, this.view.ppu * BODY_WIDE);
     const look = (o: { x: number; y: number }, tall: number, head?: number) => {
       const feet = this.view.toScreen(o.x, o.y), top = this.view.toScreen(o.x, o.y, tall), off = Math.abs(px - feet.x);
       if (off < near && py < feet.y + 6 && py > top.y - 4 && this.sees(o.x, o.y, head)) { best = o; near = off; }
@@ -930,7 +930,7 @@ export class WarfareGame {
       if (e.type === 'skinReady' && e.victim === ME) this.skinReady = { gun: e.weapon, skin: e.name, until: this.world.time + 10 };
       if (e.type === 'death') this.live?.addFallen(this.world, e.victim, e.by);
       if (e.type === 'shot') {
-        if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.live?.addTracer(e.x1, e.y1, e.x2, e.y2);
+        if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.live?.addTracer(e.x1, e.y1, e.x2, e.y2, e.by, e.weapon);
       } else if (e.type === 'hit') {
         if (this.onScreen(e.x, e.y)) this.live?.addHit(e.x, e.y, e.zombie);
         if (e.by === ME && e.victim !== ME) this.feedback.hit(e);
@@ -942,13 +942,13 @@ export class WarfareGame {
         }
       } else if (e.type === 'zombieKill') {
         this.live?.pets.cheer(e.killer);
-        this.live?.addBlood(e.x, e.y);
+        this.live?.addBlood(e.x, e.y, e.killer, true);
         this.live?.addZombieFallen(this.world, e.x, e.y, e.killer);
         if (e.killer === ME) { this.today = addTodayKill('zombies'); this.feedback.kill(e.x, e.y); const n = this.gunKills(); if (n) this.feedback.note(n === 1 ? this.host.t('warfare.feed.gunKill1') : this.host.t('warfare.feed.gunKills', { n })); }
       } else if (e.type === 'kill') {
         const victim = this.world.soldiers.get(e.victim);
         this.live?.pets.cheer(e.killer);
-        if (victim) this.live?.addBlood(victim.x, victim.y);
+        if (victim) this.live?.addBlood(victim.x, victim.y, e.killer);
         const t = this.host.t;
         const name = (id: string, n: string) => id === ME ? t('warfare.you') : n;
         // News is worth reading to the end: the plain line does not push it off.
@@ -987,11 +987,11 @@ export class WarfareGame {
       } else if (e.type === 'blinded') {
         if (e.victim === ME) this.me.blindUntil = e.until;
       } else if (e.type === 'rank') {
-        if (e.who === ME) { this.view.addBurst(e.x, e.y, 0xffc04a); this.feedback.won(this.host.t('warfare.rank.up', { n: e.n }), e.n === RANKS.length ? this.host.t('warfare.rank.top') : ''); }
+        if (e.who === ME) { this.view.addBurst(e.x, e.y, 'glory'); this.feedback.won(this.host.t('warfare.rank.up', { n: e.n }), e.n === RANKS.length ? this.host.t('warfare.rank.top') : ''); }
       } else if (e.type === 'horde') {
         this.hordeNews(e);
       } else if (e.type === 'pop') {
-        if (this.onScreen(e.x, e.y)) this.view.addBurst(e.x, e.y, 0x7c1410);
+        if (this.onScreen(e.x, e.y)) this.view.addBurst(e.x, e.y, 'grave');
       } else if (e.type === 'blast') {
         if (this.onScreen(e.x, e.y)) this.live?.addBlast(e.x, e.y);
       } else if (e.type === 'throw' || e.type === 'swing' || e.type === 'burst') {
@@ -1004,7 +1004,7 @@ export class WarfareGame {
     }
     // The slam comes down: felt as well as seen.
     if (this.kingLands && this.world.time >= this.kingLands.at) { this.quake(this.kingLands, 1); this.sound.slam(this.kingLands); this.kingLands = null; }
-    if (this.ventLands && this.world.time >= this.ventLands.at) { this.quake(this.ventLands, 0.8); this.sound.vent(this.ventLands); this.view.addBlast(this.ventLands.x, this.ventLands.y); this.ventLands = null; }
+    if (this.ventLands && this.world.time >= this.ventLands.at) { this.quake(this.ventLands, 0.8); this.sound.vent(this.ventLands); this.view.addBlast(this.ventLands.x, this.ventLands.y, true); this.ventLands = null; }
     this.sound.update();
   }
 
@@ -1273,6 +1273,17 @@ export class WarfareGame {
     g.fill();
     const head = this.view.toScreen(this.me.x, this.me.y, 1.4);
     g.beginPath(); g.ellipse(head.x, head.y + 10, 26, 44, 0, 0, Math.PI * 2); g.fill();
+    // The cone is cut along the ground, which would leave whoever stands at its far edge without a head. A body that
+    // is drawn at all is in sight, so its whole outline comes out of the dark; so does what a shot lights up.
+    for (const b of this.view.lit()) {
+      if (b.from && !this.sees(b.from.x, b.from.y)) continue; // a flash you cannot see lights nothing for you
+      g.save();
+      g.translate(b.x, b.y); g.scale(b.w, b.h);
+      const soft = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      soft.addColorStop(0, `rgba(0,0,0,${b.k})`); soft.addColorStop(0.55, `rgba(0,0,0,${b.k * 0.85})`); soft.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = soft; g.fillRect(-1, -1, 2, 2);
+      g.restore();
+    }
     // Inside a safe zone there is no cone: the whole zone is open to you (owner, 2026-12-18).
     if (this.me.inSafe) {
       const inHavenNow = Math.hypot(this.me.x - MAP_PX / 2, this.me.y - MAP_PX / 2) < HAVEN_RADIUS;
