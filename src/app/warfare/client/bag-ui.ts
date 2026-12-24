@@ -491,18 +491,28 @@ export class BagPanel {
     }
     this.noteEl = el('div', 'wf-b-note', this.foot);
     this.noteEl.setAttribute('role', 'status');
+    // A redraw (the fit itself redraws the Bag) keeps the line up until its two seconds are over.
+    if (Date.now() < this.noteUntil) this.showNote();
   }
 
   private noteEl: HTMLElement | null = null;
   private noteTimer = 0;
   /** One short line over the foot (a full bag), gone after two seconds. */
-  private note(text: string): void {
+  private noteText = '';
+  private noteGood = false;
+  private noteUntil = 0;
+  private note(text: string, good = false): void {
+    this.noteText = text; this.noteGood = good; this.noteUntil = Date.now() + 2000;
+    this.showNote();
+    clearTimeout(this.noteTimer);
+    this.noteTimer = window.setTimeout(() => this.noteEl?.classList.remove('wf-b-note-on'), 2000);
+  }
+  private showNote(): void {
     const n = this.noteEl;
     if (!n) return;
-    n.textContent = text;
+    n.textContent = this.noteText;
+    n.classList.toggle('wf-b-note-good', this.noteGood);
     n.classList.add('wf-b-note-on');
-    clearTimeout(this.noteTimer);
-    this.noteTimer = window.setTimeout(() => n.classList.remove('wf-b-note-on'), 2000);
   }
 
   /** Sell several things, paced under the server's ten bag moves a second. */
@@ -726,6 +736,9 @@ export class BagPanel {
     el('div', 'wf-b-c-found', side, t('warfare.bag.found', { v: t(`warfare.found.${d.found}`) }));
     el('div', 'wf-b-c-use', side, t(`warfare.use.${d.use}`));
     const act = this.trading ? null : quickAction(d, from); // trading, the card's last line is the price
+    // A part none of your guns takes says so, instead of promising a fit that then does nothing.
+    const guns = this.carried();
+    if (act === 'fit' && guns.length && !usable(d.id, guns)) { el('div', 'wf-b-c-act wf-b-c-poor', side, t('warfare.bag.noFit')); return; }
     if (act) el('div', 'wf-b-c-act', side, t(this.touch ? 'warfare.bag.hold' : 'warfare.bag.rightClick', { act: t(`warfare.bag.act.${act}`) }));
   }
 
@@ -957,7 +970,7 @@ export class BagPanel {
       return;
     }
     // An attachment onto a gun (in a body slot or in the bag).
-    if (def?.attachment && gunEl) { op({ op: 'attach', uid: d.cell.uid, gun: Number(gunEl.dataset['gun']) }); return; }
+    if (def?.attachment && gunEl) { this.attach(d.cell.uid, d.cell.id, Number(gunEl.dataset['gun'])); return; }
     if (slotEl && slotEl.dataset['slot'] !== d.slot) { op({ op: 'equip', uid: d.cell.uid, slot: slotEl.dataset['slot'] as EquipSlot }); return; }
     if (under?.closest('[data-zone="grid"]')) {
       op({ op: 'move', uid: d.cell.uid, ...this.cellAt(this.grid, d, cx, cy), rot: d.rot });
@@ -985,6 +998,21 @@ export class BagPanel {
   }
 
   /** Right-click / long-press: the obvious action for that item. */
+  /** The guns you carry (hands and sidearm). */
+  private carried(): BagCell[] {
+    const e = this.view?.equip;
+    return e ? [e.gun1, e.sidearm, e.gun2].filter((g): g is BagCell => !!g) : [];
+  }
+
+  /** Fit a part on a gun, saying what happened: "Suppressor fitted", or why it can't go on. */
+  private attach(uid: number, id: string, gunUid: number): void {
+    const gun = this.carried().find(g => g.uid === gunUid) ?? this.view?.items.find(g => g.uid === gunUid);
+    const part = this.t(`warfare.item.${itemDef(id)?.id ?? id}`);
+    if (!gun || !fitsGun(id, gun)) { this.note(this.t('warfare.bag.noFitThis', { part })); return; }
+    if (!this.host.op({ op: 'attach', uid, gun: gunUid })) { this.note(this.t('warfare.bag.noFitThis', { part })); return; }
+    this.note(this.t('warfare.bag.fitted', { part }), true);
+  }
+
   private quick(cell: BagCell, from: Drag['from'], tgt: HTMLElement): void {
     const d = itemDef(cell.id);
     const op = (o: BagOp) => this.host.op(o);
@@ -995,7 +1023,8 @@ export class BagPanel {
     else if (d?.attachment) {
       const v = this.view!;
       const target = [v.equip.gun1, v.equip.sidearm, v.equip.gun2].find(g => g && fitsGun(cell.id, g));
-      if (target) op({ op: 'attach', uid: cell.uid, gun: target.uid });
+      if (target) this.attach(cell.uid, cell.id, target.uid);
+      else this.note(this.t('warfare.bag.noFit'));
     } else if (d?.gun && from === 'bag') op({ op: 'equip', uid: cell.uid, slot: d.slot === 'sidearm' ? 'sidearm' : this.view?.equip.gun2 ? 'gun1' : 'gun2' });
     else if ((d?.gear || d?.melee || d?.throwable) && d.slot && from === 'bag') op({ op: 'equip', uid: cell.uid, slot: d.slot as EquipSlot });
     this.drawn = '';

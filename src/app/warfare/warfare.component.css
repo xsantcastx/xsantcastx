@@ -970,6 +970,7 @@
 :host ::ng-deep .wf-b-note { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 4px 14px; white-space: nowrap; pointer-events: none;
   background: rgb(0 0 0 / 0.85); border: 1px solid rgb(120 40 30); font: 400 16px var(--wf-serif); color: rgb(240 120 100); opacity: 0; transition: opacity 0.15s; }
 :host ::ng-deep .wf-b-note-on { opacity: 1; }
+:host ::ng-deep .wf-b-note-good { color: rgb(150 220 120); border-color: rgb(60 110 40); }
 :host ::ng-deep .wf-b-sellred { min-height: 44px; padding: 0 14px; font-size: 15px; color: rgb(240 120 100); }
 /* At the counter the foot is your Scrap and the junk sale side by side (armour does not matter there). */
 :host ::ng-deep .wf-b-trading .wf-b-foot:has(.wf-b-sellred) { justify-content: space-between; gap: 8px; }
