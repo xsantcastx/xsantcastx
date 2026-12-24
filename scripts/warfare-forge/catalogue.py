@@ -39,6 +39,10 @@ L.append(f'| {thumb("player")} | player (base body: spawn look) | soldier | char
 for s in specs('characters'):
     L.append(f'| {thumb(s["id"])} | {s["id"]} | {s.get("clips", "soldier")} | characters/{s["id"]}.glb, {kb("characters/" + s["id"] + ".glb")} |')
 
+L += ['', '## Machines (forge/machines.py)', '', 'No clips: the game moves the bones; `library/machine_joints.json` has every joint.', '', '| | id | about | file |', '|---|---|---|---|']
+for s in specs('machines'):
+    L.append(f'| {thumb(s["id"])} | {s["id"]} | {s["about"]} | characters/{s["id"]}.glb, {kb("characters/" + s["id"] + ".glb")} |')
+
 L += ['', '## Items (equippable on the player)', '', '| | id | slot | skins | file |', '|---|---|---|---|---|']
 for s in specs('items'):
     skins = ', '.join(s.get('variants', {}).keys()) or '-'
