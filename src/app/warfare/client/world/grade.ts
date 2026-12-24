@@ -50,6 +50,7 @@ export class GradePass extends ShaderPass {
     const k = 1 - 0.4 * day;
     for (const v of [dark, bright]) v.set(1 + (v.x - 1) * k, 1 + (v.y - 1) * k, 1 + (v.z - 1) * k);
     u['sat'].value = sat;
+    u['edge'].value = 0.32 + 0.18 * day;
     u['exposure'].value = exposure;
     u['time'].value = time % 7;
   }

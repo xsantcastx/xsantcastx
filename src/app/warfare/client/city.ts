@@ -64,9 +64,9 @@ export function wallPieces(map: WarMap, tx: number, ty: number): KitPiece[] {
   const f = WALLS[wallWallFamily(tx, ty)];
   const broken = hole || hash(tx, ty, 2) < 0.12;
   const x = tx + 0.5, z = ty + 0.5, tile = ty * n + tx;
-  // The Arena is kept whole: no windows to shoot through, and a pillar as thick as the tile it stops bullets on.
+  // The Arena is kept whole: no windows to shoot through. The rest of a pillar is built round its post (world/landmarks.ts arena).
   if (inPit(x * TILE, z * TILE)) {
-    if (!e && !w && !no && !so) return [-0.29, 0, 0.29].flatMap(dx => [-0.29, 0, 0.29].map(dz => ({ asset: f.post, x: x + dx, z: z + dz, rot: 0, s: M, tile })));
+    if (!e && !w && !no && !so) return [{ asset: f.post, x, z, rot: 0, s: M, tile }];
     if ((e && w) || (no && so)) return [{ asset: f.straight[0], x, z, rot: e ? 0 : Math.PI / 2, s: M, tile }];
     return [{ asset: f.post, x, z, rot: 0, s: M, tile }, ...([[e, 0], [no, Math.PI / 2], [w, Math.PI], [so, -Math.PI / 2]] as const).filter(([ok]) => ok).map(([, rot]) => ({ asset: f.arm, x, z, rot, s: M, tile }))];
   }
