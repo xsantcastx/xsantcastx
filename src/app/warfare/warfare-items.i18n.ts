@@ -147,11 +147,13 @@ export const WARFARE_ITEMS_I18N: Readonly<Record<string, { en: string; es: strin
   'warfare.mount.mag': { en: 'Mag', es: 'Cargador' },
 
   'warfare.bag.title': { en: 'Inventory', es: 'Inventario' },
+  'warfare.bag.customize': { en: 'Customize', es: 'Personalizar' },
   'warfare.bag.button': { en: 'Bag', es: 'Mochila' },
   'warfare.bag.close': { en: 'Close', es: 'Cerrar' },
   'warfare.bag.ground': { en: 'On the ground', es: 'En el suelo' },
   'warfare.bag.groundNone': { en: 'Nothing on the ground here', es: 'No hay nada en el suelo aquí' },
   'warfare.bag.takeAll': { en: 'Take all', es: 'Cogerlo todo' },
+  'warfare.bag.takeNeed': { en: 'Take what you need', es: 'Coger lo útil' },
   'warfare.bag.scrap': { en: 'Banked Scrap: {{n}}', es: 'Chatarra guardada: {{n}}' },
   'warfare.bag.armour': { en: 'Armour {{n}}', es: 'Blindaje {{n}}' },
   'warfare.bag.rightClick': { en: 'Right-click: {{act}}', es: 'Clic derecho: {{act}}' },

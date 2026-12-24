@@ -810,6 +810,12 @@
 :host ::ng-deep .wf-b-tab { cursor: pointer; min-width: 0; min-height: 0; }
 :host ::ng-deep .wf-b-tabs { pointer-events: auto; z-index: 2; }
 :host ::ng-deep .wf-b-tab.on { color: rgb(226 190 120); background: linear-gradient(rgb(70 66 60), rgb(30 28 26)); }
+/* The way to the gun screen, along the foot of the gun's well. */
+:host ::ng-deep .wf-b-smith {
+  position: absolute; z-index: 2; left: 6px; right: 6px; bottom: 6px; min-width: 0; min-height: 0; padding: 1px 0 2px; border: 0; cursor: pointer;
+  background: linear-gradient(rgb(58 46 28 / 0.94), rgb(26 21 14 / 0.94)); box-shadow: inset 0 1px rgb(200 160 90 / 0.4); color: rgb(232 198 128); font: 600 13px/1.15 var(--wf-display); text-align: center;
+}
+:host ::ng-deep .wf-b-smith:hover { color: rgb(255 236 190); background: rgb(92 70 36); }
 /* Gun sockets: dark holes over the weapon; fitted ones show the attachment. */
 :host ::ng-deep .wf-b-socks {
   position: absolute; top: 5px; bottom: 5px; left: 4px;
@@ -913,6 +919,19 @@
 }
 :host ::ng-deep .wf-b-btn:hover, :host ::ng-deep .wf-b-btn:focus-visible { color: rgb(255 255 255); border-color: var(--wf-ember); }
 
+/* Your stash beside the Bag, where Mags' goods stand while trading. */
+:host ::ng-deep .wf-b-stash { display: none; padding: calc(var(--cell) * 0.75) calc(var(--cell) * 0.2) calc(var(--cell) * 0.1); }
+:host ::ng-deep .wf-b-stashing .wf-b-stash { display: block; }
+:host ::ng-deep .wf-b-stashing .wf-b-vendor, :host ::ng-deep .wf-b-stashing .wf-b-armour, :host ::ng-deep .wf-b-stashing .wf-b-using { display: none; }
+:host ::ng-deep .wf-b-stabs { display: flex; gap: 3px; margin-bottom: 6px; }
+:host ::ng-deep .wf-b-stab { min-width: 44px; min-height: 44px; padding: 0 8px; white-space: nowrap; }
+:host ::ng-deep .wf-b-stab.on { color: rgb(226 190 120); border-color: rgb(196 158 92); }
+:host ::ng-deep .wf-b-snew { color: var(--wf-coin); }
+:host ::ng-deep .wf-b-snew.wf-b-c-poor { color: rgb(230 80 64); }
+:host ::ng-deep .wf-b-sort { margin-left: auto; }
+:host ::ng-deep .wf-b-safe { margin: 6px 0 0; text-align: center; font: 400 16px var(--wf-serif); color: var(--wf-good); }
+:host ::ng-deep .wf-b-store { min-height: 44px; margin-right: 12px; white-space: nowrap; }
+
 /* Hover card, D2R-style: black glass, centred lines, the name in its rarity colour. */
 :host ::ng-deep .wf-b-card {
   display: none; position: fixed; z-index: 55; min-width: 280px; max-width: 420px; padding: 14px 22px 16px; pointer-events: none; box-sizing: border-box;
@@ -951,7 +970,15 @@
 /* Trading on a phone: only her goods and your bag, side by side, or one above the other when upright. */
 :host ::ng-deep .wf-b-small .wf-b-doll { display: none; }
 :host ::ng-deep .wf-b-small .wf-b-stage { flex-direction: row; justify-content: center; align-items: center; gap: 12px; }
+:host ::ng-deep .wf-b-small .wf-b-stage { overflow: hidden; }
+:host ::ng-deep .wf-b-upright .wf-b-close { right: -12px; }
 :host ::ng-deep .wf-b-small .wf-b-vendor { padding: 20px 8px 8px; }
+:host ::ng-deep .wf-b-small .wf-b-stash { padding: 20px 8px 2px; }
+:host ::ng-deep .wf-b-small .wf-b-stab { padding: 0 5px; }
+:host ::ng-deep .wf-b-small .wf-b-stabs { gap: 2px; margin: 0 -8px 6px; }
+:host ::ng-deep .wf-b-small :is(.wf-b-sort, .wf-b-snew) { font-size: 14px; letter-spacing: 0; }
+:host ::ng-deep .wf-b-small .wf-b-safe { margin-top: 3px; font-size: 14px; line-height: 17px; }
+:host ::ng-deep .wf-b-small.wf-b-stashing .wf-b-gold { width: 130px; }
 :host ::ng-deep .wf-b-upright .wf-b-stage { flex-direction: column; justify-content: flex-end; gap: 40px; padding: 40px 4px 8px; }
 
 /* Phones: the Bag button never sits on the armour orb (it did, top right). Tall: under the orb, mirroring
