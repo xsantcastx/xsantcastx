@@ -491,6 +491,54 @@ service cloud.firestore {
       allow delete: if isOwner() || (request.auth != null && request.auth.uid == uid);
     }
 
+    // ── Warfare Frontier: bases other players can raid ───────────────────────
+    // One small row per signed-in player who pressed "Put my base online": a
+    // COPY of the base (src/app/warfare/frontier/sim/copy.ts) that others fight
+    // in their own browser. Nothing here can change anybody's real base, which
+    // stays in their own browser. No name, email or free text: the game makes a
+    // name up from the id. The strings are checked here and again by the reader.
+    //
+    // Cost: reading needs no account, so a page may ask for twelve rows at most
+    // (the game does so once in half an hour); a base is written at most once in five
+    // minutes, which also bounds what one account can spend.
+    match /frontier-bases/{uid} {
+      function validBase() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['side', 'b', 'm', 'u', 'wins', 'updated'])
+          && d.keys().hasAll(['side', 'b', 'm', 'u', 'wins', 'updated'])
+          && d.side in ['human', 'hive', 'machine']
+          && d.b is string && d.b.size() <= 242
+          && d.b.matches('^H[1-3]([GRSBM][0-9a-f][0-9a-f][1-3])*$')
+          && d.m is string && d.m.matches('^[0-3]{12}$')
+          && d.u is string && d.u.matches('^[0-9a-z]{3}$')
+          && d.wins is int && d.wins >= 0 && d.wins <= 100000
+          && d.updated == request.time;
+      }
+      allow get: if true;
+      allow list: if request.query.limit <= 12;
+      allow create: if isLivePlayer(uid) && validBase();
+      allow update: if isLivePlayer(uid) && validBase()
+                    && request.time > resource.data.updated + duration.value(5, 'm');
+      allow delete: if isOwner() || (request.auth != null && request.auth.uid == uid);
+
+      // Who raided the copy while its owner was away: one row per attacker, at
+      // most one in ten minutes each. It is only news (and a small thank-you for
+      // a base that held); it takes nothing from anybody. The owner of the base
+      // reads the rows and deletes them.
+      match /raids/{attacker} {
+        function validRaid() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['won', 'at']) && d.keys().hasAll(['won', 'at'])
+            && d.won is bool && d.at == request.time;
+        }
+        allow create: if isLivePlayer(attacker) && attacker != uid && validRaid()
+                      && exists(/databases/$(database)/documents/frontier-bases/$(uid));
+        allow update: if isLivePlayer(attacker) && validRaid()
+                      && request.time > resource.data.at + duration.value(10, 'm');
+        allow read, delete: if request.auth != null && request.auth.uid == uid;
+      }
+    }
+
     // ── Deny everything else ─────────────────────────────────────────────────
     match /{document=**} {
       allow read, write: if false;

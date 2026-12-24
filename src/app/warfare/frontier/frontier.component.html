@@ -45,9 +45,12 @@
       </div>
       @if (!h.draft && !mine() && h.notice; as n) { <p class="fr-notice" [class]="'fr-notice t-' + n.tone" role="status" data-testid="fr-notice">{{ t(n.key, n.vars) }}</p> }
 
-      @if (!h.draft && !mine() && !away()) {
+      @if (!h.draft && !mine() && !net() && !away() && !visits().length) {
         <div class="fr-foot">
           @if (h.hint) { <p class="fr-hint" data-testid="fr-hint">{{ t(h.hint) }}</p> }
+          @if (h.panel === 'attack' && h.online !== 'later') {
+            <button type="button" class="fr-btn fr-net" [class.on]="h.online === 'on'" (click)="net.set('ask')" data-testid="fr-net"><svg viewBox="0 0 24 24"><path [attr.d]="signs.world"/></svg>{{ t(h.online === 'on' ? 'frontier.net.on' : 'frontier.net.go') }}</button>
+          }
           <div class="fr-row" [class]="'fr-row p-' + h.panel">
             @switch (h.panel) {
               @case ('home') {
@@ -99,8 +102,9 @@
               @case ('attack') {
                 <button type="button" class="fr-side-btn" [class.pulse]="h.pulse === 'back'" (click)="game!.back()" data-testid="fr-back" [attr.aria-label]="t('frontier.back')"><svg viewBox="0 0 24 24"><path [attr.d]="signs.back"/></svg></button>
                 @for (f of h.foes; track f.id) {
-                  <button type="button" class="fr-card" [class.dim]="f.shield > 0" [class.pulse]="h.pulse === 'card-' + f.id" (click)="game!.attack(f.id)" [attr.data-testid]="'fr-foe-' + f.id">
-                    <img [src]="heart(f.side)" alt=""><b>{{ t('frontier.name.' + f.id) }}</b>
+                  <button type="button" class="fr-card" [class.dim]="f.shield > 0" [class.pulse]="h.pulse === 'card-' + f.id" (click)="game!.attack(f.id)" [class.real]="f.real" [attr.data-testid]="'fr-foe-' + f.id">
+                    @if (f.real) { <i class="fr-real" [class.red]="f.revenge">{{ t(f.revenge ? 'frontier.revenge' : 'frontier.real') }}</i> }
+                    <img [src]="heart(f.side)" alt=""><b>{{ name(f.id) }}</b>
                     @if (f.shield) { <small>{{ t('frontier.resting', { time: clock(f.shield) }) }}</small> }
                     @else { <small class="fr-hard" [class]="'fr-hard h-' + f.level">{{ hard(f.level) }}</small><span class="fr-skulls" aria-hidden="true">@for (i of times(f.level); track i) {<svg viewBox="0 0 24 24"><path [attr.d]="signs.skull"/></svg>}</span> }
                   </button>
@@ -155,13 +159,35 @@
           </div>
         </section>
       }
-      @if (away(); as a) {
+      @if (net(); as n) {
+        <section class="fr-over-all">
+          <div class="fr-plate" role="dialog" aria-modal="true" [attr.aria-label]="t('frontier.net')" data-testid="fr-net-plate">
+            <h2>{{ t(h.online === 'on' ? 'frontier.net.on' : 'frontier.net') }}</h2>
+            @if (n === 'failed') { <p class="t-bad" role="alert">{{ t('frontier.net.failed') }}</p> }
+            @else if (h.online === 'on') { <p>{{ t('frontier.net.known', { name: myName() }) }}</p><p class="fr-small">{{ t('frontier.net.pay', { n: guardPay }) }}</p> }
+            @else { <p>{{ t('frontier.net.what') }}</p><p class="fr-small">{{ t('frontier.net.private') }}</p> }
+            <div class="fr-acts">
+              @if (h.online === 'on') { <button type="button" class="fr-btn" [disabled]="n === 'busy'" (click)="connect(false)" data-testid="fr-net-off">{{ t('frontier.net.off') }}</button> }
+              @else { <button type="button" class="fr-btn on" [disabled]="n === 'busy'" (click)="connect(true)" data-testid="fr-net-go">{{ t(n === 'busy' ? 'frontier.net.busy' : 'frontier.net.sign') }}</button> }
+              <button type="button" class="fr-btn" (click)="net.set(null)" data-testid="fr-net-close">{{ t('frontier.close') }}</button>
+            </div>
+          </div>
+        </section>
+      }
+      @if (away() || visits().length) {
         <section class="fr-over-all">
           <div class="fr-plate" role="dialog" aria-modal="true" [attr.aria-label]="t('frontier.away')" data-testid="fr-away">
             <h2>{{ t('frontier.away') }}</h2>
+            @if (away(); as a) {
             <p class="fr-gain"><svg viewBox="0 0 24 24"><path [attr.d]="signs.coin"/></svg>{{ t('frontier.away.mined', { n: a.mined }) }}</p>
-            <p>{{ a.raid ? t(a.raid.held ? 'frontier.away.held' : 'frontier.away.robbed', { name: t('frontier.name.' + a.raid.by), n: a.raid.loss }) : t('frontier.away.quiet') }}</p>
-            <div class="fr-acts"><button type="button" class="fr-btn" (click)="away.set(null)" data-testid="fr-away-go">{{ t('frontier.away.go') }}</button></div>
+            <p>{{ a.raid ? t(a.raid.held ? 'frontier.away.held' : 'frontier.away.robbed', { name: name(a.raid.by), n: a.raid.loss }) : t('frontier.away.quiet') }}</p>
+            }
+            @if (visits(); as v) { @if (v.length) {
+              <p data-testid="fr-visits">{{ t(v.length > 1 ? 'frontier.visits' : held() ? 'frontier.visit.held' : 'frontier.visit.lost', { n: v.length, held: held(), names: names(v) }) }}</p>
+              @if (held()) { <p class="fr-gain"><svg viewBox="0 0 24 24"><path [attr.d]="signs.coin"/></svg>{{ t('frontier.visits.pay', { n: held() * guardPay }) }}</p> }
+              <p class="fr-small">{{ t('frontier.visits.back') }}</p>
+            } }
+            <div class="fr-acts"><button type="button" class="fr-btn" (click)="away.set(null); visits.set([])" data-testid="fr-away-go">{{ t('frontier.away.go') }}</button></div>
           </div>
         </section>
       }

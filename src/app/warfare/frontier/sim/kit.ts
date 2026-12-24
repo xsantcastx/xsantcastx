@@ -139,6 +139,8 @@ export const BALANCE = {
   /** A neighbour past level 3 has this much more health for each level: there is always one that is hard. */
   perThem: 0.18,
   helperReach: 11,
+  /** A thank-you for each player who raided the copy of your base and lost: about one cheap building. */
+  guardPay: 60,
 } as const;
 
 /** Nine lives of an army: a won raid deals three of these cards, and you keep the one you take. All stack, up to three times. */
