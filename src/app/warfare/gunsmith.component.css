@@ -146,12 +146,13 @@ em { font-style: normal; }
   .g-guns button { width: 84px; height: 44px; }
   .g-guns img { max-height: 36px; }
 }
-/* No room for words beside the picture: the mount's name alone, and the list says what is on it. */
+/* Little room for words by the picture: the part's name on a full mount, the mount's name on an empty one. */
 :host(.short) .tight { gap: 4px; }
-:host(.short) .tight .g-words b, :host(.tall) .g-words b { display: none; }
+:host(.short) .tight.on em, :host(.tall) .g-label.on em { display: none; }
+:host(.short) .tight .g-words b, :host(.tall) .g-words b { text-transform: none; letter-spacing: 0; }
 :host(.short) .tight:not(.on) em { padding: 2px 5px 3px; }
-:host(.tall) .g-label { flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 58px; text-align: center; }
-:host(.tall) .g-label.on em { color: rgb(244 172 82); }
+:host(.tall) .g-label { flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 64px; text-align: center; }
+:host(.tall) .g-label.on { justify-content: flex-start; }
 :host(.short) {
   .g-head { top: max(8px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); }
   .g-form { width: 188px; }
