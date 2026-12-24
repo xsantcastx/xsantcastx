@@ -922,6 +922,14 @@ export class WarfareGame {
   /** Where the effects of right now are drawn: nowhere while the war screen shows another minute. */
   private get live(): WarScene | null { return this.watching ? null : this.view; }
 
+  /**
+   * Where a soldier fell. Online every death is told to everyone, but this browser only knows where it last saw them:
+   * whoever was not in the last picture leaves no body and no blood here, or Haven fills with those who died elsewhere.
+   */
+  private diedAt(id: string): { x: number; y: number } | null {
+    return this.net ? this.view.drawnAt(id) : this.world.soldiers.get(id) ?? null;
+  }
+
   private consumeEvents(): void {
     for (const e of drainEvents(this.world)) {
       this.social.onEvent(e);
@@ -930,7 +938,7 @@ export class WarfareGame {
       if (e.type === 'arena') { this.arenaNews(e); continue; }
       if (e.type === 'ration' && e.victim === ME) this.rationUntil = this.world.time + 8;
       if (e.type === 'skinReady' && e.victim === ME) this.skinReady = { gun: e.weapon, skin: e.name, until: this.world.time + 10 };
-      if (e.type === 'death') this.live?.addFallen(this.world, e.victim, e.by);
+      if (e.type === 'death') { const at = this.diedAt(e.victim); if (at) this.live?.addFallen(this.world, e.victim, e.by, at); }
       if (e.type === 'shot') {
         if (this.onScreen(e.x2, e.y2) || this.onScreen(e.x1, e.y1)) this.live?.addTracer(e.x1, e.y1, e.x2, e.y2, e.by, e.weapon);
       } else if (e.type === 'hit') {
@@ -950,7 +958,8 @@ export class WarfareGame {
       } else if (e.type === 'kill') {
         const victim = this.world.soldiers.get(e.victim);
         this.live?.pets.cheer(e.killer);
-        if (victim) this.live?.addBlood(victim.x, victim.y, e.killer);
+        const at = this.diedAt(e.victim);
+        if (at) this.live?.addBlood(at.x, at.y, e.killer);
         const t = this.host.t;
         const name = (id: string, n: string) => id === ME ? t('warfare.you') : n;
         // News is worth reading to the end: the plain line does not push it off.

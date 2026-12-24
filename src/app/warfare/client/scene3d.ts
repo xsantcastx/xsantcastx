@@ -596,8 +596,14 @@ export class WarScene {
     this.combat.death(x / TILE, y / TILE, blood, killer && { x: killer.x, z: killer.z });
   }
 
-  /** Soldier `id` died, by soldier `by` or the dead: their figure becomes a falling body. */
-  addFallen(world: World, id: string, by: string): void {
+  /** Where soldier `id` stood in the last picture (world px), or null when they were not in it. */
+  drawnAt(id: string): { x: number; y: number } | null {
+    const fig = [this.risen.get(id), this.soldiers.get(id)].find(f => f?.visible);
+    return fig ? { x: fig.position.x * TILE, y: fig.position.z * TILE } : null;
+  }
+
+  /** Soldier `id` died, by soldier `by` or the dead: their figure becomes a falling body, `at` that place when given. */
+  addFallen(world: World, id: string, by: string, at?: { x: number; y: number }): void {
     const s = bodyOf(world, id);
     const pool = this.risen.has(id) ? this.risen : this.soldiers;
     const fig = pool.get(id);
@@ -605,7 +611,7 @@ export class WarScene {
     if (!s || !fig || !modelRig(fig) || (by === 'zombie' && pool === this.soldiers)) return;
     pool.delete(id);
     if (pool === this.risen) this.models?.dimEyes(fig);
-    this.fall(world, id, fig, s.x, s.y, s.aim, pool === this.risen ? 'stand' : s.stance, by);
+    this.fall(world, id, fig, at?.x ?? s.x, at?.y ?? s.y, s.aim, pool === this.risen ? 'stand' : s.stance, by);
   }
 
   /** A zombie was killed at (x, y): it falls as soon as it leaves the world (syncWalkers). */
