@@ -438,13 +438,20 @@ export class WarModels {
     for (const m of this.eyeMats) m.emissiveIntensity = 0.8 + 2.2 * night;
   }
 
-  /** The light goes out of a killed zombie's eyes (its own material copy; the living keep theirs). */
+  /** The light goes out of a killed zombie's eyes (one dark-eyed copy per material; the living keep theirs). */
   dimEyes(fig: Object3D): void {
     fig.traverse(o => {
       const mesh = o as Mesh;
       if (!this.eyeMats.has(mesh.material as MeshStandardMaterial)) return;
-      const dead = (mesh.material as MeshStandardMaterial).clone();
-      dead.emissiveIntensity = 0;
+      const base = mesh.material as MeshStandardMaterial, key = `${base.uuid}:dead`;
+      let dead = this.paints.get(key);
+      if (!dead) {
+        dead = base.clone();
+        edgeLit(dead, 'undead'); // the copy keeps its edge and the street's light, or the body turns black as it falls
+        this.onMaterial?.(dead);
+        dead.emissiveIntensity = 0;
+        this.paints.set(key, dead);
+      }
       mesh.material = dead;
     });
   }
