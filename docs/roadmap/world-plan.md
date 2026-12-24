@@ -139,6 +139,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > soldier takes no orders behind the Locker (`WarfareGame.setMenu`) and takes them again once it shuts; Haven's posters
 > no longer come up blank; no 3D in the browser says so instead of loading for ever; a lost model file is asked for twice.
 >
+> **2026-12-24, Warfare online: bodies where people died.** The server tells every death to everyone, and a browser drew the
+> body where it had last seen the soldier, so Haven filled with those who died elsewhere. Now only whoever was in the last
+> picture leaves a body and blood (`game.ts` diedAt).
+>
 > **2026-12-23, Warfare on a phone held upright:** the line about rising no longer runs under Use (the hidden buttons give up
 > their place, so Use drops to the thumb), the death title starts below Chat, the notice waits until those lines are gone, and
 > long news wraps instead of being cut. In the Locker, names on the Season board keep clear of their points and the gun table's
