@@ -331,7 +331,7 @@ export function raid(w: Frontier, on: string): Refusal | null {
   if (!them || on === ME) return 'kind';
   if (them.shieldUntil > w.time || them.beaten) return 'shield';
   if (w.draft) return 'busy';
-  if (!h && !w.units.some(u => u.owner === ME)) return 'noArmy';
+  if (!w.units.some(u => u.owner === ME && u.kind !== 'hero')) return 'noArmy';
   w.raids = w.raids.filter(r => r.by !== ME);
   w.raids.push({ by: ME, on, at: w.time });
   for (const u of w.units) if (u.owner === ME && u.kind !== 'hero') { u.order = 'attack'; u.raid = on; u.target = undefined; }

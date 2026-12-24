@@ -26,8 +26,8 @@ export const RARITIES: readonly Rarity[] = ['common', 'uncommon', 'rare', 'epic'
 
 export type GunClass = 'pistol' | 'smg' | 'shotgun' | 'assault_rifle' | 'lmg' | 'dmr' | 'sniper';
 /** Gun sockets (the Forge names them socket_<mount>): one attachment per mount. */
-export type Mount = 'optic' | 'muzzle' | 'under' | 'side' | 'mag';
-export const MOUNTS: readonly Mount[] = ['optic', 'muzzle', 'under', 'side', 'mag'];
+export type Mount = 'optic' | 'muzzle' | 'under' | 'side' | 'mag' | 'barrel' | 'stock' | 'grip';
+export const MOUNTS: readonly Mount[] = ['optic', 'muzzle', 'under', 'side', 'mag', 'barrel', 'stock', 'grip'];
 
 /** Body slots (the Forge's spec slots) plus the game's own: two long guns (I/II) and a sidearm. */
 export type GearSlot = 'head' | 'eyes' | 'face' | 'torso' | 'vest' | 'shoulders' | 'arms' | 'hands' | 'belt' | 'legs' | 'knees' | 'feet' | 'cape' | 'back';
@@ -127,6 +127,7 @@ export const CLASS_SIZE: Readonly<Record<GunClass, [number, number]>> = {
 
 const ALL: readonly GunClass[] = ['pistol', 'smg', 'shotgun', 'assault_rifle', 'lmg', 'dmr', 'sniper'];
 const LONG: readonly GunClass[] = ['smg', 'shotgun', 'assault_rifle', 'lmg', 'dmr', 'sniper'];
+const BARRELS: readonly GunClass[] = LONG.filter(c => c !== 'shotgun');
 const RIFLES: readonly GunClass[] = ['assault_rifle', 'lmg', 'dmr', 'sniper'];
 
 const gun = (weapon: WeaponId, rarity: Rarity, found: string): ItemDef => {
@@ -193,6 +194,16 @@ const DEFS: ItemDef[] = [
   att('drum_rifle', 2, 2, 'mag', ['assault_rifle', 'lmg'], { magPct: 1, reloadMul: 1.35 }, 'epic'),
   att('ext_mag_pistol', 1, 2, 'mag', ['pistol', 'smg'], { magPct: 0.5, reloadMul: 1.1 }, 'common'),
   att('ext_mag_sniper', 1, 2, 'mag', ['dmr', 'sniper'], { magPct: 0.5, reloadMul: 1.1 }, 'rare'),
+  // Parts that take the factory one's place. Each gives something up, so the factory part stays a fair choice, but for the
+  // two small ones that only help a little.
+  att('barrel_long', 2, 1, 'barrel', BARRELS, { rangeMul: 1.15, handlingMul: 1.15 }, 'uncommon'),
+  att('barrel_short', 2, 1, 'barrel', BARRELS, { handlingMul: 0.85, rangeMul: 0.88 }, 'common'),
+  att('barrel_heavy', 2, 1, 'barrel', BARRELS, { spreadMul: 0.85, handlingMul: 1.2 }, 'rare'),
+  att('stock_light', 2, 1, 'stock', LONG, { handlingMul: 0.85, spreadMul: 1.1 }, 'common'),
+  att('stock_tactical', 2, 1, 'stock', LONG, { spreadMul: 0.93, handlingMul: 0.95 }, 'uncommon'),
+  att('stock_heavy', 2, 1, 'stock', LONG, { spreadMul: 0.8, handlingMul: 1.2 }, 'rare'),
+  att('grip_rubber', 1, 1, 'grip', LONG, { spreadMul: 0.93 }, 'common'),
+  att('grip_quick', 1, 1, 'grip', LONG, { handlingMul: 0.88 }, 'uncommon'),
 
   // ── Gear (the Forge's item specs; skins of a piece share its size, slot and stats) ──
   // Armour tiers (light / medium / heavy): each tier covers more of the body. Worn total caps at ARMOUR_CAP.
@@ -271,8 +282,11 @@ export const ammoFor = (weapon: WeaponId): string => `ammo_${WEAPONS[weapon].cal
 /** Can this attachment go on that gun? */
 export function fits(attId: string, weapon: WeaponId): boolean {
   const a = ITEMS.get(attId)?.attachment;
-  return !!a && a.fits.includes(GUN_CLASS[weapon]);
+  // The Stag's stock and grip are one piece of wood.
+  return !!a && a.fits.includes(GUN_CLASS[weapon]) && !(weapon === 'stag' && (a.mount === 'stock' || a.mount === 'grip'));
 }
+/** The mounts anything fits on this gun (a pistol has no under-barrel rail). */
+export const mountsOf = (weapon: WeaponId): Mount[] => MOUNTS.filter(m => [...ITEMS.values()].some(d => d.attachment?.mount === m && fits(d.id, weapon)));
 
 /** A gun's size in the bag with these attachments on: a can adds a column, a long mag or drum a row. */
 export function gunSize(weapon: WeaponId, attachments: readonly string[]): [number, number] {

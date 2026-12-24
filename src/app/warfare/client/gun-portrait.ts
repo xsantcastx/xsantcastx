@@ -10,6 +10,10 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { type Mount, MOUNTS } from '../sim/items';
+import type { Skin } from '../sim/skins';
+import { gunFinish } from './fx/gun-finish';
+import { paintGunMaterial } from './fx/gun-skins';
+import { buildGun, jointOf } from './gun-parts';
 
 export interface GunShot {
   cv: HTMLCanvasElement;
@@ -23,8 +27,6 @@ export interface GunShot {
 const FOV = 12;
 /** A pistol is not blown up to a rifle's length: the picture is never narrower than this many metres. */
 const LEAST_WIDE = 0.5;
-/** The gun's textures are dark steel for the street's hard light; a skin is lifted like models.ts does it. */
-const PAINT_LIFT = 1.5;
 
 /** Straight-alpha sRGB with a soft shoulder, so bright edges roll off instead of clipping. */
 export const develop = new ShaderMaterial({
@@ -81,25 +83,27 @@ function studio(renderer: WebGLRenderer): Texture {
 }
 
 /** Plain copies of the model's materials: the street's light and the figures' edge light stay in the street. */
-function clean(o: Object3D, made: Material[], paint?: string): void {
+function clean(o: Object3D, made: Material[], paint?: Skin): void {
   o.traverse(m => {
     const mesh = m as Mesh;
     if (!mesh.isMesh) return;
     const mat = (mesh.material as MeshStandardMaterial).clone();
-    if (paint) { mat.color.set(paint).multiplyScalar(PAINT_LIFT); mat.metalness = Math.min(mat.metalness, 0.35); }
+    if (paint) { paintGunMaterial(mat, paint); gunFinish(mat, mesh, paint); }
     mesh.material = mat;
     made.push(mat);
   });
 }
 
 /** `gun` and `atts` are loose copies of the Forge's files (they are used up). */
-export function shootGun(renderer: WebGLRenderer, gun: Object3D, atts: ReadonlyMap<Mount, Object3D>, paint: string | undefined, w: number, h: number): GunShot {
+export function shootGun(renderer: WebGLRenderer, gun: Object3D, weapon: string, atts: readonly (readonly [Mount, string, Object3D])[], paint: Skin | undefined, w: number, h: number): GunShot {
   const made: Material[] = [], scene = new Scene();
   clean(gun, made, paint);
   const side = gun.getObjectByName('socket_side');
   // Side pieces clip to the right rail, behind the gun from here: hang them on the near side, so you see what you fitted.
   if (side) { side.position.x = Math.abs(side.position.x); side.rotation.z = -side.rotation.z; }
-  for (const [mount, o] of atts) { clean(o, made); gun.getObjectByName(`socket_${mount}`)?.add(o); }
+  // A skin covers the barrel, stock and grip like the rest of the gun; what clips on keeps its own colour.
+  for (const [mount, , o] of atts) clean(o, made, jointOf(weapon, mount) ? paint : undefined);
+  buildGun(gun, weapon, atts);
   scene.add(gun);
   scene.environment = studio(renderer);
   scene.environmentIntensity = 0.55;
@@ -118,7 +122,12 @@ export function shootGun(renderer: WebGLRenderer, gun: Object3D, atts: ReadonlyM
   cam.updateMatrixWorld(true);
   const spot = (v: Vector3) => { v.project(cam); return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 }; };
   const at = {} as GunShot['at'];
-  for (const m of MOUNTS) at[m] = spot(gun.getObjectByName(`socket_${m}`)?.getWorldPosition(new Vector3()) ?? mid.clone());
+  for (const m of MOUNTS) {
+    const j = jointOf(weapon, m);
+    // Point at the middle of a barrel or a stock, not at its joint.
+    at[m] = spot(j ? new Vector3(0, j.at[1], m === 'barrel' ? (j.at[2] + box.max.z) / 2 : m === 'stock' ? (j.at[2] + box.min.z) / 2 : j.at[2])
+      : gun.getObjectByName(`socket_${m}`)?.getWorldPosition(new Vector3()) ?? mid.clone());
+  }
   const a = spot(new Vector3(mid.x, box.max.y, box.max.z)), b = spot(new Vector3(mid.x, box.min.y, box.min.z));
   const cv = photograph(renderer, scene, cam, w, h, 1.15);
   for (const m of made) m.dispose();
