@@ -26,6 +26,7 @@ import { partyOf, sameParty } from './party';
 import {
   activeOutpost, HAVEN_RADIUS, heatAt, inPit, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, SOLDIER_RADIUS, SOLDIER_SPEED, STANCES, TILE, type WeaponId, WEAPONS, ZOMBIE_HEAD,
 } from './rules';
+import { siegeCamp } from './siege';
 import { supplyGoal } from './supply';
 import { TERRITORY, territoryGoal } from './territory';
 import type { Soldier, World } from './world';
@@ -475,6 +476,7 @@ function calm(w: World, s: Soldier, b: BotBrain, dt: number): void {
     if (meds < BANDAGES && w.time > b.lootAt) { b.lootAt = w.time + 1; applyBagOp(w, s, { op: 'buy', id: 'bandage' }); }
     if (s.hp < 100) b.waitUntil = Math.max(b.waitUntil, w.time + 1);
   }
+  if (w.siege) { holdOut(w, s, b, dt); return; }
   const lead = leaderOf(w, s);
   if (lead && inPit(lead.x, lead.y)) { lookRound(w, s, b, dt); return; } // no way in there: wait
   if (lead) {
@@ -545,6 +547,21 @@ function calm(w: World, s: Soldier, b: BotBrain, dt: number): void {
   // Now and then, where somebody with a price on them was last seen.
   const prey = botHunt(w, s);
   b.goal = prey && toSafeEdge(w, prey.x, prey.y) > GATE_TRUCE ? { x: prey.x, y: prey.y, hold: 4 } : patrolGoal(w, b);
+}
+
+/** Zombies vs Humans: patch up, search what lies near, and stay close to the others (sim/siege.ts). */
+function holdOut(w: World, s: Soldier, b: BotBrain, dt: number): void {
+  const camp = siegeCamp(w, s);
+  if (s.hp < 60 && patchUp(s, w)) { s.input.stance = 'crouch'; lookRound(w, s, b, dt); return; }
+  if (b.goal && dist(b.goal, camp) > 6 * TILE) { b.goal = null; b.waitUntil = 0; }
+  if (w.time < b.waitUntil) { lookRound(w, s, b, dt); return; }
+  if (!b.goal) {
+    for (let tries = 0; tries < 20 && !b.goal; tries++) {
+      const a = w.rand() * Math.PI * 2, r = (1.5 + w.rand() * 3.5) * TILE, i = tileOf(w.map, camp.x + Math.cos(a) * r, camp.y + Math.sin(a) * r);
+      if (walkable(w.map, i) && !w.map.openings?.has(i)) b.goal = { ...centreOf(w.map, i), hold: 3 + w.rand() * 5 };
+    }
+  }
+  if (!b.goal || go(w, s, b, b.goal.x, b.goal.y, dt, dist(s, camp) > 6 * TILE ? 1 : 0.6)) { b.waitUntil = w.time + (b.goal?.hold ?? 1); b.goal = null; }
 }
 
 /** The player this bot follows, when a player leads its party. */
