@@ -139,6 +139,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > soldier takes no orders behind the Locker (`WarfareGame.setMenu`) and takes them again once it shuts; Haven's posters
 > no longer come up blank; no 3D in the browser says so instead of loading for ever; a lost model file is asked for twice.
 >
+> **2026-12-24, Warfare on phones: the new look for less.** The marvelous look had made a phone's frame about 70% slower to
+> draw. The ground, walls and roofs now read their scans in a cheaper way (`sfAt`), lights that add nothing to a pixel are
+> skipped (`client/lean-shading.ts`), and the glow is made at half the size. Same picture, about a quarter less time a
+> frame in the test browser. Not yet timed on a real phone.
+>
 > **2026-12-24, Warfare online: bodies where people died.** The server tells every death to everyone, and a browser drew the
 > body where it had last seen the soldier, so Haven filled with those who died elsewhere. Now only whoever was in the last
 > picture leaves a body and blood (`game.ts` diedAt).
@@ -268,6 +273,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Exchange: buy, sell and place orders with other soldiers for Scrap, 2% tax, one book for all fronts; alone, the other
 > traders are bots. Cards `docs/warfare/design/pets.md` and `exchange.md`. Not built: the outposts' terminal.
 >
+> **2026-12-24, Warfare: Zombies vs Humans (owner: "zombies vs humans", as a second mode beside the war):** pressing play
+> asks what to play (`mode-picker.component.ts`; `?mode=war`, `?mode=zombies`). A round is one night for twelve, bots in
+> the empty places: one or two turn at dusk, whoever dies joins the dead, a bigger wave comes every minute, and one human
+> alive at dawn wins it. Rules `sim/siege.ts`, server room `game-server/src/siege-room.ts`, card
+> `docs/warfare/design/zombies-vs-humans.md`. Nothing of it touches the soldier of the war. Next: the zone battle with
+> turrets and a hive.
+
 > **2026-12-23, Warfare: ranks, powers and hordes (owner: "now make it fun!"):** kills raise your rank during a life
 > (1 to 10) and every new rank offers one of three powers, all lost on death (`sim/ranks.ts`, `client/rank-ui.ts`, keys
 > 4, 5, 6). Out in the streets a horde comes for you every couple of minutes and leaves loot when it is beaten
@@ -313,8 +325,23 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > **2026-12-24, Warfare stash (owner: "we should also make it feel like torkav have a stash for loot"):** two boxes in
 > Haven keep what you store, also when you die (`sim/stash.ts`). Five pages of 10 x 6, two free, the rest for Scrap. Online
 > it is a message of its own and needs no new protocol number. Card `docs/warfare/design/stash.md`.
+>
+> **2026-12-24, Warfare: a bigger map for zone battles (owner: "we need a bigger map ... Battlefield style"):** 195 x 195
+> tiles beside Ashfall, which is unchanged: seven zones, a safe base for the humans, a hive, and an empty third base for
+> the robots (`sim/battle-map.ts`). Not in the game yet: the Zombies vs Humans mode brings the rules that open it. Notes
+> and numbers `docs/warfare/battle-map.md`.
+>
+> **2026-12-24, Warfare invite link (ideas board 83, owner: yes):** Invite a friend in Haven shares or copies a link; whoever
+> opens it lands in your party (`sim/party.ts` `join`), and waits for you if you are away. Online only, no new protocol
+> number. Card `docs/warfare/design/party-link.md`.
 
 ---
+
+> **2026-12-24, Warfare: the Frontier (owner: "StarCraft style, but like open world… your own zone", "for like
+> 10-year-olds just to click here, here, here"):** `/play/warfare/frontier`, a page of its own beside the war with its own
+> save. Be the Humans, the Hive or the Machines, tap a plot, build, make an army, raid four bot neighbours, stack twelve
+> powers and turn into a giant. Runs in the browser only: no server, no protocol change. Card
+> `docs/warfare/design/frontier.md`. Watch: real phones not measured.
 
 ## The vision
 

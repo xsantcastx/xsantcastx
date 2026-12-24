@@ -87,13 +87,19 @@ function noiseTexture(n = 128): DataTexture {
 
 const list = (k: 0 | 1 | 2) => NAMES.map(n => NATURE[n][k].toFixed(2)).join(', ');
 /** Fragment shader: the two arrays, the noise, and what each surface is like. */
-export const SURFACE_GLSL = /* glsl */ `
+export const surfaceGlsl = (sf: Surfaces): string => /* glsl */ `
   precision highp sampler2DArray;
   uniform sampler2DArray sfColor, sfForm;
   uniform sampler2D sfNoise;
   const float SF_SPAN[${NAMES.length}] = float[${NAMES.length}](${list(0)});
   const float SF_ROUGH[${NAMES.length}] = float[${NAMES.length}](${list(1)});
-  const float SF_RELIEF[${NAMES.length}] = float[${NAMES.length}](${list(2)});`;
+  const float SF_RELIEF[${NAMES.length}] = float[${NAMES.length}](${list(2)});
+  // One reading of an array, x and y being how uv changes to the next pixel. textureGrad is slow on phones; without
+  // anisotropy (lite) the same mip level worked out by hand gives the same picture for much less.
+  vec4 sfAt(sampler2DArray s, vec3 uv, vec2 x, vec2 y) {
+    ${sf.lite ? `float across = float(textureSize(s, 0).x);
+    return textureLod(s, uv, 0.5 * log2(across * across * max(dot(x, x), dot(y, y))));` : 'return textureGrad(s, uv, x, y);'}
+  }`;
 
 /** Fragment shader: lets `left` (0 to 1) of a thing be drawn, in an even weave: see-through without sorting or blending. */
 export const WOVEN = (left: string): string => `if (${left} < 0.99 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) > ${left}) discard;`;

@@ -10,7 +10,7 @@ import { DataTexture, LinearFilter, Mesh, MeshStandardMaterial, NearestFilter, P
 import { Tile, tileAt, type WarMap } from '../../sim/map';
 import { DISTRICTS, districtIndex, districtMix } from './districts';
 import { lit } from './lit';
-import { SURFACE, SURFACE_GLSL, type Surfaces } from './surfaces';
+import { SURFACE, surfaceGlsl, type Surfaces } from './surfaces';
 
 /** Ash and burnt earth go on this far (tiles) past the city wall. */
 const APRON = 40;
@@ -22,7 +22,7 @@ export function buildGround(map: WarMap, sf: Surfaces): Ground {
   const kind = (x: number, y: number): number => {
     const d = DISTRICTS[districtIndex(x + 0.5, y + 0.5)], t = tileAt(map, x, y);
     if (t === Tile.Road) return SURFACE[d.road];
-    if (t === Tile.Plaza) return SURFACE.flags;
+    if (t === Tile.Plaza) return map.battle ? SURFACE[d.walk] : SURFACE.flags; // the hive's ground is its own, not a swept square
     if (t === Tile.Rubble) return SURFACE[d.hole];
     if (t === Tile.Ground) return SURFACE[d.walk];
     if (t !== Tile.Wall) return SURFACE[d.room];
@@ -58,16 +58,16 @@ export function buildGround(map: WarMap, sf: Surfaces): Ground {
     Object.assign(s.uniforms, { sfColor: sf.color, sfForm: sf.form, sfNoise: sf.noise, gdWhat: { value: ids }, gdTone: { value: tones }, gdAsh: ash, gdRain: rain });
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        ${SURFACE_GLSL}
+        ${surfaceGlsl(sf)}
         uniform sampler2D gdWhat, gdTone; uniform float gdAsh, gdRain;
         vec3 gdN; float gdRough, gdWet, gdCloud;
         void gdLay(int id, float w, vec2 p, vec2 px, vec2 py, inout vec4 c, inout vec4 f, inout float sum) {
           if (w < ${sf.lite ? '0.08' : '0.004'}) return;
           float k = 1.0 / SF_SPAN[id];
           vec3 uv = vec3(p * k, float(id));
-          vec4 form = textureGrad(sfForm, uv, px * k, py * k);
+          vec4 form = sfAt(sfForm, uv, px * k, py * k);
           w *= w * (0.12 + form.b);
-          c += vec4(textureGrad(sfColor, uv, px * k, py * k).rgb, SF_ROUGH[id]) * w;
+          c += vec4(sfAt(sfColor, uv, px * k, py * k).rgb, SF_ROUGH[id]) * w;
           f += vec4((form.rg * 2.0 - 1.0) * SF_RELIEF[id], form.b, 0.0) * w;
           sum += w;
         }`)

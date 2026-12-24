@@ -43,7 +43,7 @@ export const POWER = {
 } as const;
 
 /** Points a kill is worth: a soldier is six of the dead; the King and the Foreman are most of a life's work. */
-export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, risen: 2, king: 25, foreman: 25, soldier: 6 };
+export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, crawler: 1, brute: 6, howler: 3, risen: 2, king: 25, foreman: 25, soldier: 6 };
 /**
  * Points to reach each rank, from Rank 1. A newcomer makes about eight a minute (studio `gameplay newcomer`), so the first
  * power comes in half a minute, the fifth rank in four, and the tenth takes about a quarter of an hour alive.
@@ -85,7 +85,8 @@ export function grow(w: World, s: Soldier, points: number): boolean {
 function offer(w: World, s: Soldier): void {
   const g = s.growth!;
   if (g.offer.length || rankAt(g.points) - 1 <= g.perks.length) return;
-  const left = PERKS.filter(p => !g.perks.includes(p));
+  // In Zombies vs Humans no bite infects anybody: nothing for clean blood to do.
+  const left = PERKS.filter(p => !g.perks.includes(p) && !(w.siege && p === 'clean'));
   while (g.offer.length < OFFERED && left.length) g.offer.push(...left.splice(Math.floor(w.rand() * left.length), 1));
 }
 

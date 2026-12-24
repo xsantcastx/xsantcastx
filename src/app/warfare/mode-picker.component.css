@@ -1,0 +1,25 @@
+/* The question before the game: two pictures side by side, one above the other on a phone held upright. Nothing scrolls. */
+:host {
+  position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 2.6vh, 26px); box-sizing: border-box;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: radial-gradient(120% 90% at 50% 40%, rgb(30 22 17), rgb(5 5 7) 75%); color: var(--wf-bone); font-family: var(--wf-serif);
+}
+h1 { margin: 0; font: 700 clamp(20px, 4.4vh, 36px)/1.1 var(--wf-display); letter-spacing: 0.04em; color: rgb(228 190 116); text-shadow: 0 2px 0 rgb(0 0 0); }
+.m-cards { display: flex; gap: clamp(10px, 2vw, 26px); width: min(1180px, 100%); flex: 0 1 560px; min-height: 0; }
+.m-card {
+  position: relative; flex: 1 1 0; min-width: 0; min-height: 0; padding: 0; overflow: hidden; cursor: pointer; text-align: left; color: inherit; border: 1px solid rgb(0 0 0); border-radius: 1px;
+  background: rgb(14 11 9); box-shadow: 0 0 0 2px rgb(74 60 44), 0 14px 34px rgb(0 0 0 / 0.7);
+}
+.m-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s ease-out, filter 0.3s; filter: brightness(0.92); }
+.m-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 48%, rgb(8 6 5 / 0.8) 74%, rgb(8 6 5 / 0.96)); }
+.m-text { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 5px; padding: clamp(10px, 2.4vh, 24px) clamp(12px, 1.8vw, 26px); font-size: clamp(14px, 2.3vh, 18px); line-height: 1.3; font-family: var(--wf-serif); text-shadow: 0 1px 2px rgb(0 0 0); }
+.m-text b { font: 700 clamp(18px, 3.8vh, 30px)/1.1 var(--wf-display); color: rgb(255 226 168); }
+.m-text em { font-style: normal; color: rgb(214 176 104); font-size: 0.92em; }
+.m-card:hover img, .m-card:focus-visible img { transform: scale(1.04); filter: brightness(1.08); }
+.m-card.last, .m-card:hover { box-shadow: 0 0 0 2px rgb(200 160 90), 0 0 34px rgb(255 140 60 / 0.22), 0 14px 34px rgb(0 0 0 / 0.7); }
+.m-card:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 4px; }
+a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font-size: 15px; color: rgb(190 178 154); }
+a:focus-visible { outline: 3px solid var(--wf-ember); }
+@media (orientation: portrait) and (max-width: 700px) { .m-cards { flex-direction: column; flex: 1 1 0; } }
+@media (max-height: 460px) { :host { gap: 6px; } a { order: -1; position: absolute; top: max(4px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); font-size: 13px; } h1 { min-height: 36px; display: flex; align-items: center; } .m-cards { flex: 1 1 0; } }
+@media (prefers-reduced-motion: reduce) { .m-card img { transition: none; } }

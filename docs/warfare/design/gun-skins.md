@@ -35,6 +35,29 @@ of the gun". Replaces the Scrap prices of PR 113.)
 | Per model, not per gun | | A life lasts minutes and the gun is lost on death, so a count on the one gun would never reach 25. |
 | Same soldier again | nothing for 10 minutes | The Kill Points rule, so two friends can't farm each other. |
 
+## Skins that glow
+
+(Owner, 2026-12-24: "the gun has to glow up like those rare guns in nice skins, those purple colors that glow up, make
+your gun look legendary and sparkle and have shooting effects".)
+
+| Skin | Rarity | On the gun | In its shots |
+| --- | --- | --- | --- |
+| Ash, Moss | common, uncommon | paint only, so a glow always means something | ordinary |
+| Rust | rare | heat in the seams | ordinary |
+| Bone | rare | blue runes that light one after another | blue flash and tracer |
+| Night | epic | a purple night sky, stars | purple flash, tracer and sparks; kills burst purple |
+| Ember | legendary | running lava, embers climb | fire orange, more sparks, a bigger kill burst |
+| Blood | legendary | veins that beat like a heart, drops fall | red, the biggest kill burst |
+| A day's skin | epic | the night sky in that day's colour | that colour |
+
+- Flash size, tracer width and timing are the ordinary gun's: only colours and loose sparks change, so a skin never helps
+  or hurts in a fight (the rule VALORANT's skins follow).
+- One bot in seven carries a glowing main gun (5% Rust, 4% Bone, 3% Night, 1% Ember, 1% Blood). Beat them and it is yours
+  until you die. That is where a new player first sees, and holds, what the ladder leads to.
+- A gun lying in a bag calls with a loot beam in its skin's rarity.
+- One table holds it all: `client/gun-style.ts`. The paint is a shader inside the gun's own material
+  (`client/fx/gun-skins.ts`): no light, no extra draw. Phones get half the glints, and none when a fight fills the screen.
+
 ## Meaning
 
 - **Source:** kills with that gun, never Scrap, never money.
@@ -60,5 +83,4 @@ of the gun". Replaces the Scrap prices of PR 113.)
 
 ## Open questions
 
-When the game server is on: other players' skins need a field in the snapshot, and the kill count reaches the Locker
-only with the next bag message.
+None.

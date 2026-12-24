@@ -1,11 +1,13 @@
 import { applyBagOp } from './bag';
 import { gunRecord } from './guns';
 import { addToBag } from './inventory';
-import { sizer } from './loot';
+import { materialise, sizer, spill } from './loot';
 import { sanitizeBagOp } from './protocol';
 import { HAVEN_RADIUS, MAP_PX, NIGHT_KIT, STANCES, TILE, VISION_RANGE, WALKER } from './rules';
 import { loadSoldier, saveSoldier } from './save';
-import { skinDef, skinKill, SKINS, skinView, wearSkins } from './skins';
+import { gunStyle } from '../client/gun-style';
+import { applyGround, groundFor } from './online';
+import { daySkin, paintBotGun, skinDef, skinKill, SKINS, skinView, wearSkins } from './skins';
 import { addSoldier, aimEnd, canSeeSoldier, createWorld, gogglesOn, type Soldier, sightRange, step, torchLit, type World } from './world';
 import { DAY_CYCLE_S, newZombieStats, NIGHT_S } from './zombies';
 
@@ -137,6 +139,30 @@ describe('Warfare: gun skins', () => {
     gunRecord(w.armory, me.guns[0].serial)!.skin = 'blood';
     wearSkins(w, me);
     expect(paint(w, me)).toBe('blood');
+  });
+
+  it('glows from rare up, and never for plain paint', () => {
+    for (const s of SKINS) expect(!!gunStyle(s.id)).withContext(s.id).toBe(['rare', 'epic', 'legendary'].includes(s.rarity));
+    expect(gunStyle(daySkin(20445))!.rarity).toBe('epic');
+    for (const bad of [undefined, 'day-x', '__proto__', 'constructor']) expect(gunStyle(bad)).toBeNull();
+  });
+
+  it('a few bots carry a glowing gun, the same ones every time', () => {
+    const { w } = front(DAY), g = { ...[...w.armory.guns.values()][0] }, seen: Record<string, number> = {};
+    for (let i = 0; i < 4000; i++) { g.serial = `RB-${String(i).padStart(6, '0')}`; delete g.skin; paintBotGun(g); if (g.skin) seen[g.skin] = (seen[g.skin] ?? 0) + 1; }
+    const all = Object.values(seen).reduce((a, b) => a + b, 0) / 4000;
+    expect(all).toBeGreaterThan(0.1);
+    expect(all).toBeLessThan(0.18);
+    expect(Object.keys(seen).sort()).toEqual(['blood', 'bone', 'ember', 'night', 'rust']);
+  });
+
+  it('online, a painted gun lying in the street shows its skin', () => {
+    const { w, me } = front(DAY), other = front(DAY);
+    const gun = materialise(w, [{ id: 'hornet', qty: 1 }], me)[0], serial = gun.serial!;
+    gunRecord(w.armory, serial)!.skin = 'night';
+    spill(w, me.x, me.y, [gun]);
+    applyGround(other.w, JSON.parse(JSON.stringify(groundFor(w, me))));
+    expect(gunRecord(other.w.armory, serial)!.skin).toBe('night');
   });
 
   it('refuses a hand or skin that does not exist, and every skin costs more than the one before', () => {

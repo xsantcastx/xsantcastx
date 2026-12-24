@@ -26,6 +26,8 @@ import type { ZombieKind } from './zombies';
 export const PROTOCOL_VERSION = 13;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
+/** One round after another of Zombies vs Humans (sim/siege.ts). Servers before it have no such room: no new version number. */
+export const SIEGE_ROOM = 'siege';
 export const MAX_FRONT_PLAYERS = 100;
 /** Same seed as client/game.ts ASHFALL_SEED: every client and the server build the same Ashfall. */
 export const FRONT_SEED = 20261218;
@@ -61,6 +63,8 @@ export interface WelcomeMsg {
   v: number;
   /** Your soldier's id on this front (the Colyseus session id). */
   id: string;
+  /** What your invite link carries: whoever joins with it lands in your party (sim/party.ts `join`). Good until the end of tomorrow. */
+  code?: string;
   seed: number;
   /** Server sim time (seconds) when sent. */
   time: number;
@@ -91,6 +95,8 @@ export interface MeView {
   daily: number[];
   /** Rank points, powers and the ones on offer (sim/ranks.ts); null before the first kill, missing from an older server. */
   growth?: Growth | null;
+  /** Zombies vs Humans: held by the legs until then (left out when not). */
+  slowUntil?: number;
 }
 
 /** Your soldier's fields that changed since the last snapshot (see SnapshotMsg.me). */
@@ -111,6 +117,7 @@ export function meDelta(prev: MeView | null, next: MeView): MeDelta {
     if (a !== b && (typeof b !== 'object' || JSON.stringify(a) !== JSON.stringify(b))) d[k] = b;
   }
   if (JSON.stringify(prev.growth ?? null) !== JSON.stringify(next.growth ?? null)) d['growth'] = next.growth ?? null;
+  if ((prev.slowUntil ?? 0) !== (next.slowUntil ?? 0)) d['slowUntil'] = next.slowUntil ?? 0;
   return d as MeDelta;
 }
 
@@ -167,7 +174,9 @@ export type PartyMemberView = [string, string, number, number, 0 | 1];
 export interface PartyView { id: string; k: number; z: number; m: PartyMemberView[] }
 
 /** Joining: a soldier's name, and the secret this device keeps so the server knows them again. */
-export interface JoinOptions { name: string; token?: string }
+export interface JoinOptions { name: string; token?: string; /** From a friend's invite link. */ party?: string }
+/** What the code in an invite link looks like. */
+export const PARTY_CODE = /^[0-9a-f]{20}$/;
 /** What a device's secret looks like: long and random. Anything else plays unsaved. */
 export const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
 /** Why the server hung up. After these the client does not come back by itself. (Colyseus keeps 4000 to 4010 for itself.) */
@@ -231,7 +240,7 @@ export interface BagStateMsg {
   equip: Partial<Record<EquipSlot, number>>;
   atts: Record<string, string[]>;
   scrap: number;
-  /** Kills to spend and skins bought per gun model, and the skins on the two guns in hand by serial (sim/skins.ts). */
+  /** Kills to spend and skins bought per gun model, and the skins on the guns they carry by serial (sim/skins.ts). */
   skins: SkinBook;
   paint: Record<string, string>;
   /** What your named guns are called, by serial. */
@@ -244,8 +253,8 @@ export interface BagStateMsg {
   banner?: BannerState;
   days?: number[];
 }
-/** Server → its owner only, when their stash changed (sim/stash.ts): what lies where on each page, and the parts on its guns. An older browser ignores it. */
-export interface StashMsg { pages: [number, number, number, 0 | 1][][]; items: ItemView[]; atts: Record<string, string[]> }
+/** Server → its owner only, when their stash changed (sim/stash.ts): what lies where on each page, and the parts and skins on its guns. An older browser ignores it. */
+export interface StashMsg { pages: [number, number, number, 0 | 1][][]; items: ItemView[]; atts: Record<string, string[]>; paint?: Record<string, string> }
 /** Server → its owner, once per heartbeat-sensor pulse: [x, y, 1 = the dead]. */
 export interface BeatMsg { b: [number, number, 0 | 1][] }
 
@@ -290,6 +299,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       case 'bet': return (r['side'] === 0 || r['side'] === 1) && (ARENA.chips as readonly unknown[]).includes(r['pay']) ? { op: 'arena', do: 'bet', side: r['side'], pay: r['pay'] as number } : null;
       default: return null;
     }
+    case 'siege': return r['do'] === 'again' ? { op: 'siege', do: 'again' } : r['do'] === 'first' && typeof r['on'] === 'boolean' ? { op: 'siege', do: 'first', on: r['on'] } : null;
     case 'banner': return BANNERS.some(b => b.id === r['id']) ? { op: 'banner', id: r['id'] as string } : null;
     case 'sell': return uid !== null ? { op: 'sell', uid } : null;
     case 'buy': return typeof r['id'] === 'string' && STOCK.some(o => o.id === r['id']) ? { op: 'buy', id: r['id'] } : null;

@@ -8,6 +8,7 @@
  */
 import type { PointLight, Scene, Vector3 } from 'three';
 import { Gore, Mark } from './gore';
+import type { GunStyle } from '../gun-style';
 import { Cell, Particles } from './particles';
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -34,10 +35,12 @@ export class CombatFx {
   private readonly gore: Gore;
   private now = 0;
   private readonly flashed = new Map<string, number>();
+  /** Who fired a glowing gun last, and when: what they kill with it goes out in its colours (trophy). */
+  private readonly styled = new Map<string, { style: GunStyle; at: number }>();
   /** The one lamp all flashes share: the strongest of the moment has it. */
   private hot: Hot | null = null;
   /** Shots that have not met a body yet this frame: what is left of them hits the wall. */
-  private ends: { x: number; z: number; h: number; dx: number; dz: number; wall: boolean }[] = [];
+  private ends: { x: number; z: number; h: number; dx: number; dz: number; wall: boolean; style?: GunStyle | null }[] = [];
 
   constructor(scene: Scene, toCamera: Vector3, private readonly lamp: PointLight, private readonly phone: boolean) {
     this.p = new Particles(scene, toCamera, phone ? 420 : 900);
@@ -58,27 +61,57 @@ export class CombatFx {
 
   // ── Guns ──────────────────────────────────────────────────────────────────
 
-  /** A shot from the muzzle to where it ended. `wall`: something solid stopped it. */
-  shot(by: string, weapon: string, from: { x: number; y: number; z: number }, to: { x: number; z: number }, wall: boolean): void {
+  /** A shot from the muzzle to where it ended. `wall`: something solid stopped it. `style`: a glowing gun's colours, over the same flash. */
+  shot(by: string, weapon: string, from: { x: number; y: number; z: number }, to: { x: number; z: number }, wall: boolean, style: GunStyle | null = null): void {
     const look = SHOT[weapon] ?? SHOT['ridgeback'];
     let dx = to.x - from.x, dz = to.z - from.z;
     const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
-    this.ends.push({ x: to.x, z: to.z, h: from.y, dx, dz, wall });
+    this.ends.push({ x: to.x, z: to.z, h: from.y, dx, dz, wall, style });
+    const glow = style?.shot ? style.glow : null, hot = style?.shot ? style.hot : null;
+    if (style?.kill) this.styled.set(by, { style, at: this.now });
     // The tracer: a hot core that runs the line, and the air it leaves shimmering for a moment.
     const run = Math.min(0.09, d / 90), len = Math.min(3.2, d * 0.6);
-    this.p.add({ x: from.x + dx * len / 2, y: from.y, z: from.z + dz * len / 2, vx: dx * (d - len) / run, vz: dz * (d - len) / run, life: run + 0.02, cell: Cell.streak, size: look.line * 2.4, long: len / (look.line * 2.4), color: 0xffc070, bright: 3.4, glow: 1 });
-    this.p.add({ x: from.x + dx * d / 2, y: from.y, z: from.z + dz * d / 2, life: 0.16, cell: Cell.streak, size: look.line * 1.6, long: d / (look.line * 1.6), ax: dx, ay: 0, az: dz, color: 0xff9a4a, alpha: 0.3, glow: 1 });
+    this.p.add({ x: from.x + dx * len / 2, y: from.y, z: from.z + dz * len / 2, vx: dx * (d - len) / run, vz: dz * (d - len) / run, life: run + 0.02, cell: Cell.streak, size: look.line * 2.4, long: len / (look.line * 2.4), color: hot ?? 0xffc070, bright: 3.4, glow: 1 });
+    this.p.add({ x: from.x + dx * d / 2, y: from.y, z: from.z + dz * d / 2, life: 0.16, cell: Cell.streak, size: look.line * 1.6, long: d / (look.line * 1.6), ax: dx, ay: 0, az: dz, color: glow ?? 0xff9a4a, alpha: glow === null ? 0.3 : 0.7, bright: glow === null ? 1 : 1.8, glow: 1 });
     if (this.now - (this.flashed.get(by) ?? -1) < SAME_SHOT_S) return;
     this.flashed.set(by, this.now);
     const f = look.flash * rnd(0.85, 1.2), at = { x: from.x + dx * f * 0.3, y: from.y, z: from.z + dz * f * 0.3 };
-    this.p.add({ ...at, life: 0.055, cell: pick([Cell.muzzleStar, Cell.muzzleFork, Cell.muzzleLong]), size: f, long: 1.05, ax: dx, ay: 0, az: dz, color: 0xffa040, bright: 2.6, glow: 1 });
-    this.p.add({ x: from.x + dx * 0.05, y: from.y, z: from.z + dz * 0.05, life: 0.05, cell: Cell.burst, size: f * 0.6, rot: rnd(0, 6), color: 0xffc880, bright: 2, glow: 1 });
-    this.p.add({ ...at, life: 0.09, cell: Cell.dot, size: f * 1.1, color: 0xff7a28, alpha: 0.35, glow: 1 });
+    this.p.add({ ...at, life: 0.055, cell: pick([Cell.muzzleStar, Cell.muzzleFork, Cell.muzzleLong]), size: f, long: 1.05, ax: dx, ay: 0, az: dz, color: glow ?? 0xffa040, bright: 2.6, glow: 1 });
+    this.p.add({ x: from.x + dx * 0.05, y: from.y, z: from.z + dz * 0.05, life: 0.05, cell: Cell.burst, size: f * 0.6, rot: rnd(0, 6), color: hot ?? 0xffc880, bright: 2, glow: 1 });
+    this.p.add({ ...at, life: 0.09, cell: Cell.dot, size: f * 1.1, color: glow ?? 0xff7a28, alpha: 0.35, glow: 1 });
+    if (style) for (let i = style.shot && this.n(style.shot); i > 0; i--) this.p.add({ ...from, vx: dx * rnd(2, 8) + rnd(-2, 2), vy: rnd(-0.3, 2.2), vz: dz * rnd(2, 8) + rnd(-2, 2), fall: -3, drag: 2.5, life: rnd(0.25, 0.6), cell: Cell.streak, size: rnd(0.03, 0.055), long: 5, color: style.hot, bright: 3.5, cool: style.glow, glow: 1 });
     for (let i = this.n(look.smoke); i > 0; i--) this.p.add({ ...at, vx: dx * rnd(0.5, 1.6), vy: rnd(0.2, 0.5), vz: dz * rnd(0.5, 1.6), drag: 3, life: rnd(0.5, 0.9), cell: pick([Cell.wisp, Cell.haze]), size: 0.16, grow: rnd(0.5, 0.9), rot: rnd(0, 6), spin: rnd(-1, 1), color: 0x9a938a, alpha: 0.26, rise: 0.15 });
     for (let i = this.n(3); i > 0; i--) this.p.add({ ...from, vx: dx * rnd(4, 9) + rnd(-1.5, 1.5), vy: rnd(-0.5, 2), vz: dz * rnd(4, 9) + rnd(-1.5, 1.5), fall: -7, life: rnd(0.1, 0.24), cell: Cell.streak, size: 0.03, long: 7, color: 0xffb050, bright: 4, glow: 1 });
     // The case, spinning out to the right of the gun.
     if (weapon !== 'longreach') this.p.add({ x: from.x - dx * 0.4, y: from.y, z: from.z - dz * 0.4, vx: -dz * rnd(1, 1.8), vy: rnd(1.4, 2.2), vz: dx * rnd(1, 1.8), fall: -9, life: 0.9, cell: Cell.streak, size: 0.04, long: 2, color: 0xd8a040, bright: 1.6 });
-    this.light(from.x + dx * 0.6, from.y + 0.1, from.z + dz * 0.6, 7 * look.flash, 6, 0.07, 0xffb45e);
+    this.light(from.x + dx * 0.6, from.y + 0.1, from.z + dz * 0.6, 7 * look.flash, 6, 0.07, glow ?? 0xffb45e);
+  }
+
+  /** A glowing gun in somebody's hands, from its grip to its muzzle: the light it trails, and what glints off it. Every frame. */
+  gleam(style: GunStyle, from: Vector3, to: Vector3, dt: number): void {
+    // A fight needs the room more than a gun's shine does.
+    const room = this.p.count < (this.phone ? 200 : 520) ? (this.phone ? 0.5 : 1) : 0;
+    const at = (k: number) => ({ x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, z: from.z + (to.z - from.z) * k });
+    // Soft light, each puff outliving the next one's birth, left hanging where the gun was: it streams behind a runner.
+    if (Math.random() < 14 * room * dt) this.p.add({ ...at(rnd(0.15, 0.85)), life: 0.5, rise: 0.4, cell: Cell.dot, size: 0.6, grow: 0.8, color: style.glow, alpha: 0.3 * style.halo, glow: 1 });
+    if (Math.random() < style.sparks * room * dt) this.p.add({ ...at(rnd(0, 1)), vx: rnd(-0.25, 0.25), vy: style.rise * rnd(0.5, 1.2), vz: rnd(-0.25, 0.25), life: rnd(0.5, 1.1), rise: 0.15, cell: Cell.dot, size: rnd(0.07, 0.13), grow: 0.03, color: style.hot, bright: 3.6, cool: style.glow, glow: 1 });
+    // Now and then a star of light flares on the steel.
+    if (Math.random() < style.sparks * 0.16 * room * dt) {
+      const p = at(rnd(0.1, 1)), star = { ...p, life: 0.34, rise: 0.4, cell: Cell.streak, size: 0.045, long: rnd(10, 16), color: style.hot, bright: 3, glow: 1 };
+      this.p.add({ ...star, ax: 0, ay: 1, az: 0 });
+      this.p.add({ ...star, ax: 1, ay: 0, az: -1 }); // level on the screen: the camera never turns
+    }
+  }
+
+  /** Someone died by `by`: if a glowing gun just fired, they go out in its colours. */
+  trophy(by: string, x: number, z: number): void {
+    const s = this.styled.get(by);
+    if (!s || this.now - s.at > 0.35) return;
+    const { glow, hot, kill } = s.style, p = this.p;
+    p.add({ x, y: 0.05, z, life: 0.5, cell: Cell.ring, size: 0.4, grow: 2.8, flat: true, color: glow, bright: 2, glow: 1 });
+    p.add({ x, y: 0.9, z, life: 0.28, cell: Cell.dot, size: 1.7, color: glow, bright: 1.2, glow: 1 });
+    for (let i = this.n(kill); i > 0; i--) { const a = rnd(0, 6.28), v = rnd(0.3, 1.6); p.add({ x: x + Math.cos(a) * 0.25, y: rnd(0.2, 1.2), z: z + Math.sin(a) * 0.25, vx: Math.cos(a) * v, vy: rnd(0.8, 3.2), vz: Math.sin(a) * v, fall: -0.8, drag: 1.2, wait: rnd(0, 0.12), life: rnd(0.5, 1.2), cell: Cell.streak, size: rnd(0.035, 0.07), long: 4, color: hot, bright: 3.5, cool: glow, glow: 1 }); }
+    this.light(x, 1, z, 16, 6, 0.35, glow);
   }
 
   /** A bullet met a body. */
@@ -107,11 +140,12 @@ export class CombatFx {
 
   /** What a shot does to a wall, or to the street where it runs out. */
   private strike(e: CombatFx['ends'][number]): void {
-    const { x, z, h, dx, dz, wall } = e, y = wall ? h : 0.05;
-    for (let i = this.n(wall ? 8 : 3); i > 0; i--) this.p.add({ x, y, z, vx: -dx * rnd(1, 5) + rnd(-2, 2), vy: rnd(0.5, 3.5), vz: -dz * rnd(1, 5) + rnd(-2, 2), fall: -9, life: rnd(0.15, 0.4), cell: Cell.streak, size: 0.035, long: 6, color: 0xffc060, bright: 5, cool: 0x802000, glow: 1 });
+    const { x, z, h, dx, dz, wall } = e, y = wall ? h : 0.05, style = e.style?.shot ? e.style : null;
+    for (let i = this.n(wall ? 8 : 3); i > 0; i--) this.p.add({ x, y, z, vx: -dx * rnd(1, 5) + rnd(-2, 2), vy: rnd(0.5, 3.5), vz: -dz * rnd(1, 5) + rnd(-2, 2), fall: -9, life: rnd(0.15, 0.4), cell: Cell.streak, size: 0.035, long: 6, color: style?.hot ?? 0xffc060, bright: 5, cool: style?.glow ?? 0x802000, glow: 1 });
     this.p.add({ x: x - dx * 0.1, y, z: z - dz * 0.1, vx: -dx * 0.7, vy: 0.4, vz: -dz * 0.7, drag: 2, life: 0.8, cell: Cell.billow, size: 0.18, grow: wall ? 1 : 0.6, rot: rnd(0, 6), spin: rnd(-0.6, 0.6), color: 0x8d7f6c, alpha: 0.5, rise: 0.08 });
     if (!wall) return;
-    this.p.add({ x: x - dx * 0.08, y, z: z - dz * 0.08, life: 0.06, cell: Cell.burst, size: 0.55, rot: rnd(0, 6), color: 0xffd9a0, bright: 4, glow: 1 });
+    this.p.add({ x: x - dx * 0.08, y, z: z - dz * 0.08, life: 0.06, cell: Cell.burst, size: 0.55, rot: rnd(0, 6), color: style?.hot ?? 0xffd9a0, bright: 4, glow: 1 });
+    if (style) this.p.add({ x: x - dx * 0.08, y, z: z - dz * 0.08, life: 0.3, cell: Cell.dot, size: 0.7, grow: 0.3, color: style.glow, bright: 1.6, glow: 1 });
     for (let i = this.n(4); i > 0; i--) this.p.add({ x, y, z, vx: -dx * rnd(0.6, 2.4) + rnd(-0.8, 0.8), vy: rnd(0.6, 2.4), vz: -dz * rnd(0.6, 2.4) + rnd(-0.8, 0.8), fall: -9, life: 0.8, cell: Cell.chips, size: rnd(0.08, 0.2), rot: rnd(0, 6), spin: rnd(-9, 9), color: 0x7a6250 });
   }
 

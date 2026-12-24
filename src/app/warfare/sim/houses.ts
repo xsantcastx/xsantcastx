@@ -19,7 +19,7 @@
  * The art for every state lives in the Forge's shared asset library (scripts/warfare-forge, house.py
  * builds each prefab's layout from the rows below; library/prefabs/<id>.json).
  */
-import { HAVEN_RADIUS, MAP_PX, OUTPOST_RADIUS, OUTPOSTS, TILE } from './rules';
+import { TILE, warZones } from './rules';
 
 // Plans. '#' outer wall, '+' inner wall, 'D' door, 'W' window, '.' floor, 'S' stairs (walkable).
 // Furniture: b bed, t table, c counter, o stove, s sofa, h bookcase, w wardrobe, f fridge.
@@ -188,10 +188,9 @@ const T = { Ground: 0, Wall: 2, Floor: 6, Door: 7, Window: 8, Furniture: 9 } as 
  * Stamp houses into blocks. `cores` are the top-left tiles of each block's 7 x 7 core. Blocks that touch
  * a safe zone are skipped (the plaza would cut the house open).
  */
-export function stampHouses(size: number, tiles: Uint8Array, cores: { x: number; y: number }[], seed: number): HouseData {
+export function stampHouses(size: number, tiles: Uint8Array, cores: { x: number; y: number }[], seed: number, safe = warZones()): HouseData {
   const rand = stream(seed ^ 0x4f75e5);
   const data: HouseData = { houses: [], houseOf: new Int16Array(size * size), openings: new Map(), furniture: new Map() };
-  const safe = [{ x: MAP_PX / 2, y: MAP_PX / 2, r: HAVEN_RADIUS }, ...OUTPOSTS.map(o => ({ x: o.x, y: o.y, r: OUTPOST_RADIUS }))];
   for (const c of cores) {
     const roll = rand(), pick = rand(), turn = rand();
     if (roll >= HOUSE_SHARE) continue;
