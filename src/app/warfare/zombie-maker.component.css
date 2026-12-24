@@ -1,0 +1,87 @@
+/* The zombie maker: the zombie on a dark stage, and beside it (under it on an upright phone) one iron page of tabs,
+   tiles and two big buttons. Everything takes a share of the window, so nothing scrolls. */
+:host { position: absolute; inset: 0; z-index: 31; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 600px); overflow: hidden; color: var(--wf-bone); font-family: var(--wf-serif); user-select: none; -webkit-user-select: none; animation: z-in 0.18s ease-out;
+  background: radial-gradient(ellipse 46% 60% at 30% 46%, rgb(74 62 48), rgb(28 24 20) 55%, rgb(7 6 6)); }
+@keyframes z-in { from { opacity: 0; } }
+h2, h3 { margin: 0; font-family: var(--wf-display); font-weight: 700; color: rgb(228 190 116); }
+button { margin: 0; padding: 0; cursor: pointer; border: 0; border-radius: 0; color: inherit; font: inherit; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; z-index: 1; }
+
+/* ── The stage ── */
+.z-stage { position: relative; min-width: 0; min-height: 0; cursor: grab; touch-action: none; }
+.z-stage:active { cursor: grabbing; }
+/* The ground it stands on. */
+.z-stage::before { content: ''; position: absolute; left: 50%; bottom: 3%; width: min(78%, 60vh); height: 13%; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.8), rgb(0 0 0 / 0.3) 45%, rgb(150 116 74 / 0.16) 60%, transparent); }
+.z-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.2s; }
+.z-stage canvas.ready { opacity: 1; }
+.z-stage h2 { position: absolute; z-index: 1; top: 26px; left: 32px; font-size: 34px; line-height: 1.1; text-shadow: 0 2px 4px rgb(0 0 0); pointer-events: none; }
+
+/* ── The page ── */
+.z-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; margin: 20px 20px 20px 0; padding: 14px; box-sizing: border-box; border: 30px solid transparent; border-image: var(--wf-b-frame) 44 / 30px round;
+  background: radial-gradient(ellipse at 50% 45%, rgb(0 0 0 / 0.25) 22%, rgb(0 0 0 / 0.85)), var(--wf-b-stone, rgb(24 21 18)); background-size: auto, 384px; background-clip: padding-box; box-shadow: 0 0 0 2px rgb(0 0 0), 0 18px 60px rgb(0 0 0 / 0.85); }
+.z-tabs { flex: none; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.z-tabs button { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 68px; background: linear-gradient(rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.72)), var(--wf-b-stone, none); box-shadow: inset 0 0 0 1px rgb(100 96 88 / 0.7), inset 0 0 10px rgb(0 0 0); color: rgb(176 164 140); font: 700 14px/1 var(--wf-display); }
+.z-tabs svg { width: 28px; height: 28px; fill: currentColor; }
+.z-tabs button:hover { color: rgb(240 214 160); }
+.z-tabs button[aria-selected='true'] { color: rgb(255 226 168); background: linear-gradient(rgb(90 50 16 / 0.75), rgb(46 26 10 / 0.8)), var(--wf-b-stone, none); box-shadow: inset 0 0 0 1px rgb(214 140 52), inset 0 -4px 0 var(--wf-ember); }
+
+.z-tiles { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+/* A row of pictures takes twice a row of colours; no row is ever lower than a thumb. */
+.z-group { flex: 2 1 0; min-height: min-content; display: flex; flex-direction: column; gap: 6px; }
+.z-group[data-n='6'] { flex-grow: 1; }
+.z-group.pics { flex-grow: 4; }
+.z-group.pics[data-n='3'] { flex-grow: 2.4; }
+.z-group h3 { flex: none; font-size: 15px; line-height: 1.1; }
+.z-grid { flex: 1 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(44px, 1fr); gap: 8px; }
+[data-n='6'] .z-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.pics.pics .z-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.z-tile { position: relative; min-width: 44px; min-height: 44px; overflow: hidden; background: radial-gradient(ellipse at 50% 45%, rgb(78 66 52), rgb(14 12 10) 78%); box-shadow: inset 0 0 0 1px rgb(120 104 78 / 0.7); }
+.z-tile:hover { box-shadow: inset 0 0 0 2px rgb(228 190 116); }
+.z-tile img { position: absolute; left: 50%; top: 0; height: 100%; max-width: none; aspect-ratio: 1; transform: translateX(-50%); pointer-events: none; }
+.z-tile[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--wf-ember), 0 0 18px rgb(255 122 42 / 0.5); }
+.z-tick { display: none; position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 3px; box-sizing: border-box; border-radius: 50%; background: var(--wf-ember); fill: rgb(20 10 4); box-shadow: 0 0 0 2px rgb(20 10 4); }
+.z-tile[aria-pressed='true'] .z-tick { display: block; }
+/* Colours: cloth and skin fill the button, eyes and glows burn in the dark. */
+.z-tile i { position: absolute; inset: 5px; background: linear-gradient(160deg, rgb(255 255 255 / 0.2), transparent 45%, rgb(0 0 0 / 0.35)), var(--c); }
+.z-tile i:is(.eyes, .glow) { inset: 0; background: radial-gradient(circle closest-side, white, var(--c) 34%, transparent 92%); }
+.z-tile i.off { inset: 0; background: linear-gradient(to top right, transparent calc(50% - 2px), rgb(214 80 60) calc(50% - 2px), rgb(214 80 60) calc(50% + 2px), transparent calc(50% + 2px)); }
+
+.z-foot { flex: none; display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; }
+.z-big { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; background: var(--wf-iron-tex, none) center / 256px, var(--wf-face); background-blend-mode: soft-light, normal; box-shadow: var(--wf-rim); color: rgb(240 214 160); font: 700 20px/1.1 var(--wf-display); }
+.z-big svg { flex: none; width: 28px; height: 28px; fill: currentColor; }
+.z-big:hover { box-shadow: var(--wf-rim), 0 0 16px rgb(255 140 60 / 0.4); }
+.z-big:active { transform: translateY(1px); }
+.z-big.go { background: linear-gradient(rgb(255 158 72), rgb(196 82 20)); color: rgb(28 12 4); box-shadow: inset 0 0 0 1px rgb(255 206 140), inset 0 0 0 3px rgb(120 48 12); }
+
+/* ── Phones ── */
+:host(:is(.short, .tall)) {
+  .z-panel { gap: 6px; margin: 0; padding: 6px; border: 0; box-shadow: var(--wf-rim); background-clip: border-box; }
+  .z-tabs { gap: 3px; }
+  .z-tabs button { min-height: 46px; gap: 1px; font-size: 12px; letter-spacing: -0.02em; }
+  .z-tabs svg { width: 20px; height: 20px; }
+  .z-tiles { gap: 6px; }
+  .z-group { gap: 3px; }
+  .z-group h3 { font-size: 12px; }
+  .z-grid { gap: 6px; }
+  .z-tick { top: 2px; right: 2px; width: 18px; height: 18px; padding: 2px; }
+  .z-foot { gap: 6px; }
+  .z-big { min-height: 46px; font-size: 15px; gap: 6px; }
+  .z-big svg { width: 22px; height: 22px; }
+  .z-stage h2 { top: max(10px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); font-size: 20px; }
+}
+:host(.short) { grid-template-columns: minmax(0, 1fr) minmax(0, 60%);
+  .z-panel { padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) 8px; }
+  .z-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  /* Six pictures and six colours stand side by side: one above the other, the pictures would be slits. */
+  .z-tiles:is(.head, .extras) { flex-direction: row; gap: 10px;
+    .z-group { min-width: 0; flex-grow: 1; }
+    .z-group.pics { flex-grow: 2; }
+    .z-group:not(.pics) .z-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+}
+/* The page takes what its buttons need, the zombie the rest: the consent bar can leave little of an upright phone. */
+:host(.tall) { grid-template: minmax(0, 1fr) minmax(min-content, 55.5%) / minmax(0, 1fr); background: radial-gradient(ellipse 80% 40% at 50% 24%, rgb(74 62 48), rgb(28 24 20) 55%, rgb(7 6 6));
+  .z-panel { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .z-tiles { min-height: min-content; }
+}
+@media (prefers-reduced-motion: reduce) { :host { animation: none; } .z-stage canvas { transition: none; } }
