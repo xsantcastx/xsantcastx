@@ -202,13 +202,13 @@ export const CUTS = {
   bed_night: [['fs/159509.mp3', 11, 23, { loop: true }]],
   bed_haven: [['fs/249418.mp3', 1, 13, { loop: true, layers: [['fs/876887.mp3', 10, 22, { gain: 0.35 }]] }]],
   // The creatures (sim/forms.ts): what each cries as it comes, and what no gun or zombie here already sounds like.
-  howl: [['fs/784596.mp3', 0.5, 3.3, { drive: 2, fade: 1 }]],
-  snarl: [['fs/824908.mp3', 3.45, 4.3, { drive: 2, fade: 0.2 }], ['fs/824908.mp3', 7.25, 8.9, { drive: 2, fade: 0.5 }]],
-  spit: [['fs/568598.mp3', 0, 0.55, { fade: 0.2 }], ['fs/651498.mp3', 0.05, 0.6, { fade: 0.25 }]],
-  chitter: [['fs/876254.mp3', 13, 14.95, { rate: 0.8, drive: 2, fade: 0.2 }]],
-  shriek: [['fs/788212.mp3', 0.2, 1.75, { fade: 0.4 }], ['fs/667579.mp3', 3.4, 4.5, { hp: 700, drive: 2, fade: 0.2 }]],
-  servo: [['fs/557593.mp3', 0, 3.1, { rate: 0.9, fade: 0.6 }]],
-  rocket: [['fs/249298.mp3', 0, 1.6, { fade: 0.8 }]],
+  howl: [['fs/784596.mp3', 0.5, 3.3, { drive: 2, fade: 1, kbps: 24 }]],
+  snarl: [['fs/824908.mp3', 3.45, 4.3, { drive: 2, fade: 0.2, kbps: 24 }], ['fs/824908.mp3', 7.25, 8.9, { drive: 2, fade: 0.5, kbps: 24 }]],
+  spit: [['fs/568598.mp3', 0, 0.55, { fade: 0.2, kbps: 24 }], ['fs/651498.mp3', 0.05, 0.6, { fade: 0.25, kbps: 24 }]],
+  chitter: [['fs/876254.mp3', 13, 14.95, { rate: 0.8, drive: 2, fade: 0.2, kbps: 24 }]],
+  shriek: [['fs/788212.mp3', 0.2, 1.75, { fade: 0.4, kbps: 24 }], ['fs/667579.mp3', 3.4, 4.5, { hp: 700, drive: 2, fade: 0.2, kbps: 24 }]],
+  servo: [['fs/557593.mp3', 0, 3.1, { rate: 0.9, fade: 0.6, kbps: 24 }]],
+  rocket: [['fs/249298.mp3', 0, 1.6, { fade: 0.8, kbps: 24 }]],
   bed_storm: [['fs/256862.mp3', 6, 18, { loop: true }]],
   // The Anvil and what the night hides (sim/anvil.ts, sim/secret.ts), small files: they all come at once.
   forged: [['fs/270588.mp3', 0.59, 1.3, { rate: 0.7, fade: 0.6, kbps: 32, layers: [
