@@ -96,6 +96,34 @@ export class Guide {
   }
 }
 
+/** The two lines about a creature (sim/forms.ts), each said once: how to turn, the first time it is ready, and its keys, the first time you are one. */
+export type FormHint = 'ready' | 'on';
+const FORM_KEY = 'xw.form';
+/** Seconds each stays up. */
+const FORM_S: Readonly<Record<FormHint, number>> = { ready: 20, on: 10 };
+
+export class FormHints {
+  private said: FormHint[] = [];
+  private up = 0;
+  now: FormHint | null = null;
+
+  constructor() {
+    try { const v: unknown = JSON.parse(localStorage.getItem(FORM_KEY) ?? '[]'); if (Array.isArray(v)) this.said = v.filter((k): k is FormHint => k === 'ready' || k === 'on'); } catch { /* unreadable: say them again */ }
+  }
+
+  /** `seen`: nothing covers the line right now, so its time runs. */
+  update(dt: number, ready: boolean, on: boolean, seen: boolean): void {
+    if (on) this.tick('ready'); // you found the key
+    const now = on ? 'on' : ready ? 'ready' : null, next = now && !this.said.includes(now) ? now : null;
+    if (next !== this.now) { this.now = next; this.up = 0; }
+    if (next && seen && (this.up += dt) > FORM_S[next]) this.tick(next);
+  }
+
+  again(): void { this.said = []; this.save(); }
+  private tick(k: FormHint): void { if (!this.said.includes(k)) { this.said.push(k); this.save(); } }
+  private save(): void { try { localStorage.setItem(FORM_KEY, JSON.stringify(this.said)); } catch { /* this session only */ } }
+}
+
 /** What is left to find after the first steps. The first two are in Haven, the last is out in the streets. */
 export const NEXT_STEPS = ['arena', 'judge', 'claim'] as const;
 export type NextStep = (typeof NEXT_STEPS)[number];

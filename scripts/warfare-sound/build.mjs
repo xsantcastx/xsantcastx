@@ -15,8 +15,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const out = join(root, 'src/assets/warfare/sounds');
 /** Everything a player downloads for sound, on the first click. */
 const BUDGET_KB = 900;
-/** The sounds marked `later` in sound-bank.ts, a group at a time as the war first calls for them; no one visit meets them all. */
-const LATER_KB = 900;
+/** The sounds marked `later` in sound-bank.ts, a group at a time as the war first calls for them; no one visit meets them all.
+ *  960 since the six creatures: their 50 KB come only when one of them is near.
+ *  1070 since the robots: the same, 110 KB that only a battle with machines in sight fetches. */
+const LATER_KB = 1070;
 const files = Object.entries(RECIPES).flatMap(([name, [takes]]) => Array.from({ length: takes }, (_, i) => `${name}-${i}.mp3`));
 
 if (process.argv.includes('--check')) {

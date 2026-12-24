@@ -39,7 +39,7 @@ svg { fill: currentColor; } .b-power svg { width: 20px; height: 20px; }
 .b-sides { position: absolute; left: 50%; bottom: var(--foot); transform: translateX(-50%); width: min(620px, calc(100% - 400px)); text-align: center; pointer-events: none; }
 .b-sides h2 { font-size: 22px; } .b-sides h2 span { margin-left: 8px; color: rgb(255 246 226); font-variant-numeric: tabular-nums; }
 .b-sides > div { display: flex; gap: 10px; margin-top: 8px; }
-.b-side { position: relative; flex: 1 1 0; display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center; min-height: 92px; padding: 10px 12px; opacity: 0.86; }
+.b-side { position: relative; flex: 1 1 0; display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center; min-height: 92px; padding: 10px 12px; opacity: 0.94; }
 .b-side b { font: 700 20px/1.1 var(--wf-display); }
 .b-side span { font: 500 15px/1.2 var(--wf-serif); letter-spacing: 0; color: rgb(226 214 190); }
 .b-side em { font: 700 14px/1.1 var(--wf-display); color: rgb(255 214 122); }
@@ -55,6 +55,7 @@ svg { fill: currentColor; } .b-power svg { width: 20px; height: 20px; }
   :host { --top: max(6px, env(safe-area-inset-top)); }
   .b-score { grid-template-columns: auto auto auto; gap: 3px 6px; padding: 4px 7px; font-size: 16px; }
   .b-score b { font-size: 20px; min-width: 14px; } .b-foes { gap: 5px; }
+  .b-hand, .b-sides { width: min(620px, calc(100% - 20px)); } /* the orbs are at the top here */
   .b-pips { gap: 2px; } .b-pips i { width: 14px; height: 14px; }
   .b-score time { grid-area: 2 / 1 / 3 / 3; justify-self: start; min-width: 0; } .b-power { grid-area: 2 / 2 / 3 / 4; justify-self: end; min-width: 0; } .b-power svg { width: 15px; height: 15px; }
 }

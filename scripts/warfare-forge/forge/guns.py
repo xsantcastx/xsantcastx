@@ -989,10 +989,61 @@ def build_attachment(name, do_bake=True):
         P.add(sweep([(0, 0.02 - L + 0.004, 0, t / 2 + 0.003, d / 2 + 0.004), (0, 0.02 - L - 0.012, 0, t / 2 + 0.003, d / 2 + 0.006)],
                     m['furn'], name='base'))
         P.add(blocks([((-(t / 2 + 0.0008), 0.01, -0.02 - 0.018 * i), (0.002, 0.006, 0.006)) for i in range(4)], m['steel'], name='holes'))
+    elif name in ('barrel_long', 'barrel_short', 'barrel_heavy'):
+        # origin: the handguard's front face on the bore. Every barrel is made 0.2 m long with nothing on it that a stretch
+        # would spoil: the game sets its length from the gun's own barrel (client/gun-parts.ts).
+        L = 0.2
+        r = {'barrel_long': 0.0092, 'barrel_short': 0.0105, 'barrel_heavy': 0.0155}[name]
+        P.add(ycyl(-L, 0.03, r, m['metal'], segs=12, name='barrel'))
+        P.add(ycyl(-0.05, 0.004, r + 0.0035, m['metal'], segs=12, name='shoulder'))
+        P.add(ycyl(-L - 0.001, -L + 0.03, r + 0.002, m['steel'], segs=12, name='crown'))
+        P.add(ycyl(-L - 0.0016, -L + 0.004, 0.006, m['dark'], bevel=0, name='bore'))
+        if name == 'barrel_long':
+            P.add(box((0, -0.1, 0), (r * 2.7, 0.022, r * 3.1), m['metal'], bevel=0.0025, name='gasblock'))
+        elif name == 'barrel_short':
+            # a vented heat shield over most of it
+            P.add(ycyl(-L * 0.78, -0.03, r + 0.0065, m['dark'], segs=12, name='shield'))
+            P.add(blocks([((math.cos(a) * (r + 0.006), -0.055 - i * 0.03, math.sin(a) * (r + 0.006)), (0.005, 0.016, 0.005))
+                          for i in range(4) for a in [math.radians(k * 45) for k in range(8)]], m['metal'], name='vents'))
+        else:
+            P.add(blocks([((math.cos(a) * r, -0.115, math.sin(a) * r), (0.004, 0.1, 0.004)) for a in [math.radians(30 + 60 * k) for k in range(6)]],
+                         m['dark'], name='flutes'))
+    elif name in ('stock_light', 'stock_heavy', 'stock_tactical'):
+        # origin: the receiver's back face on the stock's line
+        if name == 'stock_light':
+            stock(P, {'stock': {'style': 'skeleton', 'length': 0.21, 'height': 0.112}}, 0, {'rb': 0.0, 'stock_z': 0.0, 'lb': -0.05})
+        elif name == 'stock_heavy':
+            stock(P, {'stock': {'style': 'fixed', 'length': 0.27, 'height': 0.132, 'comb': 0.018, 'grip_drop': 0.05, 'cheek': True, 'monopod': True, 'sling': True}},
+                  0, {'rb': 0.0, 'stock_z': 0.0, 'lb': -0.05})
+        else:
+            z, s1 = 0.0, 0.235
+            P.add(ycyl(-0.004, 0.17, 0.0155, m['metal'], z=z, name='tube'))
+            P.add(ycyl(-0.002, 0.011, 0.02, m['metal'], z=z, name='castle'))
+            P.add(side([(0.07, z + 0.02), (0.09, z + 0.03), (s1, z + 0.03), (s1, z + 0.004), (0.12, z - 0.022), (0.07, z - 0.02)], 0.046, m['furn'], bevel=0.004, segs=2, name='comb'))
+            P.add(side([(s1 - 0.03, z + 0.012), (s1, z + 0.012), (s1, z - 0.1), (s1 - 0.026, z - 0.1)], 0.036, m['furn'], bevel=0.004, segs=2, name='post'))
+            P.add(side([(0.11, z - 0.02), (0.128, z - 0.02), (s1 - 0.02, z - 0.082), (s1 - 0.02, z - 0.1)], 0.026, m['furn'], bevel=0.003, name='strut'))
+            P.add(blocks([((sx * 0.0236, 0.15, z + 0.012), (0.002, 0.07, 0.012)) for sx in (-1, 1)], m['dark'], name='inset'))
+            P.add(side([(s1, z + 0.032), (s1 + 0.016, z + 0.032), (s1 + 0.018, z - 0.03), (s1 + 0.012, z - 0.102), (s1, z - 0.102)], 0.046, m['rubber'], bevel=0.003, name='pad'))
+    elif name in ('grip_rubber', 'grip_quick'):
+        # origin: the receiver's underside straight above the palm (the gun's own origin, lifted to its lower face)
+        rub = name == 'grip_rubber'
+        ga, gl, gd, gw = (20, 0.118, 0.04, 0.034) if rub else (10, 0.1, 0.034, 0.028)
+        pr = [(-gd / 2, 0.006), (gd / 2 + 0.008, 0.006), (gd / 2 + 0.004, -0.012), (gd / 2 + 0.003, -gl + 0.006), (gd / 2 - 0.006, -gl),
+              (-gd / 2 + 0.002, -gl), (-gd / 2 - 0.004, -gl + 0.01), (-gd / 2 - 0.001, -gl * 0.72), (-gd / 2 - 0.006, -gl * 0.58), (-gd / 2 - 0.001, -gl * 0.45),
+              (-gd / 2 - 0.006, -gl * 0.31), (-gd / 2, -gl * 0.18)]
+        P.add(side(pr, gw, m['rubber' if rub else 'furn'], rot=ga, bevel=0.004, segs=2, name='grip'))
+        n = 5 if rub else 3
+        for sx in (-1, 1):
+            for i in range(n):
+                zz = -gl * 0.24 - i * gl * 0.13 * (1 if rub else 1.5)
+                P.add(extrude([(-gd / 2 + 0.006, zz), (gd / 2 - 0.003, zz + 0.004), (gd / 2 - 0.003, zz - 0.002), (-gd / 2 + 0.006, zz - 0.006)],
+                              sx * (gw / 2 - 0.0005), sx * (gw / 2 + 0.0012), m['dark'], 'x', bevel=0, rot=ga, name='rib'))
+        if not rub:
+            P.add(side([(-gd / 2 - 0.002, -gl + 0.002), (gd / 2 + 0.004, -gl + 0.002), (gd / 2 + 0.004, -gl - 0.008), (-gd / 2 - 0.008, -gl - 0.008)], gw + 0.004, m['metal'], rot=ga, bevel=0.002, name='plate'))
     else:
         raise ValueError('attachment ' + name)
     obj, _ = finish(P.objs, name, {}, size=256, do_bake=do_bake)
-    if ATTACHMENT_INV[name]['mount'] == 'muzzle':
+    if ATTACHMENT_INV[name]['mount'] in ('muzzle', 'barrel'):
         # the flash and smoke move to the end of a can, brake or comp: chain VFX to this instead of the gun's socket
         return obj, [_empty('socket_muzzle', (0.0, min(v.co.y for v in obj.data.vertices), 0.0), obj)]
     return obj, []

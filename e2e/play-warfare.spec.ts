@@ -153,6 +153,8 @@ test('behind the Locker your soldier stands still, and a trigger let go over a p
   await page.waitForFunction(() => (window as unknown as { __warfare?: object }).__warfare);
   const state = () => page.evaluate(() => (window as unknown as { __warfare: { state(): { x: number; y: number; ammo: number } } }).__warfare.state());
 
+  // From the middle of Haven: a start near its edge would walk out among the dead.
+  await page.evaluate(() => (window as unknown as { __warfare: { teleport(x: number, y: number): void } }).__warfare.teleport(1600, 1600));
   // Opened with the button, W held: the soldier stops, and G, V and B do nothing behind the page.
   await page.keyboard.down('KeyW');
   await page.getByTestId('wf-menu').click();

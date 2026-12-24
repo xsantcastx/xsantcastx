@@ -58,7 +58,7 @@ A player on this side is a soldier drawn as an android: same guns, same speed, s
 ## Meaning
 
 - **Source:** the Core, the machines' base (`robots` base on the battle map).
-- **Use:** the third side of the zone battle; later in the open world, the same machines.
+- **Use:** the third side of the zone battle (`zone-battle.md`), where Assemblers build them; later in the open world, the same machines.
 - **Lore:** new, waiting for the owner's review with the rest of the Warfare lore. Original designs.
 
 ## Rules and numbers

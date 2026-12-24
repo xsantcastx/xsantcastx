@@ -22,7 +22,7 @@ import { Tile, tileAt, type WarMap } from '../sim/map';
 import { activeOutpost, EXIT_WIDTH, HAVEN_KEEPERS, HAVEN_RADIUS, type KeeperId, MAP_PX, OUTPOST_RADIUS, OUTPOST_WARN_S, OUTPOSTS, PIT, STANCES, TILE } from '../sim/rules';
 import { gogglesOn, type Goggles, type Soldier, torchLit, type World, type Zombie, type WarEvent } from '../sim/world';
 import { gunRecord } from '../sim/guns';
-import { skinDef } from '../sim/skins';
+import { type Skin, skinDef } from '../sim/skins';
 import { buildCity, type CityKit } from './city';
 import { buildHouseArt, planHouses, type HouseArt } from './houses3d';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
@@ -51,6 +51,7 @@ import { leanShading } from './lean-shading';
 import { bodyOf, everybody, GLADIATORS } from '../sim/arena';
 import { sideIn } from '../sim/battle';
 import { PIT_MID, PitArt, pitCut, type PitFrame } from './pit3d';
+import { outlineOf } from './gun-parts';
 import { ANDROID, animateFallen, animateSoldierModel, animateUndeadModel, bigGun, type Fall, fallModel, flinch, kick, modelRig, RAGS, strangerLook, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
 import { GEAR_SLOTS, itemDef, type Mount } from '../sim/items';
 import { BUTT } from '../sim/arms';
@@ -65,6 +66,7 @@ import { LootBeams } from './loot-beams';
 import { PetArt } from './pets3d';
 import { rainOf, weatherNow } from '../sim/weather';
 import { boltLight, skyLight, WeatherArt } from './weather3d';
+import { FormArt } from './forms3d';
 import { KingArt } from './king3d';
 import { MeltArt } from './melt3d';
 import { MachineArt } from './machines3d';
@@ -225,6 +227,8 @@ export class WarScene {
   private readonly screen = new ScreenArt();
   /** The Zombie King's attacks on the ground (client/king3d.ts). */
   readonly king: KingArt;
+  /** Soldiers turned into creatures (client/forms3d.ts). */
+  readonly forms: FormArt;
   /** The melted Power Plant and its Foreman (client/melt3d.ts). */
   readonly melt: MeltArt;
   /** The Anvil and what a night of Zombies vs Humans hides (client/siege3d.ts); null in the war. */
@@ -290,6 +294,7 @@ export class WarScene {
     this.territory = new TerritoryArt(war, !!world.siege);
     war.add(this.screen.group);
     this.king = new KingArt(this.scene);
+    this.forms = new FormArt(this.scene, this.combat, world, meId, (x, y) => this.blasts.push({ x, y, at: world.time }));
     this.melt = new MeltArt(war);
     this.machines = new MachineArt(this.scene, this.combat, () => this.models, m => this.look3d?.dress(m), id => this.soldiers.get(id)?.position ?? null);
     if (world.siege) this.siege = new SiegeArt(this.scene, world.map);
@@ -534,12 +539,12 @@ export class WarScene {
   }
 
   /** This gun, its attachments on, photographed for the gun screen; null if its file fails. */
-  async gunShot(weapon: string, atts: readonly (readonly [Mount, string])[], paint: string | undefined, w: number, h: number): Promise<GunShot | null> {
+  async gunShot(weapon: string, atts: readonly (readonly [Mount, string])[], paint: Skin | undefined, w: number, h: number): Promise<GunShot | null> {
     await this.modelsIn;
     if (!this.models) return null;
     const [gun, ...parts] = await this.models.whole([weapon, ...atts.map(a => a[1])]);
     if (!gun || this.disposed) return null;
-    return shootGun(this.renderer, gun, new Map(atts.flatMap(([m], i) => (parts[i] ? [[m, parts[i]!] as const] : []))), paint, w, h);
+    return shootGun(this.renderer, gun, weapon, atts.flatMap(([m, id], i) => (parts[i] ? [[m, id, parts[i]!] as const] : [])), paint, w, h);
   }
 
   private room: Promise<HTMLCanvasElement | null> | null = null;
@@ -736,6 +741,7 @@ export class WarScene {
     // Killed by the dead, they get up as one on the spot (syncRisen), so no body is left.
     if (!s || !fig || !modelRig(fig) || (by === 'zombie' && pool === this.soldiers)) return;
     pool.delete(id);
+    this.forms.off(fig);
     if (pool === this.risen) this.models?.dimEyes(fig);
     this.fall(world, id, fig, at?.x ?? s.x, at?.y ?? s.y, s.aim, pool === this.risen ? 'stand' : s.stance, by);
   }
@@ -973,6 +979,7 @@ export class WarScene {
     this.pets.update(world, this.models, dt, id => !!this.soldiers.get(id)?.visible);
     this.syncFallen(seen, dt);
     this.supply.update(world);
+    this.forms.update(t);
     if (!world.siege) this.territory.update(world, this.meId);
     this.battle?.update(world, sideIn(world, this.meId), t, dt);
     this.siege?.update(this.round, t, dt, seen);
@@ -1027,8 +1034,10 @@ export class WarScene {
       if (this.models && modelRig(fig)) {
         // What they could swing or throw next loads ahead, so the first swing already has its blade.
         this.models.settle(fig, dt);
+        if (this.forms.wear(s, fig, this.models, dt, () => this.pace(fig, dt))) continue;
         if (s.inv) this.models.loaded([equipped(s.inv, 'melee')?.id, equipped(s.inv, 'throwable')?.id].filter(i => i !== undefined));
-        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gunRecord(world.armory, s.guns[s.active].serial)?.skin));
+        const gun = gunRecord(world.armory, s.guns[s.active].serial);
+        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gun?.skin), this.light && s.id !== this.meId ? outlineOf(gun?.attachments) : gun?.attachments);
         const glow = this.models.glowing(fig);
         if (glow) this.combat.gleam(glow.style, glow.from, glow.to, dt);
         const pace = this.pace(fig, dt), turn = Math.atan2(s.input.my, s.input.mx) - s.aim;
@@ -1297,6 +1306,7 @@ export class WarScene {
     this.fame?.dispose();
     this.screen.dispose();
     this.king.dispose();
+    this.forms.dispose();
     this.melt.dispose();
     this.machines.dispose();
     this.siege?.dispose();

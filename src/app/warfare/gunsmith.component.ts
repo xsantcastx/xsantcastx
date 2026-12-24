@@ -5,10 +5,11 @@
  * attachment and the bars show the change before you make it; one click fits it. The fight goes on behind; nothing scrolls.
  */
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, input, NgZone, output, signal, untracked, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '../translation.service';
 import type { WarfareGame } from './client/game';
 import type { GunShot } from './client/gun-portrait';
-import type { GunMount, GunOption, GunView } from './client/gun-view';
+import type { Does, GunMount, GunOption, GunView } from './client/gun-view';
 import { barFill, GUN_BARS, type GunBar, type GunNumbers } from './sim/gun-bars';
 import { GUN_NAME_MAX } from './sim/guns';
 import type { Mount } from './sim/items';
@@ -17,11 +18,12 @@ import { WARFARE_GUNSMITH_I18N } from './warfare-gunsmith.i18n';
 /** Screen sizes: a desktop, a phone on its side, a phone upright. */
 type Shape = 'wide' | 'short' | 'tall';
 interface Rect { x: number; y: number; w: number; h: number }
-interface Label extends GunMount { x: number; y: number }
+interface Label extends GunMount { x: number; y: number; w: number }
 
 @Component({
   selector: 'app-warfare-gunsmith',
   standalone: true,
+  imports: [NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './gunsmith.component.css',
   host: { role: 'dialog', 'data-testid': 'wf-gunsmith', '[attr.aria-label]': "t('warfare.smith.title')", '[class]': 'shape()', '(click)': 'pick.set(null)' },
@@ -42,14 +44,14 @@ interface Label extends GunMount { x: number; y: number }
           </form>
         } @else {
           <h2 [style.font-size.px]="titleSize(v.name ?? model(v))">{{ v.name ?? model(v) }}</h2>
-          <p class="g-level" data-testid="wf-smith-level">{{ t('warfare.smith.level', { tier: t('warfare.tier.' + v.tierId), n: v.tier + 1 }) }}<i>/{{ v.tiers }}</i>
+          <p class="g-level" data-testid="wf-smith-level">{{ t('warfare.smith.level', { n: v.tier + 1 }) }}<i> {{ t('warfare.smith.of', { n: v.tiers }) }}</i>
             <button type="button" class="g-name" data-testid="wf-smith-name" (click)="naming.set(true)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14l1-4 8-8 3 3-8 8z"/></svg>{{ t(v.name ? 'warfare.smith.rename' : 'warfare.smith.name') }}</button></p>
         }
       </header>
       <button type="button" class="g-x" data-testid="wf-smith-close" [attr.aria-label]="t('warfare.smith.close')" (click)="leave.emit()"></button>
 
       @for (l of labels(); track l.mount) {
-        <button type="button" class="g-label" [class.on]="l.att" [class.open]="pick() === l.mount" [style.left.px]="l.x" [style.top.px]="l.y" [attr.data-testid]="'wf-smith-' + l.mount"
+        <button type="button" class="g-label" [class.on]="l.att" [class.tight]="l.w < 116" [style.width.px]="l.w" [class.open]="pick() === l.mount" [style.left.px]="l.x" [style.top.px]="l.y" [attr.data-testid]="'wf-smith-' + l.mount"
           [attr.aria-expanded]="pick() === l.mount" (click)="toggle($event, l.mount)">
           @if (l.att) {
             <span class="g-icon"><img [src]="icon(l.att)" alt="" decoding="async"></span>
@@ -59,25 +61,39 @@ interface Label extends GunMount { x: number; y: number }
       }
 
       @if (picked(); as p) {
-        <div class="g-pick" data-testid="wf-smith-pick" [style.left.px]="menu().x" [style.top.px]="menu().y" [style.width.px]="menu().w" (click)="$event.stopPropagation()">
+        <div class="g-pick" data-testid="wf-smith-pick" [style.left.px]="menu().x" [style.top.px]="menu().y" [style.width.px]="menu().w" [class.two]="menu().two" (click)="$event.stopPropagation()">
           <h3>{{ t('warfare.mount.' + p.mount) }}</h3>
+          <div class="g-rows">
           @if (p.att; as a) {
             <button type="button" class="g-row off" data-testid="wf-smith-off" (click)="takeOff(p)" (pointerenter)="look(p, null)" (pointerleave)="unlook()" (focus)="look(p, null)" (blur)="unlook()">
-              <img [src]="icon(a)" alt="" decoding="async"><b>{{ t('warfare.item.' + a) }}</b><em>{{ t('warfare.smith.takeOff') }}</em>
+              <img [src]="icon(a)" alt="" decoding="async"><span><b>{{ t('warfare.item.' + a) }}</b><ng-container *ngTemplateOutlet="what; context: { $implicit: p.does }" /></span><em>{{ t('warfare.smith.takeOff') }}</em>
             </button>
           }
-          @for (o of p.options; track o.id) {
-            <button type="button" class="g-row" [attr.data-testid]="'wf-smith-fit-' + o.id" [attr.aria-disabled]="o.uid === null" (click)="fit(o)" (pointerenter)="look(p, o.id)" (pointerleave)="unlook()" (focus)="look(p, o.id)" (blur)="unlook()">
-              <img [src]="icon(o.id)" alt="" decoding="async"><b>{{ t('warfare.item.' + o.id) }}</b>@if (o.uid === null) { <em>{{ t('warfare.smith.none') }}</em> }
+          @for (o of mine(); track o.id) {
+            <button type="button" class="g-row" [attr.data-testid]="'wf-smith-fit-' + o.id" (click)="fit(o)" (pointerenter)="look(p, o.id)" (pointerleave)="unlook()" (focus)="look(p, o.id)" (blur)="unlook()">
+              <img [src]="icon(o.id)" alt="" decoding="async"><span><b>{{ t('warfare.item.' + o.id) }}</b><ng-container *ngTemplateOutlet="what; context: { $implicit: o.does }" /></span>
             </button>
           }
-          <p role="status" [class.bad]="full()">{{ t(full() ? 'warfare.smith.full' : 'warfare.smith.found') }}</p>
+          </div>
+          @if (missing().length) {
+            <p>{{ t(mine().length || p.att ? 'warfare.smith.more' : 'warfare.smith.found') }}</p>
+            <div class="g-more">
+              @for (o of missing(); track o.id) {
+                <button type="button" [attr.data-testid]="'wf-smith-miss-' + o.id" [attr.aria-label]="t('warfare.item.' + o.id)" [attr.aria-pressed]="asked() === o" (click)="look(p, o.id); asked.set(o)" (pointerenter)="look(p, o.id); asked.set(o)" (pointerleave)="unlook()" (focus)="look(p, o.id); asked.set(o)" (blur)="unlook()"><img [src]="icon(o.id)" alt="" decoding="async"></button>
+              }
+            </div>
+          }
+          <p role="status" class="g-says" [class.bad]="full()">
+            @if (full()) { {{ t('warfare.smith.full') }} } @else if (asked(); as o) { <b>{{ t('warfare.item.' + o.id) }}</b><ng-container *ngTemplateOutlet="what; context: { $implicit: o.does }" /> } @else if (missing().length) { {{ t('warfare.smith.tap') }} }
+          </p>
         </div>
       }
 
+      <ng-template #what let-does><small class="g-does">@for (d of $any(does); track d.what) { <i [class.up]="d.up">{{ d.up ? '+' : '−' }} {{ word(d) }}</i> }</small></ng-template>
+
       <section class="g-stats">
         @if (v.hand !== null) {
-          <button type="button" class="g-box" data-testid="wf-smith-record" (click)="record.emit(v.hand)"><img src="/assets/warfare/icons/dog_tags.webp" alt="" decoding="async"><span><b>{{ v.name ?? model(v) }}</b><em>{{ t('warfare.smith.record') }}</em></span></button>
+          <button type="button" class="g-box" data-testid="wf-smith-record" (click)="record.emit(v.hand)"><img src="/assets/warfare/icons/dog_tags.webp" alt="" decoding="async"><span><b>{{ v.name ?? model(v) }}</b><em>{{ t('warfare.tier.' + v.tierId) }} · {{ t('warfare.smith.record') }}</em></span></button>
         }
         <p class="g-mods" data-testid="wf-smith-mods">{{ t('warfare.smith.mods') }}: <span aria-hidden="true">@for (m of v.mounts; track m.mount; let i = $index) { <i [class.on]="i < v.fitted"></i> }</span> <b>{{ v.fitted }}</b> / {{ v.mounts.length }}</p>
         <div class="g-table">
@@ -99,7 +115,7 @@ interface Label extends GunMount { x: number; y: number }
 
       <div class="g-right">
         @if (v.hand !== null) {
-          <button type="button" class="g-box" data-testid="wf-smith-skin" (click)="skins.emit(v.hand)"><span><b>{{ t('warfare.smith.finish') }}</b><em>{{ skinName(v) }}</em></span><i class="g-chip" [style.background-color]="v.skin.color ?? '#5b544a'"></i></button>
+          <button type="button" class="g-box" data-testid="wf-smith-skin" (click)="skins.emit(v.hand)"><span><b>{{ t('warfare.smith.finish') }}</b><em>{{ skinName(v) }}</em></span><i class="g-chip" [style.background-color]="v.skin.color ?? '#5b544a'" [style.background-image]="game().skinArt(v.skin.id)"></i></button>
         }
         @if (v.guns.length > 1) {
           <div class="g-guns">
@@ -129,6 +145,8 @@ export class WarfareGunsmithComponent {
   readonly shot = signal<GunShot | null>(null);
   readonly pick = signal<Mount | null>(null);
   readonly full = signal(false);
+  /** The part you don't have that you are asking about. */
+  readonly asked = signal<GunOption | null>(null);
   readonly naming = signal(false);
   readonly max = GUN_NAME_MAX;
   /** The numbers of the change you are pointing at. */
@@ -137,13 +155,13 @@ export class WarfareGunsmithComponent {
   private readonly roomCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('room');
   private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
   private readonly gunCanvas = viewChild<ElementRef<HTMLCanvasElement>>('gun');
-  readonly shape = computed<Shape>(() => { const { w, h } = this.size(); return w < 700 && h > w ? 'tall' : h > 520 ? 'wide' : 'short'; });
+  readonly shape = computed<Shape>(() => { const { w, h } = this.size(); return w < 700 && h > w ? 'tall' : h > 520 && w >= 1100 ? 'wide' : 'short'; });
 
   /** Where the gun's picture goes: clear of the title above it and the bars below. */
   readonly frame = computed<Rect>(() => {
     const { w, h } = this.size();
     const s = this.shape();
-    const r = s === 'wide' ? { x: w * 0.08, y: h * 0.2, w: w * 0.86, h: h * 0.47 } : s === 'short' ? { x: w * 0.14, y: 54, w: w * 0.74, h: h - 54 - 146 } : { x: 14, y: h * 0.24, w: w - 28, h: h * 0.26 };
+    const r = s === 'wide' ? { x: w * 0.08, y: h * 0.2, w: w * 0.86, h: h * 0.47 } : s === 'short' ? { x: w * 0.14, y: 54, w: w * 0.74, h: h - 54 - 146 } : { x: 14, y: h * 0.25, w: w - 28, h: h * 0.25 };
     return { x: Math.round(r.x), y: Math.round(r.y), w: Math.max(1, Math.round(r.w)), h: Math.max(1, Math.round(r.h)) };
   });
 
@@ -151,29 +169,38 @@ export class WarfareGunsmithComponent {
   readonly labels = computed<Label[]>(() => {
     const v = this.view(), shot = this.shot(), f = this.frame(), shape = this.shape(), { w, h } = this.size();
     if (!v || !shot) return [];
-    const wide = shape === 'wide', tall = wide ? 52 : 44, gap = 8;
-    const width = (m: GunMount) => (m.att ? (wide ? 236 : shape === 'short' ? 138 : 116) : wide ? 136 : 104);
+    const wide = shape === 'wide', tall = wide ? 52 : shape === 'short' ? 44 : 58, gap = shape === 'tall' ? 4 : 8;
     const top = f.y + shot.box.y0 * f.h, bottom = f.y + shot.box.y1 * f.h;
-    const row = (mounts: Mount[], y: number, from: number): Label[] => {
-      const list = v.mounts.filter(m => mounts.includes(m.mount)).map(m => ({ ...m, x: f.x + shot.at[m.mount].x * f.w - 24, y })).sort((a, b) => a.x - b.x);
+    const row = (mounts: Mount[], y: number, from: number, to: number): Label[] => {
+      const on = v.mounts.filter(m => mounts.includes(m.mount)), each = Math.floor((to - from + gap) / on.length) - gap;
+      const list = on.map(m => ({ ...m, w: Math.min(each, shape === 'tall' ? 84 : m.att ? (wide ? 236 : 138) : wide ? 136 : 104), x: f.x + shot.at[m.mount].x * f.w - 24, y })).sort((a, b) => a.x - b.x);
       let x = from;
-      for (const l of list) { l.x = Math.max(l.x, x); x = l.x + width(l) + gap; }
-      x = w - 8;
-      for (const l of [...list].reverse()) { l.x = Math.min(l.x, x - width(l)); x = l.x - gap; }
+      for (const l of list) { l.x = Math.max(l.x, x); x = l.x + l.w + gap; }
+      x = to;
+      for (const l of [...list].reverse()) { l.x = Math.min(l.x, x - l.w); x = l.x - gap; }
       return list;
     };
-    const over = Math.max(shape === 'tall' ? 94 : 6, top - tall - (wide ? 26 : 8));
-    const under = bottom + (wide ? 14 : 4);
+    const over = Math.max(shape === 'tall' ? 102 : 6, top - tall - (wide ? 26 : 8));
+    const under = Math.min(bottom + (wide ? 14 : 4), shape === 'short' ? h - 150 : shape === 'tall' ? h - 270 : h); // on a phone, clear of what is at the bottom
     // Beside the title the upper ones start after it, and beside the war record or the bars the lower ones start after those.
-    return [...row(['muzzle', 'side', 'optic'], over, shape === 'short' ? 206 : wide && over < 140 ? 400 : 8), ...row(['under', 'mag'], under, shape === 'short' ? 340 : wide && under + tall > h - 262 ? 360 : 8)];
+    return [
+      ...row(['muzzle', 'barrel', 'side', 'optic'], over, shape === 'short' ? 222 : wide && over < 140 ? 400 : 8, over < 70 ? w - 80 : w - 8),
+      ...row(['under', 'mag', 'grip', 'stock'], under, shape === 'short' ? 340 : wide && under + tall > h - 262 ? 360 : 8, w - 8),
+    ];
   });
   readonly picked = computed(() => this.view()?.mounts.find(m => m.mount === this.pick()) ?? null);
-  /** The list opens by its label, inside the screen. */
+  /** What fits there: the ones in your bag as rows, the others as a line of small pictures. */
+  readonly mine = computed(() => this.picked()?.options.filter(o => o.uid !== null) ?? []);
+  readonly missing = computed(() => this.picked()?.options.filter(o => o.uid === null) ?? []);
+  /** The list opens by its label, inside the screen; in two columns when one would be too long. */
   readonly menu = computed(() => {
     const l = this.labels().find(x => x.mount === this.pick()), p = this.picked(), { w, h } = this.size();
-    if (!l || !p) return { x: 0, y: 0, w: 0 };
-    const mw = Math.min(300, w - 16), mh = 74 + 46 * (p.options.length + (p.att ? 1 : 0)), below = l.y + 56;
-    return { w: mw, x: Math.max(8, Math.min(w - mw - 8, l.x)), y: Math.max(8, Math.min(h - mh - 8, below)) };
+    if (!l || !p) return { x: 0, y: 0, w: 0, two: false };
+    const rows = this.mine().length + (p.att ? 1 : 0), more = this.missing().length;
+    const long = (n: number, mw: number) => 62 + 50 * n + (more ? 26 + 46 * Math.ceil(more / Math.floor((mw - 16) / 46)) : 0);
+    const two = long(rows, 300) > h - 16 && w > 640;
+    const mw = Math.min(two ? 560 : 300, w - 16), mh = long(two ? Math.ceil(rows / 2) : rows, mw), below = l.y + 56;
+    return { two, w: mw, x: Math.max(8, Math.min(w - mw - 8, l.x)), y: Math.max(8, Math.min(h - mh - 8, below)) };
   });
 
   /** White up to the worse of the two, then the difference: green for better, red for worse. */
@@ -232,10 +259,11 @@ export class WarfareGunsmithComponent {
     e.stopPropagation();
     this.full.set(false);
     this.trial.set(null);
+    this.asked.set(null);
     this.pick.set(this.pick() === m ? null : m);
   }
   look(p: GunMount, id: string | null): void { if (!this.touch()) this.trial.set(this.game().gunWith(this.uid(), p.mount, id)); }
-  unlook(): void { this.trial.set(null); }
+  unlook(): void { this.trial.set(null); if (!this.touch()) this.asked.set(null); }
 
   fit(o: GunOption): void { if (o.uid !== null) this.change(this.game().bagOp({ op: 'attach', uid: o.uid, gun: this.uid() })); }
   takeOff(p: GunMount): void { this.change(this.game().bagOp({ op: 'detach', gun: this.uid(), mount: p.mount })); }
@@ -254,6 +282,7 @@ export class WarfareGunsmithComponent {
   /** A long name in smaller letters, so that it never runs into the labels. */
   titleSize(name: string): number { const wide = this.shape() === 'wide'; return Math.max(15, Math.min(wide ? 44 : 21, (wide ? 345 : 190) / (0.76 * name.length))); }
 
+  word(d: Does): string { return this.t(`warfare.smith.${(GUN_BARS as readonly string[]).includes(d.what) ? 'bar' : 'does'}.${d.what}`); }
   t(key: string, vars?: Record<string, string | number>): string { return this.i18n.translate(key, vars); }
   /** The model's own name, without the kind of gun it is: the line above says that. */
   model(v: GunView): string { return v.weapon === 'mule12' ? 'Mule 12' : v.weapon[0].toUpperCase() + v.weapon.slice(1); }

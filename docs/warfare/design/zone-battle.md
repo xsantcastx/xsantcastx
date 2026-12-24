@@ -21,13 +21,15 @@ like 10-year-olds just to click here, here, here, and that's it".)
 
 ## How it plays
 
-1. Press play and choose Zone Battle. Eight against eight, players first and bots in the other places.
-2. Twenty seconds to pick a side: Humans (guns and turrets) or the Hive (claws and monsters).
+1. Press play and choose Zone Battle. Three sides of six, players first and bots in the other places.
+2. Twenty seconds to pick a side: Humans (guns and turrets), the Hive (claws and monsters) or the Robots (guns and
+   machines).
 3. Follow the arrow and stand in a circle until it is yours. Zones pay power, and so do kills.
 4. Near a marked spot on ground your side holds, up to three cards say what a press puts up there. Anywhere else the one
    card makes you stronger. Keys 4, 5, 6, or a tap.
-5. The hive's nests hatch monsters that belong to whoever built them. Attack, Follow me, Guard: one press (7, 8, 9).
-6. Hold all seven zones, or more than they do after 12 minutes, and your side wins. Then the next battle, same people.
+5. The hive's nests hatch monsters, the robots' Assemblers build machines, and they belong to whoever built the place. Attack, Follow me, Guard: one press (7, 8, 9).
+6. Hold all seven zones, or more than each of the others after 12 minutes, and your side wins. Level at the end means
+   extra time, up to 90 seconds: whoever gets ahead wins. Then the next battle, same people.
 
 Conquest modes of big shooters settled the zones and safe bases; StarCraft and creep-lane games settled that a player gives
 one order to all their monsters instead of selecting them. The names, art and sounds are ours.
@@ -37,17 +39,22 @@ one order to all their monsters instead of selecting them. The names, art and so
 In `BATTLE` (`sim/battle.ts`) and `BUILDS` (`sim/buildings.ts`), each with its reason beside it. A new side or building is a
 new row there.
 
-| Humans | Hive | What it does |
-| --- | --- | --- |
-| Turret 80 | Spitter 80 | Shoots by itself. |
-| Cannon 140 | | Slow and wide, for a crowd. |
-| Med post 60 | Pod 60 | Heals its side nearby. |
-| | Nest 80 | Hatches and keeps 5 monsters; at level 3 one of them is a Brute. |
+| Humans | Hive | Robots | What it does |
+| --- | --- | --- | --- |
+| Turret 80 | Spitter 80 | Lance 100 | Shoots by itself; the Lance slowly and furthest. |
+| Cannon 110 | | | Slow and wide, for a crowd. |
+| Med post 60 | Pod 60 | Relay 60 | Heals its side nearby. |
+| | Nest 80 | Assembler 120 | Keeps 5 monsters or 2 machines; at level 3 one of them is a Brute or a Colossus. |
+
+A zone goes to the side with the most in it, by one more than the next side: three sides that fight over it leave it to
+nobody. A monster counts for 0.4 of a soldier there, a machine for 0.3. Machines have 55% of their health and 40% of their
+blows here (`machineHp`, `machineDmg`), and at most 7 are about: `docs/warfare/design/machines.md` has what each one does.
 
 Every building has three levels. Bullets do half damage to them, claws all of theirs. At most 44 monsters in the city.
 
-**Balance, bots only:** 12 battles gave 7 to the hive, 4 to the humans and 1 draw. The humans hold about five zones in the
-first minutes, and the hive catches up as its nests fill.
+**Balance, bots only:** 24 battles gave 8 to the robots, 8 to the hive, 7 to the humans and 1 draw. Measure again after any
+change to a number here: `npm run studio -- gameplay battles`. What tips it most is how many machines there are, and how
+hard they hit.
 
 Nothing is saved or taken home: no Scrap, no loot, no levels, and the soldier of the war is not touched.
 
@@ -65,7 +72,7 @@ Nothing is saved or taken home: no Scrap, no loot, no levels, and the soldier of
 ## Departments touched
 
 - Client: `battle.component.ts`, `client/battle-view.ts`, `client/battle3d.ts`, `client/buildings3d.ts`, `client/game.ts`.
-- Server: `game-server/src/battle-room.ts`, a room of its own (`battle`). No new protocol number.
+- Server: `game-server/src/battle-room.ts`, a room of its own (`battle`). No new protocol number: a side more is a value more.
 - Netcode: zones, buildings and your own purse each only when they changed.
 - Security: `battle` among the bag actions (`sanitizeBagOp`), fuzzed.
 
@@ -76,4 +83,4 @@ Nothing is saved or taken home: no Scrap, no loot, no levels, and the soldier of
 ## Open questions
 
 - Balance is measured with bots only. Watch who wins when people play.
-- The robots get the third base (their own thread).
+- The mode picture still shows only humans and the hive.

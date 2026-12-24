@@ -27,12 +27,15 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { loadTwice } from './city';
+import { buildGun, jointOf } from './gun-parts';
 import { type Cast, edgeLit, type Outfit, zones } from './fx/figure-light';
 import { paintGunMaterial } from './fx/gun-skins';
 import { type GunStyle, gunStyle } from './gun-style';
+import { gunFinish } from './fx/gun-finish';
 import type { Skin } from '../sim/skins';
 import { SOLDIER_SPEED, STANCES, TILE } from '../sim/rules';
 import type { MachineKind } from '../sim/machines';
+import { itemDef } from '../sim/items';
 import { growth } from './fx/growths';
 import { lookKey, type ZombieLook } from '../sim/zombie-look';
 import type { UndeadKind } from '../sim/zombies';
@@ -121,6 +124,13 @@ const OUTFITS: Readonly<Record<string, readonly Outfit[]>> = {
   bloated: [O(0xaca06c, 0xa3935c, 0x5a4a38), O(0xb8a07c, 0xb08a60, 0x44444a)],
 };
 
+/** A soldier turned ghoul is not one of the crowd: ash white, soaked red from the waist down. */
+const CHANGED: Outfit = O(0xb9b6b0, 0xb9b6b0, 0x5a0f0c);
+
+/** The edge light also brightens a soldier's drab cloth; creatures keep to the dark they were painted in. */
+const CREATURE_DARK = 0.72;
+/** The bat's thin wings came out salmon in the street's sun: this much of the red, green and blue stays. */
+const BAT_WINGS = new Color(0.42, 0.3, 0.32);
 /** A player's own zombie: whose file each part comes from, and what each colour id is. */
 const PART_FILES: Readonly<Record<ZombieLook['body'], string>> = { drifter: 'walker', starved: 'ghoul', trooper: 'soldier_zombie', runner: 'runner', swollen: 'bloated', brute: 'brute' };
 export const LOOK_COLOURS = {
@@ -145,7 +155,7 @@ const SPECIAL_DEAD: Partial<Record<UndeadKind, { outfit: Outfit; scale: number; 
 };
 
 /** The dead whose LOD1 files carry every clip (scripts/warfare-forge/clips.py). */
-const LIGHT_BODIES = /\/(walker|runner|ghoul|soldier_zombie|bloated|brute|machine_\w+)$/;
+const LIGHT_BODIES = /\/(walker|runner|ghoul|soldier_zombie|bloated|brute|machine_\w+|form_\w+)$/;
 /** Bosses few will see today: fetched when one is about (wake), not with the rest. */
 const LATE: readonly UndeadKind[] = ['king', 'foreman'];
 export type Boss = 'king' | 'foreman';
@@ -398,11 +408,14 @@ export class WarModels {
     o.traverse(c => { const m = c as Mesh; if (m.isMesh) m.material = this.copy(m.material as MeshStandardMaterial, 'you', { cast: 'you' }); });
   }
 
-  /** Put gun `id` (a weapon id) in the figure's hands; returns false while its file is still loading. */
-  holdGun(fig: Object3D, id: string, finish?: Skin): boolean {
+  /** Put gun `id` (a weapon id) in the figure's hands, its attachments on; returns false while its file is still loading. */
+  holdGun(fig: Object3D, id: string, finish?: Skin, atts: readonly { id: string }[] = []): boolean {
     const rig = modelRig(fig);
-    const want = finish ? `${id}:${finish.id}` : id;
-    if (!rig || rig.gun === want) return true;
+    if (!rig) return true;
+    // An attachment goes on when its file is in; until then the gun is drawn without it.
+    let want = finish ? `${id}:${finish.id}` : id;
+    for (const a of atts) if (this.ready(this.pathFor(a.id))) want += `+${a.id}`;
+    if (rig.gun === want) return true;
     const file = this.ready(this.gunPath(id));
     if (!file) return false;
     const weapon = rig.bones.get('weapon');
@@ -416,8 +429,20 @@ export class WarModels {
       const m = o as Mesh;
       if (!m.isMesh) return;
       m.castShadow = true; m.frustumCulled = false;
-      if (finish) m.material = this.painted(m.material as MeshStandardMaterial, finish);
+      if (finish) m.material = this.painted(m.material as MeshStandardMaterial, finish, m);
     });
+    buildGun(gun, id, atts.flatMap(a => {
+      const mount = itemDef(a.id)?.attachment?.mount, part = mount && this.ready(this.pathFor(a.id))?.scene.clone();
+      if (!mount || !part) return [];
+      if (rig.you) this.mine(part);
+      part.traverse(o => {
+        const m = o as Mesh;
+        if (!m.isMesh) return;
+        m.frustumCulled = false; // too small for a shadow of its own to be missed
+        if (finish && jointOf(id, mount)) m.material = this.painted(m.material as MeshStandardMaterial, finish, m);
+      });
+      return [[mount, a.id, part] as const];
+    }));
     weapon.add(gun);
     rig.gun = want;
     rig.style = gunStyle(finish?.id);
@@ -481,8 +506,8 @@ export class WarModels {
   }
 
   /** A gun material in a finish: the scan's own wear and light, in the skin's colours. One per material and skin. */
-  private painted(base: MeshStandardMaterial, skin: Skin): MeshStandardMaterial {
-    return this.copy(base, skin.id, {}, m => paintGunMaterial(m, skin));
+  private painted(base: MeshStandardMaterial, skin: Skin, mesh: Mesh): MeshStandardMaterial {
+    return this.copy(base, skin.id, {}, m => { paintGunMaterial(m, skin); gunFinish(m, mesh, skin); });
   }
 
   /** A bullet landed: the whole body flares for `seconds`. */
@@ -532,6 +557,20 @@ export class WarModels {
     }
     playLegs(fig, kind === 'runner' ? 'run' : fig.userData['walk'] as string, 0);
     fig.userData['blood'] = kind === 'bloater' ? 'bile' : 'dead';
+    return fig;
+  }
+
+  /**
+   * A creature somebody turned into (client/forms3d.ts), rimmed as `cast`: a new body when `have` is not the best there is,
+   * the ghoul's while the file is on its way. `split`: arms and legs move apart, so it bites as it runs.
+   */
+  creature(name: string, cast: Cast, split: boolean, have: Group | null): Group | null {
+    const own = this.ready(`characters/${name}`), as = own ? name : 'ghoul', g = own ?? this.files.get('characters/ghoul');
+    if (!g || have?.userData['as'] === as) return have;
+    this.noteEyes(g);
+    const fig = this.wrap(cloneSkinned(g.scene), g.animations, split || !own);
+    fig.traverse(o => { const m = o as Mesh; if (m.isMesh) m.material = this.copy(m.material as MeshStandardMaterial, `form-${cast}`, { cast, outfit: as === 'ghoul' ? CHANGED : undefined }, c => { c.color.multiplyScalar(CREATURE_DARK); if (as === 'form_bat') c.color.multiply(BAT_WINGS); }); });
+    fig.userData['as'] = as;
     return fig;
   }
 
@@ -827,10 +866,10 @@ const CROUCH_WALK_PACE = 0.45, CRAWL_PACE = 0.6;
 const PACE = SOLDIER_SPEED / TILE;
 /** The same for the recorded walks and runs, in leg lengths a second, so it fits every body (ModelRig.leg). */
 const GAIT: Readonly<Record<string, number>> = { walk: 1.16, run: 2.88 };
-const DEAD_GAIT: Readonly<Record<string, number>> = { walk: 1, walk2: 0.79, walk3: 0.8, run: 2.81 };
+export const DEAD_GAIT: Readonly<Record<string, number>> = { walk: 1, walk2: 0.79, walk3: 0.8, run: 2.81 };
 /** Faster than this and steps blur into a flicker; the last bit of speed is let slide. */
 const FASTEST = 1.9;
-const step = (gait: Readonly<Record<string, number>>, clip: string, rig: ModelRig, fig: Object3D, speed: number) =>
+export const step = (gait: Readonly<Record<string, number>>, clip: string, rig: ModelRig, fig: Object3D, speed: number) =>
   Math.min(FASTEST, Math.max(0.55, speed / ((gait[clip] ?? 1) * rig.leg * fig.scale.x)));
 
 /** How a figure is really moving: tiles a second, and which way against where it looks (radians, 0 = straight ahead). */

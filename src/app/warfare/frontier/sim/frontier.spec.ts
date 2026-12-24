@@ -68,6 +68,13 @@ describe('Frontier', () => {
     }
   });
 
+  it('nobody raids alone: a raid needs at least one fighter', () => {
+    const w = armed('human');
+    w.units = w.units.filter(u => u.owner !== ME || u.kind === 'hero');
+    expect(raid(w, 'b1')).toBe('noArmy');
+    expect(w.raids).toEqual([]);
+  });
+
   it('a first army does not beat the strongest neighbour', () => {
     const w = armed('human');
     raid(w, 'b4');

@@ -241,7 +241,7 @@ export function solidAtPx(map: WarMap, x: number, y: number): boolean {
 }
 
 /** Can a circle of radius r stand at (x, y)? */
-export function circleFree(map: WarMap, x: number, y: number, r: number): boolean {
+export function circleFree(map: WarMap, x: number, y: number, r: number, over = false): boolean {
   const tx0 = Math.floor((x - r) / TILE), tx1 = Math.floor((x + r) / TILE);
   const ty0 = Math.floor((y - r) / TILE), ty1 = Math.floor((y + r) / TILE);
   for (let ty = ty0; ty <= ty1; ty++) {
@@ -252,7 +252,7 @@ export function circleFree(map: WarMap, x: number, y: number, r: number): boolea
       if ((x - nx) ** 2 + (y - ny) ** 2 < r * r) return false;
     }
   }
-  if (map.coverCells) {
+  if (map.coverCells && !over) {
     for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
         for (const i of map.coverCells.get(ty * map.size + tx) ?? []) {

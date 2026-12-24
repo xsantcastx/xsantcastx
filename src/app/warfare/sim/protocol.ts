@@ -28,7 +28,7 @@ import { type Side, ZONE_IDS } from './battle-map';
 import { BUILD_KINDS, type BuildKind } from './buildings';
 import type { ZombieKind } from './zombies';
 
-/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. The same for hordes and skills (MeView.skills, the skill, unskill, build and again ops, the rank, horde and pop events), and for the stash (the stash ops and message). 13: the Arena (you can be put in the pit) and seasons. */
+/** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. The same for hordes and skills (MeView.skills, the skill, unskill, build and again ops, the rank, horde and pop events), and for the stash (the stash ops and message) and creatures (morph, MeView.beast, the ninth part of SoldierView, the beast event). 13: the Arena (you can be put in the pit) and seasons. */
 export const PROTOCOL_VERSION = 13;
 /** Colyseus room name: one room is one front of up to MAX_FRONT_PLAYERS soldiers. */
 export const FRONT_ROOM = 'front';
@@ -64,6 +64,8 @@ export interface InputMsg {
   /** Throw this many pixels ahead, and swing (sim/arms.ts). */
   toss?: number;
   strike?: boolean;
+  /** Turn into your creature, or back (sim/forms.ts). */
+  morph?: boolean;
 }
 
 /** Server → client once, right after joining. */
@@ -85,6 +87,9 @@ export interface WelcomeMsg {
 /** Server → everyone when someone joins or leaves: id → name. */
 export type RosterMsg = Record<string, string>;
 
+/** Your creature: [charge 0 to 50, webbed until], and as one: [which, until (or minus the seconds left while its clock waits), health, most, next hit, next big move, hits, big moves, and in the middle of a leap: which way, how far still]. */
+export type BeastView = [number, number, [number, number, number, number, number, number, number, number, number?, number?]?];
+
 /** Your own soldier, in full (only you get this). */
 export interface MeView {
   x: number; y: number; aim: number; hp: number; alive: boolean; respawnAt: number;
@@ -105,6 +110,8 @@ export interface MeView {
   skills?: SkillBook | null;
   /** Zombies vs Humans: held by the legs until then (left out when not). */
   slowUntil?: number;
+  /** Your creature (sim/forms.ts): how charged in fiftieths, what holds you, and the creature while you are one; missing from an older server. */
+  beast?: BeastView | null;
 }
 
 /** Your soldier's fields that changed since the last snapshot (see SnapshotMsg.me). */
@@ -126,6 +133,7 @@ export function meDelta(prev: MeView | null, next: MeView): MeDelta {
   }
   if (JSON.stringify(prev.skills ?? null) !== JSON.stringify(next.skills ?? null)) d['skills'] = next.skills ?? null;
   if ((prev.slowUntil ?? 0) !== (next.slowUntil ?? 0)) d['slowUntil'] = next.slowUntil ?? 0;
+  if (JSON.stringify(prev.beast ?? null) !== JSON.stringify(next.beast ?? null)) d['beast'] = next.beast ?? null;
   return d as MeDelta;
 }
 
@@ -139,7 +147,9 @@ export function applyMeDelta(prev: MeView | null, d: MeDelta): MeView | null {
  * Another soldier you can see: [id, x, y, aim, hp, active gun, stance, doing]. The last two are left out for one who
  * stands and does nothing special; doing: 1 = reloading, 2 + swipes = playing a zombie. Dead or unseen soldiers are left out.
  */
-export type SoldierView = [string, number, number, number, number, 0 | 1, Stance?, number?];
+export type SoldierView = [string, number, number, number, number, 0 | 1, Stance?, number?, OtherBeast?];
+/** Somebody else's creature: [which, health in twentieths, hits, big moves]. */
+export type OtherBeast = [number, number, number, number];
 /** One of the dead you can see: [id, x, y, hp, maxHp, heat, kind (left out for a Walker), 1 = after someone, which way it looks (machines only: their back is their weak spot)]. */
 export type ZombieView = [number, number, number, number, number, number, ZombieKind?, (0 | 1)?, number?];
 
@@ -228,7 +238,7 @@ export function sanitizeInput(raw: unknown): InputMsg | null {
   const aim = typeof a === 'number' && Number.isFinite(a) ? Math.atan2(Math.sin(a), Math.cos(a)) : 0;
   const sw = r['swap'], far = r['toss'];
   const toss = typeof far === 'number' && Number.isFinite(far) ? Math.max(0, Math.min(TOSS_MAX, far)) : 0;
-  return { seq, mx, my, aim, fire: r['fire'] === true, reload: r['reload'] === true, swap: sw === 0 || sw === 1 ? sw : null, stance: r['stance'] === 'stand' || r['stance'] === 'crouch' || r['stance'] === 'prone' ? r['stance'] : null, use: r['use'] === true, barricade: r['barricade'] === true, toss, strike: r['strike'] === true };
+  return { seq, mx, my, aim, fire: r['fire'] === true, reload: r['reload'] === true, swap: sw === 0 || sw === 1 ? sw : null, stance: r['stance'] === 'stand' || r['stance'] === 'crouch' || r['stance'] === 'prone' ? r['stance'] : null, use: r['use'] === true, barricade: r['barricade'] === true, toss, strike: r['strike'] === true, morph: r['morph'] === true };
 }
 
 // ── Items (sim/bag.ts) ─────────────────────────────────────────────────────

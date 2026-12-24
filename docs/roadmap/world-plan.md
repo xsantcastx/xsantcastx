@@ -287,6 +287,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > alive at dawn wins it. Rules `sim/siege.ts`, server room `game-server/src/siege-room.ts`, card
 > `docs/warfare/design/zombies-vs-humans.md`. Nothing of it touches the soldier of the war.
 >
+> **2026-12-24, Warfare: the robots, the zone battle's third side (owner: "versus humans and that AI robots"):** three sides
+> of six at the Core, the hive and the human base. Players on the robots' side look like Androids and build an Assembler (it
+> makes machines that take your orders), a Lance and a Relay. Five machines (Android, Drone, Sentinel, Mender, Colossus) show every big
+> blow on the ground first and are weak in the back. Level at the end means extra time. 24 bot battles: robots 8, hive 8,
+> humans 7, one draw. Cards: `docs/warfare/design/machines.md`, `zone-battle.md`; code `sim/machines.ts`. Watch: balance with
+> people, frame rate on a real phone, machine sounds by ear.
+
 > **2026-12-24, Warfare: Zone Battle and the hive (owner: "Battlefield style", "Zergs", "click here, here, here"):** the third
 > choice when you press play (`?mode=battle`). Eight against eight on the big map: pick Humans or the Hive, take seven zones,
 > and one press builds what a card says. Nests hatch monsters that attack, follow or guard. Rules `sim/battle.ts` and
@@ -336,6 +343,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > else gets a look drawn from their id until looks travel online. The Howler (bone white, cold light) and the Brute (raw, spined,
 > embers) have looks of their own, and Crawlers wear the townsfolk's clothes.
 
+> **2026-12-24, guns you can build (owner: "very customizable", "go full throttle"):** barrels, stocks and grips join the
+> attachments (eight mounts, eight new parts from the Forge), every part shows on the gun in the street, on yours and on other
+> players'; eight patterned finishes (woods, digital, tiger, contour, hazard, carbon, damascus, cinder) on a second ladder of kills,
+> the first at 40; the gun screen says in words what each part does. Watch: real phone speed with many dressed guns in view.
+> Card: `docs/warfare/design/gun-screen.md`.
+
 > **2026-12-24, Warfare's gun screen (owner: "the guns should have the stats like this", with Modern Warfare's gunsmith):**
 > click your gun in the Bag ("Customize") or in the Locker. The gun large with its attachments on it, a label at every
 > mount, seven bars that are the numbers the fight uses (`sim/gun-bars.ts`), rounds, skin and war record. Whoever owns a
@@ -345,6 +358,13 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > **2026-12-24, Warfare stash (owner: "we should also make it feel like torkav have a stash for loot"):** two boxes in
 > Haven keep what you store, also when you die (`sim/stash.ts`). Five pages of 10 x 6, two free, the rest for Scrap. Online
 > it is a message of its own and needs no new protocol number. Card `docs/warfare/design/stash.md`.
+>
+> **2026-12-24, Warfare's creatures (owner: "crazy ass builds that people could just build ... from zombies to who knows what
+> else they could transform into"):** one skill, one key (X, or one round button on a phone) and you are a Werewolf, Spider, Bat
+> Demon, Ghoul, Brute or War Machine for about 25 seconds, with its own health, bite and big move. Six skills round Haven on the
+> tree with a rule-changer each, six more one-tap builds, a few bots in Heat 4 and 5 who turn too. Off in the Arena and in
+> Zombies vs Humans. Rules `sim/forms.ts`, looks `client/forms3d.ts`, card `docs/warfare/design/creature-forms.md`. Watch: never
+> played by a person yet, sounds never heard by ear, frame rate on a real phone unmeasured.
 >
 > **2026-12-24, Warfare saved kits (idea 81, owner: Yes):** "Kits" at the stash keeps three lists of what you wear and
 > carry; one click puts one on again from the stash (`sim/kits.ts`). Card `docs/warfare/design/saved-kits.md`.

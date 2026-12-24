@@ -7,7 +7,7 @@ import { HAVEN_RADIUS, MAP_PX, NIGHT_KIT, STANCES, TILE, VISION_RANGE, WALKER } 
 import { loadSoldier, saveSoldier } from './save';
 import { gunStyle } from '../client/gun-style';
 import { applyGround, groundFor } from './online';
-import { daySkin, paintBotGun, skinDef, skinKill, SKINS, skinView, wearSkins } from './skins';
+import { daySkin, paintBotGun, readSkins, skinDef, skinKill, SKINS, skinView, wearSkins } from './skins';
 import { addSoldier, aimEnd, canSeeSoldier, createWorld, gogglesOn, type Soldier, sightRange, step, torchLit, type World } from './world';
 import { DAY_CYCLE_S, newZombieStats, NIGHT_S } from './zombies';
 
@@ -95,13 +95,13 @@ describe('Warfare: gun skins', () => {
     kills(w, me, 24);
     expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'ash' })).toBeFalse(); // one short, and Scrap is no help
     kills(w, me, 36);
-    expect(w.events.filter(e => e.type === 'skinReady').length).toBe(1);
+    expect(w.events.flatMap(e => (e.type === 'skinReady' ? [e.name] : []))).toEqual(['ash', 'woodland']); // the first of each ladder, once
     expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'moss' })).toBeFalse(); // Ash comes first
     expect(applyBagOp(w, me, { op: 'paint', hand: 0, id: 'ash' })).toBeFalse(); // not bought
     expect(applyBagOp(w, me, { op: 'buySkin', hand: 1, id: 'ash' })).toBeFalse(); // the pistol made none
     expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'ash' })).toBeTrue();
     expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'ash' })).toBeFalse();
-    expect(skinView(w, me, 0)).toEqual({ kills: 35, owned: ['factory', 'ash'], on: 'ash', next: skinDef('moss')! });
+    expect(skinView(w, me, 0)).toEqual({ kills: 35, owned: ['factory', 'ash'], on: 'ash', next: ['moss', 'woodland'] });
     expect(paint(w, me)).toBe('ash');
     expect(me.scrap).toBe(9999);
     expect(applyBagOp(w, me, { op: 'paint', hand: 0, id: 'factory' })).toBeTrue();
@@ -141,8 +141,8 @@ describe('Warfare: gun skins', () => {
     expect(paint(w, me)).toBe('blood');
   });
 
-  it('glows from rare up, and never for plain paint', () => {
-    for (const s of SKINS) expect(!!gunStyle(s.id)).withContext(s.id).toBe(['rare', 'epic', 'legendary'].includes(s.rarity));
+  it('glows from rare up, and never for plain or patterned paint', () => {
+    for (const s of SKINS) expect(!!gunStyle(s.id)).withContext(s.id).toBe(!s.pattern && ['rare', 'epic', 'legendary'].includes(s.rarity));
     expect(gunStyle(daySkin(20445))!.rarity).toBe('epic');
     for (const bad of [undefined, 'day-x', '__proto__', 'constructor']) expect(gunStyle(bad)).toBeNull();
   });
@@ -170,6 +170,21 @@ describe('Warfare: gun skins', () => {
     expect(sanitizeBagOp({ op: 'buySkin', hand: 0, id: '__proto__' })).toBeNull();
     expect(sanitizeBagOp({ op: 'buySkin', id: 'ash' })).toBeNull();
     expect(sanitizeBagOp({ op: 'paint', hand: 1, id: 'ash' })).toEqual({ op: 'paint', hand: 1, id: 'ash' });
-    expect(SKINS.every((s, i) => i === 0 || s.kills > SKINS[i - 1].kills)).toBeTrue();
+    for (const ladder of [SKINS.filter(s => !s.pattern), SKINS.filter(s => s.pattern)]) expect(ladder.every((s, i) => i === 0 || s.kills > ladder[i - 1].kills)).toBeTrue();
+    expect(new Set(SKINS.map(s => s.kills)).size).toBe(SKINS.length);
+  });
+
+  it('keeps the patterned skins on a ladder of their own, bought with the same kills, and leaves an old save alone', () => {
+    expect(SKINS.slice(0, 8).map(s => s.id)).toEqual(['factory', 'ash', 'moss', 'rust', 'bone', 'night', 'ember', 'blood']);
+    expect(SKINS.slice(8).every(s => s.pattern && /^#[0-9a-f]{6}$/.test(s.color2 ?? ''))).toBeTrue();
+    const old = { ridgeback: { kills: 60, bought: 2, on: 'moss' } };
+    expect(readSkins(old)).toEqual(old);
+    const { w, me } = front(DAY);
+    me.skins = old;
+    expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'digital' })).toBeFalse(); // Woods comes first
+    expect(applyBagOp(w, me, { op: 'buySkin', hand: 0, id: 'woodland' })).toBeTrue();
+    expect(skinView(w, me, 0)).toEqual({ kills: 20, owned: ['factory', 'ash', 'moss', 'woodland'], on: 'woodland', next: ['rust', 'digital'] });
+    expect(readSkins(JSON.parse(JSON.stringify(me.skins)))).toEqual(me.skins!);
+    expect(readSkins({ ridgeback: { kills: 0, bought: 0, patterned: 1, on: 'cinder' } })['ridgeback']!.on).toBe('factory');
   });
 });

@@ -8,7 +8,8 @@
  * Esc (or the Locker button) opens the Locker: loadout, skins and your ledger stats, with the war zone still
  * running behind it. The Locker and the phone buttons are plain DOM so they are real, focusable, ≥ 44 px buttons.
  */
-import { BANNER_MARKS, ICONS } from './client/icons';
+import { BANNER_MARKS, FORM_MOVE_MARKS, ICONS } from './client/icons';
+import type { FormId } from './sim/skill-tree';
 import type { Stance } from './sim/rules';
 import { bagArtVars, loadStonePhoto } from './client/bag-art';
 import { gunGlow } from './client/gun-style';
@@ -78,6 +79,7 @@ export class WarfareComponent {
   private readonly bagHost = viewChild.required<ElementRef<HTMLElement>>('bag');
   private readonly cardsHost = viewChild.required<ElementRef<HTMLElement>>('cards');
   private readonly skillsHost = viewChild.required<ElementRef<HTMLElement>>('skills');
+  private readonly beastHost = viewChild.required<ElementRef<HTMLElement>>('beastBtn');
 
   readonly started = signal(false);
   /** What is being played; null until you say (`asking`: in the browser, with nothing in the address). */
@@ -106,6 +108,9 @@ export class WarfareComponent {
   /** What the phone's throw button throws; null hides it. */
   readonly throwable = signal<{ id: string; qty: number; next?: string } | null>(null);
   readonly icons = ICONS;
+  /** The creature you are: its big move takes the throw button, and the gun's buttons go. */
+  readonly beast = signal<{ id: FormId; moves: number; rest: number } | null>(null);
+  readonly moveMarks = FORM_MOVE_MARKS;
   readonly skull = BANNER_MARKS['skull'];
   /** The stance button's figure: standing, half as tall, or lying down, as you are now. */
   readonly posture = signal<Stance>('stand');
@@ -190,6 +195,7 @@ export class WarfareComponent {
           // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
           onThrowable: held => this.throwable.set(held),
           onStance: s => this.posture.set(s),
+          onBeast: b => this.beast.set(b),
           onCanShare: on => this.canShare.set(on),
           onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
           onArena: v => this.arena.set(v),
@@ -203,6 +209,7 @@ export class WarfareComponent {
           bag: this.bagHost().nativeElement,
           cards: this.cardsHost().nativeElement,
           skills: this.skillsHost().nativeElement,
+          beast: this.beastHost().nativeElement,
         });
         this.game.start();
       } catch (err) {

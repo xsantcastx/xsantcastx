@@ -40,6 +40,8 @@ export function checkAssets(): GateResult {
     if (m.licence !== 'CC0' || !m.author || !m.source?.startsWith('https://') || !m.script || !fs.existsSync(path.join(FORGE, 'imports', m.script))) out.push(fail(`imports.json ${id}: needs a CC0 licence, an author, an https source and its script`));
     built.add(id);
   }
+  // Creatures to turn into, sculpted and moved by a script of their own (form_<id>.py) instead of a spec.
+  for (const f of [...fs.readdirSync(FORGE), ...fs.readdirSync(path.join(FORGE, 'imports'))]) if (/^form_[a-z]+\.py$/.test(f)) built.add(f.slice(0, -3));
   // Attachments are built from code (forge/guns.py ATTACHMENTS), not from spec files.
   const orphans = listFiles(MODELS, n => n.endsWith('.glb'))
     .filter(f => !f.includes(`${path.sep}attachments${path.sep}`))
@@ -53,7 +55,7 @@ export function checkAssets(): GateResult {
   const manifest: Record<string, { icon?: string }> = JSON.parse(read(path.join(ROOT, 'src', 'assets', 'warfare', 'items.json')));
   const bare = [...ITEMS.keys()].filter(id => !manifest[id]?.icon || !fs.existsSync(path.join(ROOT, 'src', manifest[id].icon!)));
   if (bare.length) out.push(fail(`items with no icon in items.json (is the spec still "ingame": false? then forge/icons.py --manifest): ${bare.join(', ')}`));
-  out.push(pass(`${ids.size} Forge specs; every shipped model (${listFiles(MODELS, n => n.endsWith('.glb')).length}) traces to a spec, the attachment list or a CC0 import`));
+  out.push(pass(`${ids.size} Forge specs; every shipped model (${listFiles(MODELS, n => n.endsWith('.glb')).length}) traces to a spec, a creature's script, the attachment list or a CC0 import`));
   return worst(out);
 }
 

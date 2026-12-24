@@ -30,6 +30,9 @@
   <div #cards class="wf-rank" data-testid="wf-cards" [class.wf-h-off]="menuOpen() || ended() || making() || inspecting() !== null" hidden></div>
   <div #skills class="wf-tree" role="dialog" [attr.aria-label]="t('warfare.skills.title')" data-testid="wf-skills" hidden></div>
 
+  <!-- The button that turns you into your creature, built and updated by client/beast-hud.ts outside Angular. -->
+  <div #beastBtn class="wf-x" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null" hidden></div>
+
   @if (broken()) {
     <div class="wf-loading wf-no3d" role="alert" data-testid="wf-no3d">
       <p>{{ t('warfare.no3d') }} <a routerLink="/play">{{ t('warfare.menu.library') }}</a></p>
@@ -54,6 +57,13 @@
   @if (touch() && !watch() && !ended() && !making() && inspecting() === null) {
     <!-- Nearest the aim thumb last: Use and Reload are pressed most. Use keeps its word: the guide and the notices say it. -->
     <div class="wf-touch-btns">
+      @if (beast(); as b) {
+        <!-- A creature has no gun: its big move stands where the grenade was, dark until it is ready again. -->
+        <button type="button" class="wf-btn wf-throw wf-paw" data-testid="wf-throw" [attr.aria-label]="t('warfare.form.' + b.id + '.move')" (click)="toss()">
+          <svg viewBox="0 0 512 512" aria-hidden="true"><path [attr.d]="moveMarks[b.id]" /></svg>
+          @for (n of [b.moves]; track n) { @if (n) { <i [style.animation-duration.s]="b.rest"></i> } }
+        </button>
+      } @else {
       @if (throwable(); as g) {
         @if (g.next) {
           <button type="button" class="wf-btn wf-throw wf-next" data-testid="wf-next-throw" [attr.aria-label]="t('warfare.btn.nextThrow', { what: t('warfare.item.' + g.next) })" (click)="nextThrow()">
@@ -73,12 +83,15 @@
       <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.swap')" (click)="swap()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.swap" /></svg>
       </button>
+      }
       <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.heal')" data-testid="wf-heal" data-war (click)="heal()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.heal" /></svg>
       </button>
+      @if (!beast()) {
       <button type="button" class="wf-btn" [attr.aria-label]="t('warfare.btn.reload')" (click)="reload()">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.reload" /></svg>
       </button>
+      }
       <button type="button" class="wf-btn" data-testid="wf-use" data-war (pointerdown)="useDown()" (pointerup)="useUp()" (pointercancel)="useUp()" (pointerleave)="useUp()">{{ t('warfare.btn.use') }}</button>
     </div>
   }
@@ -438,14 +451,14 @@
                 @for (s of skins; track s.id) {
                   @let own = mine.owned.includes(s.id);
                   @let on = mine.on === s.id;
-                  @let can = own || (mine.next?.id === s.id && mine.kills >= s.kills);
+                  @let can = own || (mine.next.includes(s.id) && mine.kills >= s.kills);
                   <button type="button" [class]="'wf-l-skin wf-l-offer r-' + s.rarity" [style]="s.glow" [class.gs-glows]="s.glow" [class.on]="on" [class.locked]="!can" [class.ready]="can && !own" [attr.aria-pressed]="on" [attr.data-testid]="'wf-skin-' + s.id"
                     [disabled]="on || !can" (click)="skin(s.id)">
                     <!-- The picked gun's Forge icon, recoloured by the skin (keeps the icon's light, takes the skin's hue). -->
                     <span class="wf-l-skin-art" aria-hidden="true">
                       <img [src]="'/assets/warfare/icons/' + v.guns[pick()].id + '.webp'" alt="" decoding="async">
                       @if (s.id !== 'factory') {
-                        <i class="gs-coat" [style.--gs-skin]="s.color" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
+                        <i class="gs-coat" [class.pat]="s.pattern" [style.--gs-skin]="s.color" [style.background-image]="s.pattern ? game!.skinArt(s.id) : null" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
                       }
                       @if (s.glow) {
                         <i class="gs-shine" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>

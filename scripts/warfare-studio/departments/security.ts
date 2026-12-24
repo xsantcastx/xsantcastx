@@ -48,7 +48,7 @@ function junk(r: () => number, depth = 0): unknown {
 function junkInput(r: () => number): unknown {
   if (r() < 0.1) return junk(r);
   const o: Record<string, unknown> = {};
-  for (const k of ['seq', 'mx', 'my', 'aim', 'fire', 'reload', 'swap', 'stance', 'toss', 'strike', 'extra']) if (r() < 0.85) o[k] = junk(r);
+  for (const k of ['seq', 'mx', 'my', 'aim', 'fire', 'reload', 'swap', 'stance', 'toss', 'strike', 'morph', 'extra']) if (r() < 0.85) o[k] = junk(r);
   if (r() < 0.5) o['seq'] = Math.floor(r() * 1000);
   return o;
 }
@@ -73,7 +73,7 @@ export function fuzz(cases: number, seed = 1): GateResult {
         if (!(Math.hypot(m.mx, m.my) <= 1 + 1e-9)) bad('sanitizeInput let a speed hack through (|move| > 1)', raw);
         if (m.toss !== undefined && !(m.toss >= 0 && m.toss <= 2000)) bad('sanitizeInput let a bad throw through', raw);
         if (!Number.isFinite(m.aim) || Math.abs(m.aim) > Math.PI + 1e-9) bad('sanitizeInput let a bad aim through', raw);
-        if (typeof m.fire !== 'boolean' || typeof m.reload !== 'boolean') bad('sanitizeInput let a non-boolean through', raw);
+        if (typeof m.fire !== 'boolean' || typeof m.reload !== 'boolean' || typeof m.morph !== 'boolean' || (m.morph && (raw as { morph?: unknown }).morph !== true)) bad('sanitizeInput let a non-boolean through', raw);
         if (!(m.swap === null || m.swap === 0 || m.swap === 1)) bad('sanitizeInput let a bad swap through', raw);
         if ('extra' in m || 'polluted' in ({} as Record<string, unknown>)) bad('sanitizeInput copied unknown keys or polluted Object', raw);
       }
@@ -81,7 +81,7 @@ export function fuzz(cases: number, seed = 1): GateResult {
     // Bag actions: the same junk with an op name glued on, so every branch gets hostile values.
     const ops = ['move', 'equip', 'attach', 'detach', 'drop', 'use', 'take', 'buy', 'sell', 'buySkin', 'paint', 'banner', 'post', 'turnin', 'pet', 'xsell', 'xbuy', 'xwish', 'xback', 'xcollect', 'arena', 'siege', 'battle', 'battle', 'skill', 'unskill', 'build', 'again', 'name', 'stash', 'unstash', 'stashMove', 'stashAll', 'stashSort', 'stashPage', 'kitSave', 'kitWear', 'boom'];
     const near = (almost: readonly string[]) => (r() < 0.8 ? almost[Math.floor(r() * almost.length)] : junk(r));
-    const bagRaw = raw && typeof raw === 'object' ? { ...(raw as object), op: ops[Math.floor(r() * ops.length)], uid: junk(r), x: junk(r), y: junk(r), slot: junk(r), mount: junk(r), gun: junk(r), pile: junk(r), id: junk(r), hand: junk(r), target: junk(r), pay: junk(r), price: junk(r), n: junk(r), name: junk(r), pet: junk(r), do: r() < 0.5 ? ['watch', 'leave', 'fight', 'bet', 'first', 'again', 'side', 'build', 'better', 'boost', 'order'][Math.floor(r() * 11)] : junk(r), on: junk(r), side: near(['humans', 'hive', 'robots']), size: junk(r), page: junk(r), at: near(['middle:0', 'humans:7', 'hive:8', 'robots:1', 'west', 'middle:0:1', '__proto__:0', 'south:-1']), kind: near(['turret', 'nest', 'toString', 'brute']), order: near(['attack', 'follow', 'guard', 'kill']), zone: near(['middle', 'gate_hive', 'hive', 'constructor']) } : raw;
+    const bagRaw = raw && typeof raw === 'object' ? { ...(raw as object), op: ops[Math.floor(r() * ops.length)], uid: junk(r), x: junk(r), y: junk(r), slot: junk(r), mount: junk(r), gun: junk(r), pile: junk(r), id: r() < 0.3 ? ['wolf', 'wolf.form', 'wolf.key', 'dragon', 'dragon.form', 'haven', 'wolf.form '][Math.floor(r() * 7)] : junk(r), hand: junk(r), target: junk(r), pay: junk(r), price: junk(r), n: junk(r), name: junk(r), pet: junk(r), do: r() < 0.5 ? ['watch', 'leave', 'fight', 'bet', 'first', 'again', 'side', 'build', 'better', 'boost', 'order'][Math.floor(r() * 11)] : junk(r), on: junk(r), side: near(['humans', 'hive', 'robots']), size: junk(r), page: junk(r), at: near(['middle:0', 'humans:7', 'hive:8', 'robots:1', 'west', 'middle:0:1', '__proto__:0', 'south:-1']), kind: near(['turret', 'nest', 'toString', 'brute']), order: near(['attack', 'follow', 'guard', 'kill']), zone: near(['middle', 'gate_hive', 'hive', 'constructor']) } : raw;
     try {
       const b = sanitizeBagOp(bagRaw) as Record<string, unknown> | null;
       if (b) {

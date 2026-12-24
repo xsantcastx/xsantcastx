@@ -16,7 +16,7 @@ what the hive spawns) are not here; they belong to the Zombies vs Humans mode.
 | `west` / `east` / `south` | rail yard / docks / hospital | the gates beside them, middle |
 | base `humans` | sandbags, tents, a command post | `gate_humans` |
 | base `hive` | living ground, bone, the brood heart | `gate_hive` |
-| base `robots` | empty until there are robots | `gate_robots` |
+| base `robots` | the Core, where the robots start | `gate_robots` |
 
 `map.battle` holds it all (`zones`, `bases`, `plots`); Ashfall has none, which is how code tells the two apart.
 `safeBase(map, x, y)` and `zoneAt(map, x, y)` say where somebody is. `sockets` are clear spots for turrets or nests,

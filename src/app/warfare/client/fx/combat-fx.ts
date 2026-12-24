@@ -24,6 +24,8 @@ const SHOT: Readonly<Record<string, { flash: number; line: number; smoke: number
   warden: { flash: 0.62, line: 0.045, smoke: 1 }, hornet: { flash: 0.66, line: 0.045, smoke: 1 }, ridgeback: { flash: 0.95, line: 0.06, smoke: 1 },
   vigil: { flash: 1.05, line: 0.065, smoke: 2 }, stag: { flash: 1.15, line: 0.075, smoke: 2 }, longreach: { flash: 1.5, line: 0.1, smoke: 4 },
   mule12: { flash: 1.45, line: 0.05, smoke: 4 }, gravedigger: { flash: 1.35, line: 0.08, smoke: 2 },
+  // The War Machine's arms: a dozen a second, so each leaves little smoke.
+  form_machine: { flash: 0.95, line: 0.06, smoke: 1 },
 };
 /** The pellets of one shell share one flash. */
 const SAME_SHOT_S = 0.03;
@@ -42,7 +44,7 @@ export class CombatFx {
   /** Shots that have not met a body yet this frame: what is left of them hits the wall. */
   ends: { x: number; z: number; h: number; dx: number; dz: number; wall: boolean; style?: GunStyle | null }[] = [];
 
-  constructor(scene: Scene, toCamera: Vector3, private readonly lamp: PointLight, private readonly phone: boolean) {
+  constructor(scene: Scene, private readonly toCamera: Vector3, private readonly lamp: PointLight, private readonly phone: boolean) {
     this.p = new Particles(scene, toCamera, phone ? 420 : 900);
     this.gore = new Gore(scene);
   }
@@ -217,6 +219,97 @@ export class CombatFx {
     for (let i = this.n(11); i > 0; i--) { const a = rnd(0, 6.28), v = rnd(0.6, 2.6); p.add({ x, y: rnd(0.3, 1), z, vx: Math.cos(a) * v, vy: rnd(0.3, 1.1), vz: Math.sin(a) * v, drag: 1.8, life: rnd(1.2, 2.4), cell: pick([Cell.smoke, Cell.billow]), size: r * 0.25, grow: r * rnd(0.5, 0.85), rot: rnd(0, 6), spin: rnd(-0.4, 0.4), color: 0x8a9430, cool: 0x5a5c34, alpha: 0.6, rise: 0.06 }); }
     this.burstBody(x, z, 'bile', null, 1.5);
     this.light(x, 1.2, z, 14, 7, 0.3, 0xb8d040);
+  }
+
+  // ── Creatures (client/forms3d.ts) ─────────────────────────────────────────
+
+  /** Somebody turns into a creature, or back: smoke thick enough to hide the swap, gone in under 0.4 s. `wet`: skin tears. */
+  turn(x: number, z: number, wet: boolean): void {
+    const p = this.p, c = this.toCamera;
+    // Between the lens and the body, and never thinned on a full screen: a gap here shows the trick.
+    for (let i = 0; i < 18; i++) { const a = i * 2.4, d = 0.1 + (i % 3) * 0.16; p.add({ x: x + Math.cos(a) * d + c.x * 1.4, y: (i % 5) * 0.32 - 0.05 + c.y * 1.4, z: z + Math.sin(a) * d + c.z * 1.4, vx: Math.cos(a) * 1.1, vy: 0.7, vz: Math.sin(a) * 1.1, drag: 2, life: rnd(0.3, 0.38), cell: i % 2 ? Cell.smoke : Cell.billow, size: 1.15, grow: 1.9, rot: rnd(0, 6), spin: rnd(-1.5, 1.5), color: 0x15100e, alpha: 1 }); }
+    for (let i = this.n(5); i > 0; i--) { const a = rnd(0, 6.28); p.add({ x, y: rnd(0.2, 1), z, vx: Math.cos(a) * 1.6, vy: rnd(0.4, 1), vz: Math.sin(a) * 1.6, drag: 2.4, wait: 0.1, life: rnd(0.6, 1), cell: Cell.wisp, size: 0.5, grow: 1.3, rot: rnd(0, 6), color: 0x2a201c, alpha: 0.4, rise: 0.15 }); }
+    for (let i = this.n(22); i > 0; i--) { const a = rnd(0, 6.28), v = rnd(0.6, 3); p.add({ x, y: rnd(0.2, 1.2), z, vx: Math.cos(a) * v, vy: rnd(1, 4.2), vz: Math.sin(a) * v, fall: -3, drag: 0.8, life: rnd(0.4, 0.9), cell: Cell.streak, size: rnd(0.04, 0.07), long: 4, color: 0xff7a28, bright: 4, cool: 0x7a1400, glow: 1 }); }
+    p.add({ x, y: 0.05, z, life: 0.32, cell: Cell.ring, size: 0.6, grow: 4.4, flat: true, color: 0xff4a1c, bright: 1.4, alpha: 0.7, glow: 1 });
+    this.light(x, 1.2, z, 18, 7, 0.35, 0xff5a24);
+    if (!wet) return;
+    this.gore.mark(Mark.burst, x, z, rnd(1.4, 1.8), rnd(0, 6), { tint: STAIN.red });
+    this.gore.gib(x, z, this.n(5), 2.4, 0, 0, 0x3c0a07, 0.9);
+    for (let i = this.n(6); i > 0; i--) p.add({ x, y: rnd(0.5, 1.2), z, vx: rnd(-2, 2), vy: rnd(0.3, 1.4), vz: rnd(-2, 2), drag: 3, life: rnd(0.3, 0.5), cell: pick([Cell.haze, Cell.dirt]), size: 0.35, grow: 1.1, rot: rnd(0, 6), color: DROP.red, alpha: 0.85 });
+  }
+
+  /** Dust thrown outward along the ground from a circle of `r` tiles. */
+  private dust(x: number, z: number, r: number, n: number): void {
+    for (let i = this.n(n), m = i; i > 0; i--) { const a = i / m * 6.283 + rnd(-0.2, 0.2), v = r * rnd(1.6, 2.6); this.p.add({ x: x + Math.cos(a) * 0.3, y: 0.12, z: z + Math.sin(a) * 0.3, vx: Math.cos(a) * v, vy: rnd(0.2, 0.7), vz: Math.sin(a) * v, drag: 2.6, life: rnd(0.6, 1.1), cell: pick([Cell.billow, Cell.haze, Cell.smoke]), size: 0.35, grow: rnd(0.9, 1.5), rot: rnd(0, 6), spin: rnd(-0.6, 0.6), color: 0xa08e76, bright: 1.7, alpha: 0.7, rise: 0.08 }); }
+  }
+
+  /** The ground is struck: a wave as wide as it hits (`r` tiles), dust, stones. `k` 1 the slam, less for the lesser blows. */
+  slam(x: number, z: number, r: number, k = 1): void {
+    const p = this.p;
+    p.add({ x, y: 0.05, z, life: 0.4, cell: Cell.ring, size: r * 0.5, grow: r * 2.2, flat: true, color: 0xffa050, bright: 1.2, alpha: 0.75 * k, glow: 1 });
+    p.add({ x, y: 0.07, z, life: 0.75, cell: Cell.haze, size: r * 0.7, grow: r * 2.4, flat: true, rot: rnd(0, 6), color: 0xa08e76, bright: 1.6, alpha: 0.7 * k });
+    this.dust(x, z, r, 16 * k);
+    for (let i = this.n(16 * k); i > 0; i--) { const a = rnd(0, 6.28), v = rnd(0.8, 3.4); p.add({ x, y: 0.1, z, vx: Math.cos(a) * v, vy: rnd(1.8, 5), vz: Math.sin(a) * v, fall: -10, life: rnd(0.6, 1), cell: pick([Cell.chips, Cell.dirt]), size: rnd(0.12, 0.32), rot: rnd(0, 6), spin: rnd(-7, 7), color: 0x5c4c3c }); }
+    if (k < 1) return;
+    this.gore.mark(Mark.crater, x, z, r * 0.75, rnd(0, 6));
+    this.light(x, 0.8, z, 16, 7, 0.2, 0xffa050);
+  }
+
+  /** A body flung from here to there in one bound: what it leaves in the air, dust for a leap, dark and blood red for a dive. */
+  dash(from: { x: number; z: number }, to: { x: number; z: number }, y: number, dive: boolean): void {
+    const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, run = d / 26; // BEAST.dash
+    if (!dive) this.dust(from.x, from.z, 0.8, 6);
+    for (let i = this.n(d * 2.4); i > 0; i--) {
+      const k = Math.random(), side = rnd(-0.28, 0.28);
+      this.p.add({ x: from.x + dx * k - uz * side, y: y + rnd(-0.35, 0.35), z: from.z + dz * k + ux * side, vx: ux * 1.4, vy: 0.1, vz: uz * 1.4, drag: 3, wait: k * run, life: rnd(0.28, 0.5), cell: pick([Cell.wisp, Cell.smoke]), size: 0.5, grow: 0.95, rot: rnd(0, 6), color: dive ? 0x1c0c0e : 0x4a4038, alpha: dive ? 0.75 : 0.5 });
+    }
+    // Claws or wing tips draw lines through the air.
+    for (const side of dive ? [-0.42, 0, 0.42] : [-0.2, 0.2]) this.p.add({ x: from.x + dx / 2 - uz * side, y: y + (side ? 0 : 0.15), z: from.z + dz / 2 + ux * side, wait: run * 0.5, life: 0.26, cell: Cell.streak, size: 0.1, long: d / 0.1, ax: ux, ay: 0, az: uz, color: dive ? 0xff2a18 : 0xffb070, bright: 1.6, alpha: 0.6, glow: 1 });
+  }
+
+  /** Three claws through the air in front of it. */
+  claws(x: number, z: number, y: number, aim: number, reach: number): void {
+    const dx = Math.cos(aim), dz = Math.sin(aim), way = Math.random() < 0.5 ? -1 : 1;
+    for (let i = -1; i <= 1; i++) this.p.add({ x: x + dx * (reach * 0.55 + i * 0.12), y: y + i * 0.13, z: z + dz * (reach * 0.55 + i * 0.12), wait: 0.05, life: 0.13, cell: Cell.streak, size: 0.07, long: reach * 6, ax: -dz * way, ay: -0.55, az: dx * way, color: 0xffd0a0, bright: 1.3, alpha: 0.7, glow: 1 });
+  }
+
+  /** Spit: a green gob that runs the line and bursts where it ends. */
+  gob(from: { x: number; y: number; z: number }, to: { x: number; z: number }): void {
+    const p = this.p, dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz) || 1, run = Math.max(0.05, d / 45), fly = { vx: dx / run, vz: dz / run }; // fast enough to read as the hit it already is
+    p.add({ ...from, ...fly, life: run, cell: Cell.streak, size: 0.26, long: 4, color: 0x8fe02a, bright: 2.2, glow: 1 });
+    p.add({ ...from, ...fly, life: run, cell: Cell.dot, size: 0.55, color: 0x5aa818, alpha: 0.8, glow: 1 });
+    for (let i = this.n(5); i > 0; i--) { const k = Math.random(); p.add({ x: from.x + dx * k, y: from.y, z: from.z + dz * k, vy: 0.2, fall: -6, wait: k * run, life: rnd(0.3, 0.5), cell: Cell.streak, size: 0.06, long: 2, color: 0x7ab828, bright: 1.4 }); }
+    for (let i = this.n(8); i > 0; i--) p.add({ x: to.x, y: from.y, z: to.z, vx: rnd(-2, 2), vy: rnd(0.4, 2.6), vz: rnd(-2, 2), fall: -9, wait: run, life: 0.6, cell: Cell.streak, size: rnd(0.05, 0.1), long: 2.6, color: 0x7ab828, bright: 1.5 });
+    p.add({ x: to.x, y: from.y, z: to.z, wait: run, life: 0.35, cell: Cell.haze, size: 0.3, grow: 0.95, rot: rnd(0, 6), color: 0x6a9a24, alpha: 0.8 });
+  }
+
+  /** Silk bursts over a circle of `r` tiles (the web itself lies on the ground: client/forms3d.ts). */
+  silk(from: { x: number; y: number; z: number }, to: { x: number; z: number }, r: number): void {
+    const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz) || 1;
+    this.p.add({ x: from.x + dx / 2, y: 0.5, z: from.z + dz / 2, life: 0.22, cell: Cell.streak, size: 0.16, long: d / 0.16, ax: dx, ay: 0, az: dz, color: 0xd8dccf, alpha: 0.8 });
+    for (let i = this.n(12); i > 0; i--) { const a = rnd(0, 6.28), v = r * rnd(2, 4); this.p.add({ x: to.x, y: 0.5, z: to.z, vx: Math.cos(a) * v, vy: rnd(0.2, 1.4), vz: Math.sin(a) * v, drag: 3, fall: -2, life: rnd(0.3, 0.55), cell: Cell.streak, size: 0.05, long: 12, color: 0xe0e4d8, alpha: 0.8 }); }
+    for (let i = this.n(5); i > 0; i--) this.p.add({ x: to.x + rnd(-1, 1), y: 0.3, z: to.z + rnd(-1, 1), life: rnd(0.4, 0.7), cell: Cell.haze, size: 0.5, grow: 1.5, rot: rnd(0, 6), color: 0xb8bcae, alpha: 0.35 });
+  }
+
+  /** A rocket: the kick at the shoulder, a line of smoke, and the blast that kills `r` tiles round. */
+  rocket(from: { x: number; y: number; z: number }, to: { x: number; z: number }, r: number): void {
+    const p = this.p, dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz) || 1, drop = 0.4 - from.y;
+    p.add({ ...from, life: 0.09, cell: Cell.muzzleStar, size: 1.5, long: 1.05, ax: dx, ay: 0, az: dz, color: 0xffa040, bright: 2.6, glow: 1 });
+    for (let i = this.n(4); i > 0; i--) p.add({ ...from, vx: -dx / d * rnd(1, 3), vy: rnd(0, 0.6), vz: -dz / d * rnd(1, 3), drag: 2.4, life: rnd(0.5, 0.9), cell: Cell.billow, size: 0.4, grow: 1.2, rot: rnd(0, 6), color: 0x8a8278, alpha: 0.6 });
+    for (let i = this.n(d * 2.2), m = i; i > 0; i--) { const k = (i - 0.5) / m; p.add({ x: from.x + dx * k, y: from.y + drop * k, z: from.z + dz * k, vx: rnd(-0.2, 0.2), vy: 0.15, vz: rnd(-0.2, 0.2), life: rnd(0.5, 0.7) + k * 0.4, cell: pick([Cell.smoke, Cell.wisp]), size: 0.26, grow: 0.8, rot: rnd(0, 6), color: 0x8a8278, alpha: 0.6 }); }
+    p.add({ x: from.x + dx / 2, y: from.y + drop / 2, z: from.z + dz / 2, life: 0.16, cell: Cell.streak, size: 0.14, long: d / 0.14, ax: dx, ay: drop, az: dz, color: 0xff8a34, bright: 2.4, alpha: 0.9, glow: 1 });
+    this.blast(to.x, to.z, r);
+  }
+
+  /** A scream you can see: rings run out as far as the dead hear it (`r` tiles). */
+  scream(x: number, z: number, r: number): void {
+    for (let i = 0; i < 3; i++) this.p.add({ x, y: 0.06, z, wait: i * 0.13, life: 0.75, cell: Cell.ring, size: 0.8, grow: r * 2, flat: true, color: 0xff3a22, bright: 1.1, alpha: 0.38 - i * 0.09, glow: 1 });
+    for (let i = this.n(8); i > 0; i--) { const a = rnd(0, 6.28); this.p.add({ x, y: 1.1, z, vx: Math.cos(a) * 3, vy: rnd(-0.2, 0.6), vz: Math.sin(a) * 3, drag: 2, life: rnd(0.35, 0.6), cell: Cell.haze, size: 0.3, grow: 1.2, rot: a, color: 0x4e0a08, alpha: 0.5 }); }
+  }
+
+  /** Plate is hit: sparks, no blood. */
+  sparks(x: number, z: number, y: number): void {
+    for (let i = this.n(10); i > 0; i--) this.p.add({ x, y, z, vx: rnd(-4, 4), vy: rnd(0.5, 4), vz: rnd(-4, 4), fall: -9, life: rnd(0.15, 0.4), cell: Cell.streak, size: 0.035, long: 6, color: 0xffb050, bright: 5, cool: 0x802000, glow: 1 });
   }
 
   // ── Buildings (sim/buildings.ts) ───────────────────────────────────────────
