@@ -49,7 +49,7 @@ export class SkillCards {
   }
 
   /** Call every frame; it only touches the page when the offer changes. `points` is null when there is no room for cards now. */
-  update(points: number | null, book: SkillBook | undefined): void {
+  update(points: number | null, book: SkillBook | undefined, siege = false): void {
     const got = book?.got ?? [], last = points !== null && !this.declined && !got.length && !book?.build && !book?.again ? book?.last : undefined;
     const key = last ? 'last' : points ? `${points}:${got.join()}` : '';
     if (key === this.shown) return;
@@ -57,7 +57,7 @@ export class SkillCards {
     const { t } = this;
     this.cards = !key ? [] : last ? this.oldOrNew(last) : !got.length
       ? FIRST.map(id => { const road = BUILDS[id].road; return { mark: SKILLS.get(`${road}.key`)!.name!, road, name: t(`warfare.build.${id}`), what: t(`warfare.build.${id}.what`), steps: 1, op: { op: 'build', id } }; })
-      : offers(got).map(id => { const n = SKILLS.get(id)!, way = wayTo(got, id); return { mark: n.name!, road: n.road!, name: t(`warfare.skill.${n.name}`), what: t(`warfare.quick.${n.name}`), steps: way.length, op: { op: 'skill', id: way[0] } }; });
+      : offers(got, 3, siege ? 'clean' : undefined).map(id => { const n = SKILLS.get(id)!, way = wayTo(got, id); return { mark: n.name!, road: n.road!, name: t(`warfare.skill.${n.name}`), what: t(`warfare.quick.${n.name}`), steps: way.length, op: { op: 'skill', id: way[0] } }; });
     this.root.hidden = !this.cards.length;
     this.root.replaceChildren();
     if (!this.cards.length) return;

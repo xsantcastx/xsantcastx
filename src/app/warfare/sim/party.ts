@@ -53,6 +53,8 @@ export function partyOf(w: World, id: string): Party | null {
 /** True when both are in the same party (never for a soldier and themself). */
 export function sameParty(w: World, a: string, b: string): boolean {
   if (a === b) return false;
+  // Zombies vs Humans: the living are one side, the dead the other (sim/siege.ts).
+  if (w.siege) return !!w.soldiers.get(a)?.risen === !!w.soldiers.get(b)?.risen;
   const pa = w.parties.of.get(a);
   return !!pa && pa === w.parties.of.get(b);
 }

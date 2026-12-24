@@ -266,7 +266,7 @@ export class WarScene {
     this.supply = new SupplyArt(this.scene);
     // What belongs to the war stands in a scene nobody draws while a zone battle is on.
     const war = world.map.battle ? new Scene() : this.scene;
-    this.territory = new TerritoryArt(war);
+    this.territory = new TerritoryArt(war, !!world.siege);
     war.add(this.screen.group);
     this.king = new KingArt(this.scene);
     this.melt = new MeltArt(war);
@@ -881,7 +881,7 @@ export class WarScene {
     this.pets.update(world, this.models, dt, id => !!this.soldiers.get(id)?.visible);
     this.syncFallen(seen, dt);
     this.supply.update(world);
-    this.territory.update(world, this.meId);
+    if (!world.siege) this.territory.update(world, this.meId);
     this.arms.update(t, seen);
     this.beams.update(world, (x, y) => this.near(x, y), seen);
 

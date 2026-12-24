@@ -16,7 +16,7 @@ import type { Soldier, World } from './world';
 import type { UndeadKind } from './zombies';
 
 /** Points a kill is worth: a soldier is six of the dead; the King and the Foreman are an evening's work. */
-export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, risen: 2, king: 25, foreman: 25, soldier: 6 };
+export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, crawler: 1, brute: 6, howler: 3, risen: 2, king: 25, foreman: 25, soldier: 6 };
 /** The last level, and so 39 points for the 120 skills: about two roads of the six, so no two soldiers are alike. */
 export const MAX_LEVEL = 40;
 /**
@@ -221,11 +221,11 @@ export function readSkills(raw: unknown, old?: unknown): SkillBook | undefined {
   return { xp, got: Array.isArray(b?.got) ? list(b.got, levelAt(xp) - 1) : num(b?.xp) ? [] : inherit(was?.perks, levelAt(xp) - 1), ...build, ...(had ? { last } : {}), ...(had && b?.again === true ? { again: true as const } : {}) };
 }
 
-/** The nearest big skill on each road, the three nearest roads first: what a quick choice in the middle of a fight is between. */
-export function offers(got: readonly string[], most = 3): string[] {
+/** The nearest big skill on each road, the three nearest roads first: what a quick choice in the middle of a fight is between. None that gives `not`: in Zombies vs Humans no bite infects anybody. */
+export function offers(got: readonly string[], most = 3, not?: Stat): string[] {
   const near = new Map<string, { id: string; far: number }>();
   for (const n of SKILLS.values()) {
-    if (n.kind !== 'big' || got.includes(n.id)) continue;
+    if (n.kind !== 'big' || got.includes(n.id) || (not && n.fx[not])) continue;
     const far = wayTo(got, n.id).length, was = near.get(n.road!);
     if (!was || far < was.far) near.set(n.road!, { id: n.id, far });
   }

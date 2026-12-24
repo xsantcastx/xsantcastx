@@ -55,7 +55,7 @@
 }
 .wf-tree[hidden] { display: none; }
 /* Nothing of the street lies over it: the Bag's button is above every other page. */
-.wf-root:has(> .wf-tree:not([hidden])) > :is(.wf-bag, .wf-chat, .wf-menu-btn, .wf-share, .wf-touch-btns, .wf-h) { visibility: hidden; }
+.wf-root:has(> .wf-tree:not([hidden])) > :is(.wf-bag, .wf-chat, .wf-menu-btn, .wf-share, .wf-touch-btns, .wf-h, app-warfare-siege) { visibility: hidden; }
 /* The iron frame every Warfare page stands in; the pointer goes through it. */
 .wf-tree::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 22px solid transparent; border-image: var(--wf-b-frame) 44 / 22px round; }
 :host ::ng-deep .wf-t-stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }

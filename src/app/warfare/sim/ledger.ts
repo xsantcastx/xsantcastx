@@ -77,7 +77,9 @@ export type LedgerKind =
   | 'seasonRank'
   // The melted Power Plant (sim/meltdown.ts): somebody walked into the glow; its Foreman (name = rose, vent or slain), and
   // whoever landed the killing shot, with their gun.
-  | 'radiation' | 'foreman' | 'foremanSlain';
+  | 'radiation' | 'foreman' | 'foremanSlain'
+  // Zombies vs Humans (sim/siege.ts): name = first, turned, wave, last or over:<who won>, `n` = the wave or the humans left; a howler's scream.
+  | 'siege' | 'howl';
 
 export interface LedgerEntry {
   /** Order on this front; never reused. */

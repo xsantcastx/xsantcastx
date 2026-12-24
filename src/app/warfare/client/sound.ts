@@ -355,6 +355,15 @@ export class WarSound {
       case 'blast': this.play('blast', e, 'blast'); break;
       case 'pop': this.play('hit_flesh', e, 'pop', 1.6, 0.6); break;
       case 'rank': if (e.who === me) { this.play('drum'); this.play('find_epic', undefined, '', 1.2); } break;
+      // Zombies vs Humans (sim/siege.ts).
+      case 'siege':
+        void this.need('night');
+        if (e.what === 'wave') { this.play('drum'); this.play('horde', undefined, 'horde', 0.9); }
+        else if (e.what === 'first' || e.what === 'last') { this.play('drum'); this.play('roar', undefined, 'siege', 0.5, 0.8); }
+        else if (e.what === 'turned') this.play('infected', undefined, 'siege', 0.7);
+        else this.play(e.win === (bodyOf(this.world, me)?.risen ? 'dead' : 'humans') ? 'find_epic' : 'drum');
+        break;
+      case 'howl': void this.need('night'); this.play('roar', e, 'howl', 0.8, 1.5); break;
       // Many throats at once, from where they rose.
       case 'horde':
         if (e.what === 'beaten') { if (e.who === me) this.play('find_rare'); break; }
