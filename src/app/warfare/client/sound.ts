@@ -12,17 +12,18 @@ import { audioHidden, guardAudioContext } from '../../shared/sound/audio-visibil
 import { bodyOf, everybody } from '../sim/arena';
 import { handStats } from '../sim/bag';
 import { irradiated, MELTDOWN } from '../sim/meltdown';
-import { HAVEN_RADIUS, inPit, MAP_PX, PIT, TILE, WEAPONS } from '../sim/rules';
+import { HAVEN_RADIUS, inPit, MAP_PX, PIT, TILE, WEAPONS, type WeaponId } from '../sim/rules';
 import { itemDef, type Rarity } from '../sim/items';
 import type { SupplyDrop } from '../sim/supply';
+import { holdsIt, TERRITORIES } from '../sim/territory';
 import { inHaven, lineOfSight, type Soldier, type WarEvent, type World, type Zombie } from '../sim/world';
 import { clockAt, kindOf } from '../sim/zombies';
 import { indoors, lastBolt, rainOf, skyNoise, WEATHER, weatherNow } from '../sim/weather';
-import { BED_LOOP_S, type Later, place, SOUNDS, shotSound, type SoundDef, type SoundName } from './sound-bank';
+import { BED_LOOP_S, type Later, place, type Placement, SOUNDS, shotSound, type SoundDef, type SoundName } from './sound-bank';
 import { FALL_S } from './supply3d';
 
 const KEY = 'xw.sound';
-const BEDS = ['bed_day', 'bed_night', 'bed_haven', 'bed_rain'] as const;
+const BEDS = ['bed_day', 'bed_night', 'bed_haven', 'bed_rain', 'bed_storm'] as const;
 /** Feet: rain drowns these more than it does gunfire. */
 const FEET: ReadonlySet<SoundName> = new Set<SoundName>(['step', 'splash', 'shuffle']);
 /** Most sounds at once; past it, a new one is dropped unless it is yours. */
@@ -41,6 +42,19 @@ const LOW_HP = 30;
 const RELOAD_PARTS: readonly (readonly [number, SoundName])[] = [[0.04, 'mag_out'], [0.55, 'mag_in'], [0.85, 'bolt']];
 const SHELL_PARTS: readonly (readonly [number, SoundName])[] = [[0.1, 'shell_in'], [0.28, 'shell_in'], [0.46, 'shell_in'], [0.64, 'shell_in'], [0.88, 'bolt']];
 
+/** A sound longer than this moves with whatever makes it, and fades as you walk away from it. */
+const LONG_S = 1.5;
+/** Asked for before its files are here, a sound still plays if they land this soon after; later it would be a lie. */
+const LATE_S = 1.5;
+/** A round that passes this close to your head is heard passing. */
+const NEAR_MISS = 1.6 * TILE;
+/** Seconds from the shot to the hand on the pump or the bolt, and to the brass on the ground. */
+const PUMP_S = 0.2, BOLT_S = 0.3, BRASS_S = 0.34;
+/** The King and the Foreman walk in longer, heavier steps than the dead who follow them. */
+const HEAVY_STRIDE = 58;
+/** A pet speaks up once in this many seconds, and more when its owner kills. */
+const PET_S = [20, 50] as const;
+
 /** The plane's recording is loudest this far in; it passes over as it lets the crate go (client/supply3d.ts). */
 const PLANE_NEAR_S = 4.5;
 
@@ -55,7 +69,9 @@ export function readSoundSettings(): SoundSettings {
 
 interface Take { buffer: AudioBuffer; /** Where the sound starts (MP3 files open with a little silence). */ at: number }
 /** What was last heard of a soldier, to notice what changed. */
-interface Ear { x: number; y: number; walked: number; reload: number; part: number; swings: number }
+interface Ear { x: number; y: number; walked: number; reload: number; part: number; swings: number; /** No second cry before this, and when the pet speaks next. */ cry: number; pet: number; risen: boolean }
+/** A long sound still playing, placed anew as you and its maker move. */
+interface Held { name: SoundName; at: { x: number; y: number }; vol: number; gain: GainNode; lp: BiquadFilterNode; pan: StereoPannerNode | null }
 interface Throat { x: number; y: number; walked: number; next: number; hunting: boolean }
 
 /** The rail over the pit: just off its middle, so shots have a side. */
@@ -72,6 +88,9 @@ export class WarSound {
   private readonly ears = new Map<string, Ear>();
   private readonly throats = new Map<number, Throat>();
   private voices = 0;
+  private readonly held = new Set<Held>();
+  /** Sounds due at a world time: a bolt after its shot, a grenade landing. */
+  private due: { t: number; name: SoundName; at?: { x: number; y: number }; from: string; vol: number; rate: number }[] = [];
   /** The drop whose plane has been heard. */
   private flown: SupplyDrop | null = null;
   private closed = false;
@@ -137,11 +156,11 @@ export class WarSound {
   private bus: AudioNode | null = null;
 
   /** Sounds most visits never need, fetched the first time they are about to be. */
-  private readonly asked = new Set<Later>();
-  private need(what: Later): void {
-    if (this.asked.has(what) || !this.ctx) return;
-    this.asked.add(what);
-    void this.load(this.ctx, what);
+  private readonly asked = new Map<Later, Promise<void>>();
+  private need(what: Later): Promise<void> {
+    let coming = this.asked.get(what);
+    if (!coming) this.asked.set(what, coming = this.load(this.ctx!, what)); // nothing asks before the first click makes the context
+    return coming;
   }
 
   private async load(ctx: AudioContext, later?: Later): Promise<void> {
@@ -180,47 +199,83 @@ export class WarSound {
    */
   private play(name: SoundName, at?: { x: number; y: number }, from = '', vol = 1, rate = 1): void {
     const ctx = this.ctx, list = this.takes.get(name);
-    if (!ctx || ctx.state !== 'running' || !list?.length || this.settings.muted) return;
+    if (!ctx || ctx.state !== 'running' || this.settings.muted) return;
     const now = ctx.currentTime, key = `${name}|${from}`;
     if (now - (this.recent.get(key) ?? -1) < SAME_S) return;
     const def: SoundDef = SOUNDS[name];
     const mine = !at || from === this.me.id;
     if (this.voices >= MAX_VOICES && !mine) return;
-    let p = { gain: 1, pan: 0, cutoff: 0 };
+    let p: Placement = { gain: 1, pan: 0, cutoff: 0 };
     if (at && !mine) {
-      const ear = this.ear, dx = at.x - ear.x, dy = at.y - ear.y, range = (def.range ?? 600) * skyNoise(this.world, FEET.has(name) ? WEATHER.rainSteps : WEATHER.rainNoise);
-      if (dx * dx + dy * dy >= range * range) return; // most of the city, most of the time
-      const heard = place(dx, dy, range, this.right, !lineOfSight(this.world, ear.x, ear.y, at.x, at.y, 0.95, 0.95));
+      const heard = this.hear(name, at); // most of the city, most of the time, is out of earshot
       if (!heard || heard.gain * vol < 0.004) return;
       p = heard;
     }
     if (this.recent.size > 200) this.recent.clear();
     this.recent.set(key, now);
+    if (!list?.length) {
+      if (def.later) void this.need(def.later).then(() => { if (!this.closed && this.takes.has(name) && ctx.currentTime - now < LATE_S) this.play(name, at, from, vol, rate); });
+      return;
+    }
     const n = (this.turn.get(name) ?? Math.floor(Math.random() * list.length)) % list.length;
     this.turn.set(name, n + 1);
 
-    const src = ctx.createBufferSource(), g = ctx.createGain();
+    const src = ctx.createBufferSource(), g = ctx.createGain(), long = !!at && !mine && list[n].buffer.duration > LONG_S;
     src.buffer = list[n].buffer;
     src.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
     g.gain.value = def.gain * p.gain * vol;
-    let tail: AudioNode = src.connect(g);
+    let tail: AudioNode = src.connect(g), lp: BiquadFilterNode | null = null, pan: StereoPannerNode | null = null;
     if (p.cutoff) {
-      const lp = ctx.createBiquadFilter();
+      lp = ctx.createBiquadFilter();
       lp.type = 'lowpass'; lp.frequency.value = p.cutoff; lp.Q.value = 0.5;
       tail = tail.connect(lp);
     }
     // Safari before 14.1 has no panner: play it in the middle.
-    if (p.pan && ctx.createStereoPanner) {
-      const pan = ctx.createStereoPanner();
+    if ((p.pan || long) && ctx.createStereoPanner) {
+      pan = ctx.createStereoPanner();
       pan.pan.value = p.pan;
       tail = tail.connect(pan);
     }
     tail.connect(this.bus!);
+    const held: Held | null = long && lp ? { name, at, vol, gain: g, lp, pan } : null;
+    if (held) this.held.add(held);
     this.voices++;
-    src.onended = () => { this.voices--; tail.disconnect(); };
+    src.onended = () => { this.voices--; if (held) this.held.delete(held); tail.disconnect(); };
     src.start(0, list[n].at);
     this.log.push(name);
     if (this.log.length > 200) this.log.shift();
+  }
+
+  /** How a sound made at `at` reaches you, or null when it does not. */
+  private hear(name: SoundName, at: { x: number; y: number }): Placement | null {
+    const ear = this.ear, dx = at.x - ear.x, dy = at.y - ear.y, def: SoundDef = SOUNDS[name];
+    const range = (def.range ?? 600) * skyNoise(this.world, FEET.has(name) ? WEATHER.rainSteps : WEATHER.rainNoise);
+    if (dx * dx + dy * dy >= range * range) return null;
+    return place(dx, dy, range, this.right, !lineOfSight(this.world, ear.x, ear.y, at.x, at.y, 0.95, 0.95));
+  }
+
+  /** Long sounds follow you and whoever makes them: walk away from a fire and it fades. */
+  private follow(): void {
+    const now = this.ctx!.currentTime;
+    for (const h of this.held) {
+      const p = this.hear(h.name, h.at);
+      h.gain.gain.setTargetAtTime(p ? SOUNDS[h.name].gain * p.gain * h.vol : 0, now, 0.08);
+      if (!p) continue;
+      h.lp.frequency.setTargetAtTime(p.cutoff, now, 0.08);
+      h.pan?.pan.setTargetAtTime(p.pan, now, 0.08);
+    }
+  }
+
+  /** Play it `s` seconds of the war from now; `at` may move until then. */
+  private soon(s: number, name: SoundName, at?: { x: number; y: number }, from = '', vol = 1, rate = 1): void {
+    if (this.due.length < 60) this.due.push({ t: this.world.time + s, name, at, from, vol, rate });
+  }
+  private comeDue(): void {
+    const now = this.world.time;
+    if (!this.due.some(d => d.t <= now)) return;
+    const ripe = this.due.filter(d => d.t <= now);
+    this.due = this.due.filter(d => d.t > now);
+    for (const d of ripe) this.play(d.name, d.at, d.from, d.vol, d.rate);
   }
 
   /** With Lucky you hear the pit from its rail, not from Haven. */
@@ -235,66 +290,90 @@ export class WarSound {
       case 'shot': {
         const s = who(e.by);
         this.play(shotSound(e.weapon, s ? handStats(this.world, s).silenced : !!WEAPONS[e.weapon].silenced), { x: e.x1, y: e.y1 }, e.by);
+        if (s) this.afterShot(s, e.weapon);
+        if (e.by !== me) this.nearMiss(e);
         // Only a shot stopped short met a wall; flesh is heard from its own event.
-        if (Math.hypot(e.x2 - e.x1, e.y2 - e.y1) < WEAPONS[e.weapon].range * 0.95) this.play('hit_wall', { x: e.x2, y: e.y2 }, `w${e.by}`);
+        if (Math.hypot(e.x2 - e.x1, e.y2 - e.y1) < WEAPONS[e.weapon].range * 0.95) { this.play('hit_wall', { x: e.x2, y: e.y2 }, `w${e.by}`); if (Math.random() < 0.15) this.play('ricochet', { x: e.x2, y: e.y2 }, `w${e.by}`); }
         break;
       }
       case 'heard': this.play(shotSound(e.weapon, e.silenced), e, `h${e.x},${e.y}`); break;
       case 'hit':
-        if (e.victim === me) this.play('hurt'); else this.play('hit_flesh', e, 'flesh');
+        this.play('hit_flesh', e.victim === me ? undefined : e, 'flesh');
+        if (e.victim) this.cry(who(e.victim));
         if (e.by === me && e.victim !== me) this.play(e.armour === 'broke' ? 'armour_break' : e.armour ? 'hit_armour' : 'hit_mark');
         break;
       case 'zombieKill':
         this.play('zombie_die', e, 'dead');
         if (e.killer === me) this.play('kill');
+        this.petCheers(e.killer);
         break;
-      case 'kill': if (e.killer === me) this.play('kill'); break;
+      case 'kill': if (e.killer === me) this.play('kill'); this.petCheers(e.killer); break;
       case 'death': {
         const s = who(e.victim);
-        if (e.victim === me) this.play('death'); else if (s) this.play('hurt', s, e.victim, 0.8);
+        if (e.victim === me) this.play('death');
+        if (s && !this.ears.get(e.victim)?.risen) this.play('dying', { x: s.x, y: s.y }, e.victim); // one of the dead dies as they do
         break;
       }
       case 'bite': {
         const s = who(e.target);
-        if (e.target === me) this.play('hurt', undefined, '', 0.7);
-        if (s) this.play('bite', s, e.target);
+        if (s) { this.play('bite', s, e.target); this.cry(s); }
         break;
       }
+      // The infection won: whoever it was calls out as one of them.
+      case 'infected': { const s = who(e.victim); if (s) this.play('hunt', s, e.victim, 0.9, 0.9); break; }
       case 'bitten': if (e.victim === me) this.play('infected'); break;
       case 'cured': if (e.victim === me) this.play('cured'); break;
-      case 'arena': if (e.what === 'down') { const s = who(e.who); if (s) this.play('hurt', s, e.who); if (e.by === me) this.play('kill'); } else if (e.who === me) this.play('find_epic'); break;
+      case 'arena':
+        if (e.what === 'down') {
+          const s = who(e.who);
+          if (s) this.play('dying', { x: s.x, y: s.y }, e.who);
+          this.play('cheer', PIT_EAR, 'crowd');
+          if (e.by === me) this.play('kill');
+        } else if (e.who === me && e.what !== 'back') this.play('find_epic');
+        break;
       case 'supply':
         // The flare is struck as the plane is called, and again when its dye catches on whoever opened the crate.
+        void this.need('supply');
         if (e.what === 'landed') this.play('crate_land', e, 'crate');
         if (e.what === 'opened') this.play('crate_open', e, 'crate');
         if (e.what === 'inbound' || e.what === 'opened') this.play('flare', e, 'flare');
         break;
-      // The King's voice is the dead's own, an octave down; it carries like a gunshot.
+      // The King's roar carries like a gunshot; it is on its way as soon as the ground warns of him.
       case 'king':
-        if (e.what === 'rose' || e.what === 'roar' || e.what === 'charge') { this.play('hunt', e, 'king', 2.6, 0.5); this.play('gurgle', e, 'king', 2, 0.55); }
+        void this.need('night');
+        if (e.what === 'rose' || e.what === 'roar' || e.what === 'charge') this.play('roar', e, 'king', e.what === 'rose' ? 1.2 : 1);
         if (e.what === 'rose') this.play('blast', e, 'king', 0.8, 0.7);
         if (e.what === 'stun') this.play('door_bang', e, 'king', 1.4, 0.7);
-        if (e.what === 'slain') this.play('zombie_die', e, 'king', 2.6, 0.5);
+        if (e.what === 'slain') this.play('roar', e, 'king', 1.2, 0.7);
         break;
       case 'foreman':
+        void this.need('night');
         if (e.what === 'vent') this.play('gurgle', e, 'foreman', 2.4, 0.6);
-        if (e.what === 'slain') this.play('zombie_die', e, 'foreman', 2.4, 0.6);
+        if (e.what === 'rose') this.play('roar', e, 'foreman', 0.8, 1.15);
+        if (e.what === 'slain') this.play('roar', e, 'foreman', 0.9, 0.8);
         break;
       case 'blast': this.play('blast', e, 'blast'); break;
       case 'pop': this.play('hit_flesh', e, 'pop', 1.6, 0.6); break;
-      case 'rank': if (e.who === me) this.play('find_epic', undefined, '', 1.2); break;
+      case 'rank': if (e.who === me) { this.play('drum'); this.play('find_epic', undefined, '', 1.2); } break;
       // Many throats at once, from where they rose.
       case 'horde':
         if (e.what === 'beaten') { if (e.who === me) this.play('find_rare'); break; }
-        this.play('screech', e, 'horde', 3); this.play('hunt', e, 'horde', 3, 0.8); this.play('groan', e, 'horde', 2.5, 0.7);
+        this.play('horde', e, 'horde', e.who === me ? 1.3 : 1);
         break;
-      case 'throw': case 'swing': this.play('swipe', e.type === 'throw' ? { x: e.x0, y: e.y0 } : e, e.by); break;
+      case 'swing': this.play('swipe', e, e.by); break;
+      case 'throw':
+        void this.need('arms');
+        this.play('swipe', { x: e.x0, y: e.y0 }, e.by, 0.8);
+        if (e.by === me) this.play('dry', undefined, 'pin', 1, 1.4); // the pin
+        // A bottle breaks where it lands; the rest clatter, and that is your warning.
+        if (itemDef(e.item)?.throwable?.does !== 'fire') this.soon(e.land - this.world.time, 'hit_armour', { x: e.x, y: e.y }, 'land', 1.2, 0.7);
+        break;
       case 'burst': {
         const does = itemDef(e.item)?.throwable?.does;
-        if (does === 'blast') { this.play('blast', e, 'frag', 1.3); this.play('splinter', e, 'frag', 0.6); }
-        else if (does === 'fire') { this.play('glass', e, 'fire', 1.4); this.play('flare', e, 'fire', 1.5); }
-        else if (does === 'smoke') this.play('flare', e, 'smoke', 1.2);
-        else if (does === 'flash') this.play('blast', e, 'flash', 0.7);
+        if (does === 'blast') this.play('frag', e, 'frag');
+        else if (does === 'fire') { this.play('bottle', e, 'fire'); this.play('fire', e, 'fire'); }
+        else if (does === 'smoke') this.play('smoke', e, 'smoke');
+        else if (does === 'flash') this.play('flashbang', e, 'flash');
         else this.lure = { x: e.x, y: e.y, next: this.world.time, ends: this.world.time + itemDef(e.item)!.throwable!.lasts };
         break;
       }
@@ -302,9 +381,24 @@ export class WarSound {
       case 'bounty': {
         const by = e.by ? who(e.by) : undefined;
         if (e.what === 'taken' && by) this.play('hit_flesh', by, 'head');
+        else if (e.what === 'paid' && (e.by === me || e.posters?.includes(me))) this.play('cash', undefined, '', 1.4);
+        else if (e.what === 'down' && e.by === me) this.play('drum');
         else if (e.target === me && (e.what === 'posted' || e.what === 'streak')) this.play('infected');
         break;
       }
+      case 'territory': {
+        const i = TERRITORIES.findIndex(d => d.id === e.site);
+        if (i < 0) break; // pay day: the Scrap is heard as it arrives
+        if (e.what === 'attack') { if (holdsIt(this.world, this.world.territory.holds[i], me)) this.play('horn'); break; }
+        this.play('flag', TERRITORIES[i], 'flag');
+        if (e.what === 'lost' && e.who === me) this.play('horn', undefined, '', 1, 0.8);
+        if (e.what === 'taken' && holdsIt(this.world, this.world.territory.holds[i], me)) this.play('drum');
+        break;
+      }
+      case 'market': if (e.who === me) this.play(e.what === 'sold' ? 'cash' : 'pickup'); break;
+      case 'challenge': if (e.who === me) this.play('find_rare'); break;
+      case 'skinReady': if (e.victim === me) this.play('find_rare'); break;
+      case 'season': case 'dayPrize': case 'pet': if (e.who === me) this.play('find_epic'); break;
       case 'opening': {
         const n = this.world.map.size, o = this.world.map.openings?.get(e.i);
         const at = { x: (e.i % n + 0.5) * TILE, y: (Math.floor(e.i / n) + 0.5) * TILE };
@@ -317,7 +411,44 @@ export class WarSound {
   }
 
   /** The King's fists reach the ground. */
-  slam(at: { x: number; y: number }): void { this.play('blast', at, 'slam', 0.9, 0.75); this.play('splinter', at, 'slam', 0.7, 0.7); }
+  slam(at: { x: number; y: number }): void { this.play('blast', at, 'slam', 0.9, 0.75); this.play('stomp', at, 'slam', 2); }
+
+  /** What the hands do once the shot is gone. Your own last round is followed by a reload, not by the bolt. */
+  private afterShot(s: Soldier, gun: WeaponId): void {
+    const mine = s === this.me;
+    if (gun === 'mule12' || gun === 'longreach' || gun === 'stag') {
+      if (!mine || s.guns[s.active].ammo > 0) this.soon(gun === 'mule12' ? PUMP_S : BOLT_S, gun === 'mule12' ? 'pump' : 'bolt_cycle', s, s.id);
+    } else if (mine && Math.random() < 0.5) this.soon(BRASS_S, 'casing', undefined, 'brass');
+  }
+
+  /** Somebody else's round went by your head and kept going. */
+  private nearMiss(e: Extract<WarEvent, { type: 'shot' }>): void {
+    const { x, y, alive, inSafe } = this.me, dx = e.x2 - e.x1, dy = e.y2 - e.y1, len = Math.hypot(dx, dy);
+    if (!alive || inSafe || len < 1) return;
+    const along = ((x - e.x1) * dx + (y - e.y1) * dy) / len;
+    if (along < 2 * TILE || along > len - TILE) return; // the shooter is beside you, or it stopped at you
+    const at = { x: e.x1 + (dx / len) * along, y: e.y1 + (dy / len) * along };
+    if (Math.hypot(at.x - x, at.y - y) < NEAR_MISS) this.play('whiz', at, 'whiz');
+  }
+
+  /** A hurt soldier cries out, but not at every round of a burst. */
+  private cry(s: Soldier | undefined): void {
+    const e = s?.alive && !s.risen ? this.ears.get(s.id) : undefined;
+    if (!e || !s || this.world.time < e.cry) return;
+    e.cry = this.world.time + 0.7 + Math.random() * 0.6;
+    this.play('hurt', s, s.id);
+  }
+
+  private petCheers(owner: string): void {
+    const s = bodyOf(this.world, owner);
+    if (s && Math.random() < 0.6) this.petSays(s);
+  }
+  /** The stray is a small Walker, so it speaks like one, higher. */
+  private petSays(s: Soldier): void {
+    const pet = s.pets?.on;
+    if (!pet) return;
+    if (pet === 'stray') this.play('groan', { x: s.x, y: s.y }, `pet${s.id}`, 0.4, 1.7); else this.play(pet === 'crow' ? 'crow' : 'drone', { x: s.x, y: s.y }, `pet${s.id}`);
+  }
 
   /** You picked something up that not every crate holds. */
   find(rarity: Rarity): void {
@@ -328,7 +459,10 @@ export class WarSound {
 
   update(): void {
     if (!this.ctx || this.ctx.state !== 'running') return;
+    this.comeDue();
+    this.follow();
     this.ambience();
+    this.bell();
     this.thunder();
     this.flyover();
     this.calling();
@@ -347,19 +481,30 @@ export class WarSound {
     if (this.world.time - b.at < 4) this.play('thunder', undefined, '', (1 - 0.55 * b.roll) * (indoors(this.world, this.me.x, this.me.y) ? 0.6 : 1));
   }
 
-  /** Wind by day, a droning dark by night, Haven's generator and fire as you come near it, and the rain over it all. */
+  /** Wind by day, a howling dark by night, Haven's generator and fire as you come near it, and the weather over it all. */
   private ambience(): void {
     const day = clockAt(this.world.time).daylight;
     const out = Math.hypot(this.me.x - MAP_PX / 2, this.me.y - MAP_PX / 2) - HAVEN_RADIUS * 0.6;
     const haven = Math.max(0, Math.min(1, 1 - out / (HAVEN_RADIUS * 1.2)));
     const now = this.ctx!.currentTime, sky = weatherNow(this.world), rain = rainOf(sky);
     const coming = sky.untilChange < WEATHER.warn ? sky.next : null;
-    if (rain || coming === 'rain' || coming === 'storm') this.need('rain');
-    if (sky.sky === 'storm' || coming === 'storm') this.need('storm');
+    const windy = (k: string | null) => k === 'storm' || k === 'ash';
+    if (rain || coming === 'rain' || coming === 'storm') void this.need('rain');
+    if (sky.sky === 'storm' || coming === 'storm') void this.need('storm');
+    if (windy(sky.sky) || windy(coming)) void this.need('wind');
     const dry = 1 - 0.6 * rain, roof = indoors(this.world, this.me.x, this.me.y) ? 0.45 : 1;
-    for (const [name, k] of [['bed_day', day * (1 - haven * 0.5) * dry], ['bed_night', (1 - day) * (1 - haven * 0.6) * dry], ['bed_haven', haven], ['bed_rain', rain * roof * (sky.sky === 'storm' ? 1.25 : 1)]] as const) {
+    for (const [name, k] of [['bed_day', day * (1 - haven * 0.5) * dry], ['bed_night', (1 - day) * (1 - haven * 0.6) * dry], ['bed_haven', haven], ['bed_rain', rain * roof * (sky.sky === 'storm' ? 1.25 : 1)], ['bed_storm', windy(sky.sky) ? sky.k * roof * (1 - haven * 0.5) : 0]] as const) {
       this.beds.get(name)?.gain.setTargetAtTime(SOUNDS[name].gain * k, now, 0.5);
     }
+  }
+
+  /** The gong as a round in the pit opens. */
+  private rung = 0;
+  private bell(): void {
+    const { phase, goAt } = this.world.arena;
+    if (phase !== 'fight' || goAt === this.rung || this.world.time < goAt) return;
+    this.rung = goAt;
+    if (this.world.time - goAt < 1) this.play('gong', PIT_EAR, 'pit');
   }
 
   private flyover(): void {
@@ -397,7 +542,7 @@ export class WarSound {
   }
 
   /** The vent bursts (client/game.ts tells when). */
-  vent(at: { x: number; y: number }): void { this.play('flare', at, 'foreman', 1.8, 0.8); this.play('blast', at, 'foreman', 0.7, 0.8); }
+  vent(at: { x: number; y: number }): void { this.play('steam', at, 'foreman', 1.4, 0.8); this.play('blast', at, 'foreman', 0.7, 0.8); }
 
   /** A noise lure bangs away once a second until it runs down. */
   private lure: { x: number; y: number; next: number; ends: number } | null = null;
@@ -411,9 +556,9 @@ export class WarSound {
 
   private soldier(s: Soldier): void {
     let e = this.ears.get(s.id);
-    if (!e) this.ears.set(s.id, e = { x: s.x, y: s.y, walked: 0, reload: 0, part: 0, swings: 0 });
+    if (!e) this.ears.set(s.id, e = { x: s.x, y: s.y, walked: 0, reload: 0, part: 0, swings: 0, cry: 0, pet: this.world.time + Math.random() * PET_S[1], risen: !!s.risen });
     const moved = Math.hypot(s.x - e.x, s.y - e.y);
-    e.x = s.x; e.y = s.y;
+    e.x = s.x; e.y = s.y; e.risen = !!s.risen;
     if (!s.alive) { e.walked = 0; e.reload = 0; return; }
     if (moved < JUMP) e.walked += moved;
     if (e.walked >= STRIDE) {
@@ -430,8 +575,12 @@ export class WarSound {
       const parts = WEAPONS[gun].calibre === 'shell' ? SHELL_PARTS : RELOAD_PARTS;
       while (e.part < parts.length && k >= parts[e.part][0]) this.play(parts[e.part++][1], s, s.id);
     }
+    if (s.pets?.on && !s.risen && this.world.time >= e.pet) {
+      e.pet = this.world.time + PET_S[0] + Math.random() * (PET_S[1] - PET_S[0]);
+      this.petSays(s);
+    }
     const swings = s.risen?.swings ?? 0;
-    if (swings > e.swings) this.play('swipe', s, s.id);
+    if (swings > e.swings) { this.play('swipe', s, s.id); this.play('hunt', s, s.id, 0.4); }
     e.swings = swings;
   }
 
@@ -450,7 +599,9 @@ export class WarSound {
       const moved = Math.hypot(z.x - t.x, z.y - t.y);
       t.x = z.x; t.y = z.y;
       if (moved < JUMP) t.walked += moved;
-      if (t.walked >= DRAG) { t.walked = 0; if (d < SOUNDS.shuffle.range) this.play('shuffle', z, `z${z.id}`); }
+      const heavy = z.kind === 'king' || z.kind === 'foreman';
+      if (heavy) { if (t.walked >= HEAVY_STRIDE) { t.walked = 0; this.play('stomp', z, `z${z.id}`, z.kind === 'king' ? 1 : 0.6); } }
+      else if (t.walked >= DRAG) { t.walked = 0; if (d < SOUNDS.shuffle.range) this.play('shuffle', z, `z${z.id}`); }
       const hunting = !!z.targetId;
       const found = hunting && !t.hunting;
       t.hunting = hunting;
@@ -478,6 +629,7 @@ export class WarSound {
     if (me.active !== was.active) this.play('swap');
     if (dry && !was.dry) this.play('dry');
     if (scrap > was.scrap) this.play('scrap');
+    else if (scrap < was.scrap) this.play('cash', undefined, '', 0.7); // spent, or put on a fighter
     else if (rev !== was.rev && items > was.items) this.play('pickup');
     if (me.using && !was.using) this.play('bandage');
     if (night && !was.night) this.play('siren');

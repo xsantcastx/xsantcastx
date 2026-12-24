@@ -1,8 +1,7 @@
 /**
  * sound-bank.ts — every Warfare sound: how many takes, how loud, how far it carries. No DOM.
  *
- * The files are `src/assets/warfare/sounds/<name>-<take>.mp3`, made by scripts/warfare-sound (a recipe per sound).
- * To swap one for a recording, replace its files and keep the names; nothing here changes.
+ * The files are `src/assets/warfare/sounds/<name>-<take>.mp3`, cut or made by scripts/warfare-sound (its README says how).
  */
 import type { WeaponId } from '../sim/rules';
 
@@ -13,10 +12,13 @@ export interface SoundDef {
   gain: number;
   /** Silent past this many world px (a tile is 32). Left out: not in the world (yours, or the HUD's). */
   range?: number;
-  /** Fetched when first needed instead of on the first click: what most visits never hear should not slow them down. */
+  /**
+   * Fetched when first needed instead of on the first click: what many visits never hear should not slow them down.
+   * The whole group comes together, and a sound asked for before it is here plays as it lands (client/sound.ts).
+   */
   later?: Later;
 }
-export type Later = 'rain' | 'storm';
+export type Later = 'rain' | 'storm' | 'wind' | 'supply' | 'arms' | 'night' | 'horde' | 'pets' | 'arena' | 'war';
 
 export const SOUNDS = {
   // Guns carry in the order the dead hear them (sim/zombies.ts GUN_NOISE), and well past the edge of the screen:
@@ -29,22 +31,30 @@ export const SOUNDS = {
   shot_vigil: { takes: 2, gain: 0.97, range: 1900 },
   shot_stag: { takes: 2, gain: 1, range: 2200 },
   shot_gravedigger: { takes: 3, gain: 0.8, range: 1900 },
-  shot_silenced: { takes: 3, gain: 0.4, range: 330 },
-  dry: { takes: 1, gain: 0.35 },
-  swap: { takes: 1, gain: 0.35 },
+  shot_silenced: { takes: 3, gain: 0.31, range: 330 },
+  dry: { takes: 1, gain: 0.3 },
+  swap: { takes: 1, gain: 0.31 },
   mag_out: { takes: 1, gain: 0.47, range: 300 },
   mag_in: { takes: 1, gain: 0.16, range: 300 },
   bolt: { takes: 1, gain: 0.3, range: 300 },
-  shell_in: { takes: 2, gain: 0.45, range: 300 },
-  hit_flesh: { takes: 3, gain: 0.5, range: 520 },
-  hit_wall: { takes: 3, gain: 0.3, range: 480 },
+  shell_in: { takes: 2, gain: 0.77, range: 300 },
+  // The hands after the shot: a shotgun is pumped, a bolt is worked. Whoever hears it knows you cannot fire yet.
+  pump: { takes: 2, gain: 0.42, range: 380 },
+  bolt_cycle: { takes: 1, gain: 0.62, range: 380 },
+  casing: { takes: 1, gain: 0.07 },
+  // A round that missed you by a step.
+  whiz: { takes: 2, gain: 0.6 },
+  hit_flesh: { takes: 4, gain: 0.49, range: 520 },
+  hit_wall: { takes: 3, gain: 0.25, range: 480 },
+  ricochet: { takes: 2, gain: 0.14, range: 560 },
   // Yours alone: what your shot did (client/feedback.ts), and a find worth stopping for.
   hit_mark: { takes: 3, gain: 0.34 },
   hit_armour: { takes: 3, gain: 0.3 },
   armour_break: { takes: 1, gain: 0.5 },
   find_rare: { takes: 1, gain: 0.3 },
   find_epic: { takes: 1, gain: 0.42 },
-  hurt: { takes: 2, gain: 0.6 },
+  hurt: { takes: 3, gain: 0.7, range: 420 },
+  dying: { takes: 1, gain: 0.6, range: 760 },
   kill: { takes: 1, gain: 0.55 },
   death: { takes: 1, gain: 0.7 },
   groan: { takes: 4, gain: 0.42, range: 460 },
@@ -52,37 +62,58 @@ export const SOUNDS = {
   screech: { takes: 3, gain: 0.65, range: 800 },
   gurgle: { takes: 2, gain: 0.4, range: 560 },
   zombie_die: { takes: 3, gain: 0.74, range: 620 },
-  bite: { takes: 3, gain: 0.6, range: 420 },
-  swipe: { takes: 2, gain: 0.45, range: 360 },
-  blast: { takes: 2, gain: 0.9, range: 1700 },
+  bite: { takes: 3, gain: 0.9, range: 420 },
+  swipe: { takes: 3, gain: 0.5, range: 360 },
+  blast: { takes: 1, gain: 0.62, range: 1700 },
   step: { takes: 4, gain: 0.23, range: 260 },
   shuffle: { takes: 3, gain: 0.17, range: 230 },
   door_open: { takes: 1, gain: 0.24, range: 420 },
   door_close: { takes: 1, gain: 0.54, range: 480 },
   door_bang: { takes: 3, gain: 0.83, range: 700 },
-  hammer: { takes: 2, gain: 0.55, range: 620 },
-  splinter: { takes: 2, gain: 0.7, range: 850 },
+  hammer: { takes: 3, gain: 0.56, range: 620 },
+  splinter: { takes: 2, gain: 0.67, range: 850 },
   glass: { takes: 2, gain: 0.4, range: 800 },
   pickup: { takes: 2, gain: 0.66 },
   bandage: { takes: 1, gain: 1 },
   scrap: { takes: 1, gain: 0.86 },
   // A supply drop: the plane is heard across the front, the crate by whoever is near enough to run for it.
-  plane: { takes: 1, gain: 0.9, range: 2400 },
-  crate_land: { takes: 1, gain: 0.9, range: 1200 },
-  crate_open: { takes: 2, gain: 0.7, range: 700 },
-  flare: { takes: 1, gain: 0.4, range: 600 },
+  plane: { takes: 1, gain: 0.9, range: 2400, later: 'supply' },
+  crate_land: { takes: 1, gain: 0.9, range: 1200, later: 'supply' },
+  crate_open: { takes: 2, gain: 0.7, range: 700, later: 'supply' },
+  flare: { takes: 1, gain: 0.4, range: 600, later: 'supply' },
+  // Thrown things (sim/arms.ts).
+  frag: { takes: 2, gain: 0.95, range: 1900, later: 'arms' },
+  flashbang: { takes: 1, gain: 0.6, range: 1500, later: 'arms' },
+  bottle: { takes: 1, gain: 0.5, range: 700, later: 'arms' },
+  fire: { takes: 1, gain: 0.45, range: 520, later: 'arms' },
+  smoke: { takes: 1, gain: 0.3, range: 460, later: 'arms' },
+  // What the night brings, and what walks in the melted plant.
+  roar: { takes: 2, gain: 0.8, range: 2000, later: 'night' },
+  stomp: { takes: 1, gain: 0.4, range: 700, later: 'night' },
+  steam: { takes: 1, gain: 0.7, range: 1100, later: 'night' },
+  horde: { takes: 1, gain: 0.75, range: 2600, later: 'horde' },
+  crow: { takes: 2, gain: 0.16, range: 380, later: 'pets' },
+  drone: { takes: 1, gain: 0.14, range: 320, later: 'pets' },
+  gong: { takes: 1, gain: 0.5, range: 700, later: 'arena' },
+  cheer: { takes: 2, gain: 0.7, range: 700, later: 'arena' },
+  // The war's news: your point under attack, a banner going up, and money for something done.
+  horn: { takes: 1, gain: 0.3, later: 'war' },
+  flag: { takes: 1, gain: 0.16, range: 800, later: 'war' },
+  drum: { takes: 1, gain: 0.55, later: 'war' },
+  cash: { takes: 1, gain: 0.22 },
   cured: { takes: 1, gain: 0.4 },
   infected: { takes: 1, gain: 0.55 },
-  heart: { takes: 1, gain: 0.5 },
-  siren: { takes: 1, gain: 0.3 },
+  heart: { takes: 1, gain: 0.28 },
+  siren: { takes: 1, gain: 0.24, later: 'night' },
   bed_day: { takes: 1, gain: 0.16 },
-  bed_night: { takes: 1, gain: 0.2 },
-  bed_haven: { takes: 1, gain: 0.13 },
+  bed_night: { takes: 1, gain: 0.13 },
+  bed_haven: { takes: 1, gain: 0.09 },
   // The weather (sim/weather.ts). A step in the rain carries half as far as a dry one, but it is the louder of the two
   // up close: a splash says exactly where you are. Thunder rolls over the whole front.
   bed_rain: { takes: 1, gain: 0.34, later: 'rain' },
   thunder: { takes: 3, gain: 0.8, later: 'storm' },
   splash: { takes: 3, gain: 0.42, range: 260, later: 'rain' },
+  bed_storm: { takes: 1, gain: 0.3, later: 'wind' },
 } as const satisfies Record<string, SoundDef>;
 
 export type SoundName = keyof typeof SOUNDS;
