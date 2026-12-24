@@ -78,6 +78,8 @@ export function hide(w: World): Secret {
       if (floorKind(w.map, i) !== 1 || w.map.houseOf?.[i] || w.siege!.field[i] === Infinity) continue;
       const solid = [1, -1, n, -n].filter(d => floorKind(w.map, i + d) === 0).length;
       if (solid !== 1 || [1, -1, n, -n].some(d => floorKind(w.map, i + d) === 2)) continue;
+      // The camera looks from +x +y: behind a wall on that side nobody would ever see it.
+      if ([1, n, n + 1].some(d => floorKind(w.map, i + d) === 0)) continue;
       const c = centreOf(w.map, i);
       if (!ok(c)) continue;
       spare = c;
