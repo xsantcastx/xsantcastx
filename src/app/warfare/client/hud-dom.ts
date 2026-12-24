@@ -416,6 +416,20 @@ export function crown(g: CanvasRenderingContext2D, x: number, y: number, r: numb
 }
 
 /** Radiation, on the map and over the Foreman's head: three blades round a dot, `r` = half its width. */
+/** The Lamplighter's sign, and Ash's: a small flame. */
+export function flame(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  g.strokeStyle = '#1a0a02'; g.lineWidth = 1.5; g.lineJoin = 'round';
+  for (const [k, color] of [[1, '#ff8a2a'], [0.52, '#ffe08a']] as const) {
+    const q = r * k, b = y + r * 0.8;
+    g.fillStyle = color;
+    g.beginPath(); g.moveTo(x + q * 0.1, b - q * 1.9);
+    g.bezierCurveTo(x + q * 0.2, b - q * 1.2, x + q * 0.8, b - q * 1.05, x + q * 0.75, b - q * 0.5);
+    g.bezierCurveTo(x + q * 0.7, b, x - q * 0.7, b, x - q * 0.75, b - q * 0.5);
+    g.bezierCurveTo(x - q * 0.75, b - q * 1.05, x - q * 0.1, b - q * 1.1, x + q * 0.1, b - q * 1.9);
+    g.closePath(); if (k === 1) g.stroke(); g.fill();
+  }
+}
+
 export function trefoil(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
   g.fillStyle = '#c6ff3d'; g.strokeStyle = '#0c1404'; g.lineWidth = 1.5;
   for (let i = 0; i < 3; i++) {

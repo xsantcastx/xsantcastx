@@ -359,6 +359,7 @@ export class WarSound {
       // Zombies vs Humans (sim/siege.ts).
       case 'siege':
         void this.need('night');
+        void this.need('secret');
         if (e.what === 'wave') { this.play('drum'); this.play('horde', undefined, 'horde', 0.9); }
         else if (e.what === 'first' || e.what === 'last') { this.play('drum'); this.play('roar', undefined, 'siege', 0.5, 0.8); }
         else if (e.what === 'turned') this.play('infected', undefined, 'siege', 0.7);
@@ -381,6 +382,25 @@ export class WarSound {
       }
       case 'razed': this.play('blast', e, 'razed', 0.9, 0.8); break;
       case 'howl': void this.need('night'); this.play('roar', e, 'howl', 0.8, 1.5); break;
+      // The Anvil, the Lamplighter and the small things (sim/secret.ts). What the whole district hears is in both ears.
+      case 'secret':
+        void this.need('secret'); // for whoever came in between two waves
+        // A better gun takes a bigger hammer.
+        if (e.what === 'forged') this.play('forged', e.who === me ? undefined : e, e.who === me ? '' : 'anvil', e.who === me ? 1.3 : 1, 1.12 - 0.12 * e.n);
+        // Three lanterns make a minor chord.
+        else if (e.what === 'lantern') this.play('lantern', undefined, '', 1, [1, 1, 1.19, 1.5][e.n]);
+        else if (e.what === 'awake') { this.play('roar', undefined, 'secret', 0.45, 0.55); this.play('drum', undefined, '', 1, 0.7); }
+        // Four seconds until he is here (SECRET.comesS): steps under the street, closer each time.
+        else if (e.what === 'called') for (const k of [0, 1, 2]) this.soon(0.3 + k * 1.2, 'stomp', undefined, 'secret', 0.8 + k * 0.5, 0.6);
+        else if (e.what === 'came') { this.play('drum', undefined, '', 1.2, 0.8); this.play('roar', e, 'secret', 1.2, 0.75); }
+        else if (e.what === 'soul') this.play('soul', e, 'secret');
+        else if (e.what === 'drummer') this.play('drummer', e, 'secret');
+        else if (e.what === 'knock') this.play('knock', e, 'secret', 1, 1 - 0.03 * e.n); // it gives a little each time
+        else if (e.what === 'gave') this.play('gave', e, 'secret');
+        else if (e.what === 'laid') this.play('laid');
+        else if (e.what === 'march') this.play('march');
+        else this.play('hint');
+        break;
       // Many throats at once, from where they rose.
       case 'horde':
         if (e.what === 'beaten') { if (e.who === me) this.play('find_rare'); break; }
@@ -625,7 +645,7 @@ export class WarSound {
       const moved = Math.hypot(z.x - t.x, z.y - t.y);
       t.x = z.x; t.y = z.y;
       if (moved < JUMP) t.walked += moved;
-      const heavy = z.kind === 'king' || z.kind === 'foreman';
+      const heavy = z.kind === 'king' || z.kind === 'foreman' || z.kind === 'lamplighter';
       if (heavy) { if (t.walked >= HEAVY_STRIDE) { t.walked = 0; this.play('stomp', z, `z${z.id}`, z.kind === 'king' ? 1 : 0.6); } }
       else if (t.walked >= DRAG) { t.walked = 0; if (d < SOUNDS.shuffle.range) this.play('shuffle', z, `z${z.id}`); }
       const hunting = !!z.targetId;

@@ -33,7 +33,7 @@ export const ELITE_TIER = 3;
 export const DAMAGE_CAP_PCT = 60;
 
 /** Kill Points per target type. Only Walkers roam today; the rest are ready for when they arrive. */
-export const KILL_KP = { walker: 1, runner: 2, bloater: 3, crawler: 1, howler: 5, brute: 100, legendaryZombie: 500, player: 10 } as const;
+export const KILL_KP = { walker: 1, runner: 2, bloater: 3, crawler: 1, howler: 5, lamplighter: 100, brute: 100, legendaryZombie: 500, player: 10 } as const;
 export type KillType = keyof typeof KILL_KP;
 /** Player bonuses: per 10 career levels of the victim, victim holding an Elite gun or better, victim with a bounty. */
 export const KP_PER_10_LEVELS = 2;
@@ -99,6 +99,8 @@ export interface GunRecord {
   attachments: Attachment[];
   /** Its finish (sim/skins.ts), or none for factory. Stays on the gun when it changes hands. */
   skin?: string;
+  /** Zombies vs Humans: the Anvil's level, 1 to 3 (sim/anvil.ts). Lasts the night. */
+  forged?: 1 | 2 | 3;
   owners: OwnerSpan[];
   /** Current holder, or null when it lies dropped. */
   holder: string | null;

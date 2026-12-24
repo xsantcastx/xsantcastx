@@ -273,6 +273,12 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Exchange: buy, sell and place orders with other soldiers for Scrap, 2% tax, one book for all fronts; alone, the other
 > traders are bots. Cards `docs/warfare/design/pets.md` and `exchange.md`. Not built: the outposts' terminal.
 >
+> **2026-12-24, Warfare: guns upgraded in the match, and a secret (owner: "like the guns get upgraded", "easter eggs"):** in
+> Zombies vs Humans, shooting the dead pays Ash; the Black Anvil, somewhere else each night, makes the gun in hand
+> stronger three times (`sim/anvil.ts`). Three dark lanterns start the Lamplighter's quest, whose end burns every zombie
+> and takes every human's gun to the last level; tin drummers and a drinks machine are there to be found
+> (`sim/secret.ts`). Waves were made tougher to match: bots win 28 of 48 nights. Cards `black-anvil.md`, `lamplighter.md`.
+>
 > **2026-12-24, Warfare: Zombies vs Humans (owner: "zombies vs humans", as a second mode beside the war):** pressing play
 > asks what to play (`mode-picker.component.ts`; `?mode=war`, `?mode=zombies`). A round is one night for twelve, bots in
 > the empty places: one or two turn at dusk, whoever dies joins the dead, a bigger wave comes every minute, and one human

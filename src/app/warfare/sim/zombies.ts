@@ -23,7 +23,7 @@ import type { Soldier, World, Zombie } from './world';
 
 // ── Roster ─────────────────────────────────────────────────────────────────
 
-export type ZombieKind = 'walker' | 'runner' | 'bloater' | 'crawler' | 'brute' | 'howler' | 'king' | 'foreman';
+export type ZombieKind = 'walker' | 'runner' | 'bloater' | 'crawler' | 'brute' | 'howler' | 'lamplighter' | 'king' | 'foreman';
 /** What can bite or kill you: a zombie type, or a soldier playing a zombie. */
 export type UndeadKind = ZombieKind | 'risen';
 
@@ -52,6 +52,8 @@ export const ZOMBIE_TYPES: Readonly<Record<ZombieKind, ZombieType>> = {
   crawler: { hp: 28, speed: 104, bite: 7, biteEvery: 0.8, sight: 360, hearing: 1 },
   brute: { hp: 420, speed: 72, bite: 34, biteEvery: 1.5, sight: 420, hearing: 1 },
   howler: { hp: 80, speed: 92, bite: 9, biteEvery: 0.9, sight: 420, hearing: 1 },
+  // Who put the district's lanterns out (sim/secret.ts, which adds health for each human alive): slower than you, and he does not stop.
+  lamplighter: { hp: 900, speed: 84, bite: 30, biteEvery: 1.3, sight: 640, hearing: 0 },
   // One a night (sim/king.ts). His health is about four magazines of the start rifle; on foot anyone outruns him, which is what his charge is for.
   king: { hp: 2400, speed: 80, bite: 25, biteEvery: 1, sight: 520, hearing: 0 },
   // The melted Power Plant's own (sim/meltdown.ts). Two magazines and a half of the start rifle, slower than a soldier walks backwards: his vent is what kills.
