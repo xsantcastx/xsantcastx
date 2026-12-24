@@ -27,6 +27,7 @@ import { postBounty, turnIn } from './bounty';
 import { buyOffer, cancelOffer, collectBox, offerBuy, offerSell } from './exchange';
 import { callPet, type PetId } from './pets';
 import { type PerkId, POWER, has, takePerk } from './ranks';
+import { stashOp, type StashOp } from './stash';
 import { buySkin, paintGun, wearSkins } from './skins';
 import { setBanner } from './territory';
 import type { BagStateMsg, ItemView } from './protocol';
@@ -57,6 +58,8 @@ export type BagOp =
   | { op: 'xwish'; id: string; price: number }
   | { op: 'xback'; n: number }
   | { op: 'xcollect' }
+  // The stash in Haven (sim/stash.ts).
+  | StashOp
   | ArenaOp
   // Zombies vs Humans: be the first zombie, or play the next night now (sim/siege.ts).
   | SiegeOp;
@@ -240,6 +243,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'xwish': ok = offerBuy(w, s, op.id, op.price); break;
     case 'xback': ok = cancelOffer(w, s, op.n); break;
     case 'xcollect': ok = collectBox(w, s); break;
+    case 'stash': case 'unstash': case 'stashMove': case 'stashAll': case 'stashSort': case 'stashPage': ok = stashOp(w, s, op); break;
   }
   if (ok) s.invRev = (s.invRev ?? 0) + 1;
   return ok;

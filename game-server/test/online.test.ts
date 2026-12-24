@@ -20,7 +20,8 @@ import type { BoardMsg, GroundMsg, LookMsg, RecordMsg, SupplyMsg } from '../../s
 import { newKing } from '../../src/app/warfare/sim/king';
 import { carried, postBounty, total } from '../../src/app/warfare/sim/bounty';
 import { placeInBag } from '../../src/app/warfare/sim/inventory';
-import { sizer } from '../../src/app/warfare/sim/loot';
+import { materialise, sizer } from '../../src/app/warfare/sim/loot';
+import { transferGun } from '../../src/app/warfare/sim/guns';
 import { record } from '../../src/app/warfare/sim/ledger';
 import { circleFree } from '../../src/app/warfare/sim/map';
 import { MAP_PX, TILE } from '../../src/app/warfare/sim/rules';
@@ -117,6 +118,34 @@ test('a soldier comes back with everything after the front has closed', async ()
   assert.equal(again.me.guns.length, 2);
   assert.ok(serial && again.front.world.armory.guns.get(again.me.guns[0].serial)?.holder === again.id, 'the gun is theirs');
   assert.equal(again.got['bag'].scrap, 777, 'and the browser is told');
+});
+
+test('the stash: stored loot outlives your death and the front, and the browser is told once per change', async () => {
+  const a = await Tab.join('Ana', secret('a')), w = a.front.world;
+  assert.equal(a.got['stash'].pages.length, 2, 'told on joining');
+  Object.assign(a.me, { x: MAP_PX / 2, y: MAP_PX / 2, inSafe: true });
+  const [gun] = materialise(w, [{ id: 'hornet', qty: 1 }], a.me);
+  placeInBag(a.me.inv, sizer(w), gun);
+  transferGun(w.armory, w.ledger, w.time, gun.serial!, a.me, 'found');
+  delete a.got['stash'];
+  // Asked for twice at once: it still lies in one place.
+  a.room.send('bag', { op: 'stash', uid: gun.uid, page: 1 });
+  a.room.send('bag', { op: 'stash', uid: gun.uid, page: 0 });
+  await until('the stash', () => !!a.got['stash']);
+  assert.deepEqual(a.got['stash'].pages.map((p: unknown[]) => p.length), [0, 1]);
+  assert.ok(!a.me.inv.items.has(gun.uid));
+  delete a.got['stash'];
+  await sleep(300);
+  assert.ok(!a.got['stash'], 'nothing changed, nothing sent');
+  a.me.alive = false; a.me.respawnAt = w.time + 60; // dead, and the page closed on it
+  const { front } = a;
+  await a.room.leave();
+  await front.disconnect();
+  await until('the save', () => store.saves.has(a.id));
+  const again = await Tab.join('Ana', secret('a'));
+  await until('the stash again', () => !!again.got['stash']);
+  assert.deepEqual(again.got['stash'].pages.map((p: unknown[]) => p.length), [0, 1]);
+  assert.equal(again.got['stash'].items[0][1], 'hornet');
 });
 
 test('the secret itself is never stored or sent to anyone', async () => {

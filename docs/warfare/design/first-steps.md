@@ -25,7 +25,11 @@ date: 2026-12-22
 3. After a death: an arrow to your own bag with the distance and the time it has left.
 4. H (phone: Heal) takes the right medicine from the bag: the antidote when bitten, else the smallest thing that
    covers the wound. A ring fills round you while you use it. 3 draws the spare main gun; the phone's Swap goes round.
-5. The death screen says who, with what and from how far, how long you lasted and your kills, and that your bag is
+5. Then what nobody finds alone, one line and arrow at a time and only where you are: Lucky's Arena and the Judge in
+   Haven, the nearest territory out in the streets. Done by doing it, or gone after 75 s. (2026-12-24)
+6. Another person in Haven while you are in no party: their name, an arrow and how to team up, for 40 s a visit, before
+   any other step. Once in a party, a teal arrow to the nearest friend who is off your screen.
+7. The death screen says who, with what and from how far, how long you lasted and your kills, and that your bag is
    still out there. Killed by the dead you rise as one: hold E (phone: Use) for a second to go home instead.
 
 ## Rules and numbers
@@ -34,6 +38,8 @@ date: 2026-12-22
 | --- | --- | --- |
 | HURT_HP | 40 | One rifle burst from dead: time to go home. |
 | Pointers at once | 2 | The guide and your bag; more would be clutter (owner: minimal HUD). |
+| NEXT_S / TEAM_S | 75 s / 40 s | Read and walked to, or not wanted: a hint, never a chore. |
+| MATE_FAR_M | 16 m | About where a friend leaves a phone's screen. |
 | RISEN.quitS | 1 s | Long enough not to happen by accident. |
 
 ## Meaning

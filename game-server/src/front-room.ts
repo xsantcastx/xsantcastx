@@ -29,6 +29,7 @@ import { canTrade } from '../../src/app/warfare/sim/shop';
 import { boardFor, boardKey, groundFor, isNews, lookOf, pointsNow, recordOf, kingNow, supplyNow, tracksInSight, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
 import { siegeView } from '../../src/app/warfare/sim/siege';
 import { loadSoldier, saveSoldier } from '../../src/app/warfare/sim/save';
+import { stashOf, stashState } from '../../src/app/warfare/sim/stash';
 import { leaveTerritory } from '../../src/app/warfare/sim/territory';
 import { addSoldier, createWorld, drainEvents, setInput, step, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
 import { recapView } from '../../src/app/warfare/sim/recap';
@@ -148,6 +149,8 @@ interface Player {
   bagRefillAt: number;
   /** The bag and nearby loot as last sent: a 'bag' message goes only when this changes. */
   bagSent: string;
+  /** Which change of their stash they know (sim/stash.ts). */
+  stashSent: number;
   beatAt: number;
   /** What this client was last told, so only changes are sent (sim/online.ts). */
   looks: Map<string, string>;
@@ -178,7 +181,7 @@ interface Player {
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', siege: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', siege: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -526,6 +529,8 @@ export class FrontRoom extends Room {
       if (!me || !client) continue;
       const key = `${me.invRev ?? 0}:${me.scrap ?? 0}:${me.guns[0].serial}:${me.guns[1].serial}`;
       if (key !== p.bagSent) { p.bagSent = key; client.send('bag', bagState(this.world, me)); }
+      const stash = stashOf(this.world, me).rev;
+      if (stash !== p.stashSent) { p.stashSent = stash; client.send('stash', stashState(this.world, me)); }
       const groundKey = `${this.world.loot.rev}:${me.invRev ?? 0}:${Math.round(me.x / 64)}:${Math.round(me.y / 64)}:${Math.round(me.aim * 3)}`;
       if (groundKey !== p.groundKey || t - p.groundAt > GROUND_S) {
         p.groundKey = groundKey; p.groundAt = t;

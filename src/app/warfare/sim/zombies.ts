@@ -213,6 +213,8 @@ export const RISEN = {
   lunge: TILE * 2.5,
   /** A bitten soldier can't fire for this long (seconds). */
   flinch: 0.55,
+  /** The same for a risen bot's bite on a player: a jolt you can shoot through. At 0.55 of every 0.7 s one dead bot held a newcomer until they died. */
+  botFlinch: 0.15,
   /** What a hit does to a risen soldier, times the damage (dead flesh shrugs off half of it). */
   hurt: 0.5,
   /** Half-width of the lunge cone round your aim (radians). */

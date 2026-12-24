@@ -11,6 +11,7 @@
  *   step(w, 1 / 60);             // fixed steps
  *   w.events                     // shots, hits and kills since the last drain
  */
+import type { Stash } from './stash';
 import { type Arena, arenaTick, createArena, everybody, type PitDay, type PitStash, seesPit } from './arena';
 import { type ArmsHooks, type ArmsState, armsTick, blinded, createArms, dealt, smoked, smokeReach, useArms } from './arms';
 import {
@@ -20,7 +21,7 @@ import {
 import { createRecap, type Recap, recapTick } from './recap';
 import { createTape, screenTick, type Tape } from './warscreen';
 import { createLedger, record, type Ledger } from './ledger';
-import { coverOf, placeProps } from './props';
+import { coverOf, placeProps, stashesOf } from './props';
 import { attachCover, buildAshfall, circleFree, rayToWall, rng, Tile, tileAt, type WarMap } from './map';
 import { batter, blockingOpening, shatterAlong, soldierOpenings, zombieWaypoint, nearestOpening } from './openings';
 import { CLIMB_SPEED, PLANKS_CARRIED } from './houses';
@@ -34,7 +35,7 @@ import { itemDef } from './items';
 import { challengesTick, type Daily } from './challenges';
 import { createExchange, type Exchange, exchangeTick, type MarketMsg } from './exchange';
 import { botPets, type PetBook, type PetId, petsTick } from './pets';
-import { createLoot, deathDrop, lootTick, hasRoomFor, nearestCrate, nearestPile, searchCrate, takeFromPile, zombieDrop, type LootState } from './loot';
+import { createLoot, deathDrop, lootTick, hasRoomFor, nearestCrate, nearestPile, searchCrate, takeFromPile, zombieDrop, type LootState, type Pile } from './loot';
 import {
   BOT_COUNT, COMBAT_TAG_S, HAVEN_RADIUS, inPit, HAVEN_REGEN_PER_S,
   HEAT_HP_STEP, heatAt, MAP_PX, RESPAWN_S, SOLDIER_HP, SOLDIER_RADIUS, SOLDIER_SPEED, SPAWN_SHIELD_S,
@@ -149,6 +150,8 @@ export interface Soldier {
   invRev?: number;
   /** Banked Scrap: yours for good, kept through death (sim/loot.ts bankValuables). */
   scrap?: number;
+  /** What lies safe in Haven, kept through death (sim/stash.ts); players only, made the first time it is opened. */
+  stash?: Stash;
   /** Mags fronts rounds again from this time (sim/shop.ts RATION). */
   rationAt?: number;
   /** Kills to spend on skins and the skins bought, per gun model (sim/skins.ts): yours for good, like the Scrap. */
@@ -376,7 +379,9 @@ export function createWorld(seed: number, bots = BOT_COUNT, startTime = 0, mode:
 
 /** Ashfall with its solid props (sandbags, cars, hedgehogs, lamps, tents) turned into collision and low cover. */
 function withCover(map: WarMap): WarMap {
-  attachCover(map, coverOf(placeProps(map)));
+  const props = placeProps(map);
+  attachCover(map, coverOf(props));
+  map.stash = stashesOf(map, props);
   return map;
 }
 
@@ -482,25 +487,27 @@ export function step(w: World, dt: number): void {
 }
 
 /**
- * The use key on loot: a crate or a pile within reach and nearer than any door takes the press
- * (search the crate, or take what fits from the pile); otherwise it goes to the door as before.
+ * What the use key would search or pick up here, or null when it goes to a door: a shut door nearer than the loot
+ * takes the press. An open one never does, or you could not search the cupboard beside the doorway you stand in.
+ * The prompt on screen asks this too, so what it says is what happens.
  */
-function soldierLoot(w: World, s: Soldier): void {
-  const press = !!s.input.use && !s.usePressed;
-  if (!press) return;
+export function lootAtHand(w: World, s: Soldier): { pile: Pile | null; crate: number | null } | null {
   // A pile you have no room for never keeps you from the crate beside it.
   const near = nearestPile(w, s.x, s.y), pile = near && hasRoomFor(w, s, near) ? near : null;
   const crate = pile ? null : nearestCrate(w, s.x, s.y);
-  if (!pile && crate === null) return;
-  const door = nearestOpening(w, s.x, s.y, d => d.kind === 'door' && !d.broken && d.planks === 0);
-  if (door) {
-    const n = w.map.size;
-    const dd = Math.hypot((door.i % n + 0.5) * TILE - s.x, (Math.floor(door.i / n) + 0.5) * TILE - s.y);
-    const ld = pile ? Math.hypot(pile.x - s.x, pile.y - s.y) : Math.hypot((crate! % n + 0.5) * TILE - s.x, (Math.floor(crate! / n) + 0.5) * TILE - s.y);
-    if (dd < ld) return;
-  }
+  if (!pile && crate === null) return null;
+  const n = w.map.size, middle = (i: number) => Math.hypot((i % n + 0.5) * TILE - s.x, (Math.floor(i / n) + 0.5) * TILE - s.y);
+  const door = nearestOpening(w, s.x, s.y, d => d.kind === 'door' && !d.open && !d.broken && d.planks === 0);
+  if (door && middle(door.i) < (pile ? Math.hypot(pile.x - s.x, pile.y - s.y) : middle(crate!))) return null;
+  return { pile, crate };
+}
+
+function soldierLoot(w: World, s: Soldier): void {
+  if (!s.input.use || s.usePressed) return;
+  const at = lootAtHand(w, s);
+  if (!at) return;
   s.usePressed = true; // the door code sees no new press this step
-  if (pile) takeFromPile(w, s, pile); else searchCrate(w, s, crate!);
+  if (at.pile) takeFromPile(w, s, at.pile); else searchCrate(w, s, at.crate!);
   s.invRev = (s.invRev ?? 0) + 1;
 }
 
@@ -512,7 +519,7 @@ const undeadHooks = {
     victim.combatUntil = w.time + COMBAT_TAG_S;
     // Grabbed: a bitten soldier flinches and can't fire for a moment, so up close the dead win and at
     // range the gun does (the Left 4 Dead rule: an infected that reaches you pins you).
-    victim.nextShotAt = Math.max(victim.nextShotAt, w.time + RISEN.flinch);
+    victim.nextShotAt = Math.max(victim.nextShotAt, w.time + (by.bot && !victim.bot ? RISEN.botFlinch : RISEN.flinch));
     w.events.push({ type: 'bite', target: victim.id });
     record(w.ledger, { t: w.time, kind: 'bite', actor: victim.id, target: by.id, zombieType: 'risen', asZombie: true, x: victim.x, y: victim.y, dmg, hpAfter: Math.max(0, victim.hp - dmg) });
     damageSoldier(w, victim, dmg, by, null);

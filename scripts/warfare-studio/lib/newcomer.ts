@@ -7,7 +7,8 @@
  */
 import { drainLedger, type LedgerEntry } from '../../../src/app/warfare/sim/ledger';
 import { applyBagOp, bestMedicine, reserveAmmo } from '../../../src/app/warfare/sim/bag';
-import { circleFree, holdsLoot } from '../../../src/app/warfare/sim/map';
+import { nearestCrate } from '../../../src/app/warfare/sim/loot';
+import { circleFree, holdsLoot, Tile } from '../../../src/app/warfare/sim/map';
 import { BOT_COUNT, HAVEN_KEEPERS, HAVEN_RADIUS, MAP_PX, SOLDIER_RADIUS, TILE, WEAPONS } from '../../../src/app/warfare/sim/rules';
 import { sellPrice, STOCK } from '../../../src/app/warfare/sim/shop';
 import { addSoldier, canSee, canSeeSoldier, createWorld, idleInput, setInput, step, type Soldier, type World } from '../../../src/app/warfare/sim/world';
@@ -19,6 +20,10 @@ const C = MAP_PX / 2;
 export interface NewcomerReport {
   minutes: number; deaths: number; killedBy: Record<string, number>; lives: number[]; firstDeathS: number | null;
   kills: number; zombieKills: number; crates: number; trips: number; scrap: number; scrapPerTrip: number[]; infections: number; cured: number; stuckS: number; dryS: number; spent: number;
+  /** What happened, when: a beat is anything a player would notice (a fight, a crate, a rank, a horde, a trade). */
+  beats: { t: number; what: string }[];
+  /** Seconds outside Haven, alive, with nothing to shoot in sight. */
+  quietS: number; outS: number; homeS: number; deadS: number;
   /** The best rank of each life, seconds alive to the first new rank, and hordes met and beaten. */
   ranks: number[]; firstRankS: number[]; hordes: number; beaten: number;
 }
@@ -26,7 +31,8 @@ export interface NewcomerReport {
 /** Steps to walk from every tile to the goal tile, breadth first over tiles a soldier fits in. */
 function flow(w: World, gx: number, gy: number): Int32Array {
   const n = w.map.size, dist = new Int32Array(n * n).fill(-1), q: number[] = [];
-  const open = (i: number) => circleFree(w.map, (i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE, SOLDIER_RADIUS);
+  // Doors count as open: whoever walks up to one opens it.
+  const open = (i: number) => w.map.tiles[i] === Tile.Door || circleFree(w.map, (i % n + 0.5) * TILE, (Math.floor(i / n) + 0.5) * TILE, SOLDIER_RADIUS);
   const at = Math.floor(gy / TILE) * n + Math.floor(gx / TILE);
   dist[at] = 0; q.push(at);
   for (let h = 0; h < q.length; h++) {
@@ -39,7 +45,7 @@ function flow(w: World, gx: number, gy: number): Int32Array {
 export function playNewcomer(o: { seed?: number; minutes: number; startTime?: number }): NewcomerReport {
   const w = createWorld(o.seed ?? FRONT_SEED, BOT_COUNT, o.startTime ?? 600), n = w.map.size;
   const me = addSoldier(w, 'new', 'Newcomer', false);
-  const r: NewcomerReport = { minutes: o.minutes, deaths: 0, killedBy: {}, lives: [], firstDeathS: null, kills: 0, zombieKills: 0, crates: 0, trips: 0, scrap: 0, scrapPerTrip: [], infections: 0, cured: 0, stuckS: 0, dryS: 0, spent: 0, ranks: [], firstRankS: [], hordes: 0, beaten: 0 };
+  const r: NewcomerReport = { minutes: o.minutes, deaths: 0, killedBy: {}, lives: [], firstDeathS: null, kills: 0, zombieKills: 0, crates: 0, trips: 0, scrap: 0, scrapPerTrip: [], infections: 0, cured: 0, stuckS: 0, dryS: 0, spent: 0, ranks: [], firstRankS: [], hordes: 0, beaten: 0, beats: [], quietS: 0, outS: 0, homeS: 0, deadS: 0 };
   const crates: { x: number; y: number; i: number }[] = [];
   w.map.tiles.forEach((_t, i) => { if (holdsLoot(w.map, i)) crates.push({ x: (i % n + 0.5) * TILE, y: (Math.floor(i / n) + 0.5) * TILE, i }); });
   const maps = new Map<string, Int32Array>();
@@ -51,19 +57,22 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
   const go = (x: number, y: number): boolean => {
     if (Math.hypot(x - me.x, y - me.y) < TILE * 1.1) { input.mx = input.my = 0; return true; }
     const f = to(x, y), cx = Math.floor(me.x / TILE), cy = Math.floor(me.y / TILE);
-    let best = Infinity, bx = x, by = y;
+    let best = Infinity, bx = x, by = y, next = -1;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if (Math.abs(dx) + Math.abs(dy) !== 1) continue;
       const d = f[(cy + dy) * n + cx + dx];
-      if (d >= 0 && d < best) { best = d; bx = (cx + dx + 0.5) * TILE; by = (cy + dy + 0.5) * TILE; }
+      if (d >= 0 && d < best) { best = d; next = (cy + dy) * n + cx + dx; bx = (cx + dx + 0.5) * TILE; by = (cy + dy + 0.5) * TILE; }
     }
     const a = Math.atan2(by - me.y, bx - me.x);
     input.mx = Math.cos(a); input.my = Math.sin(a);
+    const door = w.map.openings?.get(next);
+    if (door?.kind === 'door' && !door.open && !door.broken) input.use = Math.floor(w.time * 3) % 2 === 0;
     return false;
   };
   const read = (rows: LedgerEntry[]) => {
     for (const e of rows) {
       if (e.actor !== 'new') continue;
+      r.beats.push({ t: e.t - (o.startTime ?? 600), what: e.kind });
       if (e.kind === 'death') {
         r.deaths++; r.lives.push(Math.round(e.t - born)); r.firstDeathS ??= Math.round(e.t - (o.startTime ?? 600));
         const by = e.zombieType ? `the dead (${e.zombieType})` : `soldier (${e.weapon ?? 'gun'})`;
@@ -91,6 +100,7 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
       let foe: { x: number; y: number } | null = null, best = 12 * TILE;
       for (const z of w.zombies) { const d = Math.hypot(z.x - me.x, z.y - me.y); if (d < best && canSee(w, me, z.x, z.y)) { best = d; foe = z; } }
       for (const s of w.soldiers.values()) { const d = Math.hypot(s.x - me.x, s.y - me.y); if (s !== me && s.alive && !s.inSafe && d < best && canSeeSoldier(w, me, s)) { best = d; foe = s; } }
+      if (me.inSafe) r.homeS += 1 / HZ; else { r.outS += 1 / HZ; if (!foe) r.quietS += 1 / HZ; }
       if (!foe) foeSeen = -1; else if (foeSeen < 0) foeSeen = w.time;
       const gun = me.guns[me.active], rounds = gun.ammo + reserveAmmo(me, me.active);
       const med = me.hp < 55 && !me.using ? bestMedicine(me) : null;
@@ -118,13 +128,16 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
       else {
         if (goal && ((w.loot.crates.get(goal.i) ?? 0) > w.time || w.time - goalAt > 40)) { if (w.time - goalAt > 40) skip.set(goal.i, w.time + 300); goal = null; }
         if (!goal) {
+          // The nearest on foot, not through walls.
+          const walk = flow(w, me.x, me.y);
+          const steps = (i: number) => Math.min(...[i, i - 1, i + 1, i - n, i + n].map(k => (walk[k] >= 0 ? walk[k] : Infinity)));
           let bd = Infinity;
           for (const c of crates) {
-            const d = Math.hypot(c.x - me.x, c.y - me.y);
+            const d = steps(c.i);
             if (d < bd && Math.hypot(c.x - C, c.y - C) > HAVEN_RADIUS && (w.loot.crates.get(c.i) ?? 0) <= w.time && (skip.get(c.i) ?? 0) <= w.time) { bd = d; goal = c; goalAt = w.time; }
           }
         }
-        if (goal && go(goal.x, goal.y)) input.use = t % 10 < 3;
+        if (goal) { go(goal.x, goal.y); if (nearestCrate(w, me.x, me.y) !== null) { input.mx = input.my = 0; input.use = t % 10 < 3; } }
       }
       if (foe && !me.inSafe && w.time - foeSeen > REACT_S) {
         const wobble = Math.sin(w.time * 5) * AIM_ERROR;
@@ -137,6 +150,7 @@ export function playNewcomer(o: { seed?: number; minutes: number; startTime?: nu
       if ((input.mx || input.my) && Math.hypot(me.x - lastX, me.y - lastY) < 0.2) r.stuckS += 1 / HZ;
       lastX = me.x; lastY = me.y;
     }
+    if (!me.alive || me.risen) r.deadS += 1 / HZ;
     setInput(w, me.id, { ...input });
     step(w, 1 / HZ);
     w.events.length = 0;

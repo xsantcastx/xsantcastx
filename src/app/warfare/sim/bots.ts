@@ -85,7 +85,7 @@ const SMOKER = 4;
 /** No bot opens fire on a soldier this close to a safe zone's edge, unless that soldier hurt them first. */
 export const GATE_TRUCE = 5 * TILE;
 /** Soldiers a player has to have killed, over their whole career, before bots stop going one Heat easier on them. */
-export const NEW_KILLS = 5;
+export const NEW_KILLS = 20;
 /** Below this much health (armour counts half) they break off, hide and patch up. */
 const HURT = 40;
 /** How far they look for a better place to stand, in tiles. */
@@ -600,7 +600,7 @@ function spotLoot(w: World, s: Soldier, b: BotBrain): void {
   if (w.time < b.crateAt || heatAt(s.x, s.y) < 2 || irradiated(w.time, s.x, s.y)) return;
   if (players.some(o => dist(o, s) < CRATE_SHY)) return;
   const crate = nearestCrate(w, s.x, s.y);
-  if (crate === null) return;
+  if (crate === null || w.map.stash?.has(crate)) return; // cupboards and wrecks are left for people
   b.crateAt = w.time + CRATE_EVERY_S;
   b.goal = { ...centreOf(w.map, crate), hold: 0, crate };
 }
