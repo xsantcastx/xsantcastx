@@ -134,6 +134,10 @@ test('the stash: stored loot outlives your death and the front, and the browser 
   await until('the stash', () => !!a.got['stash']);
   assert.deepEqual(a.got['stash'].pages.map((p: unknown[]) => p.length), [0, 1]);
   assert.ok(!a.me.inv.items.has(gun.uid));
+  assert.deepEqual(a.got['stash'].kits, [null, null, null]);
+  delete a.got['stash'];
+  a.room.send('bag', { op: 'kitSave', n: 1 });
+  await until('the kit', () => !!a.got['stash']?.kits[1]);
   delete a.got['stash'];
   await sleep(300);
   assert.ok(!a.got['stash'], 'nothing changed, nothing sent');
@@ -146,6 +150,7 @@ test('the stash: stored loot outlives your death and the front, and the browser 
   await until('the stash again', () => !!again.got['stash']);
   assert.deepEqual(again.got['stash'].pages.map((p: unknown[]) => p.length), [0, 1]);
   assert.equal(again.got['stash'].items[0][1], 'hornet');
+  assert.ok(again.got['stash'].kits[1].wear.gun1, 'the kit too');
 });
 
 test('the secret itself is never stored or sent to anyone', async () => {

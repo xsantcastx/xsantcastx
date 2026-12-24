@@ -3,6 +3,8 @@
  * never scrolls. The Bag's own drag, cards and item squares do the rest (bag-ui.ts); this draws the page and its tabs.
  */
 import { STASH_PAGES, type StashOp } from '../sim/stash';
+import { itemDef } from '../sim/items';
+import type { KitLine } from '../sim/kits';
 import type { BagCell } from './bag-ui';
 import type { Translate } from './social';
 
@@ -15,6 +17,8 @@ export interface StashView {
   /** Scrap for the next page, or null when you have them all. */
   next: number | null;
   scrap: number;
+  /** Your saved kits (sim/kits.ts), null for an empty one; missing when the server has none. */
+  kits?: ({ lines: KitLine[]; on: boolean } | null)[];
 }
 
 /** Put an item's square where it lies in a grid of --cell squares, turned or not. */
@@ -38,13 +42,19 @@ export class StashPage {
   /** The page on show. */
   page = 0;
   private readonly tabs: HTMLElement;
+  /** Your saved kits stand where the page does. */
+  private readonly kits: HTMLElement;
+  private readonly safe: HTMLElement;
+  kitsOn = false;
+  /** The kit whose Save was pressed once: the next press writes over it. */
+  private over = -1;
   private view: StashView | null = null;
   /** A page just bought: shown as soon as it is there. */
   private want = 0;
   /** Phones: the first tap on the page for sale says what it costs, the second buys it. */
   private armed = false;
 
-  constructor(stage: HTMLElement, private readonly t: Translate, private readonly touch: boolean, private readonly square: (parent: HTMLElement, it: BagCell) => HTMLElement, private readonly op: (op: StashOp) => boolean) {
+  constructor(stage: HTMLElement, private readonly t: Translate, private readonly touch: boolean, private readonly square: (parent: HTMLElement, it: BagCell) => HTMLElement, private readonly op: (op: StashOp) => boolean, private readonly face: (parent: HTMLElement, id: string) => void) {
     this.panel = make('div', 'wf-b-panel wf-b-stash', stage);
     this.panel.setAttribute('role', 'dialog');
     this.panel.setAttribute('aria-label', t('warfare.stash.title'));
@@ -53,11 +63,17 @@ export class StashPage {
     this.tabs = make('div', 'wf-b-stabs', this.panel);
     this.grid = make('div', 'wf-b-grid', this.panel);
     this.grid.dataset['zone'] = 'stash';
-    make('p', 'wf-b-safe', this.panel, t('warfare.stash.safe'));
+    this.kits = make('div', 'wf-b-kits', this.panel);
+    this.safe = make('p', 'wf-b-safe', this.panel);
   }
 
   render(v: StashView): void {
     this.view = v;
+    if (!v.kits) this.kitsOn = false;
+    this.panel.classList.toggle('wf-b-kitting', this.kitsOn);
+    this.panel.style.setProperty('--rows', String(v.rows));
+    this.safe.textContent = this.t(!this.kitsOn ? 'warfare.stash.safe' : v.kits!.some(k => k?.lines.some(l => l.lack)) ? 'warfare.kit.missing' : 'warfare.kit.hint');
+    if (this.kitsOn) { this.drawKits(v.kits!); return; }
     if (this.want && v.pages[this.want]) { this.page = this.want; this.want = 0; }
     this.page = Math.min(this.page, v.pages.length - 1);
     this.drawTabs(v);
@@ -69,6 +85,47 @@ export class StashPage {
       layAt(b, it);
       b.dataset['from'] = 'stash';
     }
+  }
+
+  get hasKits(): boolean { return !!this.view?.kits; }
+
+  showKits(on: boolean): void { this.kitsOn = on; this.over = -1; }
+
+  /** One row a kit: its pictures (red: you no longer have it), Save, and the one big button. */
+  private drawKits(kits: NonNullable<StashView['kits']>): void {
+    const t = this.t;
+    this.kits.replaceChildren();
+    const button = (row: HTMLElement, cls: string, text: string, id: string, press: () => void) => {
+      const b = make('button', `wf-b-btn ${cls}`, row, text);
+      b.type = 'button';
+      b.dataset['testid'] = id;
+      b.addEventListener('click', press);
+    };
+    kits.forEach((kit, n) => {
+      const row = make('div', 'wf-b-kit', this.kits);
+      row.dataset['testid'] = `wf-kit-${n + 1}`;
+      const pics = make('div', 'wf-b-kpics', row);
+      const lines = [...kit?.lines ?? []].sort((a, b) => Number(b.lack) - Number(a.lack));
+      // A long gun is as wide as two. What has no room is a number at the end; what you lack comes first, so it is seen.
+      const wide = (id: string) => (itemDef(id)!.w >= 3 && itemDef(id)!.gun ? 2 : 1), all = lines.reduce((sum, l) => sum + wide(l.id), 0);
+      let room = all > KIT_PICS ? KIT_PICS - 1 : KIT_PICS, shown = 0;
+      for (const l of lines) {
+        if (wide(l.id) > room) break;
+        room -= wide(l.id); shown++;
+        const p = make('div', `wf-b-kpic${l.lack ? ' wf-b-lack' : ''}${wide(l.id) > 1 ? ' wf-b-kwide' : ''}`, pics), name = t(`warfare.item.${l.id}`);
+        p.dataset['id'] = l.id;
+        p.title = l.lack ? t('warfare.kit.lack', { name }) : name;
+        this.face(p, l.id);
+        if (l.qty > 1) make('span', 'wf-b-qty', p, String(l.qty));
+      }
+      if (shown < lines.length) make('div', 'wf-b-kpic wf-b-kmore', pics, `+${lines.length - shown}`);
+      const foot = make('div', 'wf-b-kfoot', row);
+      make('span', 'wf-b-kname', foot, t('warfare.kit.name', { n: n + 1 }));
+      const save = () => { this.over = -1; this.op({ op: 'kitSave', n }); };
+      if (!kit) { button(foot, 'wf-b-kwear', t('warfare.kit.saveNow'), `wf-kit-save-${n + 1}`, save); return; }
+      button(foot, 'wf-b-ksave', t(this.over === n ? 'warfare.kit.replace' : 'warfare.kit.save'), `wf-kit-save-${n + 1}`, () => { if (this.over === n) { save(); return; } this.over = n; this.drawKits(kits); });
+      button(foot, `wf-b-kwear${kit.on ? ' on' : ''}`, t(kit.on ? 'warfare.kit.on' : 'warfare.kit.wear'), `wf-kit-wear-${n + 1}`, () => { this.over = -1; this.op({ op: 'kitWear', n }); });
+    });
   }
 
   private drawTabs(v: StashView): void {
@@ -118,4 +175,6 @@ export class StashPage {
   find(uid: number): BagCell | undefined { return this.view?.pages.flat().find(i => i.uid === uid); }
 }
 
+/** Pictures on a kit's one line: what a phone shows at a size you can tell apart. */
+const KIT_PICS = 9;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];

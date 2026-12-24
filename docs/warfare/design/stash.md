@@ -26,6 +26,7 @@ die, I die poor out there and rich in here."
    medicine and grenades. "Sort" joins stacks and tidies up.
 4. Pages I to V are tabs, so nothing scrolls. Two are yours from the start; the next one shows its price.
 5. What is in the stash is yours even if you die. What you carry is not.
+6. "Kits" beside "Store loot" turns the page into three saved kits: see [saved-kits.md](saved-kits.md).
 
 ## Rules and numbers
 
@@ -70,4 +71,4 @@ medicine, each death costs about a minute, and the room is limited.
 
 ## Open questions
 
-Not built, on the ideas board: a pocket that survives death, saved kits to put on in one click, raids with a way out to reach.
+None. The owner said no to a pocket that survives death (2026-12-24), and yes to saved kits (built) and raids (their own work).

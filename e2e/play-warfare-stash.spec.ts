@@ -1,6 +1,6 @@
 /**
  * play-warfare-stash.spec.ts — the stash in Haven: E opens it beside the Bag, one click moves a thing across, and what
- * lies in it is still yours after closing the page and after dying. It never scrolls on a phone.
+ * lies in it is still yours after closing the page and after dying. A saved kit goes on in one click. It never scrolls on a phone.
  */
 import { expect, type Page, test } from '@playwright/test';
 
@@ -76,6 +76,36 @@ test('store loot, take it back, buy a page, and keep it all through a reload and
   await expect(kept(page, 'plate_carrier')).toHaveCount(0);
 });
 
+test('save a kit, die, and put it on again in one click', async ({ page }) => {
+  test.setTimeout(180_000);
+  await start(page);
+  await call(page, h => { h.give('plate_carrier'); h.give('helmet_combat'); h.give('plate_carrier'); });
+  await open(page);
+  // Out of the stash onto a bare body: one plate worn, the other one stays in.
+  await page.getByTestId('wf-stash-all').click();
+  await kept(page, 'plate_carrier').first().click();
+  await kept(page, 'helmet_combat').click();
+  await expect.poll(() => stored(page)).toEqual([['plate_carrier'], []]);
+  await page.getByTestId('wf-kits-open').click();
+  await page.getByTestId('wf-kit-save-1').click();
+  await expect(page.getByTestId('wf-kit-wear-1')).toHaveText('On');
+  await call(page, h => h.stageDuel());
+  await expect.poll(() => call(page, h => h.state().alive), slow).toBe(false);
+  await page.reload();
+  await ready(page);
+  await open(page);
+  await page.getByTestId('wf-kits-open').click();
+  await expect(page.getByTestId('wf-kit-1').locator('.wf-b-lack')).toHaveAttribute('data-id', 'helmet_combat');
+  await page.getByTestId('wf-kit-wear-1').click();
+  await expect(page.getByTestId('wf-kit-wear-1')).toHaveText('On');
+  await expect.poll(() => call(page, h => h.stash().pages.flat().some(i => i.id === 'plate_carrier'))).toBe(false);
+  // Saving over a kit asks first.
+  await page.getByTestId('wf-kit-save-1').click();
+  await expect(page.getByTestId('wf-kit-save-1')).toHaveText('Replace?');
+  await page.getByTestId('wf-kit-save-1').click();
+  await expect(page.getByTestId('wf-kit-1').locator('.wf-b-lack')).toHaveCount(0);
+});
+
 for (const [width, height] of [[750, 342], [390, 664], [360, 600]] as const) test(`the stash fits a ${width} x ${height} phone without scrolling`, async ({ browser }) => {
   test.setTimeout(120_000);
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
@@ -92,16 +122,22 @@ for (const [width, height] of [[750, 342], [390, 664], [360, 600]] as const) tes
   await page.getByTestId('wf-stash').locator('[data-page="0"]').tap();
   await mine(page, 'red_dot').tap();
   await expect(kept(page, 'red_dot')).toBeVisible();
-  const out = await page.evaluate(() => {
+  const cut = () => page.evaluate(() => {
     const stage = document.querySelector('.wf-b-stage')!, bad: string[] = [];
     if (stage.scrollHeight > stage.clientHeight + 1 || getComputedStyle(stage).overflowY !== 'hidden') bad.push('scrolls');
     for (const p of document.querySelectorAll('.wf-b-stash, .wf-b-main')) for (const e of [p, ...p.querySelectorAll('button')]) {
+      if (!(e as HTMLElement).offsetParent && e.tagName === 'BUTTON') continue; // the page behind the kits
       const r = e.getBoundingClientRect(), q = p.getBoundingClientRect();
       if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) bad.push(`off screen: ${e.className}`);
       if (e.tagName === 'BUTTON' && !e.classList.contains('wf-b-close') && (r.right > q.right - 8 || r.width < 44 || r.height < 44)) bad.push(`small or cut: ${e.textContent}`);
     }
+    for (const k of document.querySelectorAll('.wf-b-kit')) if (k.scrollHeight > k.clientHeight + 1 || k.scrollWidth > k.clientWidth + 20) bad.push(`kit cut: ${k.scrollWidth}x${k.scrollHeight} in ${k.clientWidth}x${k.clientHeight}`);
     return bad;
   });
-  expect(out).toEqual([]);
+  expect(await cut()).toEqual([]);
+  await page.getByTestId('wf-kits-open').tap();
+  await page.getByTestId('wf-kit-save-1').tap();
+  await expect(page.getByTestId('wf-kit-wear-1')).toBeVisible();
+  expect(await cut()).toEqual([]);
   await context.close();
 });
