@@ -175,6 +175,8 @@ export interface GameHost {
   /** Where the Bag screen and its phone button go (bag-ui.ts). */
   bag: HTMLElement;
   /** Where the three cards of a new skill point go (skill-cards.ts), and the skill tree's screen (skill-ui.ts). */
+  /** The button over the health orb that opens the skill tree. */
+  level: HTMLButtonElement;
   cards: HTMLElement;
   skills: HTMLElement;
   /** Where the button that turns you into your creature goes (beast-hud.ts). */
@@ -468,6 +470,18 @@ export class WarfareGame {
       this.tree = new m.SkillTreeScreen(this.host.skills, { t: this.host.t, touch: this.host.touch, live: !!this.net, siege: !!this.world.siege, close: () => this.setSkills(false), act: op => this.skillOp(op) });
       this.tree.opened(this.me.skills);
     }).catch(err => { console.warn('[warfare] the skill tree did not load', err); this.setSkills(false); });
+  }
+
+  private levelWas = '';
+
+  /** The way into the skill tree on the health orb: away at 0, lit while a point waits. */
+  private showLevel(n: number, waiting: boolean): void {
+    if (this.levelWas === (this.levelWas = `${n}:${waiting}`)) return;
+    const b = this.host.level;
+    b.hidden = !n;
+    b.classList.toggle('wf-lvl-new', waiting);
+    b.title = `${this.host.t('warfare.skills.title')} · ${this.host.t('warfare.skills.level', { n })}`;
+    b.setAttribute('aria-label', b.title);
   }
 
   private skillOp(op: SkillOp): void {
@@ -1936,6 +1950,7 @@ export class WarfareGame {
     if (this.treeOpen && (!living || this.pit)) this.setSkills(false);
     if (this.treeOpen) this.tree?.update(me.skills, me.inSafe);
     this.cards.update(living && !this.pit && !this.world.battle && !this.bag.isOpen && !this.treeOpen && !this.inspecting ? points : null, me.skills, !!this.world.siege);
+    this.showLevel(living && !this.pit && !this.world.battle ? levelOf(me) : 0, points > 0);
     if (!me.alive) this.cards.died();
     this.showBeast(living && !this.pit && this.war);
     this.drawHitArcs();
@@ -3037,7 +3052,7 @@ export class WarfareGame {
       skills: () => ({ level: levelOf(this.me), build: this.me.skills?.build ?? null, left: pointsLeft(this.me), got: [...this.me.skills?.got ?? []] }),
       openSkills: () => this.setSkills(true),
       /** A new life after one that ended with these skills (playtests). */
-      reborn: (got: string[]) => { this.me.skills = wiped({ xp: 0, got }); this.cards.died(); },
+      reborn: (got: string[]) => { this.me.skills = wiped({ xp: 0, got }); this.me.hp = SOLDIER_HP; this.cards.died(); },
       /** Your creature: which, whether you are it, its charge, health, hits and big moves, and the line the guide says. */
       beast: () => { const on = beastOn(this.me); return { form: formOf(this.me), on: on && { id: on.id, hp: on.hp, max: on.max, hits: on.hits, moves: on.moves, left: on.until - this.world.time }, charge: this.me.beast?.charge ?? null, hint: this.formHints.now }; },
       /** Set its charge (screenshots). */
