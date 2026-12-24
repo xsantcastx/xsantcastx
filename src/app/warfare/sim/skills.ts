@@ -16,7 +16,7 @@ import type { Soldier, World } from './world';
 import type { UndeadKind } from './zombies';
 
 /** Points a kill is worth: a soldier is six of the dead; the King and the Foreman are an evening's work. */
-export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, crawler: 1, brute: 6, howler: 3, risen: 2, king: 25, foreman: 25, soldier: 6 };
+export const POINTS: Readonly<Record<UndeadKind, number>> & { soldier: number } = { walker: 1, runner: 1, bloater: 2, crawler: 1, brute: 6, howler: 3, risen: 2, king: 25, foreman: 25, lamplighter: 12, soldier: 6 };
 /** The last level, and so 39 points for the 120 skills: about two roads of the six, so no two soldiers are alike. */
 export const MAX_LEVEL = 40;
 /**
@@ -79,7 +79,7 @@ export const less = (pct: number): number => 1 - pct / 100;
 
 /** `s` killed something worth `points`. True when it was a new level. */
 export function grow(w: World, s: Soldier, points: number): boolean {
-  if (s.bot || !s.alive || s.risen || s.pit) return false;
+  if (s.bot || !s.alive || s.risen || s.pit || w.battle) return false; // a zone battle has a price list of its own (sim/battle.ts)
   const was = levelOf(s);
   s.skills = { ...s.skills, xp: (s.skills?.xp ?? 0) + points, got: s.skills?.got ?? [] };
   const level = levelOf(s);

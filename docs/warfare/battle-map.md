@@ -42,4 +42,4 @@ what the hive spawns) are not here; they belong to the Zombies vs Humans mode.
 - Haven, the outposts, the war's points, the meltdown, heat and `spawnZombie` still use Ashfall's places: a battle must not run them.
 - Districts follow the map on screen: `useDistricts(map)`, called by the scene. A new look needs a line in `BY_ID`,
   `SAYS` (street-paint), `GROWS` (scenery) and `LANDMARKS`.
-- To walk round it: a test browser with localStorage `xw.map = battle`, then `__warfare.goPlace('hive')`.
+- To walk round it: `/play/warfare?mode=battle`, and in a test browser `__warfare.goPlace('hive')`.

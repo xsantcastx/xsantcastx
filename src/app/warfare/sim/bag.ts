@@ -14,6 +14,8 @@
 import type { BuildId } from './builds';
 import { type ArenaOp, arenaOp } from './arena';
 import { type SiegeOp, siegeOp } from './siege';
+import { type BattleOp, battleOp } from './battle';
+import { tempered } from './anvil';
 import { readyThrowable } from './arms';
 import { gunRecord, nameGun } from './guns';
 import {
@@ -70,7 +72,9 @@ export type BagOp =
   | StashOp
   | ArenaOp
   // Zombies vs Humans: be the first zombie, or play the next night now (sim/siege.ts).
-  | SiegeOp;
+  | SiegeOp
+  // The zone battle: pick a side, build, order the monsters about (sim/battle.ts).
+  | BattleOp;
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
@@ -139,7 +143,7 @@ export function handStats(w: World, s: Soldier, k: 0 | 1 = s.active): GunStats {
   const g = s.guns[k];
   if (inPit(s.x, s.y)) return gunStats(g.id, []); // lent by the Arena
   const rec = gunRecord(w.armory, g.serial);
-  return powered(s, gunStats(g.id, rec ? rec.attachments.map(a => a.id) : []));
+  return tempered(rec, powered(s, gunStats(g.id, rec ? rec.attachments.map(a => a.id) : [])));
 }
 
 /** A gun's numbers with this soldier's skills on top (sim/skills.ts). */
@@ -201,8 +205,13 @@ export function bareSlot(s: Soldier, id: string): EquipSlot | null {
   return slot && !equipped(s.inv, slot) ? slot : null;
 }
 
+/** What a bag does in a zone battle. The rest is Haven's, and the shops there go by a spot that is an open street on this map. */
+const FIELD_OPS: ReadonlySet<BagOp['op']> = new Set<BagOp['op']>(['move', 'equip', 'attach', 'detach', 'drop', 'take', 'use']);
+
 /** Apply one action from the Bag screen. False (and nothing changed) when it is not allowed. */
 export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
+  if (op.op === 'battle') return !!w.battleHooks && battleOp(w, s, op, w.battleHooks);
+  if (w.battle && !FIELD_OPS.has(op.op)) return false;
   if (op.op === 'arena') return arenaOp(w, s, op);
   if (op.op === 'siege') return siegeOp(w, s, op);
   if (!s.alive || s.risen || s.pit) return false;
@@ -433,9 +442,11 @@ export function learnGuns(w: World, atts: Record<string, string[]>, items: reado
 export function bagState(w: World, s: Soldier): BagStateMsg {
   const paint = gunPaint(w, [...s.guns, ...s.inv.items.values()]);
   const names: Record<string, string> = {};
+  const forged: Record<string, 1 | 2 | 3> = {};
+  if (w.siege) for (const i of s.inv.items.values()) { const n = i.serial && gunRecord(w.armory, i.serial)?.forged; if (n) forged[i.serial!] = n; }
   for (const i of s.inv.items.values()) { const name = i.serial && gunRecord(w.armory, i.serial)?.name; if (name) names[i.serial!] = name; }
   return {
-    skins: s.skins ?? {}, paint, names, ...(s.pets ? { pets: s.pets } : {}),
+    skins: s.skins ?? {}, paint, names, ...(w.siege ? { forged } : {}), ...(s.pets ? { pets: s.pets } : {}),
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
     equip: { ...s.inv.equip }, atts: gunParts(w, s.inv.items.values()), scrap: s.scrap ?? 0, ...(s.using ? { using: [s.using.id, s.using.until] as [string, number] } : {}),
     ...(s.banner ? { banner: s.banner } : {}), ...(s.days?.length ? { days: s.days } : {}),
@@ -457,6 +468,7 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
   s.days = m.days;
   s.pets = m.pets;
   learnPaint(w, [...s.guns, ...s.inv.items.values()], m.paint);
+  if (m.forged) for (const i of s.inv.items.values()) { const r = i.serial && w.armory.guns.get(i.serial); if (r) r.forged = m.forged[i.serial!]; }
   // A server from before names in the bag says nothing of them.
   if (m.names) for (const i of s.inv.items.values()) { const r = i.serial && w.armory.guns.get(i.serial); if (r) r.name = m.names[i.serial!] ?? null; }
   s.invRev = (s.invRev ?? 0) + 1;

@@ -42,8 +42,8 @@ All in `SIEGE` and `DEAD` (`sim/siege.ts`), each with its reason beside it.
 | seats | 12 | Enough for a group of friends and a side of dead; phones draw it. |
 | night | 10 min | The city's own night. |
 | first zombies | 1, or 2 above 7 soldiers, 250 health | Alone against everybody. |
-| others who turned | 90 health, bite 15, back after 8 s | There is no end of them, so each is worth less than the war's risen. |
-| wave | every 60 s, 7 and 5 more each time, 12% tougher, 40 at once | Bots alone win 13 of 24 simulated nights; the lost ones end after 6.8 to 10 minutes. |
+| others who turned | 130 health, bite 15, back after 8 s | There is no end of them, so each is worth less than the war's risen. |
+| wave | every 60 s, 7 and 5 more each time, 45% of the first one's health on top, 40 at once | The pace the Anvil sets ([black-anvil.md](black-anvil.md)): bots alone win 28 of 48 simulated nights. |
 | human health | 12 a second after 5 s without a scratch | No walk home to a doctor here. |
 
 | New dead | From wave | What it does |
@@ -80,4 +80,5 @@ Nothing is saved or taken home: no Scrap, no loot, no record, and today's kills 
 ## Open questions
 
 - Balance is measured with bots only. Watch who wins when people play.
-- Next: the zone battle on its own map, with turrets, and a hive whose monsters take orders.
+- Guns made stronger during the night: [black-anvil.md](black-anvil.md). The secret: [lamplighter.md](lamplighter.md).
+- The zone battle on its own map has a card of its own: `zone-battle.md`.

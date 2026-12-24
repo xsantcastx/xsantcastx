@@ -5,6 +5,11 @@
 import { isHuman, type SiegeRow, type SiegeView } from '../sim/siege';
 import type { Soldier } from '../sim/world';
 import type { ChipTone } from './hud-dom';
+import type { WarEvent } from '../sim/world';
+import type { ZombieKind } from '../sim/zombies';
+
+/** The dead with a sign and a wide health bar. */
+export const BOSSES: ReadonlySet<ZombieKind | undefined> = new Set<ZombieKind | undefined>(['king', 'foreman', 'lamplighter']);
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -34,4 +39,22 @@ export function siegeNotice(v: SiegeView, me: Soldier, now: number, t: T): { tex
   if (me.risen || !me.alive) return { text: t(v.humans === 1 ? 'warfare.siege.hunt1' : 'warfare.siege.hunt', { n: v.humans, time }), tone: 'alert' };
   if (v.humans === 1) return { text: t('warfare.siege.alone', { time }), tone: 'alert' };
   return { text: t(v.wave ? 'warfare.siege.night' : 'warfare.siege.dusk', { wave: v.wave, n: v.humans, time }), tone: v.humans <= 3 ? 'alert' : 'warn' };
+}
+
+/** What a step at the Anvil or of the secret says: with a `sub` it is big news, without one a line; null is left to the sound and the picture. */
+export function secretNews(e: Extract<WarEvent, { type: 'secret' }>, me: string, t: T, gun: string): { text: string; sub?: string } | null {
+  const mine = e.who === me, name = e.name ?? '?', n = e.n;
+  switch (e.what) {
+    case 'forged': return mine ? { text: t('warfare.anvil.done', { gun: t(`warfare.gun.${gun}`), n }), sub: t(`warfare.anvil.gain${n}`) } : null;
+    case 'hint': return { text: t('warfare.secret.hint'), sub: t('warfare.secret.hintSub') };
+    case 'lantern': return n > 2 ? null : { text: mine ? t('warfare.secret.youLit', { n }) : t('warfare.secret.lit', { name, n }) };
+    case 'awake': return { text: t('warfare.secret.awake'), sub: t('warfare.secret.awakeSub', { n }) };
+    case 'called': return { text: t('warfare.secret.called'), sub: t('warfare.secret.calledSub') };
+    case 'came': return { text: t('warfare.secret.came'), sub: t('warfare.secret.cameSub') };
+    case 'laid': return { text: t('warfare.secret.laid'), sub: t('warfare.secret.laidSub') };
+    case 'drummer': return mine && n < 3 ? { text: t('warfare.secret.drummer', { n }) } : null;
+    case 'march': return mine ? { text: t('warfare.secret.march'), sub: t('warfare.secret.marchSub', { n }) } : { text: t('warfare.secret.marchOf', { name }) };
+    case 'gave': return mine ? { text: t('warfare.secret.gave') } : null;
+    default: return null;
+  }
 }
