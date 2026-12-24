@@ -4,10 +4,9 @@
  * bare paving. One flat mesh, one picture, one draw call; nothing here can be bumped into.
  */
 import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshStandardMaterial, SRGBColorSpace } from 'three';
-import { Tile, tileAt, type WarMap } from '../../sim/map';
-import { inPit, MAP_TILES, TILE } from '../../sim/rules';
-import { TERRITORIES } from '../../sim/territory';
-import { districtAt } from './districts';
+import { pitTile, Tile, tileAt, type WarMap } from '../../sim/map';
+import { MAP_TILES } from '../../sim/rules';
+import { districtAt, homesOf } from './districts';
 import { lit } from './lit';
 import { hash } from './pile';
 import type { Surfaces } from './surfaces';
@@ -22,7 +21,7 @@ const SIZE: Readonly<Record<Mark, readonly [number, number]>> = {
 };
 /** What lies in the middle of a street, by district. */
 const SAYS: Readonly<Record<string, readonly Mark[]>> = {
-  haven: ['oil'], docks: ['hatch', 'arrow', 'oil', 'slow'], plant: ['trefoil', 'keepout', 'skid', 'hatch'], rail: ['oil', 'stop'], woods: ['skid', 'outline'],
+  haven: ['oil'], hive: ['outline', 'skid', 'oil'], docks: ['hatch', 'arrow', 'oil', 'slow'], plant: ['trefoil', 'keepout', 'skid', 'hatch'], rail: ['oil', 'stop'], woods: ['skid', 'outline'],
   base: ['hatch', 'stop', 'keepout', 'arrow'], suburbs: ['hopscotch', 'slow', 'skid', 'oil'], mall: ['bays', 'arrow', 'bays', 'outline'], hospital: ['cross', 'slow', 'outline', 'cross'],
 };
 /** What stands at the crossing a district is named for, under its flag. */
@@ -37,12 +36,12 @@ export function planPaint(map: WarMap): Laid[] {
   const out: Laid[] = [], mid = MAP_TILES / 2;
   const lay = (mark: Mark, x: number, z: number, turned: boolean) => {
     const [w, h] = SIZE[mark], hw = (turned ? h : w) / 2 - 0.05, hh = (turned ? w : h) / 2 - 0.05;
-    for (const [dx, dz] of [[0, 0], [-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]]) if (tileAt(map, Math.floor(x + dx), Math.floor(z + dz)) !== Tile.Road || inPit((x + dx) * TILE, (z + dz) * TILE)) return;
+    for (const [dx, dz] of [[0, 0], [-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]]) if (tileAt(map, Math.floor(x + dx), Math.floor(z + dz)) !== Tile.Road || pitTile(map, Math.floor(x + dx), Math.floor(z + dz))) return;
     out.push({ mark, x, z, turned });
   };
   for (let by = 0; by < map.size; by += 12) for (let bx = 0; bx < map.size; bx += 12) {
     const cx = bx + 1.5, cz = by + 1.5, here = districtAt(cx, cz).id;
-    const named = HOME[here] && TERRITORIES.some(t => t.id === here && Math.hypot(t.x / TILE - cx, t.y / TILE - cz) < 4);
+    const named = HOME[here] && homesOf().some(h => h.id === here && Math.hypot(h.x - cx, h.y - cz) < 4);
     if (named) lay(HOME[here], cx, cz, false);
     for (const turned of [false, true]) {
       // From this crossing to the next, `s` tiles along.
@@ -54,7 +53,7 @@ export function planPaint(map: WarMap): Laid[] {
       }
       if (d.id === 'rail' && !turned) continue; // the tracks run there
       const near = Math.hypot(mx - mid, mz - mid);
-      if (near > 10 && near < 17) lay('haven', ...at(6.2), turned);
+      if (!map.battle && near > 10 && near < 17) lay('haven', ...at(6.2), turned);
       else if (k < 0.85) lay(says[Math.floor((k / 0.85) * says.length)], ...at(6.2), turned);
     }
   }

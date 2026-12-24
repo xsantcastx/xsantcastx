@@ -313,6 +313,11 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > Haven keep what you store, also when you die (`sim/stash.ts`). Five pages of 10 x 6, two free, the rest for Scrap. Online
 > it is a message of its own and needs no new protocol number. Card `docs/warfare/design/stash.md`.
 >
+> **2026-12-24, Warfare: a bigger map for zone battles (owner: "we need a bigger map ... Battlefield style"):** 195 x 195
+> tiles beside Ashfall, which is unchanged: seven zones, a safe base for the humans, a hive, and an empty third base for
+> the robots (`sim/battle-map.ts`). Not in the game yet: the Zombies vs Humans mode brings the rules that open it. Notes
+> and numbers `docs/warfare/battle-map.md`.
+>
 > **2026-12-24, Warfare invite link (ideas board 83, owner: yes):** Invite a friend in Haven shares or copies a link; whoever
 > opens it lands in your party (`sim/party.ts` `join`), and waits for you if you are away. Online only, no new protocol
 > number. Card `docs/warfare/design/party-link.md`.

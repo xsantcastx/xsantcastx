@@ -7,10 +7,10 @@
  * hides anything the plan of the building would have shown you. The sim knows nothing of roofs.
  */
 import { BufferAttribute, BufferGeometry, Color, DataTexture, FloatType, Group, Mesh, MeshStandardMaterial, NearestFilter, RedFormat } from 'three';
-import { Tile, type WarMap } from '../../sim/map';
-import { inPit, TILE } from '../../sim/rules';
+import { pitTile, Tile, type WarMap } from '../../sim/map';
 import { districtAt } from './districts';
 import { arena, hearths, landmarks, rails, streetLamps } from './landmarks';
+import { hearts } from './hearts';
 import type { Glow } from './light-map';
 import { CAP, lit } from './lit';
 import { GLOW, GLOWS, hash, PAINT, PAINTS, Pile } from './pile';
@@ -42,7 +42,7 @@ function buildings(map: WarMap): Room[] {
       for (const j of [k - 1, k + 1, k - n, k + n]) if (j >= 0 && j < n * n && !done[j] && part(j)) { done[j] = 1; open.push(j); }
     }
     const w = r.x1 - r.x0 + 1, h = r.y1 - r.y0 + 1;
-    if (floor > 1 && Math.min(w, h) > 2 && Math.max(w, h) < 11 && count > 0.8 * w * h && !inPit((r.x0 + w / 2) * TILE, (r.y0 + h / 2) * TILE)) out.push(r);
+    if (floor > 1 && Math.min(w, h) > 2 && Math.max(w, h) < 11 && count > 0.8 * w * h && !pitTile(map, Math.floor(r.x0 + w / 2), Math.floor(r.y0 + h / 2))) out.push(r);
   }
   return out;
 }
@@ -134,6 +134,7 @@ export function buildRoofs(map: WarMap, sf: Surfaces): Roofs {
   hearths(map, list, walkIn, p, glows);
   rails(map, list, p);
   arena(map, list, p, glows);
+  hearts(map, list, p, glows);
   const left = new Float32Array(Math.max(1, list.length)).fill(1);
   const fade = new DataTexture(left, left.length, 1, RedFormat, FloatType);
   fade.minFilter = fade.magFilter = NearestFilter;
