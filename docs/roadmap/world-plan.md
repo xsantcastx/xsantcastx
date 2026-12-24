@@ -121,6 +121,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > before they land. The killing shot takes a Legendary (his crown, or thermal goggles); bots wear him down but leave
 > the kill to players. `sim/king.ts`, `client/king3d.ts`, card `docs/warfare/design/zombie-king.md`. The protocol number
 > stays. Lore line waits for the owner's review.
+> 2026-12-24: his browser test failed about half the time. The test only: its soldier had made-up health, levelling up put it
+> back to 100, and the horde killed him. `stageKing` with a health now stages the King alone (15 of 15 runs pass).
 >
 > **2026-12-23, Warfare with friends (owner: "I'm dying to test this with my friends"):** the server now sends everything
 > the solo game shows: how others are dressed and armed, loot on the ground, prices on heads, the supply drop, your own
