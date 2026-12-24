@@ -6,7 +6,7 @@
  * cannot leave a browser with half the truth. Nobody is sent more than the solo game would show them.
  * Pure TypeScript, no DOM: builders run on the server, `apply…` in the browser.
  */
-import { gunParts, itemFrom, itemView, learnGuns } from './bag';
+import { gunPaint, gunParts, itemFrom, itemView, learnGuns, learnPaint } from './bag';
 import { LOOT_REACH } from './loot';
 import { carried, type Head, type HeadOnBody, linesOn, type PriceLine } from './bounty';
 import { type GunRecord, gunRecord } from './guns';
@@ -102,7 +102,7 @@ export function groundFor(w: World, me: Soldier, names?: ReadonlyMap<string, str
   };
   const piles = w.loot.piles.filter(known).map((p): GroundMsg['piles'][number] => {
     gunParts(w, p.items, parts);
-    for (const { serial } of p.items) { const skin = serial && gunRecord(w.armory, serial)?.skin; if (skin) skins[serial!] = skin; }
+    gunPaint(w, p.items, skins);
     const v: [number, number, number, ItemView[], number] = [p.id, round(p.x), round(p.y), p.items.map(itemView), round(Math.min(p.until, w.time + 1e6))];
     return p.of ? [...v, p.of] : v;
   });
@@ -113,7 +113,7 @@ export function groundFor(w: World, me: Soldier, names?: ReadonlyMap<string, str
 
 export function applyGround(w: World, m: GroundMsg): void {
   learnGuns(w, m.parts, m.piles.flatMap(p => p[3]));
-  for (const serial of Object.keys(m.parts)) { const g = gunRecord(w.armory, serial); if (g) g.skin = m.skins?.[serial]; }
+  learnPaint(w, Object.keys(m.parts).map(serial => ({ serial })), m.skins);
   w.loot.piles = m.piles.map(([id, x, y, items, until, of]) => ({ id, x, y, items: items.map(itemFrom), until, ...(of ? { of } : {}) }));
   w.loot.crates = new Map(m.crates);
   w.loot.rev++;

@@ -11,6 +11,7 @@
  *   step(w, 1 / 60);             // fixed steps
  *   w.events                     // shots, hits and kills since the last drain
  */
+import type { Stash } from './stash';
 import { type Arena, arenaTick, createArena, everybody, type PitDay, type PitStash, seesPit } from './arena';
 import { type ArmsHooks, type ArmsState, armsTick, blinded, createArms, dealt, smoked, smokeReach, useArms } from './arms';
 import {
@@ -145,6 +146,8 @@ export interface Soldier {
   invRev?: number;
   /** Banked Scrap: yours for good, kept through death (sim/loot.ts bankValuables). */
   scrap?: number;
+  /** What lies safe in Haven, kept through death (sim/stash.ts); players only, made the first time it is opened. */
+  stash?: Stash;
   /** Mags fronts rounds again from this time (sim/shop.ts RATION). */
   rationAt?: number;
   /** Kills to spend on skins and the skins bought, per gun model (sim/skins.ts): yours for good, like the Scrap. */

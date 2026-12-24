@@ -18,9 +18,11 @@ import type { Inventory } from '../sim/inventory';
 import { type EquipSlot, type GunClass, gunStats, type ItemDef, itemDef, ITEMS, type Mount, MOUNTS, type Rarity } from '../sim/items';
 import { WEAPONS } from '../sim/rules';
 import { skinDef } from '../sim/skins';
+import { STASH, stashable } from '../sim/stash';
 import { bagArtVars, loadStonePhoto } from './bag-art';
 import { gunGlow } from './gun-style';
 import type { Translate } from './social';
+import { layAt, StashPage, type StashView } from './stash-ui';
 
 export interface BagCell {
   uid: number; id: string; qty: number; x: number; y: number; w: number; h: number; rot: boolean;
@@ -50,6 +52,8 @@ export interface BagHost {
   shop?(): VendorView;
   /** Buy or sell with Mags: the same ops as `op`, counted as trade (news, save). */
   trade?(op: BagOp): boolean;
+  /** Your stash, while you stand at it in Haven. */
+  stash?(): StashView;
   /** The I / II tabs: take that gun in hand (D2's weapon swap). */
   hand?(i: 0 | 1): void;
 }
@@ -134,13 +138,14 @@ function loadIcons(): Promise<void> {
 interface Drag {
   /** What was pressed: a tap that never moved shows its card on phones. */
   tgt: HTMLElement;
-  cell: BagCell; from: 'bag' | 'slot' | 'ground' | 'mount'; pile?: number; slot?: EquipSlot; mount?: Mount; gunUid?: number;
+  cell: BagCell; from: 'bag' | 'slot' | 'ground' | 'mount' | 'stash'; pile?: number; slot?: EquipSlot; mount?: Mount; gunUid?: number;
   rot: boolean; gx: number; gy: number; ghost: HTMLElement; moved: boolean; sx: number; sy: number; pointer: number;
 }
 
 /** What the quick action (right-click, or hold on phones) does with this item where it lies: see `quick`. */
 function quickAction(d: ItemDef, from: string): 'take' | 'detach' | 'use' | 'fit' | 'wear' | 'hold' | null {
   if (from === 'ground') return 'take';
+  if (from === 'stash') return null; // one click takes it out: stashLine says so
   if (from === 'mount') return 'detach';
   if (d.med) return 'use';
   if (d.attachment) return 'fit';
@@ -160,6 +165,8 @@ export class BagPanel {
   private readonly vendorPanel: HTMLElement;
   private readonly vendor: HTMLElement;
   private trading = false;
+  private readonly stash: StashPage;
+  private stashing = false;
   private shopView: VendorView | null = null;
   /** Phones: the first tap on a vendor item shows its card, the second buys it. */
   private armed = '';
@@ -193,6 +200,8 @@ export class BagPanel {
     this.vendorPanel.addEventListener('pointerover', e => this.hover(e));
     this.vendorPanel.addEventListener('pointerout', () => { if (!this.drag && !this.touch) this.card.classList.remove('wf-b-card-on'); });
 
+    this.stash = new StashPage(stage, t, touch, (p, it) => this.itemBox(p, it), op => this.act(op));
+
     // What lies at your feet: its own framed panel left of the inventory (where D2R puts the stash).
     this.groundPanel = el('div', 'wf-b-panel wf-b-groundp', stage);
     el('div', 'wf-b-plaque wf-b-plaque-s', this.groundPanel, t('warfare.bag.ground'));
@@ -222,7 +231,7 @@ export class BagPanel {
     this.foot = el('div', 'wf-b-foot', this.panel);
     this.card = el('div', 'wf-b-card', root);
     this.card.setAttribute('role', 'tooltip');
-    for (const p of [this.panel, this.groundPanel]) {
+    for (const p of [this.panel, this.groundPanel, this.stash.panel]) {
       p.addEventListener('contextmenu', e => e.preventDefault());
       p.addEventListener('pointerdown', e => this.down(e));
       p.addEventListener('pointerover', e => this.hover(e));
@@ -244,9 +253,9 @@ export class BagPanel {
       void loadStonePhoto().then(() => { for (const [k, v] of Object.entries(bagArtVars())) this.root.style.setProperty(k, v); });
     }
     this.opened = on;
-    if (!on) { this.trading = false; this.armed = ''; }
+    if (!on) { this.trading = this.stashing = false; this.armed = ''; }
     this.root.classList.toggle('wf-b-open', on);
-    this.root.classList.toggle('wf-b-trading', this.trading);
+    this.beside();
     this.toggle.setAttribute('aria-expanded', String(on));
     this.card.classList.remove('wf-b-card-on');
     this.drawn = '';
@@ -256,7 +265,32 @@ export class BagPanel {
   /** Talk to Mags: the Bag opens with her goods beside it. */
   openTrade(): void {
     this.trading = !!this.host.shop;
+    this.stashing = false;
     this.setOpen(true);
+  }
+
+  /** Your stash: the Bag opens with it alongside, where Mags' goods would be. */
+  openStash(): void {
+    this.stashing = !!this.host.stash;
+    this.trading = false;
+    this.setOpen(true);
+  }
+
+  get isStashing(): boolean { return this.stashing; }
+
+  /** Both use the same room beside the Bag; wf-b-stashing says which of the two pages stands there. */
+  private beside(): void {
+    this.root.classList.toggle('wf-b-trading', this.trading || this.stashing);
+    this.root.classList.toggle('wf-b-stashing', this.stashing);
+  }
+
+  /** Do it and draw what came of it. */
+  private act(op: BagOp): boolean {
+    const ok = this.host.op(op);
+    this.card.classList.remove('wf-b-card-on');
+    this.drawn = '';
+    this.update();
+    return ok;
   }
 
   get isTrading(): boolean { return this.trading; }
@@ -271,7 +305,8 @@ export class BagPanel {
   update(): void {
     if (!this.opened || this.drag) return;
     // Walk out of Haven and Mags stops trading: back to the plain Bag.
-    if (this.trading && !this.host.shop!().open) { this.trading = false; this.root.classList.remove('wf-b-trading'); this.drawn = ''; }
+    if (this.trading && !this.host.shop!().open) { this.trading = false; this.beside(); this.drawn = ''; }
+    if (this.stashing && !this.host.stash!().open) { this.stashing = false; this.beside(); this.drawn = ''; }
     const rev = this.host.rev();
     if (rev === this.drawn) { this.refreshArmour(); return; }
     this.drawn = rev;
@@ -305,16 +340,17 @@ export class BagPanel {
     // On a short screen (a phone on its side) the body and the grid stand side by side instead of stacked.
     // Trading puts Mags' page beside yours (D2); a phone has no room for the body too, so there it is only
     // her goods and your bag: side by side on its side, one above the other upright.
-    const high = this.root.clientHeight || innerHeight, short = high <= SHORT_H;
-    const small = this.trading && (short || innerWidth < NARROW_W), upright = small && !short;
-    this.root.classList.toggle('wf-b-wide', small || (short && !this.trading));
+    const high = this.root.clientHeight || innerHeight, short = high <= SHORT_H, two = this.trading || this.stashing;
+    const small = two && (short || innerWidth < NARROW_W), upright = small && !short;
+    this.root.classList.toggle('wf-b-wide', small || (short && !two));
     this.root.classList.toggle('wf-b-small', small);
     this.root.classList.toggle('wf-b-upright', upright);
-    const fit = small ? Math.floor(upright ? (high - 230) / (VENDOR_ROWS + v.rows) : (high - 130) / Math.max(VENDOR_ROWS, v.rows))
+    const fit = small && this.stashing ? Math.floor(upright ? (high - 300) / (STASH.rows + v.rows) : Math.min((high - 168) / STASH.rows, (high - 144) / v.rows))
+      : small ? Math.floor(upright ? (high - 230) / (VENDOR_ROWS + v.rows) : (high - 130) / Math.max(VENDOR_ROWS, v.rows))
       : short ? Math.floor((high - 150) / (Math.max(DOLL_H, v.rows) + 0.7)) : Math.floor((high - 300) / (DOLL_H + 0.6 + v.rows));
     const across = upright ? Math.floor((innerWidth - 66) / 10.5) : small ? Math.floor((innerWidth - 130) / 21)
-      : this.trading ? Math.floor((innerWidth - (innerWidth > 900 ? 560 : 92)) / 20.8) : Math.floor((innerWidth - (short ? 70 : 40)) / (short ? 21.2 : 10.6));
-    this.cell = Math.max(this.trading ? 20 : short ? 18 : this.touch ? 26 : 30, Math.min(58, fit, across));
+      : two ? Math.floor((innerWidth - (innerWidth > 900 ? 560 : 92)) / 20.8) : Math.floor((innerWidth - (short ? 70 : 40)) / (short ? 21.2 : 10.6));
+    this.cell = Math.max(two ? 20 : short ? 18 : this.touch ? 26 : 30, Math.min(58, fit, across));
     this.root.style.setProperty('--cell', `${this.cell}px`);
 
     this.doll.replaceChildren();
@@ -346,10 +382,7 @@ export class BagPanel {
       const b = this.itemBox(this.grid, it);
       // D2R paints items you can't use red: here, attachments and ammo that fit none of your guns.
       if (guns.length && !usable(it.id, guns)) b.classList.add('wf-b-nofit');
-      const [w, h] = it.rot ? [it.h, it.w] : [it.w, it.h];
-      b.style.left = `calc(var(--cell) * ${it.x})`; b.style.top = `calc(var(--cell) * ${it.y})`;
-      b.style.width = `calc(var(--cell) * ${w})`; b.style.height = `calc(var(--cell) * ${h})`;
-      if (it.rot) { b.classList.add('wf-b-rot'); b.style.setProperty('--iw', `calc(var(--cell) * ${it.w * 0.94})`); b.style.setProperty('--ih', `calc(var(--cell) * ${it.h * 0.94})`); }
+      layAt(b, it);
       b.dataset['from'] = 'bag';
       if (itemDef(it.id)?.gun) b.dataset['gun'] = String(it.uid);
     }
@@ -365,15 +398,36 @@ export class BagPanel {
         b.dataset['from'] = 'ground';
         b.dataset['pile'] = String(p.pile);
       }
-      const all = el('button', 'wf-b-btn wf-b-takeall', row, t('warfare.bag.takeAll'));
+      // A dead soldier's bag is a lot: one click takes what you need (a loot filter), the rest is one click each.
+      const need = p.items.filter(it => wanted(it, v, guns)).map(it => it.uid);
+      if (!need.length) continue;
+      const all = el('button', 'wf-b-btn wf-b-takeall', row, t(need.length === p.items.length ? 'warfare.bag.takeAll' : 'warfare.bag.takeNeed'));
       all.type = 'button';
       all.dataset['testid'] = 'wf-take-all';
-      all.addEventListener('click', () => { this.host.op({ op: 'take', pile: p.pile }); this.drawn = ''; this.update(); });
+      all.addEventListener('click', () => {
+        if (need.length === p.items.length) { this.host.op({ op: 'take', pile: p.pile }); this.drawn = ''; this.update(); return; }
+        // One move at a time, under the server's ten bag moves a second.
+        const next = () => {
+          const uid = need.shift();
+          if (uid === undefined || !this.opened) return;
+          this.host.op({ op: 'take', pile: p.pile, uid });
+          this.drawn = ''; this.update();
+          if (need.length) window.setTimeout(next, 130);
+        };
+        next();
+      });
     }
 
     if (this.trading) this.renderVendor();
+    if (this.stashing) this.stash.render(this.host.stash!());
 
     this.foot.replaceChildren();
+    if (this.stashing) {
+      const all = el('button', 'wf-b-btn wf-b-store', this.foot, t('warfare.stash.all'));
+      all.type = 'button';
+      all.dataset['testid'] = 'wf-stash-all';
+      all.addEventListener('click', () => { if (!this.act({ op: 'stashAll' })) this.shake(this.foot.querySelector('.wf-b-store')); });
+    }
     const gold = el('div', 'wf-b-gold', this.foot);
     el('span', 'wf-b-coin', gold);
     el('span', 'wf-b-scrap', gold, v.scrap.toLocaleString()).dataset['testid'] = 'wf-scrap';
@@ -529,6 +583,7 @@ export class BagPanel {
     const id = buy ?? tgt.dataset['id'] ?? tgt.dataset['att']!;
     const cell = buy ? undefined : this.find(Number(tgt.dataset['uid']));
     this.fillCard(id, cell, tgt.dataset['from'] ?? 'mount');
+    if (this.stashing && cell) this.stashLine(cell, tgt.dataset['from']);
     if (this.trading) this.priceLine(buy, cell, tgt.dataset['from']);
     const r = tgt.getBoundingClientRect();
     if (buy) {
@@ -575,6 +630,17 @@ export class BagPanel {
     if (act) el('div', 'wf-b-c-act', this.card, t(this.touch ? 'warfare.bag.hold' : 'warfare.bag.rightClick', { act: t(`warfare.bag.act.${act}`) }));
   }
 
+  /** At the stash: what one click does with it. */
+  private stashLine(cell: BagCell, from: string | undefined): void {
+    const act = from === 'stash' ? 'take' : from === 'bag' && stashable(cell.id) ? 'put' : null;
+    if (act) el('div', 'wf-b-c-act', this.card, this.t(`warfare.stash.${this.touch ? 'tap' : 'click'}.${act}`));
+  }
+
+  private shake(b: Element | null): void {
+    if (!(b instanceof HTMLElement)) return;
+    b.classList.remove('wf-b-shake'); void b.offsetWidth; b.classList.add('wf-b-shake');
+  }
+
   /** D2's last card line at a vendor: what it costs, or what she pays for yours. */
   private priceLine(buy: string | undefined, cell: BagCell | undefined, from: string | undefined): void {
     const v = this.shopView, t = this.t;
@@ -595,7 +661,7 @@ export class BagPanel {
   private find(uid: number): BagCell | undefined {
     const v = this.view;
     if (!v || !Number.isFinite(uid)) return undefined;
-    return v.items.find(i => i.uid === uid) ?? Object.values(v.equip).find(i => i?.uid === uid) ?? v.ground.flatMap(p => p.items).find(i => i.uid === uid);
+    return v.items.find(i => i.uid === uid) ?? Object.values(v.equip).find(i => i?.uid === uid) ?? v.ground.flatMap(p => p.items).find(i => i.uid === uid) ?? (this.stashing ? this.stash.find(uid) : undefined);
   }
 
   // ── Dragging ───────────────────────────────────────────────────────────
@@ -620,7 +686,7 @@ export class BagPanel {
     if (!cell) return;
     if (e.button === 2) { this.quick(cell, from, tgt); return; }
     // Ctrl + click: drop it at your feet (quick drop).
-    if (e.ctrlKey && from === 'bag' && !this.trading) { this.host.op({ op: 'drop', uid: cell.uid }); this.drawn = ''; this.update(); return; }
+    if (e.ctrlKey && from === 'bag' && !this.trading && !this.stashing) { this.host.op({ op: 'drop', uid: cell.uid }); this.drawn = ''; this.update(); return; }
     const r = tgt.getBoundingClientRect();
     // The ghost lives on <body> (outside the component's styles), so it carries its own.
     const ghost = el('div', 'wf-b-ghost', document.body);
@@ -636,7 +702,7 @@ export class BagPanel {
     this.drag = {
       cell, from, pile: tgt.dataset['pile'] ? Number(tgt.dataset['pile']) : undefined, slot: tgt.dataset['slot'] as EquipSlot | undefined,
       mount: tgt.dataset['mount'] as Mount | undefined, gunUid, rot: cell.rot,
-      gx: from === 'bag' ? Math.floor((e.clientX - r.left) / this.cell) : 0, gy: from === 'bag' ? Math.floor((e.clientY - r.top) / this.cell) : 0,
+      gx: from === 'bag' || from === 'stash' ? Math.floor((e.clientX - r.left) / this.cell) : 0, gy: from === 'bag' || from === 'stash' ? Math.floor((e.clientY - r.top) / this.cell) : 0,
       ghost, tgt, moved: false, sx: e.clientX, sy: e.clientY, pointer: e.pointerId,
     };
     this.sizeGhost();
@@ -650,7 +716,7 @@ export class BagPanel {
       clearTimeout(this.press);
       this.press = window.setTimeout(() => {
         const d = this.drag;
-        if (d && !d.moved) { this.cancelDrag(); this.quick(d.cell, d.from, tgt); }
+        if (d && !d.moved) { this.cancelDrag(); if (this.stashing && tgt.isConnected) this.showCard(tgt); else this.quick(d.cell, d.from, tgt); }
       }, 480);
     }
   }
@@ -660,6 +726,8 @@ export class BagPanel {
     if (!d || e.pointerId !== d.pointer) return;
     if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6) d.moved = true;
     this.placeGhost(e.clientX, e.clientY);
+    // Over another page's tab: that page opens, to put it down there.
+    if (this.stashing && d.moved) { const tab = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-page]'); if (tab) this.stash.show(Number(tab.dataset['page'])); }
   };
 
   /** The browser took the pointer (a scroll, a call): the item goes back where it was. */
@@ -684,6 +752,12 @@ export class BagPanel {
         if (!this.host.trade({ op: 'sell', uid: d.cell.uid })) d.tgt.classList.add('wf-b-shake');
         this.drawn = '';
         this.update();
+        return;
+      }
+      // At the stash one click (or tap) moves it across, either way.
+      if (this.stashing && (d.from === 'stash' || d.from === 'bag')) {
+        const { uid } = d.cell;
+        if (!this.act(d.from === 'stash' ? { op: 'unstash', uid } : { op: 'stash', uid, page: this.stash.page })) this.shake(this.root.querySelector(`.wf-b-grid [data-uid="${uid}"]`));
         return;
       }
       // Quick loot: one click (or tap) on something on the ground puts it in your bag.
@@ -736,6 +810,13 @@ export class BagPanel {
       if (d.from === 'bag') this.host.trade?.({ op: 'sell', uid: d.cell.uid });
       return;
     }
+    if (d.from === 'stash') { this.outOfStash(d, under, slotEl, gunEl, cx, cy); return; }
+    const page = this.stashing && d.from !== 'mount' && d.from !== 'ground' ? under?.closest('.wf-b-stash') : null;
+    if (page) {
+      const tab = under!.closest<HTMLElement>('[data-page]');
+      op({ op: 'stash', uid: d.cell.uid, page: tab ? Number(tab.dataset['page']) : this.stash.page, ...(under!.closest('[data-zone="stash"]') ? { ...this.cellAt(this.stash.grid, d, cx, cy), rot: d.rot } : {}) });
+      return;
+    }
     if (d.from === 'mount') {
       // Off a socket: into the bag (anywhere on the panel).
       if (d.gunUid !== undefined && d.mount && inPanel) op({ op: 'detach', gun: d.gunUid, mount: d.mount });
@@ -751,19 +832,36 @@ export class BagPanel {
     if (def?.attachment && gunEl) { op({ op: 'attach', uid: d.cell.uid, gun: Number(gunEl.dataset['gun']) }); return; }
     if (slotEl && slotEl.dataset['slot'] !== d.slot) { op({ op: 'equip', uid: d.cell.uid, slot: slotEl.dataset['slot'] as EquipSlot }); return; }
     if (under?.closest('[data-zone="grid"]')) {
-      const r = this.grid.getBoundingClientRect();
-      const x = Math.floor((cx - r.left) / this.cell) - d.gx, y = Math.floor((cy - r.top) / this.cell) - d.gy;
-      op({ op: 'move', uid: d.cell.uid, x, y, rot: d.rot });
+      op({ op: 'move', uid: d.cell.uid, ...this.cellAt(this.grid, d, cx, cy), rot: d.rot });
       return;
     }
     if (!inPanel) op({ op: 'drop', uid: d.cell.uid });
+  }
+
+  /** The cell of a grid that the dragged item's corner is over. */
+  private cellAt(grid: HTMLElement, d: Drag, cx: number, cy: number): { x: number; y: number } {
+    const r = grid.getBoundingClientRect();
+    return { x: Math.floor((cx - r.left) / this.cell) - d.gx, y: Math.floor((cy - r.top) / this.cell) - d.gy };
+  }
+
+  /** Dragged out of the stash: about on its page, into the bag, onto the body or a gun. Anywhere else it stays. */
+  private outOfStash(d: Drag, under: HTMLElement | null, slotEl: HTMLElement | null | undefined, gunEl: HTMLElement | null | undefined, cx: number, cy: number): void {
+    const { uid } = d.cell, op = (o: BagOp) => this.host.op(o);
+    if (under?.closest('[data-zone="stash"]')) { op({ op: 'stashMove', uid, page: this.stash.page, ...this.cellAt(this.stash.grid, d, cx, cy), rot: d.rot }); return; }
+    if (!under?.closest('.wf-b-main')) return;
+    const fit = !!itemDef(d.cell.id)?.attachment && !!gunEl;
+    if (under.closest('[data-zone="grid"]') && !fit) { op({ op: 'unstash', uid, ...this.cellAt(this.grid, d, cx, cy), rot: d.rot }); return; }
+    if (!op({ op: 'unstash', uid })) return;
+    if (fit) op({ op: 'attach', uid, gun: Number(gunEl!.dataset['gun']) });
+    else if (slotEl) op({ op: 'equip', uid, slot: slotEl.dataset['slot'] as EquipSlot });
   }
 
   /** Right-click / long-press: the obvious action for that item. */
   private quick(cell: BagCell, from: Drag['from'], tgt: HTMLElement): void {
     const d = itemDef(cell.id);
     const op = (o: BagOp) => this.host.op(o);
-    if (from === 'ground') op({ op: 'take', pile: Number(tgt.dataset['pile']), uid: cell.uid });
+    if (from === 'stash') op({ op: 'unstash', uid: cell.uid });
+    else if (from === 'ground') op({ op: 'take', pile: Number(tgt.dataset['pile']), uid: cell.uid });
     else if (from === 'mount') { const g = tgt.dataset['gun']; if (g) op({ op: 'detach', gun: Number(g), mount: tgt.dataset['mount'] as Mount }); }
     else if (d?.med) op({ op: 'use', uid: cell.uid });
     else if (d?.attachment) {
@@ -786,6 +884,23 @@ function usable(id: string, guns: BagCell[]): boolean {
   if (d?.attachment) return guns.some(g => fitsGun(id, g));
   if (d?.kind === 'ammo') return guns.some(g => `ammo_${WEAPONS[itemDef(g.id)!.gun!.weapon].calibre}` === d.id);
   return true;
+}
+
+/**
+ * What "Take what you need" picks up from a pile: rounds, meds, grenades and Scrap; attachments one of your
+ * guns takes; a gun or gear only for an empty slot, or gear with more armour or bag rows than what you wear.
+ */
+export function wanted(it: BagCell, v: BagView, guns: BagCell[]): boolean {
+  const d = itemDef(it.id);
+  if (!d) return false;
+  if (d.kind === 'ammo' || d.kind === 'attachment') return !guns.length || usable(it.id, guns);
+  if (d.gun) return d.slot === 'sidearm' ? !v.equip.sidearm : !v.equip.gun1 || !v.equip.gun2;
+  if ((d.gear || d.melee) && d.slot) {
+    const worn = v.equip[d.slot as EquipSlot], w = worn && itemDef(worn.id);
+    if (!w) return true;
+    return (d.gear?.armour ?? 0) > (w.gear?.armour ?? 0) || (d.gear?.bagRows ?? 0) > (w.gear?.bagRows ?? 0);
+  }
+  return true; // meds, grenades, valuables, sacks
 }
 
 function fitsGun(attId: string, gun: BagCell): boolean {

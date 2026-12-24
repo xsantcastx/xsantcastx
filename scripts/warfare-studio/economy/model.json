@@ -17,6 +17,7 @@
   ],
   "sinks": [
     { "id": "magsSupplies", "kind": "spend", "doc": "sim/shop.ts STOCK: rounds, medicine, light armour, attachments and guns bought from Mags for the next trip out. The one thing Scrap buys since skins cost kills (owner, 2026-12-23), and all of it is lost on death" },
+    { "id": "stashPages", "kind": "spend", "doc": "sim/stash.ts STASH.prices: 250, 700 and 1,500 Scrap, once each (2,450 in all), and kept through death. The share is an estimate for the first weeks, taken out of what would have gone to Mags; when all five pages are bought it goes back to her" },
     { "id": "exchangeTax", "kind": "fee", "rate": 0.02, "doc": "sim/exchange.ts EXCHANGE.tax: 2% of every sale between soldiers" },
     { "id": "arenaRake", "kind": "fee", "rate": 0.05, "doc": "Owner: Haven Arena pool betting, 5% sink, odds shown" },
     { "id": "posterFee", "kind": "fee", "rate": 0.10, "doc": "Owner: wanted posters, +10% fee" },
@@ -24,11 +25,11 @@
   ],
   "players": [
     { "id": "casual", "share": 0.6, "hoursPerDay": 0.5, "perHour": { "zombieKill": 25.6, "playerKill": 0.442, "scrapPile": 5.09, "cashBox": 0.442, "soldLoot": 6.82, "bountyHead": 0.173, "supplyDrop": 0.173, "territoryPay": 7.6, "botTrader": 0.1, "arenaPrize": 1, "horde": 5 }, "dailyChallenge": 0.5,
-      "spendShare": { "magsSupplies": 0.6, "exchangeTax": 0.1, "arenaRake": 0.1, "posterFee": 0.0, "lostOnDeath": 0.4 } },
+      "spendShare": { "magsSupplies": 0.5, "stashPages": 0.1, "exchangeTax": 0.1, "arenaRake": 0.1, "posterFee": 0.0, "lostOnDeath": 0.4 } },
     { "id": "regular", "share": 0.3, "hoursPerDay": 1.5, "perHour": { "zombieKill": 32.6, "playerKill": 1.47, "scrapPile": 5.86, "cashBox": 0.735, "soldLoot": 8.84, "bountyHead": 0.484, "supplyDrop": 0.409, "territoryPay": 14.9, "botTrader": 0.15, "arenaPrize": 1.3, "horde": 8 }, "dailyChallenge": 1,
-      "spendShare": { "magsSupplies": 0.6, "exchangeTax": 0.3, "arenaRake": 0.2, "posterFee": 0.05, "lostOnDeath": 0.3 } },
+      "spendShare": { "magsSupplies": 0.5, "stashPages": 0.1, "exchangeTax": 0.3, "arenaRake": 0.2, "posterFee": 0.05, "lostOnDeath": 0.3 } },
     { "id": "veteran", "share": 0.1, "hoursPerDay": 3, "perHour": { "zombieKill": 40.9, "playerKill": 3.37, "scrapPile": 5.46, "cashBox": 1.05, "soldLoot": 9.55, "bountyHead": 0.628, "supplyDrop": 0.71, "territoryPay": 26.9, "botTrader": 0.2, "arenaPrize": 0.7, "horde": 11 }, "dailyChallenge": 1,
-      "spendShare": { "magsSupplies": 0.6, "exchangeTax": 0.6, "arenaRake": 0.3, "posterFee": 0.15, "lostOnDeath": 0.2 } }
+      "spendShare": { "magsSupplies": 0.5, "stashPages": 0.1, "exchangeTax": 0.6, "arenaRake": 0.3, "posterFee": 0.15, "lostOnDeath": 0.2 } }
   ],
   "targets": {
     "hoursToStarterArmour": [0.3, 1.5],
