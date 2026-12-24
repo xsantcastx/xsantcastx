@@ -46,28 +46,28 @@ export interface FormDef {
  */
 export const FORMS: Readonly<Record<FormId, FormDef>> = {
   // One of them: the dead let it pass until it bites. Its scream sends them wherever you point.
-  ghoul: { hp: 150, speed: 1.2, hit: { damage: 40, reach: 2.4 * TILE, every: 0.4, sweep: 1, half: 1 }, drink: 5, move: { every: 4, reach: 16 * TILE, radius: 12 * TILE, damage: 0 } },
+  ghoul: { hp: 180, speed: 1.3, hit: { damage: 40, reach: 2.4 * TILE, every: 0.4, sweep: 1, half: 1 }, drink: 5, move: { every: 4, reach: 16 * TILE, radius: 12 * TILE, damage: 0 } },
   // A wall that walks. Each blow takes everyone in front; the slam takes everyone round it.
-  brute: { hp: 340, speed: 0.85, hit: { damage: 95, reach: 2.1 * TILE, every: 0.9, sweep: 5, half: 1.1 }, drink: 0, move: { every: 5, reach: 0, radius: 3.2 * TILE, damage: 80 } },
+  brute: { hp: 300, speed: 0.85, hit: { damage: 95, reach: 2.1 * TILE, every: 0.9, sweep: 5, half: 1.1 }, drink: 0, move: { every: 5, reach: 0, radius: 3.2 * TILE, damage: 80 } },
   // Fast claws, and a leap that lands on you.
-  wolf: { hp: 190, speed: 1.4, hit: { damage: 42, reach: 1.7 * TILE, every: 0.32, sweep: 2, half: 0.95 }, drink: 4, move: { every: 3, reach: 6 * TILE, radius: 1.8 * TILE, damage: 60 } },
+  wolf: { hp: 170, speed: 1.4, hit: { damage: 42, reach: 1.7 * TILE, every: 0.32, sweep: 2, half: 0.95 }, drink: 4, move: { every: 3, reach: 6 * TILE, radius: 1.8 * TILE, damage: 60 } },
   // Spits from afar, and its web holds whoever stands in it.
   spider: { hp: 170, speed: 1.15, hit: { damage: 34, reach: 9 * TILE, every: 0.42, sweep: 1, half: 0, spread: 0.02 }, drink: 0, move: { every: 5, reach: 7 * TILE, radius: 2.3 * TILE, damage: 10 } },
   // Flies over crates and cars, drinks, and dives through a whole street of them.
-  bat: { hp: 130, speed: 1.45, hit: { damage: 30, reach: 1.7 * TILE, every: 0.32, sweep: 1, half: 1.1 }, drink: 7, move: { every: 2.6, reach: 7 * TILE, radius: 1.1 * TILE, damage: 55 } },
+  bat: { hp: 155, speed: 1.45, hit: { damage: 30, reach: 1.7 * TILE, every: 0.32, sweep: 1, half: 1.1 }, drink: 7, move: { every: 2.6, reach: 7 * TILE, radius: 1.1 * TILE, damage: 55 } },
   // Slow, loud and full of bullets, with a rocket for the rest.
-  machine: { hp: 280, speed: 0.75, hit: { damage: 15, reach: 12 * TILE, every: 0.08, sweep: 1, half: 0, spread: 0.07 }, drink: 0, move: { every: 6, reach: 11 * TILE, radius: 2.4 * TILE, damage: 110 } },
+  machine: { hp: 200, speed: 0.75, hit: { damage: 12, reach: 12 * TILE, every: 0.08, sweep: 1, half: 0, spread: 0.07 }, drink: 0, move: { every: 6, reach: 11 * TILE, radius: 2.4 * TILE, damage: 80 } },
 };
 
 export const BEAST = {
   /** How long a creature lasts (s): long enough for one good fight. */
   seconds: 25,
   /** From empty to ready with no kills at all (s), and what each point of a kill (sim/skills.ts POINTS) adds: twenty of the dead fill it. */
-  rest: 75, perPoint: 0.05,
+  rest: 90, perPoint: 0.03,
   /** Turned back by your own key, this share of the time left is kept as charge. */
   keep: 0.8,
   /** Damage to people, times this. */
-  man: 0.6,
+  man: 0.5,
   /** Turning throws the dead round you back this far and staggers them, so the moment is yours. */
   burst: 2.6 * TILE, shove: 26,
   /** Broken: nothing can hurt you for a moment. */

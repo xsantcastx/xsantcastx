@@ -718,7 +718,8 @@ function fireRay(w: World, s: Soldier, gun: GunState, spread: number, range: num
   }
   for (const o of w.soldiers.values()) {
     if (o === s || !o.alive || sameParty(w, s.id, o.id)) continue; // shots pass through your party
-    const t = rayCircle(ox, oy, dx, dy, o.x, o.y, SOLDIER_RADIUS);
+    // Right up against you, behind the muzzle: a wolf at your throat is not out of your line of fire.
+    const t = rayCircle(ox, oy, dx, dy, o.x, o.y, SOLDIER_RADIUS) ?? (rayCircle(s.x, s.y, dx, dy, o.x, o.y, SOLDIER_RADIUS) !== null ? 0 : null);
     if (t !== null && t < dist) bodies.push({ t, o, head: headOf(o) });
   }
   bodies.sort((p, q) => p.t - q.t);

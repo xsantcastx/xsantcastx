@@ -121,7 +121,7 @@ const DEFS: Readonly<Record<Road, RoadDef>> = {
 };
 
 /** What each creature's rule-changer costs; what it does is in sim/forms.ts APEX. */
-const APEX_COST: Readonly<Record<FormId, Fx>> = { ghoul: { formTough: -25 }, brute: { formBite: -15 }, wolf: { formCharge: -60 }, spider: { formTough: -20 }, bat: { formTough: -20 }, machine: { formTime: -20 } };
+const APEX_COST: Readonly<Record<FormId, Fx>> = { ghoul: { formTough: -25 }, brute: { formBite: -15 }, wolf: { formCharge: -60, formTough: -40 }, spider: { formTough: -20 }, bat: { formTough: -20 }, machine: { formTime: -20 } };
 
 const DEG = Math.PI / 180;
 const polar = (r: number, deg: number): [number, number] => [Math.round(Math.cos(deg * DEG) * r), Math.round(Math.sin(deg * DEG) * r)];
