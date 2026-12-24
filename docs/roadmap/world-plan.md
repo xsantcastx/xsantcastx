@@ -141,7 +141,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 >
 > **2026-12-23, Warfare on a phone held upright:** the line about rising no longer runs under Use (the hidden buttons give up
 > their place, so Use drops to the thumb), the death title starts below Chat, the notice waits until those lines are gone, and
-> long news wraps instead of being cut.
+> long news wraps instead of being cut. In the Locker, names on the Season board keep clear of their points and the gun table's
+> headings stay whole words.
 >
 > **2026-12-23, Warfare played online by three browsers on a local server:** a party holds a territory together, and pets,
 > smoke, death bags and chat reach everyone. Fixed: on a slow device, typing made the browser hold the server's messages
