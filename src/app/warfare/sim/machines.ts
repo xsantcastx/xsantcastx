@@ -14,6 +14,7 @@
  * Every boot, blow, hit, mark, weld and fall is a ledger row. Pure TypeScript, no DOM; every roll is `w.rand`, all time
  * `w.time`. Only types come from world.ts and zombies.ts (zombies.ts reads MACHINES while it loads).
  */
+import type { Side } from './battle-map';
 import { gunZombieKill } from './guns';
 import { openingBlocksMove } from './houses';
 import { itemDef } from './items';
@@ -24,7 +25,6 @@ import { SOLDIER_RADIUS, TILE, ZOMBIE_RADIUS } from './rules';
 import type { GunState, Soldier, World, Zombie } from './world';
 
 export type MachineKind = 'android' | 'drone' | 'sentinel' | 'mender' | 'colossus';
-export type Side = 'humans' | 'hive' | 'robots';
 /** What a machine can be told. Without an order it guards the place where it was switched on. */
 export type MachineOrder = { do: 'follow'; id: string } | { do: 'guard' | 'attack'; x: number; y: number };
 
