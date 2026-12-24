@@ -146,6 +146,10 @@ and the head key light skips the hair (it flattened strands into a bright cap).
 - **character**: everything of base + item in one mesh, plus `clips`: soldier, zombie, brute, ghoul.
 - **gun**: parametric parts; styles listed at the top of `forge/guns.py`.
 
+- **character with a `maker`**: not a body in clothes. `"maker": "machines_android"` calls that module's
+  `build(spec, ...)`; `"clips_from": "player"` takes the skeleton from that shipped character and copies all of its
+  clips into the finished files (rebuild after `clips.py` changes them); `variants` are skins, `<id>_<skin>.glb`.
+
 Materials: `kind` (fabric, camo, leather, rubber, skin, zombie_skin, flesh, metal_painted, gunmetal,
 polymer, wood, cloth_torn, bone, eyes_glow), `color` (hex or a `mats.PALETTE` name), `color2`/`color3`
 (camo), `wear`, `dirt`, `blood` (0..1), `scale`, `emit`.
