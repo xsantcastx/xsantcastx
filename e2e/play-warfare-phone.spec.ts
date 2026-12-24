@@ -15,6 +15,7 @@ interface Hooks {
   hurt(n: number): void;
   infect(): void;
   addZombie(kind: string, x: number, y: number): void;
+  goPlace(id: string, off?: number): void;
 }
 type Win = Window & { __warfare: Hooks; __warfareGl(): { calls: number; triangles: number }; __warfareCity?: boolean; __warfareModels?: boolean };
 
@@ -57,4 +58,31 @@ test('on a phone: a light frame in a crowd, and buttons that work while you move
   await page.evaluate(() => (window as unknown as Win).__warfare.infect());
   await expect(page.getByRole('button', { name: /swap/i })).toBeHidden();
   await expect(page.getByTestId('wf-use')).toBeVisible();
+});
+
+test('on a phone: the zone battle map, almost four times the size, keeps to the same budget', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    localStorage.setItem('preferred-language', 'en');
+    localStorage.setItem('xw.map', 'battle');
+    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, () => void>;
+    for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) gl[f] = () => undefined;
+  });
+  await page.goto('/play/warfare');
+  await page.waitForFunction(() => { const w = window as unknown as Win; return w.__warfare && w.__warfareCity && w.__warfareModels; }, null, { timeout: 60_000 });
+  // The overgrown zone by the hive draws the most, and the hive itself is the biggest thing on the map.
+  for (const id of ['gate_hive', 'hive', 'humans']) {
+    await page.evaluate(place => {
+      const w = (window as unknown as Win).__warfare;
+      w.setClock(600); w.goPlace(place, 3);
+      const me = w.state() as unknown as { x: number; y: number };
+      for (let i = 0; i < 24; i++) w.addZombie(['walker', 'runner', 'bloater'][i % 3], me.x + Math.cos(i) * (120 + (i % 4) * 40), me.y + Math.sin(i) * (120 + (i % 4) * 40));
+    }, id);
+    await page.waitForTimeout(1000);
+    const frame = await page.evaluate(() => (window as unknown as Win).__warfareGl());
+    console.log(id, frame.calls, frame.triangles);
+    expect(frame.triangles, id).toBeGreaterThan(50_000);
+    expect(frame.triangles, id).toBeLessThan(1_500_000);
+    expect(frame.calls, id).toBeLessThan(400);
+  }
 });

@@ -28,6 +28,11 @@ that meets another `PROTOCOL_VERSION` plays with bots until then.
 then run `node scripts/firebase-to-vercel.js` and `node scripts/verify-csp-hashes.js`. Localhost does not show a missing
 address.
 
+**What it costs** (first day, 2026-12-23): $1.22, of which about $0.92 was one 8-core test machine, $0.24 builds and
+$0.05 the server itself. So: test against bots or a local server. When only the live server will do, use a small sandbox
+for a few minutes and stop it afterwards. Each merge that changes the server builds once, about 2 cents; notes and
+`.spec.ts` files alone do not. Preview builds are off.
+
 **Look inside:** `/vercel/front/` on the machine has `server.log`, `last.log` (the run before), `soldiers/`, `ledger/` and
 `moderation/`. The starter's own errors are in the project's runtime logs.
 

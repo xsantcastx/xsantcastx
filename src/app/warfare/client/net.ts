@@ -23,7 +23,7 @@ import { applyStash } from '../sim/stash';
 import type { FameView } from '../sim/fame';
 import { applyOpeningState } from '../sim/houses';
 import {
-  applyMeDelta, FRONT_ROOM, type JoinOptions, LEAVE, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
+  applyMeDelta, FRONT_ROOM, type JoinOptions, LEAVE, PARTY_CODE, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
   type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
   type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg, type StashMsg, type WatchMsg,
 } from '../sim/protocol';
@@ -67,6 +67,12 @@ function soldierToken(): string {
     localStorage.setItem(KEY, fresh);
   } catch { /* storage blocked: known until the page closes */ }
   return fresh;
+}
+
+/** The code of a friend's invite link this page was opened with (`/play/warfare?party=…`). It stays in the address until it is used. */
+function openedLink(): string | null {
+  const code = new URLSearchParams(location.search).get('party');
+  return code && PARTY_CODE.test(code) ? code : null;
 }
 
 export function frontServerUrl(): string | null {
@@ -116,6 +122,9 @@ export class FrontNet {
   status: NetStatus = 'connecting';
   loss: NetLoss | null = null;
   private readonly token = soldierToken();
+  private opened = openedLink();
+  /** What your own invite link carries; null until the front has told you. */
+  code: string | null = null;
   private closed = false;
   private tries = 0;
   /** performance.now()/1000 when the line was last good (or we began). */
@@ -197,7 +206,7 @@ export class FrontNet {
       const [address, { Client }] = await Promise.all([serverAddress(this.url), import('./colyseus-sdk')]);
       if (this.closed || attempt !== this.attempt) return;
       if (!address) { this.lose('unreachable'); return; }
-      const opts = { name: this.name, token: this.token } satisfies JoinOptions;
+      const opts = { name: this.name, token: this.token, ...(this.opened ? { party: this.opened } : {}) } satisfies JoinOptions;
       const room = await new Client(address).joinOrCreate(FRONT_ROOM, opts);
       if (this.closed || attempt !== this.attempt) { void room.leave(); return; }
       room.reconnection.enabled = false; // the kit only retries the same seat; joining again also works on a front that restarted
@@ -210,6 +219,7 @@ export class FrontNet {
           return;
         }
         this.serverId = m.id;
+        this.code = m.code ?? null;
         this.meView = null;
         this.pending = []; this.inbox = []; this.frames = [];
         this.offset = m.time - performance.now() / 1000;
@@ -258,6 +268,15 @@ export class FrontNet {
       console.warn('[warfare] could not reach the front server', err);
       this.again();
     }
+  }
+
+  /** The invite link did its work: a reload or a new connection does not use it again. */
+  linkUsed(): void {
+    if (!this.opened) return;
+    this.opened = null;
+    const url = new URL(location.href);
+    url.searchParams.delete('party');
+    history.replaceState(history.state, '', url);
   }
 
   /** Whole seconds without a front so far. */

@@ -15,9 +15,8 @@ import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, type Materi
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Field, InstanceFields } from './instance-field';
-import { Tile, tileAt, type WarMap } from '../sim/map';
+import { pitTile, Tile, tileAt, type WarMap } from '../sim/map';
 import type { Placed, Props } from '../sim/props';
-import { inPit, TILE } from '../sim/rules';
 import { districtAt, type WallFamily } from './world/districts';
 
 const KIT = 'assets/warfare/models/env/';
@@ -65,7 +64,7 @@ export function wallPieces(map: WarMap, tx: number, ty: number): KitPiece[] {
   const broken = hole || hash(tx, ty, 2) < 0.12;
   const x = tx + 0.5, z = ty + 0.5, tile = ty * n + tx;
   // The Arena is kept whole: no windows to shoot through. The rest of a pillar is built round its post (world/landmarks.ts arena).
-  if (inPit(x * TILE, z * TILE)) {
+  if (pitTile(map, tx, ty)) {
     if (!e && !w && !no && !so) return [{ asset: f.post, x, z, rot: 0, s: M, tile }];
     if ((e && w) || (no && so)) return [{ asset: f.straight[0], x, z, rot: e ? 0 : Math.PI / 2, s: M, tile }];
     return [{ asset: f.post, x, z, rot: 0, s: M, tile }, ...([[e, 0], [no, Math.PI / 2], [w, Math.PI], [so, -Math.PI / 2]] as const).filter(([ok]) => ok).map(([, rot]) => ({ asset: f.arm, x, z, rot, s: M, tile }))];

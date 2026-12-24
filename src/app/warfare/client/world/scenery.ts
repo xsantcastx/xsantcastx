@@ -7,9 +7,9 @@
  */
 import { type BufferGeometry, DoubleSide, Matrix4, type Mesh, type MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Tile, tileAt, type WarMap } from '../../sim/map';
+import { pitTile, Tile, tileAt, type WarMap } from '../../sim/map';
 import { laneDistance, type Lane } from '../../sim/props';
-import { EXIT_WIDTH, inPit, TILE } from '../../sim/rules';
+import { EXIT_WIDTH, TILE } from '../../sim/rules';
 import type { InstanceFields } from '../instance-field';
 import { districtAt } from './districts';
 import { hash } from './pile';
@@ -31,6 +31,7 @@ const GROWS: Readonly<Record<string, Mix>> = {
   base: { tuft_low: [0.3, 0.08], tuft: [0.12, 0.02], tyre: [0.12, 0.01], carton: [0.08, 0] },
   suburbs: { tuft: [0.7, 0.4], tuft_low: [0.4, 0.4], shrub: [0.34, 0.03], weed: [0.2, 0.08], trashbag: [0.1, 0.01], fern: [0.1, 0.03] },
   mall: { trashbag: [0.26, 0.02], carton: [0.22, 0.03], tuft_low: [0.15, 0.03], weed: [0.12, 0.02] },
+  hive: { branches: [0.3, 0.1], weed: [0.12, 0.03], stump: [0.05, 0.01] },
   hospital: { tuft: [0.35, 0.12], fern: [0.2, 0.05], shrub: [0.2, 0.02], trashbag: [0.1, 0], weed: [0.2, 0.05] },
 };
 /** Upright things that would be in the way of a door or a gate. */
@@ -42,7 +43,7 @@ export function planScenery(map: WarMap, exits: readonly Lane[]): Map<Kind, numb
   const put = (k: Kind, x: number, z: number, turn: number, s: number) => { if (!out.has(k)) out.set(k, []); out.get(k)!.push([x, z, turn, s * SIZE[k][0]]); };
   for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
     const t = tileAt(map, x, y);
-    if ((t !== Tile.Ground && t !== Tile.Road && t !== Tile.Rubble) || inPit((x + 0.5) * TILE, (y + 0.5) * TILE)) continue;
+    if ((t !== Tile.Ground && t !== Tile.Road && t !== Tile.Rubble) || pitTile(map, x, y)) continue;
     const d = districtAt(x, y);
     if (t === Tile.Road) {
       if (x % 12 === 1 && y % 12 === 7 && hash(x, y, 101) < 0.7) put('manhole', x + 0.5, y + 0.5, hash(x, y, 102) * 6, 1);

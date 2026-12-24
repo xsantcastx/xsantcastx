@@ -61,9 +61,10 @@ interface RoadDef {
 
 /**
  * The numbers. The prizes are about what the old one-life powers were, so each is felt in the next fight; a step is about a
- * fifth of one. Guns: with everything on the tree that adds damage or speed a rifle does 1.8 times as much a second, and
- * pays for it with a smaller magazine and wide shots. The way out to every rule-changer also hurts the dead more, whatever the
- * road: without that, simulated newcomers on any road but the reaper's died half again as often (studio `gameplay newcomer`). Armour: a third less harm at the very most.
+ * fifth of one. Guns: a finished build (39 points) does at most half as much again a second as a beginner's, and
+ * pays for it with a small magazine or wide shots. The way out to every rule-changer also hurts the dead more, whatever the
+ * road: without that, simulated newcomers on any road but the reaper's died half again as often (studio `gameplay newcomer`).
+ * Armour: a finished Tank takes a third less harm, and nobody can get past 39 in a hundred.
  */
 const DEFS: Readonly<Record<Road, RoadDef>> = {
   eye: {

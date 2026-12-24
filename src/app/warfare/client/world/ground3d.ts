@@ -22,7 +22,7 @@ export function buildGround(map: WarMap, sf: Surfaces): Ground {
   const kind = (x: number, y: number): number => {
     const d = DISTRICTS[districtIndex(x + 0.5, y + 0.5)], t = tileAt(map, x, y);
     if (t === Tile.Road) return SURFACE[d.road];
-    if (t === Tile.Plaza) return SURFACE.flags;
+    if (t === Tile.Plaza) return map.battle ? SURFACE[d.walk] : SURFACE.flags; // the hive's ground is its own, not a swept square
     if (t === Tile.Rubble) return SURFACE[d.hole];
     if (t === Tile.Ground) return SURFACE[d.walk];
     if (t !== Tile.Wall) return SURFACE[d.room];

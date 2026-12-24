@@ -53,6 +53,10 @@ Measured with `npm run studio -- gameplay newcomer --minutes 30 --seeds 10 --bui
 5.6, Butcher 5.3, Tank 5.5, Vampire 5.6, Bullet Storm 5.6, Shadow 6.0, Sniper 6.6. Runs differ a lot from seed to seed:
 compare ten. No real player has been measured.
 
+A Level 40 against a beginner with the same gun (from the numbers, not from people): Sniper hits 46% harder, Bullet Storm
+shoots 35% faster, a Tank takes 35% less harm. An edge of about a half in the one thing you chose; aim and gear still
+decide. The loot skills (`loot`, 75% at most, and only from the dead) add at most a sixth to a player's Scrap income.
+
 ## Meaning
 
 - **Source:** kills.
