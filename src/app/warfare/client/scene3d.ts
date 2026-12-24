@@ -36,12 +36,14 @@ import { brickTexture, glowTexture, stoneTopTexture, woodTexture } from './textu
 import { GradePass } from './world/grade';
 import { type Glow } from './world/light-map';
 import { growScenery } from './world/scenery';
+import { useDistricts } from './world/districts';
 import { WorldArt } from './world/world-art';
 import { zoneRing } from './world/zone-ring';
 import { clockAt, kindOf } from '../sim/zombies';
 import { placeholderZombieFigure, setZombieEyeGlow, type ZombieFigureFactory } from './zombie-figures';
 import { FrameGovernor } from './frame-governor';
 import { InstanceFields } from './instance-field';
+import { leanShading } from './lean-shading';
 import { bodyOf, everybody, GLADIATORS } from '../sim/arena';
 import { PIT_MID, PitArt, pitCut, type PitFrame } from './pit3d';
 import { animateSoldierModel, animateUndeadModel, fallModel, flinch, kick, modelRig, RAGS, strangerLook, playLegs, type Stance, THROW_CLIP_S, WarModels } from './models';
@@ -52,6 +54,7 @@ import { KEEPER_REACH } from '../sim/shop';
 import { ArmsArt } from './arms3d';
 import { type Blood, CombatFx } from './fx/combat-fx';
 import { setEdgeLight } from './fx/figure-light';
+import { gunSkinTime } from './fx/gun-skins';
 import { LootBeams } from './loot-beams';
 import { PetArt } from './pets3d';
 import { rainOf, weatherNow } from '../sim/weather';
@@ -223,9 +226,11 @@ export class WarScene {
   /** `phone`: lighter shadow maps, each redrawn every other frame, and the smaller model files. */
   constructor(canvas: HTMLCanvasElement, world: World, private readonly meId: string, private readonly phone = false) {
     this.map = world.map;
+    useDistricts(world.map);
     // No MSAA on the canvas: the scene is drawn into the composer's own targets, and only a flat copy lands here.
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.light = phone || drawnBySoftware(this.renderer);
+    leanShading(this.light);
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     // PCFSoftShadowMap is gone from Three.js (it fell back to this with a warning on every load).
@@ -259,12 +264,14 @@ export class WarScene {
     this.rings = this.buildSafeZones(world.map);
     const city = this.buildMap(world);
     this.supply = new SupplyArt(this.scene);
-    this.territory = new TerritoryArt(this.scene);
-    this.scene.add(this.screen.group);
+    // What belongs to the war stands in a scene nobody draws while a zone battle is on.
+    const war = world.map.battle ? new Scene() : this.scene;
+    this.territory = new TerritoryArt(war, !!world.siege);
+    war.add(this.screen.group);
     this.king = new KingArt(this.scene);
-    this.melt = new MeltArt(this.scene);
+    this.melt = new MeltArt(war);
     this.pitArt = new PitArt(this.glows[0].material);
-    this.scene.add(this.pitArt.group);
+    war.add(this.pitArt.group);
     this.arms = new ArmsArt(this.scene, CAM_DIR, id => this.models?.loose(id) ?? null);
     const soldiers = WarModels.load(phone).then(async m => {
       const me = world.soldiers.get(meId);
@@ -273,11 +280,13 @@ export class WarScene {
       this.models = m;
       this.dressModels();
       this.dropFigures();
-      void this.addKeepers(m);
-      void this.pitArt.furnish(m);
-      void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
-      void stashArt(m).then(g => this.scene.add(g));
-      void FameArt.load(m).then(f => { this.fame = f; this.scene.add(f.group); });
+      if (!world.map.battle) {
+        void this.addKeepers(m);
+        void this.pitArt.furnish(m);
+        void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
+        void stashArt(m).then(g => this.scene.add(g));
+        void FameArt.load(m).then(f => { this.fame = f; this.scene.add(f.group); });
+      }
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
     }).catch(err => console.warn('Warfare models did not load; keeping the built figures.', err));
     this.modelsIn = soldiers;
@@ -382,8 +391,9 @@ export class WarScene {
     const iron = new MeshStandardMaterial({ color: 0x222020, roughness: 0.5, metalness: 0.7 });
     const ember = new MeshStandardMaterial({ color: 0x000000, emissive: 0xff7a1a, emissiveIntensity: 3 });
     const glowMat = new SpriteMaterial({ map: glowTexture(), color: 0xff8a2a, blending: AdditiveBlending, depthWrite: false, transparent: true });
-    const zones = safeZones();
+    const zones = safeZones(map), battle = map.battle;
     for (const gate of exitLanes(map)) {
+      if (battle && battle.bases[gate.zone].side !== 'humans') continue; // nothing burns at the hive's door
       const z = zones[gate.zone], r = z.r - TILE * 0.6;
       const half = (EXIT_WIDTH / 2 + TILE * 0.45) / r;
       for (const a of [gate.angle - half, gate.angle + half]) {
@@ -396,9 +406,13 @@ export class WarScene {
         this.scene.add(b, c, glow);
       }
     }
-    const c = MAP_PX / 2;
-    this.havenFire.position.set(c / TILE + HAVEN_FIRE[0], 1.6, c / TILE + HAVEN_FIRE[1]);
-    this.fires.push({ x: c / TILE + HAVEN_FIRE[0], y: c / TILE + HAVEN_FIRE[1], h: 1.1, color: 0xff8a34, power: 13, reach: 11, fire: true });
+    const c = MAP_PX / 2, camp = battle?.bases.find(b => b.side === 'humans') ?? { x: c, y: c }, fx = camp.x / TILE + HAVEN_FIRE[0], fz = camp.y / TILE + HAVEN_FIRE[1];
+    this.havenFire.position.set(fx, 1.6, fz);
+    this.fires.push({ x: fx, y: fz, h: 1.1, color: 0xff8a34, power: 13, reach: 11, fire: true });
+    if (battle) {
+      for (const z of battle.zones) ring(z.x, z.y, z.radius);
+      return { haven: ring(camp.x, camp.y, zones[battle.bases.findIndex(b => b.side === 'humans')].r), outposts: [] };
+    }
     return { haven: ring(c, c, HAVEN_RADIUS), outposts: OUTPOSTS.map(o => ring(o.x, o.y, OUTPOST_RADIUS)) };
   }
 
@@ -574,7 +588,7 @@ export class WarScene {
     const from = { x: x1 / TILE + dx * 0.55, y: CHEST, z: y1 / TILE + dy * 0.55 };
     if (muzzle && Math.hypot(muzzle.x - x1 / TILE, muzzle.z - y1 / TILE) < 1.6) { from.x = muzzle.x; from.y = muzzle.y; from.z = muzzle.z; }
     if (fig) kick(fig, weapon);
-    this.combat.shot(by, weapon, from, { x: x2 / TILE, z: y2 / TILE }, this.solid(x2 / TILE + dx * 0.3, y2 / TILE + dy * 0.3));
+    this.combat.shot(by, weapon, from, { x: x2 / TILE, z: y2 / TILE }, this.solid(x2 / TILE + dx * 0.3, y2 / TILE + dy * 0.3), fig ? this.models?.glowing(fig)?.style : null);
   }
 
   private solid(tx: number, ty: number): boolean {
@@ -635,6 +649,7 @@ export class WarScene {
     const killer = this.soldiers.get(by)?.position ?? null;
     const blood = zombie ? this.walkerAt(x, y)?.userData['blood'] as Blood | undefined ?? 'dead' : 'red';
     this.combat.death(x / TILE, y / TILE, blood, killer && { x: killer.x, z: killer.z });
+    this.combat.trophy(by, x / TILE, y / TILE);
   }
 
   /** Where soldier `id` stood in the last picture (world px), or null when they were not in it. */
@@ -701,7 +716,8 @@ export class WarScene {
     for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== samples) { t.samples = samples; t.dispose(); }
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(w, h);
-    this.bloom.resolution.set(w / 2, h / 2);
+    // The glow is a blur: phones make it from a quarter of the points and nobody can tell.
+    if (this.light) this.bloom.setSize((w * ratio) / 2, (h * ratio) / 2);
     // 11 tiles across the short side, on every screen: a big monitor shows bigger fighters, not more street.
     this.ppu = Math.max(36, Math.min(w, h) / 11);
     // At the Arena the whole pit fits between the plates, corner to corner, with a wall's height above it.
@@ -815,6 +831,7 @@ export class WarScene {
     this.applyDaylight(t, !!me?.alive || !!this.pit);
     this.applyWeather(world);
     if (this.pit) this.lightPit();
+    else if (this.map.battle) this.lightHeart(t);
     else {
       // One light does for Haven's fire and the open Outpost's: they are never on screen together.
       const out = OUTPOSTS[activeOutpost(t).index], hx = MAP_PX / 2 / TILE + HAVEN_FIRE[0], hz = MAP_PX / 2 / TILE + HAVEN_FIRE[1];
@@ -856,6 +873,7 @@ export class WarScene {
     if (this.look3d) this.grade.set(this.look3d.mix, this.exposure, this.day, t);
     this.dressing?.update(t, dt, this.focus.x, this.focus.z, this.day, sky.sky === 'fog' ? sky.k : 0, this.look3d);
     this.weather.update(world, sky, this.focus, this.day, seen, (x, y) => this.near(x, y));
+    gunSkinTime(t);
     this.syncSoldiers(world, t, seen, dt);
     this.syncWalkers(world, t, seen, dt);
     this.syncRisen(world, t, seen, dt);
@@ -863,12 +881,21 @@ export class WarScene {
     this.pets.update(world, this.models, dt, id => !!this.soldiers.get(id)?.visible);
     this.syncFallen(seen, dt);
     this.supply.update(world);
-    this.territory.update(world, this.meId);
+    if (!world.siege) this.territory.update(world, this.meId);
     this.arms.update(t, seen);
     this.beams.update(world, (x, y) => this.near(x, y), seen);
 
     this.combat.update(dt, this.day);
     this.composer.render(dt);
+  }
+
+  /** One light for the hearts of a zone battle's bases: the camp's fire, or the hive's slow breath. */
+  private lightHeart(t: number): void {
+    const far = (b: { x: number; y: number }) => Math.hypot(b.x / TILE - this.focus.x, b.y / TILE - this.focus.z);
+    const near = this.map.battle!.bases.reduce((a, b) => (far(b) < far(a) ? b : a)), camp = near.side === 'humans';
+    this.havenFire.color.setHex(camp ? 0xff9a3c : 0xd050ff);
+    if (camp) this.havenFire.position.set(near.x / TILE + HAVEN_FIRE[0], 1.6, near.y / TILE + HAVEN_FIRE[1]);
+    else { this.havenFire.position.set(near.x / TILE + 1.6, 3.4, near.y / TILE + 1.6); this.havenFire.intensity = near.side === 'hive' ? 13 + 7 * Math.sin(t * 1.6) : 0; }
   }
 
   /** Haven's fire is out of sight from here: its light hangs over the pit instead, and your torch shines down into it. */
@@ -904,7 +931,9 @@ export class WarScene {
       if (this.models && modelRig(fig)) {
         // What they could swing or throw next loads ahead, so the first swing already has its blade.
         if (s.inv) this.models.loaded([equipped(s.inv, 'melee')?.id, equipped(s.inv, 'throwable')?.id].filter(i => i !== undefined));
-        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gunRecord(world.armory, s.guns[s.active].serial)?.skin)?.color);
+        this.models.holdGun(fig, s.guns[s.active].id, skinDef(gunRecord(world.armory, s.guns[s.active].serial)?.skin));
+        const glow = this.models.glowing(fig);
+        if (glow) this.combat.gleam(glow.style, glow.from, glow.to, dt);
         const pace = this.pace(fig, dt), turn = Math.atan2(s.input.my, s.input.mx) - s.aim;
         // Dust off the boots, twice a stride.
         if (moving && s.stance === 'stand' && (fig.userData['dust'] = (fig.userData['dust'] as number ?? 0) + pace * dt) > 1.1) { fig.userData['dust'] = 0; this.combat.step(fig.position.x, fig.position.z); }

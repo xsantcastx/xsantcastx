@@ -25,12 +25,13 @@ interface Point { flag: Mesh; tex: CanvasTexture; cv: HTMLCanvasElement; ring: M
 export class TerritoryArt {
   private readonly points: Point[];
 
-  constructor(scene: Scene) {
+  /** `none`: a world without the war's points (Zombies vs Humans). */
+  constructor(scene: Scene, none = false) {
     const iron = new MeshStandardMaterial({ color: 0x2c2722, roughness: 0.7, metalness: 0.6 });
     const knob = new SphereGeometry(0.075, 10, 8).translate(0, POLE, 0), foot = new CylinderGeometry(0.17, 0.24, 0.16, 8).translate(0, 0.08, 0);
     const arm = new BoxGeometry(FLAG_W + 0.14, 0.05, 0.05).translate(0, POLE - 0.12, 0.05);
     const pole = mergeGeometries([new CylinderGeometry(0.035, 0.05, POLE, 8).translate(0, POLE / 2, 0), knob, foot, arm].map(g => g.toNonIndexed()));
-    this.points = TERRITORIES.map(d => {
+    this.points = (none ? [] : TERRITORIES).map(d => {
       const g = new Group();
       g.position.set(d.x / TILE, 0, d.y / TILE);
       const post = new Mesh(pole, iron);

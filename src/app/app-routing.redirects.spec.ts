@@ -93,7 +93,7 @@ describe('canonical player routing', () => {
     expect(paths).toEqual([
       '', ...PROJECTS.map(p => `apps/${p.id}`), 'apps/decanter/games', 'apps/decanter/gta-6-mac',
       // the games library, Eclipse Realms, Warfare, and Eclipse Realms again for old `/play?…` links
-      'play', 'play/realms', 'play/warfare', 'play',
+      'play', 'play/realms', 'play/warfare', 'play/warfare/frontier', 'play',
       'admin',
     ]);
   });

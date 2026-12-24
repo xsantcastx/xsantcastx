@@ -10,6 +10,8 @@ date: 2026-12-23
 
 # Ranks and powers in one life
 
+**Replaced on 2026-12-24 by [the skill tree](skill-tree.md)**: all twelve powers are big skills there. Kept for its reasons.
+
 ## Player fantasy
 
 "Every kill makes me stronger, and this life I am the one whose shots go through three of them. Do not die now."

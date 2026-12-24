@@ -17,9 +17,9 @@ import { chatRecipients, cleanChat, createBucket, isChannel, maskProfanity, reco
 import { createFame, type Fame, fameView, readFame } from '../../src/app/warfare/sim/fame';
 import { barred, marketFor } from '../../src/app/warfare/sim/exchange';
 import { drainLedger, type LedgerEntry } from '../../src/app/warfare/sim/ledger';
-import { accept, decline, invite, INVITE_TTL_S, leave, partyOf } from '../../src/app/warfare/sim/party';
+import { accept, decline, invite, INVITE_TTL_S, join, leave, type Party, PARTY_MAX, partyOf } from '../../src/app/warfare/sim/party';
 import {
-  cleanName, FRONT_SEED, LEAVE, MAX_FRONT_PLAYERS, PROTOCOL_VERSION, sanitizeBagOp, sanitizeInput, sanitizeWatch, SIM_HZ, SNAPSHOT_HZ,
+  cleanName, FRONT_SEED, LEAVE, MAX_FRONT_PLAYERS, PARTY_CODE, PROTOCOL_VERSION, sanitizeBagOp, sanitizeInput, sanitizeWatch, SIM_HZ, SNAPSHOT_HZ,
   type BeatMsg, type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type RosterMsg, type SysMsg, type WelcomeMsg,
 } from '../../src/app/warfare/sim/protocol';
 import { openingState } from '../../src/app/warfare/sim/houses';
@@ -27,6 +27,7 @@ import { applyBagOp, bagState, heartbeat } from '../../src/app/warfare/sim/bag';
 import { HEARTBEAT_PULSE_S } from '../../src/app/warfare/sim/items';
 import { canTrade } from '../../src/app/warfare/sim/shop';
 import { boardFor, boardKey, groundFor, isNews, lookOf, pointsNow, recordOf, kingNow, supplyNow, tracksInSight, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
+import { siegeView } from '../../src/app/warfare/sim/siege';
 import { loadSoldier, saveSoldier } from '../../src/app/warfare/sim/save';
 import { stashOf, stashState } from '../../src/app/warfare/sim/stash';
 import { leaveTerritory } from '../../src/app/warfare/sim/territory';
@@ -36,7 +37,7 @@ import { camFor, newViewer, SCREEN, type Viewer } from '../../src/app/warfare/si
 import { MemorySink, type LedgerSink } from './ledger-sink';
 import { MemoryModerationSink, type ModerationSink } from './moderation-sink';
 import { ExchangeKeeper } from './exchange-store';
-import { MemorySoldiers, soldierId, SoldierVault } from './soldier-store';
+import { MemorySoldiers, partyCode, soldierId, SoldierVault } from './soldier-store';
 import { snapshotFor, throwsInSight } from './visibility';
 
 const STEP = 1 / SIM_HZ;
@@ -54,6 +55,7 @@ const INPUT_BURST = 30;
 const SILENT_STEPS = 15;
 /** Seconds a soldier stands where they were when the connection drops, before they are saved and taken off the front. */
 const GRACE_S = 20;
+const DAY_MS = 86_400_000;
 /** Seconds without a key, a turn or a word before a player is let go (a forgotten tab must not keep the server awake). */
 const IDLE_S = 10 * 60;
 /** Seconds a front stays open with nobody on it. */
@@ -117,6 +119,10 @@ interface Player {
   client: Client | null;
   goneAt: number;
   keep: boolean;
+  /** What their invite links are made from: their secret, or the session's id without one. */
+  secret: string;
+  /** The code of the invite link they came by, until they leave the party or join another. */
+  link: string;
   /** Wall clock (ms) of the last sign of life, and of the last save with what it said. */
   activeAt: number;
   savedAt: number;
@@ -165,6 +171,7 @@ interface Player {
   supply: string;
   points: string;
   arena: string;
+  siege: string;
   fame: string;
   fameAt: number;
   king: string;
@@ -179,7 +186,7 @@ interface Player {
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', siege: '', fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -206,6 +213,8 @@ export class FrontRoom extends Room {
   private lastTick = 0;
   private ticks = 0;
   private events: WarEvent[] = [];
+  /** Soldiers here are the ones saved between visits (siege-room.ts: nobody's is). */
+  protected readonly keeps: boolean = true;
   /** Rows drained from the sim but not yet stored (a failed write keeps them here). */
   private unsaved: LedgerEntry[] = [];
   private flushing: Promise<void> | null = null;
@@ -220,14 +229,16 @@ export class FrontRoom extends Room {
   private readonly names = new Map<string, string>();
 
   async onCreate(): Promise<void> {
-    const fame = await hall(frontConfig.soldiers);
+    const fame = this.keeps ? await hall(frontConfig.soldiers) : null;
     this.seatReservationTimeout = 60; // a slow phone is still loading the city
     this.autoDispose = false; // closed by hand, EMPTY_S after the last player
     this.patchRate = null; // no Schema state: every client gets its own snapshot message
-    this.world = createWorld(FRONT_SEED, frontConfig.bots, Date.now() / 1000);
-    this.world.fame = fame;
-    this.fameRev = fame.rev;
-    this.world.exchange = frontConfig.exchange.book;
+    this.world = this.open();
+    if (fame) {
+      this.world.fame = fame;
+      this.world.exchange = frontConfig.exchange.book;
+    }
+    this.fameRev = this.world.fame.rev;
     this.onMessage('input', (client: Client, raw: unknown) => this.onInput(client, raw));
     this.onMessage('chat', (client: Client, raw: unknown) => this.onChat(client, raw));
     this.onMessage('party', (client: Client, raw: unknown) => this.onParty(client, raw));
@@ -241,8 +252,13 @@ export class FrontRoom extends Room {
     this.clock.setInterval(() => void this.flushLedger(), frontConfig.ledgerFlushMs);
   }
 
+  protected open(): World { return createWorld(FRONT_SEED, frontConfig.bots, Date.now() / 1000); }
+
+  /** A new player's soldier. */
+  protected enter(id: string, name: string): Soldier { return addSoldier(this.world, id, name, false); }
+
   /** Throwing here refuses the join and the client tries again: better than a stranger's blank soldier over a saved one. */
-  async onJoin(client: Client, options?: { name?: unknown; token?: unknown }): Promise<void> {
+  async onJoin(client: Client, options?: { name?: unknown; token?: unknown; party?: unknown }): Promise<void> {
     const name = maskProfanity(cleanName(options?.name) ?? '') || `Guest ${1000 + Math.floor(Math.random() * 9000)}`;
     const known = soldierId(options?.token), id = known ?? client.sessionId;
     // One soldier, one place: another front that still has them writes them down and lets go first.
@@ -250,7 +266,7 @@ export class FrontRoom extends Room {
     if (other && other !== this) other.release(id);
     if (known) live.set(id, this);
     let saved: unknown = null;
-    try { if (known && !this.players.has(id)) saved = frontConfig.exchange.waiting(id) ?? await frontConfig.soldiers.load(id); } catch (err) {
+    try { if (known && this.keeps && !this.players.has(id)) saved = frontConfig.exchange.waiting(id) ?? await frontConfig.soldiers.load(id); } catch (err) {
       if (live.get(id) === this && !this.players.has(id)) live.delete(id);
       throw err;
     }
@@ -267,20 +283,24 @@ export class FrontRoom extends Room {
       Object.assign(p, untold(), { client, last: IDLE_INPUT, activeAt: now });
       this.world.soldiers.get(id)!.name = name;
     } else {
-      const s = addSoldier(this.world, id, name, false);
+      let s: Soldier;
+      try { s = this.enter(id, name); } catch (err) { if (live.get(id) === this) live.delete(id); throw err; }
       s.guest = !known;
       if (saved) this.restore(s, saved);
       for (const b of this.world.exchange.box) if (b.to === id) b.told = false; // what waits at the Broker is news again
       p = {
-        ...untold(), id, client, goneAt: 0, keep: !!known, activeAt: now, savedAt: now, hurry: false, saved: '', last: IDLE_INPUT, tokens: INPUT_BURST, refillAt: now, overLimit: 0,
+        ...untold(), id, client, goneAt: 0, keep: !!known, secret: known ? String(options?.token) : client.sessionId, link: '', activeAt: now, savedAt: now, hurry: false, saved: '', last: IDLE_INPUT, tokens: INPUT_BURST, refillAt: now, overLimit: 0,
         chat: createBucket(now / 1000), chatOver: 0, recent: [], bagTokens: BAG_OPS_PER_S, bagRefillAt: now, beatAt: 0, watchTokens: createBucket(now / 1000),
       };
       this.players.set(id, p);
     }
-    const welcome: WelcomeMsg = { v: PROTOCOL_VERSION, id, seed: FRONT_SEED, time: this.world.time, front: this.roomId, region: frontConfig.region,
+    const welcome: WelcomeMsg = { v: PROTOCOL_VERSION, id, code: partyCode(p.secret, Math.floor(now / DAY_MS)), seed: FRONT_SEED, time: this.world.time, front: this.roomId, region: frontConfig.region,
       doors: [...(this.world.map.openings?.values() ?? [])].map(o => [o.i, openingState(o)] as [number, number]) };
     client.send('welcome', welcome);
     this.broadcastRoster();
+    if (typeof options?.party === 'string' && PARTY_CODE.test(options.party)) { p.link = options.party; this.followLink(p, true); }
+    // Friends who opened this player's link before they were here.
+    for (const o of this.players.values()) if (o !== p && o.link && this.ownerOf(o.link) === p) this.followLink(o, false);
   }
 
   onLeave(client: Client): void {
@@ -338,7 +358,7 @@ export class FrontRoom extends Room {
   private save(p: Player, leaving = false, deal = false): void {
     p.savedAt = Date.now();
     p.hurry = false;
-    const s = p.keep && this.world.soldiers.get(p.id);
+    const s = p.keep && this.keeps && this.world.soldiers.get(p.id);
     if (!s) return;
     const save = saveSoldier(this.world, s);
     // While the front lives, a poster on a head stays with the head, wherever it lies: written down as well, it would be paid twice.
@@ -383,7 +403,7 @@ export class FrontRoom extends Room {
   }
 
   private saveFame(): void {
-    const f = this.world?.fame;
+    const f = this.keeps ? this.world?.fame : undefined;
     this.fameSavedAt = Date.now();
     if (!f || f.rev === this.fameRev) return;
     this.fameRev = f.rev;
@@ -531,6 +551,7 @@ export class FrontRoom extends Room {
         if (now && said !== p.arena) { p.arena = said; client.send('arena', now); }
       } else p.arena = '';
       this.sendScreen(p, me, client);
+      if (this.world.siege && (slow || !p.siege)) { const v = siegeView(this.world, p.id), said = JSON.stringify(v); if (said !== p.siege) { p.siege = said; client.send('siege', v); } }
       if (p.news.length) { client.send('news', p.news); p.news = []; }
       if (slow) { const tracks = tracksInSight(this.world, me, p.tracks); if (tracks.length) client.send('tracks', tracks); }
       if (slow || !p.supply) {
@@ -624,13 +645,41 @@ export class FrontRoom extends Room {
     } else if (op === 'accept') {
       const party = accept(w, id);
       if (!party) { this.sys(id, 'warfare.party.expired'); return; }
-      for (const m of party.members) this.sys(m, m === id ? 'warfare.party.youJoined' : 'warfare.party.joined', { name: m === id ? this.nameOf(party.leader) : this.nameOf(id) });
+      p.link = '';
+      this.welcomeMate(party, id, party.leader);
     } else if (op === 'decline') {
       const from = decline(w, id);
       if (from) this.sys(from, 'warfare.party.declined', { name: this.nameOf(id) });
     } else {
       this.leaveParty(id);
+      // It is over between them: nobody is put back in the party when the other one reconnects.
+      p.link = '';
+      for (const o of this.players.values()) if (o.link && this.ownerOf(o.link) === p) o.link = '';
     }
+  }
+
+  private welcomeMate(party: Party, id: string, host: string): void {
+    for (const m of party.members) this.sys(m, m === id ? 'warfare.party.youJoined' : 'warfare.party.joined', { name: this.nameOf(m === id ? host : id) });
+  }
+
+  /** Whose invite link this is, when they are on this front: today's code or yesterday's. */
+  private ownerOf(code: string): Player | undefined {
+    const day = Math.floor(Date.now() / DAY_MS);
+    for (const p of this.players.values()) if (partyCode(p.secret, day) === code || partyCode(p.secret, day - 1) === code) return p;
+    return undefined;
+  }
+
+  /** Into the party of whoever sent the link. `opened`: just now, so it also takes them out of another party. Whoever sent it may still be on their way: then it waits for them. */
+  private followLink(p: Player, opened: boolean): void {
+    const w = this.world, host = this.ownerOf(p.link);
+    if (!host) { this.sys(p.id, 'warfare.party.linkWait'); return; }
+    if (host === p) { p.link = ''; this.sys(p.id, 'warfare.party.linkSelf'); return; }
+    const theirs = partyOf(w, host.id), mine = partyOf(w, p.id), name = this.nameOf(host.id);
+    if (mine && (mine === theirs || !opened)) { if (opened) this.sys(p.id, 'warfare.party.youJoined', { name }); return; }
+    if (theirs && theirs.members.length >= PARTY_MAX) { p.link = ''; this.sys(p.id, 'warfare.party.linkFull', { name }); return; }
+    if (mine) this.leaveParty(p.id);
+    const party = join(w, p.id, host.id);
+    if (party) this.welcomeMate(party, p.id, host.id);
   }
 
   /** Take a soldier out of their party and tell everyone who was in it. */
@@ -746,7 +795,7 @@ export class FrontRoom extends Room {
     }
   }
 
-  private broadcastRoster(): void {
+  protected broadcastRoster(): void {
     const roster: RosterMsg = {};
     for (const s of this.world.soldiers.values()) { roster[s.id] = s.name; this.names.set(s.id, s.name); }
     this.broadcast('roster', roster);

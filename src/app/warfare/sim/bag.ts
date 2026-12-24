@@ -11,7 +11,9 @@
  * - Right-click (long-press on a phone) to use medicine, to fit, or to take from the ground.
  * Pure TypeScript, no DOM: the server runs it too.
  */
+import type { BuildId } from './builds';
 import { type ArenaOp, arenaOp } from './arena';
+import { type SiegeOp, siegeOp } from './siege';
 import { readyThrowable } from './arms';
 import { gunRecord, nameGun } from './guns';
 import {
@@ -25,7 +27,7 @@ import { buy, sell } from './shop';
 import { postBounty, turnIn } from './bounty';
 import { buyOffer, cancelOffer, collectBox, offerBuy, offerSell } from './exchange';
 import { callPet, type PetId } from './pets';
-import { type PerkId, POWER, has, takePerk } from './ranks';
+import { follow, learn, less, more, rebuild, skillsOf, unlearn } from './skills';
 import { stashOp, type StashOp } from './stash';
 import { buySkin, paintGun, wearSkins } from './skins';
 import { setBanner } from './territory';
@@ -45,8 +47,13 @@ export type BagOp =
   | { op: 'sell'; uid: number }
   | { op: 'post'; target: string; pay: number }
   | { op: 'turnin' }
-  // The power taken for a new rank (sim/ranks.ts).
-  | { op: 'perk'; id: PerkId }
+  // A skill taken, with the steps to it, or taken back (null: all of them) (sim/skills.ts).
+  | { op: 'skill'; id: string }
+  | { op: 'unskill'; id: string | null }
+  // Play a ready-made build (sim/builds.ts).
+  | { op: 'build'; id: BuildId }
+  // What you had made when you died, built again (sim/skills.ts).
+  | { op: 'again' }
   | { op: 'buySkin'; hand: 0 | 1; id: string }
   | { op: 'paint'; hand: 0 | 1; id: string }
   /** Name one of your guns (empty: its model's name again). */
@@ -61,7 +68,9 @@ export type BagOp =
   | { op: 'xcollect' }
   // The stash in Haven (sim/stash.ts).
   | StashOp
-  | ArenaOp;
+  | ArenaOp
+  // Zombies vs Humans: be the first zombie, or play the next night now (sim/siege.ts).
+  | SiegeOp;
 
 /** Hand slots: what sits in gun1 is s.guns[0] (main), what sits in sidearm is s.guns[1]. */
 const HANDS: readonly [EquipSlot, EquipSlot] = ['gun1', 'sidearm'];
@@ -121,7 +130,7 @@ export function refreshGear(s: Soldier): void {
     const inst = equipped(s.inv, slot);
     armour += (inst && itemDef(inst.id)?.gear?.armour) || 0;
   }
-  s.maxArmour = Math.min(ARMOUR_CAP, armour);
+  s.maxArmour = Math.min(ARMOUR_CAP, armour + skillsOf(s).armour);
   s.armour = Math.min(s.armour, s.maxArmour);
 }
 
@@ -133,10 +142,14 @@ export function handStats(w: World, s: Soldier, k: 0 | 1 = s.active): GunStats {
   return powered(s, gunStats(g.id, rec ? rec.attachments.map(a => a.id) : []));
 }
 
-/** A gun's numbers with this soldier's powers on top (sim/ranks.ts). */
+/** A gun's numbers with this soldier's skills on top (sim/skills.ts). */
 export function powered(s: Soldier, st: GunStats): GunStats {
-  if (!s.growth?.perks.length) return st;
-  return { ...st, reloadS: st.reloadS * (has(s, 'hands') ? POWER.hands : 1), spread: st.spread * (has(s, 'steady') ? POWER.steady : 1), magazine: Math.round(st.magazine * (has(s, 'drum') ? POWER.drum : 1)) };
+  if (!s.skills?.got.length || s.pit) return st;
+  const sk = skillsOf(s);
+  return {
+    ...st, reloadS: st.reloadS * less(sk.reload), spread: st.spread * less(sk.tight), range: st.range * more(sk.range), noiseMul: st.noiseMul * less(sk.quiet),
+    magazine: Math.max(1, Math.round(st.magazine * more(sk.mag))),
+  };
 }
 
 /** Rounds of this gun's calibre in the bag (bots carry endless rounds). */
@@ -191,6 +204,7 @@ export function bareSlot(s: Soldier, id: string): EquipSlot | null {
 /** Apply one action from the Bag screen. False (and nothing changed) when it is not allowed. */
 export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
   if (op.op === 'arena') return arenaOp(w, s, op);
+  if (op.op === 'siege') return siegeOp(w, s, op);
   if (!s.alive || s.risen || s.pit) return false;
   const size = sizer(w);
   let ok = false;
@@ -235,7 +249,10 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'sell': ok = sell(w, s, op.uid); break;
     case 'post': ok = postBounty(w, s, op.target, op.pay); break;
     case 'turnin': ok = turnIn(w, s) > 0; break;
-    case 'perk': return takePerk(w, s, op.id);
+    case 'skill': if (!learn(w, s, op.id)) return false; refreshGear(s); return true;
+    case 'unskill': if (!unlearn(w, s, op.id)) return false; refreshGear(s); return true;
+    case 'build': if (!follow(w, s, op.id)) return false; refreshGear(s); return true;
+    case 'again': if (!rebuild(w, s)) return false; refreshGear(s); return true;
     case 'buySkin': ok = buySkin(w, s, op.hand, op.id); break;
     case 'paint': ok = paintGun(w, s, op.hand, op.id); break;
     case 'name': { const g = gunItem(s, op.uid); ok = !!g && nameGun(w.armory, w.ledger, w.time, g.serial!, s, op.name); break; }
@@ -330,7 +347,7 @@ function startUse(w: World, s: Soldier, uid: number): boolean {
   if (!inst || !med || s.using) return false;
   if (!med.cures && s.hp >= 100) return false;
   if (med.cures && !s.infection) return false;
-  s.using = { id: inst.id, until: w.time + med.useS };
+  s.using = { id: inst.id, until: w.time + med.useS * less(skillsOf(s).quickmed) };
   if (--inst.qty <= 0) release(s.inv, uid);
   return true;
 }
@@ -342,7 +359,7 @@ export function bagTick(w: World, s: Soldier): void {
   s.using = null;
   const med = itemDef(u.id)?.med;
   if (!med) return;
-  s.hp = Math.min(100, s.hp + med.heal);
+  s.hp = Math.min(100, s.hp + med.heal * more(skillsOf(s).heal));
   if (med.cures && s.infection) {
     s.infection = null;
     record(w.ledger, { t: w.time, kind: 'cured', actor: s.id, name: u.id, x: s.x, y: s.y });
@@ -386,6 +403,17 @@ export function gunParts(w: World, items: Iterable<ItemInst>, into: Record<strin
   return into;
 }
 
+/** The skins on the painted guns among these, by serial. */
+export function gunPaint(w: World, guns: Iterable<{ serial?: string }>, into: Record<string, string> = {}): Record<string, string> {
+  for (const { serial } of guns) { const skin = serial && gunRecord(w.armory, serial)?.skin; if (skin) into[serial!] = skin; }
+  return into;
+}
+
+/** The client side of `gunPaint`: these guns wear what the server says, or nothing. */
+export function learnPaint(w: World, guns: Iterable<{ serial?: string }>, paint: Record<string, string> = {}): void {
+  for (const { serial } of guns) { const g = serial && gunRecord(w.armory, serial); if (g) g.skin = paint[serial!]; }
+}
+
 /** The client side of `gunParts`: a record for each gun it is told about, enough for sizes, cards and stats. */
 export function learnGuns(w: World, atts: Record<string, string[]>, items: readonly ItemView[]): void {
   for (const [serial, ids] of Object.entries(atts)) {
@@ -402,9 +430,9 @@ export function learnGuns(w: World, atts: Record<string, string[]>, items: reado
 
 /** The server's view of one soldier's bag for its owner. */
 export function bagState(w: World, s: Soldier): BagStateMsg {
-  const paint: Record<string, string> = {}, names: Record<string, string> = {};
+  const paint = gunPaint(w, [...s.guns, ...s.inv.items.values()]);
+  const names: Record<string, string> = {};
   for (const i of s.inv.items.values()) { const name = i.serial && gunRecord(w.armory, i.serial)?.name; if (name) names[i.serial!] = name; }
-  for (const g of s.guns) { const skin = gunRecord(w.armory, g.serial)?.skin; if (skin) paint[g.serial] = skin; }
   return {
     skins: s.skins ?? {}, paint, names, ...(s.pets ? { pets: s.pets } : {}),
     items: [...s.inv.items.values()].map(itemView), bag: s.inv.bag.map(p => [p.uid, p.x, p.y, p.rot ? 1 : 0]),
@@ -427,7 +455,7 @@ export function applyBagState(w: World, s: Soldier, m: BagStateMsg): void {
   s.banner = m.banner;
   s.days = m.days;
   s.pets = m.pets;
-  for (const g of s.guns) { const r = w.armory.guns.get(g.serial); if (r) r.skin = m.paint[g.serial]; }
+  learnPaint(w, [...s.guns, ...s.inv.items.values()], m.paint);
   // A server from before names in the bag says nothing of them.
   if (m.names) for (const i of s.inv.items.values()) { const r = i.serial && w.armory.guns.get(i.serial); if (r) r.name = m.names[i.serial!] ?? null; }
   s.invRev = (s.invRev ?? 0) + 1;

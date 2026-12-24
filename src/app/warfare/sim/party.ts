@@ -3,7 +3,8 @@
  * play as a team if they want").
  *
  * Pure TypeScript, no DOM: the server runs these rules, so a client can never claim a party it is not
- * in. One click invites; the invitee accepts or declines; anyone can leave. Party members cannot hurt
+ * in. One click invites; the invitee accepts or declines; anyone can leave. A friend
+ * who comes by your invite link is in at once: the link was the invite, and opening it the yes. Party members cannot hurt
  * each other (world.ts asks `sameParty` before a shot lands), see each other on the minimap even out of
  * sight (position only), and share one party kill count. Every create, invite, join and leave is a
  * ledger row.
@@ -52,6 +53,8 @@ export function partyOf(w: World, id: string): Party | null {
 /** True when both are in the same party (never for a soldier and themself). */
 export function sameParty(w: World, a: string, b: string): boolean {
   if (a === b) return false;
+  // Zombies vs Humans: the living are one side, the dead the other (sim/siege.ts).
+  if (w.siege) return !!w.soldiers.get(a)?.risen === !!w.soldiers.get(b)?.risen;
   const pa = w.parties.of.get(a);
   return !!pa && pa === w.parties.of.get(b);
 }
@@ -84,19 +87,25 @@ export function invite(w: World, from: string, to: string): InviteResult {
 export function accept(w: World, to: string): Party | null {
   const inv = inviteFor(w, to);
   w.parties.invites.delete(to);
-  const me = w.soldiers.get(to), host = inv ? w.soldiers.get(inv.from) : undefined;
-  if (!inv || !me || !host || w.parties.of.has(to)) return null;
-  let p = partyOf(w, inv.from);
+  return inv ? join(w, to, inv.from) : null;
+}
+
+/** `to` joins the party of `from`, which is made now when there is none. Null when either is gone, `to` is in a party, or it is full. */
+export function join(w: World, to: string, from: string): Party | null {
+  const me = w.soldiers.get(to), host = w.soldiers.get(from);
+  if (to === from || !me || !host || w.parties.of.has(to)) return null;
+  let p = partyOf(w, from);
   if (p && p.members.length >= PARTY_MAX) return null;
   if (!p) {
-    p = { id: `p${w.parties.next++}`, leader: inv.from, members: [inv.from], kills: 0, zombieKills: 0 };
+    p = { id: `p${w.parties.next++}`, leader: from, members: [from], kills: 0, zombieKills: 0 };
     w.parties.byId.set(p.id, p);
-    w.parties.of.set(inv.from, p.id);
-    record(w.ledger, { t: w.time, kind: 'partyCreate', actor: inv.from, party: p.id, x: host.x, y: host.y });
+    w.parties.of.set(from, p.id);
+    record(w.ledger, { t: w.time, kind: 'partyCreate', actor: from, party: p.id, x: host.x, y: host.y });
   }
   p.members.push(to);
+  w.parties.invites.delete(to);
   w.parties.of.set(to, p.id);
-  record(w.ledger, { t: w.time, kind: 'partyJoin', actor: to, target: inv.from, party: p.id, x: me.x, y: me.y });
+  record(w.ledger, { t: w.time, kind: 'partyJoin', actor: to, target: from, party: p.id, x: me.x, y: me.y });
   return p;
 }
 

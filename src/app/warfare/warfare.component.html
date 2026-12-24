@@ -20,19 +20,22 @@
   <canvas #gl class="wf-canvas" [attr.aria-label]="t('warfare.canvasLabel')"></canvas>
   <canvas #cv class="wf-canvas wf-hud" aria-hidden="true"></canvas>
   <!-- HUD plates, built and updated by client/hud-dom.ts outside Angular. -->
-  <div #hud class="wf-h" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null" aria-hidden="true"></div>
+  <div #hud class="wf-h" [class.wf-h-off]="menuOpen() || watch() || ended() || inspecting() !== null" aria-hidden="true"></div>
   <!-- Chat window and party invite chip, built and updated by client/chat-ui.ts outside Angular. -->
-  <div #chat class="wf-chat" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null"></div>
+  <div #chat class="wf-chat" [class.wf-h-off]="menuOpen() || watch() || ended() || inspecting() !== null"></div>
   <!-- The Bag screen and its phone button, built and updated by client/bag-ui.ts outside Angular. -->
-  <div #bag class="wf-bag" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null"></div>
+  <div #bag class="wf-bag" [class.wf-h-off]="menuOpen() || watch() || ended() || inspecting() !== null"></div>
 
-  <!-- The powers a new rank offers, built and updated by client/rank-ui.ts outside Angular. -->
-  <div #rank class="wf-rank" role="group" [class.wf-h-off]="menuOpen() || inspecting() !== null" [attr.aria-label]="t('warfare.rank.title')" data-testid="wf-rank" hidden></div>
+  <!-- The three cards of a new skill point and the skill tree's screen, built and updated by client/skill-cards.ts and skill-ui.ts outside Angular. -->
+  <div #cards class="wf-rank" data-testid="wf-cards" [class.wf-h-off]="menuOpen() || ended() || inspecting() !== null" hidden></div>
+  <div #skills class="wf-tree" role="dialog" [attr.aria-label]="t('warfare.skills.title')" data-testid="wf-skills" hidden></div>
 
   @if (broken()) {
     <div class="wf-loading wf-no3d" role="alert" data-testid="wf-no3d">
       <p>{{ t('warfare.no3d') }} <a routerLink="/play">{{ t('warfare.menu.library') }}</a></p>
     </div>
+  } @else if (asking()) {
+    <app-warfare-mode-picker (pick)="play($event)" />
   } @else if (!started()) {
     <p class="wf-loading" role="status" data-testid="wf-loading">{{ t('warfare.loading') }}</p>
   }
@@ -41,11 +44,14 @@
     <app-warfare-watch [view]="v" [touch]="touch()" [sheet]="paperBg()" (next)="nextWatch()" (leave)="stopWatch()" />
   }
 
-  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch() || inspecting() !== null" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
+  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch() || ended() || inspecting() !== null" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
     {{ t('warfare.btn.menu') }}
   </button>
+  @if (canShare()) {
+    <button type="button" class="wf-btn wf-share" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null" data-testid="wf-share" (click)="share($event)">{{ t('warfare.party.share') }}</button>
+  }
 
-  @if (touch() && !watch() && inspecting() === null) {
+  @if (touch() && !watch() && !ended() && inspecting() === null) {
     <!-- Nearest the aim thumb last: Use and Reload are pressed most. Use keeps its word: the guide and the notices say it. -->
     <div class="wf-touch-btns">
       @if (throwable(); as g) {
@@ -77,7 +83,10 @@
     </div>
   }
 
-  @if (inspecting(); as uid) {
+  @if (siege(); as s) {
+    @if (started() && !menuOpen()) { <app-warfare-siege [view]="s" [touch]="touch()" [act]="siegeOp" /> }
+  }
+  @if (!ended() && inspecting(); as uid) {
     <app-warfare-gunsmith [game]="game!" [uid]="uid" [touch]="touch()" (leave)="leaveGun()" (other)="game!.inspect($event)" (record)="leaveGun('loadout', $event)" (skins)="leaveGun('skins', $event)" />
   }
   @if (arena(); as a) {
@@ -97,7 +106,7 @@
               [attr.data-testid]="'wf-market-tab-' + k" (click)="marketTab.set(k)">{{ t('warfare.market.tab.' + k) }}</button>
           }
         } @else {
-        @for (k of tabs; track k) {
+        @for (k of tabs(); track k) {
           <button type="button" role="tab" class="wf-l-tab" [class.on]="tab() === k" [attr.aria-selected]="tab() === k"
             [attr.data-testid]="'wf-tab-' + k" (click)="pickTab(k)">{{ t('warfare.locker.tab.' + k) }}</button>
         }
@@ -423,16 +432,21 @@
                   @let own = mine.owned.includes(s.id);
                   @let on = mine.on === s.id;
                   @let can = own || (mine.next?.id === s.id && mine.kills >= s.kills);
-                  <button type="button" class="wf-l-skin wf-l-offer" [class.on]="on" [class.locked]="!can" [class.ready]="can && !own" [attr.aria-pressed]="on" [attr.data-testid]="'wf-skin-' + s.id"
+                  <button type="button" [class]="'wf-l-skin wf-l-offer r-' + s.rarity" [style]="s.glow" [class.gs-glows]="s.glow" [class.on]="on" [class.locked]="!can" [class.ready]="can && !own" [attr.aria-pressed]="on" [attr.data-testid]="'wf-skin-' + s.id"
                     [disabled]="on || !can" (click)="skin(s.id)">
                     <!-- The picked gun's Forge icon, recoloured by the skin (keeps the icon's light, takes the skin's hue). -->
                     <span class="wf-l-skin-art" aria-hidden="true">
                       <img [src]="'/assets/warfare/icons/' + v.guns[pick()].id + '.webp'" alt="" decoding="async">
                       @if (s.id !== 'factory') {
-                        <i [style.background-color]="s.color" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
+                        <i class="gs-coat" [style.--gs-skin]="s.color" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
+                      }
+                      @if (s.glow) {
+                        <i class="gs-shine" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
+                        <span class="gs-stars"></span>
                       }
                     </span>
                     <b>{{ t('warfare.skin.' + s.id) }}</b>
+                    <small class="wf-l-rarity">{{ t('warfare.rarity.' + s.rarity) }}</small>
                     <span class="wf-l-price">{{ on ? t('warfare.skin.on') : own ? t('warfare.skin.yours') : t('warfare.skin.price', { n: s.kills }) }}</span>
                   </button>
                 }
@@ -443,6 +457,9 @@
           @if (tab() === 'front') {
             <section class="wf-l-plate wf-l-wide" data-testid="wf-front">
               <h2 class="wf-l-cart">{{ t('warfare.locker.tab.front') }}</h2>
+              @if (canShare()) {
+                <button type="button" class="wf-btn" data-testid="wf-share-front" (click)="share($event)">{{ t('warfare.party.share') }}</button>
+              }
               @if (v.party; as p) {
                 <h3>{{ t('warfare.party.title', { n: p.members.length }) }}</h3>
                 <p class="wf-l-note">{{ t('warfare.party.line', { n: p.members.length, k: p.kills, z: p.zombieKills }) }}</p>
@@ -471,7 +488,9 @@
               </div>
               <!-- On a phone held upright the Locker's foot lives here, so every other tab gets the height. -->
               <div class="wf-l-settings">
-                <button type="button" class="wf-btn" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button>
+                <button type="button" class="wf-btn" (click)="openSkills()">{{ t('warfare.skills.title') }}</button>
+                @if (mode() === 'war') { <button type="button" class="wf-btn" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button> }
+                <button type="button" class="wf-btn" (click)="changeMode()">{{ t('warfare.mode.change') }}</button>
                 <button type="button" class="wf-btn" [attr.aria-pressed]="!muted()" (click)="toggleSound()">{{ t(muted() ? 'warfare.sound.off' : 'warfare.sound.on') }}</button>
                 <a class="wf-btn" routerLink="/play">{{ t('warfare.menu.library') }}</a>
               </div>
@@ -536,7 +555,9 @@
 
       <div class="wf-l-foot">
         <p class="wf-l-note">{{ touch() ? t('warfare.menu.touch') : t('warfare.menu.keys') }} · {{ t('warfare.menu.running') }}</p>
-        @if (view(); as v) {
+        <button type="button" class="wf-btn" data-testid="wf-skills-open" (click)="openSkills()">{{ t('warfare.skills.title') }}</button>
+        <button type="button" class="wf-btn" data-testid="wf-change-mode" (click)="changeMode()">{{ t('warfare.mode.change') }}</button>
+        @if (mode() === 'war' && view(); as v) {
           <button type="button" class="wf-btn" data-testid="wf-guide" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button>
         }
         <div class="wf-l-sound">
