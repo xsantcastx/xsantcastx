@@ -48,9 +48,9 @@ const BY_ID: Readonly<Record<string, District>> = {
   // The forest took it back; blue light, wet leaves.
   woods: { id: 'woods', road: 'moss_cobble', walk: 'grass', hole: 'mud', room: 'planks', over: 'leaves', creep: 0.62, tint: [0.92, 1.02, 0.94], wet: 0.4,
     wall: 'brick', roof: 'slate', lamps: [0x7fb4ff, 0xffa850], mist: 0x5c7fa8, mistK: 0.85, dark: [0.74, 0.96, 1.2], bright: [1, 1.02, 0.94], sat: 1.0 },
-  // Floodlit concrete.
-  base: { id: 'base', road: 'concrete', walk: 'gravel', hole: 'rubble', room: 'concrete', over: 'mud', creep: 0.5, tint: [1.02, 1, 0.9], wet: 0.35,
-    wall: 'concrete', roof: 'tin', lamps: [0xe6f0ff, 0xe6f0ff, 0xff4a2a], mist: 0x8d9080, mistK: 0.3, dark: [0.92, 1, 1.02], bright: [1.04, 1.02, 0.94], sat: 0.85 },
+  // Floodlit concrete, army green, weeds through the joints.
+  base: { id: 'base', road: 'concrete', walk: 'gravel', hole: 'rubble', room: 'concrete', over: 'grass', creep: 0.5, tint: [0.98, 1.02, 0.84], wet: 0.35,
+    wall: 'concrete', roof: 'tin', lamps: [0xe6f0ff, 0xffa24a, 0xff4a2a], mist: 0x8d9080, mistK: 0.3, dark: [0.84, 1.04, 0.98], bright: [1.08, 1.03, 0.86], sat: 1.04 },
   // Front gardens gone wild under a warm street lamp.
   suburbs: { id: 'suburbs', road: 'asphalt', walk: 'grass', hole: 'mud', room: 'planks', over: 'leaves', creep: 0.44, tint: [1.04, 1, 0.9], wet: 0.35,
     wall: 'plaster', roof: 'clay', lamps: [0xffb765], mist: 0x7f7a86, mistK: 0.45, dark: [0.92, 0.92, 1.14], bright: [1.1, 1, 0.84], sat: 1.08 },

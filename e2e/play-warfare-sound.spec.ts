@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 interface Heard { state: string; files: number; failed: number; played: string[]; volume: number | null }
-type Hooks = { __warsound(): Heard; __warfare: { stageZombie(): void; state(): { x: number; y: number; zombieKills: number }; screenOf(x: number, y: number): { x: number; y: number } } };
+type Hooks = { __warsound(): Heard; __warfare: { stageZombie(): void; stageBounty(): void; setClock(n: number): void; give(id: string, n: number): void; state(): { x: number; y: number; zombieKills: number }; screenOf(x: number, y: number): { x: number; y: number } } };
 // A small window: software rendering draws the full-size world at a couple of frames a second.
 test.use({ viewport: { width: 640, height: 400 } });
 
@@ -54,4 +54,23 @@ test('sound starts on the first click, follows the fight, and the Locker sets ho
   await expect(page.getByTestId('wf-volume')).toHaveValue('40');
   h = await heard(page);
   expect(h.volume).toBeGreaterThan(0);
+});
+
+test('sounds most visits never need are fetched when a grenade is thrown, in time to be heard', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => localStorage.setItem('xw.guide', '7'));
+  await page.goto('/play/warfare');
+  await ready(page);
+  await page.evaluate(() => { const g = (window as unknown as Hooks).__warfare; g.stageBounty(); g.setClock(600); });
+  const late: string[] = [];
+  page.on('request', r => { if (/sounds\/(frag|fire|smoke)-0/.test(r.url())) late.push(r.url()); });
+  await page.keyboard.press('KeyC');
+  await expect.poll(async () => (await heard(page)).files, { timeout: 30_000 }).toBeGreaterThan(80);
+  expect(late).toEqual([]);
+  const at = await page.evaluate(() => { const g = (window as unknown as Hooks).__warfare, s = g.state(); return g.screenOf(s.x + 96, s.y); });
+  await page.mouse.move(at.x, at.y);
+  await page.keyboard.press('KeyG');
+  await expect.poll(async () => (await heard(page)).played, { timeout: 30_000 }).toEqual(expect.arrayContaining(['swipe', 'hit_armour', 'frag']));
+  expect(late.length).toBe(3);
+  expect((await heard(page)).failed).toBe(0);
 });
