@@ -61,6 +61,8 @@ export interface WelcomeMsg {
   v: number;
   /** Your soldier's id on this front (the Colyseus session id). */
   id: string;
+  /** What your invite link carries: whoever joins with it lands in your party (sim/party.ts `join`). Good until the end of tomorrow. */
+  code?: string;
   seed: number;
   /** Server sim time (seconds) when sent. */
   time: number;
@@ -167,7 +169,9 @@ export type PartyMemberView = [string, string, number, number, 0 | 1];
 export interface PartyView { id: string; k: number; z: number; m: PartyMemberView[] }
 
 /** Joining: a soldier's name, and the secret this device keeps so the server knows them again. */
-export interface JoinOptions { name: string; token?: string }
+export interface JoinOptions { name: string; token?: string; /** From a friend's invite link. */ party?: string }
+/** What the code in an invite link looks like. */
+export const PARTY_CODE = /^[0-9a-f]{20}$/;
 /** What a device's secret looks like: long and random. Anything else plays unsaved. */
 export const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
 /** Why the server hung up. After these the client does not come back by itself. (Colyseus keeps 4000 to 4010 for itself.) */

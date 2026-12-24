@@ -68,6 +68,7 @@ import { HORDE, hordeTick } from '../sim/horde';
 import { PERK_KEYS, RankCards } from './rank-ui';
 import { bestRarity } from './loot-beams';
 import { WarSound } from './sound';
+import { PARTY_MAX } from '../sim/party';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
 
 /** Same seed for everyone, so every client and the server build the same Ashfall. */
@@ -122,6 +123,8 @@ export interface GameHost {
   /** What is in the throwing hand changed (the phone's throw button shows it). */
   onThrowable: (held: { id: string; qty: number; /** The other kind you could switch to. */ next?: string } | null) => void;
   onStance: (s: Stance) => void;
+  /** You stand in Haven on a real front with room in your party: offer the invite link. */
+  onCanShare: (on: boolean) => void;
   /** You spoke to the Judge: open the Locker on his page. */
   onJudge: () => void;
   /** What the Arena shows you, while you stand with Lucky or fight in the pit; null otherwise. */
@@ -335,6 +338,7 @@ export class WarfareGame {
   /** Screen boxes of the DOM chrome (notices, guide line, buttons): name plates step around them. */
   private keepOut: { x0: number; y0: number; x1: number; y1: number; out: true }[] = [];
   private keepOutAt = -1;
+  private sharing = false;
   /** Name tags drawn this frame (screen px): in a safe zone a click on one invites that soldier. */
   private tagHits: { id: string; x0: number; y0: number; x1: number; y1: number }[] = [];
 
@@ -352,6 +356,7 @@ export class WarfareGame {
     this.dom = new WarHud(host.hud);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
     this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
+    this.social.onNews = line => this.tell(line);
     if (playingSolo()) this.social.sys('warfare.net.solo');
     if (this.net && firstOnline()) this.social.sys('warfare.net.first');
     this.chat = new ChatPanel(host.chat, this.social, host.t, host.touch, typing => { if (typing) this.letGo(); });
@@ -770,6 +775,24 @@ export class WarfareGame {
     };
   }
 
+  /** The address that puts a friend in your party, or null: with bots, before the front answers, or with a full party. */
+  private inviteLink(): string | null {
+    const code = this.net?.status === 'online' ? this.net.code : null;
+    return code && (this.social.party()?.members.length ?? 1) < PARTY_MAX ? `${location.origin}/play/warfare?party=${code}` : null;
+  }
+
+  /** One tap: a phone's own share sheet, or the link copied on a computer. */
+  async shareInvite(): Promise<void> {
+    const url = this.inviteLink(), t = this.host.t;
+    if (!url) return;
+    if (this.host.touch && navigator.share) {
+      try { await navigator.share({ title: t('warfare.title'), text: t('warfare.party.shareText'), url }); return; } catch (err) {
+        if ((err as Error).name === 'AbortError') return; // closed the sheet
+      }
+    }
+    try { await navigator.clipboard.writeText(url); this.say('warfare.party.linkCopied'); } catch { this.say('warfare.party.linkShown', { url }); }
+  }
+
   /** From the Locker's Front tab. */
   invite(id: string): void { this.social.invite(id); }
   mute(name: string, on: boolean): void { this.social.mute(name, on); }
@@ -959,6 +982,8 @@ export class WarfareGame {
   /** Tell the phone's buttons how you stand and what you would throw. */
   private posture: Stance = 'stand';
   private showHeld(): void {
+    const share = this.me.inSafe && this.me.alive && !this.me.risen && !this.pit && !!this.inviteLink();
+    if (share !== this.sharing) this.host.onCanShare(this.sharing = share);
     if (this.me.stance !== this.posture) this.host.onStance(this.posture = this.me.stance);
     const held = this.me.alive && !this.me.risen ? inHand(this.me) : undefined, next = held && this.otherThrowable()?.id, now = held ? `${held.id}:${held.qty}:${next}` : '';
     if (now === this.held) return;

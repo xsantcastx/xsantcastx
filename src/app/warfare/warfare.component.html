@@ -44,6 +44,9 @@
   <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch() || inspecting() !== null" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
     {{ t('warfare.btn.menu') }}
   </button>
+  @if (canShare()) {
+    <button type="button" class="wf-btn wf-share" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null" data-testid="wf-share" (click)="share($event)">{{ t('warfare.party.share') }}</button>
+  }
 
   @if (touch() && !watch() && inspecting() === null) {
     <!-- Nearest the aim thumb last: Use and Reload are pressed most. Use keeps its word: the guide and the notices say it. -->
@@ -448,6 +451,9 @@
           @if (tab() === 'front') {
             <section class="wf-l-plate wf-l-wide" data-testid="wf-front">
               <h2 class="wf-l-cart">{{ t('warfare.locker.tab.front') }}</h2>
+              @if (canShare()) {
+                <button type="button" class="wf-btn" data-testid="wf-share-front" (click)="share($event)">{{ t('warfare.party.share') }}</button>
+              }
               @if (v.party; as p) {
                 <h3>{{ t('warfare.party.title', { n: p.members.length }) }}</h3>
                 <p class="wf-l-note">{{ t('warfare.party.line', { n: p.members.length, k: p.kills, z: p.zombieKills }) }}</p>
