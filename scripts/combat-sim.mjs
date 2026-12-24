@@ -116,8 +116,9 @@ function mulberry(seed) {
   return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-const realRandom = Math.random;
-function seeded(seed, fn) { const r = mulberry(hash(String(seed))); Math.random = r; try { return fn(r); } finally { Math.random = realRandom; } }
+const realRandom = Math.random, realNow = Date.now;
+// The clock stands still too: how long ago an ally fell is read off it, and a slow machine would get another fight.
+function seeded(seed, fn) { const r = mulberry(hash(String(seed))); Math.random = r; Date.now = () => 1_790_000_000_000; try { return fn(r); } finally { Math.random = realRandom; Date.now = realNow; } }
 
 // ── The simulated Keeper ─────────────────────────────────────────────────────────────────────────────────────────
 

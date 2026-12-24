@@ -150,6 +150,8 @@
 .wf-h-dead ~ .wf-touch-btns { visibility: hidden; }
 /* Gone, not only hidden: on a tall phone Use then drops to the thumb, clear of those lines. */
 .wf-h-risen ~ .wf-touch-btns .wf-btn:not([data-testid='wf-use']) { display: none; }
+/* In Zombies vs Humans there is no Haven to go home to. */
+:host(.wf-siege) .wf-h-risen ~ .wf-touch-btns { display: none; }
 @media (min-height: 600px) {
   .wf-touch-btns {
     right: max(12px, env(safe-area-inset-right));

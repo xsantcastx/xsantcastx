@@ -1,8 +1,8 @@
 /**
  * warfare.component.ts — `/play/warfare`: drop straight into the Ashfall war zone.
  *
- * No menus before the fight: the route spawns you in Haven with the Ridgeback rifle and the Warden
- * pistol. The world is the shared simulation in sim/ (the multiplayer server will run the same
+ * One question before the fight, the war or Zombies vs Humans (mode-picker.component.ts). The war spawns you in Haven
+ * with the Ridgeback rifle and the Warden pistol. The world is the shared simulation in sim/ (the multiplayer server will run the same
  * code); this component only turns keys, mouse and thumbs into a SoldierInput and draws what the
  * sim says (a Three.js scene, a 2D canvas for sight and sticks, DOM HUD plates), outside Angular's change detection.
  * Esc (or the Locker button) opens the Locker: loadout, skins and your ledger stats, with the war zone still
@@ -31,9 +31,13 @@ import type { PetView } from './client/market-view';
 import type { BagOp } from './sim/bag';
 import { SEASON_POINTS } from './sim/season';
 import { clock, metres, WarfareGame, type LockerView, type WarPage } from './client/game';
+import type { SiegeOp } from './sim/siege';
 import type { ArenaView } from './client/arena-view';
 import { WarfareArenaComponent } from './arena.component';
 import type { ArenaOp } from './sim/arena';
+import { askMode, keepMode, type Mode, modeFromUrl, WarfareModePickerComponent } from './mode-picker.component';
+import { WarfareSiegeComponent } from './siege.component';
+import type { SiegeScreen } from './client/siege-view';
 import { paintBanner } from './client/war-art';
 
 export type LockerTab = 'loadout' | 'today' | 'war' | 'bounties' | 'skins' | 'pets' | 'stats' | 'front' | 'exchange';
@@ -51,8 +55,8 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareArenaComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareWatchComponent],
-  host: { '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
+  imports: [RouterLink, WarfareArenaComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareModePickerComponent, WarfareSiegeComponent, WarfareWatchComponent],
+  host: { '[class.wf-siege]': "mode() === 'siege'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
   styleUrl: './warfare.component.css',
@@ -68,11 +72,19 @@ export class WarfareComponent {
   private readonly rankHost = viewChild.required<ElementRef<HTMLElement>>('rank');
 
   readonly started = signal(false);
+  /** What is being played; null until you say (`asking`: in the browser, with nothing in the address). */
+  readonly mode = signal<Mode | null>(null);
+  readonly asking = signal(false);
+  readonly siege = signal<SiegeScreen | null>(null);
+  /** The night is over: its result has the screen. */
+  readonly ended = computed(() => this.siege()?.phase === 'over');
+  readonly changeMode = askMode;
   /** This browser gives us no 3D: say so instead of loading for ever. */
   readonly broken = signal(false);
   readonly menuOpen = signal(false);
   /** Lucky's screen, while you are at the Arena. */
   readonly arena = signal<ArenaView | null>(null);
+  readonly siegeOp = (op: SiegeOp): void => { this.game?.bagOp(op); };
   readonly arenaOp = (op: ArenaOp): void => { this.game?.arena(op); };
   /** Standing at the war screen: what it shows. */
   readonly watch = signal<WatchView | null>(null);
@@ -106,7 +118,8 @@ export class WarfareComponent {
   readonly paperBg = signal('');
   /** `glow`: its colours as CSS, for the skins that shine (null for plain paint). */
   readonly skins = SKINS.map(s => ({ ...s, glow: gunGlow(s.id) }));
-  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'war', 'bounties', 'skins', 'pets', 'stats', 'front'];
+  /** The other mode has no war, prices or purse: only what you carry, how you did and who is there. */
+  readonly tabs = computed((): readonly LockerTab[] => this.mode() === 'siege' ? ['loadout', 'stats', 'front'] : ['loadout', 'today', 'war', 'bounties', 'skins', 'pets', 'stats', 'front']);
   /** At the Broker the tabs are his: Buy, Sell, My offers. */
   readonly marketTabs = MARKET_TABS;
   readonly marketTab = signal<MarketTab>('buy');
@@ -130,42 +143,54 @@ export class WarfareComponent {
       // The Locker wears the Bag's stone, iron frame and plaque (one look for every page).
       const host = this.el.nativeElement as HTMLElement;
       void loadStonePhoto().then(() => { for (const [k, v] of Object.entries(bagArtVars())) host.style.setProperty(k, v); });
-      this.zone.runOutsideAngular(() => {
-        try {
-          this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
-            t: (key, vars) => this.t(key, vars),
-            touch: this.touch(),
-            onMenu: () => this.zone.run(() => this.toggleMenu()),
-            onReady: () => this.zone.run(() => this.started.set(true)),
-            // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
-            onThrowable: held => this.throwable.set(held),
-            onStance: s => this.posture.set(s),
-            onCanShare: on => this.canShare.set(on),
-            onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
-            onArena: v => this.arena.set(v),
-            onWar: page => setTimeout(() => this.zone.run(() => { this.tab.set('war'); this.warPage.set(page); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
-            onBroker: () => setTimeout(() => this.zone.run(() => { this.tab.set('exchange'); this.marketTab.set('buy'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
-            onWatch: v => this.zone.run(() => { if (v) this.paint(); this.watch.set(v); }),
-            onInspect: uid => setTimeout(() => this.zone.run(() => this.inspecting.set(uid)), uid !== null && this.touch() ? 300 : 0),
-            hud: this.hud().nativeElement,
-            chat: this.chat().nativeElement,
-            bag: this.bagHost().nativeElement,
-        rank: this.rankHost().nativeElement,
-          });
-          this.game.start();
-        } catch (err) {
-          console.error('[warfare] could not start', err);
-          this.broken.set(true);
-        }
-      });
+      const mode = modeFromUrl();
+      if (mode) this.play(mode); else this.asking.set(true);
       (this.el.nativeElement as HTMLElement).addEventListener('pointerup', secondThumb);
-      this.showSound();
     });
     destroyRef.onDestroy(() => {
       this.game?.stop();
       clearInterval(this.refresh);
       if (typeof document !== 'undefined') document.documentElement.classList.remove('wf-on');
     });
+  }
+
+  /** Into the world of this mode. */
+  play(mode: Mode): void {
+    if (this.game) return;
+    if (this.asking()) keepMode(mode);
+    this.asking.set(false);
+    this.mode.set(mode);
+    this.zone.runOutsideAngular(() => {
+      try {
+        this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
+          mode,
+          onSiege: v => this.zone.run(() => this.siege.set(v)),
+          t: (key, vars) => this.t(key, vars),
+          touch: this.touch(),
+          onMenu: () => this.zone.run(() => this.toggleMenu()),
+          onReady: () => this.zone.run(() => this.started.set(true)),
+          // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
+          onThrowable: held => this.throwable.set(held),
+          onStance: s => this.posture.set(s),
+          onCanShare: on => this.canShare.set(on),
+          onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
+          onArena: v => this.arena.set(v),
+          onWar: page => setTimeout(() => this.zone.run(() => { this.tab.set('war'); this.warPage.set(page); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
+          onBroker: () => setTimeout(() => this.zone.run(() => { this.tab.set('exchange'); this.marketTab.set('buy'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
+          onInspect: uid => setTimeout(() => this.zone.run(() => this.inspecting.set(uid)), uid !== null && this.touch() ? 300 : 0),
+          onWatch: v => this.zone.run(() => { if (v) this.paint(); this.watch.set(v); }),
+          hud: this.hud().nativeElement,
+          chat: this.chat().nativeElement,
+          bag: this.bagHost().nativeElement,
+          rank: this.rankHost().nativeElement,
+        });
+        this.game.start();
+      } catch (err) {
+        console.error('[warfare] could not start', err);
+        this.broken.set(true);
+      }
+    });
+    this.showSound();
   }
 
   t(key: string, vars?: Record<string, string | number>): string {
