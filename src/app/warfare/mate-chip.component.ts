@@ -8,6 +8,7 @@ import type { Place } from './sim/places';
   selector: 'app-warfare-mate',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.m-page]': 'page()', '[class.m-battle]': 'battle()' },
   template: `
     <div class="m-chip" role="status" data-testid="wf-mate">
       <p>{{ t('warfare.mate.' + mate().place, { name: mate().name }) }}</p>
@@ -27,6 +28,20 @@ import type { Place } from './sim/places';
       flex: none; min-height: 48px; padding: 0 18px; cursor: pointer; color: rgb(255 236 200); border: 1px solid rgb(0 0 0); border-radius: 0; font: 700 15px/1.15 var(--wf-display);
       background: linear-gradient(rgb(150 74 24), rgb(84 34 10)); box-shadow: inset 0 1px 0 rgb(255 200 140 / 0.35), 0 2px 8px rgb(0 0 0 / 0.6); text-shadow: 0 1px 0 rgb(0 0 0);
     }
+    /* Over the page of a raid, a night or a battle: along its top edge, off its buttons. */
+    :host(.m-page) .m-chip { top: max(4px, env(safe-area-inset-top)); }
+    @media (max-width: 700px), (max-height: 520px) {
+      .m-chip { padding: 4px 4px 4px 10px; gap: 8px; }
+      p { font-size: 15px; line-height: 1.1; }
+      button { min-height: 44px; min-width: 44px; padding: 0 12px; font-size: 14px; }
+    }
+    /* Phone on its side: under the notice, between the buttons of both corners. */
+    @media (max-height: 520px) { :host(:not(.m-page)) .m-chip { top: calc(max(8px, env(safe-area-inset-top)) + 54px); max-width: calc(100% - 424px); } }
+    /* Phone upright: between the two orbs, at the Front under the score. */
+    @media (max-width: 700px) and (min-height: 521px) {
+      :host(:not(.m-page)) .m-chip { top: max(4px, env(safe-area-inset-top)); width: calc(100% - 192px); max-width: 220px; padding: 6px; flex-direction: column; gap: 5px; text-align: center; }
+      :host(.m-battle:not(.m-page)) .m-chip { top: calc(max(4px, env(safe-area-inset-top)) + 88px); width: calc(100% - 216px); }
+    }
     button:hover { color: rgb(255 246 226); }
     button:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
   `,
@@ -34,6 +49,9 @@ import type { Place } from './sim/places';
 export class WarfareMateChipComponent {
   private readonly i18n = inject(TranslationService);
   readonly mate = input.required<MateCall>();
+  /** A page has the screen (the choice before a raid, a result); and you are at the Front. */
+  readonly page = input(false);
+  readonly battle = input(false);
   readonly go = output<Place>();
   t(key: string, vars?: Record<string, string | number>): string { return this.i18n.translate(key, vars); }
 }

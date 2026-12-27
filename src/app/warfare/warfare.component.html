@@ -58,7 +58,7 @@
     {{ t('warfare.btn.menu') }}
   </button>
   @if (mate(); as m) {
-    @if (!menuOpen() && !watch() && !making() && inspecting() === null) { <app-warfare-mate [mate]="m" (go)="goWith($event)" /> }
+    @if (!menuOpen() && !watch() && !making() && inspecting() === null) { <app-warfare-mate [mate]="m" [page]="ended()" [battle]="mode() === 'battle'" (go)="goWith($event)" /> }
   }
   @if (canShare()) {
     <button type="button" class="wf-btn wf-share" [class.wf-h-off]="menuOpen() || watch() || ended() || making() || inspecting() !== null" data-testid="wf-share" (click)="share($event)">{{ t('warfare.party.share') }}</button>
