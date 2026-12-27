@@ -21,7 +21,7 @@ test('the meltdown, the Foreman and the Season page', async ({ page }) => {
   await page.clock.setSystemTime(new Date('2026-12-23T18:00:00Z'));
   await page.addInitScript(() => { localStorage.setItem('preferred-language', 'en'); localStorage.setItem('xsantcastx_consent', 'denied'); localStorage.setItem('xw.guide', '7'); });
   await page.goto('/play/warfare');
-  await page.waitForFunction(() => 'stageMelt' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+  await page.waitForFunction(() => 'stageMelt' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
 
   await call(page, h => h.stageMelt(1, 2.5));
   expect((await call(page, h => h.foreman())).up).toBe(true);

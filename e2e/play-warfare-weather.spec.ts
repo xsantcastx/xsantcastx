@@ -17,7 +17,7 @@ test('rain, fog, storm and ash each say what they change, and draw without error
     localStorage.setItem('xw.guide', '7');
   });
   await page.goto('/play/warfare');
-  await page.waitForFunction(() => 'setWeather' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+  await page.waitForFunction(() => 'setWeather' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
   await call(page, h => h.stageKit('bare'), null);
   for (const [sky, says] of [['rain', 'it hides your steps'], ['fog', 'nobody sees past 16 m'], ['storm', 'lightning shows everyone'], ['ash', 'footprints show']] as const) {
     await call(page, (h, s) => h.setWeather(s), sky);

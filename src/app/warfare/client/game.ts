@@ -2200,7 +2200,8 @@ export class WarfareGame {
     this.feedback.low = points > 0 || this.fieldShown?.phase === 'fight' && this.fieldShown.cards.length > 0;
     if (this.treeOpen && (!living || this.pit)) this.setSkills(false);
     if (this.treeOpen) this.tree?.update(me.skills, me.inSafe);
-    this.cards.update(living && !this.pit && !this.world.battle && !this.bag.isOpen && !this.treeOpen && !this.inspecting && !this.trip?.outAt ? points : null, me.skills, !!this.world.siege);
+    // Not at a gate: on a phone on its side they would lie over its button.
+    this.cards.update(living && !this.pit && !this.world.battle && !this.bag.isOpen && !this.treeOpen && !this.inspecting && !this.trip?.outAt && !this.atRoad() ? points : null, me.skills, !!this.world.siege);
     this.showLevel(living && !this.pit && !this.world.battle ? levelOf(me) : 0, points > 0);
     if (!me.alive) this.cards.died();
     this.showBeast(living && !this.pit && this.war);
@@ -2835,6 +2836,7 @@ export class WarfareGame {
     if (me.inSafe && me.input.fire) return { text: t('warfare.noFire'), tone: 'warn' };
     if (now < this.rationUntil) return { text: t('warfare.ration'), tone: 'info' };
     if (this.skinReady && now < this.skinReady.until) return { text: t('warfare.skin.ready', { gun: t(`warfare.gun.${this.skinReady.gun}`), skin: t(`warfare.skin.${this.skinReady.skin}`) }), tone: 'info' };
+    if (this.host.touch && this.atRoad()) return null; // on a phone the words would lie over the gate's button
     const pal = this.guide.next.friend;
     if (pal) return { text: t(`warfare.next.team${this.host.touch ? 'Touch' : ''}`, { name: pal.name }), tone: 'info' };
     if (this.guide.step) return { text: t(`warfare.guide.${this.guide.step}${this.host.touch ? 'Touch' : ''}`), tone: 'info' };

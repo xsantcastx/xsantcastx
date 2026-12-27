@@ -24,7 +24,7 @@ test('the library drops you into Warfare, and a Walker kill counts', async ({ pa
   await page.getByTestId('play-warfare').click();
   await page.setViewportSize({ width: 640, height: 400 }); // small, so the war runs near real time there
   await expect(page).toHaveURL(/\/play\/warfare$/);
-  await page.waitForFunction(() => 'state' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+  await page.waitForFunction(() => 'state' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
 
   // Haven: spawned safe, and the trigger does nothing.
   let s = await state(page);
@@ -66,7 +66,7 @@ test('chat: Enter talks without moving you; a party with a bot from the Locker a
   type Hooks = { __warfare: { party(): string[]; botInvite(): void } };
   await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
   await page.goto('/play/warfare');
-  await page.waitForFunction(() => 'state' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+  await page.waitForFunction(() => 'state' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
   await page.waitForTimeout(500);
 
   // Enter opens the box; WASD typed into it never walks the soldier.
@@ -131,7 +131,7 @@ test('as a risen zombie, holding the button lunges and bites a living soldier', 
   type Hooks = { __warfare: { stageRisen(): { id: string; x: number; y: number }; soldierHp(id: string): number | null; swings(): number; screenOf(x: number, y: number): { x: number; y: number } } };
   await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
   await page.goto('/play/warfare');
-  await page.waitForFunction(() => 'stageRisen' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+  await page.waitForFunction(() => 'stageRisen' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
   const prey = await page.evaluate(() => (window as unknown as Hooks).__warfare.stageRisen());
   expect((await state(page) as WarState & { risen: boolean }).risen).toBe(true);
   await expect(page.getByText(/Zombie \d+s · click to lunge and bite/)).toBeVisible();

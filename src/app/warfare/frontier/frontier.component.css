@@ -256,7 +256,8 @@ h2 { font-size: 28px; line-height: 1.15; text-align: center; color: var(--gold);
 }
 @media (max-height: 640px) and (orientation: portrait) {
   .fr-sides { padding: 62px 10px 8px; gap: 9px; }
-  .fr-sides .fr-ask { font-size: 23px; }
+  .fr-sides { justify-content: safe center; }
+  .fr-sides .fr-ask { font-size: 20px; }
   .fr-side { height: 21.5vh; }
   .fr-side b { font-size: 19px; }
   .fr-side small { font-size: 16px; }

@@ -80,3 +80,14 @@
 .wf-ask p { margin: 8px 0 18px; font-size: 17px; color: rgb(224 212 186); }
 .wf-ask div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .wf-ask .wf-btn { min-height: 52px; padding: 4px 10px; }
+
+/* A laptop's height: the strip takes it from the two guns, so they stand closer. */
+@media (min-height: 521px) and (max-height: 800px) and (min-width: 701px) {
+  .wf-locker.away .wf-l-namenote { display: none; }
+  .wf-locker.away .wf-l-doll .wf-l-slots { gap: 6px; margin-top: 6px; }
+  .wf-locker.away .wf-l-doll .wf-l-slot { grid-template-columns: 72px minmax(0, 1fr); padding: 2px 8px 2px 4px; column-gap: 10px; align-content: center; }
+  .wf-locker.away .wf-l-doll .wf-l-slot-art { width: 72px; height: 40px; }
+  .wf-locker.away .wf-l-doll .wf-l-slot-art img { max-height: 34px; }
+  .wf-locker.away .wf-l-doll .wf-l-slot b { font-size: 14px; line-height: 1.15; }
+  .wf-locker.away .wf-l-doll .wf-l-slot span:last-child { font-size: 12px; line-height: 1.15; letter-spacing: 0.02em; }
+}

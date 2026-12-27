@@ -92,6 +92,7 @@ test('a road that is closed ends in Haven with a line, and opens again later', a
 });
 
 test('the cover fits every screen', async ({ page }) => {
+  test.setTimeout(120_000);
   // A fresh page with slow files, so that it stays up long enough to look at.
   await page.route('**/*.glb', async r => { await new Promise(f => setTimeout(f, 8000)); await r.continue().catch(() => undefined); });
   await page.goto('/play/warfare?mode=zombies');

@@ -24,7 +24,7 @@ test('the Bag: drag a suppressor onto the rifle, heal with a medkit, take loot, 
   test.setTimeout(120_000); // the 3D front renders behind the Bag, so each pointer step waits for a frame
   await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
   await page.goto('/play/warfare');
-  await page.waitForFunction(() => 'giveKit' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+  await page.waitForFunction(() => 'giveKit' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
   await call(page, h => h.giveKit());
   await page.waitForTimeout(1500); // the ammo at your feet is picked up and the Scrap banked first
 

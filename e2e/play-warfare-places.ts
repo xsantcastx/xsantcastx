@@ -22,7 +22,7 @@ export const call = <T>(page: Page, fn: (h: Hooks) => T) => page.evaluate(`(${fn
 
 interface Save {
   scrap: number; items?: { id: string; qty: number }[]; skills?: { xp: number; got: string[] };
-  stash?: { pages?: unknown }; [k: string]: unknown;
+  stash?: { pages?: unknown }; season?: { pts: number }; [k: string]: unknown;
 }
 /**
  * Somebody who played before the gates were there (2026-12): `xw.profile`, `xw.frontier` and `xw.build` as that version
@@ -58,9 +58,10 @@ export const belongings = (s: Save | null) => ({
 });
 /** A trip where you fight with a copy may add pay to the save, and touches nothing else on it (sim/trip.ts). */
 export function onlyPaid(before: Save | null, after: Save | null): void {
-  const rest = (s: Save | null) => ({ ...s, scrap: 0, skills: { ...s?.skills, xp: 0 } });
+  const rest = (s: Save | null) => ({ ...s, scrap: 0, season: null, skills: { ...s?.skills, xp: 0 } });
   expect(rest(after)).toEqual(rest(before));
   expect(after!.scrap).toBeGreaterThanOrEqual(before!.scrap);
+  expect(after!.season?.pts ?? 0).toBeGreaterThanOrEqual(before!.season?.pts ?? 0); // helping your side counts for the season
   expect(after!.skills?.xp ?? 0).toBeGreaterThanOrEqual(before!.skills?.xp ?? 0);
 }
 

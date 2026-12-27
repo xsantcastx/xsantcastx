@@ -13,7 +13,7 @@ interface Hooks {
   bag(): { items: { id: string; qty: number }[] };
 }
 const call = <T>(page: Page, fn: (h: Hooks) => T) => page.evaluate(`(${fn.toString()})(window.__warfare)`) as Promise<T>;
-const ready = (page: Page) => page.waitForFunction(() => 'guide' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+const ready = (page: Page) => page.waitForFunction(() => 'guide' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
 const fits = (page: Page) => page.evaluate(() => { const b = document.querySelector<HTMLElement>('.wf-l-body')!; return b.scrollHeight <= b.clientHeight + 1 && b.scrollWidth <= b.clientWidth + 1; });
 
 for (const size of [{ width: 844, height: 390 }, { width: 1280, height: 720 }]) {

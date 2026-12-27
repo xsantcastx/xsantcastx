@@ -97,7 +97,7 @@ test('somebody who played before the gates has their soldier, their gun and thei
     const w = (window as unknown as { __warfare: { state(): { scrap: number }; skills(): { got: string[] }; brought(): string[]; bag(): { items: { id: string }[] } } }).__warfare;
     return { scrap: w.state().scrap, got: w.skills().got, on: w.brought(), bag: w.bag().items.map(i => i.id) };
   });
-  expect(h.scrap).toBe(OLD.profile.scrap);
+  expect([0, 40, 60, 80]).toContain(h.scrap - OLD.profile.scrap); // the day's pay from their base may be in already (sim/basepay.ts)
   expect(h.got).toEqual(OLD.profile.skills!.got);
   expect(h.on).toEqual(Object.values(OLD.build.atts).sort());
   expect(h.bag).toEqual(expect.arrayContaining(['medkit', 'thermal']));

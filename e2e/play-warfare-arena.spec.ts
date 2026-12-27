@@ -23,7 +23,7 @@ test('bet on a fighter and be paid, then fight with a lent gun and come back who
   test.setTimeout(240_000);
   await page.addInitScript(() => { localStorage.setItem('preferred-language', 'en'); localStorage.setItem('xsantcastx_consent', 'denied'); localStorage.setItem('xw.guide', '7'); });
   await page.goto('/play/warfare');
-  await page.waitForFunction(() => 'arenaSkip' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+  await page.waitForFunction(() => 'arenaSkip' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
   await call(page, (h, a) => { h.purse(200); h.teleport(a.x, a.y); }, LUCKY);
   await expect.poll(async () => { if (!(await page.getByTestId('wf-arena').count())) await page.keyboard.press('KeyE'); return page.getByTestId('wf-arena').count(); }, slow).toBe(1);
 

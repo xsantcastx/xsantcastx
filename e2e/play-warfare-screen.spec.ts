@@ -20,7 +20,7 @@ test('watch the war from Haven, a minute late, and read the last hour', async ({
   test.setTimeout(180_000);
   await page.addInitScript(() => { localStorage.setItem('preferred-language', 'en'); localStorage.setItem('xsantcastx_consent', 'denied'); localStorage.setItem('xw.guide', '7'); });
   await page.goto('/play/warfare');
-  await page.waitForFunction(() => 'stageScreen' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+  await page.waitForFunction(() => 'stageScreen' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
 
   const names = await call(page, h => { h.setClock(600); h.goScreen(); const n = h.stageScreen(); h.runOn(65); h.goScreen(); return n; });
   await expect.poll(async () => { if (!(await page.getByTestId('wf-watch').count())) await page.keyboard.press('KeyE'); return page.getByTestId('wf-watch').count(); }, slow).toBe(1);

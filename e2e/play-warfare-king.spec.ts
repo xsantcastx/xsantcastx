@@ -21,7 +21,7 @@ test('the King is called out, rises, shows his attacks and pays his killer a Leg
     localStorage.setItem('xw.guide', '7');
   });
   await page.goto('/play/warfare');
-  await page.waitForFunction(() => 'stageKing' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+  await page.waitForFunction(() => 'stageKing' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
   await call(page, h => { h.setClock(2100); h.stageKing(8, false); }, null);
   await expect(page.locator('.wf-h-chip')).toContainText('the Zombie King rises in', { timeout: 30_000 });
 

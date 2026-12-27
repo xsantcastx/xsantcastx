@@ -80,6 +80,7 @@ test('home to Haven in the middle of everything, and back: the base is as it was
   await page.getByTestId('fr-exit').click(slow);
   await page.waitForFunction(() => !!(window as unknown as Record<string, unknown>)['__warfare'] && !location.search, null, { timeout: 90_000 });
   expect(await page.evaluate(() => '__frontier' in window)).toBe(false);
+  await expect(page.getByTestId('wf-loading')).toHaveCount(0, { timeout: 90_000 }); // one trip at a time
   await page.evaluate(() => (window as unknown as { __warfare: { travel(to: string): void } }).__warfare.travel('base'));
   await expect(page.getByTestId('fr-draft')).toBeVisible({ timeout: 90_000 });
   expect(await state()).toEqual(before);

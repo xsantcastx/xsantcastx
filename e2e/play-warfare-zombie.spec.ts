@@ -4,7 +4,7 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 
-const ready = (page: Page) => page.waitForFunction(() => 'guide' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+const ready = (page: Page) => page.waitForFunction(() => 'guide' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
 const kept = (page: Page) => page.evaluate(() => localStorage.getItem('xw.zombie'));
 const open = async (page: Page) => {
   await page.getByTestId('wf-menu').click();

@@ -10,7 +10,7 @@ type Hooks = { __warsound(): Heard; __warfare: { stageZombie(): void; stageBount
 test.use({ viewport: { width: 640, height: 400 } });
 
 const heard = (page: Page) => page.evaluate(() => (window as unknown as Hooks).__warsound());
-const ready = (page: Page) => page.waitForFunction(() => '__warsound' in window && '__warfare' in window);
+const ready = (page: Page) => page.waitForFunction(() => '__warsound' in window && '__warfare' in window && !document.querySelector('[data-testid="wf-loading"]'));
 
 test('sound starts on the first click, follows the fight, and the Locker sets how loud', async ({ page }) => {
   test.setTimeout(120_000); // the 3D world renders in software in CI browsers
