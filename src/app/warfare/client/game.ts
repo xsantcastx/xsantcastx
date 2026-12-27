@@ -86,6 +86,7 @@ import type { SkillOp, SkillTreeScreen } from './skill-ui';
 import { bestRarity } from './loot-beams';
 import { WarSound } from './sound';
 import { keepBuild, savedBuild } from './bring';
+import { countDone, type Done, gunTotals, homeOf, type HomeView, keepHome, keptHome, readDone, rivalsOf } from './home';
 import { madeLook, savedLook } from './zombie-closet';
 import { battleStart, type BattleView, battleView, hiveHp, ownCrowd, SEATS, sideIn, SIDES, zoneDef } from '../sim/battle';
 import { safeBase } from '../sim/battle-map';
@@ -253,6 +254,10 @@ export interface LockerView {
   skins: [SkinView, SkinView];
   /** The first-steps guide is still running (the Locker offers to skip it, or to start it again). */
   guiding: boolean;
+  /** Away from Haven: your soldier at home (client/home.ts); null when nobody here knows. In the war it is the rest of this. */
+  home: HomeView | null;
+  /** What you did in each place. */
+  done: Done;
 }
 
 /** Mags' store as the Locker shows it. */
@@ -556,27 +561,17 @@ export class WarfareGame {
   locker(): LockerView {
     this.net?.askRecord();
     const st = statsOf(this.world.ledger, ME);
-    const nameOf = (id: string) => id === ME ? this.host.t('warfare.you')
-      : id.startsWith('z:') || id === 'zombie' ? this.host.t('warfare.feed.dead') : this.world.soldiers.get(id)?.name ?? (this.net ? this.net.nameOf(id) ?? this.host.t('warfare.net.gone') : id);
-    const top = (rec: Record<string, number>) => Object.entries(rec).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ name: nameOf(id), n }));
-    // Deaths to the dead are folded into one line, whichever zombie did it.
-    const killers: Record<string, number> = {};
-    for (const [id, n] of Object.entries(st.deathsByKiller)) {
-      const k = id.startsWith('z:') ? 'zombie' : id;
-      killers[k] = (killers[k] ?? 0) + n;
-    }
+    const nameOf = (id: string): string => this.nameOf(id) ?? id;
     return {
       name: this.me.name,
       active: this.me.active,
       guns: this.me.guns.map(g => {
-        const w = st.byWeapon[g.id] ?? { shots: 0, hits: 0, kills: 0, zombieKills: 0 };
-        return { id: g.id, ammo: g.ammo, def: WEAPONS[g.id], ...w, paper: this.paper(g.serial, nameOf) };
+        return { ammo: g.ammo, def: WEAPONS[g.id], ...gunTotals(st, g.id), paper: this.paper(g.serial, nameOf) };
       }),
       wear: this.wear(),
       skins: [skinView(this.world, this.me, 0), skinView(this.world, this.me, 1)],
       stats: st,
-      victims: top(st.killsByVictim).slice(0, 3),
-      nemesis: top(killers)[0] ?? null,
+      ...rivalsOf(st, nameOf),
       front: this.social.soldiers().map(s => ({ ...s, inParty: this.social.inParty(s.id), muted: this.social.isMuted(s.name) })),
       party: this.social.party(),
       shop: this.shop(),
@@ -586,7 +581,32 @@ export class WarfareGame {
       today: this.todayView(),
       war: warView(this.world, this.me, this.going, gunRecord(this.world.armory, this.me.guns[this.me.active].serial)?.skin),
       guiding: this.guide.step !== null,
+      home: this.host.mode === 'war' ? null : this.net ? keptHome() : homeOf(readProfile(), dayOf(this.world.time), id => this.nameOf(id)),
+      done: readDone(),
     };
+  }
+
+  private nameOf(id: string): string | null {
+    const t = this.host.t;
+    return id === ME ? t('warfare.you') : id.startsWith('z:') || id === 'zombie' ? t('warfare.feed.dead') : this.world.soldiers.get(id)?.name ?? (this.net ? this.net.nameOf(id) ?? t('warfare.net.gone') : null);
+  }
+
+  /** Online, while this is the soldier themselves and the server has said all of it: for the Locker in the places that are not told. */
+  private keepHome(): void {
+    const { me } = this;
+    if (!this.war || !this.net?.recorded || !me.skins || me.pit || (this.world.raid && this.trip?.phase !== 'home' && this.trip?.phase !== 'lost')) return;
+    const st = statsOf(this.world.ledger, ME);
+    keepHome({ scrap: me.scrap ?? 0, level: levelOf(me), guns: me.guns.map(g => gunTotals(st, g.id)), skins: [skinView(this.world, me, 0), skinView(this.world, me, 1)], pets: petsView(me), stats: st, ...rivalsOf(st, id => this.nameOf(id)) });
+  }
+
+  /** In a raid that is not over: leaving now loses what you found, and online the gear you brought. */
+  get atStake(): 'finds' | 'gear' | null { return this.trip?.phase !== 'in' || !this.me.alive ? null : this.net && this.trip.own ? 'gear' : 'finds'; }
+
+  private fought = false;
+  /** A night or a battle that you were in is over: well done, or not. */
+  private tally(place: 'siege' | 'battle', on: boolean, over: boolean, good: boolean): void {
+    if (on) this.fought = true;
+    else if (over && this.fought) { this.fought = false; if (good) countDone(place); }
   }
 
   /** Today's three challenges and the next supply plane, for the Locker and the notice in Haven. */
@@ -639,7 +659,7 @@ export class WarfareGame {
   /** From the Locker: skip the first-steps guide, or start it again. */
   setGuide(on: boolean): void { this.guide.set(on); if (on) this.formHints.again(); }
 
-  /** The zombie you made and, in the other modes, a copy of the gun you built in the war (sim/bring.ts). */
+  /** The zombie you made and, in the Long Night and at the Front, a copy of the gun you built in the war (sim/bring.ts). */
   private bring(): void {
     const gun = this.war ? null : savedBuild(), look = madeLook();
     this.me.look = savedLook();
@@ -653,6 +673,7 @@ export class WarfareGame {
 
   /** Offline, your soldier lives on this device (profile.ts). */
   private save(): void {
+    if (this.net) { this.savedAt = this.world.time; this.keepHome(); }
     if (this.net || !this.war || unsettled(this.me) || !profileMine()) return; // on a raid nothing is written until it is over; and never over what another page has since
     this.savedAt = this.world.time;
     if (!writeProfile(saveSoldier(this.world, this.me)) && !told) { told = true; this.social.sys('warfare.place.unkept'); }
@@ -1285,7 +1306,7 @@ export class WarfareGame {
     this.sound.update();
   }
 
-  /** Today's kills are the war's: a round of the other mode leaves them alone. */
+  /** Today's kills are the war's: the Long Night and the Front leave them alone. */
   private countToday(what: 'zombies' | 'players'): void { if (this.war) this.today = addTodayKill(what); }
 
   // ── Zombies vs Humans (sim/siege.ts, client/siege-view.ts) ───────────────
@@ -1304,6 +1325,7 @@ export class WarfareGame {
     const v = siegeScreen(this.round, me, world.time, alone);
     this.payFor(this.round?.phase, v);
     const said = JSON.stringify(v);
+    this.tally('siege', !!this.round && !v, v?.phase === 'over', v?.phase === 'over' && v.won && v.win === 'humans');
     if (said === this.roundSaid) return;
     this.roundSaid = said;
     if (v?.phase === 'over') { this.bag.setOpen(false); this.letGo(); }
@@ -1316,10 +1338,10 @@ export class WarfareGame {
     if (v?.phase === 'over') Object.assign(v, this.purse.settle(v)); else if (phase && phase !== 'over') this.purse.playing();
   }
 
-  /** On your side: in the war your party, in the other mode the living or the dead. */
+  /** On your side: in the war your party, in the Long Night the living or the dead. */
   private friend(id: string): boolean { return this.war ? this.social.inParty(id) : sameParty(this.world, ME, id); }
 
-  /** The war itself: not a round of another mode, where nothing is bought, kept or claimed. */
+  /** The war itself: not the Long Night or the Front, where nothing is bought, kept or claimed. */
   private get war(): boolean { return !this.world.siege && !this.world.battle; }
   /** In Haven, with its shops. Where it stands on the war's map there is an open street in a zone battle. */
   private get trades(): boolean { return !this.world.battle && canTrade(this.me); }
@@ -1339,6 +1361,7 @@ export class WarfareGame {
     this.payFor(this.field?.phase, v);
     const said = JSON.stringify(v);
     this.fieldShown = v;
+    this.tally('battle', v?.phase === 'fight', v?.phase === 'over', v?.phase === 'over' && v.won);
     if (said === this.fieldSaid) return;
     if (v?.phase === 'over' && !this.fieldSaid.includes('"over"')) { this.bag.setOpen(false); this.letGo(); }
     this.fieldSaid = said;
@@ -1472,7 +1495,7 @@ export class WarfareGame {
         this.feedback.clear(); this.gains = []; this.hitArcs = []; this.killLine = null; this.nextLines.length = 0;
         this.camX = me.x; this.camY = me.y;
         this.view.jump();
-      } else if (this.tripWas === 'in') { this.tripLine = null; this.save(); keepWord(this.trip); }
+      } else if (this.tripWas === 'in') { this.tripLine = null; this.save(); keepWord(this.trip); if (now === 'home') countDone('raid'); }
       this.tripWas = now;
     }
     const v: RaidScreen | null = now !== 'in' && away ? { phase: 'wait', text: this.host.t(`warfare.net.${net.loss ?? (net.status === 'online' ? 'connecting' : net.status)}`, { s: net.waited }) } : raidScreen(this.trip, me);

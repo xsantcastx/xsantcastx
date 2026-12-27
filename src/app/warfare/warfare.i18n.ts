@@ -171,8 +171,8 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.stat.reloads': { en: 'Reloads', es: 'Recargas' },
   'warfare.stat.spawns': { en: 'Drops', es: 'Entradas' },
 
-  'warfare.locker.tab.front': { en: 'Front', es: 'Frente' },
-  'warfare.front.list': { en: 'Soldiers on this front · {{n}}', es: 'Soldados en este frente · {{n}}' },
+  'warfare.locker.tab.front': { en: 'Soldiers', es: 'Soldados' },
+  'warfare.front.list': { en: 'Soldiers here · {{n}}', es: 'Soldados aquí · {{n}}' },
   'warfare.front.empty': { en: 'Nobody else here yet', es: 'Aún no hay nadie más' },
   'warfare.front.note': { en: 'Mute hides someone’s lines on this device only. Report sends their recent lines to the moderators.', es: 'Silenciar oculta sus mensajes solo en este dispositivo. Denunciar envía sus últimos mensajes a los moderadores.' },
 

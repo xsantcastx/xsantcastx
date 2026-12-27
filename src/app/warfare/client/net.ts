@@ -174,6 +174,8 @@ export class FrontNet {
   private kingIn: KingMsg | undefined;
   private readonly tracksIn: TracksMsg = [];
   private recordIn: RecordMsg | null = null;
+  /** The server has told us your record. */
+  recorded = false;
   private lookIn: LookMsg = {};
   private rosterIn = false;
   /** A fresh connection: gun papers this browser numbered itself must not meet the server's. */
@@ -462,7 +464,7 @@ export class FrontNet {
       this.arenaIn = null;
     }
     if (this.kingIn !== undefined) { applyKing(world, this.kingIn); this.kingIn = undefined; }
-    if (this.recordIn) { applyRecord(world, me, this.recordIn); Object.assign(this.names, this.recordIn.names); this.recordIn = null; }
+    if (this.recordIn) { applyRecord(world, me, this.recordIn); Object.assign(this.names, this.recordIn.names); this.recordIn = null; this.recorded = true; }
   }
 
   private applySnapshot(world: World, m: SnapshotMsg, fresh: boolean): void {

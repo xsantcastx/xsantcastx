@@ -1,0 +1,20 @@
+/** The Locker's words away from Haven (client/home.ts), and what you did in each place. EN + ES. Lazy: registered with the game. */
+export const WARFARE_HOME_I18N: Readonly<Record<string, { en: string; es: string }>> = {
+  'warfare.home.at': { en: 'At home', es: 'En casa' },
+  'warfare.home.left': { en: 'At home when you left', es: 'En casa al salir' },
+  'warfare.home.here': { en: 'In your hands here', es: 'En tus manos aquí' },
+  'warfare.home.need.today': { en: "Today's jobs wait for you in Haven.", es: 'Las tareas de hoy te esperan en Haven.' },
+  'warfare.home.need.war': { en: 'The war for the city is run from Haven.', es: 'La guerra por la ciudad se dirige desde Haven.' },
+  'warfare.home.need.bounties': { en: 'The Judge and his posters are in Haven.', es: 'El Juez y sus carteles están en Haven.' },
+  'warfare.home.need.skins': { en: 'Your skins are in Haven.', es: 'Tus aspectos están en Haven.' },
+  'warfare.home.need.pets': { en: 'Your pets are in Haven.', es: 'Tus mascotas están en Haven.' },
+  'warfare.home.need.stats': { en: 'Your record is kept in Haven.', es: 'Tus datos se guardan en Haven.' },
+  'warfare.home.done.raid': { en: 'Got out', es: 'Salidas' },
+  'warfare.home.done.siege': { en: 'Nights survived', es: 'Noches vividas' },
+  'warfare.home.done.battle': { en: 'Battles won', es: 'Batallas ganadas' },
+  'warfare.home.done.base': { en: 'Bases beaten', es: 'Bases vencidas' },
+  'warfare.home.ask': { en: 'Leave the raid?', es: '¿Dejar la incursión?' },
+  'warfare.home.lose.finds': { en: 'You lose what you found.', es: 'Pierdes lo que encontraste.' },
+  'warfare.home.lose.gear': { en: 'You lose what you found and the gear you brought.', es: 'Pierdes lo que encontraste y el equipo que trajiste.' },
+  'warfare.home.stay': { en: 'Stay', es: 'Quedarme' },
+};

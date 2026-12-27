@@ -87,7 +87,7 @@ test('chat: Enter talks without moving you; a party with a bot from the Locker a
   await page.getByTestId('wf-invite-Rook').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__warfare.party()), { timeout: 5000 }).toContain('Rook');
   await expect(page.getByTestId('wf-front')).toContainText('Your party');
-  await page.getByTestId('wf-leave').click();
+  await page.getByTestId('wf-party-leave').click();
   await expect.poll(() => page.evaluate(() => (window as unknown as Hooks).__warfare.party())).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('wf-menu-panel')).toHaveCount(0);

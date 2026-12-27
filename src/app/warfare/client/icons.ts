@@ -2,6 +2,7 @@ import type { FormId } from '../sim/skill-tree';
 
 /** The phone buttons' signs, drawn in 24x24. From Material Design Icons (pictogrammers.com, Apache 2.0). */
 export const ICONS = {
+  home: 'M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z',
   power: 'M11 15H6L13 1V9H18L11 23V15Z',
   stronger: 'M7.41,18.41L6,17L12,11L18,17L16.59,18.41L12,13.83L7.41,18.41M7.41,12.41L6,11L12,5L18,11L16.59,12.41L12,7.83L7.41,12.41Z',
   reload: 'M2 12C2 16.97 6.03 21 11 21C13.39 21 15.68 20.06 17.4 18.4L15.9 16.9C14.63 18.25 12.86 19 11 19C4.76 19 1.64 11.46 6.05 7.05C10.46 2.64 18 5.77 18 12H15L19 16H19.1L23 12H20C20 7.03 15.97 3 11 3C6.03 3 2 7.03 2 12Z',
