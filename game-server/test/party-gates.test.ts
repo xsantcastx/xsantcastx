@@ -103,14 +103,14 @@ test('friends share a district even when another has a place too', async () => {
   await beto.go(FRONT_ROOM);
   await beto.go(RAID_ROOM);
   assert.notEqual(beto.room.roomId, ana.room.roomId);
-  assert.ok(beto.sees(ana, 'raid') && ana.sees(beto, 'raid'));
+  await until('told', () => beto.sees(ana, 'raid') && ana.sees(beto, 'raid'));
 });
 
 test('a link to a friend who is away: in the party in Haven, and told where they are; who waits for a friend is still waiting after a gate', async () => {
   const ana = await new Tab('Ana').go(FRONT_ROOM);
   await ana.go(SIEGE_ROOM);
   const beto = await new Tab('Beto').go(FRONT_ROOM, ana.code);
-  assert.ok(beto.sees(ana, 'siege'));
+  await until('told on arrival', () => beto.sees(ana, 'siege'));
   await until('Ana is told', () => ana.sees(beto, 'war') && ana.sys.some(m => m.key === 'warfare.party.joined'));
 
   const late = new Tab('Late');
