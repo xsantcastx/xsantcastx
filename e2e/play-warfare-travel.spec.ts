@@ -92,9 +92,9 @@ test('a road that is closed ends in Haven with a line, and opens again later', a
 });
 
 test('the cover fits every screen', async ({ page }) => {
-  // Slow files, so that it stays up long enough to look at.
-  await page.route('**/*.glb', async r => { await new Promise(f => setTimeout(f, 1500)); await r.continue().catch(() => undefined); });
-  await travel(page, 'siege');
+  // A fresh page with slow files, so that it stays up long enough to look at.
+  await page.route('**/*.glb', async r => { await new Promise(f => setTimeout(f, 8000)); await r.continue().catch(() => undefined); });
+  await page.goto('/play/warfare?mode=zombies');
   await expect(cover(page)).toContainText('The Long Night');
   for (const [width, height] of [[320, 568], [390, 844], [667, 375], [1280, 720]]) {
     await page.setViewportSize({ width, height });
