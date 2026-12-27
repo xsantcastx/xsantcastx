@@ -18,8 +18,9 @@ import { createFame, type Fame, fameView, readFame } from '../../src/app/warfare
 import { barred, marketFor } from '../../src/app/warfare/sim/exchange';
 import { drainLedger, type LedgerEntry } from '../../src/app/warfare/sim/ledger';
 import { accept, decline, invite, INVITE_TTL_S, join, leave, type Party, PARTY_MAX, partyOf } from '../../src/app/warfare/sim/party';
+import type { Mode } from '../../src/app/warfare/sim/places';
 import {
-  cleanName, FRONT_SEED, LEAVE, MAX_FRONT_PLAYERS, PARTY_CODE, PROTOCOL_VERSION, sanitizeBagOp, sanitizeInput, sanitizeWatch, SIM_HZ, SNAPSHOT_HZ,
+  cleanName, FRONT_SEED, LEAVE, MAX_FRONT_PLAYERS, PARTY_CODE, PROTOCOL_VERSION, sanitizeBagOp, sanitizeInput, sanitizePartyOp, sanitizeWatch, SIM_HZ, SNAPSHOT_HZ,
   type BeatMsg, type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type RosterMsg, type SysMsg, type WelcomeMsg,
 } from '../../src/app/warfare/sim/protocol';
 import { openingState } from '../../src/app/warfare/sim/houses';
@@ -38,6 +39,7 @@ import { camFor, newViewer, SCREEN, type Viewer } from '../../src/app/warfare/si
 import { MemorySink, type LedgerSink } from './ledger-sink';
 import { MemoryModerationSink, type ModerationSink } from './moderation-sink';
 import { ExchangeKeeper } from './exchange-store';
+import { BASE_MS, everybody, folk, GONE_MS, matesAway, ownerOf, owns, parties, playerBy } from './party-book';
 import { MemorySoldiers, partyCode, soldierId, SoldierVault } from './soldier-store';
 import { snapshotFor, throwsInSight } from './visibility';
 
@@ -124,6 +126,8 @@ export interface Player {
   secret: string;
   /** The code of the invite link they came by, until they leave the party or join another. */
   link: string;
+  /** Went through the gate to their base, where no server is. */
+  toBase: boolean;
   /** Wall clock (ms) of the last sign of life, and of the last save with what it said. */
   activeAt: number;
   savedAt: number;
@@ -174,6 +178,8 @@ export interface Player {
   arena: string;
   siege: string;
   raid: string;
+  /** Their party, as far as it is elsewhere (party-book.ts). */
+  mates: string;
   /** The zone battle, part by part (sim/online.ts battleNews). */
   battle: Map<string, string>;
   fame: string;
@@ -190,7 +196,7 @@ export interface Player {
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', siege: '', raid: '', battle: new Map<string, string>(), fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', siege: '', raid: '', mates: '', toBase: false, battle: new Map<string, string>(), fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -218,6 +224,8 @@ export class FrontRoom extends Room {
   private lastTick = 0;
   private ticks = 0;
   private events: WarEvent[] = [];
+  /** Which place of the one world this is (sim/places.ts). */
+  readonly place: Mode = 'war';
   /** Soldiers here are the ones saved between visits (siege-room.ts, battle-room.ts: nobody's is). */
   protected readonly keeps: boolean = true;
   /** Rows drained from the sim but not yet stored (a failed write keeps them here). */
@@ -229,7 +237,7 @@ export class FrontRoom extends Room {
   private fameRev = 0;
   private fameSavedAt = 0;
   private emptySince = Date.now();
-  protected closing = false;
+  closing = false;
   /** Everyone who has been on this front, for the names in old records. */
   private readonly names = new Map<string, string>();
 
@@ -239,6 +247,7 @@ export class FrontRoom extends Room {
     this.autoDispose = false; // closed by hand, EMPTY_S after the last player
     this.patchRate = null; // no Schema state: every client gets its own snapshot message
     this.world = this.open();
+    this.world.parties = parties;
     if (fame) {
       this.world.fame = fame;
       this.world.exchange = frontConfig.exchange.book;
@@ -267,7 +276,7 @@ export class FrontRoom extends Room {
     const name = maskProfanity(cleanName(options?.name) ?? '') || `Guest ${1000 + Math.floor(Math.random() * 9000)}`;
     const known = soldierId(options?.token), id = known ?? client.sessionId;
     // One soldier, one place: another front that still has them writes them down and lets go first.
-    const other = live.get(id);
+    const other = live.get(id), link = other?.players.get(id)?.link ?? '';
     if (other && other !== this) other.release(id);
     if (known) live.set(id, this);
     let saved: unknown = null;
@@ -294,18 +303,19 @@ export class FrontRoom extends Room {
       if (saved) this.restore(s, saved);
       for (const b of this.world.exchange.box) if (b.to === id) b.told = false; // what waits at the Broker is news again
       p = {
-        ...untold(), id, client, goneAt: 0, keep: !!known, secret: known ? String(options?.token) : client.sessionId, link: '', activeAt: now, savedAt: now, hurry: false, saved: '', last: IDLE_INPUT, tokens: INPUT_BURST, refillAt: now, overLimit: 0,
+        ...untold(), id, client, goneAt: 0, keep: !!known, secret: known ? String(options?.token) : client.sessionId, link, activeAt: now, savedAt: now, hurry: false, saved: '', last: IDLE_INPUT, tokens: INPUT_BURST, refillAt: now, overLimit: 0,
         chat: createBucket(now / 1000), chatOver: 0, recent: [], bagTokens: BAG_OPS_PER_S, bagRefillAt: now, beatAt: 0, watchTokens: createBucket(now / 1000),
       };
       this.players.set(id, p);
     }
+    folk.set(id, { name, room: this, base: false, until: 0 });
     const welcome: WelcomeMsg = { v: PROTOCOL_VERSION, id, code: partyCode(p.secret, Math.floor(now / DAY_MS)), seed: FRONT_SEED, time: this.world.time, front: this.roomId, region: frontConfig.region,
       doors: [...(this.world.map.openings?.values() ?? [])].map(o => [o.i, openingState(o)] as [number, number]) };
     client.send('welcome', welcome);
     this.broadcastRoster();
     if (typeof options?.party === 'string' && PARTY_CODE.test(options.party)) { p.link = options.party; this.followLink(p, true); }
     // Friends who opened this player's link before they were here.
-    for (const o of this.players.values()) if (o !== p && o.link && this.ownerOf(o.link) === p) this.followLink(o, false);
+    for (const [room, o] of everybody()) if (o !== p && o.link && owns(p, o.link)) room.followLink(o, false);
   }
 
   onLeave(client: Client): void {
@@ -336,7 +346,7 @@ export class FrontRoom extends Room {
     if (!this.closing) { arenaVoid(this.world); for (const p of this.players.values()) this.save(p, true); }
     this.saveFame();
     this.closing = true;
-    for (const id of this.players.keys()) if (live.get(id) === this) live.delete(id);
+    for (const p of this.players.values()) { this.partWays(p); if (live.get(p.id) === this) live.delete(p.id); }
     await Promise.all([this.flushLedger(), frontConfig.exchange.run(), frontConfig.soldiers.flush()]);
     if (this.unsaved.length) console.error(`[front ${this.roomId}] ${this.unsaved.length} ledger rows could not be stored at shutdown`);
   }
@@ -395,7 +405,7 @@ export class FrontRoom extends Room {
     const w = this.world, s = w.soldiers.get(p.id);
     leaveTerritory(w, p.id);
     arenaGone(w, p.id);
-    this.leaveParty(p.id);
+    this.partWays(p);
     this.save(p, true);
     this.players.delete(p.id);
     for (const o of this.players.values()) o.looks.delete(p.id); // their browsers forget them too
@@ -410,6 +420,13 @@ export class FrontRoom extends Room {
     this.broadcastRoster();
   }
 
+  /** Off this front. They may only be on their way through a gate, so their party keeps their place for a while. */
+  private partWays(p: Player): void {
+    if (folk.get(p.id)?.room !== this) return;
+    if (p.keep && partyOf(this.world, p.id)) folk.set(p.id, { name: this.nameOf(p.id), room: null, base: p.toBase, until: Date.now() + (p.toBase ? BASE_MS : GONE_MS) });
+    else { this.leaveParty(p.id); folk.delete(p.id); }
+  }
+
   private saveFame(): void {
     const f = this.keeps ? this.world?.fame : undefined;
     this.fameSavedAt = Date.now();
@@ -422,8 +439,9 @@ export class FrontRoom extends Room {
   private housekeeping(now: number): void {
     if (now - this.fameSavedAt > FAME_SAVE_S * 1000) this.saveFame();
     void frontConfig.exchange.run(); // the bot traders' own dealings
+    for (const [id, f] of folk) if (!f.room && now > f.until) { this.leaveParty(id); folk.delete(id); }
     for (const p of [...this.players.values()]) {
-      if (!p.client) { if (now - p.goneAt > GRACE_S * 1000 && !this.fighting(p) && !inArena(this.world, p.id)) this.remove(p); continue; }
+      if (!p.client) { if ((p.toBase || now - p.goneAt > GRACE_S * 1000) && !this.fighting(p) && !inArena(this.world, p.id)) this.remove(p); continue; }
       if (now - p.activeAt > IDLE_S * 1000) p.client.leave(LEAVE.idle, 'idle');
       else if (now - p.savedAt > (p.hurry ? HURRY_S : SAVE_S) * 1000) this.save(p);
     }
@@ -562,6 +580,7 @@ export class FrontRoom extends Room {
       this.sendScreen(p, me, client);
       if (this.world.siege && (slow || !p.siege)) { const v = siegeView(this.world, p.id), said = JSON.stringify(v); if (said !== p.siege) { p.siege = said; client.send('siege', v); } }
       if (this.world.raid && (slow || !p.raid)) { const v = raidView(this.world, p.id), said = JSON.stringify(v); if (said !== p.raid) { p.raid = said; client.send('raid', v); } }
+      if (slow || !p.mates) { const v = matesAway(this, p.id), said = JSON.stringify(v); if (said !== p.mates) { p.mates = said; client.send('mates', v); } }
       if (this.world.battle && (slow || !p.battle.size)) { const v = battleNews(this.world, p.id, p.battle); if (v) client.send('battle', v); }
       if (p.news.length) { client.send('news', p.news); p.news = []; }
       if (slow && !out) { const tracks = tracksInSight(this.world, me, p.tracks); if (tracks.length) client.send('tracks', tracks); }
@@ -605,12 +624,13 @@ export class FrontRoom extends Room {
     this.clientOf(id)?.send('sys', msg);
   }
 
+  /** Wherever they are: a party talks across the gates. */
   private clientOf(id: string): Client | undefined {
-    return this.players.get(id)?.client ?? undefined;
+    return playerBy(id)?.client ?? undefined;
   }
 
   private nameOf(id: string): string {
-    return this.world.soldiers.get(id)?.name ?? '?';
+    return this.world.soldiers.get(id)?.name ?? folk.get(id)?.name ?? '?';
   }
 
   private onChat(client: Client, raw: unknown): void {
@@ -636,14 +656,11 @@ export class FrontRoom extends Room {
   private onParty(client: Client, raw: unknown): void {
     const p = this.playerOf(client);
     const id = p?.id ?? '';
-    if (!p || !this.world.soldiers.has(id) || !raw || typeof raw !== 'object') return;
-    const r = raw as Record<string, unknown>;
-    const op = r['op'];
-    if (op !== 'invite' && op !== 'accept' && op !== 'decline' && op !== 'leave') return;
-    if (!this.allow(client, p)) return;
-    const w = this.world;
+    const msg = sanitizePartyOp(raw), me = this.world.soldiers.get(id);
+    if (!p || !me || !msg || !this.allow(client, p)) return;
+    const w = this.world, { op } = msg;
     if (op === 'invite') {
-      const to = typeof r['to'] === 'string' ? r['to'] : '';
+      const to = msg.to ?? '';
       const res = invite(w, id, to);
       const name = this.nameOf(to);
       if (res === 'sent') {
@@ -661,11 +678,13 @@ export class FrontRoom extends Room {
     } else if (op === 'decline') {
       const from = decline(w, id);
       if (from) this.sys(from, 'warfare.party.declined', { name: this.nameOf(id) });
+    } else if (op === 'base') {
+      p.toBase = this.place === 'war' && canTrade(me); // only from Haven, where the gate stands
     } else {
       this.leaveParty(id);
       // It is over between them: nobody is put back in the party when the other one reconnects.
       p.link = '';
-      for (const o of this.players.values()) if (o.link && this.ownerOf(o.link) === p) o.link = '';
+      for (const [, o] of everybody()) if (o.link && owns(p, o.link)) o.link = '';
     }
   }
 
@@ -673,23 +692,16 @@ export class FrontRoom extends Room {
     for (const m of party.members) this.sys(m, m === id ? 'warfare.party.youJoined' : 'warfare.party.joined', { name: this.nameOf(m === id ? host : id) });
   }
 
-  /** Whose invite link this is, when they are on this front: today's code or yesterday's. */
-  private ownerOf(code: string): Player | undefined {
-    const day = Math.floor(Date.now() / DAY_MS);
-    for (const p of this.players.values()) if (partyCode(p.secret, day) === code || partyCode(p.secret, day - 1) === code) return p;
-    return undefined;
-  }
-
   /** Into the party of whoever sent the link. `opened`: just now, so it also takes them out of another party. Whoever sent it may still be on their way: then it waits for them. */
   private followLink(p: Player, opened: boolean): void {
-    const w = this.world, host = this.ownerOf(p.link);
+    const w = this.world, host = ownerOf(p.link);
     if (!host) { this.sys(p.id, 'warfare.party.linkWait'); return; }
     if (host === p) { p.link = ''; this.sys(p.id, 'warfare.party.linkSelf'); return; }
     const theirs = partyOf(w, host.id), mine = partyOf(w, p.id), name = this.nameOf(host.id);
     if (mine && (mine === theirs || !opened)) { if (opened) this.sys(p.id, 'warfare.party.youJoined', { name }); return; }
     if (theirs && theirs.members.length >= PARTY_MAX) { p.link = ''; this.sys(p.id, 'warfare.party.linkFull', { name }); return; }
     if (mine) this.leaveParty(p.id);
-    const party = join(w, p.id, host.id);
+    const party = join(w, p.id, host.id, true);
     if (party) this.welcomeMate(party, p.id, host.id);
   }
 
@@ -706,6 +718,8 @@ export class FrontRoom extends Room {
     const p = this.playerOf(client), name = cleanName(raw), s = p && this.world.soldiers.get(p.id);
     if (!p || !s || !name || !this.allow(client, p)) return;
     s.name = maskProfanity(name);
+    const f = folk.get(p.id);
+    if (f) f.name = s.name;
     this.broadcastRoster();
   }
 

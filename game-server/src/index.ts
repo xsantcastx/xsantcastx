@@ -21,6 +21,7 @@ import { ExchangeKeeper } from './exchange-store';
 import { frontConfig, FrontRoom } from './front-room';
 import { JsonlFileSink } from './ledger-sink';
 import { JsonlModerationSink } from './moderation-sink';
+import { joinTheirMates } from './party-book';
 import { SiegeRoom } from './siege-room';
 import { RAID_ROOM } from '../../src/app/warfare/sim/protocol';
 import { backToTheirRaid, RaidRoom } from './raid-room';
@@ -37,7 +38,8 @@ export async function startServer(port: number, gracefullyShutdown = true): Prom
   server.define(SIEGE_ROOM, SiegeRoom);
   server.define(BATTLE_ROOM, BattleRoom);
   server.define(RAID_ROOM, RaidRoom);
-  backToTheirRaid();
+  joinTheirMates();
+  backToTheirRaid(); // asked first: a raid under way comes before friends
   // Players are put on a front; nobody opens or picks one.
   matchMaker.controller.exposedMethods = ['joinOrCreate'];
   await server.listen(port);

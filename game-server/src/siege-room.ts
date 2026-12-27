@@ -11,6 +11,7 @@ import { FrontRoom } from './front-room';
 
 export class SiegeRoom extends FrontRoom {
   override maxClients: number = SIEGE.seats;
+  override readonly place = 'siege';
   protected override readonly keeps = false;
   private round = 1;
 

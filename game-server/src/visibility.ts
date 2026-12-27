@@ -15,6 +15,7 @@ import { skyNoise } from '../../src/app/warfare/sim/weather';
 import { GUN_NOISE } from '../../src/app/warfare/sim/zombies';
 import { type BeastEvent, beastView, otherBeast } from '../../src/app/warfare/sim/forms';
 import { partyOf, sameParty } from '../../src/app/warfare/sim/party';
+import { raiding } from '../../src/app/warfare/sim/raid';
 import { meDelta, type MeView, type PartyView, type SnapshotMsg, type SoldierView, type ZombieView } from '../../src/app/warfare/sim/protocol';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -224,6 +225,12 @@ function clipShot(w: World, me: Soldier, x1: number, y1: number, x2: number, y2:
   return { x, y };
 }
 
+/** Do these two of one party share the ground? Not when they fight on two sides, or one of them waits at the Raid's gate. */
+export function besideMe(w: World, me: string, mate: string): boolean {
+  const o = w.soldiers.get(mate);
+  return !!o && (!w.raid || raiding(o)) && (!(w.siege || w.battle) || sameParty(w, me, mate));
+}
+
 /**
  * Your party, members' positions included even behind walls (they are your team: position only,
  * never their aim, health or gun). Null when you are in no party.
@@ -234,7 +241,7 @@ export function partyView(w: World, me: Soldier): PartyView | null {
   const m: PartyView['m'] = [];
   for (const id of p.members) {
     const o = w.soldiers.get(id);
-    if (o) m.push([o.id, o.name, r1(o.x), r1(o.y), o.alive ? 1 : 0]);
+    if (o && (o === me || besideMe(w, me.id, id))) m.push([o.id, o.name, r1(o.x), r1(o.y), o.alive ? 1 : 0]);
   }
   return { id: p.id, k: p.kills, z: p.zombieKills, m };
 }
