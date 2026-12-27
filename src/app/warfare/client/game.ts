@@ -62,7 +62,7 @@ import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/sho
 import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challenges';
 import { atCrate, nextSupplyIn, SUPPLY } from '../sim/supply';
 import { loadSoldier, saveSoldier } from '../sim/save';
-import { leaveInside } from './travel';
+import { markInside } from './travel';
 import { firstOnline, readHall, readProfile, writeHall, writeProfile } from './profile';
 import { type FameView, readFame } from '../sim/fame';
 import { bannerOf, holdsIt, payOf, TERRITORIES, TERRITORY, territoryAt } from '../sim/territory';
@@ -522,7 +522,7 @@ export class WarfareGame {
   stop(): void {
     this.running = false;
     this.tree?.stop();
-    this.save(true);
+    this.save();
     this.net?.close();
     cancelAnimationFrame(this.raf);
     for (const c of this.cleanups) c();
@@ -631,8 +631,7 @@ export class WarfareGame {
   }
 
   /** Offline, your soldier lives on this device (profile.ts). */
-  private save(leaving = false): void {
-    if (this.net && this.trip?.phase === 'in' && leaving) leaveInside();
+  private save(): void {
     if (this.net || !this.war || unsettled(this.me)) return; // on a raid nothing is written until it is over
     this.savedAt = this.world.time;
     writeProfile(saveSoldier(this.world, this.me));
@@ -1417,6 +1416,7 @@ export class WarfareGame {
     const { me, net, world } = this, away = net && (net.status !== 'online' || !world.raid!.told);
     this.trip = raidView(world, ME);
     const now = this.trip?.phase ?? 'ready';
+    if (net) markInside(now === 'in');
     if (now !== this.tripWas) {
       this.letGo();
       this.bag.setOpen(false);
@@ -2942,7 +2942,7 @@ export class WarfareGame {
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
     on(window, 'keyup', e => this.keys.delete(e.code));
-    on(window, 'pagehide', () => this.save(true));
+    on(window, 'pagehide', () => this.save());
     on(window, 'blur', () => this.letGo());
 
     const c = this.canvas;

@@ -74,7 +74,7 @@ Death with your own gear is the war's death: bag, both guns, level and skills go
 - Client: `raid.component.ts`, `client/raid-view.ts`, `client/raid3d.ts`, `client/game.ts`.
 - Server: `game-server/src/raid-room.ts`, a room of its own (`raid`). Nothing is saved during a raid; it is written the
   moment it ends. Gone longer than the usual grace (20 s) counts as lost; whoever presses Play again within it is led back
-  into the raid (`client/travel.ts` `leaveInside`). A server that shuts down lets everybody out with what
+  into the raid (`client/travel.ts` `markInside`). A server that shuts down lets everybody out with what
   they carry. No new protocol number.
 - Economy: `raidHaul` in `economy/model.json`.
 - Security: `raid` among the bag actions (`sanitizeBagOp`), fuzzed.

@@ -13,13 +13,18 @@ export function placeFromUrl(): Place {
   return (Object.keys(IN_URL) as Place[]).find(p => IN_URL[p] === q) ?? 'war';
 }
 
-const INSIDE = 'xw.inside', GRACE_MS = 20_000;
+const INSIDE = 'xw.inside', GRACE_MS = 20_000, MARK_MS = 2000;
+let marked = 0;
 /**
- * The page goes away in the middle of a raid online. The server keeps the soldier there for a moment (front-room.ts `GRACE_S`):
- * pressing Play again in that time leads back in, because Haven would mean the raid is lost.
+ * In the middle of a raid online, or not any more: noted every two seconds, because a page that is closed or killed may not
+ * get to say goodbye. The server keeps the soldier in there for a moment (front-room.ts `GRACE_S`): pressing Play again in
+ * that time leads back in, because Haven would mean the raid is lost.
  */
-export function leaveInside(): void {
-  try { localStorage.setItem(INSIDE, String(Date.now())); } catch { /* storage blocked: Haven it is */ }
+export function markInside(on: boolean): void {
+  const now = Date.now();
+  if (on ? now - marked < MARK_MS : !marked) return;
+  marked = on ? now : 0;
+  try { if (on) localStorage.setItem(INSIDE, String(now)); else localStorage.removeItem(INSIDE); } catch { /* storage blocked: Haven it is */ }
 }
 /** Asked once: the next visit begins in Haven as always. */
 function leftInside(): boolean {
