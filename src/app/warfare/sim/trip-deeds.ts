@@ -20,7 +20,7 @@ export interface TripDeeds {
   kills: Kills;
   /** Alive and human when the night ended. */
   dawn?: boolean;
-  /** Zones taken in a battle, and whether their side won it. */
+  /** Zones taken in a battle, and whether their side won it with their help: standing about on the side that wins is no win of theirs. */
   zones?: number;
   won?: boolean;
 }
@@ -41,7 +41,7 @@ export function deedsOf(w: World, id: string): TripDeeds | undefined {
   const { siege, battle } = w, night = siege?.board?.find(r => r[0] === id), fight = battle?.board?.find(r => r[0] === id);
   const kills = () => killsOf(statsOf(w.ledger, id), (siege ?? battle)!.before.get(id)?.[2]);
   if (night) return { kills: kills(), dawn: siege!.win === 'humans' && night[2] >= NIGHT_S };
-  return fight ? { kills: kills(), zones: fight[4], won: battle!.win === fight[2] } : undefined;
+  return fight ? { kills: kills(), zones: fight[4], won: battle!.win === fight[2] && fight[3] + fight[4] + fight[5] > 0 } : undefined;
 }
 
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);

@@ -20,11 +20,11 @@ describe('Warfare: Scrap from your base', () => {
     expect(s.scrap).toBe(10 + BASE_PAY[1]);
     expect(come(3)).toBeFalse();
     expect(s.scrap).toBe(10 + BASE_PAY[1]);
-    expect(drainEvents(w).filter(e => e.type === 'basePay').map(e => e.type === 'basePay' && e.n)).toEqual([45, 0]);
-    expect(w.ledger.pending.filter(r => r.kind === 'basePay').map(r => r.n)).toEqual([45]);
+    expect(drainEvents(w).filter(e => e.type === 'basePay').map(e => e.type === 'basePay' && e.n)).toEqual([BASE_PAY[1], 0]);
+    expect(w.ledger.pending.filter(r => r.kind === 'basePay').map(r => r.n)).toEqual([BASE_PAY[1]]);
     w.time += 86_400;
     expect(come(1)).toBeTrue();
-    expect(s.scrap).toBe(10 + 45 + 30);
+    expect(s.scrap).toBe(10 + BASE_PAY[1] + BASE_PAY[0]);
   });
   it('only in Haven, alive, in the war', () => {
     s.x = 100;

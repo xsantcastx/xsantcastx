@@ -7,6 +7,7 @@ import { ExchangeKeeper } from '../src/exchange-store';
 import { frontConfig, type FrontRoom } from '../src/front-room';
 import { startServer } from '../src/index';
 import { MemorySoldiers, SoldierVault } from '../src/soldier-store';
+import { BASE_PAY } from '../../src/app/warfare/sim/basepay';
 import { FRONT_ROOM } from '../../src/app/warfare/sim/protocol';
 import { MAP_PX } from '../../src/app/warfare/sim/rules';
 import type { WarEvent } from '../../src/app/warfare/sim/world';
@@ -55,21 +56,21 @@ test('your base pays once a day, also after you left and came back', async () =>
   a.room.send('bag', { op: 'basepay', level: 2 });
   a.room.send('bag', { op: 'basepay', level: 3 });
   await until('both answers', () => a.paid.length === 2);
-  assert.deepEqual(a.paid, [45, 0]);
-  assert.equal(a.me.scrap, had + 45);
+  assert.deepEqual(a.paid, [BASE_PAY[1], 0]);
+  assert.equal(a.me.scrap, had + BASE_PAY[1]);
   const id = a.id, day = a.me.basePay;
   await a.room.leave();
   await until('the save', () => JSON.parse(store.saves.get(id) ?? '{}').basePay === day);
   const b = (await Tab.join()).haven();
-  assert.equal(b.me.scrap, had + 45);
+  assert.equal(b.me.scrap, had + BASE_PAY[1]);
   b.room.send('bag', { op: 'basepay', level: 3 });
   await until('the answer', () => b.paid.length === 1);
   assert.equal(b.paid[0], 0);
-  assert.equal(b.me.scrap, had + 45);
+  assert.equal(b.me.scrap, had + BASE_PAY[1]);
   b.me.basePay = day! - 1; // yesterday
   b.room.send('bag', { op: 'basepay', level: 1 });
   await until('a new day', () => b.paid.length === 2);
-  assert.equal(b.me.scrap, had + 45 + 30);
+  assert.equal(b.me.scrap, had + BASE_PAY[1] + BASE_PAY[0]);
 });
 
 test('nobody else hears of it, and outside Haven there is none', async () => {

@@ -49,7 +49,7 @@ export function gateFindings(): string[] {
 
 /** What it is called and what you do there, in both languages. */
 export function wordFindings(words: Readonly<Record<string, { en: string; es: string }>> = WARFARE_PLACES_I18N): string[] {
-  const keys = ['warfare.place.war', 'warfare.place.go', 'warfare.place.going', 'warfare.place.home', ...TRIPS.flatMap(id => [`warfare.place.${id}`, `warfare.place.${id}.does`])];
+  const keys = ['warfare.place.war', 'warfare.place.go', 'warfare.place.way', 'warfare.place.home', ...TRIPS.flatMap(id => [`warfare.place.${id}`, `warfare.place.${id}.does`])];
   return keys.flatMap(k => (['en', 'es'] as const).filter(l => !words[k]?.[l]?.trim()).map(l => `no ${l === 'en' ? 'English' : 'Spanish'} words for ${k}: add them to warfare-places.i18n.ts`));
 }
 

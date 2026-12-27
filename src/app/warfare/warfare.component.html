@@ -155,7 +155,7 @@
       <h2 class="wf-l-plaque">{{ t('warfare.locker.tab.' + tab()) }}</h2>
       <button type="button" class="wf-l-x" [attr.aria-label]="t(touch() ? 'warfare.locker.backTouch' : 'warfare.locker.back')" (click)="toggleMenu()"></button>
       <!-- Upright on a phone the foot is away: the map's button stands by the close stone. -->
-      <button type="button" class="wf-l-world" [class.low]="tabs().length > 4 && tab() !== 'exchange'" data-testid="wf-world-icon" [attr.aria-label]="t('warfare.world.title')" (click)="openWorld()"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.world" /></svg></button>
+      <button type="button" class="wf-l-world" [class.low]="tab() !== 'exchange'" data-testid="wf-world-icon" [attr.aria-label]="t('warfare.world.title')" (click)="openWorld()"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.world" /></svg></button>
       <div class="wf-l-tabs" role="tablist">
         @if (tab() === 'exchange') {
           @for (k of marketTabs; track k) {
