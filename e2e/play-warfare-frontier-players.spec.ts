@@ -75,7 +75,7 @@ for (const [w, h, lang] of [[1280, 720, 'en'], [390, 844, 'es'], [667, 375, 'es'
     }
     localStorage.setItem('eclipse-cloud-fake', swap.id);
   }, lang);
-  await page.goto('/play/warfare/frontier');
+  await page.goto('/play/warfare?mode=base');
   await page.getByTestId('fr-side-human').waitFor({ timeout: 90_000 });
   await call(page, x => x.hold(true));
 
