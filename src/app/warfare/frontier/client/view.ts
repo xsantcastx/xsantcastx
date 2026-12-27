@@ -8,6 +8,7 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { FrameGovernor } from '../../client/frame-governor';
+import { freeGpu } from '../../client/kept';
 import { baseOf, type Building, canPlace, formOf, type Frontier, type FrontierEvent, freeLands, heartOf, hero, LAND_EDGE, ME, sizeOf, snap, type Unit } from '../sim/frontier';
 import { BUILDINGS, type BuildingKind, comboOn, HALF, has, type Side, TILE, UNITS, type UnitKind } from '../sim/kit';
 import { animate, building } from './buildings3d';
@@ -496,7 +497,7 @@ export class FrontierView {
 
   counts(): { calls: number; triangles: number } { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles }; }
   lite(): boolean { return tools.lite; }
-  dispose(): void { this.gl.dispose(); this.gl.forceContextLoss(); }
+  dispose(): void { freeGpu(); this.gl.dispose(); this.gl.forceContextLoss(); }
 }
 
 /** Where a shot leaves from: metres up, and out toward what it hits. */

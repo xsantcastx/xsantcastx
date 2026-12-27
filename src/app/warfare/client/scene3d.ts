@@ -25,6 +25,7 @@ import { gunRecord } from '../sim/guns';
 import { type Skin, skinDef } from '../sim/skins';
 import { buildCity, type CityKit } from './city';
 import { buildHouseArt, planHouses, type HouseArt } from './houses3d';
+import { freeGpu } from './kept';
 import { buildDressing, type Dressing, HAVEN_FIRE } from './dressing';
 import { carried } from '../sim/bounty';
 import { BountyBoard, mugshot } from './board3d';
@@ -1330,6 +1331,7 @@ export class WarScene {
       if (Array.isArray(mat)) mat.forEach(m => m.dispose()); else mat?.dispose();
     });
     this.composer.dispose();
+    freeGpu();
     this.renderer.dispose();
     // Phones allow only a few live contexts: hand this one back now, not whenever it is collected.
     this.renderer.forceContextLoss();

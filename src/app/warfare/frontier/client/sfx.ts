@@ -1,5 +1,6 @@
 /** sfx.ts — the Frontier's sounds: Warfare's own recordings (client/sound-bank.ts), fetched after the first tap and never piled up. */
 import { guardAudioContext } from '../../../shared/sound/audio-visibility';
+import { keptSound } from '../../client/kept';
 import { readSoundSettings } from '../../client/sound';
 import { type SoundName, SOUNDS } from '../../client/sound-bank';
 
@@ -23,8 +24,7 @@ export class Sounds {
     const ctx = (this.ctx = new AudioContext());
     guardAudioContext(ctx);
     for (const n of NAMES) for (let i = 0; i < Math.min(3, SOUNDS[n].takes); i++) {
-      void fetch(`assets/warfare/sounds/${n}-${i}.mp3`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(n)))).then(b => ctx.decodeAudioData(b))
-        .then(b => { const l = this.takes.get(n) ?? []; l.push(b); this.takes.set(n, l); }).catch(() => undefined); // one missing sound is only a quieter fight
+      void keptSound(ctx, `${n}-${i}`).then(b => { const l = this.takes.get(n) ?? []; l.push(b); this.takes.set(n, l); }).catch(() => undefined); // one missing sound is only a quieter fight
     }
   }
 

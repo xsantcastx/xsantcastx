@@ -1,13 +1,10 @@
 /** The Frontier's words, EN + ES. Lazy: registered by its own route. Short on purpose: a ten-year-old reads them mid-fight. */
 export const FRONTIER_I18N: Readonly<Record<string, { en: string; es: string }>> = {
-  'frontier.loading': { en: 'Building the Frontier…', es: 'Construyendo la Frontera…' },
-  'frontier.no3d': { en: 'Your browser could not start 3D graphics. Turn on hardware acceleration in its settings, or try another browser.', es: 'Tu navegador no pudo iniciar los gráficos 3D. Activa la aceleración por hardware en sus ajustes o prueba con otro navegador.' },
   'frontier.canvasLabel': { en: 'The Frontier: your base and your neighbours', es: 'La Frontera: tu base y tus vecinos' },
   'frontier.you': { en: 'You', es: 'Tú' },
   'frontier.pickLand': { en: 'Tap here', es: 'Toca aquí' },
   'frontier.who': { en: 'Who do you want to be?', es: '¿Quién quieres ser?' },
   'frontier.where': { en: 'Tap a glowing spot for your base', es: 'Toca un sitio que brilla para tu base' },
-  'frontier.exit': { en: 'Leave', es: 'Salir' },
   'frontier.sound': { en: 'Sound', es: 'Sonido' },
   'frontier.map': { en: 'Map', es: 'Mapa' },
   'frontier.back': { en: 'Back', es: 'Atrás' },

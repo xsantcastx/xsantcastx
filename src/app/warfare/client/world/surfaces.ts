@@ -51,7 +51,15 @@ async function strip(url: string, srgb: boolean): Promise<DataArrayTexture> {
   return t;
 }
 
-export async function loadSurfaces(lite: boolean): Promise<Surfaces> {
+/** Unpacked once for the page: every place in the world stands on the same stones (kept.ts lets the card's copies go). */
+const unpacked = new Map<boolean, Promise<Surfaces>>();
+export function loadSurfaces(lite: boolean): Promise<Surfaces> {
+  let sf = unpacked.get(lite);
+  if (!sf) { unpacked.set(lite, sf = unpack(lite)); sf.catch(() => unpacked.delete(lite)); }
+  return sf;
+}
+
+async function unpack(lite: boolean): Promise<Surfaces> {
   const size = lite ? 256 : 512;
   const [color, form] = await Promise.all([strip(`${ROOT}surfaces-${size}-color.webp`, true), strip(`${ROOT}surfaces-${size}-form.webp`, false)]);
   return { color: { value: color }, form: { value: form }, noise: { value: noiseTexture() }, lite };

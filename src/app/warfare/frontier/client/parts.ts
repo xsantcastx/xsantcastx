@@ -3,10 +3,10 @@
  * model of a hundred small meshes into one mesh per material so a whole base is cheap to draw.
  */
 import { BufferAttribute, type BufferGeometry, Group, type Material, Matrix4, Mesh, type Object3D, Sprite } from 'three';
-import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { bakedGeometry, loadTwice } from '../../client/city';
+import { bakedGeometry } from '../../client/city';
+import { keptModel } from '../../client/kept';
 
 const ROOT = 'assets/warfare/models/';
 const PROPS = [
@@ -25,10 +25,9 @@ export let rifle: Group;
 
 /** Fetch everything; `on` hears how far it is, 0 to 1. */
 export async function loadParts(on: (share: number) => void): Promise<void> {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   let done = 0;
   const all = PROPS.length + BODIES.length + CLOTHES.length + 1;
-  const get = async (path: string) => { const g = await loadTwice(loader, `${ROOT}${path}.glb`); on(++done / all); return g; };
+  const get = async (path: string) => { const g = await keptModel(`${ROOT}${path}.glb`); on(++done / all); return g; };
   const [, , worn, gun] = await Promise.all([
     Promise.all(PROPS.map(async n => { props[n] = melt((await get(`env/${n}`)).scene); })),
     Promise.all(BODIES.map(async n => { bodies[n] = await get(`characters/${n}_lod1`); })),

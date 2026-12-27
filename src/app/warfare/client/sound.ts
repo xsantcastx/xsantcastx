@@ -23,6 +23,7 @@ import { inHaven, lineOfSight, type Soldier, type WarEvent, type World, type Zom
 import { clockAt, kindOf } from '../sim/zombies';
 import { indoors, lastBolt, rainOf, skyNoise, WEATHER, weatherNow } from '../sim/weather';
 import { BED_LOOP_S, type Later, place, type Placement, SOUNDS, shotSound, type SoundDef, type SoundName } from './sound-bank';
+import { keptSound } from './kept';
 import { holdOf, raidNow } from './raid3d';
 import { FALL_S } from './supply3d';
 import { isMachine, MachineSound } from './machine-sound';
@@ -187,9 +188,7 @@ export class WarSound {
   private async load(ctx: AudioContext, later?: Later): Promise<void> {
     await Promise.all((Object.entries(SOUNDS) as [SoundName, SoundDef][]).filter(([, d]) => d.later === later).flatMap(([name, def]) => Array.from({ length: def.takes }, async (_, i) => {
       try {
-        const r = await fetch(`/assets/warfare/sounds/${name}-${i}.mp3`);
-        if (!r.ok) throw new Error(String(r.status));
-        const buffer = await ctx.decodeAudioData(await r.arrayBuffer());
+        const buffer = await keptSound(ctx, `${name}-${i}`);
         if (this.closed) return;
         const take: Take = { buffer, at: opening(buffer) };
         const list = this.takes.get(name) ?? [];

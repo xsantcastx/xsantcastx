@@ -22,10 +22,6 @@ button:active { transform: translateY(2px); }
 
 .fr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .fr-sr:focus-visible { width: auto; height: 48px; z-index: 5; left: 12px; bottom: 16px; clip: auto; padding: 0 16px; background: var(--face); }
-.fr-load { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; background: rgb(11 10 9); font: 700 20px 'Cinzel', Georgia, serif; }
-.fr-load p { max-width: 30em; }
-.fr-bar { display: block; width: 260px; height: 8px; background: rgb(44 36 27); }
-.fr-bar b { display: block; height: 100%; background: var(--ember); transition: width 0.2s; }
 
 /* Corners */
 .fr-tr { position: absolute; z-index: 3; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); display: flex; gap: 6px; }

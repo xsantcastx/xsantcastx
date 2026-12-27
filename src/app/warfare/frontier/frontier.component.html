@@ -2,12 +2,6 @@
 <canvas #gl class="fr-canvas" aria-hidden="true"></canvas>
 <canvas #over class="fr-canvas fr-over" data-testid="fr-canvas" role="img" [attr.aria-label]="t('frontier.canvasLabel')"></canvas>
 
-@if (broken()) {
-  <div class="fr-load"><p>{{ t('frontier.no3d') }}</p><a class="fr-btn" routerLink="/play">{{ t('frontier.exit') }}</a></div>
-} @else if (!hud()) {
-  <div class="fr-load" role="status"><p>{{ t('frontier.loading') }}</p><i class="fr-bar"><b [style.width.%]="loaded() * 100"></b></i></div>
-}
-
 @if (hud(); as h) {
   <div class="fr-tr">
     @if (h.phase === 'play') {

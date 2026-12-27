@@ -12,9 +12,8 @@
  * plus a half-wall arm turned toward each wall neighbour.
  */
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Quaternion, type Material, Vector3 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Field, InstanceFields } from './instance-field';
+import { keptModel } from './kept';
 import { pitTile, Tile, tileAt, type WarMap } from '../sim/map';
 import type { Placed, Props } from '../sim/props';
 import { districtAt, type WallFamily } from './world/districts';
@@ -122,17 +121,13 @@ export function bakedGeometry(mesh: Mesh): BufferGeometry {
   return geo.applyMatrix4(mesh.matrixWorld);
 }
 
-/** Load a model, asking once more if the first try fails: one lost file would cost the whole city. */
-export const loadTwice = (loader: GLTFLoader, url: string) => loader.loadAsync(url).catch(() => loader.loadAsync(url));
-
 /** Load the kit pieces the plan uses and add them to `fields`. Rejects if any piece fails to load. */
 export async function buildCity(fields: InstanceFields, map: WarMap, props: Props, extra: KitPiece[] = []): Promise<CityKit> {
   const plan = [...planCity(map, props), ...extra];
   const ids = [...new Set(plan.map(p => p.asset))];
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // Forge pieces are meshopt-compressed
   const parts = new Map<string, { geo: BufferGeometry; mat: Material }>();
   await Promise.all(ids.map(async id => {
-    const gltf = await loadTwice(loader, KIT + id + '.glb');
+    const gltf = await keptModel(KIT + id + '.glb');
     gltf.scene.updateMatrixWorld(true);
     let found: Mesh | null = null;
     gltf.scene.traverse(o => { if (!found && (o as Mesh).isMesh) found = o as Mesh; });

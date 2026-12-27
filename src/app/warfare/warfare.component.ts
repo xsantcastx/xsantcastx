@@ -45,8 +45,9 @@ import type { ArenaView } from './client/arena-view';
 import { WarfareArenaComponent } from './arena.component';
 import type { ArenaOp } from './sim/arena';
 import { FrontierComponent } from './frontier/frontier.component';
-import { keepPlace, placeFromUrl } from './client/travel';
-import type { Mode, Place } from './sim/places';
+import { followTrip, keepPlace, placeFromUrl } from './client/travel';
+import { COVER_MS, coverPicture, WarfareTravelCoverComponent } from './travel-cover.component';
+import { type Mode, type Place, TRIPS } from './sim/places';
 import { WarfareSiegeComponent } from './siege.component';
 import type { SiegeScreen } from './client/siege-view';
 import type { RaidOp } from './sim/raid';
@@ -69,7 +70,7 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareArenaComponent, WarfareBattleComponent, WarfareGunsmithComponent, WarfareMarketComponent, FrontierComponent, WarfareRaidComponent, WarfareSiegeComponent, WarfareWatchComponent, WarfareZombieMakerComponent],
+  imports: [RouterLink, WarfareArenaComponent, WarfareBattleComponent, WarfareGunsmithComponent, WarfareMarketComponent, FrontierComponent, WarfareRaidComponent, WarfareSiegeComponent, WarfareTravelCoverComponent, WarfareWatchComponent, WarfareZombieMakerComponent],
   host: { '[class.wf-siege]': "mode() === 'siege' || mode() === 'battle'", '[class.wf-battle]': "mode() === 'battle'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
@@ -101,7 +102,16 @@ export class WarfareComponent {
   readonly raid = signal<RaidScreen | null>(null);
   /** The night is over, or you are not on a raid: that page has the screen. */
   readonly ended = computed(() => (this.siege() ?? this.battle())?.phase === 'over' || !!this.raid());
-  readonly travelled = computed(() => this.trips()[0] > 0);
+  /** The picture over the page while a place opens (travel-cover.component.ts); `out` as it fades. */
+  readonly cover = signal<{ place: Place | null; out: boolean } | null>({ place: null, out: false });
+  readonly far = signal(0);
+  /** The place that would not open: said once you are safe in Haven. */
+  readonly lost = signal<Place | null>(null);
+  /** Under the cover: nothing else can be asked for. */
+  private readonly away = computed(() => !!this.cover() && !this.cover()!.out);
+  private coverTimer = 0;
+  private patience = 0;
+  private gone = false;
   readonly goHome = (): void => this.travel('war');
   /** This browser gives us no 3D: say so instead of loading for ever. */
   readonly broken = signal(false);
@@ -180,20 +190,80 @@ export class WarfareComponent {
       // The Locker wears the Bag's stone, iron frame and plaque (one look for every page).
       const host = this.el.nativeElement as HTMLElement;
       void loadStonePhoto().then(() => { for (const [k, v] of Object.entries(bagArtVars())) host.style.setProperty(k, v); });
-      this.enter(placeFromUrl());
+      const to = placeFromUrl();
+      this.cover.set({ place: to, out: false });
+      if (to === 'base') void this.leaveFor(to); else this.enter(to);
       (this.el.nativeElement as HTMLElement).addEventListener('pointerup', secondThumb);
+      // Back or Forward to another place on this same page.
+      const step = () => { if (location.pathname.endsWith('/warfare')) this.travel(placeFromUrl()); };
+      addEventListener('popstate', step);
+      destroyRef.onDestroy(() => removeEventListener('popstate', step));
     });
     destroyRef.onDestroy(() => {
+      this.gone = true;
       this.game?.stop();
+      followTrip(null);
+      clearTimeout(this.coverTimer);
+      clearTimeout(this.patience);
       clearInterval(this.refresh);
       if (typeof document !== 'undefined') document.documentElement.classList.remove('wf-on');
     });
   }
 
-  /** Through a gate, or home: this world is put away (its last word written down first) and the other one opens, on the same page. */
+  /** Through a gate, or home. One trip at a time: a second press while the cover is up does nothing. */
   travel(to: Place): void {
-    if (to === this.place()) return;
+    if (this.away() || to === this.place()) return;
     if (this.menuOpen()) this.toggleMenu();
+    this.lost.set(null);
+    this.far.set(0);
+    clearTimeout(this.coverTimer);
+    this.cover.set({ place: to, out: false });
+    // This world is put away once the cover hides it.
+    this.coverTimer = window.setTimeout(() => void this.leaveFor(to), COVER_MS + 40);
+  }
+
+  /** Your base's page is a file of its own: with it lost, nobody has left yet. */
+  private async leaveFor(to: Place): Promise<void> {
+    if (to === 'base') {
+      const there = await import('./frontier/frontier.component').then(() => true, () => false);
+      if (this.gone) return;
+      if (!there) { this.lose(to); return; }
+    }
+    this.cross(to);
+  }
+
+  /** `to` will not open: back to Haven, or on in it, with a line that says so. */
+  lose(to: Place): void {
+    this.lost.set(to);
+    if (this.game) { this.uncover(); keepPlace(this.place()!); return; }
+    this.cover.set({ place: 'war', out: false });
+    this.cross('war');
+  }
+
+  /** You stand there: the cover goes. */
+  arrive(): void {
+    clearTimeout(this.patience);
+    followTrip(null);
+    this.started.set(true);
+    this.far.set(1);
+    this.uncover();
+    if (this.place() === 'war') for (const to of TRIPS) new Image().src = coverPicture(to); // there at once when a gate is pressed
+  }
+  private uncover(): void {
+    this.cover.update(c => c && { ...c, out: true });
+    clearTimeout(this.coverTimer);
+    this.coverTimer = window.setTimeout(() => { this.cover.set(null); this.coverTimer = window.setTimeout(() => this.lost.set(null), 12_000); }, COVER_MS);
+  }
+
+  /** The trip got further; one that stops for too long is lost. (The war's places open by themselves: scene3d.ts READY_MAX_MS.) */
+  further(share: number): void {
+    this.far.set(share);
+    clearTimeout(this.patience);
+    if (this.place() === 'base') this.patience = window.setTimeout(() => this.lose('base'), 45_000);
+  }
+
+  /** This world is put away (its last word written down first) and the other one opens, on the same page. */
+  private cross(to: Place): void {
     this.game?.stop();
     this.game = null;
     this.started.set(false);
@@ -211,7 +281,9 @@ export class WarfareComponent {
   /** Into the world of this place. Your base has a page of its own (frontier.component.ts), shown by the template. */
   private enter(place: Place): void {
     this.place.set(place);
-    if (place === 'base' || this.game) return;
+    followTrip(place === 'base' ? null : share => this.far.set(share));
+    if (place === 'base') { this.further(0); return; }
+    if (this.game) return;
     const mode = place;
     this.zone.runOutsideAngular(() => {
       try {
@@ -224,8 +296,8 @@ export class WarfareComponent {
           onRaid: v => this.zone.run(() => { this.raid.set(v); if (v && this.menuOpen()) this.toggleMenu(); }),
           t: (key, vars) => this.t(key, vars),
           touch: this.touch(),
-          onMenu: () => this.zone.run(() => this.toggleMenu()),
-          onReady: () => this.zone.run(() => this.started.set(true)),
+          onMenu: () => this.zone.run(() => { if (!this.away()) this.toggleMenu(); }),
+          onReady: () => this.zone.run(() => this.arrive()),
           // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
           onMedicine: med => this.medicine.set(med),
           onThrowable: held => this.throwable.set(held),
@@ -250,7 +322,9 @@ export class WarfareComponent {
         this.game.start();
       } catch (err) {
         console.error('[warfare] could not start', err);
-        this.broken.set(true);
+        this.game?.stop();
+        this.game = null;
+        if (mode === 'war') this.zone.run(() => { this.broken.set(true); this.cover.set(null); }); else setTimeout(() => this.zone.run(() => this.lose(mode)));
       }
     });
     this.showSound();
