@@ -1,10 +1,10 @@
 /**
- * view.ts — the Frontier on screen: Three.js for the land, a flat canvas over it for names and health bars. It only
+ * view.ts — Your Base on screen: Three.js for the land, a flat canvas over it for names and health bars. It only
  * reads the rules' state (sim/frontier.ts) and never changes it; what a tap means is decided in game.ts.
  */
 import {
-  Color, DirectionalLight, DoubleSide, type Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type Object3D, OrthographicCamera, PCFShadowMap, Plane,
-  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RingGeometry, Scene, SkinnedMesh, Vector2, Vector3, ACESFilmicToneMapping, WebGLRenderer,
+  Color, DirectionalLight, DoubleSide, type Group, HemisphereLight, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, type Object3D, OrthographicCamera, PCFShadowMap, Plane,
+  PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RingGeometry, Scene, SkinnedMesh, Texture, Vector2, Vector3, ACESFilmicToneMapping, WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { FrameGovernor } from '../../client/frame-governor';
@@ -496,7 +496,19 @@ export class FrontierView {
 
   counts(): { calls: number; triangles: number } { return { calls: this.gl.info.render.calls, triangles: this.gl.info.render.triangles }; }
   lite(): boolean { return tools.lite; }
-  dispose(): void { this.gl.dispose(); this.gl.forceContextLoss(); }
+  /** What is kept for the next visit (tools.ts, parts.ts) only lets go of this graphics card; the next view sends it again. */
+  dispose(): void {
+    const free = (m: Material) => { for (const v of Object.values(m)) if (v instanceof Texture) v.dispose(); m.dispose(); };
+    this.scene.traverse(o => {
+      const { geometry, material, skeleton } = o as SkinnedMesh;
+      geometry?.dispose();
+      skeleton?.dispose();
+      if (o instanceof InstancedMesh || o instanceof DirectionalLight) o.dispose();
+      for (const m of [material ?? []].flat() as Material[]) free(m);
+    });
+    this.gl.dispose();
+    this.gl.forceContextLoss();
+  }
 }
 
 /** Where a shot leaves from: metres up, and out toward what it hits. */

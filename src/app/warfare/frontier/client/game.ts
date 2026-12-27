@@ -1,5 +1,5 @@
 /**
- * game.ts — the Frontier in one browser: runs the rules (sim/frontier.ts) in fixed steps, turns taps and keys into
+ * game.ts — Your Base in one browser: runs the rules (sim/frontier.ts) in fixed steps, turns taps and keys into
  * orders, and tells the page what to show as one plain `Hud` object a few times a second. Everything is played with
  * one tap at a time, and `guide` below always knows which button comes next.
  */
@@ -60,6 +60,12 @@ export interface Hooks {
   onPictures(p: Record<string, string>): void;
   name(owner: string): string;
   t(key: string): string;
+  /** A plate over the game (powers, real players, news): only Esc and K reach through it, and close it. */
+  plateOpen(): boolean;
+  closePlate(): void;
+  onPowers(): void;
+  /** Press the button that glows; false when none does. */
+  press(): boolean;
   touch: boolean;
   online: Online;
 }
@@ -145,6 +151,7 @@ export class FrontierGame {
     this.metAt = this.real;
     const online = this.on.online, [found, mail] = await Promise.all([online.players(), news ? online.visits() : null]);
     const me = baseOf(this.w, ME);
+    if (this.stopped) this.payLate(mail?.visits ?? []);
     if (this.stopped || !me) return;
     const want = Math.min(4, 1 + this.w.wins / 2), far = new Map(found.map(v => [v.id, Math.abs(levelOf(readCopy(v.copy)!) - want) + Math.random() * 1.5]));
     found.sort((a, b) => far.get(a.id)! - far.get(b.id)!);
@@ -154,12 +161,20 @@ export class FrontierGame {
     if (this.queue.length) for (const b of this.w.bases.filter(x => x.copy && !this.w.raids.some(r => r.on === x.id))) clear(this.w, b.id);
     this.arrive(this.queue);
     if (mail?.visits.length) {
-      me.salvage += BALANCE.guardPay * mail.visits.filter(v => !v.won).length;
+      me.salvage += this.wages(mail.visits);
       this.write();
       this.on.onVisits(mail.visits);
     }
     this.share();
     this.hud();
+  }
+  private wages(v: readonly Visit[]): number { return BALANCE.guardPay * v.filter(x => !x.won).length; }
+  /** You went back to Haven while the news was on its way. It is told only once, so what the guards earned goes on the save. */
+  private payLate(v: readonly Visit[]): void {
+    const old = this.wages(v) ? this.read() : null, me = old && baseOf(old.w, ME);
+    if (!old || !me) return;
+    me.salvage += this.wages(v);
+    try { localStorage.setItem(KEY, JSON.stringify(save(old.w, old.at))); } catch { /* storage is full or off */ }
   }
   private arrive(who: readonly Visitor[]): void {
     const came = welcome(this.w, who);
@@ -361,13 +376,34 @@ export class FrontierGame {
     addEventListener('keydown', e => {
       if (e.target instanceof HTMLInputElement) return;
       this.keys.add(e.code);
-      if (this.phase !== 'play' || e.repeat) return;
-      if (e.code === 'Space') { if (!(e.target instanceof HTMLButtonElement)) { e.preventDefault(); this.grow(); } } else if (e.code === 'Escape') this.back();
+      if (!e.repeat) this.key(e);
     }, o);
     addEventListener('keyup', e => this.keys.delete(e.code), o);
     addEventListener('blur', () => this.keys.clear(), o);
     document.addEventListener('visibilitychange', () => { this.keys.clear(); if (document.hidden) { this.hiddenAt = Date.now(); this.write(); } else this.woke(); }, o);
     addEventListener('pagehide', () => this.write(), o);
+  }
+  /** The war's keys where they mean the same: Esc closes, E uses, M is the map, K your powers, X turns you. */
+  private key(e: KeyboardEvent): void {
+    const c = e.code;
+    if (this.phase === 'land' && c === 'Escape') return this.backToSides();
+    if (this.phase !== 'play') return;
+    if (this.on.plateOpen()) { if (c === 'Escape' || c === 'KeyK') this.on.closePlate(); return; }
+    if (this.w.draft) return;
+    if (c === 'Escape') { if (this.panel === 'home' && !this.map) this.on.onPowers(); else this.back(); }
+    else if (c === 'KeyK') this.on.onPowers();
+    else if (c === 'KeyM') this.toggleMap();
+    else if (c === 'KeyX') this.grow();
+    else if (c === 'Space') { if (!(e.target instanceof HTMLButtonElement)) { e.preventDefault(); this.grow(); } }
+    else if (c === 'KeyE' && !this.on.press()) this.useHere();
+  }
+  /** Your own building you stand at, as if you had tapped it; again, and it is put away. */
+  private useHere(): void {
+    if (this.panel !== 'home') return this.back();
+    const h = hero(this.w), gap = (b: Building) => Math.hypot(b.x - h!.x, b.y - h!.y) - (BUILDINGS[b.kind].size * TILE) / 2;
+    if (!h || this.map || this.w.raids.some(r => r.by === ME)) return;
+    const b = this.w.buildings.filter(x => x.owner === ME && x.hp > 0 && gap(x) < 4).sort((x, y) => gap(x) - gap(y))[0];
+    if (b) { this.chosen = b.id; this.panel = 'building'; this.hud(); }
   }
   /** A tab or an installed app that slept through the night: the same as coming back to the page. */
   private woke(): void {

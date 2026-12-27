@@ -838,7 +838,12 @@ export interface AwayReport { hours: number; mined: number; raid: { by: string; 
  */
 export function away(w: Frontier, seconds: number): AwayReport | null {
   const me = baseOf(w, ME);
-  if (!me || seconds < 300) { w.time += Math.max(0, seconds); return null; }
+  if (!me || seconds < 300) {
+    w.time += Math.max(0, seconds);
+    // A walk to Haven and back: whoever set out meanwhile is still announced, never already at your gate.
+    if (me && !w.raids.length && w.nextRaidAt < w.time + BALANCE.raidWarning) { w.nextRaidAt = w.time + BALANCE.raidWarning; w.warned = false; }
+    return null;
+  }
   w.raids = [];
   w.units = w.units.filter(u => u.raid !== ME);
   const you = hero(w);
