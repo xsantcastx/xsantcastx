@@ -1280,7 +1280,7 @@ export class WarfareGame {
   /** What a night or a battle pays your soldier (client/trip-pay.ts), once, when its result is up. */
   private readonly purse = new TripPurse(pay => !!this.net || creditProfile(pay), pay => this.host.t('warfare.place.brought', { place: this.host.t(`warfare.place.${this.host.mode}`), scrap: pay.scrap.toLocaleString(), xp: pay.xp.toLocaleString() }));
   private payFor(phase: string | undefined, v: SiegeScreen | BattleScreen | null): void {
-    if (v?.phase === 'over') v.pay = this.purse.settle(v.pay); else if (phase && phase !== 'over') this.purse.playing();
+    if (v?.phase === 'over') Object.assign(v, this.purse.settle(v)); else if (phase && phase !== 'over') this.purse.playing();
   }
 
   /** On your side: in the war your party, in the other mode the living or the dead. */

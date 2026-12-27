@@ -13,12 +13,12 @@ describe('the pay of a trip', () => {
     takeHome();
     purse.playing();
     expect(takeHome()).toEqual([]); // left before the end
-    expect(purse.settle(PAY)).toEqual(PAY);
-    expect(purse.settle({ scrap: 99, xp: 99 })).toEqual(PAY); // what was paid stays on the page
+    expect(purse.settle({ won: true, pay: PAY })).toEqual({ won: true, pay: PAY });
+    expect(purse.settle({ won: false, pay: { scrap: 99, xp: 99 } })).toEqual({ won: true, pay: PAY }); // the page keeps to it
     expect(paid).toEqual([20]);
     purse.playing(); // again
-    purse.settle({ scrap: 5, xp: 5 });
-    purse.settle({ scrap: 5, xp: 5 });
+    purse.settle({ won: false, pay: { scrap: 5, xp: 5 } });
+    purse.settle({ won: false, pay: { scrap: 5, xp: 5 } });
     expect(paid).toEqual([20, 5]);
     expect(takeHome()).toEqual(['25/12']);
     expect(takeHome()).toEqual([]);
@@ -26,11 +26,11 @@ describe('the pay of a trip', () => {
 
   it('is not promised when it could not be written, or when you were not on the board', () => {
     const calls: number[] = [], no = new TripPurse(p => { calls.push(p.scrap); return false; }, () => 'x');
-    expect(no.settle(PAY)).toEqual(NO_PAY);
-    expect(no.settle(PAY)).toEqual(NO_PAY);
+    expect(no.settle({ won: true, pay: PAY }).pay).toEqual(NO_PAY);
+    expect(no.settle({ won: true, pay: PAY }).pay).toEqual(NO_PAY);
     expect(calls).toEqual([20]);
     const absent = new TripPurse(() => true, () => 'x');
-    expect(absent.settle(NO_PAY)).toEqual(NO_PAY);
+    expect(absent.settle({ won: true, pay: NO_PAY }).pay).toEqual(NO_PAY);
     expect(takeHome()).toEqual([]);
   });
 

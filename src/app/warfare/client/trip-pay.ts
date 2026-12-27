@@ -16,9 +16,12 @@ export function creditProfile(pay: TripPay): boolean {
   return true;
 }
 
+/** What a result says of you. */
+export interface Verdict { won: boolean; pay: TripPay }
+
 export class TripPurse {
   private open = true;
-  private pay = NO_PAY;
+  private said: Verdict = { won: false, pay: NO_PAY };
   private total = NO_PAY;
   /** `credit` writes it down and says whether it could; `home` turns the trip's total into the line for Haven. */
   constructor(private readonly credit: (pay: TripPay) => boolean, private readonly home: (total: TripPay) => string) {}
@@ -26,15 +29,15 @@ export class TripPurse {
   /** A round is going on: its result will pay. */
   playing(): void { this.open = true; }
 
-  /** The result is up, asked every frame: pays the first time, and says what this round paid. */
-  settle(pay: TripPay): TripPay {
-    if (!this.open) return this.pay;
+  /** The result is up, asked every frame: pays the first time and answers the same from then on, also when you fall while it is up. */
+  settle({ won, pay }: Verdict): Verdict {
+    if (!this.open) return this.said;
     this.open = false;
-    this.pay = pay.scrap && this.credit(pay) ? pay : NO_PAY;
-    if (this.pay.scrap) {
+    this.said = { won, pay: pay.scrap && this.credit(pay) ? pay : NO_PAY };
+    if (this.said.pay.scrap) {
       this.total = { scrap: this.total.scrap + pay.scrap, xp: this.total.xp + pay.xp };
       bringHome([this.home(this.total)]);
     }
-    return this.pay;
+    return this.said;
   }
 }
