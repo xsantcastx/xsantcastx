@@ -12,14 +12,14 @@
  */
 import { CloseCode, Room, type Client } from '@colyseus/core';
 import { arenaGone, arenaNow, arenaVoid, bodyOf, inArena } from '../../src/app/warfare/sim/arena';
-import { heldByPayer, leaveBoard } from '../../src/app/warfare/sim/bounty';
+import { heldByPayer } from '../../src/app/warfare/sim/bounty';
 import { chatRecipients, cleanChat, createBucket, isChannel, maskProfanity, recordChat, takeToken, type ChatBucket } from '../../src/app/warfare/sim/chat';
 import { createFame, type Fame, fameView, readFame } from '../../src/app/warfare/sim/fame';
 import { barred, marketFor } from '../../src/app/warfare/sim/exchange';
 import { drainLedger, type LedgerEntry } from '../../src/app/warfare/sim/ledger';
 import { accept, decline, invite, INVITE_TTL_S, join, leave, type Party, PARTY_MAX, partyOf } from '../../src/app/warfare/sim/party';
 import {
-  cleanName, FRONT_SEED, LEAVE, MAX_FRONT_PLAYERS, PARTY_CODE, PROTOCOL_VERSION, sanitizeBagOp, sanitizeInput, sanitizeWatch, SIM_HZ, SNAPSHOT_HZ,
+  cleanName, FRONT_SEED, LEAVE, MAX_FRONT_PLAYERS, PARTY_CODE, PROTOCOL_VERSION, sanitizeBagOp, sanitizeFrom, sanitizeInput, sanitizeWatch, SIM_HZ, SNAPSHOT_HZ,
   type BeatMsg, type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type RosterMsg, type SysMsg, type WelcomeMsg,
 } from '../../src/app/warfare/sim/protocol';
 import { openingState } from '../../src/app/warfare/sim/houses';
@@ -31,6 +31,7 @@ import { siegeView } from '../../src/app/warfare/sim/siege';
 import { raidView } from '../../src/app/warfare/sim/raid';
 import { loadSoldier, saveSoldier } from '../../src/app/warfare/sim/save';
 import { stashOf, stashState } from '../../src/app/warfare/sim/stash';
+import { arriveAt, takeOff } from '../../src/app/warfare/sim/road';
 import { leaveTerritory } from '../../src/app/warfare/sim/territory';
 import { addSoldier, createWorld, drainEvents, setInput, step, type Soldier, type WarEvent, type World } from '../../src/app/warfare/sim/world';
 import { recapView } from '../../src/app/warfare/sim/recap';
@@ -263,12 +264,16 @@ export class FrontRoom extends Room {
   protected enter(id: string, name: string): Soldier { return addSoldier(this.world, id, name, false); }
 
   /** Throwing here refuses the join and the client tries again: better than a stranger's blank soldier over a saved one. */
-  async onJoin(client: Client, options?: { name?: unknown; token?: unknown; party?: unknown }): Promise<void> {
+  async onJoin(client: Client, options?: { name?: unknown; token?: unknown; party?: unknown; from?: unknown }): Promise<void> {
     const name = maskProfanity(cleanName(options?.name) ?? '') || `Guest ${1000 + Math.floor(Math.random() * 9000)}`;
     const known = soldierId(options?.token), id = known ?? client.sessionId;
     // One soldier, one place: another front that still has them writes them down and lets go first.
     const other = live.get(id);
-    if (other && other !== this) other.release(id);
+    if (other && other !== this) {
+      // No gate, reload or second page is a way out of a fight: they are let in here once it is over (the client asks again by itself).
+      if (other.holds(id)) throw new Error('still in a fight');
+      other.release(id);
+    }
     if (known) live.set(id, this);
     let saved: unknown = null;
     try { if (known && !this.players.has(id)) saved = frontConfig.exchange.waiting(id) ?? await frontConfig.soldiers.load(id); } catch (err) {
@@ -276,6 +281,7 @@ export class FrontRoom extends Room {
       throw err;
     }
     if (known && live.get(id) !== this) throw new Error('joined another front meanwhile');
+    if (saved) saved = frontConfig.exchange.waiting(id) ?? saved; // a deal made elsewhere while we read
     if (!this.clients.includes(client)) { if (known && !this.players.has(id)) live.delete(id); return; } // gone while we looked
 
     const now = Date.now();
@@ -292,6 +298,7 @@ export class FrontRoom extends Room {
       try { s = this.enter(id, name); } catch (err) { if (live.get(id) === this) live.delete(id); throw err; }
       s.guest = !known;
       if (saved !== null) this.restore(s, saved);
+      arriveAt(this.world, s, sanitizeFrom(options?.from)); // only whoever was not standing here already
       for (const b of this.world.exchange.box) if (b.to === id) b.told = false; // what waits at the Broker is news again
       p = {
         ...untold(), id, client, goneAt: 0, keep: !!known, secret: known ? String(options?.token) : client.sessionId, link: '', activeAt: now, savedAt: now, hurry: false, saved: '', last: IDLE_INPUT, tokens: INPUT_BURST, refillAt: now, overLimit: 0,
@@ -400,13 +407,7 @@ export class FrontRoom extends Room {
     this.players.delete(p.id);
     for (const o of this.players.values()) o.looks.delete(p.id); // their browsers forget them too
     if (live.get(p.id) === this) live.delete(p.id);
-    if (s) {
-      if (p.keep) leaveBoard(w, s.id);
-      for (const i of s.inv.items.values()) if (i.head !== undefined) w.bounties.heads.delete(i.head);
-      for (const g of [...w.armory.guns.values()]) if (g.holder === s.id || [...s.inv.items.values()].some(i => i.serial === g.serial)) w.armory.guns.delete(g.serial);
-      w.arms.live = w.arms.live.filter(t => t.by !== s.id);
-      w.soldiers.delete(s.id);
-    }
+    if (s) takeOff(w, s, p.keep);
     this.broadcastRoster();
   }
 
@@ -435,8 +436,17 @@ export class FrontRoom extends Room {
     return !!s?.alive && this.world.time < s.combatUntil;
   }
 
+  /** Nobody may take them from here now: they are in a fight, and it counts. */
+  holds(id: string): boolean {
+    const p = this.players.get(id);
+    return !!p && this.keeps && !this.closing && this.fighting(p);
+  }
+
+  /** They are standing here, their player connected or not. */
+  inside(id: string): boolean { return !this.closing && this.players.has(id); }
+
   onUncaughtException(err: Error, method: string): void {
-    console.error(`[front ${this.roomId}] ${method} threw`, err);
+    console.error(`[front ${this.roomId}] ${method} threw`, err.cause ?? err); // around a refused join there is their secret, which no log may hold
   }
 
   // ── Input ────────────────────────────────────────────────────────────────

@@ -8,7 +8,8 @@
  */
 import { record } from '../../src/app/warfare/sim/ledger';
 import { SAVE_VERSION } from '../../src/app/warfare/sim/save';
-import { creditSave, type TripPay } from '../../src/app/warfare/sim/trip';
+import type { TripPay } from '../../src/app/warfare/sim/trip';
+import { deedsOf, payTrip } from '../../src/app/warfare/sim/trip-deeds';
 import type { Soldier } from '../../src/app/warfare/sim/world';
 import { frontConfig, FrontRoom, live, type Player } from './front-room';
 
@@ -52,7 +53,7 @@ export abstract class TripRoom extends FrontRoom {
       console.error(`[front ${this.roomId}] the saved soldier ${p.id} could not be read: not paid, not touched`);
       return;
     }
-    const save = creditSave(raw, pay), json = JSON.stringify(save);
+    const save = payTrip(raw, pay, deedsOf(this.world, p.id), Date.now() / 1000), json = JSON.stringify(save);
     this.saves.set(p.id, save);
     // A deal of theirs may still be on its way to the disk with an older soldier: then this one goes in its place.
     if (!frontConfig.exchange.takes(p.id, s.name, json)) void frontConfig.soldiers.save(p.id, s.name, json);

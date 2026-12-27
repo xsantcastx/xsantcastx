@@ -13,6 +13,7 @@ export const WARFARE_PLACES_I18N: Readonly<Record<string, { en: string; es: stri
   'warfare.place.going': { en: 'On the way to {{place}}…', es: 'De camino a {{place}}…' },
   'warfare.place.brought': { en: '{{place}} paid you {{scrap}} Scrap and {{xp}} experience', es: '{{place}} te dio {{scrap}} de chatarra y {{xp}} de experiencia' },
   'warfare.place.xp': { en: 'experience', es: 'de experiencia' },
+  'warfare.place.unkept': { en: 'This browser does not save. Your soldier is safe until you close this page.', es: 'Este navegador no guarda. Tu soldado está a salvo hasta que cierres esta página.' },
   'warfare.place.home': { en: 'Back to Haven', es: 'Volver a Haven' },
   'warfare.today.goal.zone': { en: 'Take a zone at the Front', es: 'Toma una zona en el Frente' },
   'warfare.today.goal.raid': { en: 'Get out of the Raid', es: 'Sal con vida de la Incursión' },

@@ -4,15 +4,16 @@
  * keeps the number for the page and the line in Haven.
  */
 import { readableSave } from '../sim/save';
-import { creditSave, NO_PAY, type TripPay } from '../sim/trip';
+import { NO_PAY, type TripPay } from '../sim/trip';
+import { payTrip, type TripDeeds } from '../sim/trip-deeds';
 import { hasProfile, readProfile, writeProfile } from './profile';
 import { bringHome } from './travel';
 
-/** Onto the soldier on this device. False, and nothing written, when there is one that the war could not read either. */
-export function creditProfile(pay: TripPay): boolean {
+/** Onto the soldier on this device, with what they did that the challenges, the season and the skins count. False, and nothing written, when there is one that the war could not read either. */
+export function creditProfile(pay: TripPay, deeds?: TripDeeds): boolean {
   const raw = readProfile();
   if (raw === null ? hasProfile() : !readableSave(raw)) return false;
-  writeProfile(creditSave(raw, pay));
+  writeProfile(payTrip(raw, pay, deeds, Date.now() / 1000));
   return true;
 }
 

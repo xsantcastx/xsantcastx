@@ -37,7 +37,9 @@ import { gunRecord } from '../sim/guns';
 import {
   applyBattle, type BattleMsg, applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, applyKing, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg, type KingMsg, type TracksMsg,
 } from '../sim/online';
+import type { Trip } from '../sim/places';
 import { TILE } from '../sim/rules';
+import { read, write } from './keep';
 import { applyBeast, applyOther, beastAhead, bigKey } from '../sim/forms';
 import { isBuild } from '../sim/builds';
 import { risenWalk } from '../sim/zombies';
@@ -65,11 +67,9 @@ export function goSolo(): void {
 function soldierToken(): string {
   const KEY = 'xw.soldier';
   const fresh = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
-  try {
-    const kept = localStorage.getItem(KEY);
-    if (kept) return kept;
-    localStorage.setItem(KEY, fresh);
-  } catch { /* storage blocked: known until the page closes */ }
+  const kept = read(KEY);
+  if (kept) return kept;
+  write(KEY, fresh); // storage blocked: known until the page closes
   return fresh;
 }
 
@@ -202,7 +202,7 @@ export class FrontNet {
   private doors: [number, number][] | null = null;
 
   /** `meId` is the local id game.ts uses for you; the server's id for you is mapped onto it. */
-  constructor(private readonly url: string, private name: string, private readonly meId: string, private readonly roomName = FRONT_ROOM) {
+  constructor(private readonly url: string, private name: string, private readonly meId: string, private readonly roomName = FRONT_ROOM, private from: Trip | null = null) {
     void this.connect();
   }
 
@@ -224,7 +224,7 @@ export class FrontNet {
       const [address, { Client }] = await Promise.all([serverAddress(this.url), import('./colyseus-sdk')]);
       if (this.closed || attempt !== this.attempt) return;
       if (!address) { this.lose('unreachable'); return; }
-      const opts = { name: this.name, token: this.token, ...(this.opened ? { party: this.opened } : {}) } satisfies JoinOptions;
+      const opts = { name: this.name, token: this.token, ...(this.opened ? { party: this.opened } : {}), ...(this.from ? { from: this.from } : {}) } satisfies JoinOptions;
       const room = await new Client(address).joinOrCreate(this.roomName, opts);
       if (this.closed || attempt !== this.attempt) { void room.leave(); return; }
       room.reconnection.enabled = false; // the kit only retries the same seat; joining again also works on a front that restarted
@@ -236,6 +236,7 @@ export class FrontNet {
           this.lose('unreachable');
           return;
         }
+        this.from = null; // from now on you stand where you stand
         this.serverId = m.id;
         this.code = m.code ?? null;
         this.meView = null;

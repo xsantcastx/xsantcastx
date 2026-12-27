@@ -40,11 +40,18 @@ The genre's own answer to "too many modes": Destiny's Tower and Deep Rock Galact
 - Each place still runs on a world of its own, so no place can break another's rules, and the server bill stays as it was.
 - In the Long Night and at the Front the saved soldier is never loaded. Their pay is written onto the save (`sim/trip.ts`),
   and with it what counts for challenges, the season and gun skins (`sim/trip-deeds.ts`).
+- Home from a trip you stand at the gate you left by, facing the camp (`sim/road.ts`). Online that is the join option `from`,
+  heard only when the server has just put the soldier into Haven: whoever still stands on the front keeps their spot.
+- No gate, reload or second page is a way out of a fight: the server turns the other room away until it is over.
+- Against the bots the front waits as you left it (your dropped bag, your points, the bots) while its clock runs on
+  (`client/front-memory.ts`); the Raid is under the same sky. A new visit begins in the morning, as before.
+- One browser, one soldier: the page you play on has them, another page starts again from the save when you go back to it.
+  Storage that is full or shut keeps them in memory until the page closes (`client/keep.ts`).
 - `?mode=` in the address says where you are, for reloads and old links. No address means Haven.
 
 ## Code
 
-`sim/places.ts` (places, gates), `sim/trip.ts` (pay), `client/travel.ts` (address), `warfare.component.ts` `travel()`
+`sim/places.ts` (places, gates), `sim/trip.ts` (pay), `client/travel.ts` (address), `sim/road.ts` (arriving and leaving), `warfare.component.ts` `travel()`
 (one page, one trip at a time, each with its own canvases), `warfare-places.i18n.ts` (words).
 
 ## What each place pays

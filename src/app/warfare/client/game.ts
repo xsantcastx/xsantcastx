@@ -64,7 +64,10 @@ import { atCrate, nextSupplyIn, SUPPLY } from '../sim/supply';
 import { loadSoldier, saveSoldier } from '../sim/save';
 import { creditProfile, TripPurse } from './trip-pay';
 import { takeHome } from './travel';
-import { firstOnline, readHall, readProfile, writeHall, writeProfile } from './profile';
+import { deedsOf } from '../sim/trip-deeds';
+import { firstOnline, keepUnreadable, profileMine, readHall, readProfile, takeProfile, writeHall, writeProfile } from './profile';
+import { leaveFront, sameFront, worldTime } from './front-memory';
+import { arriveAt } from '../sim/road';
 import { type FameView, readFame } from '../sim/fame';
 import { bannerOf, holdsIt, payOf, TERRITORIES, TERRITORY, territoryAt } from '../sim/territory';
 import { fameFor, type WarView, warView } from './war-view';
@@ -153,6 +156,8 @@ export interface GameHost {
   mode: Mode;
   /** Through a gate in Haven, or home again: the page puts this world away and opens that one. */
   onTravel: (to: Place) => void;
+  /** Where you come home from; null when this visit begins here. */
+  from?: Trip | null;
   /** Zombies vs Humans: the choice before dusk and the result; null in between. */
   onSiege: (v: SiegeScreen | null) => void;
   /** A zone battle: the sides, the score and what you can press, the result. */
@@ -272,6 +277,8 @@ interface Recap { by: string | null; weapon: string | null; distM: number; level
 
 /** How long a pickup line stays. */
 const GAIN_S = 2.4;
+/** Said once a visit: this browser keeps nothing, so the soldier lasts until the page closes. */
+let told = false;
 /** Seconds after first light that a front without a server starts. */
 const MORNING = 150;
 /** A front played alone starts in the morning of the running day: about 25 minutes of light before the first night. */
@@ -385,6 +392,8 @@ export class WarfareGame {
   private treeOpen = false;
   /** Your hits and kills, said back to you (feedback.ts). */
   private readonly feedback = new HitFeedback();
+  /** You came home through a gate just now. */
+  private readonly arrived: boolean;
   /** Key prompts drawn this frame (screen px): on a phone they are the button. */
   private prompts: { x0: number; y0: number; x1: number; y1: number; hold: boolean }[] = [];
   /** The finger holding one down. */
@@ -409,15 +418,18 @@ export class WarfareGame {
   constructor(glCanvas: HTMLCanvasElement, private readonly canvas: HTMLCanvasElement, private readonly host: GameHost) {
     this.ctx = canvas.getContext('2d')!;
     const server = frontServerUrl();
-    const now = Date.now() / 1000, raid = host.mode === 'raid', round = host.mode !== 'war' && !raid, saved = server || round ? null : readProfile();
+    const now = Date.now() / 1000, raid = host.mode === 'raid', round = host.mode !== 'war' && !raid, alone = !server && !round;
+    if (alone) takeProfile();
+    const saved = alone ? readProfile() : null, time = alone ? worldTime(now, saved ? morning : firstMorning) : now;
     this.world = host.mode === 'siege' ? createWorld(ASHFALL_SEED, server ? 0 : SIEGE.seats - 1, siegeStart(now), 'siege')
       : host.mode === 'battle' ? createWorld(ASHFALL_SEED, server ? 0 : SEATS - 1, battleStart(now), 'battle')
-      : createWorld(ASHFALL_SEED, server ? 0 : raid ? RAID.raiders - 1 : undefined, server ? now : saved ? morning(now) : firstMorning(now), raid ? 'raid' : 'war');
+      : (alone && !raid && sameFront(time)) || createWorld(ASHFALL_SEED, server ? 0 : raid ? RAID.raiders - 1 : undefined, time, raid ? 'raid' : 'war');
     this.me = addSoldier(this.world, ME, guestName(), false);
-    if (saved) loadSoldier(this.world, this.me, saved);
+    if (saved && !loadSoldier(this.world, this.me, saved)) keepUnreadable();
+    this.arrived = arriveAt(this.world, this.me, host.from);
     if (raid) this.me.alive = false; // at the gate until they go in (sim/raid.ts)
     if (!server && !round) this.world.fame = readFame(readHall()) ?? this.world.fame;
-    this.net = server ? new FrontNet(server, this.me.name, ME, { war: FRONT_ROOM, siege: SIEGE_ROOM, battle: BATTLE_ROOM, raid: RAID_ROOM }[host.mode]) : null;
+    this.net = server ? new FrontNet(server, this.me.name, ME, { war: FRONT_ROOM, siege: SIEGE_ROOM, battle: BATTLE_ROOM, raid: RAID_ROOM }[host.mode], host.from) : null;
     if (this.net) this.net.onWelcome = () => this.bring(); else this.bring();
     this.view = new WarScene(glCanvas, this.world, ME, host.touch);
     this.view.machines.landed = (what, at) => { this.quake(at, 0.8); this.sound.machines.landed(what, at); };
@@ -451,6 +463,11 @@ export class WarfareGame {
     // Until the mouse moves, the crosshair (and the ammo beside it) rests just right of your soldier,
     // not clipped into the top-left corner.
     this.mouseX = this.w / 2 + 160; this.mouseY = this.h / 2;
+    if (this.arrived) { // home through a gate: it rests on the camp, the way you face
+      const { x, y } = this.view.worldToScreenDir(Math.cos(this.me.aim), Math.sin(this.me.aim));
+      this.mouseX = this.w / 2 + x * 160; this.mouseY = this.h / 2 + y * 160;
+      this.lastAim = this.me.aim;
+    }
     this.bindInput();
     this.camX = this.me.x;
     this.camY = this.me.y;
@@ -524,6 +541,7 @@ export class WarfareGame {
     this.running = false;
     this.tree?.stop();
     this.save();
+    if (!this.net && this.host.mode === 'war') leaveFront(this.world, this.me);
     this.net?.close();
     cancelAnimationFrame(this.raf);
     for (const c of this.cleanups) c();
@@ -634,11 +652,14 @@ export class WarfareGame {
 
   /** Offline, your soldier lives on this device (profile.ts). */
   private save(): void {
-    if (this.net || !this.war || unsettled(this.me)) return; // on a raid nothing is written until it is over
+    if (this.net || !this.war || unsettled(this.me) || !profileMine()) return; // on a raid nothing is written until it is over; and never over what another page has since
     this.savedAt = this.world.time;
-    writeProfile(saveSoldier(this.world, this.me));
+    if (!writeProfile(saveSoldier(this.world, this.me)) && !told) { told = true; this.social.sys('warfare.place.unkept'); }
     if (!this.world.raid) writeHall(this.world.fame);
   }
+
+  /** Back at this page after playing on another one: your soldier has gone on there, so begin again from where they are now. */
+  private stillMine(): void { if (!this.net && this.war && !profileMine()) location.reload(); }
 
   /** Mags, the Judge, the Broker or Lucky, when you stand with them: the use key talks instead of using the nearest door or crate. */
   private atKeeper(): Exclude<KeeperId, 'ivy'> | null {
@@ -1278,7 +1299,7 @@ export class WarfareGame {
   }
 
   /** What a night or a battle pays your soldier (client/trip-pay.ts), once, when its result is up. */
-  private readonly purse = new TripPurse(pay => !!this.net || creditProfile(pay), pay => this.host.t('warfare.place.brought', { place: this.host.t(`warfare.place.${this.host.mode}`), scrap: pay.scrap.toLocaleString(), xp: pay.xp.toLocaleString() }));
+  private readonly purse = new TripPurse(pay => !!this.net || creditProfile(pay, deedsOf(this.world, ME)), pay => this.host.t('warfare.place.brought', { place: this.host.t(`warfare.place.${this.host.mode}`), scrap: pay.scrap.toLocaleString(), xp: pay.xp.toLocaleString() }));
   private payFor(phase: string | undefined, v: SiegeScreen | BattleScreen | null): void {
     if (v?.phase === 'over') Object.assign(v, this.purse.settle(v)); else if (phase && phase !== 'over') this.purse.playing();
   }
@@ -2952,7 +2973,11 @@ export class WarfareGame {
     });
     on(window, 'keyup', e => this.keys.delete(e.code));
     on(window, 'pagehide', () => this.save());
-    on(window, 'blur', () => this.letGo());
+    on(window, 'blur', () => { this.letGo(); this.save(); });
+    on(window, 'focus', () => this.stillMine());
+    const seen = () => { if (document.hidden) this.save(); else this.stillMine(); };
+    document.addEventListener('visibilitychange', seen);
+    this.cleanups.push(() => document.removeEventListener('visibilitychange', seen));
 
     const c = this.canvas;
     on(c, 'contextmenu', e => e.preventDefault());
