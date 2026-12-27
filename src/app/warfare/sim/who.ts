@@ -3,7 +3,7 @@
  * base (frontier/) runs on a world of its own and only needs to draw the soldier who came through the gate, so it reads
  * this note and never the war. The war writes it (client/who.ts keeps it in the browser). Pure TypeScript, no DOM.
  */
-import { cleanBuild, type GunBuild } from './gun-spec';
+import { cleanBuild, type GunBuild } from './gun-build';
 import { GEAR_SLOTS, type GearSlot, itemDef } from './items';
 import { petDef, type PetId } from './pets';
 import type { SoldierSave } from './save';
