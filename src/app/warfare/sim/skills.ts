@@ -93,6 +93,12 @@ export function grow(w: World, s: Soldier, points: number): boolean {
   return true;
 }
 
+/** Experience made elsewhere, with a lent kit (sim/raid.ts), onto their own book: no wounds closed, no drum, but a build spends it at once. */
+export function credit(w: World, s: Soldier, points: number): void {
+  s.skills = { ...s.skills, xp: (s.skills?.xp ?? 0) + points, got: s.skills?.got ?? [] };
+  spend(w, s);
+}
+
 /** The shortest way from what you have to skill `id`, that one last; empty when you have it or there is no such skill. */
 export function wayTo(got: readonly string[], id: string): string[] {
   const from = new Map<string, string>(), have = new Set([HUB, ...got]), q = [...have];

@@ -1,6 +1,6 @@
 import type { RaidView } from '../sim/raid';
 import type { Soldier } from '../sim/world';
-import { raidNotice, raidScreen, waysOut } from './raid-view';
+import { homeWord, keepWord, raidNotice, raidScreen, waysOut } from './raid-view';
 
 const view = (o: Partial<RaidView> = {}): RaidView => ({ phase: 'in', until: 300, exits: [[1000, 0], [0, 100]], own: false, finds: 0, worth: 0, ...o });
 const me = { guns: [{ id: 'hornet' }, { id: 'warden' }], killedBy: 'Rook' } as unknown as Soldier;
@@ -26,6 +26,20 @@ describe('what a raid says', () => {
     expect(raidScreen(view(), me)).toBeNull();
     const finds = Array.from({ length: 12 }, () => ({ id: 'bandage', qty: 1, to: 'lost' as const }));
     const over = raidScreen(view({ phase: 'lost', result: { finds, scrap: 7, soldiers: 0, dead: 0, secs: 9, own: true } }), me);
-    expect(over).toEqual(jasmine.objectContaining({ phase: 'over', out: false, own: true, by: 'Rook', scrap: 7, more: 5 }));
+    expect(over).toEqual(jasmine.objectContaining({ phase: 'over', out: false, own: true, by: 'Rook', scrap: 7, xp: 0, more: 5 }));
+    expect(raidScreen(view({ phase: 'home', result: { finds, scrap: 0, soldiers: 0, dead: 9, xp: 9, secs: 9, own: false } }), me)).toEqual(jasmine.objectContaining({ out: true, xp: 9 }));
+  });
+
+  it('says in Haven, once and for a while, where the finds are', () => {
+    const over = (phase: 'home' | 'lost', to: ('stash' | 'bag' | 'sold' | 'lost')[], scrap = 0) => keepWord(view({ phase, result: { finds: to.map(t => ({ id: 'medkit', qty: 1, to: t })), scrap, soldiers: 0, dead: 0, secs: 9, own: false } }));
+    expect(homeWord(0, said)).toBeNull();
+    for (const [to, key] of [[['stash', 'sold'], 'stash'], [['bag'], 'bag'], [['bag', 'stash'], 'both']] as const) { over('home', [...to]); expect(homeWord(5, said)!.text).toContain(`finds.${key} `); }
+    over('lost', ['lost'], 40);
+    expect(homeWord(9000, said)!.text).withContext('the finds of the raid before are still there').toContain('finds.both');
+    expect(homeWord(60_000, said)).toBeNull();
+    expect(homeWord(60_001, said)).toBeNull();
+    over('home', [], 40);
+    expect(homeWord(70_000, said)!.text).toContain('finds.scrap {"n":"40"}');
+    homeWord(700_000, said);
   });
 });

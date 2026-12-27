@@ -4,7 +4,7 @@
  * In those two you fight with a copy of your gun and lose nothing (sim/bring.ts), so the soldier of the war is never loaded
  * there. The pay is written straight onto their save when the result is in: by the browser onto its own (client/profile.ts),
  * by the server onto the one it keeps (game-server). Both work it out from the same result with the same function here,
- * and so does the page that shows it. The Raid needs none of this: it is the saved soldier themselves who goes in.
+ * and so does the page that shows it. The Raid needs none of this: it is the saved soldier themselves who goes in, and sim/raid.ts adds what they learnt.
  */
 import type { BattleRow } from './battle';
 import type { Side } from './battle-map';
