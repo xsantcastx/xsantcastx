@@ -45,3 +45,28 @@ The genre's own answer to "too many modes": Destiny's Tower and Deep Rock Galact
 
 `sim/places.ts` (places, gates), `sim/trip.ts` (pay), `client/travel.ts` (address), `warfare.component.ts` `travel()`
 (one page, one trip at a time, each with its own canvases), `warfare-places.i18n.ts` (words).
+
+## What each place pays
+
+Numbers in `PAY` and `BASE_PAY` (`sim/trip.ts`), weighed in `scripts/warfare-studio/economy/model.json` (2026-12-27).
+
+| Place | Scrap a minute | Experience a minute | At stake | From |
+| --- | --- | --- | --- | --- |
+| Haven, Ashfall | 8 casual, 12 regular, 16 veteran | 13 to 16 | all you carry | the model's estimate; experience from `gameplay newcomer` |
+| The Raid | 10 to 12 | not measured | what you find | the model: one raid every five minutes, two in three or better survived |
+| The Long Night | 6 (8 at the very most) | 11 | nothing | `gameplay nights`, 24 nights |
+| The Front | 4 to 7 (8 at the very most) | 6 to 12 | nothing | `gameplay nights`, 20 battles |
+| Your Base | 40, 60 or 80 once a day, by the heart's level | none | nothing | `BASE_PAY` |
+| Doing nothing in either round | 0.2 | 0.4 | nothing | the same runs |
+
+"At the very most" is for a round of full length; a Front won early can pay its most sooner.
+
+| A whole round | Each | Winning | Most |
+| --- | --- | --- | --- |
+| The Long Night | kill 1, human turned 10, bite as one of the dead 1 | 20 | 90 Scrap, 158 experience |
+| The Front | kill 0.35 (humans), 0.45 (robots), 3.5 (hive), zone 6, building 1.5 | 15 | 100 Scrap, 175 experience |
+
+- Being there is worth 2 Scrap, also on the side that wins: the bonus grows with what you did and is full at 15 Scrap of it.
+- The dead have no kills to count, so the board carries their bites. The hive's monsters kill for it and are not on the
+  board, so its own few kills weigh more.
+- Bots stood in for players. A person will do better or worse: measure again when people play.

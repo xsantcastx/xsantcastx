@@ -15,6 +15,11 @@ sim: loot and soldier pay (`sim/loot.ts`), Mags' prices (`sim/shop.ts`), posters
 - `npm run studio -- economy arena [--rounds 2000] [--gun hornet]` fights the Arena's house fighters against each other and prints
   the odds table for `sim/arena.ts` ARENA_ODDS. Run it with 40000 rounds after any change to the fighters, the pit or the guns.
 
+**Places that pay by the round** (`sim/trip.ts` PAY, BASE_PAY): run `npm run studio -- gameplay nights` after any change to PAY, `SIEGE` or
+`BATTLE`, put the means into `nightPay` and `frontPay`, and keep three things true: a minute there pays less than one in the war or on a
+raid (nothing is at stake), experience a minute stays near the war's 10 to 15, and doing nothing pays about 2 a round. A new
+place takes its time out of every other rate in the model. The table is in `docs/warfare/design/one-world.md`.
+
 **Gates:** `arena-odds`: the odds the crowd bets by are the odds the fights have, and the best bet pays back under 100%.
 `scrap-model`: every faucet and sink has a source, the first armour takes 0.3-1.5 hours and
 the dearest gear 0.8-4, the first skin 0.2-1.5 hours, all of one gun's plain ones 20-150 and its patterned ones 15-110, sinks remove 55-100% of the Scrap made each day, the Exchange tax

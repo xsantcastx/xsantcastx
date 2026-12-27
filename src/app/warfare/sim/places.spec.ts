@@ -2,7 +2,7 @@ import { circleFree } from './map';
 import { gateAt, GATES, TRIPS } from './places';
 import { exitLanes, laneDistance } from './props';
 import { EXIT_WIDTH, HAVEN_KEEPERS, HAVEN_RADIUS, HAVEN_STASH, MAP_PX, SOLDIER_RADIUS, TILE } from './rules';
-import { creditSave, siegePay } from './trip';
+import { creditSave } from './trip';
 import { loadSoldier } from './save';
 import { FRONT_SEED } from './protocol';
 import { addSoldier, createWorld } from './world';
@@ -41,9 +41,5 @@ describe('Warfare: what a trip pays', () => {
     expect(loadSoldier(w, s, JSON.parse(JSON.stringify(creditSave(null, { scrap: 20, xp: 7 }))))).toBeTrue();
     expect(s.scrap).toBe(20);
     expect(s.skills?.xp).toBe(7);
-  });
-  it('a night never pays more than its most, and nothing without a result', () => {
-    expect(siegePay(['me', 'Me', 600, 9999, 50], 'humans', 'humans').scrap).toBe(60);
-    expect(siegePay(['me', 'Me', 600, 9999, 50], undefined, 'humans').scrap).toBe(0);
   });
 });

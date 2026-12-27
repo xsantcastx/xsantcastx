@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import { type DuelRow, runBeasts, runDuels } from '../lib/duel';
 import { againstBots, againstDead, score, stepCost } from '../lib/machines';
 import { playBattle } from '../lib/battles';
+import { type Paid, playFront, playNight } from '../lib/nights';
 import { SIDES } from '../../../src/app/warfare/sim/battle';
 import { runMatch, type MatchReport } from '../lib/match';
 import { playNewcomer } from '../lib/newcomer';
@@ -151,6 +152,27 @@ export const gameplay: Department = {
         const from = num(a, 'seed', 1), all = Array.from({ length: num(a, 'n', 6) }, (_, i) => playBattle(from + i));
         console.log(table([['winner', ...SIDES.map(s => `${s} zones / kills`), 'minutes'], ...all.map(r => [r.win, ...SIDES.map((_, i) => `${r.zones[i]} / ${r.kills[i]}`), fmt(r.minutes)])]));
         console.log([...SIDES, 'draw'].map(s => `${s} ${all.filter(r => r.win === s).length}`).join(', '));
+      },
+    },
+    nights: {
+      help: 'What a Long Night and a battle at the Front pay (sim/trip.ts), a minute and a round, to bots who play and to somebody who does nothing.',
+      usage: '[--n 12] [--seed 1]',
+      run(a) {
+        const from = num(a, 'seed', 1), n = num(a, 'n', 12), groups = new Map<string, { scrap: number[]; xp: number; minutes: number }>();
+        const add = (who: string, r: Paid<unknown>, minutes: number) => {
+          const g = groups.get(who) ?? { scrap: [], xp: 0, minutes: 0 };
+          g.scrap.push(r.pay.scrap); g.xp += r.pay.xp; g.minutes += minutes;
+          groups.set(who, g);
+        };
+        for (let s = from; s < from + n; s++) {
+          const night = playNight(s), front = playFront(s);
+          for (const r of night.rows) add(`Long Night: ${r.idle ? 'does nothing' : r.side === 'humans' ? 'human at the end' : 'one of the dead at the end'}`, r, night.minutes);
+          for (const r of front.rows) add(`Front: ${r.idle ? 'does nothing' : `${r.side}, ${r.won ? 'won' : 'not won'}`}`, r, front.minutes);
+        }
+        console.log(table([['who', 'rounds', 'Scrap: least / mean / most', 'Scrap a minute', 'experience a minute'], ...[...groups].sort(([x], [y]) => (x < y ? 1 : -1)).map(([who, g]) => {
+          const sum = g.scrap.reduce((x, y) => x + y, 0);
+          return [who, String(g.scrap.length), `${Math.min(...g.scrap)} / ${fmt(sum / g.scrap.length, 0)} / ${Math.max(...g.scrap)}`, fmt(sum / g.minutes), fmt(g.xp / g.minutes)];
+        })]));
       },
     },
     creatures: {

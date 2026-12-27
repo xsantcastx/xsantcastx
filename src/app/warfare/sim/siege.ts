@@ -84,8 +84,8 @@ export const DEAD = {
 
 export type SiegePhase = 'ready' | 'night' | 'over';
 export type SiegeSide = 'humans' | 'dead';
-/** One line of the result: [id, name, seconds lived, zombies killed, humans turned]. */
-export type SiegeRow = [string, string, number, number, number];
+/** One line of the result: [id, name, seconds lived, zombies killed, humans turned, bites landed as one of the dead (an older server leaves that out)]. */
+export type SiegeRow = [string, string, number, number, number, number?];
 
 /** What a player may know of the round: the same offline and over the wire. */
 export interface SiegeView {
@@ -134,6 +134,8 @@ export interface Siege {
   before: Map<string, readonly [number, number]>;
   /** Doors and windows as the city had them. */
   doors: readonly (readonly [number, number])[];
+  /** Bites on the ledger before this round. */
+  bites: Map<string, number>;
   /** Ash by soldier (sim/anvil.ts), and what the night hides; laid out in its first step. */
   ash: Map<string, number>;
   secret?: Secret;
@@ -144,7 +146,7 @@ export interface Siege {
 export type SiegeNews = 'first' | 'turned' | 'wave' | 'last' | 'over';
 export const createSiege = (time: number, map: WarMap): Siege => ({
   round: 1, before: new Map(), doors: [...(map.openings?.values() ?? [])].map(o => [o.i, openingState(o)] as const), phase: 'ready', until: time + SIEGE.readyS, dusk: time + SIEGE.readyS, wave: 0, waveAt: 0, queue: [], raiseAt: 0,
-  field: new Float32Array(MAP_TILES * MAP_TILES).fill(Infinity), fieldAt: 0, eager: new Set(), turned: new Map(), last: null, camp: null, ash: new Map(),
+  field: new Float32Array(MAP_TILES * MAP_TILES).fill(Infinity), fieldAt: 0, eager: new Set(), turned: new Map(), last: null, camp: null, bites: new Map(), ash: new Map(),
 });
 
 export interface SiegeHooks {
@@ -401,7 +403,7 @@ function finish(w: World, g: Siege, win: SiegeSide): void {
   g.board = [...w.soldiers.values()].map((s): SiegeRow => {
     const st = statsOf(w.ledger, s.id);
     const [z, r] = g.before.get(s.id) ?? [0, 0];
-    return [s.id, s.name, Math.max(0, Math.round((g.turned.get(s.id) ?? w.time) - g.dusk)), st.zombieKills - z, st.risenKills - r];
+    return [s.id, s.name, Math.max(0, Math.round((g.turned.get(s.id) ?? w.time) - g.dusk)), st.zombieKills - z, st.risenKills - r, st.risenBites - (g.bites.get(s.id) ?? 0)];
   }).sort((a, b) => b[2] - a[2] || b[3] + b[4] * 5 - a[3] - a[4] * 5);
   tell(w, 'over', null, humansOf(w).length, win);
 }
@@ -428,6 +430,7 @@ function anew(w: World, old: Siege, hooks: SiegeHooks): void {
     const st = statsOf(w.ledger, s.id);
     g.before.set(s.id, [st.zombieKills, st.risenKills]);
     hooks.fresh(w, s);
+    g.bites.set(s.id, st.risenBites);
   }
   while (w.soldiers.size < SIEGE.seats) hooks.bot(w);
 }

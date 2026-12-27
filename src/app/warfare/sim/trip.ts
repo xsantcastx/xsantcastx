@@ -15,30 +15,40 @@ import type { SiegeRow, SiegeSide } from './siege';
 export interface TripPay { scrap: number; xp: number }
 export const NO_PAY: TripPay = { scrap: 0, xp: 0 };
 
-/** Placeholders until the economy gate has weighed them. */
+/**
+ * What a whole round pays, measured with `npm run studio -- gameplay nights` and weighed in economy/model.json. Nothing of yours is at
+ * stake in either, so a minute there pays less than one in the war or on a raid (docs/warfare/design/one-world.md has the table).
+ *
+ * Only what you did pays: each kill, zone and building, and for the dead, who have no kills to count, each bite. Whoever was
+ * merely there gets `there`; the bonus for winning comes in full once the rest is worth `real`, and by its share below that.
+ */
 export const PAY = {
-  siege: { there: 10, won: 15, perKill: 0.5, most: 60 },
-  battle: { there: 10, won: 15, perKill: 1, perZone: 4, perBuilt: 1, most: 60 },
-  /** Experience for each Scrap. */
-  xp: 1,
+  siege: { there: 2, won: 20, real: 15, perKill: 1, perTurned: 10, perBite: 1, most: 90 },
+  /** The hive's monsters do its killing and are not on the board, so its own few kills weigh more. */
+  battle: { there: 2, won: 15, real: 15, perKill: { humans: 0.35, robots: 0.45, hive: 3.5 }, perZone: 6, perBuilt: 1.5, most: 100 },
+  /** Experience for each Scrap: a round then teaches about what the same minutes in the war do (10 to 15 a minute, sim/skills.ts LEVELS). */
+  xp: 1.75,
 } as const;
 
-/** Keeping a base pays its owner this once a day, by the level of its heart. */
-export const BASE_PAY: Readonly<Record<number, number>> = { 1: 40, 2: 60, 3: 80 };
+/** Keeping a base pays its owner this once a day, by the level of its heart (1 to 3). Less than the day's three challenges. */
+export const BASE_PAY = [40, 60, 80] as const;
 
-const paid = (scrap: number, most: number): TripPay => { const n = Math.max(0, Math.min(most, Math.round(scrap))); return { scrap: n, xp: Math.round(n * PAY.xp) }; };
+function paid(did: number, won: boolean, p: { there: number; won: number; real: number; most: number }): TripPay {
+  const scrap = Math.round(Math.max(0, Math.min(p.most, p.there + did + (won ? p.won * Math.min(1, did / p.real) : 0))));
+  return { scrap, xp: Math.round(scrap * PAY.xp) };
+}
 
-/** A night's pay: the row on the board, and who won. Whoever was there from the start and did nothing gets the least. */
+/** A night's pay: the row on the board, and who won. */
 export function siegePay(row: SiegeRow | undefined, win: SiegeSide | undefined, side: SiegeSide): TripPay {
   if (!row || !win) return NO_PAY;
-  const [, , , zombies, humans] = row, p = PAY.siege;
-  return paid(p.there + (win === side ? p.won : 0) + (zombies + humans * 5) * p.perKill, p.most);
+  const [, , , zombies, turned, bites = 0] = row, p = PAY.siege;
+  return paid(zombies * p.perKill + turned * p.perTurned + bites * p.perBite, win === side, p);
 }
 
 export function battlePay(row: BattleRow | undefined, win: Side | null | undefined): TripPay {
   if (!row || win === undefined) return NO_PAY;
   const [, , side, kills, zones, built] = row, p = PAY.battle;
-  return paid(p.there + (win === side ? p.won : 0) + kills * p.perKill + zones * p.perZone + built * p.perBuilt, p.most);
+  return paid(kills * p.perKill[side] + zones * p.perZone + built * p.perBuilt, win === side, p);
 }
 
 /** `raw` (a save as written, or nothing yet) with the pay on it. Everything else on it stays exactly as it was. */
