@@ -22,7 +22,7 @@ export const TRIPS: readonly Trip[] = ['raid', 'siege', 'base', 'battle'];
 export const HAVEN_GATES: readonly { id: Trip; dx: number; dy: number; rot: number }[] = [
   { id: 'raid', dx: 5.7, dy: -2.6, rot: Math.PI / 4 },
   { id: 'siege', dx: 2.2, dy: 5.7, rot: Math.PI / 4 },
-  { id: 'base', dx: -5.5, dy: 1.7, rot: Math.PI / 4 },
+  { id: 'base', dx: -5.6, dy: 2.2, rot: Math.PI / 4 },
   { id: 'battle', dx: 2, dy: -5.6, rot: Math.PI / 4 },
 ];
 /** The gates on the map (px). */
