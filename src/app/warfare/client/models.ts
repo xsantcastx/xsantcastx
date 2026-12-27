@@ -246,7 +246,7 @@ export class WarModels {
   /** Only the body and the catalogue, for one soldier at their base: no street full of others. `fetch` what they wear next. */
   static async wardrobe(): Promise<WarModels> {
     const catalogue = await fetch(CATALOGUE).then(r => (r.ok ? r.json() : {})).catch(() => ({})) as Catalogue;
-    const m = new WarModels(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), catalogue, true);
+    const m = new WarModels(catalogue, true);
     if (!await m.file('characters/player')) throw new Error('Warfare: the player body did not load');
     return m;
   }

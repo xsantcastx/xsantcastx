@@ -151,6 +151,21 @@ describe('Frontier', () => {
     expect(load({ v: 1, at: 5, w: { time: 1, bases: [{ side: 'cats' }] } })).toBeNull();
   });
 
+  it('a walk to Haven keeps the fight as it was, and raiders who set out meanwhile are announced first', () => {
+    const w = armed('human');
+    w.wins = 1;
+    w.nextRaidAt = w.time + 60;
+    const units = w.units.length;
+    expect(away(w, 240)).toBeNull();
+    expect(w.units.length).toBe(units);
+    w.events = [];
+    run(w, 1);
+    expect(w.events.some(e => e.type === 'warning')).toBeTrue();
+    expect(w.raids.length).toBe(0);
+    run(w, BALANCE.raidWarning);
+    expect(w.raids.length).toBe(1);
+  });
+
   it('a night away: mines give eight hours at most, and guards face one raid', () => {
     const w = armed('human');
     put(w, 'mine', 9, -8);

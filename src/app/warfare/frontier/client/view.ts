@@ -1,9 +1,9 @@
 /**
- * view.ts — the Frontier on screen: Three.js for the land, a flat canvas over it for names and health bars. It only
+ * view.ts — Your Base on screen: Three.js for the land, a flat canvas over it for names and health bars. It only
  * reads the rules' state (sim/frontier.ts) and never changes it; what a tap means is decided in game.ts.
  */
 import {
-  Color, DirectionalLight, DoubleSide, type Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type Object3D, OrthographicCamera, PCFShadowMap, Plane,
+  Color, DirectionalLight, DoubleSide, type Group, HemisphereLight, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, type Object3D, OrthographicCamera, PCFShadowMap, Plane,
   PlaneGeometry, PMREMGenerator, PointLight, Raycaster, RingGeometry, Scene, SkinnedMesh, Vector2, Vector3, ACESFilmicToneMapping, WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';

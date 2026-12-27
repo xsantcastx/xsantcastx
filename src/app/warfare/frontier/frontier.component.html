@@ -1,21 +1,23 @@
-<h1 class="fr-sr">XsantcastX Warfare: The Frontier</h1>
+<h2 class="fr-sr">{{ t('warfare.place.base') }}</h2>
 <canvas #gl class="fr-canvas" aria-hidden="true"></canvas>
 <canvas #over class="fr-canvas fr-over" data-testid="fr-canvas" role="img" [attr.aria-label]="t('frontier.canvasLabel')"></canvas>
 
 @if (hud(); as h) {
-  <div class="fr-tr">
-    @if (h.phase === 'play') {
-      <button type="button" class="fr-icon named" [class.on]="mine()" (click)="mine.set(!mine()); sure.set(false)" data-testid="fr-my"><svg viewBox="0 0 24 24"><path [attr.d]="signs.dna"/></svg><small>{{ t('frontier.powers') }}</small></button>
-      <button type="button" class="fr-icon named" [class.on]="h.map" (click)="game!.toggleMap()" data-testid="fr-map"><svg viewBox="0 0 24 24"><path [attr.d]="signs.map"/></svg><small>{{ t('frontier.map') }}</small></button>
-    }
-    <button type="button" class="fr-icon" (click)="sound()" [attr.aria-label]="t('frontier.sound')" [attr.aria-pressed]="!muted()"><svg viewBox="0 0 24 24"><path [attr.d]="muted() ? signs.mute : signs.sound"/></svg></button>
-    <button type="button" class="fr-icon" (click)="leave.emit()" data-testid="fr-exit" [attr.aria-label]="t('warfare.place.home')" [title]="t('warfare.place.home')"><svg viewBox="0 0 24 24"><path [attr.d]="signs.exit"/></svg></button>
+  <div class="fr-tr" [class.play]="h.phase === 'play'">
+    <div class="fr-tools">
+      @if (h.phase === 'play') {
+        <button type="button" class="fr-icon named" [class.on]="mine()" (click)="mine.set(!mine()); sure.set(false)" data-testid="fr-my"><svg viewBox="0 0 24 24"><path [attr.d]="signs.dna"/></svg><small>{{ t('frontier.powers') }}</small>@if (!touch()) {<kbd>K</kbd>}</button>
+        <button type="button" class="fr-icon named" [class.on]="h.map" (click)="game!.toggleMap()" data-testid="fr-map"><svg viewBox="0 0 24 24"><path [attr.d]="signs.map"/></svg><small>{{ t('frontier.map') }}</small>@if (!touch()) {<kbd>M</kbd>}</button>
+      }
+      <button type="button" class="fr-icon" (click)="sound()" [attr.aria-label]="t('frontier.sound')" [attr.aria-pressed]="!muted()"><svg viewBox="0 0 24 24"><path [attr.d]="muted() ? signs.mute : signs.sound"/></svg></button>
+    </div>
+    <button type="button" class="fr-btn fr-exit" (click)="leave.emit()" data-testid="fr-exit"><svg viewBox="0 0 24 24"><path [attr.d]="signs.exit"/></svg><span>{{ t('warfare.place.home') }}</span></button>
   </div>
 
   @switch (h.phase) {
     @case ('side') {
       <section class="fr-sides">
-        <h1>{{ t('frontier.who') }}</h1>
+        <h2 class="fr-ask">{{ t('frontier.who') }}</h2>
         <div class="fr-side-row">
           @for (s of sides; track s) {
             <button type="button" class="fr-side" [class]="'fr-side s-' + s" (click)="game!.chooseSide(s)" [attr.data-testid]="'fr-side-' + s">
@@ -27,7 +29,7 @@
       </section>
     }
     @case ('land') {
-      <h1 class="fr-where">{{ t('frontier.where') }}</h1>
+      <h2 class="fr-ask fr-where">{{ t('frontier.where') }}</h2>
       <div class="fr-row fr-row-one"><button type="button" class="fr-btn" (click)="game!.backToSides()">{{ t('frontier.back') }}</button></div>
       <!-- The plots are tapped on the land itself; these are the same three for the keyboard and for screen readers. -->
       @for (l of h.free; track l) { <button type="button" class="fr-sr" (click)="game!.settleOn(l)">{{ t('frontier.pickLand') }} {{ $index + 1 }}</button> }
@@ -47,7 +49,7 @@
 
       @if (!h.draft && !mine() && !net() && !away() && !visits().length) {
         <div class="fr-foot">
-          @if (h.hint) { <p class="fr-hint" data-testid="fr-hint">{{ t(h.hint) }}</p> }
+          @if (h.hint) { <p class="fr-hint" data-testid="fr-hint">{{ t(h.hint) }}@if (h.pulse && !touch()) {<kbd>E</kbd>}</p> }
           @if (h.panel === 'attack' && h.online !== 'later') {
             <button type="button" class="fr-btn fr-net" [class.on]="h.online === 'on'" (click)="net.set('ask')" data-testid="fr-net"><svg viewBox="0 0 24 24"><path [attr.d]="signs.world"/></svg>{{ t(h.online === 'on' ? 'frontier.net.on' : 'frontier.net.go') }}</button>
           }
@@ -168,7 +170,7 @@
             @else { <p>{{ t('frontier.net.what') }}</p><p class="fr-small">{{ t('frontier.net.private') }}</p> }
             <div class="fr-acts">
               @if (h.online === 'on') { <button type="button" class="fr-btn" [disabled]="n === 'busy'" (click)="connect(false)" data-testid="fr-net-off">{{ t('frontier.net.off') }}</button> }
-              @else { <button type="button" class="fr-btn on" [disabled]="n === 'busy'" (click)="connect(true)" data-testid="fr-net-go">{{ t(n === 'busy' ? 'frontier.net.busy' : 'frontier.net.sign') }}</button> }
+              @else { <button type="button" class="fr-btn go" [disabled]="n === 'busy'" (click)="connect(true)" data-testid="fr-net-go">{{ t(n === 'busy' ? 'frontier.net.busy' : 'frontier.net.sign') }}</button> }
               <button type="button" class="fr-btn" (click)="net.set(null)" data-testid="fr-net-close">{{ t('frontier.close') }}</button>
             </div>
           </div>
@@ -188,7 +190,7 @@
               @if (held()) { <p class="fr-gain"><svg viewBox="0 0 24 24"><path [attr.d]="signs.coin"/></svg>{{ t('frontier.visits.pay', { n: held() * guardPay }) }}</p> }
               <p class="fr-small">{{ t('frontier.visits.back') }}</p>
             } }
-            <div class="fr-acts"><button type="button" class="fr-btn" (click)="away.set(null); sent.set(0); visits.set([])" data-testid="fr-away-go">{{ t('frontier.away.go') }}</button></div>
+            <div class="fr-acts"><button type="button" class="fr-btn go" (click)="closePlate()" data-testid="fr-away-go">{{ t('frontier.away.go') }}</button></div>
           </div>
         </section>
       }

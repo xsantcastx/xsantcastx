@@ -54,7 +54,7 @@
     <app-warfare-watch [view]="v" [touch]="touch()" [sheet]="paperBg()" (next)="nextWatch()" (leave)="stopWatch()" />
   }
 
-  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch() || ended() || making() || inspecting() !== null" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
+  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="place() === 'base' || watch() || ended() || making() || inspecting() !== null" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
     {{ t('warfare.btn.menu') }}
   </button>
   @if (mate(); as m) {
@@ -71,7 +71,7 @@
     </button>
   }
 
-  @if (touch() && !watch() && !ended() && !making() && inspecting() === null) {
+  @if (touch() && place() !== 'base' && !watch() && !ended() && !making() && inspecting() === null) {
     <!-- Nearest the aim thumb last: Use and Reload are pressed most. Use keeps its word: the guide and the notices say it. -->
     <div class="wf-touch-btns">
       @if (beast(); as b) {
