@@ -2325,15 +2325,24 @@ export class WarfareGame {
     return true;
   }
 
-  /** One small line under a prompt (over it at the foot of the screen), on a plate of its own so it reads on any ground. */
+  /** One small line under a prompt, or over it where buttons leave it more room, on a plate of its own so it reads on any ground. */
   private under(box: { x0: number; y0: number; x1: number; y1: number }, line: string): void {
-    const g = this.ctx, px = 14, h = 22;
+    const g = this.ctx, px = 14, h = 22, mid = (box.x0 + box.x1) / 2;
     g.font = `600 ${px}px Alegreya, Georgia, "Times New Roman", serif`;
-    const w = Math.min(this.w - 16, Math.ceil(g.measureText(line).width) + 16), x = Math.max(8 + w / 2, Math.min(this.w - 8 - w / 2, (box.x0 + box.x1) / 2));
-    const y = box.y1 + h + 10 > this.h ? box.y0 - h - 2 : box.y1 + 2;
-    g.fillStyle = 'rgba(12,9,7,0.78)'; g.fillRect(x - w / 2, y, w, h);
-    text(g, line, x, y + 15, px, '#d8cbb0', 'center', w - 12);
-    this.tagBoxes.push({ x0: x - w / 2, y0: y, x1: x + w / 2, y1: y + h, out: true });
+    const full = Math.ceil(g.measureText(line).width) + 16;
+    // How far it may reach to each side at this height.
+    const room = (y: number) => {
+      let lo = 8, hi = this.w - 8;
+      for (const b of this.keepOut) if (b.y0 < y + h && b.y1 > y) { if ((b.x0 + b.x1) / 2 < mid) lo = Math.max(lo, b.x1 + 4); else hi = Math.min(hi, b.x0 - 4); }
+      return { y, lo, hi: y < 0 || y + h > this.h ? lo : hi };
+    };
+    const [below, above] = [room(box.y1 + 2), room(box.y0 - h - 2)];
+    const at = below.hi - below.lo >= Math.min(full, above.hi - above.lo) ? below : above, w = Math.min(full, at.hi - at.lo);
+    if (w < 80) return;
+    const x = Math.max(at.lo + w / 2, Math.min(at.hi - w / 2, mid));
+    g.fillStyle = 'rgba(12,9,7,0.78)'; g.fillRect(x - w / 2, at.y, w, h);
+    text(g, line, x, at.y + 15, px, '#d8cbb0', 'center', w - 12);
+    this.tagBoxes.push({ x0: x - w / 2, y0: at.y, x1: x + w / 2, y1: at.y + h, out: true });
   }
 
   private drawStashHint(): boolean {
