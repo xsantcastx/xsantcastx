@@ -57,8 +57,11 @@
   <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch() || ended() || making() || inspecting() !== null" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
     {{ t('warfare.btn.menu') }}
   </button>
+  @if (mate(); as m) {
+    @if (!menuOpen() && !watch() && !making() && inspecting() === null) { <app-warfare-mate [mate]="m" [page]="ended()" [battle]="mode() === 'battle'" (go)="goWith($event)" /> }
+  }
   @if (canShare()) {
-    <button type="button" class="wf-btn wf-share" [class.wf-h-off]="menuOpen() || watch() || making() || inspecting() !== null" data-testid="wf-share" (click)="share($event)">{{ t('warfare.party.share') }}</button>
+    <button type="button" class="wf-btn wf-share" [class.wf-h-off]="menuOpen() || watch() || ended() || making() || inspecting() !== null" data-testid="wf-share" (click)="share($event)">{{ t('warfare.party.share') }}</button>
   }
 
   @if (started() && away()) {
@@ -527,11 +530,15 @@
                 <button type="button" class="wf-btn" data-testid="wf-share-front" (click)="share($event)">{{ t('warfare.party.share') }}</button>
               }
               @if (v.party; as p) {
-                <h3>{{ t('warfare.party.title', { n: p.members.length }) }}</h3>
-                <p class="wf-l-note">{{ t('warfare.party.line', { n: p.members.length, k: p.kills, z: p.zombieKills }) }}</p>
+                <h3>{{ t('warfare.party.title', { n: p.members.length + p.away.length }) }}</h3>
+                <p class="wf-l-note">{{ t('warfare.party.line', { n: p.members.length + p.away.length, k: p.kills, z: p.zombieKills }) }}</p>
                 <div class="wf-l-roster">
                   @for (m of p.members; track m.id) {
                     <div class="wf-l-mate"><span class="wf-l-teal">◆</span> {{ m.me ? t('warfare.you') : m.name }}@if (!m.alive) { <span class="dim"> · {{ t('warfare.party.down') }}</span> }</div>
+                  }
+                  @for (m of p.away; track m.id) {
+                    <div class="wf-l-mate"><span class="wf-l-teal">◆</span> {{ m.name }}<span class="dim"> · {{ t(m.place ? m.place === 'base' ? 'warfare.mate.atBase' : 'warfare.place.' + m.place : 'warfare.mate.away') }}</span>
+                      @if (v.free && m.place && m.place !== 'base' && m.place !== mode()) { <button type="button" class="wf-btn" [attr.data-testid]="'wf-join-' + m.name" (click)="goWith(m.place)">{{ t('warfare.mate.go') }}</button> }</div>
                   }
                 </div>
                 <button type="button" class="wf-btn" data-testid="wf-party-leave" (click)="leaveParty()">{{ t('warfare.party.leave') }}</button>
@@ -544,7 +551,7 @@
                     @if (openRow() === s.id) {
                       <button type="button" class="wf-btn" (click)="mute(s.name, !s.muted)">{{ t(s.muted ? 'warfare.chat.unmute' : 'warfare.chat.mute') }}</button>
                       <button type="button" class="wf-btn" (click)="report(s.id)">{{ t('warfare.chat.report') }}</button>
-                    } @else if (!s.inParty && (v.party?.members?.length ?? 0) < 4) {
+                    } @else if (!s.inParty && (v.party ? v.party.members.length + v.party.away.length : 0) < 4) {
                       <button type="button" class="wf-btn" [attr.data-testid]="'wf-invite-' + s.name" (click)="invite(s.id)">{{ t('warfare.party.invite') }}</button>
                     }
                   </div>

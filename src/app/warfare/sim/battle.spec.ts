@@ -169,6 +169,18 @@ describe('Zone battle', () => {
     expect(w.soldiers.size).toBe(SEATS);
   });
 
+  it('seats a friend on the same side while a bot holds a place there', () => {
+    const { w } = field();
+    const come = (id: string, friend?: string) => { const s = battleSeat(w, () => addSoldier(w, id, id, false), friend ? { id, side: sideIn(w, friend) } : undefined)!; return sideIn(w, s.id); };
+    const side = come('a');
+    come('b'); come('c');
+    for (const id of ['d', 'e', 'f', 'g', 'h']) expect(come(id, 'a')).toBe(side);
+    expect(w.battle!.power.get('d')).toBe(w.battle!.power.get('a'));
+    expect(come('i', 'a')).withContext('six are a full side').not.toBe(side);
+    const on = [...w.soldiers.keys()].map(id => sideIn(w, id));
+    expect(SIDES.map(q => on.filter(o => o === q).length)).toEqual([6, 6, 6]);
+  });
+
   it('knows a way from every base to every zone, and what to go for', () => {
     const { w } = field();
     for (const base of w.map.battle!.bases) for (const z of w.map.battle!.zones) expect(wayTo(w, z.id, base.spawns[0])).withContext(`${base.side} to ${z.id}`).not.toBeNull();

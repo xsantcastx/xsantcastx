@@ -291,16 +291,17 @@ export function battleAgain(w: World, s: Soldier, hooks: BattleHooks): void {
   claws(w, s);
 }
 
-/** A player comes in: on the side with fewer players, in a bot's place there when the battle is full. */
-export function battleSeat(w: World, enter: () => Soldier): Soldier | null {
+/** A player comes in: beside a friend (`who`: themselves, and the friend's side) while a bot holds a place there, else on the side with fewer players; in a bot's place when the battle is full. */
+export function battleSeat(w: World, enter: () => Soldier, who?: { id: string; side: Side }): Soldier | null {
   const b = w.battle!, all = [...w.soldiers.values()], people = (side: Side) => all.filter(s => !s.bot && sideIn(w, s.id) === side).length;
-  const side = emptiest(SIDES, people);
+  const friend = !!who && people(who.side) < SEATS / SIDES.length, side = friend ? who.side : emptiest(SIDES, people);
   const bots = all.filter(s => s.bot), bot = bots.find(s => sideIn(w, s.id) === side) ?? bots[0];
-  if (w.soldiers.size >= SEATS) {
+  if (w.soldiers.size >= SEATS || (friend && all.filter(s => sideIn(w, s.id) === side).length >= SEATS / SIDES.length)) {
     if (!bot) return null;
     w.soldiers.delete(bot.id);
   }
   for (const id of b.side.keys()) if (!w.soldiers.has(id)) b.side.delete(id); // whoever left is forgotten, and may come back on the other side
+  if (friend) { b.side.set(who.id, side); b.power.set(who.id, BATTLE.power); }
   return enter();
 }
 

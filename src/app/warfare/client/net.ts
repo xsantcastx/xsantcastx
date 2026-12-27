@@ -24,7 +24,7 @@ import type { FameView } from '../sim/fame';
 import { applyOpeningState } from '../sim/houses';
 import {
   applyMeDelta, FRONT_ROOM, type JoinOptions, LEAVE, PARTY_CODE, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
-  type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
+  type ChatLineMsg, type InputMsg, type InviteMsg, type MateView, type MeView, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
   type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg, type StashMsg, type WatchMsg,
 } from '../sim/protocol';
 import { applyBagState, type Blip, handStats } from '../sim/bag';
@@ -131,6 +131,8 @@ export class FrontNet {
   loss: NetLoss | null = null;
   private readonly token = soldierToken();
   private opened = openedLink();
+  /** A friend's invite link brought you here. */
+  readonly byLink = !!this.opened;
   /** What your own invite link carries; null until the front has told you. */
   code: string | null = null;
   private closed = false;
@@ -198,7 +200,7 @@ export class FrontNet {
   /** Your party as the server last sent it (positions even out of sight); null when in none. */
   partyView: PartyView | null = null;
   /** Chat, system lines and invites go here (client/social.ts NetSocial). */
-  social: { chat(m: ChatLineMsg): void; sys(m: SysMsg): void; invite(m: InviteMsg): void } | null = null;
+  social: { chat(m: ChatLineMsg): void; sys(m: SysMsg): void; invite(m: InviteMsg): void; mates(m: MateView[]): void } | null = null;
 
   /** Door and window states from the welcome, folded into the map on the next step. */
   private doors: [number, number][] | null = null;
@@ -259,6 +261,7 @@ export class FrontNet {
       on<ChatLineMsg>('chat', m => this.social?.chat(m));
       on<SysMsg>('sys', m => this.social?.sys(m));
       on<InviteMsg>('invite', m => this.social?.invite(m));
+      on<MateView[]>('mates', m => this.social?.mates(m));
       on<BagStateMsg>('bag', m => { this.bagIn = m; });
       on<StashMsg>('stash', m => { this.stashIn = m; });
       on<BeatMsg>('beat', m => { this.beat = m.b.map(([x, y, d]) => ({ x, y, dead: d === 1 })); });

@@ -15,6 +15,7 @@ import { soldierId } from './soldier-store';
 
 export class RaidRoom extends FrontRoom {
   override maxClients: number = RAID.seats;
+  override readonly place = 'raid';
 
   protected override open(): World { return createWorld(FRONT_SEED, RAID.raiders, Date.now() / 1000, 'raid'); }
 

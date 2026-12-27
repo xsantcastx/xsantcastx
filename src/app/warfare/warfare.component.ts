@@ -48,6 +48,8 @@ import { FrontierComponent } from './frontier/frontier.component';
 import type { HomeView } from './client/home';
 import { keepPlace, placeFromUrl } from './client/travel';
 import { type Mode, type Place, type Trip, TRIPS } from './sim/places';
+import type { MateCall } from './client/mates';
+import { WarfareMateChipComponent } from './mate-chip.component';
 import { WarfareSiegeComponent } from './siege.component';
 import type { SiegeScreen } from './client/siege-view';
 import type { RaidOp } from './sim/raid';
@@ -70,7 +72,7 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareArenaComponent, WarfareBattleComponent, WarfareGunsmithComponent, WarfareMarketComponent, FrontierComponent, WarfareRaidComponent, WarfareSiegeComponent, WarfareWatchComponent, WarfareZombieMakerComponent],
+  imports: [RouterLink, WarfareArenaComponent, WarfareBattleComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareMateChipComponent, FrontierComponent, WarfareRaidComponent, WarfareSiegeComponent, WarfareWatchComponent, WarfareZombieMakerComponent],
   host: { '[class.wf-siege]': "mode() === 'siege' || mode() === 'battle'", '[class.wf-battle]': "mode() === 'battle'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
@@ -137,7 +139,10 @@ export class WarfareComponent {
   readonly skull = BANNER_MARKS['skull'];
   /** The stance button's figure: standing, half as tall, or lying down, as you are now. */
   readonly posture = signal<Stance>('stand');
-  /** In Haven online with room in the party: the Invite a friend button shows. */
+  /** One of your party went to another place: the offer to go too. */
+  readonly mate = signal<MateCall | null>(null);
+  readonly goWith = (to: Place): void => { this.game?.travel(to); };
+  /** Safe and online with room in the party: the Invite a friend button shows. */
   readonly canShare = signal(false);
   readonly figure = computed(() => ({ stand: null, crouch: 'translate(0 8.8) scale(1 .6)', prone: 'rotate(-90 12 12) translate(-7 0)' })[this.posture()]);
   readonly tab = signal<LockerTab>('loadout');
@@ -213,7 +218,7 @@ export class WarfareComponent {
     this.game?.stop();
     this.game = null;
     this.started.set(false);
-    for (const s of [this.siege, this.battle, this.raid, this.arena, this.watch, this.inspecting, this.medicine, this.throwable, this.beast, this.view, this.asking]) s.set(null);
+    for (const s of [this.siege, this.battle, this.raid, this.arena, this.watch, this.inspecting, this.mate, this.medicine, this.throwable, this.beast, this.view, this.asking]) s.set(null);
     this.making.set(false);
     this.canShare.set(false);
     this.posture.set('stand');
@@ -247,6 +252,7 @@ export class WarfareComponent {
           onThrowable: held => this.throwable.set(held),
           onStance: s => this.posture.set(s),
           onBeast: b => this.beast.set(b),
+          onMate: m => this.zone.run(() => this.mate.set(m)),
           onCanShare: on => this.canShare.set(on),
           onJudge: () => setTimeout(() => this.zone.run(() => { this.tab.set('bounties'); if (!this.menuOpen()) this.toggleMenu(); }), this.touch() ? 300 : 0),
           onArena: v => this.arena.set(v),

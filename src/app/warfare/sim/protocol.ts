@@ -30,6 +30,7 @@ import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 import { type BattleOp, SIDES } from './battle';
 import { type Side, ZONE_IDS } from './battle-map';
 import { BUILD_KINDS, type BuildKind } from './buildings';
+import type { Place } from './places';
 import type { ZombieKind } from './zombies';
 
 /** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. The same for hordes and skills (MeView.skills, the skill, unskill, build and again ops, the rank, horde and pop events), and for the stash (the stash ops and message) and creatures (morph, MeView.beast, the ninth part of SoldierView, the beast event). 13: the Arena (you can be put in the pit) and seasons. */
@@ -188,7 +189,15 @@ export interface ChatLineMsg { ch: ChatChannel; from: string; name: string; text
 /** Server → one client: a system line, an i18n key with its values (warfare.i18n.ts). */
 export interface SysMsg { key: string; vars?: Record<string, string | number> }
 /** Client → server: party actions. The server checks every one against its own party table. */
-export interface PartyOpMsg { op: 'invite' | 'accept' | 'decline' | 'leave'; to?: string }
+export interface PartyOpMsg { op: 'invite' | 'accept' | 'decline' | 'leave' | /** Through the gate to your base, where no server sees you. */ 'base'; to?: string }
+export function sanitizePartyOp(raw: unknown): PartyOpMsg | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { op, to } = raw as Record<string, unknown>;
+  if (op === 'invite') return typeof to === 'string' && /^[\w-]{1,64}$/.test(to) ? { op, to } : null;
+  return op === 'accept' || op === 'decline' || op === 'leave' || op === 'base' ? { op } : null;
+}
+/** Server → you, when it changes: those of your party who are not beside you: [id, name, where; null = on their way or gone]. An older browser ignores it. */
+export type MateView = [string, string, Place | null];
 /** Server → the invitee. */
 export interface InviteMsg { from: string; name: string; ttl: number }
 /** Client → server: report a soldier (written to the server's report log with their recent lines). */

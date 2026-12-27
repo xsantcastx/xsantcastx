@@ -12,6 +12,7 @@ import { TripRoom } from './trip-room';
 
 export class SiegeRoom extends TripRoom {
   override maxClients: number = SIEGE.seats;
+  override readonly place = 'siege';
 
   protected override open(): World { return createWorld(FRONT_SEED, SIEGE.seats, siegeStart(Date.now() / 1000), 'siege'); }
 

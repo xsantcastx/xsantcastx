@@ -100,6 +100,7 @@ import { BATTLE_ROOM, FRONT_ROOM, RAID_ROOM, SIEGE_ROOM } from '../sim/protocol'
 import { homeWord, keepWord, raidNotice, type RaidScreen, raidScreen, waysOut } from './raid-view';
 import { RAID, type RaidPhase, type RaidView, raidView, unsettled } from '../sim/raid';
 import { PARTY_MAX, sameParty } from '../sim/party';
+import type { MateCall } from './mates';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
 
 /** Same seed for everyone, so every client and the server build the same Ashfall. */
@@ -176,7 +177,9 @@ export interface GameHost {
   /** What is in the throwing hand changed (the phone's throw button shows it). */
   onThrowable: (held: { id: string; qty: number; /** The other kind you could switch to. */ next?: string } | null) => void;
   onStance: (s: Stance) => void;
-  /** You stand in Haven on a real front with room in your party: offer the invite link. */
+  /** Somebody of your party went to another place, and you are free to go too. */
+  onMate: (m: MateCall | null) => void;
+  /** You stand safe on a real front with room in your party: offer the invite link. */
   onCanShare: (on: boolean) => void;
   /** You turned into a creature, turned back (null), or made its big move: the phone's buttons change with it. */
   onBeast: (b: { id: FormId; moves: number; rest: number } | null) => void;
@@ -242,6 +245,8 @@ export interface LockerView {
   /** Everyone else on this front, for the Locker's Front tab (invite, mute, report). */
   front: { id: string; name: string; inParty: boolean; muted: boolean }[];
   party: PartyInfo | null;
+  /** Nothing is lost by leaving now. */
+  free: boolean;
   shop: ShopView;
   bounties: BountyView;
   /** The Exchange, only beside the Broker; null until a front server has sent its book. */
@@ -442,7 +447,7 @@ export class WarfareGame {
     void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => { this.shown = true; host.onReady(); this.sayGun(); }); }); // one frame later, so it is drawn
     this.dom = new WarHud(host.hud);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
-    this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
+    this.social = this.net ? new NetSocial(this.net, host.t, ME, host.mode) : new LocalSocial(this.world, host.t, ME);
     this.social.onNews = line => this.tell(line);
     if (playingSolo()) this.social.sys('warfare.net.solo');
     if (this.net && firstOnline()) this.social.sys('warfare.net.first');
@@ -574,6 +579,7 @@ export class WarfareGame {
       ...rivalsOf(st, nameOf),
       front: this.social.soldiers().map(s => ({ ...s, inParty: this.social.inParty(s.id), muted: this.social.isMuted(s.name) })),
       party: this.social.party(),
+      free: this.free,
       shop: this.shop(),
       bounties: bountyView(this.world, this.me, this.hunting),
       market: this.trades ? marketView(this.world, this.me, !!this.net) : null,
@@ -710,7 +716,15 @@ export class WarfareGame {
     return this.war && !this.world.raid && this.trades && this.world.time >= me.combatUntil && !this.atKeeper() ? gateAt(me.x, me.y) : null;
   }
   /** On a phone a beat later, as at Mags', or the tap's click lands on what opens there. */
-  travel(to: Place): void { this.letGo(); this.save(); setTimeout(() => this.host.onTravel(to), this.host.touch ? 300 : 0); }
+  travel(to: Place): void { this.letGo(); this.save(); if (to === 'base') this.social.toBase(); setTimeout(() => this.host.onTravel(to), this.host.touch ? 300 : 0); }
+
+  /** Where leaving costs you nothing: in Haven with no fight behind you, in your own base at the Front, and before and after a raid, a night or a battle. */
+  private get free(): boolean {
+    const { me, world: w } = this;
+    if (w.raid) return this.atGate;
+    if (w.siege) return w.siege.phase !== 'night';
+    return w.battle?.phase === 'ready' || w.battle?.phase === 'over' || (me.inSafe && me.alive && !this.pit && w.time >= me.combatUntil);
+  }
 
   /** The day's Scrap from your base: by itself, as you come home from it or walk up to its gate. */
   private readonly payday = new BasePayday();
@@ -957,8 +971,8 @@ export class WarfareGame {
 
   /** The address that puts a friend in your party, or null: with bots, before the front answers, or with a full party. */
   private inviteLink(): string | null {
-    const code = this.net?.status === 'online' && this.war ? this.net.code : null; // the link leads to the war
-    return code && (this.social.party()?.members.length ?? 1) < PARTY_MAX ? `${location.origin}/play/warfare?party=${code}` : null;
+    const code = this.net?.status === 'online' ? this.net.code : null; // the link leads to Haven, and from there to you (client/mates.ts)
+    return code && this.social.size() < PARTY_MAX ? `${location.origin}/play/warfare?party=${code}` : null;
   }
 
   /** One tap: a phone's own share sheet, or the link copied on a computer. */
@@ -1177,9 +1191,12 @@ export class WarfareGame {
   /** Tell the phone's buttons how you stand and what you would throw. */
   private posture: Stance = 'stand';
   private beastWas = '';
+  private mateWas: MateCall | null = null;
   private showHeld(): void {
-    const share = this.me.inSafe && this.me.alive && !this.me.risen && !this.pit && !!this.inviteLink();
+    const share = (this.war ? this.me.inSafe && this.me.alive && !this.me.risen && !this.pit : this.free) && !!this.inviteLink();
     if (share !== this.sharing) this.host.onCanShare(this.sharing = share);
+    const mate = this.social.mateCall(performance.now() / 1000, this.free);
+    if (mate !== this.mateWas) this.host.onMate(this.mateWas = mate);
     const on = beastOn(this.me), beast = on ? `${on.id}:${on.moves}` : '';
     if (beast !== this.beastWas) { this.beastWas = beast; this.host.onBeast(on && { id: on.id, moves: on.moves, rest: FORMS[on.id].move.every }); }
     if (this.me.stance !== this.posture) this.host.onStance(this.posture = this.me.stance);
@@ -1973,7 +1990,7 @@ export class WarfareGame {
     // name and nothing else); the chat hint already tells players how to invite.
     const pit = this.pit;
     if (pit) { this.drawFighters(); return; }
-    const canInvite = this.war && this.me.alive && this.me.inSafe && (party?.members.length ?? 1) < 4;
+    const canInvite = this.war && this.me.alive && this.me.inSafe && this.social.size() < PARTY_MAX;
     for (const s of this.world.soldiers.values()) {
       if (s.id === ME || !s.alive || mates.has(s.id) || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y, headOf(s), torchLit(this.world, s))) continue;
       const p = this.view.toScreen(s.x, s.y, 1.6);
