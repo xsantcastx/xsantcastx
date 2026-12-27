@@ -611,6 +611,7 @@
 
 /* Locker → Front: your party and everyone on this front. */
 .wf-l-teal { color: var(--wf-team); }
+.wf-l-mate .wf-btn { margin-left: 8px; }
 .wf-l-roster { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 12px; }
 .wf-l-front { width: 100%; }
 .wf-l-front td.n { white-space: nowrap; }
