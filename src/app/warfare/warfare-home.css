@@ -61,11 +61,17 @@
 /* The strip costs a small phone a row: names without their Invite (that is for Haven) and skins without their rarity's word give it back. */
 @media (max-height: 620px) and (max-width: 700px) {
   .wf-locker.away .wf-l-ladder .wf-l-skin .wf-l-rarity, .wf-locker.away .wf-l-soldier [data-testid^='wf-invite'] { display: none; }
-  .wf-l-page .wf-l-front:is(.wf-locker.away *) { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+  .wf-l-page .wf-l-front:is(.wf-locker.away *) { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
   .wf-locker.away .wf-l-soldier.open { grid-column: 1 / -1; }
   .wf-locker.away .wf-l-name { padding: 0 2px; }
   .wf-l-page .wf-l-done td { line-height: 1.15; }
   .wf-l-page .wf-l-done td:first-child { width: 44%; letter-spacing: 0; }
+}
+
+/* A page scaled down to fit (fitLocker) keeps a thumb's 44 px on its buttons. */
+@media (max-height: 620px) {
+  :is(.wf-l-inspect, .wf-l-more, .wf-l-hands .wf-btn) { position: relative; }
+  :is(.wf-l-inspect, .wf-l-more, .wf-l-hands .wf-btn)::after { content: ''; position: absolute; inset: -8px 0; }
 }
 
 .wf-ask { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 12px; background: rgb(0 0 0 / 0.6); pointer-events: auto; }
