@@ -37,6 +37,8 @@ of the gun". Replaces the Scrap prices of PR 113.)
 | Patterned prices | 40, 75, 125, 175, 250, 350, 500, 750 kills | The first on the first evening, so a camo gun is seen early; the ladder's end is about as far as Ember. |
 | The eight patterned ones, one gun | 2,265 kills | A little quicker than the plain ones, whose top four or five also glow and colour the shots. |
 | Per model, not per gun | | A life lasts minutes and the gun is lost on death, so a count on the one gun would never reach 25. |
+| The Raid | every kill counts | It is your soldier, and what you carry is at stake. |
+| The Long Night, the Front | five kills with a gun count as one, a round at a time | Bots make 32 kills in an 11 minute night and 37 in a 13 minute battle, about 170 an hour; the economy model's regular makes 34 in the war. A fifth makes an hour worth the same everywhere. |
 | Same soldier again | nothing for 10 minutes | The Kill Points rule, so two friends can't farm each other. |
 
 ## Skins that glow

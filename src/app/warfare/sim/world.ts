@@ -34,6 +34,7 @@ import { createFame, createFameReader, type Fame, type FameReader, fameTick, typ
 import { equipped, type Inventory } from './inventory';
 import { itemDef } from './items';
 import { challengesTick, type Daily } from './challenges';
+import { raidDeeds } from './trip-deeds';
 import { createExchange, type Exchange, exchangeTick, type MarketMsg } from './exchange';
 import { botPets, type PetBook, type PetId, petsTick } from './pets';
 import { createLoot, deathDrop, lootTick, hasRoomFor, nearestCrate, nearestPile, searchCrate, takeFromPile, zombieDrop, type LootState, type Pile } from './loot';
@@ -530,6 +531,7 @@ export function step(w: World, dt: number): void {
     lootTick(w);
     websTick(w, beastHooks);
     raidTick(w, raidHooks);
+    raidDeeds(w);
     return;
   }
   if (w.siege || w.battle) {

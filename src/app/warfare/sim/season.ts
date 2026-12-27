@@ -28,7 +28,15 @@ export const SEASON = {
  * Points: about what each thing takes to do. An evening of an hour is roughly 150 for a regular player (scripts'
  * economy model: 35 of the dead, 2 soldiers, 2 points, half a head, challenges), so nothing here is the one way to climb.
  */
-export const SEASON_POINTS = { dead: 1, soldier: 10, point: 15, duel: 15, head: 25, crate: 20, challenge: 20, foreman: 50, king: 100 } as const;
+export const SEASON_POINTS = {
+  dead: 1, soldier: 10, point: 15, duel: 15, head: 25, crate: 20, challenge: 20, foreman: 50, king: 100,
+  /**
+   * Through the gates. A raid's kills already count like the war's. The Long Night and the Front pay for these alone (you
+   * kill five times as fast there), so an evening of them comes to a little under one in the war: half the soldiers see a
+   * dawn (20 points in 11 minutes); a battle is three zones and a win in three (25 in 13). Measured on bots.
+   */
+  raid: 15, dawn: 40, zone: 5, win: 30,
+} as const;
 export type SeasonDeed = keyof typeof SEASON_POINTS;
 
 /**
@@ -74,28 +82,47 @@ export function deedOf(r: LedgerEntry): SeasonDeed | null {
     case 'challenge': return 'challenge';
     case 'foremanSlain': return 'foreman';
     case 'kingSlain': return 'king';
+    case 'raid': return r.name === 'home' ? 'raid' : null;
     default: return null;
   }
+}
+
+/** A book with these points and kills on it, and the banner once they are enough. */
+export function scored(was: SeasonBook, pts: number, kills = 0): SeasonBook {
+  const b = { ...was, pts: was.pts + pts, kills: was.kills + kills };
+  return rankOf(b.pts) >= BANNER_RANK && !b.won.includes(b.n) ? { ...b, won: [...b.won, b.n] } : b;
 }
 
 /** Points for a player's row. The bots play no seasons: they are here every hour of the day. */
 export function seasonPoints(w: World, s: Soldier, r: LedgerEntry): void {
   const f = w.fame, n = f.season, deed = s.bot || !n ? null : deedOf(r);
   if (!deed) return;
-  const was = bookOf(s, n), before = rankOf(was.pts), b: SeasonBook = { ...was, pts: was.pts + SEASON_POINTS[deed], kills: was.kills + (deed === 'soldier' ? 1 : 0) };
+  const was = bookOf(s, n), before = rankOf(was.pts), b = scored(was, SEASON_POINTS[deed], deed === 'soldier' ? 1 : 0);
   s.season = b;
   const now = rankOf(b.pts);
   if (now > before) {
-    if (now >= BANNER_RANK && !b.won.includes(n)) b.won = [...b.won, n];
     w.events.push({ type: 'season', who: s.id, rank: now });
     record(w.ledger, { t: w.time, kind: 'seasonRank', actor: s.id, name: SEASON_RANKS[now].id, n, x: s.x, y: s.y });
   }
+  onBoard(f, s, b);
+}
+
+/** Their row on the season's board, as their points now are. */
+export function onBoard(f: Fame, s: Soldier, b: SeasonBook): void {
   const row = { id: s.id, name: s.name, pts: b.pts, kills: b.kills };
   // Level on points: whoever got there first stays ahead.
   const rest = f.ranks.filter(q => q.id !== s.id), at = rest.findIndex(q => q.pts < row.pts);
   f.ranks = at < 0 ? [...rest, row] : [...rest.slice(0, at), row, ...rest.slice(at)];
   f.ranks.length = Math.min(f.ranks.length, SEASON.rows);
   f.rev++;
+}
+
+/** Whoever made points where there is no board, in the Long Night or at the Front, is put on it when they are back. */
+export function boardKeepsUp(f: Fame, s: Soldier): void {
+  const b = s.season;
+  if (s.bot || !b?.pts || b.n !== f.season) return;
+  const row = f.ranks.find(r => r.id === s.id), full = f.ranks.length >= SEASON.rows && b.pts <= f.ranks[f.ranks.length - 1].pts;
+  if (row ? row.pts < b.pts : !full) onBoard(f, s, b);
 }
 
 /** A new season: carve the best of the last one and wipe the board. */

@@ -14,4 +14,12 @@ export const WARFARE_PLACES_I18N: Readonly<Record<string, { en: string; es: stri
   'warfare.place.brought': { en: '{{place}} paid you {{scrap}} Scrap and {{xp}} experience', es: '{{place}} te dio {{scrap}} de chatarra y {{xp}} de experiencia' },
   'warfare.place.xp': { en: 'experience', es: 'de experiencia' },
   'warfare.place.home': { en: 'Back to Haven', es: 'Volver a Haven' },
+  'warfare.today.goal.zone': { en: 'Take a zone at the Front', es: 'Toma una zona en el Frente' },
+  'warfare.today.goal.raid': { en: 'Get out of the Raid', es: 'Sal con vida de la Incursión' },
+  'warfare.today.goal.dawn': { en: 'See the dawn in the Long Night', es: 'Llega al amanecer en la noche larga' },
+  'warfare.today.goal.win': { en: 'Win at the Front', es: 'Gana en el Frente' },
+  'warfare.deed.raid': { en: 'Out of the Raid', es: 'Salir de la Incursión' },
+  'warfare.deed.dawn': { en: 'A dawn in the Long Night', es: 'Un amanecer en la noche larga' },
+  'warfare.deed.zone': { en: 'A zone at the Front', es: 'Una zona en el Frente' },
+  'warfare.deed.win': { en: 'A win at the Front', es: 'Una victoria en el Frente' },
 };

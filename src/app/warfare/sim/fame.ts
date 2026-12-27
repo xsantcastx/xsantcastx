@@ -13,7 +13,7 @@ import { dayOf } from './challenges';
 import { GUN_TIERS, type GunRecord, gunRecord, SAME_VICTIM_COOLDOWN_S, VETERAN_TIER } from './guns';
 import { type LedgerEntry, record, statsOf } from './ledger';
 import { WEAPONS, type WeaponId } from './rules';
-import { type Champion, SEASON, seasonOf, seasonPoints, type SeasonRow, seasonTurns, type SeasonView, seasonView } from './season';
+import { type Champion, SEASON, seasonOf, boardKeepsUp, seasonPoints, type SeasonRow, seasonTurns, type SeasonView, seasonView } from './season';
 import type { Soldier, World } from './world';
 
 export const FAME = {
@@ -77,6 +77,7 @@ export function fameTick(w: World): void {
   if (second === w.fameReader.granted) return;
   w.fameReader.granted = second;
   seasonTurns(f, w.time);
+  for (const s of w.soldiers.values()) boardKeepsUp(f, s);
   for (const s of w.soldiers.values()) if (!s.bot) for (const p of f.prizes) {
     if (s.days?.includes(p.day) || !p.winners.some(q => q.id === s.id)) continue;
     s.days = [...(s.days ?? []), p.day].sort((a, b) => a - b);
@@ -111,13 +112,20 @@ function read(w: World): void {
 }
 
 /** False when it does not count: the same player again too soon. */
-function soldierKill(w: World, s: Soldier, row: LedgerEntry): boolean {
-  const victim = w.soldiers.get(row.target!), f = w.fame;
+export function killCounts(w: World, s: Soldier, row: LedgerEntry): boolean {
+  const victim = w.soldiers.get(row.target!);
   if (victim && !victim.bot && !s.bot) {
     const key = `${s.id}>${victim.id}`, last = w.fameReader.paid.get(key);
     if (last !== undefined && row.t - last < SAME_VICTIM_COOLDOWN_S) return false;
     w.fameReader.paid.set(key, row.t);
   }
+  return true;
+}
+
+/** False when it does not count. */
+function soldierKill(w: World, s: Soldier, row: LedgerEntry): boolean {
+  if (!killCounts(w, s, row)) return false;
+  const f = w.fame;
   let d = f.rows.find(q => q.id === s.id);
   if (!d) f.rows.push(d = { id: s.id, name: s.name, kills: 0, dead: 0, at: 0 });
   d.kills++; d.name = s.name; d.at = row.t;

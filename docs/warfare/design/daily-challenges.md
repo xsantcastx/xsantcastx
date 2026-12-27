@@ -21,6 +21,8 @@ date: 2026-12-22
 3. The Locker's Today tab shows the three with their bars and when the next ones come. In Haven the notice reminds
    you of the first one left.
 4. Missing a day costs nothing: no streaks.
+5. From 1 January 2027 every second day one of the three sends you through a gate, never more than one, so the other
+   two can always be done in Ashfall. What you do anywhere counts: a zombie shot in the Long Night is a zombie.
 
 Proven pattern (researched 2026-12-22): Hearthstone's quests and Fortnite's dailies, small goals that push you to
 play another way.
@@ -33,6 +35,10 @@ play another way.
 | Easy | 15 zombies, 6 crates, 3 sales, 60 Scrap banked | About five minutes. |
 | Medium | 8 runners, 10 Warden kills, 8 kills from 20 m | About ten, and another way to play. |
 | Hard | 3 soldiers, a supply drop, 40 zombies, a head turned in to the Judge | About fifteen. |
+| Through a gate | easy: take a zone at the Front; medium: get out of the Raid; hard: see a dawn in the Long Night, win at the Front | Same pay as the goal it stands in for. |
+
+The draw of a day must never change once somebody may have begun it (a save holds how far, not which): `TRIPS_FROM` has to
+lie after the release. Kills from 20 m are not counted in the Long Night and at the Front; everything else there is.
 
 The design doc also pays XP. Warfare has no player level yet, so it is Scrap only.
 
@@ -49,13 +55,14 @@ The design doc also pays XP. Warfare has no player level yet, so it is Scrap onl
 
 ## Departments touched
 
-- Gameplay: `sim/challenges.ts`; progress in both saves (`sim/save.ts`).
+- Gameplay: `sim/challenges.ts`, `sim/trip-deeds.ts` (the other places); progress in both saves (`sim/save.ts`).
 - Economy: `dailyChallenge` faucet, 150 a day.
 - Client: the Today tab in `warfare.component`, notice and news line in `client/game.ts`.
 - Netcode: the server counts and pays already; the client shows the tab only on the bot front until it is sent.
 
 ## Tests
 
+- `sim/trip-deeds.spec.ts`: the trips' draw, what a round writes onto the save, saves it must leave alone.
 - `sim/challenges.spec.ts`: no repeats two days running, what counts, paid once, midnight, saves, a broken save.
 - `e2e/play-warfare-supply.spec.ts`: finishing one, and it is still done after a reload.
 

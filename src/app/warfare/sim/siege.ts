@@ -16,7 +16,7 @@
  */
 import { ammoFor, itemDef } from './items';
 import { addToBag } from './inventory';
-import { record, statsOf } from './ledger';
+import { type Kills, killsOf, record, statsOf } from './ledger';
 import { circleFree, Tile, type WarMap } from './map';
 import { centreOf, clearWalk, downhill, floorKind, flow, tileOf } from './nav';
 import { MAP_TILES, SOLDIER_HP, SOLDIER_RADIUS, TILE, WEAPONS, ZOMBIE_RADIUS } from './rules';
@@ -130,8 +130,8 @@ export interface Siege {
   board?: SiegeRow[];
   /** Where the bots hold out, and when they move on. */
   camp: { x: number; y: number; until: number } | null;
-  /** Kills on the ledger before this round: [zombies, turned]. */
-  before: Map<string, readonly [number, number]>;
+  /** Kills on the ledger before this round: [zombies, turned, by hand]. */
+  before: Map<string, readonly [number, number, Kills]>;
   /** Doors and windows as the city had them. */
   doors: readonly (readonly [number, number])[];
   /** Bites on the ledger before this round. */
@@ -428,7 +428,7 @@ function anew(w: World, old: Siege, hooks: SiegeHooks): void {
   w.armory.guns.clear(); // what was found last night is gone
   for (const s of w.soldiers.values()) {
     const st = statsOf(w.ledger, s.id);
-    g.before.set(s.id, [st.zombieKills, st.risenKills]);
+    g.before.set(s.id, [st.zombieKills, st.risenKills, killsOf(st)]);
     hooks.fresh(w, s);
     g.bites.set(s.id, st.risenBites);
   }
