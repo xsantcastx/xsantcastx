@@ -1,8 +1,7 @@
 /**
  * warfare.component.ts — `/play/warfare`: drop straight into the Ashfall war zone.
  *
- * One question before the fight, the war or Zombies vs Humans (mode-picker.component.ts). The war spawns you in Haven
- * with the Ridgeback rifle and the Warden pistol. The world is the shared simulation in sim/ (the multiplayer server will run the same
+ * You always begin in Haven, whose gates lead to the other places (sim/places.ts), with the Ridgeback rifle and the Warden pistol. The world is the shared simulation in sim/ (the multiplayer server will run the same
  * code); this component only turns keys, mouse and thumbs into a SoldierInput and draws what the
  * sim says (a Three.js scene, a 2D canvas for sight and sticks, DOM HUD plates), outside Angular's change detection.
  * Esc (or the Locker button) opens the Locker: loadout, skins and your ledger stats, with the war zone still
@@ -21,6 +20,7 @@ import { RouterLink } from '@angular/router';
 import { TranslationService } from '../translation.service';
 import { WARFARE_I18N } from './warfare.i18n';
 import { WARFARE_PLACES_I18N } from './warfare-places.i18n';
+import { WARFARE_HOME_I18N } from './warfare-home.i18n';
 import { WARFARE_BATTLE_I18N } from './warfare-battle.i18n';
 import { WarfareBattleComponent } from './battle.component';
 import type { BattleScreen } from './client/battle-view';
@@ -45,8 +45,9 @@ import type { ArenaView } from './client/arena-view';
 import { WarfareArenaComponent } from './arena.component';
 import type { ArenaOp } from './sim/arena';
 import { FrontierComponent } from './frontier/frontier.component';
+import type { HomeView } from './client/home';
 import { keepPlace, placeFromUrl } from './client/travel';
-import type { Mode, Place } from './sim/places';
+import { type Mode, type Place, TRIPS } from './sim/places';
 import { WarfareSiegeComponent } from './siege.component';
 import type { SiegeScreen } from './client/siege-view';
 import type { RaidOp } from './sim/raid';
@@ -73,7 +74,7 @@ function secondThumb(e: PointerEvent): void {
   host: { '[class.wf-siege]': "mode() === 'siege' || mode() === 'battle'", '[class.wf-battle]': "mode() === 'battle'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
-  styleUrls: ['./warfare.component.css', './warfare-skills.css'],
+  styleUrls: ['./warfare.component.css', './warfare-skills.css', './warfare-home.css'],
 })
 export class WarfareComponent {
   private readonly i18n = inject(TranslationService);
@@ -102,7 +103,14 @@ export class WarfareComponent {
   /** The night is over, or you are not on a raid: that page has the screen. */
   readonly ended = computed(() => (this.siege() ?? this.battle())?.phase === 'over' || !!this.raid());
   readonly travelled = computed(() => this.trips()[0] > 0);
-  readonly goHome = (): void => this.travel('war');
+  /** Back to Haven; out of a raid under way only after a second press, for it costs you what you found. */
+  readonly goHome = (): void => {
+    const stake = this.asking() ? null : this.game?.atStake;
+    if (stake) this.asking.set(stake); else this.travel('war');
+  };
+  readonly asking = signal<'finds' | 'gear' | null>(null);
+  /** The button that asked would keep the focus, and swallow the game's keys. */
+  stay(): void { this.asking.set(null); (document.activeElement as HTMLElement | null)?.blur?.(); }
   /** This browser gives us no 3D: say so instead of loading for ever. */
   readonly broken = signal(false);
   readonly menuOpen = signal(false);
@@ -151,8 +159,14 @@ export class WarfareComponent {
   readonly paperBg = signal('');
   /** `glow`: its colours as CSS, for the skins that shine (null for plain paint). */
   readonly skins = SKINS.map(s => ({ ...s, glow: gunGlow(s.id) }));
-  /** The other modes have no war, prices or purse: only what you carry, how you did and who is there. */
-  readonly tabs = computed((): readonly LockerTab[] => this.mode() !== 'war' ? ['loadout', 'stats', 'front'] : ['loadout', 'today', 'war', 'bounties', 'skins', 'pets', 'stats', 'front']);
+  readonly tabs: readonly LockerTab[] = ['loadout', 'today', 'war', 'bounties', 'skins', 'pets', 'stats', 'front'];
+  /** In the Raid, the Long Night or at the Front: the same book, with your soldier as they are at home. */
+  readonly away = computed(() => this.mode() !== 'war');
+  /** Whose skins, pets and record the pages show: yours here in the war, yours at home when away; null when nobody here knows. */
+  readonly own = computed((): HomeView | LockerView | null => { const v = this.view(); return this.away() ? v?.home ?? null : v; });
+  /** Away, these pages are only in Haven. */
+  readonly needsHaven = computed(() => { const k = this.tab(); return this.away() && (['today', 'war', 'bounties'].includes(k) || (['skins', 'pets', 'stats'].includes(k) && !this.own())); });
+  readonly places = TRIPS;
   /** At the Broker the tabs are his: Buy, Sell, My offers. */
   readonly marketTabs = MARKET_TABS;
   readonly marketTab = signal<MarketTab>('buy');
@@ -169,6 +183,7 @@ export class WarfareComponent {
     this.i18n.register(WARFARE_BATTLE_I18N);
     this.i18n.register(WARFARE_ZOMBIE_I18N);
     this.i18n.register(WARFARE_PLACES_I18N);
+    this.i18n.register(WARFARE_HOME_I18N);
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.touch.set(matchMedia('(pointer: coarse)').matches);
@@ -197,7 +212,7 @@ export class WarfareComponent {
     this.game?.stop();
     this.game = null;
     this.started.set(false);
-    for (const s of [this.siege, this.battle, this.raid, this.arena, this.watch, this.inspecting, this.medicine, this.throwable, this.beast, this.view]) s.set(null);
+    for (const s of [this.siege, this.battle, this.raid, this.arena, this.watch, this.inspecting, this.medicine, this.throwable, this.beast, this.view, this.asking]) s.set(null);
     this.making.set(false);
     this.canShare.set(false);
     this.posture.set('stand');
@@ -221,7 +236,7 @@ export class WarfareComponent {
           onBattle: v => this.zone.run(() => this.battle.set(v)),
           onSiege: v => this.zone.run(() => this.siege.set(v)),
           // Home or down with the Locker open: it makes way for the news.
-          onRaid: v => this.zone.run(() => { this.raid.set(v); if (v && this.menuOpen()) this.toggleMenu(); }),
+          onRaid: v => this.zone.run(() => { this.raid.set(v); this.asking.set(null); if (v && this.menuOpen()) this.toggleMenu(); }),
           t: (key, vars) => this.t(key, vars),
           touch: this.touch(),
           onMenu: () => this.zone.run(() => this.toggleMenu()),
@@ -277,6 +292,7 @@ export class WarfareComponent {
   }
 
   toggleMenu(): void {
+    if (this.asking()) { this.stay(); return; } // Esc
     const open = !this.menuOpen();
     // His page is only open while you stand with him: Esc and the Locker button lead to your own.
     if (!open && this.tab() === 'exchange') setTimeout(() => this.tab.set('loadout'));
