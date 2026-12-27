@@ -19,6 +19,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { TranslationService } from '../translation.service';
 import { WARFARE_I18N } from './warfare.i18n';
+import { WARFARE_NEWS_I18N } from './warfare-news.i18n';
 import { WARFARE_PLACES_I18N } from './warfare-places.i18n';
 import { WARFARE_HOME_I18N } from './warfare-home.i18n';
 import { WARFARE_BATTLE_I18N } from './warfare-battle.i18n';
@@ -189,6 +190,7 @@ export class WarfareComponent {
     this.i18n.register(WARFARE_ZOMBIE_I18N);
     this.i18n.register(WARFARE_PLACES_I18N);
     this.i18n.register(WARFARE_HOME_I18N);
+    this.i18n.register(WARFARE_NEWS_I18N);
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.touch.set(matchMedia('(pointer: coarse)').matches);

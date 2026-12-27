@@ -20,7 +20,7 @@ import { drainLedger, type LedgerEntry } from '../../src/app/warfare/sim/ledger'
 import { accept, decline, invite, INVITE_TTL_S, join, leave, type Party, PARTY_MAX, partyOf } from '../../src/app/warfare/sim/party';
 import type { Mode } from '../../src/app/warfare/sim/places';
 import {
-  cleanName, FRONT_SEED, LEAVE, MAX_FRONT_PLAYERS, PARTY_CODE, PROTOCOL_VERSION, sanitizeBagOp, sanitizeFrom, sanitizeInput, sanitizePartyOp, sanitizeWatch, SIM_HZ, SNAPSHOT_HZ,
+  cleanName, FRONT_ROOM, FRONT_SEED, LEAVE, MAX_FRONT_PLAYERS, PARTY_CODE, PROTOCOL_VERSION, sanitizeBagOp, sanitizeFrom, sanitizeInput, sanitizePartyOp, sanitizeWatch, SIM_HZ, SNAPSHOT_HZ,
   type BeatMsg, type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type RosterMsg, type SysMsg, type WelcomeMsg,
 } from '../../src/app/warfare/sim/protocol';
 import { openingState } from '../../src/app/warfare/sim/houses';
@@ -28,6 +28,7 @@ import { applyBagOp, bagState, heartbeat } from '../../src/app/warfare/sim/bag';
 import { HEARTBEAT_PULSE_S } from '../../src/app/warfare/sim/items';
 import { canTrade } from '../../src/app/warfare/sim/shop';
 import { battleNews, boardFor, boardKey, groundFor, isNews, lookOf, pointsNow, recordOf, kingNow, supplyNow, tracksInSight, type LookMsg, type RecordMsg } from '../../src/app/warfare/sim/online';
+import { type PlacesMsg, samePlaces } from '../../src/app/warfare/sim/places-news';
 import { siegeView } from '../../src/app/warfare/sim/siege';
 import { raidView } from '../../src/app/warfare/sim/raid';
 import { loadSoldier, saveSoldier } from '../../src/app/warfare/sim/save';
@@ -41,6 +42,7 @@ import { MemorySink, type LedgerSink } from './ledger-sink';
 import { MemoryModerationSink, type ModerationSink } from './moderation-sink';
 import { ExchangeKeeper } from './exchange-store';
 import { BASE_MS, everybody, folk, GONE_MS, matesAway, ownerOf, owns, parties, playerBy } from './party-book';
+import { placesNow, rooms } from './places';
 import { MemorySoldiers, partyCode, soldierId, SoldierVault } from './soldier-store';
 import { snapshotFor, throwsInSight } from './visibility';
 
@@ -74,6 +76,8 @@ const SLOW_EVERY = Math.round(SNAPSHOT_HZ / 2);
 const GROUND_S = 5;
 /** Seconds between looks at the day's board for each player, and between writing it and the Hall of Fame down. */
 const RECAP_S = 5, FAME_S = 5, FAME_SAVE_S = 30;
+/** Seconds between looks at the other places for whoever is in Haven (places.ts). */
+const PLACES_S = 5;
 /** A client that sends this many over-limit messages in a row is dropped. */
 const ABUSE_KICK = 600;
 
@@ -189,6 +193,9 @@ export interface Player {
   news: LedgerEntry[];
   recordAt: number;
   market: string;
+  /** What goes on in the other places, and when we last looked. */
+  places: PlacesMsg;
+  placesAt: number;
   /** At the war screen (sim/warscreen.ts): where their camera is; when pictures and the last hour last went out; and their presses' allowance. */
   watch: Viewer | null;
   camAt: number;
@@ -197,7 +204,7 @@ export interface Player {
 }
 
 /** Everything a client has to be told again when it (re)connects. */
-const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', siege: '', raid: '', mates: '', toBase: false, battle: new Map<string, string>(), fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
+const untold = () => ({ lastMe: null, bagSent: '', stashSent: 0, looks: new Map<string, string>(), thrown: new Set<number>(), tracks: new Set<number>(), piles: new Set<number>(), groundAt: 0, groundKey: '', ground: '', board: '', supply: '', king: 'null', points: '', arena: '', siege: '', raid: '', mates: '', toBase: false, battle: new Map<string, string>(), fame: '', fameAt: 0, news: [] as LedgerEntry[], recordAt: 0, market: '', places: {} as PlacesMsg, placesAt: -Infinity, queue: [] as InputMsg[], low: Infinity, lagFrom: 0, excess: 0, lastSeq: 0, ack: 0, silent: 0, watch: null as Viewer | null, camAt: 0, recapAt: 0 });
 const IDLE_INPUT: InputMsg = { seq: 0, mx: 0, my: 0, aim: 0, fire: false, reload: false, swap: null };
 
 /** Bag actions a client may send per second; more are dropped (a drag is one or two). */
@@ -253,6 +260,7 @@ export class FrontRoom extends Room {
       this.world.fame = fame;
       this.world.exchange = frontConfig.exchange.book;
     }
+    rooms.add(this);
     this.fameRev = this.world.fame.rev;
     this.onMessage('input', (client: Client, raw: unknown) => this.onInput(client, raw));
     this.onMessage('chat', (client: Client, raw: unknown) => this.onChat(client, raw));
@@ -350,6 +358,7 @@ export class FrontRoom extends Room {
   }
 
   async onDispose(): Promise<void> {
+    rooms.delete(this);
     if (!this.closing) { arenaVoid(this.world); for (const p of this.players.values()) this.save(p, true); }
     this.saveFame();
     this.closing = true;
@@ -610,6 +619,11 @@ export class FrontRoom extends Room {
       if (canTrade(me)) {
         const key = `${this.world.exchange.rev}:${barred(this.world, me)}`;
         if (key !== p.market) { p.market = key; client.send('market', marketFor(this.world, me)); }
+        if (this.roomName === FRONT_ROOM && t - p.placesAt >= PLACES_S) {
+          p.placesAt = t;
+          const places = placesNow(t);
+          if (!samePlaces(places, p.places)) { p.places = places; client.send('places', places); }
+        }
       }
       if (t - p.beatAt >= HEARTBEAT_PULSE_S) {
         p.beatAt = t;

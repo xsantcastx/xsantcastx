@@ -20,6 +20,7 @@ import { recapView } from '../sim/recap';
 import { camFor, newViewer, SCREEN, type TapeEvent, type Viewer } from '../sim/warscreen';
 import { type Shown, WarTape, type WatchView } from './watch';
 import { FrontNet, frontServerUrl, goSolo, playingSolo } from './net';
+import { PlacesNews } from './places-news';
 import { MACHINE_BAR, MACHINE_BAR_COLOR } from './machines3d';
 import { WarScene } from './scene3d';
 import { battleNotice, battleScreen, type BattleScreen, battleWay } from './battle-view';
@@ -385,6 +386,8 @@ export class WarfareGame {
   private readonly chat: ChatPanel;
   /** First steps (guide.ts). Offline only: it reads this front's own ledger. */
   private readonly guide = new Guide();
+  /** What goes on beyond Haven's gates. */
+  private readonly beyond: PlacesNews;
   /** The two lines about your creature (guide.ts), online too. */
   private readonly formHints = new FormHints();
   private readonly beast: BeastHud;
@@ -446,6 +449,7 @@ export class WarfareGame {
     this.view.machines.landed = (what, at) => { this.quake(at, 0.8); this.sound.machines.landed(what, at); };
     void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => { this.shown = true; host.onReady(); this.sayGun(); }); }); // one frame later, so it is drawn
     this.dom = new WarHud(host.hud);
+    this.beyond = new PlacesNews(host.t, clock);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
     this.social = this.net ? new NetSocial(this.net, host.t, ME, host.mode) : new LocalSocial(this.world, host.t, ME);
     this.social.onNews = line => this.tell(line);
@@ -1053,6 +1057,7 @@ export class WarfareGame {
       this.collectPay();
       this.guide.next.update(dt, this.me.inSafe, { arena: !!this.pit, judge: this.sawJudge, claim: bannerOf(this.me).caps > 0, friend: this.friendHere() });
     }
+    this.beyond.see(ME, this.world.time, this.round, this.field, this.trip);
     this.formHints.update(dt, canTurn(this.world, this.me), !!beastOn(this.me), this.shown && !this.treeOpen && !this.bag.isOpen && !this.menu && !this.watching && !this.inspecting);
     this.news = { killed: false, looted: false, traded: false };
     if (this.war && !this.world.raid && this.world.time - this.keptAt >= 2) { this.keptAt = this.world.time; keepBuild(this.world, this.me); }
@@ -2405,8 +2410,29 @@ export class WarfareGame {
   private drawRoadHint(): boolean {
     const to = this.atRoad(), g = GATES.find(q => q.id === to);
     if (!g) return false;
-    this.prompt(g.x, g.y, -0.45, 'E', this.host.t('warfare.place.go', { place: this.host.t(`warfare.place.${to}`) }));
+    const box = this.prompt(g.x, g.y, -0.45, 'E', this.host.t('warfare.place.go', { place: this.host.t(`warfare.place.${to}`) }));
+    this.under(box, this.beyond.line(g.id, this.net?.places, this.world.time));
     return true;
+  }
+
+  /** One small line under a prompt, or over it where buttons leave it more room, on a plate of its own so it reads on any ground. */
+  private under(box: { x0: number; y0: number; x1: number; y1: number }, line: string): void {
+    const g = this.ctx, px = 14, h = 22, mid = (box.x0 + box.x1) / 2;
+    g.font = `600 ${px}px Alegreya, Georgia, "Times New Roman", serif`;
+    const full = Math.ceil(g.measureText(line).width) + 16;
+    // How far it may reach to each side at this height.
+    const room = (y: number) => {
+      let lo = 8, hi = this.w - 8;
+      for (const b of this.keepOut) if (b.y0 < y + h && b.y1 > y) { if ((b.x0 + b.x1) / 2 < mid) lo = Math.max(lo, b.x1 + 4); else hi = Math.min(hi, b.x0 - 4); }
+      return { y, lo, hi: y < 0 || y + h > this.h ? lo : hi };
+    };
+    const [below, above] = [room(box.y1 + 2), room(box.y0 - h - 2)];
+    const at = below.hi - below.lo >= Math.min(full, above.hi - above.lo) ? below : above, w = Math.min(full, at.hi - at.lo);
+    if (w < 80) return;
+    const x = Math.max(at.lo + w / 2, Math.min(at.hi - w / 2, mid));
+    g.fillStyle = 'rgba(12,9,7,0.78)'; g.fillRect(x - w / 2, at.y, w, h);
+    text(g, line, x, at.y + 15, px, '#d8cbb0', 'center', w - 12);
+    this.tagBoxes.push({ x0: x - w / 2, y0: at.y, x1: x + w / 2, y1: at.y + h, out: true });
   }
 
   private drawStashHint(): boolean {
@@ -2789,6 +2815,8 @@ export class WarfareGame {
     if (pal) return { text: t(`warfare.next.team${this.host.touch ? 'Touch' : ''}`, { name: pal.name }), tone: 'info' };
     if (this.guide.step) return { text: t(`warfare.guide.${this.guide.step}${this.host.touch ? 'Touch' : ''}`), tone: 'info' };
     if (this.guide.next.step) return { text: t(`warfare.next.${this.guide.next.step}`), tone: 'info' }; // its arrow is up: the words stay with it
+    const far = this.beyond.notice(this.net?.places, now, me.inSafe && this.trades && now >= me.combatUntil && !this.atRoad() && !this.killLine && !this.bag.isOpen);
+    if (far) return { text: far, tone: 'info' };
     if (now < me.shieldUntil) return { text: t('warfare.shield'), tone: 'warn' };
     const sky = weatherAt(now);
     if (sky.untilChange < WEATHER.warn && sky.next !== sky.sky) return { text: t(`warfare.sky.soon.${sky.next}`, { time: clock(sky.untilChange) }), tone: 'warn' };
