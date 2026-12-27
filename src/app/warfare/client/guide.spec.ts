@@ -1,11 +1,15 @@
 import { createWorld, addSoldier } from '../sim/world';
-import { FormHints, Guide, Next, type NextNews } from './guide';
+import { WARFARE_PLACES_I18N } from '../warfare-places.i18n';
+import { FormHints, GATE_STEPS, Guide, Next, type NextNews } from './guide';
+import { sawPlace } from './travel';
 
 const NOTHING: NextNews = { arena: false, judge: false, claim: false, friend: null };
 
 describe('Warfare guide: what comes after the first steps', () => {
-  const keep = ['xw.guide', 'xw.next', 'xw.form'].map(k => [k, localStorage.getItem(k)] as const);
-  beforeEach(() => { localStorage.removeItem('xw.guide'); localStorage.removeItem('xw.next'); localStorage.removeItem('xw.form'); });
+  const KEYS = ['xw.guide', 'xw.next', 'xw.form', 'xw.places'];
+  const keep = KEYS.map(k => [k, localStorage.getItem(k)] as const);
+  beforeEach(() => KEYS.forEach(k => localStorage.removeItem(k)));
+  const beenEverywhere = () => GATE_STEPS.forEach(sawPlace);
   afterAll(() => keep.forEach(([k, v]) => (v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v))));
 
   it('ticks "carry it home" only with something found in this life, never by a new visit or a respawn in Haven', () => {
@@ -40,9 +44,67 @@ describe('Warfare guide: what comes after the first steps', () => {
     g.set(false);
     g.next.update(1, true, NOTHING);
     expect(g.next.step).toBeNull();
+    const again = new Guide(); // and it stays skipped
+    again.next.update(1, true, NOTHING);
+    expect(again.next.step).toBeNull();
+  });
+
+  it('leads to each gate you have not been through, one at a time and only in Haven', () => {
+    const seen: (string | null)[] = [];
+    for (let i = 0; i < 5; i++) {
+      const n = new Next(); // every trip starts a new world, and so does a reload
+      n.begin();
+      n.update(1, false, { ...NOTHING, claim: true });
+      expect(n.step).toBeNull();
+      n.update(1, true, NOTHING);
+      seen.push(n.step);
+      const me = addSoldier(createWorld(1), 'me', 'Me', false);
+      if (i < 4) {
+        expect(n.target(me)?.name).toBe(`warfare.place.${n.step}`);
+        expect(WARFARE_PLACES_I18N[`warfare.next.${n.step}`]).toBeDefined();
+        expect(n.pay > 0).toBe(n.step === 'siege' || n.step === 'battle');
+        sawPlace(GATE_STEPS[i]);
+      }
+    }
+    expect(seen).toEqual(['raid', 'base', 'siege', 'battle', 'arena']);
+  });
+
+  it('lets a gate rest once it was said, and says it again on the next visit until you have been there', () => {
+    const n = new Next();
+    n.begin();
+    for (let i = 0; i < 45; i++) n.update(1, true, NOTHING);
+    expect(n.step).toBe('base');
+    const again = new Next();
+    again.update(1, true, NOTHING);
+    expect(again.step).toBe('raid');
+  });
+
+  it('tells whoever finished the first steps before there were gates about them, and nothing else over again', () => {
+    for (const old of [null, '["arena","judge","claim"]']) {
+      localStorage.setItem('xw.guide', '7');
+      if (old) localStorage.setItem('xw.next', old); else localStorage.removeItem('xw.next');
+      localStorage.removeItem('xw.places');
+      const g = new Guide();
+      g.next.update(1, true, NOTHING);
+      expect(g.next.step).toBe('raid');
+      beenEverywhere();
+      const after = new Guide();
+      after.next.update(1, true, NOTHING);
+      expect(after.next.step).toBeNull();
+    }
+  });
+
+  it('counts a gate you found before the first steps were over', () => {
+    sawPlace('raid');
+    sawPlace('war');
+    const n = new Next();
+    n.begin();
+    n.update(1, true, NOTHING);
+    expect(n.step).toBe('base');
   });
 
   it('names the Arena and the Judge in Haven, and only the territory out in the streets', () => {
+    beenEverywhere();
     const n = new Next();
     n.begin();
     n.update(1, true, NOTHING);
@@ -57,6 +119,7 @@ describe('Warfare guide: what comes after the first steps', () => {
   });
 
   it('gives up on a step nobody wants, and remembers it on the next visit', () => {
+    beenEverywhere();
     const n = new Next();
     n.begin();
     for (let i = 0; i < 80; i++) n.update(1, true, NOTHING);

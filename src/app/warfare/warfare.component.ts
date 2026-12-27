@@ -45,7 +45,7 @@ import type { ArenaView } from './client/arena-view';
 import { WarfareArenaComponent } from './arena.component';
 import type { ArenaOp } from './sim/arena';
 import { FrontierComponent } from './frontier/frontier.component';
-import { keepPlace, placeFromUrl } from './client/travel';
+import { keepPlace, placeFromUrl, sawPlace } from './client/travel';
 import type { Mode, Place } from './sim/places';
 import { WarfareSiegeComponent } from './siege.component';
 import type { SiegeScreen } from './client/siege-view';
@@ -211,6 +211,7 @@ export class WarfareComponent {
   /** Into the world of this place. Your base has a page of its own (frontier.component.ts), shown by the template. */
   private enter(place: Place): void {
     this.place.set(place);
+    sawPlace(place);
     if (place === 'base' || this.game) return;
     const mode = place;
     this.zone.runOutsideAngular(() => {
