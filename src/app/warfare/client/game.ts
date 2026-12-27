@@ -2202,7 +2202,8 @@ export class WarfareGame {
     }
     const m = (x: number, y: number) => metres(Math.hypot(x - me.x, y - me.y));
     const { next } = this.guide, step = this.guide.step ? this.guide.target(this.world, me) : next.target(me);
-    const way = step && { x: step.x, y: step.y, color: '255, 206, 96', label: t('warfare.way.prey', { name: t(step.name), m: m(step.x, step.y) }), named: !HAVEN_KEEPERS.some(k => step.name.endsWith(`.${k.id}`)) };
+    // At the gate itself its own plate says it.
+    const way = step && step.name !== `warfare.place.${this.atRoad()}` && { x: step.x, y: step.y, color: '255, 206, 96', label: t('warfare.way.prey', { name: t(step.name), m: m(step.x, step.y) }), named: !HAVEN_KEEPERS.some(k => step.name.endsWith(`.${k.id}`)) };
     // Beside a keeper or the stash the button to talk stands where the arrows would; only the guide's own arrow stays, or its line says to follow nothing.
     if (this.atKeeper() || this.atStash()) return way && m(way.x, way.y) > 3 ? [way] : out;
     const c = MAP_PX / 2;

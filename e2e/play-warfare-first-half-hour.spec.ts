@@ -17,10 +17,10 @@ test('after the first steps the guide names a gate, once been there the next, th
   await page.goto('/play/warfare');
   await expect.poll(() => page.evaluate(() => '__warfare' in window), { timeout: 60_000 }).toBeTruthy();
   const chip = page.locator('.wf-h-chip');
-  await expect(chip).toContainText('Go on the Raid', { timeout: 60_000 });
+  await expect(chip).toContainText('The Raid: grab loot', { timeout: 60_000 });
   await page.evaluate(() => localStorage.setItem('xw.places', '["raid","base","siege"]'));
   await page.reload();
-  await expect(chip).toContainText('Go to the Front', { timeout: 60_000 });
+  await expect(chip).toContainText('The Front: take zones', { timeout: 60_000 });
   await page.evaluate(() => localStorage.setItem('xw.places', '["raid","base","siege","battle"]'));
   await page.reload();
   await expect(chip).toContainText('Lucky runs the Arena', { timeout: 60_000 });

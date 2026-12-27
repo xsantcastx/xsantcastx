@@ -33,7 +33,7 @@ date: 2026-12-22
    after 40 s, is back on the next visit, and is over for good once you have been there on this device, however you found it.
    Whoever finished or skipped the first steps before the gates were there hears about them too. (2026-12-27)
    In each place the first line says what to press: the Raid "Search a crate: press E", then the way out; the Long Night
-   "Shoot the zombies, stay together"; the Front "Follow the arrow and stand in the circle", until your side holds a zone;
+   "Shoot the zombies!"; the Front "Follow the arrow and stand in the circle", until your side holds a zone;
    Your Base points at every button until the first raids are won.
 6. Then what nobody finds alone, the same way and only where you are: Lucky's Arena and the Judge in
    Haven, the nearest territory out in the streets. Done by doing it, or gone after 75 s. (2026-12-24)

@@ -159,7 +159,7 @@
 .wf-h-risen ~ .wf-touch-btns .wf-btn:not([data-testid='wf-use']) { display: none; }
 /* In Zombies vs Humans there is no Haven to go home to. */
 :host(.wf-siege) .wf-h-risen ~ .wf-touch-btns { display: none; }
-@media (min-height: 600px) {
+@media (min-height: 600px), (max-width: 600px) and (min-height: 521px) {
   .wf-touch-btns {
     right: max(12px, env(safe-area-inset-right));
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 160px);

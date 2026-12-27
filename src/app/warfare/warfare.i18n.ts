@@ -742,7 +742,7 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.secret.gave': { en: 'The old machine gave something up', es: 'La vieja máquina ha soltado algo' },
   'warfare.siege.ready': { en: 'Night falls in {{time}} · one of you will turn', es: 'La noche cae en {{time}} · uno de vosotros se transformará' },
   'warfare.siege.readyEager': { en: 'Night falls in {{time}} · you turn first', es: 'La noche cae en {{time}} · tú te transformas primero' },
-  'warfare.siege.dusk': { en: 'Shoot the zombies, stay together · {{n}} humans · dawn in {{time}}', es: 'Disparad a los zombis, seguid juntos · {{n}} humanos · amanece en {{time}}' },
+  'warfare.siege.dusk': { en: 'Shoot the zombies! {{n}} humans · dawn in {{time}}', es: '¡Dispara a los zombis! {{n}} humanos · amanece en {{time}}' },
   'warfare.siege.night': { en: 'Wave {{wave}} · {{n}} humans · dawn in {{time}}', es: 'Oleada {{wave}} · {{n}} humanos · amanece en {{time}}' },
   'warfare.siege.alone': { en: 'You are the last human · dawn in {{time}}', es: 'Eres el último humano · amanece en {{time}}' },
   'warfare.siege.hunt': { en: 'You are one of the dead · {{n}} humans left · dawn in {{time}}', es: 'Eres uno de los muertos · quedan {{n}} humanos · amanece en {{time}}' },
