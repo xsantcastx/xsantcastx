@@ -21,10 +21,10 @@ export function paintWorld(cv: HTMLCanvasElement, w: number, h: number, at: Spot
   };
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.lineJoin = 'round'; g.lineCap = 'round';
-  const { base, raid, battle, siege, war, ashfall } = at;
+  const { base, raid, battle, siege, war } = at;
   // The town: between the four roads' ends.
   const L = base.x + base.w * 0.82, R = raid.x + raid.w * 0.12, T = battle.y + battle.h * 0.8, B = siege.y + siege.h * 0.2;
-  const c = { x: w / 2, y: (Math.min(war.y, ashfall.y) + Math.max(war.y + war.h, ashfall.y + ashfall.h)) / 2 };
+  const c = mid(war);
 
   // West, open land: hills, pines, and the palisade round your base.
   for (let i = 0; i < w / 14; i++) {
@@ -37,7 +37,9 @@ export function paintWorld(cv: HTMLCanvasElement, w: number, h: number, at: Spot
   for (let y = pale.y; y <= pale.y + pale.h; y += 7) for (const x of [pale.x, pale.x + pale.w]) line([[x, y - 3], [x, y + 3]], `rgba(${INK},0.7)`, 3);
 
   // North, the front: churned earth, shell holes and two lines of trench.
-  g.fillStyle = `rgba(${INK},0.12)`; g.fillRect(0, 0, w, T);
+  const mud = g.createLinearGradient(0, 0, 0, T);
+  mud.addColorStop(0, `rgba(${INK},0.3)`); mud.addColorStop(1, `rgba(${INK},0)`);
+  g.fillStyle = mud; g.fillRect(0, 0, w, T);
   for (let i = 0; i < w / 22; i++) {
     const x = r() * w, y = r() * T, s = 3 + r() * 6;
     g.fillStyle = `rgba(${INK},0.3)`; g.beginPath(); g.ellipse(x, y, s, s * 0.5, 0, 0, Math.PI * 2); g.fill();
@@ -52,8 +54,8 @@ export function paintWorld(cv: HTMLCanvasElement, w: number, h: number, at: Spot
   const step = Math.max(17, Math.min(26, w / 34));
   for (let y = T + 6; y < B - step * 0.6; y += step) for (let x = L + 4; x < R - step * 0.6; x += step) {
     const far = Math.hypot((x - c.x) / (R - L), (y - c.y) / (B - T)) * 2, s = step * 0.7;
-    if (r() < far * 0.35) continue;
-    g.fillStyle = `rgba(${INK},${0.42 - far * 0.12})`;
+    if (r() < far * 0.25) continue;
+    g.fillStyle = `rgba(${INK},${0.55 - far * 0.12})`;
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + s, y);
     if (r() < 0.45) { g.lineTo(x + s, y + s * 0.4); g.lineTo(x + s * 0.55, y + s * 0.6); } else g.lineTo(x + s, y + s);
     g.lineTo(x + s * (0.3 + r() * 0.4), y + s); g.lineTo(x, y + s); g.closePath(); g.fill();
