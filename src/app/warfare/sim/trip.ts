@@ -23,6 +23,9 @@ export const PAY = {
   xp: 1,
 } as const;
 
+/** Keeping a base pays its owner this once a day, by the level of its heart. */
+export const BASE_PAY: Readonly<Record<number, number>> = { 1: 40, 2: 60, 3: 80 };
+
 const paid = (scrap: number, most: number): TripPay => { const n = Math.max(0, Math.min(most, Math.round(scrap))); return { scrap: n, xp: Math.round(n * PAY.xp) }; };
 
 /** A night's pay: the row on the board, and who won. Whoever was there from the start and did nothing gets the least. */
