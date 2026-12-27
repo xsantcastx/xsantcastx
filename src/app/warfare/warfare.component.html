@@ -328,7 +328,7 @@
                         </ol>
                       } @else { <p class="wf-l-note">{{ t('warfare.season.nobody') }}</p> }
                     </div>
-                    <div class="wf-w-hall">
+                    <div class="wf-w-hall" [class.wf-w-how]="!s.champions.length">
                       @if (s.champions.length) {
                         <h3>{{ t('warfare.season.champions') }}</h3>
                         @for (c of s.champions; track c.n) { <p [class.you]="c.top[0].id === 'me'"><b>{{ c.top[0].name }}</b><em>{{ c.top[0].pts.toLocaleString() }}</em><span>{{ t('warfare.season.of', { n: c.n }) }}@if (c.killer; as k) { · {{ t('warfare.season.killer', { name: k.name, n: k.kills }) }} }</span></p> }
