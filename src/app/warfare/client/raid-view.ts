@@ -15,7 +15,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 export type RaidScreen =
   | { phase: 'wait'; text: string }
   | { phase: 'ready'; /** Your own main gun. */ gun: string }
-  | { phase: 'over'; out: boolean; own: boolean; late: boolean; /** Who got you, when it was somebody. */ by: string | null; scrap: number; finds: Find[]; /** Finds there was no room for on the page. */ more: number };
+  | { phase: 'over'; out: boolean; own: boolean; late: boolean; /** Who got you, when it was somebody. */ by: string | null; scrap: number; /** Experience it brought. */ xp: number; finds: Find[]; /** Finds there was no room for on the page. */ more: number };
 
 /** Finds a small screen has room for, the rarest first. */
 const FINDS = 8;
@@ -25,7 +25,29 @@ export function raidScreen(v: RaidView | null, me: Soldier): RaidScreen | null {
   if (v.phase === 'ready' || !v.result) return { phase: 'ready', gun: me.guns[0].id };
   const r = v.result, rank = (f: Find) => rarityRank(itemDef(f.id)?.rarity ?? 'common');
   const finds = [...r.finds].sort((a, b) => rank(b) - rank(a)), shown = finds.length > FINDS ? FINDS - 1 : FINDS;
-  return { phase: 'over', out: v.phase === 'home', own: r.own, late: !!r.late, by: v.phase === 'lost' && !r.late ? me.killedBy : null, scrap: r.scrap, finds: finds.slice(0, shown), more: Math.max(0, finds.length - shown) };
+  return { phase: 'over', out: v.phase === 'home', own: r.own, late: !!r.late, by: v.phase === 'lost' && !r.late ? me.killedBy : null, scrap: r.scrap, xp: r.xp ?? 0, finds: finds.slice(0, shown), more: Math.max(0, finds.length - shown) };
+}
+
+// ── One line in Haven about what you brought ───────────────────────────────
+
+/** Milliseconds it stays, from when Haven is on the screen. */
+const WORD_MS = 12_000;
+/** Kept between two worlds: the page goes from one to the other without a reload (warfare.component.ts `travel`). */
+let word: { key: string; n: number; until: number } | null = null;
+
+/** A raid ended: Haven will say where the finds are. One you lost leaves the word of the one before it: those finds are still there. */
+export function keepWord(v: RaidView | null): void {
+  const r = v?.phase === 'home' ? v.result : null, has = (to: Find['to']) => !!r?.finds.some(f => f.to === to);
+  const key = has('stash') ? has('bag') ? 'both' : 'stash' : has('bag') ? 'bag' : r?.scrap ? 'scrap' : null;
+  if (key) word = { key, n: r!.scrap, until: 0 };
+}
+
+/** What Haven says now, `now` in milliseconds; null when there is nothing, or it was said. */
+export function homeWord(now: number, t: T): { text: string; tone: ChipTone } | null {
+  if (!word) return null;
+  word.until ||= now + WORD_MS;
+  if (now > word.until) { word = null; return null; }
+  return { text: t(`warfare.place.finds.${word.key}`, { n: word.n.toLocaleString() }), tone: 'info' };
 }
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

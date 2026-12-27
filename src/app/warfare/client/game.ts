@@ -62,6 +62,7 @@ import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/sho
 import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challenges';
 import { atCrate, nextSupplyIn, SUPPLY } from '../sim/supply';
 import { loadSoldier, saveSoldier } from '../sim/save';
+import { leaveInside } from './travel';
 import { firstOnline, readHall, readProfile, writeHall, writeProfile } from './profile';
 import { type FameView, readFame } from '../sim/fame';
 import { bannerOf, holdsIt, payOf, TERRITORIES, TERRITORY, territoryAt } from '../sim/territory';
@@ -90,7 +91,7 @@ import { ANVIL, anvilAt, ashOf, atAnvil, type Forged, forge, levelInHand, nextCo
 import { lanternHere, secretFall } from '../sim/secret';
 import { SIEGE, siegeStart, type SiegeView, siegeView } from '../sim/siege';
 import { BATTLE_ROOM, FRONT_ROOM, RAID_ROOM, SIEGE_ROOM } from '../sim/protocol';
-import { raidNotice, type RaidScreen, raidScreen, waysOut } from './raid-view';
+import { homeWord, keepWord, raidNotice, type RaidScreen, raidScreen, waysOut } from './raid-view';
 import { RAID, type RaidPhase, type RaidView, raidView, unsettled } from '../sim/raid';
 import { PARTY_MAX, sameParty } from '../sim/party';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
@@ -521,7 +522,7 @@ export class WarfareGame {
   stop(): void {
     this.running = false;
     this.tree?.stop();
-    this.save();
+    this.save(true);
     this.net?.close();
     cancelAnimationFrame(this.raf);
     for (const c of this.cleanups) c();
@@ -630,7 +631,8 @@ export class WarfareGame {
   }
 
   /** Offline, your soldier lives on this device (profile.ts). */
-  private save(): void {
+  private save(leaving = false): void {
+    if (this.net && this.trip?.phase === 'in' && leaving) leaveInside();
     if (this.net || !this.war || unsettled(this.me)) return; // on a raid nothing is written until it is over
     this.savedAt = this.world.time;
     writeProfile(saveSoldier(this.world, this.me));
@@ -1423,7 +1425,7 @@ export class WarfareGame {
         this.feedback.clear(); this.gains = []; this.hitArcs = []; this.killLine = null; this.nextLines.length = 0;
         this.camX = me.x; this.camY = me.y;
         this.view.jump();
-      } else if (this.tripWas === 'in') { this.tripLine = null; this.save(); }
+      } else if (this.tripWas === 'in') { this.tripLine = null; this.save(); keepWord(this.trip); }
       this.tripWas = now;
     }
     const v: RaidScreen | null = now !== 'in' && away ? { phase: 'wait', text: this.host.t(`warfare.net.${net.loss ?? (net.status === 'online' ? 'connecting' : net.status)}`, { s: net.waited }) } : raidScreen(this.trip, me);
@@ -2676,6 +2678,8 @@ export class WarfareGame {
     if (mark?.id === ME) return { text: t('warfare.supply.marked', { time: clock(mark.until - now) }), tone: 'alert' };
     // Breathing this kills: it comes before everything else about where you are.
     if (irradiated(now, me.x, me.y)) return { text: t(masked(me) ? 'warfare.melt.masked' : 'warfare.melt.in'), tone: 'alert' };
+    const brought = this.shown && !this.world.raid ? homeWord(performance.now(), t) : null;
+    if (brought) return brought;
     // Your first time as a creature: its keys, before anything that can wait.
     const form = this.formHints.now && formOf(me);
     if (form) return { text: t(`warfare.guide.form.${this.formHints.now}${this.host.touch ? 'Touch' : ''}`, { name: t(`warfare.item.form_${form}`), hit: t(`warfare.form.${form}.hit`), move: t(`warfare.form.${form}.move`) }), tone: 'info' };
@@ -2938,7 +2942,7 @@ export class WarfareGame {
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
     on(window, 'keyup', e => this.keys.delete(e.code));
-    on(window, 'pagehide', () => this.save());
+    on(window, 'pagehide', () => this.save(true));
     on(window, 'blur', () => this.letGo());
 
     const c = this.canvas;

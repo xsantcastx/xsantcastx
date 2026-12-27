@@ -11,5 +11,10 @@ export const WARFARE_PLACES_I18N: Readonly<Record<string, { en: string; es: stri
   'warfare.place.base.does': { en: 'Build it up and raid your neighbours', es: 'Constrúyela y ataca a tus vecinos' },
   'warfare.place.go': { en: 'Go to {{place}}', es: 'Ir a {{place}}' },
   'warfare.place.going': { en: 'On the way to {{place}}…', es: 'De camino a {{place}}…' },
+  'warfare.place.finds.stash': { en: 'Your finds are in the stash', es: 'Tus hallazgos están en el baúl' },
+  'warfare.place.finds.bag': { en: 'Your finds are in your bag', es: 'Tus hallazgos están en la mochila' },
+  'warfare.place.finds.both': { en: 'Your finds are in the stash and in your bag', es: 'Tus hallazgos están en el baúl y en la mochila' },
+  'warfare.place.finds.scrap': { en: 'You brought home {{n}} Scrap', es: 'Has traído {{n}} de chatarra' },
+  'warfare.raid.xp': { en: '+{{n}} experience', es: '+{{n}} de experiencia' },
   'warfare.place.home': { en: 'Back to Haven', es: 'Volver a Haven' },
 };

@@ -16,6 +16,10 @@ button {
 button:hover { color: rgb(255 226 168); filter: brightness(1.12); }
 button:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; }
 .r-go { color: rgb(255 236 200); background: linear-gradient(rgb(150 74 24), rgb(84 34 10)); }
+/* The one next thing to press. */
+.r-glow { animation: r-glow 1.8s ease-in-out infinite; }
+@keyframes r-glow { from, to { box-shadow: inset 0 1px 0 rgb(255 214 150 / 0.5), 0 0 0 1px rgb(255 190 90 / 0.6), 0 0 10px rgb(255 150 50 / 0.4); } 50% { box-shadow: inset 0 1px 0 rgb(255 214 150 / 0.5), 0 0 0 1px rgb(255 214 122), 0 0 24px 4px rgb(255 160 60 / 0.75); } }
+@media (prefers-reduced-motion: reduce) { .r-glow { animation: none; box-shadow: 0 0 0 1px rgb(255 214 122), 0 0 18px rgb(255 160 60 / 0.6); } }
 
 .r-pick { display: flex; gap: clamp(8px, 2vw, 18px); width: 100%; }
 .r-pick button { flex: 1 1 0; min-width: 0; min-height: clamp(96px, 26vh, 190px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(4px, 1vh, 10px); padding: clamp(8px, 1.8vh, 18px) 14px; }
@@ -25,6 +29,8 @@ button:focus-visible { outline: 3px solid var(--wf-ember); outline-offset: 2px; 
 .r-gun img { width: clamp(40px, 8vh, 64px); height: clamp(20px, 4vh, 32px); object-fit: contain; }
 .r-change { min-height: 44px; }
 
+.r-pay { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px clamp(12px, 3vw, 28px); }
+.r-xp { font: 700 clamp(18px, 3.8vh, 28px)/1.4 var(--wf-display); color: rgb(120 214 232); }
 .r-scrap { display: flex; align-items: center; gap: 8px; font: 700 clamp(18px, 3.8vh, 28px)/1 var(--wf-display); color: rgb(255 214 122); }
 .r-scrap img { width: 1.4em; height: 1.4em; object-fit: contain; }
 .r-lost .r-scrap span { color: rgb(190 160 140); text-decoration: line-through 2px rgb(214 74 56); }

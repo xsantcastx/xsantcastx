@@ -1,6 +1,6 @@
 /**
  * raid.component.ts: the Raid on the page (rules: sim/raid.ts, words: client/raid-view.ts). At the gate two buttons:
- * the free kit or your own gear. Afterwards what became of your finds, and going again.
+ * the free kit or your own gear. Afterwards what became of your finds, then home to Haven, or in again.
  */
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { TranslationService } from '../translation.service';
@@ -21,8 +21,11 @@ import type { RaidOp } from './sim/raid';
           @if (v.late) { {{ t('warfare.raid.lateWhy') }}. } @else if (v.by) { {{ t('warfare.dead.by', { name: v.by }) }}. }
           {{ t(!v.finds.length && !v.scrap ? 'warfare.raid.nothing' : v.out ? 'warfare.raid.kept' : 'warfare.raid.gone') }}
         </p>
-        @if (v.scrap) {
-          <p class="r-scrap" data-testid="wf-raid-scrap"><img src="/assets/warfare/icons/scrap.webp" alt=""><span>{{ v.out ? '+' : '' }}{{ v.scrap.toLocaleString() }} {{ t('warfare.item.scrap') }}</span></p>
+        @if (v.scrap || v.xp) {
+          <div class="r-pay">
+            @if (v.scrap) { <p class="r-scrap" data-testid="wf-raid-scrap"><img src="/assets/warfare/icons/scrap.webp" alt=""><span>{{ v.out ? '+' : '' }}{{ v.scrap.toLocaleString() }} {{ t('warfare.item.scrap') }}</span></p> }
+            @if (v.xp) { <p class="r-xp" data-testid="wf-raid-xp">{{ t('warfare.raid.xp', { n: v.xp.toLocaleString() }) }}</p> }
+          </div>
         }
         @if (v.finds.length) {
           <ul>
@@ -37,8 +40,8 @@ import type { RaidOp } from './sim/raid';
         }
         <p class="r-safe">{{ t(!v.own ? 'warfare.raid.safe' : v.out ? 'warfare.raid.safeOwn' : 'warfare.raid.lostOwn') }}</p>
         <div class="r-foot">
-          <button type="button" data-testid="wf-home" (click)="leave.emit()">{{ t('warfare.place.home') }}</button>
-          <button type="button" class="r-go" data-testid="wf-raid-again" (click)="act()({ op: 'raid', do: 'ready' })">{{ t('warfare.raid.again') }}</button>
+          <button type="button" class="r-go r-glow" data-testid="wf-home" (click)="leave.emit()">{{ t('warfare.place.home') }}</button>
+          <button type="button" data-testid="wf-raid-again" (click)="act()({ op: 'raid', do: 'ready' })">{{ t('warfare.raid.again') }}</button>
         </div>
       </section>
     } @else {

@@ -1,5 +1,5 @@
 /**
- * raid.ts: the Raid, a mode beside the war: go into a sealed part of Ashfall, fill your bag, and reach a way out before the
+ * raid.ts: the Raid, a trip out of Haven (sim/places.ts): go into a sealed part of Ashfall, fill your bag, and reach a way out before the
  * filter in your mask is spent. Get out and what you found is yours; die or stay too long and it is gone.
  *
  * The genre's rules (researched 2026-12-24: Escape from Tarkov, ARC Raiders, Marathon, Dark and Darker), cut down to
@@ -9,7 +9,8 @@
  * moment you press the button, and so do your friends.
  *
  * It is the soldier of the war who goes in. With their own gear they risk what they carry; with the free kit their own
- * things stay at home and only what they find is at stake. Their stash (sim/stash.ts) is never at risk.
+ * things stay at home and only what they find is at stake; what they learn in there is theirs either way. Their stash
+ * (sim/stash.ts) is never at risk.
  *
  * It runs on the war's own world: `World.raid` is set and world.ts leaves the war's clockwork out. Pure TypeScript, no
  * DOM; only types come from world.ts, which lends what it needs.
@@ -26,6 +27,7 @@ import { floorKind, tileOf } from './nav';
 import { sameParty } from './party';
 import { SOLDIER_HP, SOLDIER_RADIUS, SPAWN_SHIELD_S, TILE, ZOMBIE_RADIUS } from './rules';
 import { sellPrice } from './shop';
+import { credit } from './skills';
 import { stow } from './stash';
 import type { Soldier, World } from './world';
 import { makeNoise, zombieHp, type ZombieKind } from './zombies';
@@ -78,7 +80,7 @@ export type RaidNews = 'in' | 'late' | 'home' | 'lost';
 /** What became of a find: in the stash, in the bag, or sold because neither had room. */
 export type Fate = 'stash' | 'bag' | 'sold' | 'lost';
 export interface Find { id: string; qty: number; to: Fate }
-export interface RaidResult { finds: Find[]; /** Scrap that came home (or was lost), sales included. */ scrap: number; soldiers: number; dead: number; secs: number; /** Lost because the filter ran out. */ late?: boolean; own: boolean }
+export interface RaidResult { finds: Find[]; /** Scrap that came home (or was lost), sales included. */ scrap: number; soldiers: number; dead: number; secs: number; /** Experience it brought the soldier at home. Not there: none, or a server from before it counted. */ xp?: number; /** Lost because the filter ran out. */ late?: boolean; own: boolean }
 
 type Away = Pick<Soldier, 'inv' | 'guns' | 'active' | 'skills' | 'beast'>;
 
@@ -95,6 +97,8 @@ export interface RaidSelf {
   /** What they came in with: item uid to how many. */
   had: Map<number, number>;
   own: boolean;
+  /** Their experience as they went in. */
+  xp: number;
   /** With the free kit: their own things, at home meanwhile. */
   away?: Away;
   /** What they had found when they fell. */
@@ -135,7 +139,7 @@ export interface RaidHooks {
 }
 
 export const createRaid = (): Raid => ({ deadAt: 0, asked: new Map() });
-const newSelf = (): RaidSelf => ({ phase: 'ready', since: 0, until: 0, exits: [], outAt: 0, whistleAt: 0, had: new Map(), own: false, leaveAt: 0 });
+const newSelf = (): RaidSelf => ({ phase: 'ready', since: 0, until: 0, exits: [], outAt: 0, whistleAt: 0, had: new Map(), own: false, xp: 0, leaveAt: 0 });
 
 const NEVER = 1e12;
 const far = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -240,6 +244,7 @@ function enter(w: World, s: Soldier, hooks: RaidHooks, own = false): void {
   r.exits = mate ? mate.raid!.exits : exitsFrom(s.x, s.y);
   r.leaveAt = w.time + RAID.lastS * (0.35 + w.rand() * 0.4);
   for (const it of allItems(s.inv)) r.had.set(it.uid, it.qty);
+  r.xp = s.skills?.xp ?? 0;
   s.brain = null;
   s.invRev = (s.invRev ?? 0) + 1;
   tell(w, s, 'in');
@@ -281,15 +286,19 @@ const scrapIn = (finds: { it: ItemInst; n: number }[]): number => finds.reduce((
 
 // ── Coming home, or not ────────────────────────────────────────────────────
 
-const result = (w: World, s: Soldier, finds: Find[], scrap: number): RaidResult =>
-  ({ finds, scrap, soldiers: s.kills, dead: s.zombieKills, secs: Math.round(w.time - s.raid!.since), own: s.raid!.own });
+/** Experience made in there so far. */
+const learnt = (s: Soldier): number => Math.max(0, (s.skills?.xp ?? 0) - s.raid!.xp);
 
-/** Their own things back in their hands. */
-function backInHand(s: Soldier): void {
+const result = (w: World, s: Soldier, finds: Find[], scrap: number, xp: number): RaidResult =>
+  ({ finds, scrap, soldiers: s.kills, dead: s.zombieKills, secs: Math.round(w.time - s.raid!.since), own: s.raid!.own, ...(xp ? { xp } : {}) });
+
+/** Their own things back in their hands, and what they learnt with the lent ones added to their own skill book. */
+function backInHand(w: World, s: Soldier, xp: number): void {
   const a = s.raid!.away;
   if (!a) return;
   Object.assign(s, a);
   s.raid!.away = undefined;
+  if (xp) credit(w, s, xp);
   refreshGear(s);
 }
 
@@ -297,7 +306,7 @@ function home(w: World, s: Soldier): void {
   const r = s.raid!;
   handsToBag(w, s);
   if (s.bot) { park(s); s.respawnAt = w.time + RAID.againS; r.phase = 'home'; return; }
-  const all = findsOn(s), scrap = bankValuables(w, s);
+  const all = findsOn(s), scrap = bankValuables(w, s), xp = learnt(s);
   let finds = listed(all, 'bag'), sold = 0;
   if (r.away) {
     // The kit was lent: what they found goes home, and what they screwed onto a lent gun with it.
@@ -311,7 +320,7 @@ function home(w: World, s: Soldier): void {
       for (const a of (gunRecord(w.armory, it.serial)?.attachments ?? []).filter((x, k) => k || x.id !== 'torch')) loose.push({ uid: w.loot.uids.n++, id: a.id, qty: 1 });
       w.armory.guns.delete(it.serial);
     }
-    backInHand(s);
+    backInHand(w, s, xp);
     finds = [];
     for (const it of loose) {
       const n = it.qty, to = stow(w, s, it) ?? 'sold';
@@ -321,7 +330,7 @@ function home(w: World, s: Soldier): void {
     }
   }
   s.scrap = (s.scrap ?? 0) + sold;
-  r.result = result(w, s, finds, scrap + sold);
+  r.result = result(w, s, finds, scrap + sold, xp);
   close(w, s, 'home');
 }
 
@@ -337,12 +346,14 @@ export function raidLost(w: World, s: Soldier, hooks: RaidHooks, late = false): 
   const r = s.raid;
   if (r?.phase !== 'in') return;
   if (s.bot) { r.phase = 'lost'; s.respawnAt = w.time + RAID.againS; return; }
-  const fell = r.fell ?? [], res = result(w, s, fell.filter(f => f.id !== 'scrap'), fell.find(f => f.id === 'scrap')?.qty ?? 0);
+  // With their own gear death takes their skills too, as in the war.
+  const xp = r.away ? learnt(s) : 0;
+  const fell = r.fell ?? [], res = result(w, s, fell.filter(f => f.id !== 'scrap'), fell.find(f => f.id === 'scrap')?.qty ?? 0, xp);
   if (late) res.late = true;
   r.result = res;
   const by = s.killedBy, { x, y } = s;
   // Their own things come back out of the locker; whoever took them in starts again with what every soldier is given.
-  if (r.away) backInHand(s); else hooks.fresh(w, s);
+  if (r.away) backInHand(w, s, xp); else hooks.fresh(w, s);
   close(w, s, 'lost');
   s.killedBy = by; s.x = x; s.y = y;
 }
