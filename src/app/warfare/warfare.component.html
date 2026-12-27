@@ -142,7 +142,7 @@
     <app-warfare-arena [view]="a" [act]="arenaOp" />
   }
   @if (menuOpen()) {
-    <div class="wf-locker" role="dialog" [attr.inert]="making() ? '' : null" aria-modal="false" [attr.aria-label]="t('warfare.locker.title')" data-testid="wf-menu-panel">
+    <div class="wf-locker" [class.away]="away()" role="dialog" [attr.inert]="making() ? '' : null" aria-modal="false" [attr.aria-label]="t('warfare.locker.title')" data-testid="wf-menu-panel">
       <div class="wf-l-dim"></div>
       <!-- One stone page in an iron frame, like Mags' store and the Bag (D2's stash): title plaque, tabs, close. -->
       <div class="wf-l-page">
