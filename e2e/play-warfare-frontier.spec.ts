@@ -1,5 +1,5 @@
 /**
- * play-warfare-frontier.spec.ts — the Frontier played the way a newcomer plays it: only by pressing the button that
+ * play-warfare-frontier.spec.ts — Your Base played the way a newcomer plays it: only by pressing the button that
  * glows, from choosing a side to the first won raid and its power card, and still there after a reload.
  */
 import { expect, type Page, test } from '@playwright/test';
@@ -19,7 +19,7 @@ test('a newcomer only presses what glows, wins a raid and keeps the base', async
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => { localStorage.setItem('preferred-language', 'en'); localStorage.setItem('xsantcastx_consent', 'denied'); });
-  await page.goto('/play/warfare/frontier');
+  await page.goto('/play/warfare?mode=base');
   await page.getByTestId('fr-side-hive').click({ timeout: 90_000 });
 
   // The middle plot is free, and in the middle of the screen.
@@ -58,7 +58,7 @@ for (const [w, h] of [[390, 844], [667, 375], [844, 390], [1280, 720]] as const)
   test.setTimeout(180_000);
   await page.setViewportSize({ width: w, height: h });
   await page.addInitScript(() => { localStorage.setItem('preferred-language', 'es'); localStorage.setItem('xsantcastx_consent', 'denied'); });
-  await page.goto('/play/warfare/frontier');
+  await page.goto('/play/warfare?mode=base');
   await page.getByTestId('fr-side-human').waitFor({ timeout: 90_000 });
   await page.evaluate(() => (window as unknown as { __frontier: { hold(on: boolean): void } }).__frontier.hold(true));
   const press = (id: string) => page.evaluate(t => (document.querySelector(`[data-testid=${t}]`) as HTMLElement).click(), id);

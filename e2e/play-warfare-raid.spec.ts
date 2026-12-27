@@ -1,8 +1,9 @@
 /**
- * play-warfare-raid.spec.ts — the Raid from the question to going again: the free kit in and out with a find that is in
- * the stash back in the war, dying with your own things safe or gone, and every page of it fitting a phone.
+ * play-warfare-raid.spec.ts — the Raid from Haven's east gate to going again: the free kit in and out with a find that
+ * is in the stash back in Haven, dying with your own things safe or gone, and every page of it fitting a phone.
  */
 import { devices, expect, type Page, test } from '@playwright/test';
+import { home, inHaven, through } from './play-warfare-places';
 
 interface Hooks {
   raid(): { phase: string; until: number; time: number; finds: number; worth: number; own: boolean; outAt?: number };
@@ -45,18 +46,13 @@ const trouble = (page: Page, inside: string) => page.evaluate(sel => {
   return bad;
 }, inside);
 
-test('picked from the question, the free kit in, a find out, and it lies in the stash of the war', async ({ page }) => {
+test('through the east gate, the free kit in, a find out, and it lies in the stash in Haven', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 640, height: 400 });
   await settle(page);
-  await page.goto('/play/warfare?mode=pick');
-  const card = page.getByTestId('wf-mode-raid');
-  await expect(card).toBeVisible();
-  expect(await trouble(page, 'app-warfare-mode-picker')).toEqual([]);
-  await card.click();
-  await loaded(page);
-  expect(page.url()).toContain('mode=raid');
-  await expect(page.getByTestId('wf-raid-ready')).toBeVisible();
+  await page.goto('/play/warfare');
+  await inHaven(page);
+  await through(page, 'raid');
   await expect.poll(() => profile(page), { timeout: 30_000 }).not.toBeNull();
   const before = await carried(page);
   await goIn(page, 'free');
@@ -68,7 +64,7 @@ test('picked from the question, the free kit in, a find out, and it lies in the 
   await expect(result).toHaveAttribute('data-out', 'true');
   await expect(result.locator('[data-item=medkit]')).toHaveAttribute('data-to', 'stash');
   expect(await carried(page)).toEqual(before);
-  await enter(page, 'war');
+  await home(page, 'raid'); // the same button on the result
   await call(page, h => h.goStash());
   expect(await call(page, h => h.stash().pages.flat().map(c => c.id))).toContain('medkit');
   expect(await carried(page)).toEqual(before);
@@ -107,12 +103,8 @@ for (const [name, viewport] of [['upright', { width: 360, height: 600 }], ['on i
   test.describe(`phone ${name}`, () => {
     const { defaultBrowserType: _, ...phone } = devices['Pixel 7'];
     test.use({ ...phone, viewport });
-    test('the question, the gate and a full result fit', async ({ page }) => {
+    test('the way in and a full result fit', async ({ page }) => {
       test.setTimeout(240_000);
-      await settle(page);
-      await page.goto('/play/warfare?mode=pick');
-      await expect(page.getByTestId('wf-mode-raid')).toBeVisible();
-      expect(await trouble(page, 'app-warfare-mode-picker')).toEqual([]);
       await enter(page);
       await expect(page.getByTestId('wf-raid-ready')).toBeVisible();
       expect(await trouble(page, 'app-warfare-raid')).toEqual([]);
