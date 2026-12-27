@@ -74,6 +74,7 @@ import { SiegeArt } from './siege3d';
 import { RaidArt } from './raid3d';
 import { SupplyArt } from './supply3d';
 import { stashArt } from './stash3d';
+import { GateArt } from './gates3d';
 import { FameArt } from './fame3d';
 import { ScreenArt } from './screen3d';
 import { TerritoryArt } from './territory3d';
@@ -224,6 +225,8 @@ export class WarScene {
   /** The points' poles and banners, and Haven's wall of today's best with the Hall of Fame. */
   private readonly territory: TerritoryArt;
   private fame: FameArt | null = null;
+  /** The four gates in Haven (client/gates3d.ts). */
+  private readonly gates: GateArt | null;
   /** The Raid's ways out (client/raid3d.ts), in that mode only: the war's own things in Haven and the streets are not there. */
   private readonly raid: RaidArt | null;
   private readonly screen = new ScreenArt();
@@ -289,6 +292,8 @@ export class WarScene {
 
     this.weather = new WeatherArt(this.scene, world.map, phone);
     this.rings = this.buildSafeZones(world.map);
+    this.gates = world.map.battle || world.raid ? null : new GateArt(this.scene);
+    this.fires.push(...this.gates?.lights ?? []);
     const city = this.buildMap(world);
     this.supply = new SupplyArt(this.scene);
     // What belongs to the war stands in a scene nobody draws while a zone battle is on.
@@ -319,6 +324,7 @@ export class WarScene {
         void this.pitArt.furnish(m);
         void BountyBoard.load(m).then(b => { if (b) { this.board = b; this.scene.add(b.group); } });
         void stashArt(m).then(g => this.scene.add(g));
+        void this.gates?.furnish(m);
         void FameArt.load(m).then(f => { this.fame = f; this.scene.add(f.group); });
       }
       if (typeof navigator !== 'undefined' && navigator.webdriver) (window as unknown as Record<string, unknown>)['__warfareModels'] = true;
@@ -386,6 +392,7 @@ export class WarScene {
         for (const f of this.fields.fields) dress.dress(f.mesh.material as Material, f.mesh.name.replace('city:', ''));
         for (const mesh of art?.meshes() ?? []) dress.dress(mesh.material as Material, mesh.name, mesh.position.x, mesh.position.z);
         this.pitArt.group.traverse(o => { if ((o as Mesh).isMesh) dress.dress((o as Mesh).material as Material); });
+        for (const mat of this.gates?.materials ?? []) dress.dress(mat);
         this.look3d = dress;
         this.dressModels();
         bare.visible = false;
@@ -1314,6 +1321,7 @@ export class WarScene {
     this.territory.dispose();
     this.raid?.dispose();
     this.fame?.dispose();
+    this.gates?.dispose();
     this.screen.dispose();
     this.king.dispose();
     this.forms.dispose();
