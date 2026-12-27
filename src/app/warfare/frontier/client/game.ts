@@ -9,6 +9,8 @@ import {
 } from '../sim/frontier';
 import { BALANCE, BUILDINGS, type BuildingKind, type Combo, combosOf, kindFor, kindsOf, type Mutation, type Mutations, type Side, SIDES, TILE, TITAN, type UnitKind, UNITS } from '../sim/kit';
 import { levelOf, readCopy } from '../sim/copy';
+import { BASE_PAY, isBaseLevel } from '../../sim/basepay';
+import { headHome, linkToday, takeHome } from '../../client/base-link';
 import { type Online, type Sign, type Visit } from './online';
 import { type Sfx, Sounds } from './sfx';
 import { FrontierView, type Mode } from './view';
@@ -48,12 +50,16 @@ export interface Hud {
   map: boolean;
   /** Real players: not yet (before your first win, or the database does not answer), your base is not shared, or it is. */
   online: 'later' | 'off' | 'on';
+  /** Today between your base and your soldier: salvage in, Scrap out, and whether it went out already. */
+  war: { came: number; pay: number; paid: boolean };
   /** Plots nobody has claimed. */
   free: number[];
 }
 export interface Hooks {
   onHud(h: Hud): void;
   onAway(r: AwayReport): void;
+  /** Salvage your soldier sent home, when the plate about your time away is up to say it. */
+  onSent(n: number): void;
   /** Players who raided the copy of your base while you were away. */
   onVisits(v: Visit[]): void;
   onLoad(share: number): void;
@@ -115,6 +121,7 @@ export class FrontierGame {
     this.photograph(me ? [me.side] : []);
     this.view.resize();
     this.last = performance.now();
+    this.collect(!!report);
     this.hud();
     if (report) this.on.onAway(report);
     void this.on.online.resume().then(() => this.meet(true));
@@ -123,11 +130,21 @@ export class FrontierGame {
   }
   stop(): void {
     this.write();
+    if (this.phase === 'play') headHome();
     this.stopped = true;
     cancelAnimationFrame(this.raf);
     this.off.abort();
     this.sfx.close();
     this.view.dispose();
+  }
+
+  /** What your soldier sent home from the war, taken in once and written down at once. */
+  private collect(plate = false): void {
+    const me = this.phase === 'play' && baseOf(this.w, ME), n = me ? takeHome() : 0;
+    if (!me || !n) return;
+    me.salvage += n;
+    this.write();
+    if (plate) this.on.onSent(n); else { this.sfx.play('pickup'); this.say('sent', 'good', { n }, 5); }
   }
 
   /** Hearts and giants of every side for the first screen; everything of a side once it is chosen. */
@@ -260,6 +277,7 @@ export class FrontierGame {
     this.phase = 'play';
     this.sfx.play('door_bang');
     this.write();
+    this.collect();
     this.hud();
   }
   open(p: Panel): void {
@@ -378,6 +396,7 @@ export class FrontierGame {
     this.panel = 'home';
     this.placing = null;
     this.write();
+    this.collect(!!r);
     this.hud();
     if (r) this.on.onAway(r);
     void this.meet(true);
@@ -437,7 +456,9 @@ export class FrontierGame {
     const raiding = w.raids.find(r => r.by === ME)?.on ?? null, b = this.panel === 'building' ? w.buildings.find(x => x.id === this.chosen) : undefined;
     if (this.panel === 'building' && !b) this.panel = 'home';
     const { hint, pulse } = me ? this.guide(me, raiding) : { hint: null, pulse: null };
+    const link = linkToday(), level = heart?.level;
     this.on.onHud({
+      war: { came: link.came, pay: link.paid || BASE_PAY[isBaseLevel(level) ? level - 1 : 0], paid: link.paid !== null },
       phase: this.phase, side, panel: this.panel, salvage: Math.floor(money), used: room.used, room: room.room, heart: heart ? heart.hp / heart.max : 1, wins: w.wins, raiding, raided: w.raids.some(r => r.on === ME), guard: !w.units.some(u => u.owner === ME && u.kind !== 'hero' && u.order !== 'guard'),
       form: { share: Math.max(0, Math.min(1, 1 - (w.formReadyAt - w.time) / BALANCE.formWait)), ready: w.formReadyAt <= w.time && !w.formUntil && !!hero(w), left: Math.max(0, Math.ceil(w.formUntil - w.time)) },
       build: kindsOf(side).filter(k => BUILDINGS[k].job !== 'heart').map(kind => ({ kind, cost: BUILDINGS[kind].cost, have: w.buildings.filter(x => x.owner === ME && x.kind === kind).length, poor: money < BUILDINGS[kind].cost })),

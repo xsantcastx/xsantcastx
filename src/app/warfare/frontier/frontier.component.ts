@@ -10,6 +10,7 @@ import { RouterLink } from '@angular/router';
 import { LazyFirestoreService } from '../../shared/lazy-firestore.service';
 import { TranslationService } from '../../translation.service';
 import { readSoundSettings } from '../client/sound';
+import { BASE_PAY } from '../sim/basepay';
 import { FrontierGame, type Hud } from './client/game';
 import { Online, playerId, type Visit } from './client/online';
 import { MARKS, SIGNS, TINT } from './client/signs';
@@ -37,6 +38,9 @@ export class FrontierComponent {
   readonly loaded = signal(0);
   readonly broken = signal(false);
   readonly away = signal<AwayReport | null>(null);
+  /** Salvage your soldier sent home, said on the plate about your time away. */
+  readonly sent = signal(0);
+  readonly basePay = BASE_PAY;
   /** Players who raided your base's copy while you were away. */
   readonly visits = signal<Visit[]>([]);
   readonly held = computed(() => this.visits().filter(v => !v.won).length);
@@ -73,7 +77,7 @@ export class FrontierComponent {
         try {
           this.game = new FrontierGame(this.gl().nativeElement, this.over().nativeElement, {
             t: k => this.t(k), name: id => this.name(id), online: this.online, touch: matchMedia('(pointer: coarse)').matches,
-            onHud: h => this.hud.set(h), onAway: r => this.away.set(r), onVisits: v => this.visits.set(v), onLoad: s => this.loaded.set(s), onPictures: p => this.pics.set(p),
+            onHud: h => this.hud.set(h), onAway: r => this.away.set(r), onSent: n => this.sent.set(n), onVisits: v => this.visits.set(v), onLoad: s => this.loaded.set(s), onPictures: p => this.pics.set(p),
           });
           (window as unknown as Record<string, unknown>)['__frontier'] = this.game.debug;
           this.game.start().catch(err => this.fail(err));

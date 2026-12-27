@@ -18,6 +18,7 @@ import { type BattleOp, battleOp, topUp } from './battle';
 import { type BringOp, bringOp } from './bring';
 import { tempered } from './anvil';
 import type { RaidOp } from './raid';
+import { type BasePayOp, takeBasePay } from './basepay';
 import { readyThrowable } from './arms';
 import { gunRecord, nameGun } from './guns';
 import {
@@ -79,6 +80,8 @@ export type BagOp =
   | SiegeOp
   // The Raid: go in, or back to the choice after the result (sim/raid.ts).
   | RaidOp
+  // The day's Scrap from your base (sim/basepay.ts).
+  | BasePayOp
   // The zone battle: pick a side, build, order the monsters about (sim/battle.ts).
   | BattleOp;
 
@@ -280,6 +283,7 @@ export function applyBagOp(w: World, s: Soldier, op: BagOp): boolean {
     case 'xwish': ok = offerBuy(w, s, op.id, op.price); break;
     case 'xback': ok = cancelOffer(w, s, op.n); break;
     case 'xcollect': ok = collectBox(w, s); break;
+    case 'basepay': return takeBasePay(w, s, op.level);
     case 'stash': case 'unstash': case 'stashMove': case 'stashAll': case 'stashSort': case 'stashPage': case 'kitSave': case 'kitWear': ok = stashOp(w, s, op); break;
   }
   if (ok) s.invRev = (s.invRev ?? 0) + 1;
