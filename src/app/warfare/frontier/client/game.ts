@@ -4,17 +4,19 @@
  * one tap at a time, and `guide` below always knows which button comes next.
  */
 import {
-  type AwayReport, army, away, type Base, baseOf, type Building, canPlace, claim, clear, createFrontier, type Frontier, type FrontierEvent, freeLands, heartOf, hero, load, make, makerOf, ME, order, pick, place,
+  type AwayReport, army, away, type Base, baseOf, type Building, canPlace, claim, clear, createFrontier, type Frontier, type FrontierEvent, freeLands, grown, heartOf, hero, load, make, makerOf, ME, order, pick, place,
   raid, recycle, type Refusal, save, shareCopy, snap, step, suggest, transform, upgrade, upgradeCost, type Visitor, welcome,
 } from '../sim/frontier';
-import { BALANCE, BUILDINGS, type BuildingKind, type Combo, combosOf, kindFor, kindsOf, type Mutation, type Mutations, type Side, SIDES, TILE, TITAN, type UnitKind, UNITS } from '../sim/kit';
+import { BALANCE, BUILDINGS, type BuildingKind, type Combo, combosOf, heroGain, kindFor, kindsOf, type Mutation, type Mutations, type Side, SIDES, TILE, TITAN, type UnitKind, UNITS } from '../sim/kit';
 import { levelOf, readCopy } from '../sim/copy';
 import { BASE_PAY, isBaseLevel } from '../../sim/basepay';
 import { headHome, linkToday, takeHome } from '../../client/base-link';
+import { readWho } from '../../client/who';
 import { type Online, type Sign, type Visit } from './online';
 import { type Sfx, Sounds } from './sfx';
 import { FrontierView, type Mode } from './view';
 import * as keep from '../../client/keep';
+import { You } from './you3d';
 
 const KEY = 'xw.frontier', STEP = 1 / 30;
 
@@ -66,7 +68,7 @@ export interface Hooks {
   onLoad(share: number): void;
   onPictures(p: Record<string, string>): void;
   name(owner: string): string;
-  t(key: string): string;
+  t(key: string, vars?: Record<string, string | number>): string;
   touch: boolean;
   online: Online;
 }
@@ -99,10 +101,14 @@ export class FrontierGame {
   private queue: Visitor[] = [];
   private readonly raiders = new Set<string>();
   private metAt = -Infinity;
+  /** The soldier who came through the gate. */
+  private readonly who = readWho();
 
   constructor(gl: HTMLCanvasElement, private readonly over: HTMLCanvasElement, private readonly on: Hooks) {
     this.w = createFrontier((Math.random() * 2 ** 31) | 0);
-    this.view = new FrontierView(gl, over, on.touch, { you: on.t('frontier.you'), name: on.name, pick: on.t('frontier.pickLand') });
+    this.view = new FrontierView(gl, over, on.touch, {
+      you: this.who.name || on.t('frontier.you'), level: this.who.name ? on.t('frontier.yourLevel', { n: this.who.level }) : '', name: on.name, pick: on.t('frontier.pickLand'),
+    }, new You(this.who));
   }
 
   async start(): Promise<void> {
@@ -115,6 +121,7 @@ export class FrontierGame {
       this.w = old.w;
       report = away(this.w, Math.max(0, (Date.now() - old.at) / 1000));
     }
+    grown(this.w, this.who.level);
     const me = baseOf(this.w, ME);
     this.view.settle(this.w);
     this.phase = me ? 'play' : 'side';
@@ -124,6 +131,8 @@ export class FrontierGame {
     this.last = performance.now();
     this.collect(!!report);
     this.hud();
+    const more = Math.round((heroGain(this.who.level) - 1) * 100);
+    if (me && more) this.say('strong', 'good', { n: this.who.level, p: more }, 5);
     if (report) this.on.onAway(report);
     void this.on.online.resume().then(() => this.meet(true));
     const loop = (now: number) => { if (this.stopped) return; this.raf = requestAnimationFrame(loop); this.frame(Math.min(0.25, (now - this.last) / 1000)); this.last = now; };

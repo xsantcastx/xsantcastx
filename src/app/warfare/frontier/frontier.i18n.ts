@@ -2,6 +2,8 @@
 export const FRONTIER_I18N: Readonly<Record<string, { en: string; es: string }>> = {
   'frontier.canvasLabel': { en: 'The Frontier: your base and your neighbours', es: 'La Frontera: tu base y tus vecinos' },
   'frontier.you': { en: 'You', es: 'Tú' },
+  'frontier.yourLevel': { en: 'Level {{n}}', es: 'Nivel {{n}}' },
+  'frontier.strong': { en: 'Level {{n}}: you are {{p}}% stronger here', es: 'Nivel {{n}}: aquí eres un {{p}} % más fuerte' },
   'frontier.pickLand': { en: 'Tap here', es: 'Toca aquí' },
   'frontier.who': { en: 'Who do you want to be?', es: '¿Quién quieres ser?' },
   'frontier.where': { en: 'Tap a glowing spot for your base', es: 'Toca un sitio que brilla para tu base' },

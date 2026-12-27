@@ -101,6 +101,14 @@ export const UNITS: Readonly<Record<UnitKind, UnitDef>> = {
   colossus: u('machine', 350, 1, 6, 8, 1400, 3.4, 14, 120, 1.6, 1.9, 2.4),
   hero: u(null, 0, 0, 0, 0, 260, 6.6, 9.5, 13, 0.32, 0.45),
 };
+/**
+ * What your level in the war is worth at your base: this much more health and damage for every level after the first, up
+ * to `most` (level 26). A thank-you, not a key: at the most your own gun does 51 a second instead of 41, about half a
+ * rifleman more in an army of twelve. Neighbours and raids are never made harder for it, and a giant is the same for all.
+ */
+export const HERO_LEVEL = { each: 0.01, most: 0.25 } as const;
+export const heroGain = (level: number): number => 1 + Math.min(HERO_LEVEL.most, Math.max(0, HERO_LEVEL.each * ((Math.floor(level) || 1) - 1)));
+
 /** A side's giant: the third unit card, and what you turn into. */
 export const TITAN: Readonly<Record<Side, UnitKind>> = { human: 'juggernaut', hive: 'behemoth', machine: 'colossus' };
 
