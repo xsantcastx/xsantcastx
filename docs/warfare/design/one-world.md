@@ -38,7 +38,8 @@ The genre's own answer to "too many modes": Destiny's Tower and Deep Rock Galact
 
 - Nothing a player has is removed: `xw.profile`, `xw.frontier`, `xw.build` and the server's soldiers are read as they were.
 - Each place still runs on a world of its own, so no place can break another's rules, and the server bill stays as it was.
-- In the Long Night and at the Front the saved soldier is never loaded. Their pay is written onto the save (`sim/trip.ts`).
+- In the Long Night and at the Front the saved soldier is never loaded. Their pay is written onto the save (`sim/trip.ts`),
+  and with it what counts for challenges, the season and gun skins (`sim/trip-deeds.ts`).
 - `?mode=` in the address says where you are, for reloads and old links. No address means Haven.
 
 ## Code

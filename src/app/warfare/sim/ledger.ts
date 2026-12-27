@@ -193,6 +193,17 @@ export const emptyStats = (): SoldierStats => ({
   zombieKillsByType: {}, deathsByZombieType: {},
 });
 
+/** Kills somebody made with their own hands since a round began: what the Long Night and the Front write home (sim/trip-deeds.ts). */
+export interface Kills { dead: number; runners: number; /** Soldiers, with a gun. */ soldiers: number; guns: Partial<Record<WeaponId, number>> }
+export function killsOf(st: SoldierStats, before?: Kills): Kills {
+  const by = Object.entries(st.byWeapon) as [WeaponId, { kills: number; zombieKills: number }][];
+  return {
+    dead: st.zombieKills - (before?.dead ?? 0), runners: (st.zombieKillsByType.runner ?? 0) - (before?.runners ?? 0),
+    soldiers: by.reduce((n, [, g]) => n + g.kills, 0) - (before?.soldiers ?? 0),
+    guns: Object.fromEntries(by.map(([id, g]) => [id, g.kills + g.zombieKills - (before?.guns[id] ?? 0)])),
+  };
+}
+
 export interface Ledger {
   /** Rows not yet drained to storage. */
   pending: LedgerEntry[];

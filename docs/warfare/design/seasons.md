@@ -38,6 +38,12 @@ everybody back together, points only go up.
 | A supply drop opened / a daily challenge | 20 / 20 |
 | A head turned in | 25 |
 | The Foreman / the Zombie King | 50 / 100 |
+| Out of the Raid / a dawn in the Long Night | 15 / 40 |
+| A zone at the Front (four a battle at most) / a win there | 5 / 30 |
+
+Kills in the Raid count like the war's. In the Long Night and at the Front only those two rows count: bots kill five times
+as fast there. Expected, by bots: 20 points for an 11 minute night (half see the dawn) and 25 for a 13 minute battle,
+against about 30 for the same time in the war. Points made there show on the board as soon as you are back in Haven.
 
 Ranks: Drifter 0, Scrapper 100, Raider 1,000 (the banner), Marauder 3,000, Warlord 7,000, Ashlord 14,000. An hour of regular
 play is about 150 by the economy model: an estimate, not measured on people. Bots are not on the board.
@@ -65,7 +71,7 @@ A champion must have made Raider.
 
 ## Tests
 
-- `sim/season.spec.ts`, `e2e/play-warfare-season.spec.ts`.
+- `sim/season.spec.ts`, `sim/trip-deeds.spec.ts`, `e2e/play-warfare-season.spec.ts`.
 
 ## Open questions
 

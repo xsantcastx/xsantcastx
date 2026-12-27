@@ -17,7 +17,7 @@ import { safeBase, type BattlePlan, type Side, type Socket, type ZoneDef } from 
 import { type Building, BUILDING, BUILDS, type BuildKind, buildingsTick, type BuildHooks, type Buildings, createBuildings, kindsOf, place, solids, upgrade, upgradeCost } from './buildings';
 import { ammoFor } from './items';
 import { addToBag } from './inventory';
-import { record, rowsAfter, statsOf } from './ledger';
+import { type Kills, killsOf, record, rowsAfter, statsOf } from './ledger';
 import { sizer } from './loot';
 import { type MachineKind, type MachineOrder, MACHINES } from './machines';
 import { circleFree, type WarMap } from './map';
@@ -84,7 +84,7 @@ export interface Battle {
   boost: Map<string, number>;
   orders: Map<string, Order>;
   taken: Map<string, number>;
-  before: Map<string, readonly [number, number]>;
+  before: Map<string, readonly [number, number, Kills]>;
   buildings: Buildings;
   payAt: number;
   win?: Side | null;
@@ -569,7 +569,7 @@ function anew(w: World, old: Battle, hooks: BattleHooks): void {
   while (w.soldiers.size < SEATS) hooks.bot(w);
   for (const s of w.soldiers.values()) {
     const st = statsOf(w.ledger, s.id);
-    b.before.set(s.id, [st.kills + st.zombieKills + st.risenKills, st.built ?? 0]);
+    b.before.set(s.id, [st.kills + st.zombieKills + st.risenKills, st.built ?? 0, killsOf(st)]);
     b.power.set(s.id, BATTLE.power);
     hooks.fresh(w, s);
   }
