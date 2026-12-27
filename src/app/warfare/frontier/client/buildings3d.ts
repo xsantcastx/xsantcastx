@@ -3,7 +3,7 @@
  *
  * A piece that moves carries a name (`head`, `spin`, `drill`, `roll`, `float`, `flag`, `lamp`, `beat`) and
  * `animate` below moves it; everything else is melted into one mesh per material by `building`, once per kind, and
- * every copy shares that geometry. Any other mode can use them: `building('turret')` is a Group standing on y = 0.
+ * every copy shares that geometry. Any other place can use them: `building('turret')` is a Group standing on y = 0.
  */
 import {
   CircleGeometry,

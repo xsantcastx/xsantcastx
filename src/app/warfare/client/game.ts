@@ -618,7 +618,7 @@ export class WarfareGame {
   /** From the Locker: skip the first-steps guide, or start it again. */
   setGuide(on: boolean): void { this.guide.set(on); if (on) this.formHints.again(); }
 
-  /** The zombie you made and, in the other modes, a copy of the gun you built in the war (sim/bring.ts). */
+  /** The zombie you made and, in the Long Night and at the Front, a copy of the gun you built in the war (sim/bring.ts). */
   private bring(): void {
     const gun = this.war ? null : savedBuild(), look = madeLook();
     this.me.look = savedLook();
@@ -1249,7 +1249,7 @@ export class WarfareGame {
     this.sound.update();
   }
 
-  /** Today's kills are the war's: a round of the other mode leaves them alone. */
+  /** Today's kills are the war's: the Long Night and the Front leave them alone. */
   private countToday(what: 'zombies' | 'players'): void { if (this.war) this.today = addTodayKill(what); }
 
   // ── Zombies vs Humans (sim/siege.ts, client/siege-view.ts) ───────────────
@@ -1272,10 +1272,10 @@ export class WarfareGame {
     this.host.onSiege(v);
   }
 
-  /** On your side: in the war your party, in the other mode the living or the dead. */
+  /** On your side: in the war your party, in the Long Night the living or the dead. */
   private friend(id: string): boolean { return this.war ? this.social.inParty(id) : sameParty(this.world, ME, id); }
 
-  /** The war itself: not a round of another mode, where nothing is bought, kept or claimed. */
+  /** The war's own soldier, in Ashfall or on a raid: not the Long Night or the Front, where nothing is bought, kept or claimed. */
   private get war(): boolean { return !this.world.siege && !this.world.battle; }
   /** In Haven, with its shops. Where it stands on the war's map there is an open street in a zone battle. */
   private get trades(): boolean { return !this.world.battle && canTrade(this.me); }

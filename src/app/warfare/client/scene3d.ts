@@ -224,7 +224,7 @@ export class WarScene {
   /** The points' poles and banners, and Haven's wall of today's best with the Hall of Fame. */
   private readonly territory: TerritoryArt;
   private fame: FameArt | null = null;
-  /** The Raid's ways out (client/raid3d.ts), in that mode only: the war's own things in Haven and the streets are not there. */
+  /** The Raid's ways out (client/raid3d.ts), there only: the war's own things in Haven and the streets are not there. */
   private readonly raid: RaidArt | null;
   private readonly screen = new ScreenArt();
   /** The Zombie King's attacks on the ground (client/king3d.ts). */

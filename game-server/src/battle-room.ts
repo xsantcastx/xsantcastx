@@ -1,5 +1,5 @@
 /**
- * BattleRoom — the zone battle (sim/battle.ts) on the big map: six on each of three sides, one battle after another.
+ * BattleRoom — the Front (the zone battle, sim/battle.ts) on the big map: six on each of three sides, one battle after another.
  *
  * Everything else is the front's (front-room.ts), as in siege-room.ts: bots hold every place until a player takes it, and
  * nobody's saved soldier is read or written.

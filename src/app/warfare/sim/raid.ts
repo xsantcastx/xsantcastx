@@ -1,5 +1,5 @@
 /**
- * raid.ts: the Raid, a mode beside the war: go into a sealed part of Ashfall, fill your bag, and reach a way out before the
+ * raid.ts: the Raid, through Haven's east gate (sim/places.ts): go into a sealed part of Ashfall, fill your bag, and reach a way out before the
  * filter in your mask is spent. Get out and what you found is yours; die or stay too long and it is gone.
  *
  * The genre's rules (researched 2026-12-24: Escape from Tarkov, ARC Raiders, Marathon, Dark and Darker), cut down to

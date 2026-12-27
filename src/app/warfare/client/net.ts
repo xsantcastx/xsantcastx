@@ -110,7 +110,7 @@ export type NetStatus = 'connecting' | 'online' | 'back' | 'lost';
 export type NetLoss = 'idle' | 'elsewhere' | 'kicked' | 'unreachable';
 /** Seconds between tries, and how long to go on trying before the server counts as unreachable. */
 const RETRY_S = [0.3, 1, 2, 3, 5] as const, GIVE_UP_S = 60;
-/** The server is older than this mode and has no such room (Colyseus MATCHMAKE_NO_HANDLER): play the bots until it is updated. */
+/** The server is older than this place and has no such room (Colyseus MATCHMAKE_NO_HANDLER): play the bots until it is updated. */
 const NO_ROOM = 520;
 /** Seconds one try may take, from the call to the welcome, before the next. */
 const TRY_S = 20;

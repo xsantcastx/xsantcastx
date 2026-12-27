@@ -1,7 +1,7 @@
 /**
- * frontier.component.ts — `/play/warfare/frontier`: pick a side, tap a spot, build a base and raid the neighbours.
+ * frontier.component.ts — Your Base, through Haven's west gate (sim/places.ts; the Frontier in the code): pick a side, tap a spot, build a base and raid the neighbours.
  *
- * A page of its own beside the war (warfare.component.ts), with its own save; it changes nothing there. The game runs
+ * Shown by warfare.component.ts on the same page as the rest, with a save of its own. The game runs
  * outside Angular (client/game.ts) and hands this component one plain object to draw: big picture buttons, one row of
  * them at a time, and one line that says what to do next.
  */

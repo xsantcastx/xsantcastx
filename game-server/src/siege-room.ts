@@ -1,5 +1,5 @@
 /**
- * SiegeRoom — Zombies vs Humans (sim/siege.ts) on a front of its own: twelve places, one night after another.
+ * SiegeRoom — the Long Night (Zombies vs Humans, sim/siege.ts) on a front of its own: twelve places, one night after another.
  *
  * Everything else is the front's (front-room.ts): inputs, snapshots, sight, chat. Bots hold every place until a player
  * takes it, nobody's saved soldier is read or written, and whoever joins late takes a bot's place on its side.

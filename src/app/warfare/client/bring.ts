@@ -1,4 +1,4 @@
-/** bring.ts — the gun you built in the war, kept in this browser so that the other modes start with a copy (sim/bring.ts). */
+/** bring.ts — the gun you built in the war, kept in this browser so that the Long Night and the Front start with a copy (sim/bring.ts). */
 import { BUILD_KEY, buildOf, cleanBuild, type GunBuild } from '../sim/gun-build';
 import { START_KIT, type Soldier, type World } from '../sim/world';
 
@@ -12,5 +12,5 @@ export function keepBuild(w: World, s: Soldier): void {
   if (!s.alive || s.risen || s.pit) return;
   const b = buildOf(w, s, 0);
   if (b.weapon === START_KIT[0] && !b.skin && !Object.keys(b.atts).length) return;
-  try { const now = JSON.stringify(b); if (localStorage.getItem(BUILD_KEY) !== now) localStorage.setItem(BUILD_KEY, now); } catch { /* storage blocked: the other modes give the standard gun */ }
+  try { const now = JSON.stringify(b); if (localStorage.getItem(BUILD_KEY) !== now) localStorage.setItem(BUILD_KEY, now); } catch { /* storage blocked: those two give the standard gun */ }
 }

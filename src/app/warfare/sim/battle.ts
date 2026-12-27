@@ -1,5 +1,5 @@
 /**
- * battle.ts: the zone battle, humans, the hive and the robots on the big map (sim/battle-map.ts).
+ * battle.ts: the zone battle, which players know as the Front, through Haven's north gate (sim/places.ts): humans, the hive and the robots on the big map (sim/battle-map.ts).
  *
  * Three sides of six, bots in the empty places. Stand in a zone to take it; hold all seven and you win on the spot, hold
  * more than the others when the clock runs out and you win too. Each side starts in a base the others cannot enter, and
@@ -11,7 +11,7 @@
  * come with me, or stay and guard. One order for all of them, so it is one press.
  *
  * It runs on the war's own world, like the quick rounds (sim/siege.ts): `World.battle` is set and world.ts leaves the
- * war's clockwork out. Nothing here is saved or taken home.
+ * war's clockwork out. Nothing here is saved or taken home; what a battle pays your soldier is in sim/trip.ts.
  */
 import { safeBase, type BattlePlan, type Side, type Socket, type ZoneDef } from './battle-map';
 import { type Building, BUILDING, BUILDS, type BuildKind, buildingsTick, type BuildHooks, type Buildings, createBuildings, kindsOf, place, solids, upgrade, upgradeCost } from './buildings';

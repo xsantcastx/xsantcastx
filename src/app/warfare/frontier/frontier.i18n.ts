@@ -1,4 +1,4 @@
-/** The Frontier's words, EN + ES. Lazy: registered by its own route. Short on purpose: a ten-year-old reads them mid-fight. */
+/** The Frontier's words, EN + ES. Lazy: registered by its own component. Short on purpose: a ten-year-old reads them mid-fight. */
 export const FRONTIER_I18N: Readonly<Record<string, { en: string; es: string }>> = {
   'frontier.loading': { en: 'Building the Frontier…', es: 'Construyendo la Frontera…' },
   'frontier.no3d': { en: 'Your browser could not start 3D graphics. Turn on hardware acceleration in its settings, or try another browser.', es: 'Tu navegador no pudo iniciar los gráficos 3D. Activa la aceleración por hardware en sus ajustes o prueba con otro navegador.' },
