@@ -1929,7 +1929,7 @@ export class WarfareGame {
     if (this.me.inSafe && this.onScreen(STASH_AT.x, STASH_AT.y)) { const p = this.view.toScreen(STASH_AT.x, STASH_AT.y, 1.1); this.tag(this.host.t('warfare.stash.title'), p.x, p.y - 5, '#f0d6a0'); }
     if (this.war && !this.world.raid && this.me.inSafe) for (const q of GATES) {
       if (!this.onScreen(q.x, q.y)) continue;
-      const p = this.view.toScreen(q.x, q.y, GATE_TOP);
+      const p = this.view.toScreen(q.x, q.y, GATE_TOP[q.id]);
       this.tag(this.host.t(`warfare.place.${q.id}`), p.x, p.y - 5, GATE_INK[q.id]);
     }
     // Your party: a teal tag even out of sight (their position is shared with you, nothing else).

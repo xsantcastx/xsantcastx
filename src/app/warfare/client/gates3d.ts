@@ -29,7 +29,7 @@ const LIGHTS: Readonly<Record<Trip, number>> = { raid: 0xa8f03c, siege: 0x6c98ff
 /** The same for the name over it, light enough to read. */
 export const GATE_INK: Readonly<Record<Trip, string>> = { raid: '#cdf08a', siege: '#b4caff', base: '#ffd08a', battle: '#ffab9c' };
 /** Where that name hangs (tiles up). */
-export const GATE_TOP = 3.6;
+export const GATE_TOP: Readonly<Record<Trip, number>> = { raid: 3.05, siege: 3.55, base: 3.8, battle: 3.65 };
 /** Where the posts stand (tiles from the middle). */
 const POST = 0.75;
 
@@ -46,31 +46,31 @@ function hazard(w: number, h: number, y: number, z: number): Part[] {
   return out;
 }
 
-/** The Raid: a steel shutter half up in its concrete frame, warning stripes, and a gas mask on a yellow plate. */
+/** The Raid: a steel shutter half up in its concrete frame, warning stripes, and a gas mask on a yellow plate. Low, for the Front stands behind it. */
 function raid(): Look {
-  const STEEL = 0x4a5054, DARK = 0x23272a, RUBBER = 0x1c1f1c, y = 2.86;
+  const STEEL = 0x4a5054, DARK = 0x23272a, RUBBER = 0x1c1f1c, y = 2.36, z = 0.3;
   const body: Part[] = [
     { geo: box(2.02, 0.36, 0.46), color: STEEL, at: [0, 2.2, 0] }, { geo: box(2.1, 0.06, 0.54), color: DARK, at: [0, 2.4, 0] },
     ...hazard(1.96, 0.2, 2.2, 0.235),
     ...[0, 1, 2, 3].map((i): Part => ({ geo: box(1.08, 0.12, 0.07), color: i % 2 ? 0x596064 : STEEL, at: [0, 1.96 - i * 0.13, 0] })),
     ...hazard(1.08, 0.15, 1.44, 0.03),
-    { geo: cyl(0.5, 0.5, 0.06, 20), color: 0xe0aa1c, at: [0, y, 0], rot: facing }, { geo: cyl(0.54, 0.54, 0.04, 20), color: DARK, at: [0, y, -0.02], rot: facing },
-    { geo: ball(0.3), color: RUBBER, at: [0, y + 0.07, 0.05], scale: [1, 1.08, 0.7] },
-    { geo: ball(0.2), color: RUBBER, at: [0, y - 0.18, 0.12], scale: [1, 0.9, 0.8] },
-    { geo: cyl(0.12, 0.12, 0.16, 12), color: 0x5c625c, at: [0, y - 0.22, 0.28], rot: facing }, { geo: cyl(0.08, 0.08, 0.02, 10), color: 0x0c0c0c, at: [0, y - 0.22, 0.37], rot: facing },
+    { geo: cyl(0.5, 0.5, 0.06, 20), color: 0xe0aa1c, at: [0, y, z], rot: facing }, { geo: cyl(0.54, 0.54, 0.04, 20), color: DARK, at: [0, y, z - 0.02], rot: facing },
+    { geo: ball(0.3), color: RUBBER, at: [0, y + 0.07, z + 0.05], scale: [1, 1.08, 0.7] },
+    { geo: ball(0.2), color: RUBBER, at: [0, y - 0.18, z + 0.12], scale: [1, 0.9, 0.8] },
+    { geo: cyl(0.12, 0.12, 0.16, 12), color: 0x5c625c, at: [0, y - 0.22, z + 0.28], rot: facing }, { geo: cyl(0.08, 0.08, 0.02, 10), color: 0x0c0c0c, at: [0, y - 0.22, z + 0.37], rot: facing },
     ...[-1, 1].flatMap((s): Part[] => [
-      { geo: cyl(0.1, 0.1, 0.14, 10), color: 0x5c625c, at: [s * 0.24, y - 0.2, 0.16], rot: [Math.PI / 2, 0, -s * 0.7] },
-      { geo: cyl(0.125, 0.125, 0.05, 12), color: 0x767c74, at: [s * 0.125, y + 0.08, 0.235], rot: facing },
+      { geo: cyl(0.1, 0.1, 0.14, 10), color: 0x5c625c, at: [s * 0.24, y - 0.2, z + 0.16], rot: [Math.PI / 2, 0, -s * 0.7] },
+      { geo: cyl(0.125, 0.125, 0.05, 12), color: 0x767c74, at: [s * 0.125, y + 0.08, z + 0.235], rot: facing },
       { geo: cyl(0.09, 0.11, 0.08, 10), color: DARK, at: [s * 0.86, 2.47, 0] },
     ]),
   ];
   return {
     body,
     shine: [-1, 1].flatMap((s): Part[] => [
-      { geo: cyl(0.095, 0.095, 0.02, 12), color: LIGHTS.raid, at: [s * 0.125, y + 0.08, 0.262], rot: facing },
+      { geo: cyl(0.095, 0.095, 0.02, 12), color: LIGHTS.raid, at: [s * 0.125, y + 0.08, z + 0.262], rot: facing },
       { geo: cyl(0.06, 0.075, 0.14, 10), color: LIGHTS.raid, at: [s * 0.86, 2.58, 0] },
     ]),
-    halos: [{ at: [0, y + 0.08, 0.3], size: 1 }, { at: [-0.86, 2.58, 0.1], size: 0.9 }, { at: [0.86, 2.58, 0.1], size: 0.9 }],
+    halos: [{ at: [0, y + 0.08, z + 0.3], size: 1 }, { at: [-0.86, 2.58, 0.1], size: 0.9 }, { at: [0.86, 2.58, 0.1], size: 0.9 }],
   };
 }
 
