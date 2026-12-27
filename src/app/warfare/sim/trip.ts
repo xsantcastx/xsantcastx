@@ -31,9 +31,6 @@ export const PAY = {
   xp: 1.75,
 } as const;
 
-/** Keeping a base pays its owner this once a day, by the level of its heart (1 to 3). Less than the day's three challenges. */
-export const BASE_PAY = [40, 60, 80] as const;
-
 function paid(did: number, won: boolean, p: { there: number; won: number; real: number; most: number }): TripPay {
   const scrap = Math.round(Math.max(0, Math.min(p.most, p.there + did + (won ? p.won * Math.min(1, did / p.real) : 0))));
   return { scrap, xp: Math.round(scrap * PAY.xp) };

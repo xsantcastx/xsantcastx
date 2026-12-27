@@ -12,6 +12,7 @@ import { cleanBuild } from './gun-build';
 import type { Stance, WeaponId } from './rules';
 import { cleanLook } from './zombie-look';
 import type { BagOp } from './bag';
+import { isBaseLevel } from './basepay';
 import { GUN_NAME_MAX } from './guns';
 import { tradeables } from './exchange';
 import { ARENA } from './arena';
@@ -381,6 +382,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       return n !== null ? { op: r['op'], n } : null;
     }
     case 'xcollect': return { op: 'xcollect' };
+    case 'basepay': return isBaseLevel(r['level']) ? { op: 'basepay', level: r['level'] } : null;
     case 'stash': case 'unstash': case 'stashMove': {
       const x = int(r['x'], 0, 63), y = int(r['y'], 0, 63), page = int(r['page'], 0, STASH_PAGES - 1);
       const cell = x !== null && y !== null ? { x, y, rot: r['rot'] === true } : null, anywhere = r['x'] === undefined && r['y'] === undefined;

@@ -59,7 +59,7 @@ import type { StashView } from './stash-ui';
 import { kitView } from '../sim/kits';
 import { nextPagePrice, STASH, stashOf } from '../sim/stash';
 import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/shop';
-import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challenges';
+import { CHALLENGE_PAY, challengesOn, dailyOf, dayOf, nextDayIn } from '../sim/challenges';
 import { atCrate, nextSupplyIn, SUPPLY } from '../sim/supply';
 import { loadSoldier, saveSoldier } from '../sim/save';
 import { creditProfile, TripPurse } from './trip-pay';
@@ -68,6 +68,7 @@ import { deedsOf } from '../sim/trip-deeds';
 import { firstOnline, keepUnreadable, profileMine, readHall, readProfile, takeProfile, writeHall, writeProfile } from './profile';
 import { leaveFront, sameFront, worldTime } from './front-memory';
 import { arriveAt } from '../sim/road';
+import { BasePayday, sendHome } from './base-link';
 import { type FameView, readFame } from '../sim/fame';
 import { bannerOf, holdsIt, payOf, TERRITORIES, TERRITORY, territoryAt } from '../sim/territory';
 import { fameFor, type WarView, warView } from './war-view';
@@ -690,6 +691,14 @@ export class WarfareGame {
   /** On a phone a beat later, as at Mags', or the tap's click lands on what opens there. */
   travel(to: Place): void { this.letGo(); this.save(); setTimeout(() => this.host.onTravel(to), this.host.touch ? 300 : 0); }
 
+  /** The day's Scrap from your base: by itself, as you come home from it or walk up to its gate. */
+  private readonly payday = new BasePayday();
+  private collectPay(): void {
+    const { me } = this, gate = GATES.find(g => g.id === 'base')!;
+    const level = this.trades ? this.payday.due(dayOf(this.world.time), Math.hypot(gate.x - me.x, gate.y - me.y) < GATE_REACH * 2) : null;
+    if (level) this.bagOp({ op: 'basepay', level });
+  }
+
   private openStash(): void {
     this.keys.clear();
     if (this.host.touch) setTimeout(() => this.bag.openStash(), 300); else this.bag.openStash(); // a beat later, as at Mags'
@@ -1006,6 +1015,7 @@ export class WarfareGame {
     // Not before there is something to see: online the server first puts you where you stand, which is not walking.
     else if (this.shown && (!this.net || this.net.status === 'online')) {
       this.guide.update(this.world, this.me, this.news);
+      this.collectPay();
       this.guide.next.update(dt, this.me.inSafe, { arena: !!this.pit, judge: this.sawJudge, claim: bannerOf(this.me).caps > 0, friend: this.friendHere() });
     }
     this.formHints.update(dt, canTurn(this.world, this.me), !!beastOn(this.me), this.shown && !this.treeOpen && !this.bag.isOpen && !this.menu && !this.watching && !this.inspecting);
@@ -1236,6 +1246,8 @@ export class WarfareGame {
         if (e.who === ME) { this.say(e.rank === BANNER_RANK ? 'warfare.season.banner' : 'warfare.season.up', { rank: this.host.t(`warfare.rank.${SEASON_RANKS[e.rank].id}`) }); this.save(); }
       } else if (e.type === 'challenge') {
         if (e.who === ME) { this.tell(this.host.t('warfare.today.done', { what: this.goal(e.id), n: e.pay })); this.save(); }
+      } else if (e.type === 'basePay') {
+        if (e.who === ME) { this.payday.paid(e.n); if (e.n) { this.tell(this.host.t('warfare.place.base.paid', { n: e.n })); this.save(); } }
       } else if (e.type === 'territory') {
         this.pointNews(e);
       } else if (e.type === 'dayPrize') {
@@ -1351,6 +1363,7 @@ export class WarfareGame {
     const t = this.host.t, side = this.field?.side ?? sideIn(this.world, ME), big = (key: string, vars: Record<string, string> = {}, sub = '') => this.feedback.won(t(`warfare.battle.${key}`, vars), sub && t(`warfare.battle.${sub}`));
     if (e.what === 'start') big('start', {}, 'startSub');
     if (e.what === 'extra') big('extra', {}, 'extraSub');
+    if (e.what === 'over' && e.side === side) sendHome('battle');
     if (e.what !== 'taken' || !e.zone) return;
     const z = zoneDef(this.world, e.zone), place = t(`warfare.zone.${e.zone}`), here = !!z && this.me.alive && Math.hypot(z.x - this.me.x, z.y - this.me.y) < z.radius;
     if (e.side === side && here) big('taken', { place: place[0].toUpperCase() + place.slice(1) }, this.field?.buildings.some(b => b.owner === ME) ? '' : 'takenSub');
@@ -1362,6 +1375,7 @@ export class WarfareGame {
     if (e.what === 'first') { if (mine) big('youFirst', {}, this.host.touch ? 'biteTouch' : 'bite'); else this.tell(t(this.me.risen ? 'warfare.siege.firstToo' : 'warfare.siege.first', { name: e.name ?? '?' })); }
     else if (e.what === 'turned') { if (!mine) this.tell(t(e.n === 1 ? 'warfare.siege.turned1' : 'warfare.siege.turned', { name: e.name ?? '?', n: e.n })); }
     else if (e.what === 'wave') { big('wave', { n: e.n }, NEW_DEAD[e.n] ?? ''); this.shake = Math.max(this.shake, SHAKE_PX * 0.4); }
+    else if (e.what === 'over') { if (e.win === (this.me.risen ? 'dead' : 'humans')) sendHome('night'); }
     else if (e.what === 'last') { if (mine) big('youLast', {}, 'youLastSub'); else this.tell(t('warfare.siege.last', { name: e.name ?? '?' })); }
   }
 
@@ -1473,6 +1487,7 @@ export class WarfareGame {
   private raidNews(e: Extract<WarEvent, { type: 'raid' }>): void {
     const t = this.host.t;
     if (e.who !== ME) { if (e.what === 'home' || e.what === 'lost') this.tell(t(e.what === 'home' ? 'warfare.raid.gotOut' : 'warfare.raid.fell', { name: e.name })); return; }
+    if (e.what === 'home') sendHome('raid');
     if (e.what === 'in') this.tripLine = { text: t('warfare.raid.in'), sub: t('warfare.raid.inSub'), age: 0 };
     else if (e.what === 'late') { this.tripLine = { text: t('warfare.raid.late'), sub: t('warfare.raid.lateSub'), age: 0 }; this.shake = Math.max(this.shake, SHAKE_PX * 0.4); }
   }
@@ -1652,7 +1667,7 @@ export class WarfareGame {
       if (r.actor !== ME) continue;
       if (r.kind === 'pickup') { this.gain(r.name!, r.n ?? 1); this.sound.find(itemDef(r.name!)?.rarity ?? 'common'); }
       else if (r.kind === 'bank') this.gain('scrap', r.n ?? 0, true);
-      if (r.kind === 'kill' || r.kind === 'zombieKill') this.news.killed = true;
+      if (r.kind === 'kill' || r.kind === 'zombieKill') { this.news.killed = true; sendHome(r.kind === 'kill' ? 'soldier' : 'dead'); }
       else if (r.kind === 'search' || r.kind === 'pickup') this.news.looted = true;
       else if (r.kind === 'death') {
         const by = r.target ? this.world.soldiers.get(r.target) : undefined;

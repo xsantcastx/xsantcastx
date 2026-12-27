@@ -56,6 +56,8 @@ export type LedgerKind =
   | 'weather'
   // A daily challenge finished (sim/challenges.ts): name = its id, n = Scrap paid.
   | 'challenge'
+  // Scrap from their base, once a day (sim/basepay.ts); `n` = how much.
+  | 'basePay'
   // Territories (sim/territory.ts): name = taken, lost or left and which point; Scrap banked for the points held this
   // minute (`n`); another banner put up.
   | 'territory' | 'territoryPay' | 'banner'

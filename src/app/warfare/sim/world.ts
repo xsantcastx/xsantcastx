@@ -204,6 +204,8 @@ export interface Soldier {
   /** In the melted plant: how far into the next second of its toll (sim/meltdown.ts). */
   dose?: number;
   pitDay?: PitDay;
+  /** The day their base last sent them Scrap (sim/basepay.ts). */
+  basePay?: number;
 }
 
 export interface Zombie {
@@ -281,6 +283,8 @@ export type WarEvent =
   | { type: 'king'; what: KingNews; x: number; y: number; at?: number; lands?: number; a?: number; by?: string; byName?: string; got?: string[] }
   // A daily challenge done and paid (sim/challenges.ts).
   | { type: 'challenge'; who: string; id: string; pay: number }
+  // The day's Scrap from `who`'s base (sim/basepay.ts); 0: they had it already.
+  | { type: 'basePay'; who: string; n: number }
   // Territories (sim/territory.ts): `site` changed hands or is under attack, `by` whom, and `who` held it; or pay day for `who`.
   | { type: 'territory'; what: TerritoryNews; site: string; by?: string; byName?: string; who?: string; n?: number }
   // Among the best of a day gone by (sim/fame.ts): the day's skin is yours.

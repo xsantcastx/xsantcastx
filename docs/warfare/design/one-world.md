@@ -56,7 +56,7 @@ The genre's own answer to "too many modes": Destiny's Tower and Deep Rock Galact
 
 ## What each place pays
 
-Numbers in `PAY` and `BASE_PAY` (`sim/trip.ts`), weighed in `scripts/warfare-studio/economy/model.json` (2026-12-27).
+Numbers in `PAY` (`sim/trip.ts`) and `BASE_PAY` (`sim/basepay.ts`), weighed in `scripts/warfare-studio/economy/model.json` (2026-12-27).
 
 | Place | Scrap a minute | Experience a minute | At stake | From |
 | --- | --- | --- | --- | --- |

@@ -4,7 +4,8 @@ import type { Side } from './battle-map';
 import { CHALLENGE_PAY } from './challenges';
 import { statsOf } from './ledger';
 import { type SiegeRow, siegeStart } from './siege';
-import { BASE_PAY, battlePay, PAY, siegePay } from './trip';
+import { BASE_PAY } from './basepay';
+import { battlePay, PAY, siegePay } from './trip';
 import { addSoldier, createWorld, step } from './world';
 import { NIGHT_S } from './zombies';
 

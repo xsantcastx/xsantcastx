@@ -492,6 +492,7 @@ export class WarSound {
       }
       case 'market': if (e.who === me) this.play(e.what === 'sold' ? 'cash' : 'pickup'); break;
       case 'challenge': if (e.who === me) this.play('find_rare'); break;
+      case 'basePay': if (e.who === me && e.n) this.play('cash'); break;
       case 'skinReady': if (e.victim === me) this.play('find_rare'); break;
       case 'season': case 'dayPrize': case 'pet': if (e.who === me) this.play('find_epic'); break;
       case 'opening': {

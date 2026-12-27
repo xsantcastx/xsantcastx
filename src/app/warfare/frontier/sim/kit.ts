@@ -141,6 +141,15 @@ export const BALANCE = {
   helperReach: 11,
   /** A thank-you for each player who raided the copy of your base and lost: about one cheap building. */
   guardPay: 60,
+  /**
+   * What your soldier sends home from the rest of the world (client/base-link.ts). An hour out there is about 200, two or
+   * three buildings, and one mine gives as much in about a minute of play: a welcome on arrival, never instead of mines.
+   */
+  war: {
+    pay: { dead: 2, soldier: 8, raid: 60, night: 60, battle: 60 },
+    /** The most that waits for you: under what one mine digs while you sleep (awayPerHour × awayHours). */
+    most: 360,
+  },
 } as const;
 
 /** Nine lives of an army: a won raid deals three of these cards, and you keep the one you take. All stack, up to three times. */

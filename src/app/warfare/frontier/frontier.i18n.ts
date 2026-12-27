@@ -220,6 +220,11 @@ export const FRONTIER_I18N: Readonly<Record<string, { en: string; es: string }>>
   'frontier.player.b10': { en: 'Forge', es: 'Forja' },
   'frontier.player.b11': { en: 'Camp', es: 'Campamento' },
 
+  'frontier.sent': { en: 'Your soldier sent {{n}} salvage home', es: 'Tu soldado ha enviado {{n}} de chatarra a casa' },
+  'frontier.war.in': { en: 'From your soldier today: {{n}}', es: 'De tu soldado hoy: {{n}}' },
+  'frontier.war.out': { en: 'Go to Haven: {{n}} Scrap for you', es: 'Ve a Haven: {{n}} de chatarra para ti' },
+  'frontier.war.sent': { en: 'Sent to Haven today: {{n}} Scrap', es: 'Enviado hoy a Haven: {{n}} de chatarra' },
+  'frontier.war.day': { en: '{{n}} Scrap a day', es: '{{n}} de chatarra al día' },
   'frontier.away': { en: 'While you were away', es: 'Mientras no estabas' },
   'frontier.away.mined': { en: 'Your base made {{n}} salvage', es: 'Tu base hizo {{n}} de chatarra' },
   'frontier.away.held': { en: '{{name}} attacked, and your guns won', es: '{{name}} atacó y tus armas ganaron' },
