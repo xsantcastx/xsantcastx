@@ -72,7 +72,7 @@ export class FrontierComponent {
       this.zone.runOutsideAngular(() => {
         try {
           this.game = new FrontierGame(this.gl().nativeElement, this.over().nativeElement, {
-            t: k => this.t(k), name: id => this.name(id), online: this.online, touch: matchMedia('(pointer: coarse)').matches,
+            t: (k, v) => this.t(k, v), name: id => this.name(id), online: this.online, touch: matchMedia('(pointer: coarse)').matches,
             onHud: h => this.hud.set(h), onAway: r => this.away.set(r), onVisits: v => this.visits.set(v), onLoad: s => this.loaded.set(s), onPictures: p => this.pics.set(p),
           });
           (window as unknown as Record<string, unknown>)['__frontier'] = this.game.debug;

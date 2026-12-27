@@ -17,6 +17,7 @@ import { corners, ground, Patch, ruins } from './land3d';
 import { loadParts, props } from './parts';
 import { Sparks } from './sparks';
 import { openTools, tools, uTime } from './tools';
+import type { You } from './you3d';
 
 const EYE = new Vector3(1, 1.02, 1).normalize().multiplyScalar(260);
 /** Metres from the middle of the screen to its top (its side, on an upright phone): walking, building, and the whole land. */
@@ -31,7 +32,7 @@ interface Stand { o: Group; b: Building; dust: number }
 export type Mode = 'claim' | 'walk' | 'build' | 'map';
 /** What is being placed, and where it would go. */
 export interface Ghost { kind: BuildingKind; x: number; y: number }
-export interface Labels { you: string; name(owner: string): string; pick: string }
+export interface Labels { you: string; /** Under your name: your level in the war. */ level: string; name(owner: string): string; pick: string }
 
 export class FrontierView {
   readonly sparks = new Sparks();
@@ -67,7 +68,7 @@ export class FrontierView {
   private readonly pen: CanvasRenderingContext2D;
   private readonly m4 = new Matrix4();
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly over: HTMLCanvasElement, private readonly phone: boolean, private readonly labels: Labels) {
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly over: HTMLCanvasElement, private readonly phone: boolean, private readonly labels: Labels, private readonly you: You) {
     this.gl = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
     this.gl.setClearColor(0x0b0a09, 1);
     this.gl.shadowMap.enabled = true;
@@ -101,7 +102,7 @@ export class FrontierView {
   /** Fetch and build everything that does not depend on the game. */
   async load(on: (share: number) => void): Promise<void> {
     // Once for each visit to the site, not for each visit to the page.
-    await (opened ??= openTools(this.phone).then(() => loadParts(on)).catch((e: unknown) => { opened = null; throw e; }));
+    await Promise.all([opened ??= openTools(this.phone).then(() => loadParts(on)).catch((e: unknown) => { opened = null; throw e; }), this.you.load(this.scene)]);
     this.sparks.open();
     this.scene.add(ground());
   }
@@ -189,6 +190,7 @@ export class FrontierView {
         break;
       case 'die': {
         const u = this.units.get(e.id);
+        if (!e.mine && w.time - (hero(w)?.shotAt ?? -9) < 0.5) this.you.cheer();
         if (u) { u.dead = 0.01; if (!u.fig.die()) { s.burst(0xffb060, e.x, 1, e.y, 18, 5, 0.6, 0.6); u.dead = 9; } }
         s.burst(e.mine ? 0xb03020 : 0xc02818, e.x, 1, e.y, 8, 4, 0.35, 0.5);
         break;
@@ -223,6 +225,8 @@ export class FrontierView {
     this.move(w, dt);
     this.syncBases(w);
     this.syncUnits(w, dt);
+    const you = hero(w);
+    this.you.walk(you, !!you && !!this.units.get(you.id)?.fig.o.visible, dt);
     this.syncGhost(w);
     this.auras(w, dt);
     this.sparks.tick(dt);
@@ -295,7 +299,7 @@ export class FrontierView {
       const kind = formOf(w, u);
       let s = this.units.get(u.id);
       if (s && s.kind !== kind) { this.drop(u.id); s = undefined; }
-      if (!s) { s = { fig: figure(kind, u.side, u.mini), kind, dead: 0, seen: true, x: u.x, y: u.y }; this.scene.add(s.fig.o); this.units.set(u.id, s); }
+      if (!s) { s = { fig: (kind === 'hero' && this.you.figure(u.side)) || figure(kind, u.side, u.mini), kind, dead: 0, seen: true, x: u.x, y: u.y }; this.scene.add(s.fig.o); this.units.set(u.id, s); }
       s.seen = true;
       s.x = u.x;
       s.y = u.y;
@@ -409,7 +413,10 @@ export class FrontierView {
         if (!s?.fig.o.visible || (u.kind !== 'hero' && u.hp >= u.max)) continue;
         const p = this.screen(u.x, s.fig.tall * sizeOf(w, u) + 0.5, u.y);
         if (on(p)) bar(p.x, p.y, UNITS[s.kind].room > 1 || u.kind === 'hero' ? 46 : 26, u.hp / u.max, u.owner === ME ? 'rgb(95 212 196)' : 'rgb(232 72 48)');
-        if (u.kind === 'hero' && on(p)) say(this.labels.you, p.x, p.y - 7, 14, 'rgb(255 232 190)');
+        if (u.kind === 'hero' && on(p)) {
+          if (this.labels.level) say(this.labels.level, p.x, p.y - 6, 12, 'rgb(255 200 90)');
+          say(this.labels.you, p.x, p.y - (this.labels.level ? 21 : 7), 15, 'rgb(255 232 190)');
+        }
       }
       for (const b of w.buildings) {
         const s = this.stands.get(b.id), d = BUILDINGS[b.kind];

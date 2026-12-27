@@ -245,8 +245,16 @@ export class WarModels {
     return m;
   }
 
+  /** Only the body and the catalogue, for one soldier at their base: no street full of others. `fetch` what they wear next. */
+  static async wardrobe(): Promise<WarModels> {
+    const catalogue = await fetch(CATALOGUE).then(r => (r.ok ? r.json() : {})).catch(() => ({})) as Catalogue;
+    const m = new WarModels(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), catalogue, true);
+    if (!await m.file('characters/player')) throw new Error('Warfare: the player body did not load');
+    return m;
+  }
+
   /** Fetch the best model there is for one kind of the dead, and note its glowing eyes. */
-  private async raise(kind: DeadKind): Promise<void> {
+  async raise(kind: DeadKind): Promise<void> {
     for (const id of UNDEAD_FILES[kind]) {
       const f = await this.file(`characters/${id}`);
       if (!f) continue;
@@ -401,6 +409,14 @@ export class WarModels {
     if (steel) fig.userData['blood'] = 'oil';
     if (you) { modelRig(fig)!.you = true; this.mine(fig); }
     return fig;
+  }
+
+  /** The same soldier, turned by the side they took at their base: skin, burning eyes and what has grown out of them. Right after `soldier`, before it moves. */
+  turn(fig: Group, look: Pick<ZombieLook, 'skin' | 'eyes' | 'growth' | 'glow'>): void {
+    const flesh = new Set<BufferGeometry>();
+    this.files.get('characters/player')!.scene.traverse(o => { if ((o as Mesh).isMesh) flesh.add((o as Mesh).geometry); });
+    fig.traverse(o => { const m = o as Mesh; if (m.isMesh && flesh.has(m.geometry)) m.material = this.copy(m.material as MeshStandardMaterial, `turned:${look.skin}`, {}, c => { c.color.set(LOOK_COLOURS.skin[look.skin]); }); });
+    this.graft(fig.children[0].children[0], look.growth, look.skin, LOOK_COLOURS.glow[look.glow], LOOK_COLOURS.eyes[look.eyes]);
   }
 
   /** Light these meshes as yours. */

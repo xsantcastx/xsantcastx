@@ -11,33 +11,13 @@
 import { handsToBag, powered } from './bag';
 import { dropGun, fitAttachment, gunRecord, issueGun } from './guns';
 import { release } from './inventory';
-import { fits, gunStats, itemDef, type Mount, MOUNTS } from './items';
-import { type WeaponId, WEAPONS } from './rules';
-import { skinDef, wearSkins } from './skins';
+import { cleanBuild, type GunBuild } from './gun-spec';
+import { gunStats, itemDef } from './items';
+import { WEAPONS } from './rules';
+import { wearSkins } from './skins';
 import type { Soldier, World } from './world';
 
-/** No skin means the factory finish, as on a gun's record. */
-export interface GunBuild { weapon: WeaponId; atts: Partial<Record<Mount, string>>; skin?: string }
-
-/** Where the browser keeps the chosen build (localStorage). */
-export const BUILD_KEY = 'xw.build';
-
-/** A field the object holds itself: nothing off a prototype, and no getter is run. */
-const own = (o: unknown, key: string): unknown => (o && typeof o === 'object' ? Object.getOwnPropertyDescriptor(o, key)?.value : undefined);
-
-/** A build from anywhere (untrusted): always a gun that can be made. What is unknown or does not fit is left off. */
-export function cleanBuild(raw: unknown): GunBuild {
-  const id = own(raw, 'weapon'), atts = own(raw, 'atts'), skin = own(raw, 'skin');
-  const weapon = typeof id === 'string' && Object.hasOwn(WEAPONS, id) ? id as WeaponId : 'ridgeback';
-  const out: GunBuild = { weapon, atts: {} };
-  for (const m of MOUNTS) {
-    const a = own(atts, m);
-    if (typeof a === 'string' && itemDef(a)?.attachment?.mount === m && fits(a, weapon)) out.atts[m] = a;
-  }
-  const paint = typeof skin === 'string' ? skinDef(skin)?.id : undefined;
-  if (paint && paint !== 'factory') out.skin = paint;
-  return out;
-}
+export { BUILD_KEY, cleanBuild, type GunBuild } from './gun-spec';
 
 /** The build of the gun in a hand (0 main, 1 sidearm). */
 export function buildOf(w: World, s: Soldier, hand: 0 | 1): GunBuild {

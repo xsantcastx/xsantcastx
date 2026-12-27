@@ -986,7 +986,7 @@ export class WarfareGame {
     }
     this.formHints.update(dt, canTurn(this.world, this.me), !!beastOn(this.me), this.shown && !this.treeOpen && !this.bag.isOpen && !this.menu && !this.watching && !this.inspecting);
     this.news = { killed: false, looted: false, traded: false };
-    if (this.war && !this.world.raid && this.world.time - this.keptAt >= 2) { this.keptAt = this.world.time; keepBuild(this.world, this.me); }
+    if (this.war && !this.world.raid && (!this.net || (this.shown && this.net.status === 'online')) && this.world.time - this.keptAt >= 2) { this.keptAt = this.world.time; keepBuild(this.world, this.me); }
     if (this.world.time - this.savedAt >= SAVE_S || this.world.time < this.savedAt) this.save();
     this.readBounties();
     this.social.update(this.world.time);

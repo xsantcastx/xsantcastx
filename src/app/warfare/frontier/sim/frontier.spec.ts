@@ -1,8 +1,8 @@
 import {
-  army, away, type Building, canPlace, claim, createFrontier, freeLands, type Frontier, heartOf, hero, landOf, load, make, ME, order, pick, place, raid,
+  army, away, type Building, canPlace, claim, createFrontier, freeLands, type Frontier, grown, heartOf, hero, landOf, load, make, ME, order, pick, place, raid,
   recycle, save, step, transform, upgrade,
 } from './frontier';
-import { BALANCE, BUILDINGS, COMBOS, combosOf, kindFor, MUTATIONS, type Mutations, type Side, SIDES, TITAN, UNITS } from './kit';
+import { BALANCE, BUILDINGS, COMBOS, combosOf, heroGain, kindFor, MUTATIONS, type Mutations, type Side, SIDES, TITAN, UNITS } from './kit';
 
 const run = (w: Frontier, s: number, each?: () => void): void => { for (let t = 0; t < s; t += 1 / 30) { step(w, 1 / 30); each?.(); } };
 const rich = (side: Side, n = 5000): Frontier => { const w = createFrontier(3); claim(w, side, 0); w.bases.at(-1)!.salvage = n; run(w, 3); return w; };
@@ -205,5 +205,24 @@ describe('Frontier', () => {
     run(w, 60);
     expect(army(w, ME).used).toBe(army(w, ME).room);
     expect(w.units.filter(u => u.owner === ME).length).toBeLessThanOrEqual(BALANCE.bodies + 1);
+  });
+
+  it('your level in the war makes you a little stronger, never the giant, and never more than a quarter', () => {
+    expect([1, 6, 26, 40, 9999, 0, NaN].map(heroGain)).toEqual([1, 1.05, 1.25, 1.25, 1.25, 1, 1]);
+    const w = rich('machine');
+    grown(w, 40);
+    expect(hero(w)!.max).toBe(UNITS.hero.hp * 1.25);
+    expect(hero(w)!.hp).toBe(hero(w)!.max);
+    hero(w)!.hp = 1; hero(w)!.burnUntil = w.time + 5; hero(w)!.burn = 99;
+    run(w, 8);
+    expect(hero(w)!.max).withContext('back on your feet').toBe(UNITS.hero.hp * 1.25);
+    w.formReadyAt = 0;
+    transform(w);
+    expect(hero(w)!.max).toBe(UNITS.colossus.hp);
+    grown(w, 1);
+    expect(hero(w)!.max).withContext('told while a giant').toBe(UNITS.colossus.hp);
+    run(w, BALANCE.formTime + 1);
+    expect(hero(w)!.max).toBe(UNITS.hero.hp);
+    expect(load(JSON.parse(JSON.stringify(save(w, 0))))).not.toBeNull();
   });
 });
