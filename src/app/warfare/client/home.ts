@@ -76,7 +76,7 @@ export function keptHome(): HomeView | null {
 
 /** What you did in each place: raids got out of, nights survived, battles won, bases beaten. */
 export type Done = Record<Trip, number>;
-const DONE = 'xw.places';
+const DONE = 'xw.done';
 const read = (key: string): Record<string, unknown> => { try { const v = JSON.parse(localStorage.getItem(key) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
 
 /** Your base has its own count, in its own save (frontier/client/game.ts). */

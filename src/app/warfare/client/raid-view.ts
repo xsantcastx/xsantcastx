@@ -53,9 +53,9 @@ export function homeWord(now: number, t: T): { text: string; tone: ChipTone } | 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** The one line at the top. */
-export function raidNotice(v: RaidView, now: number, t: T): { text: string; tone: ChipTone } {
+export function raidNotice(v: RaidView, now: number, t: T, touch = false): { text: string; tone: ChipTone } {
   const left = Math.max(0, v.until - now), vars = { time: mmss(Math.ceil(left)), n: v.finds, worth: v.worth.toLocaleString() };
-  const key = v.finds ? v.finds === 1 ? 'clock1' : 'clock' : v.worth ? 'clockScrap' : 'clock0';
+  const key = v.finds ? v.finds === 1 ? 'clock1' : 'clock' : v.worth ? 'clockScrap' : touch ? 'clock0Touch' : 'clock0';
   return { text: t(`warfare.raid.${key}`, vars), tone: left < RAID.warnS ? 'alert' : 'info' };
 }
 

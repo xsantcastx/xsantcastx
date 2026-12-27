@@ -2311,7 +2311,8 @@ export class WarfareGame {
     }
     const m = (x: number, y: number) => metres(Math.hypot(x - me.x, y - me.y));
     const { next } = this.guide, step = this.guide.step ? this.guide.target(this.world, me) : next.target(me);
-    const way = step && { x: step.x, y: step.y, color: '255, 206, 96', label: t('warfare.way.prey', { name: t(step.name), m: m(step.x, step.y) }), named: !HAVEN_KEEPERS.some(k => step.name.endsWith(`.${k.id}`)) };
+    // At the gate itself its own plate says it.
+    const way = step && step.name !== `warfare.place.${this.atRoad()}` && { x: step.x, y: step.y, color: '255, 206, 96', label: t('warfare.way.prey', { name: t(step.name), m: m(step.x, step.y) }), named: !HAVEN_KEEPERS.some(k => step.name.endsWith(`.${k.id}`)) };
     // Beside a keeper or the stash the button to talk stands where the arrows would; only the guide's own arrow stays, or its line says to follow nothing.
     if (this.atKeeper() || this.atStash()) return way && m(way.x, way.y) > 3 ? [way] : out;
     const c = MAP_PX / 2;
@@ -2802,7 +2803,7 @@ export class WarfareGame {
     if (this.field) return battleNotice(this.world, this.field, me, t);
     if (this.round) return siegeNotice(this.round, me, now, t);
     // In the plant's glow without a mask nothing else matters; otherwise the clock and the bag.
-    if (this.trip) return irradiated(now, me.x, me.y) && !masked(me) ? { text: t('warfare.melt.in'), tone: 'alert' } : raidNotice(this.trip, now, t);
+    if (this.trip) return irradiated(now, me.x, me.y) && !masked(me) ? { text: t('warfare.melt.in'), tone: 'alert' } : raidNotice(this.trip, now, t, this.host.touch);
     if (me.risen) return { text: t(this.host.touch ? 'warfare.risenTouch' : 'warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), tone: 'alert' };
     const { drop, mark } = this.world.supply;
     if (mark?.id === ME) return { text: t('warfare.supply.marked', { time: clock(mark.until - now) }), tone: 'alert' };
@@ -2830,15 +2831,15 @@ export class WarfareGame {
     const pal = this.guide.next.friend;
     if (pal) return { text: t(`warfare.next.team${this.host.touch ? 'Touch' : ''}`, { name: pal.name }), tone: 'info' };
     if (this.guide.step) return { text: t(`warfare.guide.${this.guide.step}${this.host.touch ? 'Touch' : ''}`), tone: 'info' };
-    if (this.guide.next.step) return { text: t(`warfare.next.${this.guide.next.step}`), tone: 'info' }; // its arrow is up: the words stay with it
+    const { king } = this.world.king;
+    if (king && now < king.rises) return { text: t('warfare.king.warn', { time: clock(king.rises - now) }), tone: 'alert' };
+    if (drop && now < drop.lands) return { text: t('warfare.supply.inbound', { time: clock(drop.lands - now) }), tone: 'warn' };
+    if (this.guide.next.step) return { text: t(`warfare.next.${this.guide.next.step}`, { n: this.guide.next.pay }), tone: 'info' }; // its arrow is up: the words stay with it
     const far = this.beyond.notice(this.net?.places, now, me.inSafe && this.trades && now >= me.combatUntil && !this.atRoad() && !this.killLine && !this.bag.isOpen);
     if (far) return { text: far, tone: 'info' };
     if (now < me.shieldUntil) return { text: t('warfare.shield'), tone: 'warn' };
     const sky = weatherAt(now);
     if (sky.untilChange < WEATHER.warn && sky.next !== sky.sky) return { text: t(`warfare.sky.soon.${sky.next}`, { time: clock(sky.untilChange) }), tone: 'warn' };
-    const { king } = this.world.king;
-    if (king && now < king.rises) return { text: t('warfare.king.warn', { time: clock(king.rises - now) }), tone: 'alert' };
-    if (drop && now < drop.lands) return { text: t('warfare.supply.inbound', { time: clock(drop.lands - now) }), tone: 'warn' };
     // In Haven the quiet line takes turns: what is left to do today, then the outposts.
     const left = me.inSafe && Math.floor(now / 8) % 2 ? this.todayView().goals.find(c => c.n < c.need) : undefined;
     // And, for somebody who never took one, what the banners in the streets are for.

@@ -73,7 +73,8 @@ export function battleNotice(w: World, v: BattleView, me: Soldier, t: T): { text
   }
   const lost = v.zones.find(q => q.owner === v.side && q.by && q.by !== v.side);
   if (lost) return { text: t('warfare.battle.attacked', { place: t(`warfare.zone.${lost.id}`) }), tone: 'alert' };
-  return me.inSafe ? { text: t('warfare.battle.go'), tone: 'info' } : null;
+  // Until your side holds its first zone, what to do; from then on the arrow is enough.
+  return me.inSafe || !v.zones.some(q => q.owner === v.side) ? { text: t('warfare.battle.go'), tone: 'info' } : null;
 }
 
 /** Where to go: the zone that needs you, unless you are standing in it. */

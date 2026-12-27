@@ -10,7 +10,7 @@ test('the Locker on a raid: your soldier at home, Haven\'s pages, and one way ba
   await page.addInitScript(() => {
     localStorage.setItem('preferred-language', 'en');
     localStorage.setItem('xsantcastx_consent', 'denied');
-    localStorage.setItem('xw.places', '{"raid":12}');
+    localStorage.setItem('xw.done', '{"raid":12}');
     localStorage.setItem('xw.profile', JSON.stringify({ v: 1, dead: true, scrap: 1240, pity: 0, skills: { xp: 60, got: [] }, pets: { own: { crow: 1 }, on: 'crow', tries: {}, met: ['crow'] }, stats: { kills: 41 } }));
   });
   await page.goto('/play/warfare?mode=raid');

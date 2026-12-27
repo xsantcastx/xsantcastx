@@ -6,14 +6,18 @@
  * step is done when you have done it, in any order you like, and the guide never blocks anything. Kept on this device; the
  * Locker can skip it or start it again.
  *
- * Then `Next`: once the loop is known, the three things nobody finds alone (Lucky's Arena, the Judge's heads, a
- * territory), each where you already are and gone once done or once it has been up long enough. And for friends: as
- * long as somebody you could team up with stands in Haven beside you, how to.
+ * Then `Next`: once the loop is known, the rest of the one world: each gate in Haven (sim/places.ts) you have never been
+ * through, then the three things nobody finds alone (Lucky's Arena, the Judge's heads, a territory), each where you
+ * already are and gone once done or once it has been up long enough. And for friends: as long as somebody you could
+ * team up with stands in Haven beside you, how to.
  */
+import { GATES, type Trip } from '../sim/places';
 import { HAVEN_KEEPERS, type KeeperId, MAP_PX, TILE } from '../sim/rules';
 import { TERRITORIES } from '../sim/territory';
-import { nearestKind } from './guide-targets';
+import { PAY } from '../sim/trip';
 import type { Soldier, World } from '../sim/world';
+import { nearestKind } from './guide-targets';
+import { placesSeen } from './travel';
 
 export const GUIDE_STEPS = ['move', 'leave', 'kill', 'search', 'home', 'trade', 'done'] as const;
 export type GuideStep = (typeof GUIDE_STEPS)[number];
@@ -46,6 +50,7 @@ export class Guide {
     let n = 0;
     try { n = Number(localStorage.getItem(KEY) ?? 0); } catch { /* storage blocked: start over each visit */ }
     this.at = Number.isInteger(n) && n >= 0 ? Math.min(n, GUIDE_STEPS.length) : 0;
+    if (!this.step) this.next.beginGates();
     this.lost(); // a new visit starts in Haven with nothing to carry home
   }
 
@@ -56,7 +61,7 @@ export class Guide {
   set(on: boolean): void {
     this.did.clear();
     this.from = null;
-    this.next.stop();
+    this.next.stop(!on);
     this.go(on ? 0 : GUIDE_STEPS.length);
   }
 
@@ -87,11 +92,11 @@ export class Guide {
 
   /** Where the arrow points for this step and what stands there, or null when the line says it all. */
   target(w: World, me: Soldier): Spot | null {
-    const to = (kind: 'gate' | 'dead' | 'loot'): Spot | null => { const p = nearestKind(w, me, kind); return p && { ...p, name: `warfare.spot.${kind}` }; };
+    const to = (kind: 'street' | 'dead' | 'loot'): Spot | null => { const p = nearestKind(w, me, kind); return p && { ...p, name: `warfare.spot.${kind}` }; };
     switch (this.step) {
-      case 'leave': return to('gate');
-      case 'kill': return to(me.inSafe ? 'gate' : 'dead');
-      case 'search': return to(me.inSafe ? 'gate' : 'loot');
+      case 'leave': return to('street');
+      case 'kill': return to(me.inSafe ? 'street' : 'dead');
+      case 'search': return to(me.inSafe ? 'street' : 'loot');
       case 'home': return { x: MAP_PX / 2, y: MAP_PX / 2, name: 'warfare.spot.haven' };
       case 'trade': return keeper('mags');
       default: return null;
@@ -135,21 +140,30 @@ export class FormHints {
   private save(): void { try { localStorage.setItem(FORM_KEY, JSON.stringify(this.said)); } catch { /* this session only */ } }
 }
 
-/** What is left to find after the first steps. The first two are in Haven, the last is out in the streets. */
-export const NEXT_STEPS = ['arena', 'judge', 'claim'] as const;
+/** The gates, best first: the Raid with the free kit costs nothing, your base is quiet, the other two are a fight. */
+export const GATE_STEPS = ['raid', 'base', 'siege', 'battle'] as const satisfies readonly Trip[];
+const FINDS = ['arena', 'judge', 'claim'] as const;
+/** What is left to find after the first steps. All in Haven but the last, which is out in the streets. */
+export const NEXT_STEPS = [...GATE_STEPS, ...FINDS] as const;
 export type NextStep = (typeof NEXT_STEPS)[number];
 const NEXT_KEY = 'xw.next';
 /** Seconds a line stays up before it counts as read: nobody has to do any of it. */
 const NEXT_S = 75;
+/** A gate's line rests after this long and is back on your next visit: only going there ends it for good. */
+const GATE_S = 40;
 /** And the one about a friend, each visit. */
 const TEAM_S = 40;
 
 /** What game.ts knows that says a step is done, and who is here to team up with. */
 export interface NextNews { arena: boolean; judge: boolean; claim: boolean; /** A real player beside you in Haven, while you are in no party. */ friend: { id: string; name: string } | null }
 
+const isGate = (k: NextStep): boolean => (GATE_STEPS as readonly NextStep[]).includes(k);
+
 export class Next {
-  /** Null: not begun, or skipped. */
+  /** Null: not begun. Skipped: everything in it. */
   private done: Set<NextStep> | null = null;
+  /** The gates that need no line on this visit: been through once, or said long enough. */
+  private readonly quiet = new Set<NextStep>(placesSeen());
   private up = 0;
   private teamed = 0;
   friend: NextNews['friend'] = null;
@@ -164,9 +178,14 @@ export class Next {
 
   begin(): void { this.done ??= new Set(); this.save(); }
 
-  stop(): void {
-    this.done = null;
+  /** The first steps were over before there were gates: hear about the gates, and nothing else over again. */
+  beginGates(): void { if (!this.done) { this.done = new Set(FINDS); this.save(); } }
+
+  /** Starting the first steps again, or `skip`ping all there is. */
+  stop(skip = false): void {
     this.step = null;
+    this.done = skip ? new Set(NEXT_STEPS) : null;
+    if (skip) { this.save(); return; }
     try { localStorage.removeItem(NEXT_KEY); } catch { /* this session only */ }
   }
 
@@ -174,14 +193,22 @@ export class Next {
     this.friend = news.friend && this.teamed < TEAM_S ? news.friend : null;
     if (this.friend) this.teamed += dt;
     if (!this.done) return;
-    for (const k of NEXT_STEPS) if (news[k] && !this.done.has(k)) this.tick(k);
+    for (const k of FINDS) if (news[k] && !this.done.has(k)) this.tick(k);
     // Out in the streets, only what is in the streets.
-    const step = NEXT_STEPS.find(k => !this.done!.has(k) && (inSafe || k === 'claim')) ?? null;
+    const step = NEXT_STEPS.find(k => !this.done!.has(k) && !this.quiet.has(k) && (inSafe || k === 'claim')) ?? null;
     if (step !== this.step) { this.step = step; this.up = 0; }
-    if (step && !this.friend && (this.up += dt) > NEXT_S) this.tick(step);
+    if (!step || this.friend) return;
+    this.up += dt;
+    if (isGate(step)) { if (this.up > GATE_S) this.quiet.add(step); }
+    else if (this.up > NEXT_S) this.tick(step);
   }
 
+  /** The most a trip pays, for the line about it. */
+  get pay(): number { return this.step === 'siege' || this.step === 'battle' ? PAY[this.step].most : 0; }
+
   target(me: Soldier): Spot | null {
+    const gate = GATES.find(g => g.id === this.step);
+    if (gate) return { x: gate.x, y: gate.y, name: `warfare.place.${gate.id}` };
     if (this.step === 'arena') return keeper('lucky');
     if (this.step === 'judge') return keeper('judge');
     if (this.step !== 'claim') return null;

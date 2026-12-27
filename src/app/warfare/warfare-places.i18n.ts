@@ -11,6 +11,11 @@ export const WARFARE_PLACES_I18N: Readonly<Record<string, { en: string; es: stri
   'warfare.place.battle.does': { en: 'Take the zones: humans, hive and robots', es: 'Toma las zonas: humanos, colmena y robots' },
   'warfare.place.base.does': { en: 'Build it up and raid your neighbours', es: 'Constrúyela y ataca a tus vecinos' },
   'warfare.place.base.paid': { en: 'Your base sent you {{n}} Scrap', es: 'Tu base te ha enviado {{n}} de chatarra' },
+  // The guide's one line about each gate you have never been through (client/guide.ts); `n` is the most it pays (sim/trip.ts).
+  'warfare.next.raid': { en: 'The Raid: grab loot to sell. Free kit, nothing to lose', es: 'La Incursión: botín para vender. Con el equipo gratis no pierdes nada' },
+  'warfare.next.base': { en: 'Your Base: build it, it makes salvage while you are away', es: 'Tu base: constrúyela y da chatarra aunque no estés' },
+  'warfare.next.siege': { en: 'The Long Night: last until dawn, win up to {{n}} Scrap', es: 'La noche larga: aguanta y gana hasta {{n}} de chatarra' },
+  'warfare.next.battle': { en: 'The Front: take zones, win up to {{n}} Scrap', es: 'El Frente: toma zonas y gana hasta {{n}} de chatarra' },
   'warfare.place.go': { en: 'Go to {{place}}', es: 'Ir a {{place}}' },
   'warfare.place.way': { en: 'On the way to', es: 'De camino a' },
   'warfare.place.lost': { en: 'The road to {{place}} is closed. Check your internet and try again.', es: 'El camino a {{place}} está cortado. Revisa tu internet e inténtalo otra vez.' },

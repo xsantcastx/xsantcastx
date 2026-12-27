@@ -2,7 +2,7 @@
  * travel.ts — where you are in the one world (sim/places.ts), kept in the address so that a reload puts you back there.
  * Haven is the plain address. The names in it are the ones old links used.
  */
-import type { Place } from '../sim/places';
+import { type Place, type Trip, TRIPS } from '../sim/places';
 import { steps } from './kept';
 
 const IN_URL: Readonly<Record<Place, string>> = { war: 'war', siege: 'zombies', battle: 'battle', raid: 'raid', base: 'base' };
@@ -55,4 +55,17 @@ export function followTrip(on: ((share: number) => void) | null): void {
   let was = 0;
   steps.asked = steps.done = 0;
   steps.tell = on && ((done, asked) => { const at = 0.95 * done / Math.max(asked, FILES); if (at >= was + 0.01) on(was = at); });
+}
+
+/** The gates you have ever been through on this device: the guide (guide.ts) speaks only of the others. */
+const SEEN_KEY = 'xw.places';
+
+export function placesSeen(): Trip[] {
+  try { const v: unknown = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]'); return Array.isArray(v) ? TRIPS.filter(p => v.includes(p)) : []; } catch { return []; }
+}
+
+export function sawPlace(place: Place): void {
+  const seen = placesSeen();
+  if (place === 'war' || seen.includes(place)) return;
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, place])); } catch { /* storage blocked: the guide says it again */ }
 }

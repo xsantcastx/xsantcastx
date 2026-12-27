@@ -161,7 +161,7 @@
 .wf-h-risen ~ .wf-touch-btns .wf-btn:not([data-testid='wf-use']) { display: none; }
 /* In Zombies vs Humans there is no Haven to go home to. */
 :host(.wf-siege) .wf-h-risen ~ .wf-touch-btns { display: none; }
-@media (min-height: 600px) {
+@media (min-height: 600px), (max-width: 600px) and (min-height: 521px) {
   .wf-touch-btns {
     right: max(12px, env(safe-area-inset-right));
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 160px);
@@ -313,6 +313,8 @@
   :host(.wf-battle) ::ng-deep .wf-h-map { right: auto; left: max(9px, env(safe-area-inset-left)); top: calc(max(4px, env(safe-area-inset-top)) + 186px); }
   :host(.wf-battle) ::ng-deep .wf-h-notes { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 228px); }
 }
+/* Too short for map and notice one under the other: the map goes between the Locker and the Bag. */
+@media (max-width: 700px) and (min-height: 521px) and (max-height: 620px) { :host(.wf-battle) ::ng-deep .wf-h-map { left: calc(50% - 48px); top: calc(max(4px, env(safe-area-inset-top)) + 94px); } }
 
 /* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */
 

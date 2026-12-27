@@ -48,7 +48,7 @@ import type { ArenaOp } from './sim/arena';
 import { FrontierComponent } from './frontier/frontier.component';
 import { speakers } from './client/speakers';
 import type { HomeView } from './client/home';
-import { followTrip, keepPlace, placeFromUrl } from './client/travel';
+import { followTrip, keepPlace, placeFromUrl, sawPlace } from './client/travel';
 import { type Mode, type Place, type Trip, TRIPS } from './sim/places';
 import type { MateCall } from './client/mates';
 import { WarfareMateChipComponent } from './mate-chip.component';
@@ -311,6 +311,7 @@ export class WarfareComponent {
   /** Into the world of this place. Your base has a page of its own (frontier.component.ts), shown by the template. */
   private enter(place: Place, from: Trip | null = null): void {
     this.place.set(place);
+    sawPlace(place);
     followTrip(place === 'base' ? null : share => this.far.set(share));
     if (place === 'base') { this.further(0); return; }
     if (this.game) return;
