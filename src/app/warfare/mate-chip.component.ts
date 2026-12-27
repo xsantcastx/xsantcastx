@@ -30,6 +30,8 @@ import type { Place } from './sim/places';
     }
     /* Over the page of a raid, a night or a battle: along its top edge, off its buttons. */
     :host(.m-page) .m-chip { top: max(4px, env(safe-area-inset-top)); }
+    /* At the Front the notice stands lower, under the score. */
+    @media (min-width: 701px) and (min-height: 521px) { :host(.m-battle:not(.m-page)) .m-chip { top: 116px; } }
     @media (max-width: 700px), (max-height: 520px) {
       .m-chip { padding: 4px 4px 4px 10px; gap: 8px; }
       p { font-size: 15px; line-height: 1.1; }
