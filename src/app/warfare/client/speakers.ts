@@ -170,8 +170,8 @@ export class Speakers {
     this.heard(home ? 'door_close' : 'door_open');
     const t = ctx.currentTime + 0.02;
     const swell = (g: GainNode, at: number, top: number, up: number, len: number) => {
-      g.gain.setValueAtTime(0.0001, at);
-      g.gain.exponentialRampToValueAtTime(top, at + up);
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(top, at + up);
       g.gain.exponentialRampToValueAtTime(0.0001, at + len);
     };
     const door = (name: SoundName, at: number, vol: number, rate: number) => {
