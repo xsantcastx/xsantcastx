@@ -11,5 +11,7 @@ export const WARFARE_PLACES_I18N: Readonly<Record<string, { en: string; es: stri
   'warfare.place.base.does': { en: 'Build it up and raid your neighbours', es: 'Constrúyela y ataca a tus vecinos' },
   'warfare.place.go': { en: 'Go to {{place}}', es: 'Ir a {{place}}' },
   'warfare.place.going': { en: 'On the way to {{place}}…', es: 'De camino a {{place}}…' },
+  'warfare.place.brought': { en: '{{place}} paid you {{scrap}} Scrap and {{xp}} experience', es: '{{place}} te dio {{scrap}} de chatarra y {{xp}} de experiencia' },
+  'warfare.place.xp': { en: 'experience', es: 'de experiencia' },
   'warfare.place.home': { en: 'Back to Haven', es: 'Volver a Haven' },
 };

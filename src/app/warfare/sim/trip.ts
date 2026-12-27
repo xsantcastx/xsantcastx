@@ -10,8 +10,8 @@ import type { BattleRow } from './battle';
 import type { Side } from './battle-map';
 import { emptyStats } from './ledger';
 import { type FallenSave, SAVE_VERSION, type SoldierSave } from './save';
-import { readSkills } from './skills';
 import type { SiegeRow, SiegeSide } from './siege';
+import { readSkills } from './skills';
 
 export interface TripPay { scrap: number; xp: number }
 export const NO_PAY: TripPay = { scrap: 0, xp: 0 };
@@ -57,7 +57,7 @@ export function creditSave(raw: unknown, pay: TripPay): SoldierSave | FallenSave
   const old = raw && typeof raw === 'object' && (raw as { v?: unknown }).v === SAVE_VERSION ? raw as SoldierSave | FallenSave
     : { v: SAVE_VERSION, dead: true, scrap: 0, pity: 0, stats: emptyStats() } satisfies FallenSave;
   const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
-  // Experience from before 2026-12-24 is under its old name (sim/save.ts): the new book must begin with it, or it hides it.
-  const book = old.skills ?? readSkills(undefined, (old as { growth?: unknown }).growth);
+  // The ranks of one life, before 2026-12-24, are read only while there is no experience beside them: they become skills first.
+  const book = n(old.skills?.xp) ? old.skills : readSkills(old.skills, (old as { growth?: unknown }).growth) ?? old.skills;
   return { ...old, scrap: n(old.scrap) + pay.scrap, ...(pay.xp ? { skills: { ...book, got: book?.got ?? [], xp: n(book?.xp) + pay.xp } } : {}) };
 }

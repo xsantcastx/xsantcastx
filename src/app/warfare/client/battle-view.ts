@@ -6,6 +6,7 @@ import { BATTLE, type BattleOp, type BattleRow, type BattleView, boostCostOf, ty
 import type { Side } from '../sim/battle-map';
 import { BUILDING, type BuildKind, BUILDS, kindsOf, upgradeCost } from '../sim/buildings';
 import type { Soldier, World } from '../sim/world';
+import { battlePay, type TripPay } from '../sim/trip';
 import type { ChipTone } from './hud-dom';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
@@ -18,7 +19,7 @@ export interface Pip { id: string; /** 'us', or the side it is. */ own: Who; by:
 export type BattleScreen =
   | { phase: 'ready'; side: Side; left: string; counts: readonly (readonly [Side, number])[] }
   | { phase: 'fight'; side: Side; left: string; pips: Pip[]; us: number; /** The other sides and their zones. */ foes: readonly (readonly [Side, number])[]; power: number; cards: BattleCard[]; order: OrderKind | null; brood: number }
-  | { phase: 'over'; side: Side; win: Side | null; won: boolean; rows: { place: number; row: BattleRow }[]; next: number; alone: boolean };
+  | { phase: 'over'; side: Side; win: Side | null; won: boolean; rows: { place: number; row: BattleRow }[]; next: number; alone: boolean; pay: TripPay };
 
 /** Lines of the result a small screen has room for; your own always follows. */
 const ROWS = 6;
@@ -48,7 +49,7 @@ export function battleScreen(w: World, v: BattleView | null, me: Soldier, alone:
   if (v.phase === 'over') {
     if (!v.board) return null;
     const all = v.board.map((row, i) => ({ place: i + 1, row })), mine = all.find(r => r.row[0] === me.id);
-    return { phase: 'over', side: v.side, win: v.win ?? null, won: v.win === v.side, rows: mine && mine.place > ROWS ? [...all.slice(0, ROWS - 1), mine] : all.slice(0, ROWS), next: Math.max(0, Math.ceil(v.until - w.time)), alone };
+    return { phase: 'over', side: v.side, win: v.win ?? null, won: v.win === v.side, rows: mine && mine.place > ROWS ? [...all.slice(0, ROWS - 1), mine] : all.slice(0, ROWS), next: Math.max(0, Math.ceil(v.until - w.time)), alone, pay: battlePay(mine?.row, v.win ?? null) };
   }
   const pips = v.zones.map((z): Pip => ({ id: z.id, own: who(z.owner), by: who(z.by), part: Math.round(z.t * 10), here: inside(w, me, z.id) }));
   return {

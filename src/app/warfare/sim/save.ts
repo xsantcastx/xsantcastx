@@ -164,14 +164,24 @@ function readTrade(w: World, s: Soldier, m: TradeSave | undefined): void {
   x.purse = Math.min(EXCHANGE.bots.most, count(m.purse));
 }
 
+const recordsIn = (m: SoldierSave): Map<string, GunRecord> => new Map(m.records.filter(g => g && WEAPONS[g.weapon] && typeof g.serial === 'string' && Array.isArray(g.owners) && Array.isArray(g.attachments)).map(g => [g.serial, g]));
+
+/** A save (parsed JSON, untrusted) that `loadSoldier` takes. */
+export function readableSave(raw: unknown): raw is SoldierSave | FallenSave {
+  const m = raw as SoldierSave | FallenSave | null;
+  if (!m || typeof m !== 'object' || m.v !== SAVE_VERSION) return false;
+  if ('dead' in m && m.dead === true) return true;
+  const a = m as SoldierSave;
+  if (!Array.isArray(a.items) || !Array.isArray(a.bag) || !Array.isArray(a.records) || !Array.isArray(a.guns) || a.guns.length !== 2 || !a.equip || typeof a.equip !== 'object') return false;
+  const records = recordsIn(a);
+  return !a.guns.some((g, k) => !g || WEAPONS[g.id as WeaponId]?.slot !== k || !records.has(g.serial));
+}
+
 function load(w: World, s: Soldier, raw: unknown): boolean {
   const kept = raw as FallenSave | null;
   if (kept && kept.v === SAVE_VERSION && kept.dead === true) { keep(w, s, kept); return true; }
-  const m = raw as SoldierSave | null;
-  if (!m || typeof m !== 'object' || m.v !== SAVE_VERSION || !Array.isArray(m.items) || !Array.isArray(m.bag) || !Array.isArray(m.records)
-    || !Array.isArray(m.guns) || m.guns.length !== 2 || !m.equip || typeof m.equip !== 'object') return false;
-  const records = new Map(m.records.filter(g => g && WEAPONS[g.weapon] && typeof g.serial === 'string' && Array.isArray(g.owners) && Array.isArray(g.attachments)).map(g => [g.serial, g]));
-  if (m.guns.some((g, k) => !g || WEAPONS[g.id as WeaponId]?.slot !== k || !records.has(g.serial))) return false;
+  if (!readableSave(raw)) return false;
+  const m = raw as SoldierSave, records = recordsIn(m);
 
   // The world has already made guns with these serials (a new front counts from 1): the saved ones get new numbers.
   const serial = new Map<string, string>();

@@ -4,6 +4,7 @@
  */
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { TranslationService } from '../translation.service';
+import { ICONS } from './client/icons';
 import type { SiegeScreen } from './client/siege-view';
 import type { SiegeOp } from './sim/siege';
 
@@ -22,6 +23,12 @@ import type { SiegeOp } from './sim/siege';
       <section class="g-result" [class.g-lost]="!v.won" role="dialog" aria-modal="false" [attr.aria-label]="t('warfare.siege.result')" data-testid="wf-result" [attr.data-win]="v.win">
         <h2>{{ t(v.win === 'humans' ? 'warfare.siege.humansWin' : 'warfare.siege.deadWin') }}</h2>
         <p class="g-sub">{{ t(v.won ? 'warfare.siege.won' : 'warfare.siege.lost') }}</p>
+        @if (v.pay.scrap) {
+          <p class="g-pay" data-testid="wf-pay">
+            <span><img src="/assets/warfare/icons/scrap.webp" alt=""><b>+{{ v.pay.scrap.toLocaleString() }}</b> {{ t('warfare.item.scrap') }}</span>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.stronger" /></svg><b>+{{ v.pay.xp.toLocaleString() }}</b> {{ t('warfare.place.xp') }}</span>
+          </p>
+        }
         <table>
           <tr><th></th><th>{{ t('warfare.siege.col.lived') }}</th><th>{{ t('warfare.siege.col.dead') }}</th><th>{{ t('warfare.siege.col.turned') }}</th></tr>
           @for (r of v.rows; track r[0]) {
@@ -40,6 +47,7 @@ import type { SiegeOp } from './sim/siege';
 export class WarfareSiegeComponent {
   private readonly i18n = inject(TranslationService);
   readonly view = input.required<SiegeScreen>();
+  readonly icons = ICONS;
   readonly touch = input(false);
   readonly act = input.required<(op: SiegeOp) => void>();
   /** Back to Haven. */

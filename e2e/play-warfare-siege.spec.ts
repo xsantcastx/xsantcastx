@@ -77,11 +77,15 @@ test('a night on a small screen: first zombie, the result, and the next night', 
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 640, height: 400 });
   await wholeNight(page);
+  const paid = await page.getByTestId('wf-pay').locator('b').evaluateAll(bs => bs.map(b => Number(b.textContent!.replace(/\D/g, ''))));
+  expect(paid[0]).toBeGreaterThan(0);
   await page.getByTestId('wf-again').click();
   await expect.poll(() => call(page, h => h.siege().round), { timeout: 20_000 }).toBe(2);
   const now = await call(page, h => h.siege());
   expect([now.phase, now.side]).toEqual(['ready', 'humans']);
-  expect(await page.evaluate(() => localStorage.getItem('xw.profile'))).toBeNull();
+  // The night paid the soldier in Haven, once (sim/trip.ts).
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('xw.profile')!));
+  expect([saved.scrap, saved.skills.xp]).toEqual(paid);
 });
 
 for (const [name, viewport] of [['upright', { width: 360, height: 600 }], ['on its side', { width: 750, height: 342 }]] as const) {

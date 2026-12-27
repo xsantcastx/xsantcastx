@@ -15,3 +15,11 @@ export function placeFromUrl(): Place {
 export function keepPlace(place: Place): void {
   history.replaceState(history.state, '', place === 'war' ? location.pathname : `${location.pathname}?mode=${IN_URL[place]}`);
 }
+
+/**
+ * What a trip brought home, said once when you stand in Haven again (game.ts): whole lines, already in the player's
+ * language. The latest call holds, so a place that pays more than once says its total.
+ */
+let brought: readonly string[] = [];
+export function bringHome(lines: readonly string[]): void { brought = lines; }
+export function takeHome(): readonly string[] { const lines = brought; brought = []; return lines; }

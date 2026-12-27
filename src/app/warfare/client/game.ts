@@ -62,6 +62,8 @@ import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/sho
 import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challenges';
 import { atCrate, nextSupplyIn, SUPPLY } from '../sim/supply';
 import { loadSoldier, saveSoldier } from '../sim/save';
+import { creditProfile, TripPurse } from './trip-pay';
+import { takeHome } from './travel';
 import { firstOnline, readHall, readProfile, writeHall, writeProfile } from './profile';
 import { type FameView, readFame } from '../sim/fame';
 import { bannerOf, holdsIt, payOf, TERRITORIES, TERRITORY, territoryAt } from '../sim/territory';
@@ -625,6 +627,7 @@ export class WarfareGame {
     if (gun || look) this.bagOp({ op: 'bring', ...(look ? { look } : {}), ...(gun ? { gun } : {}) });
   }
   private sayGun(): void {
+    if (this.host.mode === 'war') for (const line of takeHome()) this.tell(line);
     const gun = this.war ? null : savedBuild();
     if (gun && !this.me.risen) this.tell(this.host.t('warfare.bring.gun', { gun: this.host.t(`warfare.gun.${gun.weapon}`) }));
   }
@@ -1265,11 +1268,19 @@ export class WarfareGame {
     this.round = this.view.round = siegeView(world, ME);
     this.deadMax = me.alive && me.risen ? Math.max(this.deadMax, me.hp) : 0;
     const alone = ![...world.soldiers.values()].some(s => s !== me && !s.bot) && !this.net;
-    const v = siegeScreen(this.round, me, world.time, alone), said = JSON.stringify(v);
+    const v = siegeScreen(this.round, me, world.time, alone);
+    this.payFor(this.round?.phase, v);
+    const said = JSON.stringify(v);
     if (said === this.roundSaid) return;
     this.roundSaid = said;
     if (v?.phase === 'over') { this.bag.setOpen(false); this.letGo(); }
     this.host.onSiege(v);
+  }
+
+  /** What a night or a battle pays your soldier (client/trip-pay.ts), once, when its result is up. */
+  private readonly purse = new TripPurse(pay => !!this.net || creditProfile(pay), pay => this.host.t('warfare.place.brought', { place: this.host.t(`warfare.place.${this.host.mode}`), scrap: pay.scrap.toLocaleString(), xp: pay.xp.toLocaleString() }));
+  private payFor(phase: string | undefined, v: SiegeScreen | BattleScreen | null): void {
+    if (v?.phase === 'over') Object.assign(v, this.purse.settle(v)); else if (phase && phase !== 'over') this.purse.playing();
   }
 
   /** On your side: in the war your party, in the other mode the living or the dead. */
@@ -1291,7 +1302,9 @@ export class WarfareGame {
     const { me, world } = this;
     this.field = battleView(world, ME);
     const alone = ![...world.soldiers.values()].some(s => s !== me && !s.bot) && !this.net;
-    const v = battleScreen(world, this.field, me, alone), said = JSON.stringify(v);
+    const v = battleScreen(world, this.field, me, alone);
+    this.payFor(this.field?.phase, v);
+    const said = JSON.stringify(v);
     this.fieldShown = v;
     if (said === this.fieldSaid) return;
     if (v?.phase === 'over' && !this.fieldSaid.includes('"over"')) { this.bag.setOpen(false); this.letGo(); }
