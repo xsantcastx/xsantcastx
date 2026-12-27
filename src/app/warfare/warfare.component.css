@@ -73,6 +73,8 @@
   background: rgb(5 5 7);
   pointer-events: none;
 }
+/* A place would not open: you are in Haven, and this says why. */
+.wf-lost { position: absolute; z-index: 5; top: 26%; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(30em, calc(100% - 32px)); margin: 0; padding: 12px 18px; box-sizing: border-box; background: var(--wf-face); box-shadow: var(--wf-rim); color: var(--wf-bone); font: 600 18px / 1.3 var(--wf-serif); text-align: center; pointer-events: none; }
 /* The cover lets clicks through; the way back out has to take them. */
 .wf-no3d { pointer-events: auto; padding: 24px; text-align: center; }
 .wf-no3d p { max-width: 32em; margin: 0; }

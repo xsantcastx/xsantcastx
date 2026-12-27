@@ -10,12 +10,11 @@
  *  - roofs: one per house, faded out while you are inside it (Project Zomboid's cut-away).
  */
 import { BufferGeometry, InstancedMesh, Matrix4, Mesh, type Material, MeshStandardMaterial, Quaternion, type Scene, Vector3 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { DOOR_HP, type House, type Opening, WINDOW_HP } from '../sim/houses';
 import type { WarMap } from '../sim/map';
 import { TILE } from '../sim/rules';
-import { bakedGeometry, type KitPiece, loadTwice } from './city';
+import { bakedGeometry, type KitPiece } from './city';
+import { keptModel } from './kept';
 
 const KIT = 'assets/warfare/models/env/';
 const PREFABS = 'assets/warfare/prefabs/';
@@ -111,11 +110,10 @@ export interface HouseArt {
 
 /** Draw the openings and roofs. Rejects if any piece fails to load. */
 export async function buildHouseArt(scene: Scene, map: WarMap, plan: HousePlan): Promise<HouseArt> {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // Forge pieces are meshopt-compressed
   const parts = new Map<string, { geo: BufferGeometry; mat: Material }>();
   const want = [...new Set([...OPENING_ASSETS, ...plan.roofs.map(r => r.piece.asset)])];
   await Promise.all(want.map(async id => {
-    const gltf = await loadTwice(loader, KIT + id + '.glb');
+    const gltf = await keptModel(KIT + id + '.glb');
     gltf.scene.updateMatrixWorld(true);
     let found: Mesh | null = null;
     gltf.scene.traverse(o => { if (!found && (o as Mesh).isMesh) found = o as Mesh; });

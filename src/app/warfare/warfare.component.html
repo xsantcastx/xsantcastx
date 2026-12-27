@@ -45,10 +45,10 @@
       <p>{{ t('warfare.no3d') }} <a routerLink="/play">{{ t('warfare.menu.library') }}</a></p>
     </div>
   } @else if (place() === 'base') {
-    @defer (on immediate) { <app-frontier (leave)="travel('war')" /> }
-  } @else if (!started()) {
-    <p class="wf-loading" role="status" data-testid="wf-loading">{{ travelled() ? t('warfare.place.going', { place: t('warfare.place.' + place()) }) : t('warfare.loading') }}</p>
+    @defer (on immediate) { <app-frontier (leave)="travel('war')" (share)="further($event)" (ready)="arrive()" (failed)="lose('base')" /> }
   }
+  @if (cover(); as c) { <app-warfare-travel-cover data-testid="wf-loading" [place]="c.place" [out]="c.out" [share]="far()" /> }
+  @else if (lost(); as p) { <p class="wf-lost" role="alert" data-testid="wf-lost">{{ t('warfare.place.lost', { place: t('warfare.place.' + p) }) }}</p> }
 
   @if (watch(); as v) {
     <app-warfare-watch [view]="v" [touch]="touch()" [sheet]="paperBg()" (next)="nextWatch()" (leave)="stopWatch()" />

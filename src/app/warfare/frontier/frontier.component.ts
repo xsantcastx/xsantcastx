@@ -6,7 +6,6 @@
  * them at a time, and one line that says what to do next.
  */
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, NgZone, output, signal, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { LazyFirestoreService } from '../../shared/lazy-firestore.service';
 import { TranslationService } from '../../translation.service';
 import { readSoundSettings } from '../client/sound';
@@ -21,7 +20,6 @@ import { BALANCE, BUILDINGS, type BuildingKind, has, kindFor, type Mutation, typ
 @Component({
   selector: 'app-frontier',
   standalone: true,
-  imports: [RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './frontier.component.html',
   styleUrl: './frontier.component.css',
@@ -33,10 +31,12 @@ export class FrontierComponent {
   private readonly over = viewChild.required<ElementRef<HTMLCanvasElement>>('over');
   /** Back to Haven. */
   readonly leave = output();
+  /** How far it is (0 to 1), that it can be shown, that it cannot: the cover over it is warfare.component.ts's. */
+  readonly share = output<number>();
+  readonly ready = output();
+  readonly failed = output();
   readonly hud = signal<Hud | null>(null);
   readonly pics = signal<Record<string, string>>({});
-  readonly loaded = signal(0);
-  readonly broken = signal(false);
   readonly away = signal<AwayReport | null>(null);
   /** Salvage your soldier sent home, said on the plate about your time away. */
   readonly sent = signal(0);
@@ -77,7 +77,7 @@ export class FrontierComponent {
         try {
           this.game = new FrontierGame(this.gl().nativeElement, this.over().nativeElement, {
             t: k => this.t(k), name: id => this.name(id), online: this.online, touch: matchMedia('(pointer: coarse)').matches,
-            onHud: h => this.hud.set(h), onAway: r => this.away.set(r), onSent: n => this.sent.set(n), onVisits: v => this.visits.set(v), onLoad: s => this.loaded.set(s), onPictures: p => this.pics.set(p),
+            onHud: h => { const first = !this.hud(); this.hud.set(h); if (first) this.ready.emit(); }, onAway: r => this.away.set(r), onSent: n => this.sent.set(n), onVisits: v => this.visits.set(v), onLoad: s => this.share.emit(s), onPictures: p => this.pics.set(p),
           });
           (window as unknown as Record<string, unknown>)['__frontier'] = this.game.debug;
           this.game.start().catch(err => this.fail(err));
@@ -85,12 +85,14 @@ export class FrontierComponent {
       });
     });
     inject(DestroyRef).onDestroy(() => {
+      this.gone = true;
       this.game?.stop();
       if (typeof document === 'undefined') return;
       delete (window as unknown as Record<string, unknown>)['__frontier'];
     });
   }
-  private fail(err: unknown): void { console.error('[frontier] could not start', err); this.broken.set(true); }
+  private gone = false;
+  private fail(err: unknown): void { console.error('[frontier] could not start', err); if (!this.gone) this.failed.emit(); }
 
   t(key: string, vars?: Record<string, string | number>): string { return this.i18n.translate(key, vars); }
   /** Bots have names. A player's base gets one made up from their id, the same on every screen: nobody's own name is shown. */
