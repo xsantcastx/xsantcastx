@@ -1,4 +1,4 @@
-/** guide-targets.ts — the nearest gate out of Haven, dead body walking, or thing to search, for the guide's arrow. */
+/** guide-targets.ts — the nearest street out of Haven, dead body walking, or thing to search, for the guide's arrow. */
 import { holdsLoot } from '../sim/map';
 import { exitLanes, type Lane } from '../sim/props';
 import { TILE } from '../sim/rules';
@@ -6,7 +6,7 @@ import type { Soldier, World } from '../sim/world';
 
 interface Point { x: number; y: number }
 
-let gates: { map: World['map']; lanes: Lane[] } | null = null;
+let streets: { map: World['map']; lanes: Lane[] } | null = null;
 let crates: { map: World['map']; at: Point[] } | null = null;
 
 function nearest(me: Point, list: Iterable<Point>): Point | null {
@@ -18,11 +18,11 @@ function nearest(me: Point, list: Iterable<Point>): Point | null {
   return best;
 }
 
-export function nearestKind(w: World, me: Soldier, kind: 'gate' | 'dead' | 'loot'): Point | null {
+export function nearestKind(w: World, me: Soldier, kind: 'street' | 'dead' | 'loot'): Point | null {
   if (kind === 'dead') return nearest(me, w.zombies);
-  if (kind === 'gate') {
-    if (gates?.map !== w.map) gates = { map: w.map, lanes: exitLanes(w.map).filter(l => l.zone === 0) };
-    return nearest(me, gates.lanes.map(l => ({ x: l.x1, y: l.y1 })));
+  if (kind === 'street') {
+    if (streets?.map !== w.map) streets = { map: w.map, lanes: exitLanes(w.map).filter(l => l.zone === 0) };
+    return nearest(me, streets.lanes.map(l => ({ x: l.x1, y: l.y1 })));
   }
   if (crates?.map !== w.map) {
     const at: Point[] = [], n = w.map.size;

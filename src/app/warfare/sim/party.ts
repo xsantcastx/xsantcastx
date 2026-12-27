@@ -8,6 +8,8 @@
  * each other (world.ts asks `sameParty` before a shot lands), see each other on the minimap even out of
  * sight (position only), and share one party kill count. Every create, invite, join and leave is a
  * ledger row.
+ *
+ * On a server all rooms share one `Parties`, so a member may be in another place than this world (game-server/src/party-book.ts).
  */
 import { record } from './ledger';
 import type { World } from './world';
@@ -73,9 +75,9 @@ export function invite(w: World, from: string, to: string): InviteResult {
   if (from === to) return 'self';
   const a = w.soldiers.get(from), b = w.soldiers.get(to);
   if (!a || !b) return 'missing';
-  if (sameParty(w, from, to)) return 'already';
-  if (w.parties.of.has(to)) return 'inParty';
   const mine = partyOf(w, from);
+  if (mine && mine === partyOf(w, to)) return 'already';
+  if (w.parties.of.has(to)) return 'inParty';
   if (mine && mine.members.length >= PARTY_MAX) return 'full';
   const held = inviteFor(w, to);
   if (held && held.from !== from) return 'busy';
@@ -91,17 +93,17 @@ export function accept(w: World, to: string): Party | null {
   return inv ? join(w, to, inv.from) : null;
 }
 
-/** `to` joins the party of `from`, which is made now when there is none. Null when either is gone, `to` is in a party, or it is full. */
-export function join(w: World, to: string, from: string): Party | null {
+/** `to` joins the party of `from`, which is made now when there is none. Null when either is gone, `to` is in a party, or it is full. `afar`: `from` is in another place of the same server. */
+export function join(w: World, to: string, from: string, afar = false): Party | null {
   const me = w.soldiers.get(to), host = w.soldiers.get(from);
-  if (to === from || !me || !host || w.parties.of.has(to)) return null;
+  if (to === from || !me || (!host && !afar) || w.parties.of.has(to)) return null;
   let p = partyOf(w, from);
   if (p && p.members.length >= PARTY_MAX) return null;
   if (!p) {
     p = { id: `p${w.parties.next++}`, leader: from, members: [from], kills: 0, zombieKills: 0 };
     w.parties.byId.set(p.id, p);
     w.parties.of.set(from, p.id);
-    record(w.ledger, { t: w.time, kind: 'partyCreate', actor: from, party: p.id, x: host.x, y: host.y });
+    record(w.ledger, { t: w.time, kind: 'partyCreate', actor: from, party: p.id, x: host?.x ?? 0, y: host?.y ?? 0 });
   }
   p.members.push(to);
   w.parties.invites.delete(to);

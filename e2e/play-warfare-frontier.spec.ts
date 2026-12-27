@@ -1,5 +1,5 @@
 /**
- * play-warfare-frontier.spec.ts — the Frontier played the way a newcomer plays it: only by pressing the button that
+ * play-warfare-frontier.spec.ts — Your Base played the way a newcomer plays it: only by pressing the button that
  * glows, from choosing a side to the first won raid and its power card, and still there after a reload.
  */
 import { expect, type Page, test } from '@playwright/test';
@@ -19,7 +19,7 @@ test('a newcomer only presses what glows, wins a raid and keeps the base', async
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => { localStorage.setItem('preferred-language', 'en'); localStorage.setItem('xsantcastx_consent', 'denied'); });
-  await page.goto('/play/warfare/frontier');
+  await page.goto('/play/warfare?mode=base');
   await page.getByTestId('fr-side-hive').click({ timeout: 90_000 });
 
   // The middle plot is free, and in the middle of the screen.
@@ -54,11 +54,44 @@ test('a newcomer only presses what glows, wins a raid and keeps the base', async
   expect(errors).toEqual([]);
 });
 
-for (const [w, h] of [[390, 844], [667, 375], [844, 390], [1280, 720]] as const) test(`every button is on the screen at ${w} by ${h}`, async ({ page }) => {
+test('home to Haven in the middle of everything, and back: the base is as it was, and the war\'s keys work here', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => { localStorage.setItem('preferred-language', 'en'); localStorage.setItem('xsantcastx_consent', 'denied'); });
+  await page.goto('/play/warfare?mode=base');
+  await page.getByTestId('fr-side-hive').click({ timeout: 90_000 });
+  await page.evaluate(() => { const g = (window as unknown as { __frontier: { hold(on: boolean): void; land(id: number): void } }).__frontier; g.hold(true); g.land(0); });
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.p-build')).toBeVisible(slow);
+  await page.keyboard.press('KeyE');
+  await page.keyboard.press('KeyE');
+  await expect(page.getByTestId('fr-build')).toBeVisible(slow);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fr-my-plate')).toBeVisible(slow);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fr-my-plate')).toHaveCount(0, slow);
+  // A power is on the table when you walk off.
+  await call(page, x => { const w = x.world(); w.wins = 1; w.draft = ['boom', 'undead', 'vampire']; });
+  const state = () => call(page, x => { const w = x.world(); return { draft: w.draft, wins: w.wins, stands: w.buildings.filter(b => b.owner === 'me').length }; });
+  const before = await state();
+  expect(before.stands).toBe(2);
+  await expect(page.getByTestId('fr-exit')).toHaveText('Back to Haven');
+  await page.getByTestId('fr-exit').click(slow);
+  await page.waitForFunction(() => !!(window as unknown as Record<string, unknown>)['__warfare'] && !location.search, null, { timeout: 90_000 });
+  expect(await page.evaluate(() => '__frontier' in window)).toBe(false);
+  await expect(page.getByTestId('wf-loading')).toHaveCount(0, { timeout: 90_000 }); // one trip at a time
+  await page.evaluate(() => (window as unknown as { __warfare: { travel(to: string): void } }).__warfare.travel('base'));
+  await expect(page.getByTestId('fr-draft')).toBeVisible({ timeout: 90_000 });
+  expect(await state()).toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+for (const [w, h] of [[320, 568], [390, 844], [667, 375], [844, 390], [1280, 720]] as const) test(`every button is on the screen at ${w} by ${h}`, async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: w, height: h });
   await page.addInitScript(() => { localStorage.setItem('preferred-language', 'es'); localStorage.setItem('xsantcastx_consent', 'denied'); });
-  await page.goto('/play/warfare/frontier');
+  await page.goto('/play/warfare?mode=base');
   await page.getByTestId('fr-side-human').waitFor({ timeout: 90_000 });
   await page.evaluate(() => (window as unknown as { __frontier: { hold(on: boolean): void } }).__frontier.hold(true));
   const press = (id: string) => page.evaluate(t => (document.querySelector(`[data-testid=${t}]`) as HTMLElement).click(), id);

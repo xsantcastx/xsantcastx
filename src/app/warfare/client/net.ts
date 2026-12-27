@@ -24,7 +24,7 @@ import type { FameView } from '../sim/fame';
 import { applyOpeningState } from '../sim/houses';
 import {
   applyMeDelta, FRONT_ROOM, type JoinOptions, LEAVE, PARTY_CODE, PROTOCOL_VERSION, SIM_HZ, SNAPSHOT_HZ,
-  type ChatLineMsg, type InputMsg, type InviteMsg, type MeView, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
+  type ChatLineMsg, type InputMsg, type InviteMsg, type MateView, type MeView, type PartyView, type RosterMsg, type SnapshotMsg, type SoldierView, type SysMsg,
   type WelcomeMsg, type ZombieView, type BagStateMsg, type BeatMsg, type StashMsg, type WatchMsg,
 } from '../sim/protocol';
 import { applyBagState, type Blip, handStats } from '../sim/bag';
@@ -37,7 +37,10 @@ import { gunRecord } from '../sim/guns';
 import {
   applyBattle, type BattleMsg, applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, applyKing, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg, type KingMsg, type TracksMsg,
 } from '../sim/online';
+import type { Trip } from '../sim/places';
+import { cleanPlaces, type PlacesMsg } from '../sim/places-news';
 import { TILE } from '../sim/rules';
+import { read, write } from './keep';
 import { applyBeast, applyOther, beastAhead, bigKey } from '../sim/forms';
 import { isBuild } from '../sim/builds';
 import { risenWalk } from '../sim/zombies';
@@ -65,11 +68,9 @@ export function goSolo(): void {
 function soldierToken(): string {
   const KEY = 'xw.soldier';
   const fresh = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
-  try {
-    const kept = localStorage.getItem(KEY);
-    if (kept) return kept;
-    localStorage.setItem(KEY, fresh);
-  } catch { /* storage blocked: known until the page closes */ }
+  const kept = read(KEY);
+  if (kept) return kept;
+  write(KEY, fresh); // storage blocked: known until the page closes
   return fresh;
 }
 
@@ -110,7 +111,7 @@ export type NetStatus = 'connecting' | 'online' | 'back' | 'lost';
 export type NetLoss = 'idle' | 'elsewhere' | 'kicked' | 'unreachable';
 /** Seconds between tries, and how long to go on trying before the server counts as unreachable. */
 const RETRY_S = [0.3, 1, 2, 3, 5] as const, GIVE_UP_S = 60;
-/** The server is older than this mode and has no such room (Colyseus MATCHMAKE_NO_HANDLER): play the bots until it is updated. */
+/** The server is older than this place and has no such room (Colyseus MATCHMAKE_NO_HANDLER): play the bots until it is updated. */
 const NO_ROOM = 520;
 /** Seconds one try may take, from the call to the welcome, before the next. */
 const TRY_S = 20;
@@ -131,6 +132,8 @@ export class FrontNet {
   loss: NetLoss | null = null;
   private readonly token = soldierToken();
   private opened = openedLink();
+  /** A friend's invite link brought you here. */
+  readonly byLink = !!this.opened;
   /** What your own invite link carries; null until the front has told you. */
   code: string | null = null;
   private closed = false;
@@ -174,6 +177,8 @@ export class FrontNet {
   private kingIn: KingMsg | undefined;
   private readonly tracksIn: TracksMsg = [];
   private recordIn: RecordMsg | null = null;
+  /** The server has told us your record. */
+  recorded = false;
   private lookIn: LookMsg = {};
   private rosterIn = false;
   /** A fresh connection: gun papers this browser numbered itself must not meet the server's. */
@@ -186,6 +191,8 @@ export class FrontNet {
   /** At the war screen: pictures not played yet, and the last hour. */
   private cam: CamMsg[] = [];
   recap: RecapView | null = null;
+  /** How many players are in the other places, while you are in Haven. */
+  places: PlacesMsg = {};
   /** Your soldier as the server last described it, rebuilt from the snapshot deltas. */
   private meView: MeView | null = null;
   private frames: Frame[] = [];
@@ -196,13 +203,13 @@ export class FrontNet {
   /** Your party as the server last sent it (positions even out of sight); null when in none. */
   partyView: PartyView | null = null;
   /** Chat, system lines and invites go here (client/social.ts NetSocial). */
-  social: { chat(m: ChatLineMsg): void; sys(m: SysMsg): void; invite(m: InviteMsg): void } | null = null;
+  social: { chat(m: ChatLineMsg): void; sys(m: SysMsg): void; invite(m: InviteMsg): void; mates(m: MateView[]): void } | null = null;
 
   /** Door and window states from the welcome, folded into the map on the next step. */
   private doors: [number, number][] | null = null;
 
   /** `meId` is the local id game.ts uses for you; the server's id for you is mapped onto it. */
-  constructor(private readonly url: string, private name: string, private readonly meId: string, private readonly roomName = FRONT_ROOM) {
+  constructor(private readonly url: string, private name: string, private readonly meId: string, private readonly roomName = FRONT_ROOM, private from: Trip | null = null) {
     void this.connect();
   }
 
@@ -224,7 +231,7 @@ export class FrontNet {
       const [address, { Client }] = await Promise.all([serverAddress(this.url), import('./colyseus-sdk')]);
       if (this.closed || attempt !== this.attempt) return;
       if (!address) { this.lose('unreachable'); return; }
-      const opts = { name: this.name, token: this.token, ...(this.opened ? { party: this.opened } : {}) } satisfies JoinOptions;
+      const opts = { name: this.name, token: this.token, ...(this.opened ? { party: this.opened } : {}), ...(this.from ? { from: this.from } : {}) } satisfies JoinOptions;
       const room = await new Client(address).joinOrCreate(this.roomName, opts);
       if (this.closed || attempt !== this.attempt) { void room.leave(); return; }
       room.reconnection.enabled = false; // the kit only retries the same seat; joining again also works on a front that restarted
@@ -236,6 +243,7 @@ export class FrontNet {
           this.lose('unreachable');
           return;
         }
+        this.from = null; // from now on you stand where you stand
         this.serverId = m.id;
         this.code = m.code ?? null;
         this.meView = null;
@@ -249,6 +257,7 @@ export class FrontNet {
         this.loss = null;
         this.tries = 0;
         this.doors = m.doors ?? null;
+        this.places = {};
         this.onWelcome?.();
       });
       on<RosterMsg>('roster', m => { this.roster = m; this.rosterIn = true; });
@@ -256,6 +265,7 @@ export class FrontNet {
       on<ChatLineMsg>('chat', m => this.social?.chat(m));
       on<SysMsg>('sys', m => this.social?.sys(m));
       on<InviteMsg>('invite', m => this.social?.invite(m));
+      on<MateView[]>('mates', m => this.social?.mates(m));
       on<BagStateMsg>('bag', m => { this.bagIn = m; });
       on<StashMsg>('stash', m => { this.stashIn = m; });
       on<BeatMsg>('beat', m => { this.beat = m.b.map(([x, y, d]) => ({ x, y, dead: d === 1 })); });
@@ -272,6 +282,7 @@ export class FrontNet {
       on<MarketMsg>('market', m => { this.marketIn = m; });
       on<CamMsg>('cam', m => { this.cam.push(this.mine(m)); if (this.cam.length > 40) this.cam.shift(); });
       on<RecapView>('recap', m => { this.recap = this.mine(m); });
+      on<unknown>('places', m => { this.places = cleanPlaces(m); });
       on<KingMsg>('king', m => { this.kingIn = m; });
       on<TracksMsg>('tracks', m => { this.tracksIn.push(...m); });
       on<RecordMsg>('record', m => { this.recordIn = this.mine(m); });
@@ -461,7 +472,7 @@ export class FrontNet {
       this.arenaIn = null;
     }
     if (this.kingIn !== undefined) { applyKing(world, this.kingIn); this.kingIn = undefined; }
-    if (this.recordIn) { applyRecord(world, me, this.recordIn); Object.assign(this.names, this.recordIn.names); this.recordIn = null; }
+    if (this.recordIn) { applyRecord(world, me, this.recordIn); Object.assign(this.names, this.recordIn.names); this.recordIn = null; this.recorded = true; }
   }
 
   private applySnapshot(world: World, m: SnapshotMsg, fresh: boolean): void {

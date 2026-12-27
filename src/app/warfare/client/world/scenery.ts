@@ -6,11 +6,11 @@
  * safe zone and the steps in front of a door.
  */
 import { type BufferGeometry, DoubleSide, Matrix4, type Mesh, type MeshStandardMaterial, Quaternion, Vector3 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { pitTile, Tile, tileAt, type WarMap } from '../../sim/map';
 import { laneDistance, type Lane } from '../../sim/props';
 import { EXIT_WIDTH, TILE } from '../../sim/rules';
 import type { InstanceFields } from '../instance-field';
+import { keptModel } from '../kept';
 import { districtAt } from './districts';
 import { hash } from './pile';
 
@@ -73,9 +73,9 @@ const PATH = 'assets/warfare/world/';
 
 /** Loads the models and adds them to the fields. `phone` keeps two in three of what grows. */
 export async function growScenery(fields: InstanceFields, map: WarMap, exits: readonly Lane[], phone: boolean): Promise<void> {
-  const loader = new GLTFLoader(), up = new Vector3(0, 1, 0);
+  const up = new Vector3(0, 1, 0);
   await Promise.all([...planScenery(map, exits)].map(async ([kind, list]) => {
-    const { scene } = await loader.loadAsync(PATH + kind + '.glb');
+    const { scene } = await keptModel(PATH + kind + '.glb');
     scene.updateMatrixWorld(true);
     let mesh: Mesh | undefined;
     scene.traverse(o => { if ((o as Mesh).isMesh) mesh ??= o as Mesh; });

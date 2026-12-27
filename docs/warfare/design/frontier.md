@@ -1,6 +1,6 @@
 ---
 id: frontier
-title: The Frontier, a base of your own
+title: Your Base
 team: Gameplay
 owner-call: Yes
 status: Done
@@ -8,7 +8,10 @@ board-row: ""
 date: 2026-12-24
 ---
 
-# The Frontier, a base of your own
+# Your Base
+
+> Since 2026-12-27 players know it as **Your Base**, a place in the one world: the west gate in Haven leads there
+> ([one-world.md](one-world.md)). The code and the save keep the old name.
 
 ## Player fantasy
 
@@ -20,13 +23,14 @@ builds", "like 10-year-olds just to click here, here, here, and that's it", "let
 
 ## How it plays
 
-1. `/play/warfare/frontier`, a page of its own with its own save (`xw.frontier`). The war is untouched.
-2. Three pictures: Humans, the Hive, Machines. Tap one, tap a glowing plot, and your heart lands.
+1. Through the west gate of Haven (`?mode=base`; the old address still leads there), with its own save (`xw.frontier`).
+   Top right is "Back to Haven". It wears the war's iron and stone, and its keys: Esc closes, E uses, M map, K powers, X transform.
+2. "Who helps you build?" Three pictures: Humans, the Hive, Machines. Tap one, tap a glowing plot, and your heart lands.
 3. One row of big buttons: Build, Army, Attack, Transform. Each opens a row of pictures. A building shows itself on a
    good spot already ("Put it here", or tap another). The next button to press always glows, with one line of words.
 4. Every side has the same five jobs: a mine, a small maker, a gun, a big maker and a helper. Learn one, know all.
 5. Tap a neighbour: everybody goes, you too, and fights by itself. Break the heart and you win its salvage.
-6. A won raid deals three powers and you keep one. Twelve powers, three levels each, eight secret combos, and the army
+6. A won fight deals three powers and you keep one. Twelve powers, three levels each, eight secret combos, and the army
    is named after them ("Exploding Burning Frozen Monsters"). Fire, ice, lightning and the rest show on the bodies.
 7. Neighbours raid you back after your first win. Away, mines fill for a night and one raid meets your guns.
 
@@ -58,7 +62,7 @@ Measured 2026-12-24 in the browser by pressing only what glows: first won raid a
 ## Meaning
 
 Salvage, the Hive, the Machines and the ruins are Ashfall's outskirts: the same surfaces, dead and soldiers as the war.
-Nothing here can be bought, and nothing here reaches the war's Scrap.
+Nothing here can be bought. Salvage stays here; what your base pays your soldier is in [one-world.md](one-world.md).
 
 ## What it reads and writes
 
@@ -73,7 +77,7 @@ usually writes 1 or 2, so roughly 2,000 visits a day are free. Reading is open t
 
 ## Ledger rows
 
-None. Every fight runs in one browser and never touches the war, so nothing here belongs in the war's ledger. A raid on
+None. Every fight runs in one browser and touches nothing in the war, so nothing here belongs in the war's ledger. A raid on
 a player's copy leaves one small row for its owner, which they delete by reading it.
 
 ## Departments touched

@@ -15,6 +15,7 @@ rules; a spec beside it; a ledger row kind for everything it does.
   beginner: time to the first shot, time to die, how often the beginner wins. Run it after any change to
   `BOT_SKILL` (`sim/bots.ts`), gun damage or health.
 - `npm run studio -- gameplay battles [--n 6]` plays whole zone battles between bots and says which side wins. Run it after any change to `BATTLE`, `BUILDS` or `MACHINES`.
+- `npm run studio -- gameplay nights [--n 12]` plays whole Long Nights and battles between bots with one player who does nothing, and says what each is paid. Run it after any change to `PAY`, `SIEGE` or `BATTLE`.
 - `npm run studio -- gameplay machines [--n 100]` fights a squad of machines against five bots and against twenty of the
   dead, and measures what a machine costs a step. Run it after any change to `MACHINES` or `MACHINE` (`sim/machines.ts`).
 

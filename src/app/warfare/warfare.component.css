@@ -73,6 +73,8 @@
   background: rgb(5 5 7);
   pointer-events: none;
 }
+/* A place would not open: you are in Haven, and this says why. */
+.wf-lost { position: absolute; z-index: 5; top: 26%; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(30em, calc(100% - 32px)); margin: 0; padding: 12px 18px; box-sizing: border-box; background: var(--wf-face); box-shadow: var(--wf-rim); color: var(--wf-bone); font: 600 18px / 1.3 var(--wf-serif); text-align: center; pointer-events: none; }
 /* The cover lets clicks through; the way back out has to take them. */
 .wf-no3d { pointer-events: auto; padding: 24px; text-align: center; }
 .wf-no3d p { max-width: 32em; margin: 0; }
@@ -159,7 +161,7 @@
 .wf-h-risen ~ .wf-touch-btns .wf-btn:not([data-testid='wf-use']) { display: none; }
 /* In Zombies vs Humans there is no Haven to go home to. */
 :host(.wf-siege) .wf-h-risen ~ .wf-touch-btns { display: none; }
-@media (min-height: 600px) {
+@media (min-height: 600px), (max-width: 600px) and (min-height: 521px) {
   .wf-touch-btns {
     right: max(12px, env(safe-area-inset-right));
     bottom: calc(max(12px, env(safe-area-inset-bottom)) + 160px);
@@ -311,6 +313,8 @@
   :host(.wf-battle) ::ng-deep .wf-h-map { right: auto; left: max(9px, env(safe-area-inset-left)); top: calc(max(4px, env(safe-area-inset-top)) + 186px); }
   :host(.wf-battle) ::ng-deep .wf-h-notes { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 228px); }
 }
+/* Too short for map and notice one under the other: the map goes between the Locker and the Bag. */
+@media (max-width: 700px) and (min-height: 521px) and (max-height: 620px) { :host(.wf-battle) ::ng-deep .wf-h-map { left: calc(50% - 48px); top: calc(max(4px, env(safe-area-inset-top)) + 94px); } }
 
 /* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */
 
@@ -611,6 +615,7 @@
 
 /* Locker → Front: your party and everyone on this front. */
 .wf-l-teal { color: var(--wf-team); }
+.wf-l-mate .wf-btn { margin-left: 8px; }
 .wf-l-roster { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 12px; }
 .wf-l-front { width: 100%; }
 .wf-l-front td.n { white-space: nowrap; }
@@ -1578,6 +1583,10 @@
 .wf-w-rank .wf-w-banner span { font-size: 15px; text-align: left; }
 .wf-w-season .wf-w-top { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; }
 .wf-w-season .wf-w-hall { display: block; }
+/* What earns points, in two columns: thirteen lines are too many for one beside the board. */
+.wf-w-season:has(.wf-w-how) { grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.8fr); }
+.wf-w-season .wf-w-how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px; align-content: start; }
+.wf-w-season .wf-w-how h3 { grid-column: 1 / -1; }
 .wf-w-hall .dim { display: block; font-size: 14px; }
 
 /* Small laptops: the key list gets two or three lines, not seven (Spanish is longer), and the page the rest. */
@@ -1991,3 +2000,17 @@
   .wf-l-page .wf-l-ladder .wf-l-skin { padding: 2px; }
 }
 @media (max-width: 380px) { .wf-l-page .wf-l-ladder .wf-l-skin .wf-l-rarity { font-size: 11px; } }
+
+/* The World page's button on a phone held upright: under the close stone, or beside it where there is one row of tabs. */
+.wf-l-world { display: none; }
+@media (max-width: 600px) and (min-height: 521px) {
+  .wf-l-world {
+    position: absolute; z-index: 2; top: 2px; right: 52px; width: 44px; height: 44px; padding: 8px; display: block; cursor: pointer;
+    background: linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.55)), var(--wf-b-stone); background-size: auto, 128px;
+    border: 2px solid rgb(120 116 108); border-right-color: rgb(40 38 34); border-bottom-color: rgb(40 38 34); box-shadow: inset 0 0 8px rgb(0 0 0);
+  }
+  .wf-l-world.low { top: 51px; right: 4px; }
+  .wf-l-world svg { display: block; width: 100%; height: 100%; fill: rgb(228 190 116); }
+  .wf-l-world:focus-visible { outline: 3px solid var(--wf-ember); }
+}
+@media (max-width: 380px) and (min-height: 521px) { .wf-l-world.low { width: 40px; padding: 6px; } }

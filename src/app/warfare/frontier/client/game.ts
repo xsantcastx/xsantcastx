@@ -1,17 +1,22 @@
 /**
- * game.ts — the Frontier in one browser: runs the rules (sim/frontier.ts) in fixed steps, turns taps and keys into
+ * game.ts — Your Base in one browser: runs the rules (sim/frontier.ts) in fixed steps, turns taps and keys into
  * orders, and tells the page what to show as one plain `Hud` object a few times a second. Everything is played with
  * one tap at a time, and `guide` below always knows which button comes next.
  */
 import {
-  type AwayReport, army, away, type Base, baseOf, type Building, canPlace, claim, clear, createFrontier, type Frontier, type FrontierEvent, freeLands, heartOf, hero, load, make, makerOf, ME, order, pick, place,
+  type AwayReport, army, away, type Base, baseOf, type Building, canPlace, claim, clear, createFrontier, type Frontier, type FrontierEvent, freeLands, grown, heartOf, hero, load, make, makerOf, ME, order, pick, place,
   raid, recycle, type Refusal, save, shareCopy, snap, step, suggest, transform, upgrade, upgradeCost, type Visitor, welcome,
 } from '../sim/frontier';
-import { BALANCE, BUILDINGS, type BuildingKind, type Combo, combosOf, kindFor, kindsOf, type Mutation, type Mutations, type Side, SIDES, TILE, TITAN, type UnitKind, UNITS } from '../sim/kit';
+import { BALANCE, BUILDINGS, type BuildingKind, type Combo, combosOf, heroGain, kindFor, kindsOf, type Mutation, type Mutations, type Side, SIDES, TILE, TITAN, type UnitKind, UNITS } from '../sim/kit';
 import { levelOf, readCopy } from '../sim/copy';
+import { BASE_PAY, isBaseLevel } from '../../sim/basepay';
+import { headHome, linkToday, takeHome } from '../../client/base-link';
+import { readWho } from '../../client/who';
 import { type Online, type Sign, type Visit } from './online';
 import { type Sfx, Sounds } from './sfx';
 import { FrontierView, type Mode } from './view';
+import * as keep from '../../client/keep';
+import { You } from './you3d';
 
 const KEY = 'xw.frontier', STEP = 1 / 30;
 
@@ -48,18 +53,28 @@ export interface Hud {
   map: boolean;
   /** Real players: not yet (before your first win, or the database does not answer), your base is not shared, or it is. */
   online: 'later' | 'off' | 'on';
+  /** Today between your base and your soldier: salvage in, Scrap out, and whether it went out already. */
+  war: { came: number; pay: number; paid: boolean };
   /** Plots nobody has claimed. */
   free: number[];
 }
 export interface Hooks {
   onHud(h: Hud): void;
   onAway(r: AwayReport): void;
+  /** Salvage your soldier sent home, when the plate about your time away is up to say it. */
+  onSent(n: number): void;
   /** Players who raided the copy of your base while you were away. */
   onVisits(v: Visit[]): void;
   onLoad(share: number): void;
   onPictures(p: Record<string, string>): void;
   name(owner: string): string;
-  t(key: string): string;
+  t(key: string, vars?: Record<string, string | number>): string;
+  /** A plate over the game (powers, real players, news): only Esc and K reach through it, and close it. */
+  plateOpen(): boolean;
+  closePlate(): void;
+  onPowers(): void;
+  /** Press the button that glows; false when none does. */
+  press(): boolean;
   touch: boolean;
   online: Online;
 }
@@ -92,10 +107,14 @@ export class FrontierGame {
   private queue: Visitor[] = [];
   private readonly raiders = new Set<string>();
   private metAt = -Infinity;
+  /** The soldier who came through the gate. */
+  private readonly who = readWho();
 
   constructor(gl: HTMLCanvasElement, private readonly over: HTMLCanvasElement, private readonly on: Hooks) {
     this.w = createFrontier((Math.random() * 2 ** 31) | 0);
-    this.view = new FrontierView(gl, over, on.touch, { you: on.t('frontier.you'), name: on.name, pick: on.t('frontier.pickLand') });
+    this.view = new FrontierView(gl, over, on.touch, {
+      you: this.who.name || on.t('frontier.you'), level: this.who.name ? on.t('frontier.yourLevel', { n: this.who.level }) : '', name: on.name, pick: on.t('frontier.pickLand'),
+    }, new You(this.who));
   }
 
   async start(): Promise<void> {
@@ -108,6 +127,7 @@ export class FrontierGame {
       this.w = old.w;
       report = away(this.w, Math.max(0, (Date.now() - old.at) / 1000));
     }
+    grown(this.w, this.who.level);
     const me = baseOf(this.w, ME);
     this.view.settle(this.w);
     this.phase = me ? 'play' : 'side';
@@ -115,7 +135,10 @@ export class FrontierGame {
     this.photograph(me ? [me.side] : []);
     this.view.resize();
     this.last = performance.now();
+    this.collect(!!report);
     this.hud();
+    const more = Math.round((heroGain(this.who.level) - 1) * 100);
+    if (me && more) this.say('strong', 'good', { n: this.who.level, p: more }, 5);
     if (report) this.on.onAway(report);
     void this.on.online.resume().then(() => this.meet(true));
     const loop = (now: number) => { if (this.stopped) return; this.raf = requestAnimationFrame(loop); this.frame(Math.min(0.25, (now - this.last) / 1000)); this.last = now; };
@@ -123,11 +146,21 @@ export class FrontierGame {
   }
   stop(): void {
     this.write();
+    if (this.phase === 'play') headHome();
     this.stopped = true;
     cancelAnimationFrame(this.raf);
     this.off.abort();
     this.sfx.close();
     this.view.dispose();
+  }
+
+  /** What your soldier sent home from the war, taken in once and written down at once. */
+  private collect(plate = false): void {
+    const me = this.phase === 'play' && baseOf(this.w, ME), n = me ? takeHome() : 0;
+    if (!me || !n) return;
+    me.salvage += n;
+    this.write();
+    if (plate) this.on.onSent(n); else { this.sfx.play('pickup'); this.say('sent', 'good', { n }, 5); }
   }
 
   /** Hearts and giants of every side for the first screen; everything of a side once it is chosen. */
@@ -145,6 +178,7 @@ export class FrontierGame {
     this.metAt = this.real;
     const online = this.on.online, [found, mail] = await Promise.all([online.players(), news ? online.visits() : null]);
     const me = baseOf(this.w, ME);
+    if (this.stopped) this.payLate(mail?.visits ?? []);
     if (this.stopped || !me) return;
     const want = Math.min(4, 1 + this.w.wins / 2), far = new Map(found.map(v => [v.id, Math.abs(levelOf(readCopy(v.copy)!) - want) + Math.random() * 1.5]));
     found.sort((a, b) => far.get(a.id)! - far.get(b.id)!);
@@ -154,12 +188,21 @@ export class FrontierGame {
     if (this.queue.length) for (const b of this.w.bases.filter(x => x.copy && !this.w.raids.some(r => r.on === x.id))) clear(this.w, b.id);
     this.arrive(this.queue);
     if (mail?.visits.length) {
-      me.salvage += BALANCE.guardPay * mail.visits.filter(v => !v.won).length;
+      me.salvage += this.wages(mail.visits);
+      if (mail.visits.some(v => !v.won)) this.sfx.result('pay');
       this.write();
       this.on.onVisits(mail.visits);
     }
     this.share();
     this.hud();
+  }
+  private wages(v: readonly Visit[]): number { return BALANCE.guardPay * v.filter(x => !x.won).length; }
+  /** You went back to Haven while the news was on its way. It is told only once, so what the guards earned goes on the save. */
+  private payLate(v: readonly Visit[]): void {
+    const old = this.wages(v) ? this.read() : null, me = old && baseOf(old.w, ME);
+    if (!old || !me) return;
+    me.salvage += this.wages(v);
+    keep.write(KEY, JSON.stringify(save(old.w, old.at)));
   }
   private arrive(who: readonly Visitor[]): void {
     const came = welcome(this.w, who);
@@ -231,10 +274,10 @@ export class FrontierGame {
       case 'made': play('pickup', 0.6); break;
       case 'form': if (e.on) play('screech'); break;
       case 'warning': play('screech', 1); this.say('warning', 'bad', undefined, 8); break;
-      case 'won': play('find_epic', 1); this.say('won', 'good', { loot: e.loot, name: this.on.name(e.on) }, 6); this.panel = 'home'; this.placing = null; this.met(e.on, true); if (this.w.wins === 1) void this.meet(true); break;
-      case 'lostRaid': this.say('lostRaid', 'plain'); this.met(e.on, false); break;
-      case 'held': play('kill', 1); this.say('held', 'good', { loot: e.loot }, 6); break;
-      case 'robbed': play('death', 1); this.say('robbed', 'bad', { loss: e.loss }, 7); break;
+      case 'won': this.sfx.result('win'); this.sfx.result('pay'); this.say('won', 'good', { loot: e.loot, name: this.on.name(e.on) }, 6); this.panel = 'home'; this.placing = null; this.met(e.on, true); if (this.w.wins === 1) void this.meet(true); break;
+      case 'lostRaid': this.sfx.result('loss'); this.say('lostRaid', 'plain'); this.met(e.on, false); break;
+      case 'held': this.sfx.result('win'); this.sfx.result('pay'); this.say('held', 'good', { loot: e.loot }, 6); break;
+      case 'robbed': this.sfx.result('loss'); this.say('robbed', 'bad', { loss: e.loss }, 7); break;
       case 'heroDown': play('death', 1); this.say('heroDown', 'bad', undefined, BALANCE.heroBack); break;
     }
   }
@@ -260,6 +303,7 @@ export class FrontierGame {
     this.phase = 'play';
     this.sfx.play('door_bang');
     this.write();
+    this.collect();
     this.hud();
   }
   open(p: Panel): void {
@@ -331,7 +375,7 @@ export class FrontierGame {
   takeDown(): void { if (recycle(this.w, this.chosen)) { this.sfx.play('splinter'); this.panel = 'home'; } this.hud(); }
   /** Throw the whole world away and choose a side again. */
   restart(): void {
-    localStorage.removeItem(KEY);
+    keep.drop(KEY);
     this.stopped = true;
     location.reload();
   }
@@ -361,16 +405,39 @@ export class FrontierGame {
     addEventListener('keydown', e => {
       if (e.target instanceof HTMLInputElement) return;
       this.keys.add(e.code);
-      if (this.phase !== 'play' || e.repeat) return;
-      if (e.code === 'Space') { if (!(e.target instanceof HTMLButtonElement)) { e.preventDefault(); this.grow(); } } else if (e.code === 'Escape') this.back();
+      if (!e.repeat) this.key(e);
     }, o);
     addEventListener('keyup', e => this.keys.delete(e.code), o);
-    addEventListener('blur', () => this.keys.clear(), o);
+    addEventListener('blur', () => { this.keys.clear(); this.write(); }, o);
     document.addEventListener('visibilitychange', () => { this.keys.clear(); if (document.hidden) { this.hiddenAt = Date.now(); this.write(); } else this.woke(); }, o);
     addEventListener('pagehide', () => this.write(), o);
+    addEventListener('focus', () => { if (this.phase !== 'load' && !keep.mine(KEY)) location.reload(); }, o);
+  }
+  /** The war's keys where they mean the same: Esc closes, E uses, M is the map, K your powers, X turns you. */
+  private key(e: KeyboardEvent): void {
+    const c = e.code;
+    if (this.phase === 'land' && c === 'Escape') return this.backToSides();
+    if (this.phase !== 'play') return;
+    if (this.on.plateOpen()) { if (c === 'Escape' || c === 'KeyK') this.on.closePlate(); return; }
+    if (this.w.draft) return;
+    if (c === 'Escape') { if (this.panel === 'home' && !this.map) this.on.onPowers(); else this.back(); }
+    else if (c === 'KeyK') this.on.onPowers();
+    else if (c === 'KeyM') this.toggleMap();
+    else if (c === 'KeyX') this.grow();
+    else if (c === 'Space') { if (!(e.target instanceof HTMLButtonElement)) { e.preventDefault(); this.grow(); } }
+    else if (c === 'KeyE' && !this.on.press()) this.useHere();
+  }
+  /** Your own building you stand at, as if you had tapped it; again, and it is put away. */
+  private useHere(): void {
+    if (this.panel !== 'home') return this.back();
+    const h = hero(this.w), gap = (b: Building) => Math.hypot(b.x - h!.x, b.y - h!.y) - (BUILDINGS[b.kind].size * TILE) / 2;
+    if (!h || this.map || this.w.raids.some(r => r.by === ME)) return;
+    const b = this.w.buildings.filter(x => x.owner === ME && x.hp > 0 && gap(x) < 4).sort((x, y) => gap(x) - gap(y))[0];
+    if (b) { this.chosen = b.id; this.panel = 'building'; this.hud(); }
   }
   /** A tab or an installed app that slept through the night: the same as coming back to the page. */
   private woke(): void {
+    if (this.phase !== 'load' && !keep.mine(KEY)) { location.reload(); return; }
     const gone = (Date.now() - this.hiddenAt) / 1000;
     if (this.phase !== 'play' || !this.hiddenAt || gone < 300 || this.w.draft) return;
     this.drain();
@@ -378,6 +445,7 @@ export class FrontierGame {
     this.panel = 'home';
     this.placing = null;
     this.write();
+    this.collect(!!r);
     this.hud();
     if (r) this.on.onAway(r);
     void this.meet(true);
@@ -437,7 +505,9 @@ export class FrontierGame {
     const raiding = w.raids.find(r => r.by === ME)?.on ?? null, b = this.panel === 'building' ? w.buildings.find(x => x.id === this.chosen) : undefined;
     if (this.panel === 'building' && !b) this.panel = 'home';
     const { hint, pulse } = me ? this.guide(me, raiding) : { hint: null, pulse: null };
+    const link = linkToday(), level = heart?.level;
     this.on.onHud({
+      war: { came: link.came, pay: link.paid || BASE_PAY[isBaseLevel(level) ? level - 1 : 0], paid: link.paid !== null },
       phase: this.phase, side, panel: this.panel, salvage: Math.floor(money), used: room.used, room: room.room, heart: heart ? heart.hp / heart.max : 1, wins: w.wins, raiding, raided: w.raids.some(r => r.on === ME), guard: !w.units.some(u => u.owner === ME && u.kind !== 'hero' && u.order !== 'guard'),
       form: { share: Math.max(0, Math.min(1, 1 - (w.formReadyAt - w.time) / BALANCE.formWait)), ready: w.formReadyAt <= w.time && !w.formUntil && !!hero(w), left: Math.max(0, Math.ceil(w.formUntil - w.time)) },
       build: kindsOf(side).filter(k => BUILDINGS[k].job !== 'heart').map(kind => ({ kind, cost: BUILDINGS[kind].cost, have: w.buildings.filter(x => x.owner === ME && x.kind === kind).length, poor: money < BUILDINGS[kind].cost })),
@@ -491,11 +561,17 @@ export class FrontierGame {
   }
 
   // ── Saved in this browser ────────────────────────────────────────────────────────────────────────────────────
-  private read(): ReturnType<typeof load> { try { return load(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { return null; } }
+  private read(): ReturnType<typeof load> {
+    keep.claim(KEY);
+    let old: ReturnType<typeof load> = null;
+    try { old = load(JSON.parse(keep.read(KEY) ?? 'null')); } catch { /* not even JSON */ }
+    if (!old) keep.putAside(KEY); // a base we cannot read is never written over without a copy
+    return old;
+  }
   private write(): void {
     this.savedAt = this.real;
-    if (this.stopped || this.phase !== 'play') return;
-    try { localStorage.setItem(KEY, JSON.stringify(save(this.w, Date.now()))); } catch { /* storage is full or off: the game goes on without it */ }
+    if (this.stopped || this.phase !== 'play' || !keep.mine(KEY)) return; // never over what another page has built since
+    keep.write(KEY, JSON.stringify(save(this.w, Date.now())));
   }
 
   /** For the browser tests and for taking pictures: let time pass, then draw once. */

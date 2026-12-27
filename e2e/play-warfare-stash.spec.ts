@@ -14,7 +14,7 @@ interface Hooks {
   bag(): { items: { id: string; qty: number }[] };
 }
 const call = <T>(page: Page, fn: (h: Hooks) => T) => page.evaluate(`(${fn.toString()})(window.__warfare)`) as Promise<T>;
-const ready = (page: Page) => page.waitForFunction(() => 'goStash' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+const ready = (page: Page) => page.waitForFunction(() => 'goStash' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
 const stored = (page: Page) => call(page, h => h.stash().pages.map(p => p.map(i => i.id).sort()));
 const start = async (page: Page) => {
   await page.addInitScript(() => { localStorage.setItem('preferred-language', 'en'); localStorage.setItem('xsantcastx_consent', 'denied'); });

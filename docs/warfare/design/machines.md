@@ -17,7 +17,7 @@ road in front of you, and you have one second to not be on it. But their backs a
 
 ## How it plays
 
-The zone battle (humans, hive) gets its third side. Few units, each worth several of the others; everything repairs
+The zone battle (the Front, through the north gate in Haven: [one-world.md](one-world.md)) gets its third side. Few units, each worth several of the others; everything repairs
 itself, nothing is cheap. Five machines, each known from its outline and from how it moves:
 
 1. **Android** (`android`): a soldier's shape in dark steel. Walks, stops, fires three rounds, walks. Keeps its range.
@@ -58,7 +58,7 @@ A player on this side is a soldier drawn as an android: same guns, same speed, s
 ## Meaning
 
 - **Source:** the Core, the machines' base (`robots` base on the battle map).
-- **Use:** the third side of the zone battle (`zone-battle.md`), where Assemblers build them; later in the open world, the same machines.
+- **Use:** the third side of the zone battle (`zone-battle.md`), where Assemblers build them.
 - **Lore:** new, waiting for the owner's review with the rest of the Warfare lore. Original designs.
 
 ## Rules and numbers

@@ -2,7 +2,7 @@
  * figures3d.ts — one body on the field: Warfare's rigged soldiers and dead, or a machine built in code. A figure faces
  * +z and is posed from what the rules say about the unit: how fast it moves and when it last fired.
  */
-import { AnimationMixer, type AnimationAction, LoopOnce, type Material, type MeshStandardMaterial, type Object3D, Skeleton, SkinnedMesh } from 'three';
+import { AnimationMixer, type AnimationAction, type AnimationClip, LoopOnce, type Material, type MeshStandardMaterial, type Object3D, Skeleton, SkinnedMesh } from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Side, UnitKind } from '../sim/kit';
 import { type BodyName, bodies, clothes, rifle } from './parts';
@@ -45,11 +45,16 @@ function rigged(name: BodyName, size: number, tall: number, attack: string, stil
   });
   if (name === 'player') dress(o);
   if (name === 'player' || name === 'machine_android') arm(o);
+  return { o, tall, ...moves(o, file.animations, attack, still) };
+}
+
+/** Play whole-body clips on a body by what it does. */
+export function moves(o: Object3D, clips: readonly AnimationClip[], attack: string, still: string): Pick<Figure, 'pose' | 'die'> {
   const mixer = new AnimationMixer(o), acts = new Map<string, AnimationAction>();
   let now: AnimationAction | undefined, dead = false;
   const play = (clip: string, once = false): void => {
     let a = acts.get(clip);
-    if (!a) { a = mixer.clipAction(file.animations.find(c => c.name === clip) ?? file.animations[0]); acts.set(clip, a); }
+    if (!a) { a = mixer.clipAction(clips.find(c => c.name === clip) ?? clips[0]); acts.set(clip, a); }
     if (a === now) return;
     if (once) { a.setLoop(LoopOnce, 1); a.clampWhenFinished = true; }
     a.reset().fadeIn(0.15).play();
@@ -57,7 +62,6 @@ function rigged(name: BodyName, size: number, tall: number, attack: string, stil
     now = a;
   };
   return {
-    o, tall,
     pose(dt, p) {
       if (!dead) play(p.shotAge < 0.5 && p.moving < 3 ? attack : p.moving > 2.2 ? 'run' : p.moving > 0.3 ? 'walk' : still);
       mixer.update(dt);

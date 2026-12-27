@@ -12,7 +12,7 @@ interface Hooks {
   bag(): { items: object[] };
 }
 const call = <T>(page: Page, fn: (h: Hooks) => T) => page.evaluate(`(${fn.toString()})(window.__warfare)`) as Promise<T>;
-const ready = (page: Page) => page.waitForFunction(() => 'goals' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+const ready = (page: Page) => page.waitForFunction(() => 'goals' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
 // Small, so software WebGL (CI, sandboxes) keeps the war near real time.
 test.use({ viewport: { width: 640, height: 400 } });
 const slow = { timeout: 30_000 };

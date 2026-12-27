@@ -10,7 +10,9 @@ import { sanitizeBagOp } from './protocol';
 import { atExit, ENTRIES, EXITS, exitsFrom, inDistrict, RAID, raidOver, raidView, unsettled } from './raid';
 import { SOLDIER_RADIUS, TILE } from './rules';
 import { loadSoldier, saveSoldier } from './save';
-import { levelOf } from './skills';
+import { type BuildId, BUILDS } from './builds';
+import { join } from './party';
+import { grow, levelOf, pointsLeft } from './skills';
 import { stashOf } from './stash';
 import { addSoldier, createWorld, drainEvents, quitRaid, type Soldier, step, type World } from './world';
 
@@ -148,6 +150,45 @@ describe('the Raid', () => {
     goIn(w, me); find(w, me, 'mule12');
     raidOver(w);
     expect([me.raid!.phase, inStash(w, me, 'mule12')]).toEqual(['home', 1]);
+  });
+
+  for (const how of ['home', 'air', 'page'] as const) it(`free kit: what you learn in there is yours at home (${how})`, () => {
+    const { w, me } = gate();
+    const build = Object.keys(BUILDS)[0] as BuildId;
+    me.skills = { xp: 3, got: [], build };
+    goIn(w, me);
+    expect([me.skills?.xp ?? 0, me.skills?.got.length ?? 0]).withContext('the kit fights without your skills').toEqual([0, 0]);
+    grow(w, me, 9);
+    drainEvents(w);
+    if (how === 'home') getOut(w, me); else if (how === 'air') airOut(w, me); else quitRaid(w, me);
+    expect(me.raid!.result!.xp).toBe(9);
+    expect([me.skills!.xp, me.skills!.build]).toEqual([12, build]);
+    expect(pointsLeft(me)).withContext('a build spends them').toBe(0);
+    expect(drainEvents(w).some(e => e.type === 'rank')).toBeFalse();
+    // Again, with nothing learnt: nothing is counted twice.
+    applyBagOp(w, me, { op: 'raid', do: 'ready' }); step(w, DT);
+    goIn(w, me); getOut(w, me);
+    expect([me.raid!.result!.xp, me.skills!.xp]).toEqual([undefined, 12]);
+  });
+
+  it('own gear: getting out counts only what this raid taught, and death leaves none of it', () => {
+    const { w, me } = gate();
+    me.skills = { xp: 40, got: [] };
+    goIn(w, me, true); grow(w, me, 6); getOut(w, me);
+    expect([me.raid!.result!.xp, me.skills!.xp]).toEqual([6, 46]);
+    applyBagOp(w, me, { op: 'raid', do: 'ready' }); step(w, DT);
+    goIn(w, me, true); grow(w, me, 6); airOut(w, me);
+    expect([me.raid!.result!.xp, me.skills?.xp ?? 0]).toEqual([undefined, 0]);
+  });
+
+  it('friends come in beside one another, with the same ways out', () => {
+    const { w, me } = gate(), pal = addSoldier(w, 'pal', 'Pal', false), other = addSoldier(w, 'other', 'Other', false);
+    join(w, 'pal', 'me');
+    goIn(w, me);
+    applyBagOp(w, pal, { op: 'raid', do: 'go', own: false }); applyBagOp(w, other, { op: 'raid', do: 'go', own: false }); step(w, DT);
+    expect(Math.hypot(pal.x - me.x, pal.y - me.y)).toBeLessThan(3 * TILE);
+    expect(pal.raid!.exits).toEqual(me.raid!.exits);
+    expect(Math.hypot(other.x - me.x, other.y - me.y)).toBeGreaterThan(8 * TILE);
   });
 
   it('holds the way out for five seconds, and starts over when you step off', () => {

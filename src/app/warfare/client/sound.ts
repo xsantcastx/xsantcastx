@@ -1,15 +1,14 @@
 /**
  * sound.ts — what Ashfall sounds like: guns, the dead, doors, footsteps and the wind, placed in the world.
  *
- * Browsers allow no sound before the first click, tap or key, so that is when the audio context is made and the
- * files are fetched; until then (or with no audio at all) every call here does nothing. One-off things arrive as
+ * Browsers allow no sound before the first click, tap or key, so that is when the speakers open (speakers.ts, shared with your
+ * base) and the files are fetched; until then (or with no audio at all) every call here does nothing. One-off things arrive as
  * WarEvents (`event`); the rest (steps, groans, reloads, the ambience) is read off the world by `update`, which
  * game.ts calls once per sim step. It only reads the world and never changes it.
  *
- * Each sound: file → loudness and distance → a low-pass (distance and walls) → left/right → the master volume.
+ * Each sound: file → loudness and distance → a low-pass (distance and walls) → left/right → the speakers.
  */
 import { sideIn } from '../sim/battle';
-import { audioHidden, guardAudioContext } from '../../shared/sound/audio-visibility';
 import { bodyOf, everybody } from '../sim/arena';
 import { handStats } from '../sim/bag';
 import { irradiated, MELTDOWN } from '../sim/meltdown';
@@ -22,12 +21,13 @@ import { holdsIt, TERRITORIES } from '../sim/territory';
 import { inHaven, lineOfSight, type Soldier, type WarEvent, type World, type Zombie } from '../sim/world';
 import { clockAt, kindOf } from '../sim/zombies';
 import { indoors, lastBolt, rainOf, skyNoise, WEATHER, weatherNow } from '../sim/weather';
-import { BED_LOOP_S, type Later, place, type Placement, SOUNDS, shotSound, type SoundDef, type SoundName } from './sound-bank';
+import { BED_LOOP_S, type Later, place, type Placement, RESULTS, SOUNDS, shotSound, type SoundDef, type SoundName } from './sound-bank';
 import { holdOf, raidNow } from './raid3d';
 import { FALL_S } from './supply3d';
+import { GateSound, type Reach } from './gate-sound';
 import { isMachine, MachineSound } from './machine-sound';
+import { type SoundSettings, speakers, type Stay, type Take } from './speakers';
 
-const KEY = 'xw.sound';
 const BEDS = ['bed_day', 'bed_night', 'bed_haven', 'bed_rain', 'bed_storm'] as const;
 /** Feet: rain drowns these more than it does gunfire. */
 const FEET: ReadonlySet<SoundName> = new Set<SoundName>(['step', 'splash', 'shuffle']);
@@ -77,30 +77,19 @@ const PET_S = [20, 50] as const;
 /** The plane's recording is loudest this far in; it passes over as it lets the crate go (client/supply3d.ts). */
 const PLANE_NEAR_S = 4.5;
 
-export interface SoundSettings { volume: number; muted: boolean }
-
-export function readSoundSettings(): SoundSettings {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<SoundSettings>;
-    return { volume: typeof s.volume === 'number' && s.volume >= 0 && s.volume <= 1 ? s.volume : 0.7, muted: s.muted === true };
-  } catch { return { volume: 0.7, muted: false }; }
-}
-
-interface Take { buffer: AudioBuffer; /** Where the sound starts (MP3 files open with a little silence). */ at: number }
 /** What was last heard of a soldier, to notice what changed. */
 interface Ear { x: number; y: number; walked: number; reload: number; part: number; swings: number; /** No second cry before this, and when the pet speaks next. */ cry: number; pet: number; risen: boolean; /** Of a creature: its blows and big moves so far, and its next growl. */ blows: number; bigs: number; growl: number }
 /** A long sound still playing, placed anew as you and its maker move. */
-interface Held { name: SoundName; at: { x: number; y: number }; vol: number; gain: GainNode; lp: BiquadFilterNode; pan: StereoPannerNode | null }
+interface Held { name: SoundName; at: { x: number; y: number }; vol: number; reach?: Reach; gain: GainNode; lp: BiquadFilterNode; pan: StereoPannerNode | null }
 interface Throat { x: number; y: number; walked: number; next: number; hunting: boolean }
 
 /** The rail over the pit: just off its middle, so shots have a side. */
 const PIT_EAR = { x: (PIT.x + PIT.size / 2 + 1) * TILE, y: (PIT.y + PIT.size / 2 + 1) * TILE };
 
 export class WarSound {
-  settings = readSoundSettings();
   private ctx: AudioContext | null = null;
-  private master: GainNode | null = null;
-  private readonly takes = new Map<SoundName, Take[]>();
+  private bus: AudioNode | null = null;
+  private readonly stay: Stay;
   private readonly turn = new Map<SoundName, number>();
   private readonly beds = new Map<string, GainNode>();
   private readonly recent = new Map<string, number>();
@@ -115,89 +104,44 @@ export class WarSound {
   private closed = false;
   /** The machines' feet, guns and end (client/machine-sound.ts). */
   readonly machines = new MachineSound(this.world, (...a) => this.play(...a), () => { if (this.ctx) void this.need('machines'); });
+  /** What comes through Haven's gates (client/gate-sound.ts). */
+  private readonly gates = new GateSound(this.world, {
+    play: (...a) => this.play(...a),
+    take: name => { const t = speakers.takes.get(name); if (!t) void speakers.fetch(name); return t?.[0]; },
+    near: (at, range) => { const { x, y } = this.ear; return place(at.x - x, at.y - y, range, this.right, false); },
+  });
   private mine: { alive: boolean; active: number; dry: boolean; rev: number; items: number; scrap: number; using: boolean; heartAt: number; night: boolean } | null = null;
-  /** Names played, newest last (browser tests read it). */
-  private readonly log: string[] = [];
-  private failed = 0;
-  private readonly wake = () => this.unlock();
 
   /** `right` is the world direction of screen right (the camera never turns). */
   constructor(private readonly world: World, private readonly me: Soldier, private readonly right: { x: number; y: number }) {
-    // Touch only counts as a gesture when the finger lifts, so listen for both ends.
-    for (const e of ['pointerdown', 'pointerup', 'keydown'] as const) window.addEventListener(e, this.wake, true);
-    // Arriving by a click on the library's button is already a gesture.
-    if (navigator.userActivation?.hasBeenActive) this.unlock();
-    if (navigator.webdriver) (window as unknown as Record<string, unknown>)['__warsound'] = () => ({
-      state: this.ctx?.state ?? 'none', files: [...this.takes.values()].reduce((n, t) => n + t.length, 0), failed: this.failed,
-      played: [...this.log], volume: this.master?.gain.value ?? null, voices: this.voices,
-    });
+    this.stay = speakers.join((ctx, out) => { this.ctx = ctx; this.bus = out; void this.load(); });
   }
 
   dispose(): void {
     this.closed = true;
-    this.unlisten();
-    void this.ctx?.close().catch(() => undefined);
-    this.ctx = null;
-    delete (window as unknown as Record<string, unknown>)['__warsound'];
+    this.stay.leave();
+    this.ctx = this.bus = null;
   }
 
-  set(s: Partial<SoundSettings>): void {
-    this.settings = { ...this.settings, ...s };
-    try { localStorage.setItem(KEY, JSON.stringify(this.settings)); } catch { /* storage blocked: lasts until reload */ }
-    if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.03);
-  }
-
-  /** The slider is squared: halfway sounds like half as loud. */
-  private level(): number { return this.settings.muted ? 0 : this.settings.volume ** 2 * 1.6; }
+  get settings(): SoundSettings { return speakers.settings; }
+  set(s: Partial<SoundSettings>): void { speakers.set(s); }
 
   // ── Start ────────────────────────────────────────────────────────────────
-
-  private unlisten(): void {
-    for (const e of ['pointerdown', 'pointerup', 'keydown'] as const) window.removeEventListener(e, this.wake, true);
-  }
-
-  private unlock(): void {
-    if (this.closed || audioHidden()) return;
-    if (!this.ctx) {
-      if (typeof AudioContext === 'undefined') { this.unlisten(); return; }
-      const ctx = this.ctx = guardAudioContext(new AudioContext({ latencyHint: 'interactive' }));
-      this.master = ctx.createGain();
-      this.master.gain.value = this.level();
-      // A squad firing at once is held down here, not clipped.
-      const squash = ctx.createDynamicsCompressor();
-      squash.threshold.value = -14; squash.ratio.value = 6; squash.attack.value = 0.002; squash.release.value = 0.16;
-      squash.connect(this.master).connect(ctx.destination);
-      this.bus = squash;
-      void this.load(ctx);
-    }
-    const ctx = this.ctx;
-    if (ctx.state === 'running') this.unlisten();
-    else void ctx.resume().then(() => { if (ctx.state === 'running') this.unlisten(); }).catch(() => undefined);
-  }
-  private bus: AudioNode | null = null;
 
   /** Sounds most visits never need, fetched the first time they are about to be. */
   private readonly asked = new Map<Later, Promise<void>>();
   private need(what: Later): Promise<void> {
     let coming = this.asked.get(what);
-    if (!coming) this.asked.set(what, coming = this.load(this.ctx!, what)); // nothing asks before the first click makes the context
+    if (!coming) this.asked.set(what, coming = this.load(what)); // nothing asks before the first click opens the speakers
     return coming;
   }
 
-  private async load(ctx: AudioContext, later?: Later): Promise<void> {
-    await Promise.all((Object.entries(SOUNDS) as [SoundName, SoundDef][]).filter(([, d]) => d.later === later).flatMap(([name, def]) => Array.from({ length: def.takes }, async (_, i) => {
-      try {
-        const r = await fetch(`/assets/warfare/sounds/${name}-${i}.mp3`);
-        if (!r.ok) throw new Error(String(r.status));
-        const buffer = await ctx.decodeAudioData(await r.arrayBuffer());
-        if (this.closed) return;
-        const take: Take = { buffer, at: opening(buffer) };
-        const list = this.takes.get(name) ?? [];
-        list.push(take);
-        this.takes.set(name, list);
-        if ((BEDS as readonly string[]).includes(name)) this.startBed(ctx, name, take);
-      } catch { this.failed++; } // one missing sound is one silence, never a broken game
-    })));
+  private async load(later?: Later): Promise<void> {
+    await Promise.all((Object.entries(SOUNDS) as [SoundName, SoundDef][]).filter(([, d]) => d.later === later).map(async ([name]) => {
+      await speakers.fetch(name);
+      const take = speakers.takes.get(name)?.[0];
+      if (!this.closed && take && (BEDS as readonly string[]).includes(name)) this.startBed(this.ctx!, name, take);
+    }));
   }
 
   private startBed(ctx: AudioContext, name: string, take: Take): void {
@@ -209,6 +153,7 @@ export class WarSound {
     g.gain.value = 0;
     src.connect(g).connect(this.bus!);
     src.start(0, src.loopStart);
+    this.stay.loops.push(src);
     this.beds.set(name, g);
   }
 
@@ -218,8 +163,8 @@ export class WarSound {
    * Play a sound; `at` places it in the world (left out: it is yours, in both ears), `from` names its source,
    * `vol` scales it, `rate` below 1 makes it deeper. Pitch wanders a little so repeats never sound copied.
    */
-  private play(name: SoundName, at?: { x: number; y: number }, from = '', vol = 1, rate = 1): void {
-    const ctx = this.ctx, list = this.takes.get(name);
+  private play(name: SoundName, at?: { x: number; y: number }, from = '', vol = 1, rate = 1, reach?: Reach): void {
+    const ctx = this.ctx, list = speakers.takes.get(name);
     if (!ctx || ctx.state !== 'running' || this.settings.muted) return;
     const now = ctx.currentTime, key = `${name}|${from}`;
     if (now - (this.recent.get(key) ?? -1) < SAME_S) return;
@@ -228,14 +173,14 @@ export class WarSound {
     if (this.voices >= MAX_VOICES && !mine) return;
     let p: Placement = { gain: 1, pan: 0, cutoff: 0 };
     if (at && !mine) {
-      const heard = this.hear(name, at); // most of the city, most of the time, is out of earshot
+      const heard = this.hear(name, at, reach); // most of the city, most of the time, is out of earshot
       if (!heard || heard.gain * vol < 0.004) return;
       p = heard;
     }
     if (this.recent.size > 200) this.recent.clear();
     this.recent.set(key, now);
     if (!list?.length) {
-      if (def.later) void this.need(def.later).then(() => { if (!this.closed && this.takes.has(name) && ctx.currentTime - now < LATE_S) this.play(name, at, from, vol, rate); });
+      if (def.later) void this.need(def.later).then(() => { if (!this.closed && speakers.takes.has(name) && ctx.currentTime - now < LATE_S) this.play(name, at, from, vol, rate, reach); });
       return;
     }
     const n = (this.turn.get(name) ?? Math.floor(Math.random() * list.length)) % list.length;
@@ -258,28 +203,29 @@ export class WarSound {
       tail = tail.connect(pan);
     }
     tail.connect(this.bus!);
-    const held: Held | null = long && lp ? { name, at, vol, gain: g, lp, pan } : null;
+    const held: Held | null = long && lp ? { name, at, vol, reach, gain: g, lp, pan } : null;
     if (held) this.held.add(held);
     this.voices++;
     src.onended = () => { this.voices--; if (held) this.held.delete(held); tail.disconnect(); };
     src.start(0, list[n].at);
-    this.log.push(name);
-    if (this.log.length > 200) this.log.shift();
+    speakers.heard(name);
   }
 
   /** How a sound made at `at` reaches you, or null when it does not. */
-  private hear(name: SoundName, at: { x: number; y: number }): Placement | null {
+  private hear(name: SoundName, at: { x: number; y: number }, reach?: Reach): Placement | null {
     const ear = this.ear, dx = at.x - ear.x, dy = at.y - ear.y, def: SoundDef = SOUNDS[name];
-    const range = (def.range ?? 600) * skyNoise(this.world, FEET.has(name) ? WEATHER.rainSteps : WEATHER.rainNoise);
+    const range = (reach?.range ?? def.range ?? 600) * skyNoise(this.world, FEET.has(name) ? WEATHER.rainSteps : WEATHER.rainNoise);
     if (dx * dx + dy * dy >= range * range) return null;
-    return place(dx, dy, range, this.right, !lineOfSight(this.world, ear.x, ear.y, at.x, at.y, 0.95, 0.95));
+    const p = place(dx, dy, range, this.right, !lineOfSight(this.world, ear.x, ear.y, at.x, at.y, 0.95, 0.95));
+    if (p && reach) p.cutoff = Math.min(p.cutoff, reach.hz);
+    return p;
   }
 
   /** Long sounds follow you and whoever makes them: walk away from a fire and it fades. */
   private follow(): void {
     const now = this.ctx!.currentTime;
     for (const h of this.held) {
-      const p = this.hear(h.name, h.at);
+      const p = this.hear(h.name, h.at, h.reach);
       h.gain.gain.setTargetAtTime(p ? SOUNDS[h.name].gain * p.gain * h.vol : 0, now, 0.08);
       if (!p) continue;
       h.lp.frequency.setTargetAtTime(p.cutoff, now, 0.08);
@@ -291,6 +237,8 @@ export class WarSound {
   private soon(s: number, name: SoundName, at?: { x: number; y: number }, from = '', vol = 1, rate = 1): void {
     if (this.due.length < 60) this.due.push({ t: this.world.time + s, name, at, from, vol, rate });
   }
+  /** Won, lost, paid: the same in every place. */
+  private result(how: keyof typeof RESULTS): void { for (const [name, vol, rate, s] of RESULTS[how]) if (s) this.soon(s, name, undefined, '', vol, rate); else this.play(name, undefined, '', vol, rate); }
   private comeDue(): void {
     const now = this.world.time;
     if (!this.due.some(d => d.t <= now)) return;
@@ -402,15 +350,16 @@ export class WarSound {
         if (e.what === 'wave') { this.play('drum'); this.play('horde', undefined, 'horde', 0.9); }
         else if (e.what === 'first' || e.what === 'last') { this.play('drum'); this.play('roar', undefined, 'siege', 0.5, 0.8); }
         else if (e.what === 'turned') this.play('infected', undefined, 'siege', 0.7);
-        else this.play(e.win === (bodyOf(this.world, me)?.risen ? 'dead' : 'humans') ? 'find_epic' : 'drum');
+        // Whoever was there is paid (sim/trip.ts), more if they won.
+        else { this.result(e.win === (bodyOf(this.world, me)?.risen ? 'dead' : 'humans') ? 'win' : 'loss'); this.result('pay'); }
         break;
       // The Raid (sim/raid.ts): yours alone, and the last minute opens with the siren.
       case 'raid':
         if (e.who !== me) break;
         void this.need('night');
         if (e.what === 'late') this.play('siren');
-        else if (e.what === 'home') this.play('find_epic', undefined, '', 1.2);
-        else if (e.what === 'lost') this.play('drum', undefined, '', 1.2, 0.6);
+        else if (e.what === 'home') { this.result('win'); if ((this.world.raid?.told ?? this.me.raid)?.result?.scrap !== 0) this.result('pay'); }
+        else if (e.what === 'lost') this.result('loss');
         else { void this.need('war'); this.soon(0.5, 'drum'); } // going in may be the first press of all: the speakers need a moment
         break;
       // The zone battle (sim/battle.ts): what buildings do is heard where they stand.
@@ -418,7 +367,7 @@ export class WarSound {
         const side = this.world.battle && sideIn(this.world, me);
         if (e.what === 'start') this.play('drum');
         else if (e.what === 'taken') this.play(e.side === side ? 'find_rare' : 'infected', undefined, 'zone', 1);
-        else if (e.what === 'over') this.play(e.side === side ? 'find_epic' : 'drum');
+        else if (e.what === 'over') { this.result(e.side === side ? 'win' : 'loss'); this.result('pay'); }
         break;
       }
       case 'fired': {
@@ -492,6 +441,7 @@ export class WarSound {
       }
       case 'market': if (e.who === me) this.play(e.what === 'sold' ? 'cash' : 'pickup'); break;
       case 'challenge': if (e.who === me) this.play('find_rare'); break;
+      case 'basePay': if (e.who === me && e.n) this.play('cash'); break;
       case 'skinReady': if (e.victim === me) this.play('find_rare'); break;
       case 'season': case 'dayPrize': case 'pet': if (e.who === me) this.play('find_epic'); break;
       case 'opening': {
@@ -563,6 +513,7 @@ export class WarSound {
     this.calling();
     this.geiger();
     this.raid();
+    if (!this.settings.muted) this.gates.update(this.ctx, this.bus!, this.stay.loops);
     for (const s of everybody(this.world)) this.soldier(s);
     this.dead();
     this.myself();
@@ -769,11 +720,4 @@ export class WarSound {
       this.mine.heartAt = now + (me.hp < LOW_HP ? 0.65 + me.hp / 80 : 1.6);
     }
   }
-}
-
-/** Seconds of silence a decoded file opens with. */
-function opening(b: AudioBuffer): number {
-  const d = b.getChannelData(0);
-  for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > 0.004) return Math.max(0, i / b.sampleRate - 0.001);
-  return 0;
 }

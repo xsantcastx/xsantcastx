@@ -19,7 +19,7 @@ interface Hooks {
 }
 const call = <T, A = undefined>(page: Page, fn: (h: Hooks, a: A) => T, a?: A) =>
   page.evaluate(`(${fn.toString()})(window.__warfare, ${JSON.stringify(a ?? null)})`) as Promise<T>;
-const ready = (page: Page) => page.waitForFunction(() => 'bounties' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+const ready = (page: Page) => page.waitForFunction(() => 'bounties' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
 const JUDGE = { x: 1600 + 3.2 * 32, y: 1600 - 2.6 * 32 }; // a step from him, in Haven
 test.use({ viewport: { width: 640, height: 400 } });
 const slow = { timeout: 30_000 }; // the 3D front runs in software in CI

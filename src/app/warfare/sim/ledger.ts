@@ -56,6 +56,8 @@ export type LedgerKind =
   | 'weather'
   // A daily challenge finished (sim/challenges.ts): name = its id, n = Scrap paid.
   | 'challenge'
+  // Scrap from their base, once a day (sim/basepay.ts); `n` = how much.
+  | 'basePay'
   // Territories (sim/territory.ts): name = taken, lost or left and which point; Scrap banked for the points held this
   // minute (`n`); another banner put up.
   | 'territory' | 'territoryPay' | 'banner'
@@ -89,6 +91,8 @@ export type LedgerKind =
   | 'gunForged' | 'secret'
   // The Raid (sim/raid.ts): name = in, late, home or lost, `n` = the Scrap that came home or was lost.
   | 'raid'
+  // A night or a battle over, paid onto the soldier kept in Haven (sim/trip.ts): name = siege or battle, `n` = Scrap.
+  | 'tripPay'
   // The zone battle (sim/battle.ts): name = start, taken:<zone> or over:<who won>, `n` = zones held. A building put up or made better (`n` = its level), and brought down.
   | 'battle' | 'build' | 'razed';
 
@@ -192,6 +196,17 @@ export const emptyStats = (): SoldierStats => ({
   infections: 0, bitten: 0, cured: 0, turned: 0, risenKills: 0, risenBites: 0, risenDamage: 0, blastsTaken: 0, restless: 0, headsPaid: 0, bountyScrap: 0, throws: 0, swings: 0, killsByTool: {},
   zombieKillsByType: {}, deathsByZombieType: {},
 });
+
+/** Kills somebody made with their own hands since a round began: what the Long Night and the Front write home (sim/trip-deeds.ts). */
+export interface Kills { dead: number; runners: number; /** Soldiers, with a gun. */ soldiers: number; guns: Partial<Record<WeaponId, number>> }
+export function killsOf(st: SoldierStats, before?: Kills): Kills {
+  const by = Object.entries(st.byWeapon) as [WeaponId, { kills: number; zombieKills: number }][];
+  return {
+    dead: st.zombieKills - (before?.dead ?? 0), runners: (st.zombieKillsByType.runner ?? 0) - (before?.runners ?? 0),
+    soldiers: by.reduce((n, [, g]) => n + g.kills, 0) - (before?.soldiers ?? 0),
+    guns: Object.fromEntries(by.map(([id, g]) => [id, g.kills + g.zombieKills - (before?.guns[id] ?? 0)])),
+  };
+}
 
 export interface Ledger {
   /** Rows not yet drained to storage. */

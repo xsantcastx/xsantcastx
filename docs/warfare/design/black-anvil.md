@@ -10,6 +10,8 @@ date: 2026-12-24
 
 # The Black Anvil
 
+> It stands in the Long Night, as Zombies vs Humans is called since 2026-12-27 ([one-world.md](one-world.md)).
+
 ## Player fantasy
 
 "Wave six and my rifle was a pea shooter. I had the Ash, so I ran two blocks with half of them behind me, hit the

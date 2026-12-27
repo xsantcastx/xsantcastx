@@ -186,8 +186,8 @@ export class ChatPanel {
 
     const party = s.party();
     this.partyLine.style.display = party ? '' : 'none';
-    if (party) this.partyLine.textContent = t('warfare.party.line', { n: party.members.length, k: party.kills, z: party.zombieKills });
-    this.tabs.get('party')!.textContent = party ? `${t('warfare.chat.ch.party')} ${party.members.length}` : t('warfare.chat.ch.party');
+    if (party) this.partyLine.textContent = t('warfare.party.line', { n: s.size(), k: party.kills, z: party.zombieKills });
+    this.tabs.get('party')!.textContent = party ? `${t('warfare.chat.ch.party')} ${s.size()}` : t('warfare.chat.ch.party');
 
     const lines = s.lines.slice(this.opened ? -SHOWN : -COLLAPSED_LINES);
     this.log.replaceChildren(...lines.map(l => {

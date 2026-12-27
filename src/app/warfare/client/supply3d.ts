@@ -10,11 +10,10 @@ import {
   BufferAttribute, BufferGeometry, Color, DoubleSide, Group, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial,
   type Object3D, type Scene, SphereGeometry, Sprite, SpriteMaterial, AdditiveBlending, type Texture,
 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { MAP_PX, TILE } from '../sim/rules';
 import type { SupplyDrop } from '../sim/supply';
 import type { World } from '../sim/world';
+import { keptModel } from './kept';
 import { flakeTexture, glowTexture } from './textures';
 
 const ROOT = '/assets/warfare/models/loot/';
@@ -108,8 +107,7 @@ export class SupplyArt {
 
   private async load(): Promise<void> {
     this.loading = true;
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const [plane, crate] = await Promise.all(['an2', 'supply_crate'].map(id => loader.loadAsync(`${ROOT}${id}.glb`).then(g => g.scene, err => { console.warn(`Warfare ${id} did not load.`, err); return null; })));
+    const [plane, crate] = await Promise.all(['an2', 'supply_crate'].map(id => keptModel(`${ROOT}${id}.glb`).then(g => g.scene, err => { console.warn(`Warfare ${id} did not load.`, err); return null; })));
     if (plane) {
       plane.scale.setScalar(PLANE_SCALE);
       this.prop = plane.getObjectByName('prop') ?? null;

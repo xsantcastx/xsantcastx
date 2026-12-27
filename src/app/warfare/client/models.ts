@@ -22,11 +22,10 @@ import {
   AnimationClip, AnimationMixer, BufferGeometry, MeshStandardMaterial as Standard, OctahedronGeometry, type AnimationAction, type Bone, Color, Group, InterpolateSmooth, type KeyframeTrack, QuaternionKeyframeTrack, LoopOnce, type Material, Mesh as Mesh3, type Mesh, type MeshStandardMaterial,
   type Object3D, Quaternion, Skeleton, type SkinnedMesh, Vector3,
 } from 'three';
-import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { loadTwice } from './city';
+import { keptModel } from './kept';
 import { buildGun, jointOf } from './gun-parts';
 import { type Cast, edgeLit, type Outfit, zones } from './fx/figure-light';
 import { paintGunMaterial } from './fx/gun-skins';
@@ -225,7 +224,7 @@ export class WarModels {
   /** Undead kind -> the file that actually loaded for it. */
   private readonly undeadFile = new Map<UndeadKind, string>();
 
-  private constructor(private readonly loader: GLTFLoader, private readonly catalogue: Catalogue, private readonly light: boolean) {}
+  private constructor(private readonly catalogue: Catalogue, private readonly light: boolean) {}
 
   /**
    * Loads the body, the undead and the catalogue; resolves once they are in. Gear and guns follow lazily.
@@ -233,9 +232,8 @@ export class WarModels {
    * the texture memory, on a figure about a centimetre tall.
    */
   static async load(light = false): Promise<WarModels> {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // Forge models are meshopt-compressed
     const catalogue = await fetch(CATALOGUE).then(r => (r.ok ? r.json() : {})).catch(() => ({})) as Catalogue;
-    const m = new WarModels(loader, catalogue, light);
+    const m = new WarModels(catalogue, light);
     // The start kit's guns and the clothes underneath come with the body, so the first figures are whole.
     const [body] = await Promise.all([m.file('characters/player'), ...START_GUNS.map(g => m.file(`guns/${g}`)), ...Object.values(RAGS).map(id => m.file(m.pathFor(id)))]);
     if (!body) throw new Error('Warfare: the player body did not load');
@@ -245,8 +243,16 @@ export class WarModels {
     return m;
   }
 
+  /** Only the body and the catalogue, for one soldier at their base: no street full of others. `fetch` what they wear next. */
+  static async wardrobe(): Promise<WarModels> {
+    const catalogue = await fetch(CATALOGUE).then(r => (r.ok ? r.json() : {})).catch(() => ({})) as Catalogue;
+    const m = new WarModels(catalogue, true);
+    if (!await m.file('characters/player')) throw new Error('Warfare: the player body did not load');
+    return m;
+  }
+
   /** Fetch the best model there is for one kind of the dead, and note its glowing eyes. */
-  private async raise(kind: DeadKind): Promise<void> {
+  async raise(kind: DeadKind): Promise<void> {
     for (const id of UNDEAD_FILES[kind]) {
       const f = await this.file(`characters/${id}`);
       if (!f) continue;
@@ -299,9 +305,9 @@ export class WarModels {
     if (have) return Promise.resolve(have);
     let p = this.pending.get(path);
     if (!p) {
-      const full = () => loadTwice(this.loader, `${ROOT}${path}.glb`);
+      const full = () => keptModel(`${ROOT}${path}.glb`);
       const lod = this.light && (!path.startsWith('characters/') || LIGHT_BODIES.test(path)); // other bodies' LODs don't have all the clips
-      p = (lod ? this.loader.loadAsync(`${ROOT}${path}_lod1.glb`).catch(full) : full()).then(g => { this.light3d(path, g); this.files.set(path, g); g.scene.traverse(o => { if ((o as Mesh).isMesh) this.onMaterial?.((o as Mesh).material as Material); }); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
+      p = (lod ? keptModel(`${ROOT}${path}_lod1.glb`).catch(full) : full()).then(g => { this.light3d(path, g); this.files.set(path, g); g.scene.traverse(o => { if ((o as Mesh).isMesh) this.onMaterial?.((o as Mesh).material as Material); }); return g; }, err => { console.warn(`Warfare model ${path} did not load.`, err); this.failed.add(path); return null; });
       this.pending.set(path, p);
     }
     return p;
@@ -401,6 +407,14 @@ export class WarModels {
     if (steel) fig.userData['blood'] = 'oil';
     if (you) { modelRig(fig)!.you = true; this.mine(fig); }
     return fig;
+  }
+
+  /** The same soldier, turned by the side they took at their base: skin, burning eyes and what has grown out of them. Right after `soldier`, before it moves. */
+  turn(fig: Group, look: Pick<ZombieLook, 'skin' | 'eyes' | 'growth' | 'glow'>): void {
+    const flesh = new Set<BufferGeometry>();
+    this.files.get('characters/player')!.scene.traverse(o => { if ((o as Mesh).isMesh) flesh.add((o as Mesh).geometry); });
+    fig.traverse(o => { const m = o as Mesh; if (m.isMesh && flesh.has(m.geometry)) m.material = this.copy(m.material as MeshStandardMaterial, `turned:${look.skin}`, {}, c => { c.color.set(LOOK_COLOURS.skin[look.skin]); }); });
+    this.graft(fig.children[0].children[0], look.growth, look.skin, LOOK_COLOURS.glow[look.glow], LOOK_COLOURS.eyes[look.eyes]);
   }
 
   /** Light these meshes as yours. */
@@ -737,7 +751,7 @@ export class WarModels {
       const path = this.catalogue[id]?.slot === 'gun' || this.catalogue[id]?.slot === 'sidearm' ? this.gunPath(id) : this.pathFor(id);
       let p = this.close.get(path);
       if (!p) {
-        p = this.light ? loadTwice(this.loader, `${ROOT}${path}.glb`).catch(() => null) : this.file(path);
+        p = this.light ? keptModel(`${ROOT}${path}.glb`).catch(() => null) : this.file(path);
         this.close.set(path, p);
       }
       const g = await p;

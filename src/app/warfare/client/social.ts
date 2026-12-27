@@ -10,8 +10,10 @@
  */
 import { CHAT_MAX, cleanChat, createBucket, maskProfanity, recordChat, takeToken, type ChatBucket, type ChatChannel } from '../sim/chat';
 import { accept, decline, invite as sendInvite, inviteFor, leave, partyOf, type InviteResult } from '../sim/party';
-import type { ChatLineMsg, InviteMsg, PartyView, SysMsg } from '../sim/protocol';
+import type { Mode } from '../sim/places';
+import type { ChatLineMsg, InviteMsg, MateView, PartyView, SysMsg } from '../sim/protocol';
 import type { WarEvent, World } from '../sim/world';
+import { type Mate, type MateCall, Mates } from './mates';
 import type { FrontNet } from './net';
 
 export type Translate = (key: string, vars?: Record<string, string | number>) => string;
@@ -26,7 +28,8 @@ export interface ChatLine {
 }
 
 export interface PartyMember { id: string; name: string; x: number; y: number; alive: boolean; me: boolean }
-export interface PartyInfo { members: PartyMember[]; kills: number; zombieKills: number }
+/** `away`: those who are not beside you, in another place of the one world. */
+export interface PartyInfo { members: PartyMember[]; away: Mate[]; kills: number; zombieKills: number }
 export interface PendingInvite { from: string; name: string; until: number }
 export interface FrontSoldier { id: string; name: string }
 
@@ -61,6 +64,13 @@ export abstract class Social {
   abstract party(): PartyInfo | null;
   /** Everyone else on this front, for the Locker's list. */
   abstract soldiers(): FrontSoldier[];
+  /** How many you are, wherever they stand; 1 on your own. */
+  size(): number { const p = this.party(); return p ? p.members.length + p.away.length : 1; }
+  /** Somebody of your party went through a gate: the offer to go too, while you stand `safe`. */
+  mateCall(_now: number, _safe: boolean): MateCall | null { return null; }
+  /** You go to your base, where the server cannot see you. */
+  toBase(): void { /* offline nobody waits for word */ }
+
   /** Once a frame. `now` is the world clock in seconds. */
   abstract update(now: number): void;
 
@@ -173,7 +183,7 @@ export class LocalSocial extends Social {
       const s = this.world.soldiers.get(id);
       return { id, name: s?.name ?? '?', x: s?.x ?? 0, y: s?.y ?? 0, alive: !!s?.alive, me: id === this.meId };
     });
-    return { members, kills: p.kills, zombieKills: p.zombieKills };
+    return { members, away: [], kills: p.kills, zombieKills: p.zombieKills };
   }
 
   soldiers(): FrontSoldier[] {
@@ -222,9 +232,11 @@ const LINK_OVER: ReadonlySet<string> = new Set(['youJoined', 'linkFull', 'linkSe
 
 export class NetSocial extends Social {
   private lastParty: PartyView | null = null;
+  private readonly mates: Mates;
 
-  constructor(private readonly net: FrontNet, t: Translate, meId: string) {
+  constructor(private readonly net: FrontNet, t: Translate, meId: string, here: Mode) {
     super(t, meId);
+    this.mates = new Mates(here, net.byLink);
     net.social = {
       chat: (m: ChatLineMsg) => this.push({ ch: m.ch, name: m.name, text: String(m.text).slice(0, CHAT_MAX * 2) }),
       sys: (m: SysMsg) => {
@@ -233,6 +245,7 @@ export class NetSocial extends Social {
         if (LINK_OVER.has(m.key) || m.key === 'warfare.party.linkWait' || m.key === 'warfare.party.joined') this.onNews?.(this.t(m.key, m.vars));
       },
       invite: (m: InviteMsg) => { this.pending = { from: m.from, name: m.name, until: this.net.now() + m.ttl }; this.version++; },
+      mates: (m: MateView[]) => { for (const q of this.mates.take(m)) this.sys(`warfare.mate.${q.place}`, { name: q.name }, true); this.version++; },
     };
     this.sys('warfare.chat.hello');
   }
@@ -251,6 +264,8 @@ export class NetSocial extends Social {
   }
 
   leaveParty(): void { this.net.send('party', { op: 'leave' }); }
+  override toBase(): void { if (this.party()) this.net.send('party', { op: 'base' }); }
+  override mateCall(now: number, safe: boolean): MateCall | null { return this.mates.chip(now, safe); }
 
   report(id: string): void { this.net.send('report', { id }); }
 
@@ -260,6 +275,7 @@ export class NetSocial extends Social {
     const me = this.net.myServerId;
     return {
       members: p.m.map(([id, name, x, y, alive]) => ({ id: id === me ? this.meId : id, name, x, y, alive: alive === 1, me: id === me })),
+      away: this.mates.list,
       kills: p.k,
       zombieKills: p.z,
     };

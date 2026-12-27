@@ -10,7 +10,7 @@ type Hooks = { __warsound(): Heard; __warfare: { stageZombie(): void; stageBount
 test.use({ viewport: { width: 640, height: 400 } });
 
 const heard = (page: Page) => page.evaluate(() => (window as unknown as Hooks).__warsound());
-const ready = (page: Page) => page.waitForFunction(() => '__warsound' in window && '__warfare' in window);
+const ready = (page: Page) => page.waitForFunction(() => '__warsound' in window && '__warfare' in window && !document.querySelector('[data-testid="wf-loading"]'));
 
 test('sound starts on the first click, follows the fight, and the Locker sets how loud', async ({ page }) => {
   test.setTimeout(120_000); // the 3D world renders in software in CI browsers
@@ -73,4 +73,26 @@ test('sounds most visits never need are fetched when a grenade is thrown, in tim
   await expect.poll(async () => (await heard(page)).played, { timeout: 30_000 }).toEqual(expect.arrayContaining(['swipe', 'hit_armour', 'frag']));
   expect(late.length).toBe(3);
   expect((await heard(page)).failed).toBe(0);
+});
+
+test('through a gate and home: one context, the gate is heard both ways, and mute holds in your base', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => { localStorage.setItem('xw.guide', '7'); localStorage.setItem('preferred-language', 'en'); });
+  await page.goto('/play/warfare');
+  await ready(page);
+  await page.keyboard.press('KeyC');
+  await expect.poll(async () => (await heard(page)).files, { timeout: 30_000 }).toBeGreaterThan(80);
+  await page.evaluate(() => (window as unknown as { __warfare: { travel(to: string): void } }).__warfare.travel('base'));
+  await expect(page.getByTestId('fr-exit')).toBeVisible({ timeout: 60_000 });
+  expect((await heard(page)).played).toContain('door_open');
+  await page.getByRole('button', { name: 'Sound', exact: true }).click();
+  await expect.poll(async () => (await heard(page)).volume).toBeLessThan(0.001);
+  await page.getByRole('button', { name: 'Sound', exact: true }).click();
+  await page.getByTestId('fr-exit').click();
+  await ready(page);
+  const h = await heard(page) as Heard & { made: number };
+  expect(h.played).toContain('door_close');
+  expect(h.made).toBe(1);
+  expect(h.state).toBe('running');
+  expect(h.failed).toBe(0);
 });

@@ -1,13 +1,12 @@
 /**
- * battle.component.ts: the zone battle on the page (rules: sim/battle.ts, words: client/battle-view.ts). Before it starts,
+ * battle.component.ts: the Front (the zone battle) on the page (rules: sim/battle.ts, words: client/battle-view.ts). Before it starts,
  * which side; in the fight the score, and at most three big cards that say what a press does where you stand; then the
  * result. Everything is one press, and its key stands on it.
  */
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslationService } from '../translation.service';
 import { type BattleCard, type BattleScreen } from './client/battle-view';
 import { ICONS } from './client/icons';
-import { askMode } from './mode-picker.component';
 import { type BattleOp, type OrderKind, SIDES } from './sim/battle';
 
 export const ORDERS: readonly OrderKind[] = ['attack', 'follow', 'guard'];
@@ -69,6 +68,12 @@ export const ORDERS: readonly OrderKind[] = ['attack', 'follow', 'guard'];
       <section class="g-result" [class.g-lost]="!v.won" role="dialog" aria-modal="false" [attr.aria-label]="t('warfare.siege.result')" data-testid="wf-result" [attr.data-win]="v.win ?? 'none'">
         <h2>{{ t(v.win ? 'warfare.battle.' + v.win + 'Win' : 'warfare.battle.draw') }}</h2>
         <p class="g-sub">{{ t(v.win ? v.won ? 'warfare.siege.won' : 'warfare.siege.lost' : 'warfare.battle.drawSub') }}</p>
+        @if (v.pay.scrap) {
+          <p class="g-pay" data-testid="wf-pay">
+            <span><img src="/assets/warfare/icons/scrap.webp" alt=""><b>+{{ v.pay.scrap.toLocaleString() }}</b> {{ t('warfare.item.scrap') }}</span>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.stronger" /></svg><b>+{{ v.pay.xp.toLocaleString() }}</b> {{ t('warfare.place.xp') }}</span>
+          </p>
+        }
         <table>
           <tr><th></th><th>{{ t('warfare.battle.col.kills') }}</th><th>{{ t('warfare.battle.col.zones') }}</th><th>{{ t('warfare.battle.col.built') }}</th></tr>
           @for (r of v.rows; track r.row[0]) {
@@ -76,7 +81,7 @@ export const ORDERS: readonly OrderKind[] = ['attack', 'follow', 'guard'];
           }
         </table>
         <div class="g-foot">
-          <button type="button" data-testid="wf-mode-change" (click)="change()">{{ t('warfare.mode.change') }}</button>
+          <button type="button" data-testid="wf-home" (click)="leave.emit()">{{ t('warfare.place.home') }}</button>
           @if (v.alone) { <button type="button" class="g-go" data-testid="wf-again" (click)="press({ op: 'battle', do: 'again' })">{{ t('warfare.siege.playAgain', { s: v.next }) }}</button> }
           @else { <p role="status">{{ t('warfare.siege.next', { s: v.next }) }}</p> }
         </div>
@@ -89,7 +94,8 @@ export class WarfareBattleComponent {
   readonly view = input.required<BattleScreen>();
   readonly touch = input(false);
   readonly act = input.required<(op: BattleOp) => void>();
-  readonly change = askMode;
+  /** Back to Haven. */
+  readonly leave = output();
   readonly icons = ICONS;
   readonly orders = ORDERS;
   readonly sides = SIDES;

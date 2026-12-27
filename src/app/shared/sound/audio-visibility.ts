@@ -38,6 +38,7 @@ function bind(): void {
 
 /** Register a context: it suspends whenever the page is hidden and wakes when it is shown again. */
 export function guardAudioContext<T extends AudioContext>(ctx: T): T {
+  for (const old of guarded) if (old.state === 'closed') guarded.delete(old); // a game left behind
   guarded.add(ctx);
   bind();
   if (hidden() && ctx.state === 'running') void ctx.suspend().catch(() => undefined);

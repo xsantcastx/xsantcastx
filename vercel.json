@@ -158,6 +158,11 @@
   ],
   "redirects": [
     {
+      "source": "/play/warfare/frontier",
+      "destination": "/play/warfare?mode=base",
+      "statusCode": 301
+    },
+    {
       "source": "/carnet/v2/:path*",
       "destination": "/carnet",
       "statusCode": 301

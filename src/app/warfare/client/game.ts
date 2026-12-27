@@ -20,6 +20,7 @@ import { recapView } from '../sim/recap';
 import { camFor, newViewer, SCREEN, type TapeEvent, type Viewer } from '../sim/warscreen';
 import { type Shown, WarTape, type WatchView } from './watch';
 import { FrontNet, frontServerUrl, goSolo, playingSolo } from './net';
+import { PlacesNews } from './places-news';
 import { MACHINE_BAR, MACHINE_BAR_COLOR } from './machines3d';
 import { WarScene } from './scene3d';
 import { battleNotice, battleScreen, type BattleScreen, battleWay } from './battle-view';
@@ -59,10 +60,16 @@ import type { StashView } from './stash-ui';
 import { kitView } from '../sim/kits';
 import { nextPagePrice, STASH, stashOf } from '../sim/stash';
 import { canTrade, KEEPER_REACH, type Offer, sellPrice, STOCK } from '../sim/shop';
-import { CHALLENGE_PAY, challengesOn, dailyOf, nextDayIn } from '../sim/challenges';
+import { CHALLENGE_PAY, challengesOn, dailyOf, dayOf, nextDayIn } from '../sim/challenges';
 import { atCrate, nextSupplyIn, SUPPLY } from '../sim/supply';
 import { loadSoldier, saveSoldier } from '../sim/save';
-import { firstOnline, readHall, readProfile, writeHall, writeProfile } from './profile';
+import { creditProfile, TripPurse } from './trip-pay';
+import { takeHome, markInside } from './travel';
+import { deedsOf } from '../sim/trip-deeds';
+import { firstOnline, keepUnreadable, profileMine, readHall, readProfile, takeProfile, writeHall, writeProfile } from './profile';
+import { leaveFront, sameFront, worldTime } from './front-memory';
+import { arriveAt } from '../sim/road';
+import { BasePayday, sendHome } from './base-link';
 import { type FameView, readFame } from '../sim/fame';
 import { bannerOf, holdsIt, payOf, TERRITORIES, TERRITORY, territoryAt } from '../sim/territory';
 import { fameFor, type WarView, warView } from './war-view';
@@ -80,19 +87,23 @@ import type { SkillOp, SkillTreeScreen } from './skill-ui';
 import { bestRarity } from './loot-beams';
 import { WarSound } from './sound';
 import { keepBuild, savedBuild } from './bring';
+import { countDone, type Done, gunTotals, homeOf, type HomeView, keepHome, keptHome, readDone, rivalsOf } from './home';
 import { madeLook, savedLook } from './zombie-closet';
 import { battleStart, type BattleView, battleView, hiveHp, ownCrowd, SEATS, sideIn, SIDES, zoneDef } from '../sim/battle';
 import { safeBase } from '../sim/battle-map';
 import { type BuildKind, BUILDS, maxHpOf, place as putUp } from '../sim/buildings';
-import type { Mode } from '../mode-picker.component';
+import type { Whereabouts } from '../world-map.component';
+import { GATE_INK, GATE_TOP } from './gates3d';
+import { GATE_REACH, gateAt, GATES, type Mode, type Place, type Trip } from '../sim/places';
 import { BOSSES, secretNews, siegeNotice, type SiegeScreen, siegeScreen } from './siege-view';
 import { ANVIL, anvilAt, ashOf, atAnvil, type Forged, forge, levelInHand, nextCost, payAsh } from '../sim/anvil';
 import { lanternHere, secretFall } from '../sim/secret';
 import { SIEGE, siegeStart, type SiegeView, siegeView } from '../sim/siege';
 import { BATTLE_ROOM, FRONT_ROOM, RAID_ROOM, SIEGE_ROOM } from '../sim/protocol';
-import { raidNotice, type RaidScreen, raidScreen, waysOut } from './raid-view';
+import { homeWord, keepWord, raidNotice, type RaidScreen, raidScreen, waysOut } from './raid-view';
 import { RAID, type RaidPhase, type RaidView, raidView, unsettled } from '../sim/raid';
 import { PARTY_MAX, sameParty } from '../sim/party';
+import type { MateCall } from './mates';
 import { LocalSocial, NetSocial, type PartyInfo, type Social } from './social';
 
 /** Same seed for everyone, so every client and the server build the same Ashfall. */
@@ -149,6 +160,10 @@ const ROSE_LINE_S = 5;
 export interface GameHost {
   /** The war; a round of Zombies vs Humans (sim/siege.ts) or a zone battle (sim/battle.ts), worlds of their own that nothing is saved from; or the Raid (sim/raid.ts: the soldier of the war, elsewhere). */
   mode: Mode;
+  /** Through a gate in Haven, or home again: the page puts this world away and opens that one. */
+  onTravel: (to: Place) => void;
+  /** Where you come home from; null when this visit begins here. */
+  from?: Trip | null;
   /** Zombies vs Humans: the choice before dusk and the result; null in between. */
   onSiege: (v: SiegeScreen | null) => void;
   /** A zone battle: the sides, the score and what you can press, the result. */
@@ -158,6 +173,8 @@ export interface GameHost {
   t: (key: string, vars?: Record<string, string | number>) => string;
   touch: boolean;
   onMenu: () => void;
+  /** The world on a map (world-map.component.ts). */
+  onWorld: () => void;
   /** Your soldier and the city can be shown (scene3d.ts `ready`): lift the loading cover. */
   onReady: () => void;
   /** What the heal button would use, how many you hold, and whether you need it now; null with none. */
@@ -165,7 +182,9 @@ export interface GameHost {
   /** What is in the throwing hand changed (the phone's throw button shows it). */
   onThrowable: (held: { id: string; qty: number; /** The other kind you could switch to. */ next?: string } | null) => void;
   onStance: (s: Stance) => void;
-  /** You stand in Haven on a real front with room in your party: offer the invite link. */
+  /** Somebody of your party went to another place, and you are free to go too. */
+  onMate: (m: MateCall | null) => void;
+  /** You stand safe on a real front with room in your party: offer the invite link. */
   onCanShare: (on: boolean) => void;
   /** You turned into a creature, turned back (null), or made its big move: the phone's buttons change with it. */
   onBeast: (b: { id: FormId; moves: number; rest: number } | null) => void;
@@ -231,6 +250,8 @@ export interface LockerView {
   /** Everyone else on this front, for the Locker's Front tab (invite, mute, report). */
   front: { id: string; name: string; inParty: boolean; muted: boolean }[];
   party: PartyInfo | null;
+  /** Nothing is lost by leaving now. */
+  free: boolean;
   shop: ShopView;
   bounties: BountyView;
   /** The Exchange, only beside the Broker; null until a front server has sent its book. */
@@ -243,6 +264,10 @@ export interface LockerView {
   skins: [SkinView, SkinView];
   /** The first-steps guide is still running (the Locker offers to skip it, or to start it again). */
   guiding: boolean;
+  /** Away from Haven: your soldier at home (client/home.ts); null when nobody here knows. In the war it is the rest of this. */
+  home: HomeView | null;
+  /** What you did in each place. */
+  done: Done;
 }
 
 /** Mags' store as the Locker shows it. */
@@ -268,6 +293,8 @@ interface Recap { by: string | null; weapon: string | null; distM: number; level
 
 /** How long a pickup line stays. */
 const GAIN_S = 2.4;
+/** Said once a visit: this browser keeps nothing, so the soldier lasts until the page closes. */
+let told = false;
 /** Seconds after first light that a front without a server starts. */
 const MORNING = 150;
 /** A front played alone starts in the morning of the running day: about 25 minutes of light before the first night. */
@@ -338,6 +365,8 @@ export class WarfareGame {
   /** The point picked in the Locker: an arrow leads there until it is yours. And your own point under attack, until when. */
   private going: string | null = null;
   private alarm: { site: string; until: number } | null = null;
+  /** The place picked on the World page: an arrow leads to its gate (or home to Haven) until you are there. */
+  private bound: Place | null = null;
   /** Prices on heads as you may know them (bounty-view.ts), read twice a second. */
   private wanted: Wanted[] = [];
   private wantedAt = -1;
@@ -363,6 +392,8 @@ export class WarfareGame {
   private readonly chat: ChatPanel;
   /** First steps (guide.ts). Offline only: it reads this front's own ledger. */
   private readonly guide = new Guide();
+  /** What goes on beyond Haven's gates. */
+  private readonly beyond: PlacesNews;
   /** The two lines about your creature (guide.ts), online too. */
   private readonly formHints = new FormHints();
   private readonly beast: BeastHud;
@@ -381,6 +412,8 @@ export class WarfareGame {
   private treeOpen = false;
   /** Your hits and kills, said back to you (feedback.ts). */
   private readonly feedback = new HitFeedback();
+  /** You came home through a gate just now. */
+  private readonly arrived: boolean;
   /** Key prompts drawn this frame (screen px): on a phone they are the button. */
   private prompts: { x0: number; y0: number; x1: number; y1: number; hold: boolean }[] = [];
   /** The finger holding one down. */
@@ -405,22 +438,26 @@ export class WarfareGame {
   constructor(glCanvas: HTMLCanvasElement, private readonly canvas: HTMLCanvasElement, private readonly host: GameHost) {
     this.ctx = canvas.getContext('2d')!;
     const server = frontServerUrl();
-    const now = Date.now() / 1000, raid = host.mode === 'raid', round = host.mode !== 'war' && !raid, saved = server || round ? null : readProfile();
+    const now = Date.now() / 1000, raid = host.mode === 'raid', round = host.mode !== 'war' && !raid, alone = !server && !round;
+    if (alone) takeProfile();
+    const saved = alone ? readProfile() : null, time = alone ? worldTime(now, saved ? morning : firstMorning) : now;
     this.world = host.mode === 'siege' ? createWorld(ASHFALL_SEED, server ? 0 : SIEGE.seats - 1, siegeStart(now), 'siege')
       : host.mode === 'battle' ? createWorld(ASHFALL_SEED, server ? 0 : SEATS - 1, battleStart(now), 'battle')
-      : createWorld(ASHFALL_SEED, server ? 0 : raid ? RAID.raiders - 1 : undefined, server ? now : saved ? morning(now) : firstMorning(now), raid ? 'raid' : 'war');
+      : (alone && !raid && sameFront(time)) || createWorld(ASHFALL_SEED, server ? 0 : raid ? RAID.raiders - 1 : undefined, time, raid ? 'raid' : 'war');
     this.me = addSoldier(this.world, ME, guestName(), false);
-    if (saved) loadSoldier(this.world, this.me, saved);
+    if (saved && !loadSoldier(this.world, this.me, saved)) keepUnreadable();
+    this.arrived = arriveAt(this.world, this.me, host.from);
     if (raid) this.me.alive = false; // at the gate until they go in (sim/raid.ts)
     if (!server && !round) this.world.fame = readFame(readHall()) ?? this.world.fame;
-    this.net = server ? new FrontNet(server, this.me.name, ME, { war: FRONT_ROOM, siege: SIEGE_ROOM, battle: BATTLE_ROOM, raid: RAID_ROOM }[host.mode]) : null;
+    this.net = server ? new FrontNet(server, this.me.name, ME, { war: FRONT_ROOM, siege: SIEGE_ROOM, battle: BATTLE_ROOM, raid: RAID_ROOM }[host.mode], host.from) : null;
     if (this.net) this.net.onWelcome = () => this.bring(); else this.bring();
     this.view = new WarScene(glCanvas, this.world, ME, host.touch);
     this.view.machines.landed = (what, at) => { this.quake(at, 0.8); this.sound.machines.landed(what, at); };
     void this.view.ready.then(() => { if (this.running) requestAnimationFrame(() => { this.shown = true; host.onReady(); this.sayGun(); }); }); // one frame later, so it is drawn
     this.dom = new WarHud(host.hud);
+    this.beyond = new PlacesNews(host.t, clock);
     this.sound = new WarSound(this.world, this.me, this.view.screenToWorldDir(1, 0));
-    this.social = this.net ? new NetSocial(this.net, host.t, ME) : new LocalSocial(this.world, host.t, ME);
+    this.social = this.net ? new NetSocial(this.net, host.t, ME, host.mode) : new LocalSocial(this.world, host.t, ME);
     this.social.onNews = line => this.tell(line);
     if (playingSolo()) this.social.sys('warfare.net.solo');
     if (this.net && firstOnline()) this.social.sys('warfare.net.first');
@@ -447,6 +484,11 @@ export class WarfareGame {
     // Until the mouse moves, the crosshair (and the ammo beside it) rests just right of your soldier,
     // not clipped into the top-left corner.
     this.mouseX = this.w / 2 + 160; this.mouseY = this.h / 2;
+    if (this.arrived) { // home through a gate: it rests on the camp, the way you face
+      const { x, y } = this.view.worldToScreenDir(Math.cos(this.me.aim), Math.sin(this.me.aim));
+      this.mouseX = this.w / 2 + x * 160; this.mouseY = this.h / 2 + y * 160;
+      this.lastAim = this.me.aim;
+    }
     this.bindInput();
     this.camX = this.me.x;
     this.camY = this.me.y;
@@ -520,6 +562,7 @@ export class WarfareGame {
     this.running = false;
     this.tree?.stop();
     this.save();
+    if (!this.net && this.host.mode === 'war') leaveFront(this.world, this.me);
     this.net?.close();
     cancelAnimationFrame(this.raf);
     for (const c of this.cleanups) c();
@@ -533,29 +576,20 @@ export class WarfareGame {
   locker(): LockerView {
     this.net?.askRecord();
     const st = statsOf(this.world.ledger, ME);
-    const nameOf = (id: string) => id === ME ? this.host.t('warfare.you')
-      : id.startsWith('z:') || id === 'zombie' ? this.host.t('warfare.feed.dead') : this.world.soldiers.get(id)?.name ?? (this.net ? this.net.nameOf(id) ?? this.host.t('warfare.net.gone') : id);
-    const top = (rec: Record<string, number>) => Object.entries(rec).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ name: nameOf(id), n }));
-    // Deaths to the dead are folded into one line, whichever zombie did it.
-    const killers: Record<string, number> = {};
-    for (const [id, n] of Object.entries(st.deathsByKiller)) {
-      const k = id.startsWith('z:') ? 'zombie' : id;
-      killers[k] = (killers[k] ?? 0) + n;
-    }
+    const nameOf = (id: string): string => this.nameOf(id) ?? id;
     return {
       name: this.me.name,
       active: this.me.active,
       guns: this.me.guns.map(g => {
-        const w = st.byWeapon[g.id] ?? { shots: 0, hits: 0, kills: 0, zombieKills: 0 };
-        return { id: g.id, ammo: g.ammo, def: WEAPONS[g.id], ...w, paper: this.paper(g.serial, nameOf) };
+        return { ammo: g.ammo, def: WEAPONS[g.id], ...gunTotals(st, g.id), paper: this.paper(g.serial, nameOf) };
       }),
       wear: this.wear(),
       skins: [skinView(this.world, this.me, 0), skinView(this.world, this.me, 1)],
       stats: st,
-      victims: top(st.killsByVictim).slice(0, 3),
-      nemesis: top(killers)[0] ?? null,
+      ...rivalsOf(st, nameOf),
       front: this.social.soldiers().map(s => ({ ...s, inParty: this.social.inParty(s.id), muted: this.social.isMuted(s.name) })),
       party: this.social.party(),
+      free: this.free,
       shop: this.shop(),
       bounties: bountyView(this.world, this.me, this.hunting),
       market: this.trades ? marketView(this.world, this.me, !!this.net) : null,
@@ -563,7 +597,32 @@ export class WarfareGame {
       today: this.todayView(),
       war: warView(this.world, this.me, this.going, gunRecord(this.world.armory, this.me.guns[this.me.active].serial)?.skin),
       guiding: this.guide.step !== null,
+      home: this.host.mode === 'war' ? null : this.net ? keptHome() : homeOf(readProfile(), dayOf(this.world.time), id => this.nameOf(id)),
+      done: readDone(),
     };
+  }
+
+  private nameOf(id: string): string | null {
+    const t = this.host.t;
+    return id === ME ? t('warfare.you') : id.startsWith('z:') || id === 'zombie' ? t('warfare.feed.dead') : this.world.soldiers.get(id)?.name ?? (this.net ? this.net.nameOf(id) ?? t('warfare.net.gone') : null);
+  }
+
+  /** Online, while this is the soldier themselves and the server has said all of it: for the Locker in the places that are not told. */
+  private keepHome(): void {
+    const { me } = this;
+    if (!this.war || !this.net?.recorded || !me.skins || me.pit || (this.world.raid && this.trip?.phase !== 'home' && this.trip?.phase !== 'lost')) return;
+    const st = statsOf(this.world.ledger, ME);
+    keepHome({ scrap: me.scrap ?? 0, level: levelOf(me), guns: me.guns.map(g => gunTotals(st, g.id)), skins: [skinView(this.world, me, 0), skinView(this.world, me, 1)], pets: petsView(me), stats: st, ...rivalsOf(st, id => this.nameOf(id)) });
+  }
+
+  /** In a raid that is not over: leaving now loses what you found, and online the gear you brought. */
+  get atStake(): 'finds' | 'gear' | null { return this.trip?.phase !== 'in' || !this.me.alive ? null : this.net && this.trip.own ? 'gear' : 'finds'; }
+
+  private fought = false;
+  /** A night or a battle that you were in is over: well done, or not. */
+  private tally(place: 'siege' | 'battle', on: boolean, over: boolean, good: boolean): void {
+    if (on) this.fought = true;
+    else if (over && this.fought) { this.fought = false; if (good) countDone(place); }
   }
 
   /** Today's three challenges and the next supply plane, for the Locker and the notice in Haven. */
@@ -604,6 +663,15 @@ export class WarfareGame {
 
   /** From the War tab: an arrow to this point (or stop), another banner, a day's skin on the gun in hand, and the map. */
   goTo(site: string): void { this.going = this.going === site ? null : site; }
+  /** From the World page: an arrow to this place's gate (or stop); and what the page shows. */
+  head(to: Place): void { this.bound = this.bound === to ? null : to; }
+  whereabouts(): Whereabouts { return { here: this.host.mode, out: Math.hypot(this.me.x - MAP_PX / 2, this.me.y - MAP_PX / 2) >= HAVEN_RADIUS, to: this.boundFor() && this.bound }; }
+  private boundFor(): { x: number; y: number } | null {
+    const at = this.bound === 'war' ? { x: MAP_PX / 2, y: MAP_PX / 2 } : GATES.find(g => g.id === this.bound);
+    if (at && Math.hypot(at.x - this.me.x, at.y - this.me.y) >= (this.bound === 'war' ? HAVEN_RADIUS : GATE_REACH)) return at;
+    this.bound = null; // there
+    return null;
+  }
   fly(id: string): void { this.trade({ op: 'banner', id }); }
   wearDay(id: string): void { this.trade({ op: 'paint', hand: this.me.active, id }); }
   warMap(cv: HTMLCanvasElement): void { paintMap(cv, this.world, this.me, [], [], false); }
@@ -616,31 +684,36 @@ export class WarfareGame {
   /** From the Locker: skip the first-steps guide, or start it again. */
   setGuide(on: boolean): void { this.guide.set(on); if (on) this.formHints.again(); }
 
-  /** The zombie you made and, in the other modes, a copy of the gun you built in the war (sim/bring.ts). */
+  /** The zombie you made and, in the Long Night and at the Front, a copy of the gun you built in the war (sim/bring.ts). */
   private bring(): void {
     const gun = this.war ? null : savedBuild(), look = madeLook();
     this.me.look = savedLook();
     if (gun || look) this.bagOp({ op: 'bring', ...(look ? { look } : {}), ...(gun ? { gun } : {}) });
   }
   private sayGun(): void {
+    if (this.host.mode === 'war') for (const line of takeHome()) this.tell(line);
     const gun = this.war ? null : savedBuild();
     if (gun && !this.me.risen) this.tell(this.host.t('warfare.bring.gun', { gun: this.host.t(`warfare.gun.${gun.weapon}`) }));
   }
 
   /** Offline, your soldier lives on this device (profile.ts). */
   private save(): void {
-    if (this.net || !this.war || unsettled(this.me)) return; // on a raid nothing is written until it is over
+    if (this.net) { this.savedAt = this.world.time; this.keepHome(); }
+    if (this.net || !this.war || unsettled(this.me) || !profileMine()) return; // on a raid nothing is written until it is over; and never over what another page has since
     this.savedAt = this.world.time;
-    writeProfile(saveSoldier(this.world, this.me));
+    if (!writeProfile(saveSoldier(this.world, this.me)) && !told) { told = true; this.social.sys('warfare.place.unkept'); }
     if (!this.world.raid) writeHall(this.world.fame);
   }
+
+  /** Back at this page after playing on another one: your soldier has gone on there, so begin again from where they are now. */
+  private stillMine(): void { if (!this.net && this.war && !profileMine()) location.reload(); }
 
   /** Mags, the Judge, the Broker or Lucky, when you stand with them: the use key talks instead of using the nearest door or crate. */
   private atKeeper(): Exclude<KeeperId, 'ivy'> | null {
     if (!this.trades) return null;
     // Two of them can be in reach: the nearer one answers.
     const far = (k: { x: number; y: number }) => Math.hypot(this.me.x - k.x, this.me.y - k.y);
-    const k = KEEPERS.filter(q => q.id !== 'ivy' && far(q) < Math.min(KEEPER_REACH, far(STASH_AT))).sort((a, b) => far(a) - far(b))[0];
+    const k = KEEPERS.filter(q => q.id !== 'ivy' && far(q) < Math.min(KEEPER_REACH, far(STASH_AT), ...GATES.map(far).filter(d => d < GATE_REACH))).sort((a, b) => far(a) - far(b))[0];
     return (k?.id as Exclude<KeeperId, 'ivy'> | undefined) ?? null;
   }
 
@@ -652,8 +725,32 @@ export class WarfareGame {
 
   /** What the use key does where you stand in Haven, before doors and crates. */
   private useHere(): (() => void) | null {
-    const k = this.atKeeper(), p = this.atWall();
-    return k ? () => this.talk(k) : this.atStash() ? () => this.openStash() : p ? () => this.read(p) : null;
+    const k = this.atKeeper(), p = this.atWall(), to = this.atRoad();
+    return k ? () => this.talk(k) : to ? () => this.travel(to) : this.atStash() ? () => this.openStash() : p ? () => this.read(p) : null;
+  }
+
+  /** At one of Haven's gates, free to go: no fight behind you, and nobody nearer to talk to. */
+  private atRoad(): Trip | null {
+    const { me } = this;
+    return this.war && !this.world.raid && this.trades && this.world.time >= me.combatUntil && !this.atKeeper() ? gateAt(me.x, me.y) : null;
+  }
+  /** On a phone a beat later, as at Mags', or the tap's click lands on what opens there. */
+  travel(to: Place): void { this.letGo(); this.save(); if (to === 'base') this.social.toBase(); setTimeout(() => this.host.onTravel(to), this.host.touch ? 300 : 0); }
+
+  /** Where leaving costs you nothing: in Haven with no fight behind you, in your own base at the Front, and before and after a raid, a night or a battle. */
+  private get free(): boolean {
+    const { me, world: w } = this;
+    if (w.raid) return this.atGate;
+    if (w.siege) return w.siege.phase !== 'night';
+    return w.battle?.phase === 'ready' || w.battle?.phase === 'over' || (me.inSafe && me.alive && !this.pit && w.time >= me.combatUntil);
+  }
+
+  /** The day's Scrap from your base: by itself, as you come home from it or walk up to its gate. */
+  private readonly payday = new BasePayday();
+  private collectPay(): void {
+    const { me } = this, gate = GATES.find(g => g.id === 'base')!;
+    const level = this.trades ? this.payday.due(dayOf(this.world.time), Math.hypot(gate.x - me.x, gate.y - me.y) < GATE_REACH * 2) : null;
+    if (level) this.bagOp({ op: 'basepay', level });
   }
 
   private openStash(): void {
@@ -893,8 +990,8 @@ export class WarfareGame {
 
   /** The address that puts a friend in your party, or null: with bots, before the front answers, or with a full party. */
   private inviteLink(): string | null {
-    const code = this.net?.status === 'online' && this.war ? this.net.code : null; // the link leads to the war
-    return code && (this.social.party()?.members.length ?? 1) < PARTY_MAX ? `${location.origin}/play/warfare?party=${code}` : null;
+    const code = this.net?.status === 'online' ? this.net.code : null; // the link leads to Haven, and from there to you (client/mates.ts)
+    return code && this.social.size() < PARTY_MAX ? `${location.origin}/play/warfare?party=${code}` : null;
   }
 
   /** One tap: a phone's own share sheet, or the link copied on a computer. */
@@ -972,11 +1069,13 @@ export class WarfareGame {
     // Not before there is something to see: online the server first puts you where you stand, which is not walking.
     else if (this.shown && (!this.net || this.net.status === 'online')) {
       this.guide.update(this.world, this.me, this.news);
+      this.collectPay();
       this.guide.next.update(dt, this.me.inSafe, { arena: !!this.pit, judge: this.sawJudge, claim: bannerOf(this.me).caps > 0, friend: this.friendHere() });
     }
+    this.beyond.see(ME, this.world.time, this.round, this.field, this.trip);
     this.formHints.update(dt, canTurn(this.world, this.me), !!beastOn(this.me), this.shown && !this.treeOpen && !this.bag.isOpen && !this.menu && !this.watching && !this.inspecting);
     this.news = { killed: false, looted: false, traded: false };
-    if (this.war && !this.world.raid && this.world.time - this.keptAt >= 2) { this.keptAt = this.world.time; keepBuild(this.world, this.me); }
+    if (this.war && !this.world.raid && (!this.net || (this.shown && this.net.status === 'online')) && this.world.time - this.keptAt >= 2) { this.keptAt = this.world.time; keepBuild(this.world, this.me); }
     if (this.world.time - this.savedAt >= SAVE_S || this.world.time < this.savedAt) this.save();
     this.readBounties();
     this.social.update(this.world.time);
@@ -1112,9 +1211,12 @@ export class WarfareGame {
   /** Tell the phone's buttons how you stand and what you would throw. */
   private posture: Stance = 'stand';
   private beastWas = '';
+  private mateWas: MateCall | null = null;
   private showHeld(): void {
-    const share = this.me.inSafe && this.me.alive && !this.me.risen && !this.pit && !!this.inviteLink();
+    const share = (this.war ? this.me.inSafe && this.me.alive && !this.me.risen && !this.pit : this.free) && !!this.inviteLink();
     if (share !== this.sharing) this.host.onCanShare(this.sharing = share);
+    const mate = this.social.mateCall(performance.now() / 1000, this.free);
+    if (mate !== this.mateWas) this.host.onMate(this.mateWas = mate);
     const on = beastOn(this.me), beast = on ? `${on.id}:${on.moves}` : '';
     if (beast !== this.beastWas) { this.beastWas = beast; this.host.onBeast(on && { id: on.id, moves: on.moves, rest: FORMS[on.id].move.every }); }
     if (this.me.stance !== this.posture) this.host.onStance(this.posture = this.me.stance);
@@ -1202,6 +1304,8 @@ export class WarfareGame {
         if (e.who === ME) { this.say(e.rank === BANNER_RANK ? 'warfare.season.banner' : 'warfare.season.up', { rank: this.host.t(`warfare.rank.${SEASON_RANKS[e.rank].id}`) }); this.save(); }
       } else if (e.type === 'challenge') {
         if (e.who === ME) { this.tell(this.host.t('warfare.today.done', { what: this.goal(e.id), n: e.pay })); this.save(); }
+      } else if (e.type === 'basePay') {
+        if (e.who === ME) { this.payday.paid(e.n); if (e.n) { this.tell(this.host.t('warfare.place.base.paid', { n: e.n })); this.save(); } }
       } else if (e.type === 'territory') {
         this.pointNews(e);
       } else if (e.type === 'dayPrize') {
@@ -1239,7 +1343,7 @@ export class WarfareGame {
     this.sound.update();
   }
 
-  /** Today's kills are the war's: a round of the other mode leaves them alone. */
+  /** Today's kills are the war's: the Long Night and the Front leave them alone. */
   private countToday(what: 'zombies' | 'players'): void { if (this.war) this.today = addTodayKill(what); }
 
   // ── Zombies vs Humans (sim/siege.ts, client/siege-view.ts) ───────────────
@@ -1255,17 +1359,26 @@ export class WarfareGame {
     this.round = this.view.round = siegeView(world, ME);
     this.deadMax = me.alive && me.risen ? Math.max(this.deadMax, me.hp) : 0;
     const alone = ![...world.soldiers.values()].some(s => s !== me && !s.bot) && !this.net;
-    const v = siegeScreen(this.round, me, world.time, alone), said = JSON.stringify(v);
+    const v = siegeScreen(this.round, me, world.time, alone);
+    this.payFor(this.round?.phase, v);
+    const said = JSON.stringify(v);
+    this.tally('siege', !!this.round && !v, v?.phase === 'over', v?.phase === 'over' && v.won && v.win === 'humans');
     if (said === this.roundSaid) return;
     this.roundSaid = said;
     if (v?.phase === 'over') { this.bag.setOpen(false); this.letGo(); }
     this.host.onSiege(v);
   }
 
-  /** On your side: in the war your party, in the other mode the living or the dead. */
+  /** What a night or a battle pays your soldier (client/trip-pay.ts), once, when its result is up. */
+  private readonly purse = new TripPurse(pay => !!this.net || creditProfile(pay, deedsOf(this.world, ME)), pay => this.host.t('warfare.place.brought', { place: this.host.t(`warfare.place.${this.host.mode}`), scrap: pay.scrap.toLocaleString(), xp: pay.xp.toLocaleString() }));
+  private payFor(phase: string | undefined, v: SiegeScreen | BattleScreen | null): void {
+    if (v?.phase === 'over') Object.assign(v, this.purse.settle(v)); else if (phase && phase !== 'over') this.purse.playing();
+  }
+
+  /** On your side: in the war your party, in the Long Night the living or the dead. */
   private friend(id: string): boolean { return this.war ? this.social.inParty(id) : sameParty(this.world, ME, id); }
 
-  /** The war itself: not a round of another mode, where nothing is bought, kept or claimed. */
+  /** The war itself: not the Long Night or the Front, where nothing is bought, kept or claimed. */
   private get war(): boolean { return !this.world.siege && !this.world.battle; }
   /** In Haven, with its shops. Where it stands on the war's map there is an open street in a zone battle. */
   private get trades(): boolean { return !this.world.battle && canTrade(this.me); }
@@ -1281,8 +1394,11 @@ export class WarfareGame {
     const { me, world } = this;
     this.field = battleView(world, ME);
     const alone = ![...world.soldiers.values()].some(s => s !== me && !s.bot) && !this.net;
-    const v = battleScreen(world, this.field, me, alone), said = JSON.stringify(v);
+    const v = battleScreen(world, this.field, me, alone);
+    this.payFor(this.field?.phase, v);
+    const said = JSON.stringify(v);
     this.fieldShown = v;
+    this.tally('battle', v?.phase === 'fight', v?.phase === 'over', v?.phase === 'over' && v.won);
     if (said === this.fieldSaid) return;
     if (v?.phase === 'over' && !this.fieldSaid.includes('"over"')) { this.bag.setOpen(false); this.letGo(); }
     this.fieldSaid = said;
@@ -1307,6 +1423,7 @@ export class WarfareGame {
     const t = this.host.t, side = this.field?.side ?? sideIn(this.world, ME), big = (key: string, vars: Record<string, string> = {}, sub = '') => this.feedback.won(t(`warfare.battle.${key}`, vars), sub && t(`warfare.battle.${sub}`));
     if (e.what === 'start') big('start', {}, 'startSub');
     if (e.what === 'extra') big('extra', {}, 'extraSub');
+    if (e.what === 'over' && e.side === side) sendHome('battle');
     if (e.what !== 'taken' || !e.zone) return;
     const z = zoneDef(this.world, e.zone), place = t(`warfare.zone.${e.zone}`), here = !!z && this.me.alive && Math.hypot(z.x - this.me.x, z.y - this.me.y) < z.radius;
     if (e.side === side && here) big('taken', { place: place[0].toUpperCase() + place.slice(1) }, this.field?.buildings.some(b => b.owner === ME) ? '' : 'takenSub');
@@ -1318,6 +1435,7 @@ export class WarfareGame {
     if (e.what === 'first') { if (mine) big('youFirst', {}, this.host.touch ? 'biteTouch' : 'bite'); else this.tell(t(this.me.risen ? 'warfare.siege.firstToo' : 'warfare.siege.first', { name: e.name ?? '?' })); }
     else if (e.what === 'turned') { if (!mine) this.tell(t(e.n === 1 ? 'warfare.siege.turned1' : 'warfare.siege.turned', { name: e.name ?? '?', n: e.n })); }
     else if (e.what === 'wave') { big('wave', { n: e.n }, NEW_DEAD[e.n] ?? ''); this.shake = Math.max(this.shake, SHAKE_PX * 0.4); }
+    else if (e.what === 'over') { if (e.win === (this.me.risen ? 'dead' : 'humans')) sendHome('night'); }
     else if (e.what === 'last') { if (mine) big('youLast', {}, 'youLastSub'); else this.tell(t('warfare.siege.last', { name: e.name ?? '?' })); }
   }
 
@@ -1405,6 +1523,7 @@ export class WarfareGame {
     const { me, net, world } = this, away = net && (net.status !== 'online' || !world.raid!.told);
     this.trip = raidView(world, ME);
     const now = this.trip?.phase ?? 'ready';
+    if (net) markInside(now === 'in');
     if (now !== this.tripWas) {
       this.letGo();
       this.bag.setOpen(false);
@@ -1413,7 +1532,7 @@ export class WarfareGame {
         this.feedback.clear(); this.gains = []; this.hitArcs = []; this.killLine = null; this.nextLines.length = 0;
         this.camX = me.x; this.camY = me.y;
         this.view.jump();
-      } else if (this.tripWas === 'in') { this.tripLine = null; this.save(); }
+      } else if (this.tripWas === 'in') { this.tripLine = null; this.save(); keepWord(this.trip); if (now === 'home') countDone('raid'); }
       this.tripWas = now;
     }
     const v: RaidScreen | null = now !== 'in' && away ? { phase: 'wait', text: this.host.t(`warfare.net.${net.loss ?? (net.status === 'online' ? 'connecting' : net.status)}`, { s: net.waited }) } : raidScreen(this.trip, me);
@@ -1429,6 +1548,7 @@ export class WarfareGame {
   private raidNews(e: Extract<WarEvent, { type: 'raid' }>): void {
     const t = this.host.t;
     if (e.who !== ME) { if (e.what === 'home' || e.what === 'lost') this.tell(t(e.what === 'home' ? 'warfare.raid.gotOut' : 'warfare.raid.fell', { name: e.name })); return; }
+    if (e.what === 'home') sendHome('raid');
     if (e.what === 'in') this.tripLine = { text: t('warfare.raid.in'), sub: t('warfare.raid.inSub'), age: 0 };
     else if (e.what === 'late') { this.tripLine = { text: t('warfare.raid.late'), sub: t('warfare.raid.lateSub'), age: 0 }; this.shake = Math.max(this.shake, SHAKE_PX * 0.4); }
   }
@@ -1608,7 +1728,7 @@ export class WarfareGame {
       if (r.actor !== ME) continue;
       if (r.kind === 'pickup') { this.gain(r.name!, r.n ?? 1); this.sound.find(itemDef(r.name!)?.rarity ?? 'common'); }
       else if (r.kind === 'bank') this.gain('scrap', r.n ?? 0, true);
-      if (r.kind === 'kill' || r.kind === 'zombieKill') this.news.killed = true;
+      if (r.kind === 'kill' || r.kind === 'zombieKill') { this.news.killed = true; sendHome(r.kind === 'kill' ? 'soldier' : 'dead'); }
       else if (r.kind === 'search' || r.kind === 'pickup') this.news.looted = true;
       else if (r.kind === 'death') {
         const by = r.target ? this.world.soldiers.get(r.target) : undefined;
@@ -1890,7 +2010,7 @@ export class WarfareGame {
     // name and nothing else); the chat hint already tells players how to invite.
     const pit = this.pit;
     if (pit) { this.drawFighters(); return; }
-    const canInvite = this.war && this.me.alive && this.me.inSafe && (party?.members.length ?? 1) < 4;
+    const canInvite = this.war && this.me.alive && this.me.inSafe && this.social.size() < PARTY_MAX;
     for (const s of this.world.soldiers.values()) {
       if (s.id === ME || !s.alive || mates.has(s.id) || !this.onScreen(s.x, s.y) || !this.sees(s.x, s.y, headOf(s), torchLit(this.world, s))) continue;
       const p = this.view.toScreen(s.x, s.y, 1.6);
@@ -1916,6 +2036,12 @@ export class WarfareGame {
       this.tag(this.host.t(`warfare.keeper.${k.id}`), p.x, p.y - 5, '#f0d6a0');
     }
     if (this.me.inSafe && this.onScreen(STASH_AT.x, STASH_AT.y)) { const p = this.view.toScreen(STASH_AT.x, STASH_AT.y, 1.1); this.tag(this.host.t('warfare.stash.title'), p.x, p.y - 5, '#f0d6a0'); }
+    const here = this.atRoad(); // at one gate, the names of the others would only be in the way
+    if (this.war && !this.world.raid && this.me.inSafe) for (const q of GATES) {
+      if ((here && here !== q.id) || !this.onScreen(q.x, q.y)) continue;
+      const p = this.view.toScreen(q.x, q.y, GATE_TOP[q.id]);
+      this.tag(this.host.t(`warfare.place.${q.id}`), p.x, p.y - 5, GATE_INK[q.id]);
+    }
     // Your party: a teal tag even out of sight (their position is shared with you, nothing else).
     for (const m of party?.members ?? []) {
       if (m.me || !m.alive) continue;
@@ -2074,7 +2200,8 @@ export class WarfareGame {
     this.feedback.low = points > 0 || this.fieldShown?.phase === 'fight' && this.fieldShown.cards.length > 0;
     if (this.treeOpen && (!living || this.pit)) this.setSkills(false);
     if (this.treeOpen) this.tree?.update(me.skills, me.inSafe);
-    this.cards.update(living && !this.pit && !this.world.battle && !this.bag.isOpen && !this.treeOpen && !this.inspecting && !this.trip?.outAt ? points : null, me.skills, !!this.world.siege);
+    // Not at a gate: on a phone on its side they would lie over its button.
+    this.cards.update(living && !this.pit && !this.world.battle && !this.bag.isOpen && !this.treeOpen && !this.inspecting && !this.trip?.outAt && !this.atRoad() ? points : null, me.skills, !!this.world.siege);
     this.showLevel(living && !this.pit && !this.world.battle ? levelOf(me) : 0, points > 0);
     if (!me.alive) this.cards.died();
     this.showBeast(living && !this.pit && this.war);
@@ -2094,7 +2221,7 @@ export class WarfareGame {
       if (!me.inSafe) this.drawStashes();
       if (this.war && !this.world.raid) this.drawPoint();
       this.drawHunger();
-      if (!this.drawAnvilHint() && !this.drawTalkHint() && !this.drawStashHint() && !this.drawWallHint() && !this.drawCrateHint() && !this.drawHeadHint() && !this.drawLootHint()) this.drawDoorHint();
+      if (!this.drawAnvilHint() && !this.drawTalkHint() && !this.drawRoadHint() && !this.drawStashHint() && !this.drawWallHint() && !this.drawCrateHint() && !this.drawHeadHint() && !this.drawLootHint()) this.drawDoorHint();
       this.drawHeal();
       this.drawGains();
       this.drawWays(now);
@@ -2192,7 +2319,8 @@ export class WarfareGame {
     }
     const m = (x: number, y: number) => metres(Math.hypot(x - me.x, y - me.y));
     const { next } = this.guide, step = this.guide.step ? this.guide.target(this.world, me) : next.target(me);
-    const way = step && { x: step.x, y: step.y, color: '255, 206, 96', label: t('warfare.way.prey', { name: t(step.name), m: m(step.x, step.y) }), named: !HAVEN_KEEPERS.some(k => step.name.endsWith(`.${k.id}`)) };
+    // At the gate itself its own plate says it.
+    const way = step && step.name !== `warfare.place.${this.atRoad()}` && { x: step.x, y: step.y, color: '255, 206, 96', label: t('warfare.way.prey', { name: t(step.name), m: m(step.x, step.y) }), named: !HAVEN_KEEPERS.some(k => step.name.endsWith(`.${k.id}`)) };
     // Beside a keeper or the stash the button to talk stands where the arrows would; only the guide's own arrow stays, or its line says to follow nothing.
     if (this.atKeeper() || this.atStash()) return way && m(way.x, way.y) > 3 ? [way] : out;
     const c = MAP_PX / 2;
@@ -2200,6 +2328,8 @@ export class WarfareGame {
     const home = (color: string, key: string | null) => out.push({ x: c, y: c, color, label: key ? t(key, { m: m(c, c) }) : '', named: true });
     if (!inHaven && me.infection) home('150, 220, 90', 'warfare.way.ivy');
     else if (!inHaven && me.hp < HURT_HP) home('240, 120, 90', 'warfare.way.haven');
+    const to = this.boundFor();
+    if (to && !out.some(p => p.x === to.x && p.y === to.y)) out.push({ x: to.x, y: to.y, color: '95, 212, 196', label: t('warfare.way.prey', { name: t(`warfare.place.${this.bound}`), m: m(to.x, to.y) }), named: true });
     // A head in your bag goes to the Judge; otherwise the one you picked at the board: their body, themselves in sight, or the last report.
     if (!out.length && this.carrying().length) {
       out.push({ x: JUDGE.x, y: JUDGE.y, color: MARK_COLOR.head, label: t('warfare.way.judge', { m: m(JUDGE.x, JUDGE.y) }) });
@@ -2300,6 +2430,34 @@ export class WarfareGame {
     if (!k) return false;
     if (!this.bag.isTrading) this.prompt(k.x, k.y, -0.45, 'E', this.host.t(TALK[id!]));
     return true;
+  }
+
+  private drawRoadHint(): boolean {
+    const to = this.atRoad(), g = GATES.find(q => q.id === to);
+    if (!g) return false;
+    const box = this.prompt(g.x, g.y, -0.45, 'E', this.host.t('warfare.place.go', { place: this.host.t(`warfare.place.${to}`) }));
+    this.under(box, this.beyond.line(g.id, this.net?.places, this.world.time));
+    return true;
+  }
+
+  /** One small line under a prompt, or over it where buttons leave it more room, on a plate of its own so it reads on any ground. */
+  private under(box: { x0: number; y0: number; x1: number; y1: number }, line: string): void {
+    const g = this.ctx, px = 14, h = 22, mid = (box.x0 + box.x1) / 2;
+    g.font = `600 ${px}px Alegreya, Georgia, "Times New Roman", serif`;
+    const full = Math.ceil(g.measureText(line).width) + 16;
+    // How far it may reach to each side at this height.
+    const room = (y: number) => {
+      let lo = 8, hi = this.w - 8;
+      for (const b of this.keepOut) if (b.y0 < y + h && b.y1 > y) { if ((b.x0 + b.x1) / 2 < mid) lo = Math.max(lo, b.x1 + 4); else hi = Math.min(hi, b.x0 - 4); }
+      return { y, lo, hi: y < 0 || y + h > this.h ? lo : hi };
+    };
+    const [below, above] = [room(box.y1 + 2), room(box.y0 - h - 2)];
+    const at = below.hi - below.lo >= Math.min(full, above.hi - above.lo) ? below : above, w = Math.min(full, at.hi - at.lo);
+    if (w < 80) return;
+    const x = Math.max(at.lo + w / 2, Math.min(at.hi - w / 2, mid));
+    g.fillStyle = 'rgba(12,9,7,0.78)'; g.fillRect(x - w / 2, at.y, w, h);
+    text(g, line, x, at.y + 15, px, '#d8cbb0', 'center', w - 12);
+    this.tagBoxes.push({ x0: x - w / 2, y0: at.y, x1: x + w / 2, y1: at.y + h, out: true });
   }
 
   private drawStashHint(): boolean {
@@ -2653,12 +2811,14 @@ export class WarfareGame {
     if (this.field) return battleNotice(this.world, this.field, me, t);
     if (this.round) return siegeNotice(this.round, me, now, t);
     // In the plant's glow without a mask nothing else matters; otherwise the clock and the bag.
-    if (this.trip) return irradiated(now, me.x, me.y) && !masked(me) ? { text: t('warfare.melt.in'), tone: 'alert' } : raidNotice(this.trip, now, t);
+    if (this.trip) return irradiated(now, me.x, me.y) && !masked(me) ? { text: t('warfare.melt.in'), tone: 'alert' } : raidNotice(this.trip, now, t, this.host.touch);
     if (me.risen) return { text: t(this.host.touch ? 'warfare.risenTouch' : 'warfare.risen', { s: Math.max(0, Math.ceil(me.risen.until - now)), n: me.risen.kills }), tone: 'alert' };
     const { drop, mark } = this.world.supply;
     if (mark?.id === ME) return { text: t('warfare.supply.marked', { time: clock(mark.until - now) }), tone: 'alert' };
     // Breathing this kills: it comes before everything else about where you are.
     if (irradiated(now, me.x, me.y)) return { text: t(masked(me) ? 'warfare.melt.masked' : 'warfare.melt.in'), tone: 'alert' };
+    const brought = this.shown && !this.world.raid ? homeWord(performance.now(), t) : null;
+    if (brought) return brought;
     // Your first time as a creature: its keys, before anything that can wait.
     const form = this.formHints.now && formOf(me);
     if (form) return { text: t(`warfare.guide.form.${this.formHints.now}${this.host.touch ? 'Touch' : ''}`, { name: t(`warfare.item.form_${form}`), hit: t(`warfare.form.${form}.hit`), move: t(`warfare.form.${form}.move`) }), tone: 'info' };
@@ -2676,16 +2836,19 @@ export class WarfareGame {
     if (me.inSafe && me.input.fire) return { text: t('warfare.noFire'), tone: 'warn' };
     if (now < this.rationUntil) return { text: t('warfare.ration'), tone: 'info' };
     if (this.skinReady && now < this.skinReady.until) return { text: t('warfare.skin.ready', { gun: t(`warfare.gun.${this.skinReady.gun}`), skin: t(`warfare.skin.${this.skinReady.skin}`) }), tone: 'info' };
+    if (this.host.touch && this.atRoad()) return null; // on a phone the words would lie over the gate's button
     const pal = this.guide.next.friend;
     if (pal) return { text: t(`warfare.next.team${this.host.touch ? 'Touch' : ''}`, { name: pal.name }), tone: 'info' };
     if (this.guide.step) return { text: t(`warfare.guide.${this.guide.step}${this.host.touch ? 'Touch' : ''}`), tone: 'info' };
-    if (this.guide.next.step) return { text: t(`warfare.next.${this.guide.next.step}`), tone: 'info' }; // its arrow is up: the words stay with it
-    if (now < me.shieldUntil) return { text: t('warfare.shield'), tone: 'warn' };
-    const sky = weatherAt(now);
-    if (sky.untilChange < WEATHER.warn && sky.next !== sky.sky) return { text: t(`warfare.sky.soon.${sky.next}`, { time: clock(sky.untilChange) }), tone: 'warn' };
     const { king } = this.world.king;
     if (king && now < king.rises) return { text: t('warfare.king.warn', { time: clock(king.rises - now) }), tone: 'alert' };
     if (drop && now < drop.lands) return { text: t('warfare.supply.inbound', { time: clock(drop.lands - now) }), tone: 'warn' };
+    if (this.guide.next.step) return { text: t(`warfare.next.${this.guide.next.step}`, { n: this.guide.next.pay }), tone: 'info' }; // its arrow is up: the words stay with it
+    const far = this.beyond.notice(this.net?.places, now, me.inSafe && this.trades && now >= me.combatUntil && !this.atRoad() && !this.killLine && !this.bag.isOpen);
+    if (far) return { text: far, tone: 'info' };
+    if (now < me.shieldUntil) return { text: t('warfare.shield'), tone: 'warn' };
+    const sky = weatherAt(now);
+    if (sky.untilChange < WEATHER.warn && sky.next !== sky.sky) return { text: t(`warfare.sky.soon.${sky.next}`, { time: clock(sky.untilChange) }), tone: 'warn' };
     // In Haven the quiet line takes turns: what is left to do today, then the outposts.
     const left = me.inSafe && Math.floor(now / 8) % 2 ? this.todayView().goals.find(c => c.n < c.need) : undefined;
     // And, for somebody who never took one, what the banners in the streets are for.
@@ -2914,6 +3077,7 @@ export class WarfareGame {
       if (e.code === 'KeyE' && !e.repeat) this.pressedUse = true;
       if (e.code === 'KeyQ') this.pressedSwap = this.me.active === 0 ? 1 : 0;
       if (e.code === 'KeyC') this.pressedStance = this.me.stance === 'crouch' ? 'stand' : 'crouch';
+      if (e.code === 'KeyM' && !e.repeat && !this.hasMap()) { this.host.onWorld(); return; }
       if (e.code === 'KeyM' && this.hasMap()) this.mapOpen = !this.mapOpen;
       if (this.bag.key(e.code)) return;
       if (e.code === 'KeyB' || e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); this.bag.setOpen(!this.bag.isOpen); }
@@ -2922,7 +3086,11 @@ export class WarfareGame {
     });
     on(window, 'keyup', e => this.keys.delete(e.code));
     on(window, 'pagehide', () => this.save());
-    on(window, 'blur', () => this.letGo());
+    on(window, 'blur', () => { this.letGo(); this.save(); });
+    on(window, 'focus', () => this.stillMine());
+    const seen = () => { if (document.hidden) this.save(); else this.stillMine(); };
+    document.addEventListener('visibilitychange', seen);
+    this.cleanups.push(() => document.removeEventListener('visibilitychange', seen));
 
     const c = this.canvas;
     on(c, 'contextmenu', e => e.preventDefault());
@@ -3303,6 +3471,8 @@ export class WarfareGame {
       /** Stand beside a keeper in Haven. */
       goKeeper: (id: KeeperId) => { const k = KEEPERS.find(q => q.id === id)!; Object.assign(this.me, { x: k.x + TILE * 0.9, y: k.y - TILE * 0.5, inSafe: true, combatUntil: 0 }); this.camX = this.me.x; this.camY = this.me.y; },
       /** Stand at your stash in Haven. */
+      goGate: (id: Trip) => { const g = GATES.find(q => q.id === id)!; Object.assign(this.me, { x: g.x, y: g.y + TILE * 0.9, inSafe: true, combatUntil: 0 }); this.camX = this.me.x; this.camY = this.me.y; },
+      travel: (to: Place) => this.travel(to),
       goStash: () => { Object.assign(this.me, { x: STASH_AT.x, y: STASH_AT.y + TILE * 1.2, inSafe: true, combatUntil: 0 }); this.camX = this.me.x; this.camY = this.me.y; },
       stash: () => this.stashView(),
       scrap: (n: number) => { this.me.scrap = n; },

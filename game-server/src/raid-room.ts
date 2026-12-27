@@ -15,13 +15,14 @@ import { soldierId } from './soldier-store';
 
 export class RaidRoom extends FrontRoom {
   override maxClients: number = RAID.seats;
+  override readonly place = 'raid';
 
   protected override open(): World { return createWorld(FRONT_SEED, RAID.raiders, Date.now() / 1000, 'raid'); }
 
   protected override withheld(s: Soldier): boolean { return unsettled(s); }
 
-  /** In the middle of a raid here, their player connected or not. */
-  inside(id: string): boolean { const s = this.world.soldiers.get(id); return !this.closing && !!s && unsettled(s); }
+  /** Whoever goes elsewhere in the middle of a raid has lost it, so there is no fight to get out of. */
+  override holds(): boolean { return false; }
 
   protected override remove(p: Player): void {
     const s = this.world.soldiers.get(p.id);
@@ -51,12 +52,15 @@ export class RaidRoom extends FrontRoom {
   }
 }
 
-/** Whoever comes back in the middle of a raid is sent to that same district, not to the first one with a place: there it would be lost. */
-export function backToTheirRaid(): void {
+/**
+ * Whoever comes back within the grace is sent to the room they are still standing in, not to the first one with a place: in
+ * another district their raid would be lost, on another front their friends and their spot.
+ */
+export function backToTheirRoom(): void {
   const { controller } = matchMaker, any = controller.invokeMethod;
   controller.invokeMethod = async function (method, name, options, auth) {
     const id = soldierId((options as { token?: unknown } | undefined)?.token), room = id ? live.get(id) : undefined;
-    if (method === 'joinOrCreate' && id && room instanceof RaidRoom && name === room.roomName && room.inside(id)) {
+    if (method === 'joinOrCreate' && id && room && name === room.roomName && room.inside(id)) {
       try { return await matchMaker.joinById(room.roomId, options, auth); } catch { /* full meanwhile: like anybody else */ }
     }
     return any.call(this, method, name, options, auth);

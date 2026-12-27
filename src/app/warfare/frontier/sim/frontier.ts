@@ -12,7 +12,7 @@
  *   step(w, 1 / 30);                           // fixed steps; w.events holds what happened since the last drain
  */
 import {
-  BALANCE, BUILDINGS, type BuildingKind, type Combo, comboOn, combosOf, HALF, has, kindFor, kindsOf, type Mutation, MUTATION_MAX, type Mutations,
+  BALANCE, BUILDINGS, type BuildingKind, type Combo, comboOn, combosOf, HALF, has, heroGain, kindFor, kindsOf, type Mutation, MUTATION_MAX, type Mutations,
   MUTATIONS, type Side, SIDES, TILE, TITAN, type UnitKind, UNITS,
 } from './kit';
 import { type BaseCopy, levelOf, type Plan, readCopy, writeCopy } from './copy';
@@ -125,6 +125,8 @@ export interface Frontier {
   heroBackAt: number;
   formReadyAt: number;
   formUntil: number;
+  /** Your level in the war (kit.ts `heroGain`); 1 until `grown` says so. */
+  level?: number;
   wins: number;
   /** The three cards a won raid put on the table; nothing else is dealt until one is taken. */
   draft: Mutation[] | null;
@@ -409,7 +411,7 @@ export function pick(w: Frontier, m: Mutation): boolean {
   if (!base || !w.draft?.includes(m)) return false;
   w.draft = null;
   base.mutations[m] = Math.min(MUTATION_MAX, has(base.mutations, m) + 1);
-  if (m === 'giant') for (const u of w.units) if (u.owner === ME && !(u.kind === 'hero' && w.formUntil > w.time)) grow(u, base);
+  if (m === 'giant') for (const u of w.units) if (u.owner === ME && !(u.kind === 'hero' && w.formUntil > w.time)) grow(w, u, base);
   return true;
 }
 
@@ -430,22 +432,30 @@ function unform(w: Frontier, h: Unit, base: Base): void {
   w.formReadyAt = w.time + BALANCE.formWait;
   const share = h.hp / h.max;
   h.max = UNITS.hero.hp;
-  grow(h, base);
+  grow(w, h, base);
   h.hp = h.max * Math.max(0.5, share);
 }
 export const formOf = (w: Frontier, u: Unit): UnitKind => (u.kind === 'hero' && w.formUntil > w.time ? TITAN[u.side] : u.kind);
 
 // ── Units ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 function heroHome(w: Frontier, base: Base): void {
-  const l = w.lands[base.land], max = UNITS.hero.hp * (base.side === 'hive' ? 1.4 : 1);
+  const l = w.lands[base.land], max = heroHp(w, base.side);
   const u: Unit = { id: w.next++, kind: 'hero', owner: base.id, side: base.side, from: 0, x: l.x, y: l.y + 5.5, hp: max, max, order: 'follow', px: 0, py: 0, face: Math.PI / 2, moving: 0, cool: 0, shotAt: -9 };
-  grow(u, base);
+  grow(w, u, base);
   w.units.push(u);
   w.goal = null;
 }
 const bigger = (m: Mutations): number => 1 + 0.45 * has(m, 'giant');
-function grow(u: Unit, base: Base): void {
-  const max = (u.kind === 'hero' ? UNITS.hero.hp * (u.side === 'hive' ? 1.4 : 1) : UNITS[u.kind].hp) * bigger(base.mutations) * (u.mini ? 0.45 : 1) * tougher(base);
+/** Yours, in your own body: the hive's claws have to get close, so there is more of you; and what you grew in the war. */
+const heroHp = (w: Frontier, side: Side): number => UNITS.hero.hp * (side === 'hive' ? 1.4 : 1) * heroGain(w.level ?? 1);
+/** The level you come to your base with. */
+export function grown(w: Frontier, level: number): void {
+  const h = hero(w), base = baseOf(w, ME);
+  w.level = level;
+  if (h && base && w.formUntil <= w.time) grow(w, h, base);
+}
+function grow(w: Frontier, u: Unit, base: Base): void {
+  const max = (u.kind === 'hero' ? heroHp(w, u.side) : UNITS[u.kind].hp) * bigger(base.mutations) * (u.mini ? 0.45 : 1) * tougher(base);
   u.hp = (u.hp / u.max) * max;
   u.max = max;
 }
@@ -461,7 +471,7 @@ function spawn(w: Frontier, base: Base, kind: UnitKind, x: number, y: number, fr
   }
   const u: Unit = { id: w.next++, kind, owner: base.id, side: base.side, from, x, y, hp: 1, max: 1, order: 'guard', px: x, py: y, face: Math.PI / 2, moving: 0, cool: rand(w) * 0.5, shotAt: -9 };
   if (mini) u.mini = true;
-  grow(u, base);
+  grow(w, u, base);
   w.units.push(u);
   return u;
 }
@@ -748,7 +758,7 @@ function unitTick(w: Frontier, u: Unit, dt: number): void {
       if (u.cool <= 0) {
         u.cool = d.every / (1 + 0.2 * has(m, 'fast'));
         u.shotAt = w.time;
-        const dmg = (you && u.side === 'hive' && !w.formUntil ? 24 : d.dmg) * (u.mini ? 0.5 : 1) * (1 + 0.3 * has(m, 'giant'));
+        const dmg = (you && u.side === 'hive' && !w.formUntil ? 24 : d.dmg) * (you && !w.formUntil ? heroGain(w.level ?? 1) : 1) * (u.mini ? 0.5 : 1) * (1 + 0.3 * has(m, 'giant'));
         if (reach > 4) fire(w, u, foe, dmg, d.splash ?? 0, formOf(w, u)); else {
           w.events.push({ type: 'hit', x: foe.x, y: foe.y, mine: foe.owner === ME });
           hit(w, u, foe, dmg);
@@ -838,7 +848,12 @@ export interface AwayReport { hours: number; mined: number; raid: { by: string; 
  */
 export function away(w: Frontier, seconds: number): AwayReport | null {
   const me = baseOf(w, ME);
-  if (!me || seconds < 300) { w.time += Math.max(0, seconds); return null; }
+  if (!me || seconds < 300) {
+    w.time += Math.max(0, seconds);
+    // A walk to Haven and back: whoever set out meanwhile is still announced, never already at your gate.
+    if (me && !w.raids.length && w.nextRaidAt < w.time + BALANCE.raidWarning) { w.nextRaidAt = w.time + BALANCE.raidWarning; w.warned = false; }
+    return null;
+  }
   w.raids = [];
   w.units = w.units.filter(u => u.raid !== ME);
   const you = hero(w);

@@ -10,24 +10,31 @@ date: 2026-12-24
 
 # Raids you escape from
 
+> Since 2026-12-27 the Raid is a place in the one world: the east gate in Haven leads there ([one-world.md](one-world.md)).
+
 ## Player fantasy
 
 "I had a thermal scope in the bag, forty seconds of air and somebody's footsteps behind me. I stood in the green smoke
 and counted to five."
 
 (Owner's Yes on the ideas board, 2026-12-24: go into a closed zone with better loot and reach a way out before time is
-up, or lose what you carry. An extra mode; nothing of the war is taken away.)
+up, or lose what you carry. Since 2026-12-27 a trip out of Haven, see `one-world.md`.)
 
 ## How it plays
 
-1. Press play, choose The Raid, then one of two buttons. **Free kit**: your own gear and skills stay home. **My own
+1. Walk to the east gate in Haven, press one button, then one of two. **Free kit**: your own gear and skills stay home. **My own
    gear**: better guns, but you lose them if you die.
 2. You are in at once, on the edge of the sealed east side of Ashfall. No round, no waiting. Friends in your party who
    press within the first half of your raid come in beside you.
 3. One line says it all: the time left, how many things you found and about what they are worth.
 4. Two green arrows lead to your two ways out, on the far side. Stand in the smoke for five seconds and you are out.
 5. In the last minute your mask whistles and the dead hear it. At zero you fall.
-6. The result shows every find and where it went: stash, bag, sold or lost. One button goes again.
+6. The result shows every find and where it went (stash, bag, sold or lost) and "+N experience". The glowing button leads
+   back to Haven, the other one goes again.
+7. In Haven one line says where the finds are: "Your finds are in the stash".
+
+The free kit fights without your skills, but what you learn in there is added to your own skill book, whether you get out
+or fall. With your own gear you learn as in the war, and death takes it all.
 
 What the genre settled long ago (Escape from Tarkov, ARC Raiders, Marathon, Dark and Darker) is kept: a clock, ways out
 across the map, a few seconds of holding your ground there, others who want your bag, and a free kit so nobody is ever
@@ -66,9 +73,10 @@ Death with your own gear is the war's death: bag, both guns, level and skills go
 
 ## Departments touched
 
-- Client: `raid.component.ts`, `client/raid-view.ts`, `client/raid3d.ts`, `client/game.ts`, `mode-picker.component.ts`.
+- Client: `raid.component.ts`, `client/raid-view.ts`, `client/raid3d.ts`, `client/game.ts`.
 - Server: `game-server/src/raid-room.ts`, a room of its own (`raid`). Nothing is saved during a raid; it is written the
-  moment it ends. Gone longer than the usual grace counts as lost. A server that shuts down lets everybody out with what
+  moment it ends. Gone longer than the usual grace (20 s) counts as lost; whoever presses Play again within it is led back
+  into the raid (`client/travel.ts` `markInside`). A server that shuts down lets everybody out with what
   they carry. No new protocol number.
 - Economy: `raidHaul` in `economy/model.json`.
 - Security: `raid` among the bag actions (`sanitizeBagOp`), fuzzed.

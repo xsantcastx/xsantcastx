@@ -1,8 +1,9 @@
 /**
- * play-warfare-siege.spec.ts — Zombies vs Humans from the question to the next night: picking it, asking to be the first
- * zombie, the result and playing again, with nothing cut off, covered or too small on a phone, and the war left alone.
+ * play-warfare-siege.spec.ts — the Long Night from Haven's south gate to the next night: asking to be the first zombie,
+ * the result and playing again, with nothing cut off, covered or too small on a phone, and your soldier left alone.
  */
 import { devices, expect, type Page, test } from '@playwright/test';
+import { inHaven, OLD, oldPlayer, onlyPaid, saved, through } from './play-warfare-places';
 
 interface Hooks {
   siege(): { phase: string; side: string; round: number; wave: number; humans: number; win?: string };
@@ -38,7 +39,7 @@ const trouble = (page: Page, inside: string) => page.evaluate(sel => {
   return bad;
 }, inside);
 
-/** The question, the choice before dusk, and the result, looked at. */
+/** The choice before dusk and the result, looked at. */
 async function wholeNight(page: Page): Promise<void> {
   await enter(page);
   const eager = page.getByTestId('wf-eager');
@@ -57,43 +58,45 @@ async function wholeNight(page: Page): Promise<void> {
   expect(await trouble(page, '[data-testid=wf-result]')).toEqual([]);
 }
 
-test('asked what to play, the answer opens that world and stays in the address', async ({ page }) => {
+test('through the south gate the night opens, and it stays in the address', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 640, height: 400 });
   await settle(page);
-  await page.goto('/play/warfare?mode=pick');
-  const card = page.getByTestId('wf-mode-siege');
-  await expect(card).toBeVisible();
-  expect(await trouble(page, 'app-warfare-mode-picker')).toEqual([]);
-  await card.click();
-  await expect(card).toHaveCount(0);
-  expect(page.url()).toContain('mode=zombies');
+  await oldPlayer(page);
+  await page.goto('/play/warfare');
+  await inHaven(page);
+  await through(page, 'siege');
+  const before = await saved(page);
   await expect.poll(() => page.evaluate(() => !!(window as unknown as { __warfare?: Hooks }).__warfare?.siege()?.phase), { timeout: 60_000 }).toBe(true);
-  // Nothing of it is written over the soldier of the war.
-  expect(await page.evaluate(() => localStorage.getItem('xw.profile'))).toBeNull();
+  // Nothing of it is written over your soldier.
+  await call(page, h => h.siegeJump('dusk'));
+  await expect.poll(() => call(page, h => h.siege().phase), { timeout: 20_000 }).toBe('night');
+  onlyPaid(before, await saved(page));
 });
 
 test('a night on a small screen: first zombie, the result, and the next night', async ({ page }) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 640, height: 400 });
+  await oldPlayer(page);
   await wholeNight(page);
+  const paid = await page.getByTestId('wf-pay').locator('b').evaluateAll(bs => bs.map(b => Number(b.textContent!.replace(/\D/g, ''))));
+  expect(paid[0]).toBeGreaterThan(0);
   await page.getByTestId('wf-again').click();
   await expect.poll(() => call(page, h => h.siege().round), { timeout: 20_000 }).toBe(2);
   const now = await call(page, h => h.siege());
   expect([now.phase, now.side]).toEqual(['ready', 'humans']);
-  expect(await page.evaluate(() => localStorage.getItem('xw.profile'))).toBeNull();
+  // A night pays your soldier and touches nothing else of theirs.
+  onlyPaid(OLD.profile, await saved(page));
+  // What the page promised is on them; a daily challenge may have paid on top.
+  expect((await saved(page)).scrap - OLD.profile.scrap).toBeGreaterThanOrEqual(paid[0]);
 });
 
 for (const [name, viewport] of [['upright', { width: 360, height: 600 }], ['on its side', { width: 750, height: 342 }]] as const) {
   test.describe(`phone ${name}`, () => {
     const { defaultBrowserType: _, ...phone } = devices['Pixel 7'];
     test.use({ ...phone, viewport });
-    test('the question and the night fit', async ({ page }) => {
+    test('the night fits', async ({ page }) => {
       test.setTimeout(150_000);
-      await settle(page);
-      await page.goto('/play/warfare?mode=pick');
-      await expect(page.getByTestId('wf-mode-war')).toBeVisible();
-      expect(await trouble(page, 'app-warfare-mode-picker')).toEqual([]);
       await wholeNight(page);
     });
   });

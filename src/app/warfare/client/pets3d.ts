@@ -6,11 +6,11 @@
  * found, and never trembles from chasing a point that moves with every small step (the usual follower's fault).
  * It is drawn only while its owner is, so it gives nobody away, and it cheers when its owner kills.
  */
-import { Group, Mesh, MeshStandardMaterial, type Object3D, type Scene, SphereGeometry, TorusGeometry } from 'three';
+import { Group, Mesh, MeshStandardMaterial, type Object3D, SphereGeometry, TorusGeometry } from 'three';
 import { circleFree, type WarMap } from '../sim/map';
 import type { PetId } from '../sim/pets';
 import { TILE } from '../sim/rules';
-import type { Soldier, World } from '../sim/world';
+import type { Soldier } from '../sim/world';
 import { animateUndeadModel, modelRig, type WarModels } from './models';
 
 /** Tiles behind its owner along their footsteps, and how far apart the footsteps are kept. */
@@ -20,6 +20,10 @@ const JUMP = 3;
 /** The stray against a grown Walker: knee-high, so nobody takes it for one of them. */
 const STRAY_SIZE = 0.52;
 const CHEER_S = 1.1;
+
+/** What of an owner a pet goes by, and where they are: the war, or your base, which has no map of walls. */
+export type Owner = Pick<Soldier, 'id' | 'x' | 'y' | 'aim' | 'alive' | 'risen' | 'pets'>;
+export interface Land { soldiers: ReadonlyMap<string, Owner>; map: WarMap | null }
 
 interface Pet {
   id: PetId;
@@ -47,7 +51,7 @@ export class PetArt {
   private readonly pets = new Map<string, Pet>();
   private readonly loading = new Set<string>();
 
-  constructor(private readonly scene: Scene) {}
+  constructor(private readonly scene: Object3D) {}
 
   /** Their owner killed something. */
   cheer(owner: string): void {
@@ -56,7 +60,7 @@ export class PetArt {
   }
 
   /** `drawn(id)`: is this soldier on the screen now? */
-  update(world: World, models: WarModels | null, dt: number, drawn: (id: string) => boolean): void {
+  update(world: Land, models: WarModels | null, dt: number, drawn: (id: string) => boolean): void {
     if (!models) return;
     for (const [owner, p] of this.pets) {
       const s = world.soldiers.get(owner);
@@ -75,7 +79,7 @@ export class PetArt {
     }
   }
 
-  private async fetch(world: World, models: WarModels, s: Soldier, id: PetId): Promise<void> {
+  private async fetch(world: Land, models: WarModels, s: Owner, id: PetId): Promise<void> {
     if (this.loading.has(s.id)) return;
     this.loading.add(s.id);
     const made = await build(models, id);
@@ -88,7 +92,7 @@ export class PetArt {
   }
 
   /** Lay down the owner's footsteps and go along them. */
-  private follow(map: WarMap, p: Pet, s: Soldier, dt: number): void {
+  private follow(map: WarMap | null, p: Pet, s: Owner, dt: number): void {
     const x = s.x / TILE, y = s.y / TILE, last = p.steps[p.steps.length - 1], far = Math.hypot(x - last.x, y - last.y);
     if (far > JUMP) beside(map, p, s);
     else if (far > STEP) p.steps.push({ x, y, at: last.at + far });
@@ -144,11 +148,11 @@ export class PetArt {
 }
 
 /** Put it down next to its owner, on the first side with room. */
-function beside(map: WarMap, p: Pet, s: Soldier): void {
+function beside(map: WarMap | null, p: Pet, s: Owner): void {
   let x = s.x, y = s.y;
   for (let i = 0; i < 8; i++) {
     const a = s.aim + Math.PI * (0.75 + i / 4), tx = s.x + Math.cos(a) * TILE, ty = s.y + Math.sin(a) * TILE;
-    if (circleFree(map, tx, ty, TILE * 0.2)) { x = tx; y = ty; break; }
+    if (!map || circleFree(map, tx, ty, TILE * 0.2)) { x = tx; y = ty; break; }
   }
   const gap = Math.hypot(s.x - x, s.y - y) / TILE;
   p.steps = [{ x: x / TILE, y: y / TILE, at: 0 }, { x: s.x / TILE, y: s.y / TILE, at: Math.max(gap, 1e-3) }];

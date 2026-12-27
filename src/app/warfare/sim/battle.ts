@@ -1,5 +1,5 @@
 /**
- * battle.ts: the zone battle, humans, the hive and the robots on the big map (sim/battle-map.ts).
+ * battle.ts: the zone battle, which players know as the Front, through Haven's north gate (sim/places.ts): humans, the hive and the robots on the big map (sim/battle-map.ts).
  *
  * Three sides of six, bots in the empty places. Stand in a zone to take it; hold all seven and you win on the spot, hold
  * more than the others when the clock runs out and you win too. Each side starts in a base the others cannot enter, and
@@ -11,13 +11,13 @@
  * come with me, or stay and guard. One order for all of them, so it is one press.
  *
  * It runs on the war's own world, like the quick rounds (sim/siege.ts): `World.battle` is set and world.ts leaves the
- * war's clockwork out. Nothing here is saved or taken home.
+ * war's clockwork out. Nothing here is saved or taken home; what a battle pays your soldier is in sim/trip.ts.
  */
 import { safeBase, type BattlePlan, type Side, type Socket, type ZoneDef } from './battle-map';
 import { type Building, BUILDING, BUILDS, type BuildKind, buildingsTick, type BuildHooks, type Buildings, createBuildings, kindsOf, place, solids, upgrade, upgradeCost } from './buildings';
 import { ammoFor } from './items';
 import { addToBag } from './inventory';
-import { record, rowsAfter, statsOf } from './ledger';
+import { type Kills, killsOf, record, rowsAfter, statsOf } from './ledger';
 import { sizer } from './loot';
 import { type MachineKind, type MachineOrder, MACHINES } from './machines';
 import { circleFree, type WarMap } from './map';
@@ -84,7 +84,7 @@ export interface Battle {
   boost: Map<string, number>;
   orders: Map<string, Order>;
   taken: Map<string, number>;
-  before: Map<string, readonly [number, number]>;
+  before: Map<string, readonly [number, number, Kills]>;
   buildings: Buildings;
   payAt: number;
   win?: Side | null;
@@ -291,16 +291,17 @@ export function battleAgain(w: World, s: Soldier, hooks: BattleHooks): void {
   claws(w, s);
 }
 
-/** A player comes in: on the side with fewer players, in a bot's place there when the battle is full. */
-export function battleSeat(w: World, enter: () => Soldier): Soldier | null {
+/** A player comes in: beside a friend (`who`: themselves, and the friend's side) while a bot holds a place there, else on the side with fewer players; in a bot's place when the battle is full. */
+export function battleSeat(w: World, enter: () => Soldier, who?: { id: string; side: Side }): Soldier | null {
   const b = w.battle!, all = [...w.soldiers.values()], people = (side: Side) => all.filter(s => !s.bot && sideIn(w, s.id) === side).length;
-  const side = emptiest(SIDES, people);
+  const friend = !!who && people(who.side) < SEATS / SIDES.length, side = friend ? who.side : emptiest(SIDES, people);
   const bots = all.filter(s => s.bot), bot = bots.find(s => sideIn(w, s.id) === side) ?? bots[0];
-  if (w.soldiers.size >= SEATS) {
+  if (w.soldiers.size >= SEATS || (friend && all.filter(s => sideIn(w, s.id) === side).length >= SEATS / SIDES.length)) {
     if (!bot) return null;
     w.soldiers.delete(bot.id);
   }
   for (const id of b.side.keys()) if (!w.soldiers.has(id)) b.side.delete(id); // whoever left is forgotten, and may come back on the other side
+  if (friend) { b.side.set(who.id, side); b.power.set(who.id, BATTLE.power); }
   return enter();
 }
 
@@ -569,7 +570,7 @@ function anew(w: World, old: Battle, hooks: BattleHooks): void {
   while (w.soldiers.size < SEATS) hooks.bot(w);
   for (const s of w.soldiers.values()) {
     const st = statsOf(w.ledger, s.id);
-    b.before.set(s.id, [st.kills + st.zombieKills + st.risenKills, st.built ?? 0]);
+    b.before.set(s.id, [st.kills + st.zombieKills + st.risenKills, st.built ?? 0, killsOf(st)]);
     b.power.set(s.id, BATTLE.power);
     hooks.fresh(w, s);
   }

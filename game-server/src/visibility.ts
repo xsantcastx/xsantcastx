@@ -15,6 +15,7 @@ import { skyNoise } from '../../src/app/warfare/sim/weather';
 import { GUN_NOISE } from '../../src/app/warfare/sim/zombies';
 import { type BeastEvent, beastView, otherBeast } from '../../src/app/warfare/sim/forms';
 import { partyOf, sameParty } from '../../src/app/warfare/sim/party';
+import { raiding } from '../../src/app/warfare/sim/raid';
 import { meDelta, type MeView, type PartyView, type SnapshotMsg, type SoldierView, type ZombieView } from '../../src/app/warfare/sim/protocol';
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
@@ -88,7 +89,7 @@ export function eventsFor(w: World, me: Soldier, events: readonly WarEvent[]): W
       case 'bite': if (e.target === me.id || sees(w, me, e.target)) out.push(e); break;
       case 'infected': if (e.victim === me.id || sees(w, me, e.victim)) out.push(e); break;
       case 'bitten': case 'cured': if (e.victim === me.id) out.push(e); break;
-      case 'challenge': case 'pet': case 'market': if (e.who === me.id) out.push(e); break;
+      case 'challenge': case 'basePay': case 'pet': case 'market': if (e.who === me.id) out.push(e); break;
       // Called out to the whole front, like the prices: a race needs everyone to know (sim/supply.ts).
       case 'supply': out.push(e); break;
       // Everyone hears whose banner goes up; that a point is under attack or lost is for the side that held it.
@@ -224,6 +225,12 @@ function clipShot(w: World, me: Soldier, x1: number, y1: number, x2: number, y2:
   return { x, y };
 }
 
+/** Do these two of one party share the ground? Not when they fight on two sides, or one of them waits at the Raid's gate. */
+export function besideMe(w: World, me: string, mate: string): boolean {
+  const o = w.soldiers.get(mate);
+  return !!o && (!w.raid || raiding(o)) && (!(w.siege || w.battle) || sameParty(w, me, mate));
+}
+
 /**
  * Your party, members' positions included even behind walls (they are your team: position only,
  * never their aim, health or gun). Null when you are in no party.
@@ -234,7 +241,7 @@ export function partyView(w: World, me: Soldier): PartyView | null {
   const m: PartyView['m'] = [];
   for (const id of p.members) {
     const o = w.soldiers.get(id);
-    if (o) m.push([o.id, o.name, r1(o.x), r1(o.y), o.alive ? 1 : 0]);
+    if (o && (o === me || besideMe(w, me.id, id))) m.push([o.id, o.name, r1(o.x), r1(o.y), o.alive ? 1 : 0]);
   }
   return { id: p.id, k: p.kills, z: p.zombieKills, m };
 }

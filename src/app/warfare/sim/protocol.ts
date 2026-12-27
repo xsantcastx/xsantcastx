@@ -6,11 +6,13 @@
  * client a snapshot of what that client's soldier can see (`canSee`), never more (no wallhacks).
  */
 import type { ChatChannel } from './chat';
+import { type Trip, TRIPS } from './places';
 import type { WarEvent } from './world';
 import { cleanBuild } from './gun-build';
 import type { Stance, WeaponId } from './rules';
 import { cleanLook } from './zombie-look';
 import type { BagOp } from './bag';
+import { isBaseLevel } from './basepay';
 import { GUN_NAME_MAX } from './guns';
 import { tradeables } from './exchange';
 import { ARENA } from './arena';
@@ -28,6 +30,7 @@ import { EQUIP_SLOTS, type EquipSlot, type Mount, MOUNTS } from './items';
 import { type BattleOp, SIDES } from './battle';
 import { type Side, ZONE_IDS } from './battle-map';
 import { BUILD_KINDS, type BuildKind } from './buildings';
+import type { Place } from './places';
 import type { ZombieKind } from './zombies';
 
 /** 2: snapshots carry only the changed fields of your own soldier (MeDelta). 3: houses (doors, windows, planks). 4: items (bag, loot, heartbeat). 5: Mags' store (buy, sell) and the medicine clock. 6: gun finishes (buySkin, paint). 7: bounties (post, turnin). 8: gun skins cost kills (buySkin names the hand). 9: grenades and melee (toss, strike). 10: everything the solo game shows (sim/online.ts), saved soldiers and reconnecting. 11: smoke and flash grenades (the `blinded` event, clouds told to all near). 12: territories, banners, the day's board and the Hall of Fame. Pets and the Exchange (pet, xsell, xbuy, xwish, xback, xcollect; the 'market' message) raised nothing: each side plays on without the other's part of them. The same for hordes and skills (MeView.skills, the skill, unskill, build and again ops, the rank, horde and pop events), and for the stash (the stash ops and message) and creatures (morph, MeView.beast, the ninth part of SoldierView, the beast event). 13: the Arena (you can be put in the pit) and seasons. */
@@ -186,7 +189,15 @@ export interface ChatLineMsg { ch: ChatChannel; from: string; name: string; text
 /** Server → one client: a system line, an i18n key with its values (warfare.i18n.ts). */
 export interface SysMsg { key: string; vars?: Record<string, string | number> }
 /** Client → server: party actions. The server checks every one against its own party table. */
-export interface PartyOpMsg { op: 'invite' | 'accept' | 'decline' | 'leave'; to?: string }
+export interface PartyOpMsg { op: 'invite' | 'accept' | 'decline' | 'leave' | /** Through the gate to your base, where no server sees you. */ 'base'; to?: string }
+export function sanitizePartyOp(raw: unknown): PartyOpMsg | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { op, to } = raw as Record<string, unknown>;
+  if (op === 'invite') return typeof to === 'string' && /^[\w-]{1,64}$/.test(to) ? { op, to } : null;
+  return op === 'accept' || op === 'decline' || op === 'leave' || op === 'base' ? { op } : null;
+}
+/** Server → you, when it changes: those of your party who are not beside you: [id, name, where; null = on their way or gone]. An older browser ignores it. */
+export type MateView = [string, string, Place | null];
 /** Server → the invitee. */
 export interface InviteMsg { from: string; name: string; ttl: number }
 /** Client → server: report a soldier (written to the server's report log with their recent lines). */
@@ -196,7 +207,8 @@ export type PartyMemberView = [string, string, number, number, 0 | 1];
 export interface PartyView { id: string; k: number; z: number; m: PartyMemberView[] }
 
 /** Joining: a soldier's name, and the secret this device keeps so the server knows them again. */
-export interface JoinOptions { name: string; token?: string; /** From a friend's invite link. */ party?: string }
+export interface JoinOptions { name: string; token?: string; /** From a friend's invite link. */ party?: string; /** Coming home to Haven from there: you stand at that gate (sim/road.ts). An older server knows nothing of it. */ from?: Trip }
+export const sanitizeFrom = (raw: unknown): Trip | null => TRIPS.find(p => p === raw) ?? null;
 /** What the code in an invite link looks like. */
 export const PARTY_CODE = /^[0-9a-f]{20}$/;
 /** What a device's secret looks like: long and random. Anything else plays unsaved. */
@@ -379,6 +391,7 @@ export function sanitizeBagOp(raw: unknown): BagOp | null {
       return n !== null ? { op: r['op'], n } : null;
     }
     case 'xcollect': return { op: 'xcollect' };
+    case 'basepay': return isBaseLevel(r['level']) ? { op: 'basepay', level: r['level'] } : null;
     case 'stash': case 'unstash': case 'stashMove': {
       const x = int(r['x'], 0, 63), y = int(r['y'], 0, 63), page = int(r['page'], 0, STASH_PAGES - 1);
       const cell = x !== null && y !== null ? { x, y, rot: r['rot'] === true } : null, anywhere = r['x'] === undefined && r['y'] === undefined;

@@ -5,7 +5,7 @@
  *
  * The smoke is one draw: its puffs are placed by the shader from the clock, so nothing is allocated or moved per frame.
  * An exit in sight costs eight draws, shadows included; one off screen costs none. No light is added either:
- * Haven's fire has nothing to do in this mode, so it hangs over the nearest exit instead.
+ * Haven's fire has nothing to do there, so it hangs over the nearest exit instead.
  *
  * Round the district stands a wall of poured slabs (one instanced field, three draws), whole from end to end: the ruins the city is
  * made of have windows and holes in them, and a hole in this wall would look like a way out.

@@ -101,6 +101,14 @@ export const UNITS: Readonly<Record<UnitKind, UnitDef>> = {
   colossus: u('machine', 350, 1, 6, 8, 1400, 3.4, 14, 120, 1.6, 1.9, 2.4),
   hero: u(null, 0, 0, 0, 0, 260, 6.6, 9.5, 13, 0.32, 0.45),
 };
+/**
+ * What your level in the war is worth at your base: this much more health and damage for every level after the first, up
+ * to `most` (level 26). A thank-you, not a key: at the most your own gun does 51 a second instead of 41, about half a
+ * rifleman more in an army of twelve. Neighbours and raids are never made harder for it, and a giant is the same for all.
+ */
+export const HERO_LEVEL = { each: 0.01, most: 0.25 } as const;
+export const heroGain = (level: number): number => 1 + Math.min(HERO_LEVEL.most, Math.max(0, HERO_LEVEL.each * ((Math.floor(level) || 1) - 1)));
+
 /** A side's giant: the third unit card, and what you turn into. */
 export const TITAN: Readonly<Record<Side, UnitKind>> = { human: 'juggernaut', hive: 'behemoth', machine: 'colossus' };
 
@@ -141,6 +149,15 @@ export const BALANCE = {
   helperReach: 11,
   /** A thank-you for each player who raided the copy of your base and lost: about one cheap building. */
   guardPay: 60,
+  /**
+   * What your soldier sends home from the rest of the world (client/base-link.ts). An hour out there is about 200, two or
+   * three buildings, and one mine gives as much in about a minute of play: a welcome on arrival, never instead of mines.
+   */
+  war: {
+    pay: { dead: 2, soldier: 8, raid: 60, night: 60, battle: 60 },
+    /** The most that waits for you: under what one mine digs while you sleep (awayPerHour × awayHours). */
+    most: 360,
+  },
 } as const;
 
 /** Nine lives of an army: a won raid deals three of these cards, and you keep the one you take. All stack, up to three times. */

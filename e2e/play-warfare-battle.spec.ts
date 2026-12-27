@@ -1,8 +1,9 @@
 /**
- * play-warfare-battle.spec.ts — the zone battle from the question to the next battle: choosing a side, taking a zone,
+ * play-warfare-battle.spec.ts — the Front from choosing a side to the next battle: taking a zone,
  * building on it and ordering monsters with one press each, the result, with nothing cut off, covered or too small.
  */
 import { devices, expect, type Page, test } from '@playwright/test';
+import { OLD, oldPlayer, onlyPaid, saved } from './play-warfare-places';
 
 interface Hooks {
   battle(): { side: string; round: number; phase: string; power: number; order: { do: string }; brood: number; buildings: { owner: string; kind: string }[] };
@@ -32,6 +33,7 @@ const HUD = 'app-warfare-battle';
 /** Pick a side, take the middle, build there, and lose or win; every screen looked at. */
 async function wholeBattle(page: Page, side: 'humans' | 'hive' | 'robots'): Promise<void> {
   await settle(page);
+  await oldPlayer(page);
   await page.goto('/play/warfare?mode=battle');
   await page.waitForFunction(() => 'battle' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
   await expect(page.getByTestId('wf-loading')).toBeHidden({ timeout: 60_000 });
@@ -59,8 +61,8 @@ async function wholeBattle(page: Page, side: 'humans' | 'hive' | 'robots'): Prom
   const result = page.getByTestId('wf-result');
   await expect(result).toBeVisible({ timeout: 20_000 });
   expect(await trouble(page, HUD)).toEqual([]);
-  // Nothing of it is written over the soldier of the war.
-  expect(await page.evaluate(() => localStorage.getItem('xw.profile'))).toBeNull();
+  // It pays your soldier and touches nothing else of theirs.
+  onlyPaid(OLD.profile, await saved(page));
 }
 
 test('a battle as a human on a small screen, and the next one', async ({ page }) => {
@@ -76,12 +78,8 @@ for (const [name, viewport, side] of [['upright', { width: 360, height: 600 }, '
   test.describe(`phone ${name}`, () => {
     const { defaultBrowserType: _, ...phone } = devices['Pixel 7'];
     test.use({ ...phone, viewport });
-    test(`the question and a battle for the ${side} fit`, async ({ page }) => {
+    test(`a battle for the ${side} fits`, async ({ page }) => {
       test.setTimeout(180_000);
-      await settle(page);
-      await page.goto('/play/warfare?mode=pick');
-      await expect(page.getByTestId('wf-mode-battle')).toBeVisible();
-      expect(await trouble(page, 'app-warfare-mode-picker')).toEqual([]);
       await wholeBattle(page, side);
     });
   });

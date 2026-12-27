@@ -5,7 +5,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 interface Hooks { give(id: string, n?: number): number; brought(): string[] }
-const ready = (page: Page) => page.waitForFunction(() => 'guide' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+const ready = (page: Page) => page.waitForFunction(() => 'guide' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
 const give = (page: Page, id: string) => page.evaluate(i => { (window as unknown as { __warfare: Hooks }).__warfare.give(i, 1); }, id);
 
 /** Buttons and blocks of the screen that leave it or cover each other. */

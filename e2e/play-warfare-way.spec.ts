@@ -9,7 +9,7 @@ test('hurt out in the streets, the heal button beats until it is pressed', async
   test.setTimeout(120_000);
   await page.addInitScript(() => localStorage.setItem('preferred-language', 'en'));
   await page.goto('/play/warfare');
-  await page.waitForFunction(() => 'guide' in ((window as unknown as { __warfare?: object }).__warfare ?? {}));
+  await page.waitForFunction(() => 'guide' in ((window as unknown as { __warfare?: object }).__warfare ?? {}) && !document.querySelector('[data-testid="wf-loading"]'));
   const heal = page.getByTestId('wf-heal');
   await expect(heal).toHaveAttribute('aria-label', /Heal: .+ left/, { timeout: 30_000 });
   await expect(heal).not.toHaveClass(/now/);

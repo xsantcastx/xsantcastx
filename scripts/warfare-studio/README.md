@@ -31,7 +31,7 @@ reproduce it.
 
 | Department | Owns | Spec | Commands | Gates |
 | --- | --- | --- | --- | --- |
-| [Design](departments/design.md) | ideas into rules, every number | `docs/warfare/design/<id>.md`, `sim/rules.ts` | `design new`, `check`, `numbers` | cards, rules-explained |
+| [Design](departments/design.md) | ideas into rules, every number | `docs/warfare/design/<id>.md`, `sim/rules.ts` | `design new`, `check`, `numbers` | cards, one-world, rules-explained |
 | [Gameplay](departments/gameplay.md) | the sim (shared by client and server) | `src/app/warfare/sim/<id>.ts` + spec | `gameplay new`, `match` | front-plays, specs-cover-sim |
 | [Netcode](departments/netcode.md) | the server, the wire, the bill | `netcode/budget.json` | `netcode budget` | bandwidth |
 | [Economy](departments/economy.md) | Scrap in and out, prices, the market | `economy/model.json` | `economy report`, `sim` | scrap-model |

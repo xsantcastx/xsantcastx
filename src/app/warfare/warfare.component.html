@@ -1,7 +1,7 @@
 <noscript>
   <section class="wf-noscript">
     <h1>XsantcastX Warfare</h1>
-    <p>A free 24/7 isometric war zone in your browser: drop into the ruined city of Ashfall, walk out of the Haven safe zone, and fight other soldiers and the walking dead for kills. It needs JavaScript to run.</p>
+    <p>A free 24/7 isometric war zone in your browser: drop into the ruined city of Ashfall, start in the Haven safe zone, and walk out to fight other soldiers and the walking dead. Gates in Haven lead to raids, nights against the zombies, battles and your own base. It needs JavaScript to run.</p>
   </section>
 </noscript>
 <!-- War paper grain and torn edge: the feTurbulence + feDisplacementMap pattern (Codrops, 2019). -->
@@ -17,6 +17,7 @@
 </svg>
 <div class="wf-root">
   <h1 class="wf-sr">{{ t('warfare.title') }}</h1>
+  @for (trip of trips(); track trip) {
   <canvas #gl class="wf-canvas" [attr.aria-label]="t('warfare.canvasLabel')"></canvas>
   <canvas #cv class="wf-canvas wf-hud" aria-hidden="true"></canvas>
   <!-- HUD plates, built and updated by client/hud-dom.ts outside Angular. -->
@@ -37,29 +38,40 @@
 
   <!-- The button that turns you into your creature, built and updated by client/beast-hud.ts outside Angular. -->
   <div #beastBtn class="wf-x" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null" hidden></div>
+  }
 
   @if (broken()) {
     <div class="wf-loading wf-no3d" role="alert" data-testid="wf-no3d">
       <p>{{ t('warfare.no3d') }} <a routerLink="/play">{{ t('warfare.menu.library') }}</a></p>
     </div>
-  } @else if (asking()) {
-    <app-warfare-mode-picker (pick)="play($event)" />
-  } @else if (!started()) {
-    <p class="wf-loading" role="status" data-testid="wf-loading">{{ t('warfare.loading') }}</p>
+  } @else if (place() === 'base') {
+    @defer (on immediate) { <app-frontier (leave)="travel('war')" (share)="further($event)" (ready)="arrive()" (failed)="lose('base')" /> }
   }
+  @if (cover(); as c) { <app-warfare-travel-cover data-testid="wf-loading" [place]="c.place" [out]="c.out" [share]="far()" /> }
+  @else if (lost(); as p) { <p class="wf-lost" role="alert" data-testid="wf-lost">{{ t('warfare.place.lost', { place: t('warfare.place.' + p) }) }}</p> }
 
   @if (watch(); as v) {
     <app-warfare-watch [view]="v" [touch]="touch()" [sheet]="paperBg()" (next)="nextWatch()" (leave)="stopWatch()" />
   }
 
-  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="watch() || ended() || making() || inspecting() !== null" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
+  <button type="button" class="wf-btn wf-menu-btn" [class.wf-h-off]="place() === 'base' || watch() || ended() || making() || inspecting() !== null" data-testid="wf-menu" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen()">
     {{ t('warfare.btn.menu') }}
   </button>
+  @if (mate(); as m) {
+    @if (!menuOpen() && !watch() && !making() && inspecting() === null) { <app-warfare-mate [mate]="m" [page]="ended()" [battle]="mode() === 'battle'" (go)="goWith($event)" /> }
+  }
   @if (canShare()) {
-    <button type="button" class="wf-btn wf-share" [class.wf-h-off]="menuOpen() || watch() || making() || inspecting() !== null" data-testid="wf-share" (click)="share($event)">{{ t('warfare.party.share') }}</button>
+    <button type="button" class="wf-btn wf-share" [class.wf-h-off]="menuOpen() || watch() || ended() || making() || inspecting() !== null" data-testid="wf-share" (click)="share($event)">{{ t('warfare.party.share') }}</button>
   }
 
-  @if (touch() && !watch() && !ended() && !making() && inspecting() === null) {
+  @if (started() && away()) {
+    <!-- The way home, where Invite a friend stands in Haven. -->
+    <button type="button" class="wf-btn wf-share wf-homeward" [class.wf-h-off]="menuOpen() || ended() || making() || inspecting() !== null" data-testid="wf-go-home" [attr.aria-label]="t('warfare.place.home')" [title]="t('warfare.place.home')" (click)="goHome()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.home" /></svg>{{ t('warfare.place.war') }}
+    </button>
+  }
+
+  @if (touch() && place() !== 'base' && !watch() && !ended() && !making() && inspecting() === null) {
     <!-- Nearest the aim thumb last: Use and Reload are pressed most. Use keeps its word: the guide and the notices say it. -->
     <div class="wf-touch-btns">
       @if (beast(); as b) {
@@ -103,13 +115,13 @@
   }
 
   @if (siege(); as s) {
-    @if (started() && !menuOpen() && !making()) { <app-warfare-siege [view]="s" [touch]="touch()" [act]="siegeOp" /> }
+    @if (started() && !menuOpen() && !making()) { <app-warfare-siege [view]="s" [touch]="touch()" [act]="siegeOp" (leave)="goHome()" /> }
   }
   @if (raid(); as r) {
-    @if (started() && !menuOpen()) { <app-warfare-raid [view]="r" [act]="raidOp" /> }
+    @if (started() && !menuOpen()) { <app-warfare-raid [view]="r" [act]="raidOp" (leave)="goHome()" /> }
   }
   @if (battle(); as b) {
-    @if (started() && !menuOpen() && inspecting() === null) { <app-warfare-battle [view]="b" [touch]="touch()" [act]="battleOp" /> }
+    @if (started() && !menuOpen() && inspecting() === null) { <app-warfare-battle [view]="b" [touch]="touch()" [act]="battleOp" (leave)="goHome()" /> }
   }
   @if (!ended() && inspecting(); as uid) {
     <app-warfare-gunsmith [game]="game!" [uid]="uid" [touch]="touch()" (leave)="leaveGun()" (other)="game!.inspect($event)" (record)="leaveGun('loadout', $event)" (skins)="leaveGun('skins', $event)" />
@@ -117,16 +129,33 @@
   @if (making()) {
     <app-warfare-zombie-maker [game]="game!" [touch]="touch()" (leave)="game!.closeZombieMaker()" />
   }
+  @if (asking(); as stake) {
+    <div class="wf-ask" role="alertdialog" aria-modal="true" [attr.aria-label]="t('warfare.home.ask')" data-testid="wf-ask">
+      <section>
+        <h2>{{ t('warfare.home.ask') }}</h2>
+        <p>{{ t('warfare.home.lose.' + stake) }}</p>
+        <div>
+          <button type="button" class="wf-btn" data-testid="wf-ask-go" (click)="goHome()">{{ t('warfare.place.home') }}</button>
+          <button type="button" class="wf-btn primary" data-testid="wf-ask-stay" (click)="stay()">{{ t('warfare.home.stay') }}</button>
+        </div>
+      </section>
+    </div>
+  }
   @if (arena(); as a) {
     <app-warfare-arena [view]="a" [act]="arenaOp" />
   }
+  @if (world(); as v) {
+    <app-warfare-world [view]="v" (go)="headFor($event)" (home)="goHome()" (leave)="closeWorld()" />
+  }
   @if (menuOpen()) {
-    <div class="wf-locker" role="dialog" [attr.inert]="making() ? '' : null" aria-modal="false" [attr.aria-label]="t('warfare.locker.title')" data-testid="wf-menu-panel">
+    <div class="wf-locker" [class.away]="away()" role="dialog" [attr.inert]="making() ? '' : null" aria-modal="false" [attr.aria-label]="t('warfare.locker.title')" data-testid="wf-menu-panel">
       <div class="wf-l-dim"></div>
       <!-- One stone page in an iron frame, like Mags' store and the Bag (D2's stash): title plaque, tabs, close. -->
       <div class="wf-l-page">
       <h2 class="wf-l-plaque">{{ t('warfare.locker.tab.' + tab()) }}</h2>
       <button type="button" class="wf-l-x" [attr.aria-label]="t(touch() ? 'warfare.locker.backTouch' : 'warfare.locker.back')" (click)="toggleMenu()"></button>
+      <!-- Upright on a phone the foot is away: the map's button stands by the close stone. -->
+      <button type="button" class="wf-l-world" [class.low]="tab() !== 'exchange'" data-testid="wf-world-icon" [attr.aria-label]="t('warfare.world.title')" (click)="openWorld()"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.world" /></svg></button>
       <div class="wf-l-tabs" role="tablist">
         @if (tab() === 'exchange') {
           @for (k of marketTabs; track k) {
@@ -134,18 +163,34 @@
               [attr.data-testid]="'wf-market-tab-' + k" (click)="marketTab.set(k)">{{ t('warfare.market.tab.' + k) }}</button>
           }
         } @else {
-        @for (k of tabs(); track k) {
+        @for (k of tabs; track k) {
           <button type="button" role="tab" class="wf-l-tab" [class.on]="tab() === k" [attr.aria-selected]="tab() === k"
             [attr.data-testid]="'wf-tab-' + k" (click)="pickTab(k)">{{ t('warfare.locker.tab.' + k) }}</button>
         }
         }
       </div>
 
+      @if (away()) {
+        <!-- One spot for the way home, on every page; beside it what is yours there. -->
+        <div class="wf-l-home" data-testid="wf-at-home">
+          @if (view()?.home; as h) {
+            <p><span>{{ t(h.left ? 'warfare.home.left' : 'warfare.home.at') }}</span>
+              <b><img src="/assets/warfare/icons/scrap.webp" [alt]="t('warfare.item.scrap')">{{ h.scrap.toLocaleString() }}</b> <b>{{ t('warfare.skills.level', { n: h.level }) }}</b></p>
+          }
+          <button type="button" class="wf-btn primary" data-testid="wf-leave" (click)="goHome()"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.home" /></svg>{{ t('warfare.place.home') }}</button>
+        </div>
+      }
       @if (view(); as v) {
         <div class="wf-l-body">
+          @if (needsHaven()) {
+            <section class="wf-l-plate wf-l-wide wf-l-need" data-testid="wf-need-haven">
+              <p>{{ t('warfare.home.need.' + tab()) }}</p>
+              <button type="button" class="wf-btn primary" data-testid="wf-need-home" (click)="goHome()">{{ t('warfare.place.home') }}</button>
+            </section>
+          } @else {
           @if (tab() === 'loadout') {
             <section class="wf-l-plate wf-l-doll">
-              <div class="wf-l-small">{{ t('warfare.locker.soldier') }}</div>
+              <div class="wf-l-small" [class.wf-l-here]="away()">{{ t(away() ? 'warfare.home.here' : 'warfare.locker.soldier') }}</div>
               <input class="wf-l-serif wf-l-who" data-testid="wf-name" type="text" maxlength="16" autocomplete="off" spellcheck="false" [value]="v.name" [attr.aria-label]="t('warfare.locker.name')" (change)="rename($any($event.target))" (keydown.enter)="$any($event.target).blur()">
               <div class="wf-l-note wf-l-namenote">{{ t('warfare.locker.nameNote') }}</div>
               <div class="wf-l-slots">
@@ -326,7 +371,7 @@
                         </ol>
                       } @else { <p class="wf-l-note">{{ t('warfare.season.nobody') }}</p> }
                     </div>
-                    <div class="wf-w-hall">
+                    <div class="wf-w-hall" [class.wf-w-how]="!s.champions.length">
                       @if (s.champions.length) {
                         <h3>{{ t('warfare.season.champions') }}</h3>
                         @for (c of s.champions; track c.n) { <p [class.you]="c.top[0].id === 'me'"><b>{{ c.top[0].name }}</b><em>{{ c.top[0].pts.toLocaleString() }}</em><span>{{ t('warfare.season.of', { n: c.n }) }}@if (c.killer; as k) { · {{ t('warfare.season.killer', { name: k.name, n: k.kills }) }} }</span></p> }
@@ -430,30 +475,30 @@
             @else { <p class="wf-l-note">{{ t('warfare.market.wait') }}</p> }
           }
 
-          @if (tab() === 'pets') {
+          @if (tab() === 'pets' && own(); as o) {
             <section class="wf-l-pets" data-testid="wf-pets">
-              @for (p of v.pets; track p.id) {
-                <button type="button" class="wf-l-pet" [class.on]="p.on" [class.none]="!p.n" [disabled]="!p.n" [attr.aria-pressed]="p.on" [attr.data-testid]="'wf-pet-' + p.id" (click)="pet(p)">
+              @for (p of o.pets; track p.id) {
+                <button type="button" class="wf-l-pet" [class.on]="p.on" [class.none]="!p.n" [disabled]="!p.n || away()" [attr.aria-pressed]="p.on" [attr.data-testid]="'wf-pet-' + p.id" (click)="pet(p)">
                   <img [src]="p.pic" alt="" decoding="async">
                   <b>{{ t('warfare.pet.' + p.id) }}@if (p.n > 1) {<i>&nbsp;× {{ p.n }}</i>}</b>
                   <span>{{ t('warfare.pet.' + p.id + '.from') }}</span>
                   <span class="dim">{{ t(p.met ? 'warfare.pet.again' : 'warfare.pet.odds', { n: p.odds, sure: p.sure }) }}</span>
-                  @if (p.n) { <em>{{ t(p.on ? 'warfare.pet.on' : 'warfare.pet.call') }}</em> }
-                  @else if (!p.met) { <progress [value]="p.tries" [max]="p.sure" [attr.aria-label]="t('warfare.pet.' + p.id + '.from')"></progress><em class="dim">{{ p.tries }} / {{ p.sure }}</em> }
+                  @if (p.n && !(away() && !p.on)) { <em>{{ t(p.on ? 'warfare.pet.on' : 'warfare.pet.call') }}</em> }
+                  @else if (!p.n && !p.met) { <progress [value]="p.tries" [max]="p.sure" [attr.aria-label]="t('warfare.pet.' + p.id + '.from')"></progress><em class="dim">{{ p.tries }} / {{ p.sure }}</em> }
                 </button>
               }
             </section>
           }
 
-          @if (tab() === 'skins') {
-            @let mine = v.skins[pick()];
+          @if (tab() === 'skins' && own(); as o) {
+            @let mine = o.skins[pick()];
             <section class="wf-l-plate wf-l-wide" data-testid="wf-skins">
               <h2 class="wf-l-cart">{{ t('warfare.locker.tab.skins') }}</h2>
               <div class="wf-l-hands">
-                @for (g of v.guns; track g.id; let i = $index) {
+                @for (g of o.guns; track g.id; let i = $index) {
                   <button type="button" class="wf-btn" [class.on]="pick() === i" [attr.aria-pressed]="pick() === i" [attr.data-testid]="'wf-skin-gun-' + i" (click)="pick.set($any(i))">{{ t('warfare.gun.' + g.id) }}</button>
                 }
-                <button type="button" class="wf-btn wf-l-zombie" data-testid="wf-your-zombie" (click)="game!.openZombieMaker()"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="skull" /></svg>{{ t('warfare.zombie.title') }}</button>
+                @if (!away()) { <button type="button" class="wf-btn wf-l-zombie" data-testid="wf-your-zombie" (click)="game!.openZombieMaker()"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="skull" /></svg>{{ t('warfare.zombie.title') }}</button> }
               </div>
               <p class="wf-l-purse"><span>{{ t('warfare.skin.kills') }}</span> <b data-testid="wf-skin-kills">{{ mine.kills.toLocaleString() }}</b></p>
               <div class="wf-l-skins wf-l-ladder">
@@ -462,15 +507,15 @@
                   @let on = mine.on === s.id;
                   @let can = own || (mine.next.includes(s.id) && mine.kills >= s.kills);
                   <button type="button" [class]="'wf-l-skin wf-l-offer r-' + s.rarity" [style]="s.glow" [class.gs-glows]="s.glow" [class.on]="on" [class.locked]="!can" [class.ready]="can && !own" [attr.aria-pressed]="on" [attr.data-testid]="'wf-skin-' + s.id"
-                    [disabled]="on || !can" (click)="skin(s.id)">
+                    [disabled]="on || !can || away()" (click)="skin(s.id)">
                     <!-- The picked gun's Forge icon, recoloured by the skin (keeps the icon's light, takes the skin's hue). -->
                     <span class="wf-l-skin-art" aria-hidden="true">
-                      <img [src]="'/assets/warfare/icons/' + v.guns[pick()].id + '.webp'" alt="" decoding="async">
+                      <img [src]="'/assets/warfare/icons/' + o.guns[pick()].id + '.webp'" alt="" decoding="async">
                       @if (s.id !== 'factory') {
-                        <i class="gs-coat" [class.pat]="s.pattern" [style.--gs-skin]="s.color" [style.background-image]="s.pattern ? game!.skinArt(s.id) : null" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
+                        <i class="gs-coat" [class.pat]="s.pattern" [style.--gs-skin]="s.color" [style.background-image]="s.pattern ? game!.skinArt(s.id) : null" [style.mask-image]="'url(/assets/warfare/icons/' + o.guns[pick()].id + '.webp)'"></i>
                       }
                       @if (s.glow) {
-                        <i class="gs-shine" [style.mask-image]="'url(/assets/warfare/icons/' + v.guns[pick()].id + '.webp)'"></i>
+                        <i class="gs-shine" [style.mask-image]="'url(/assets/warfare/icons/' + o.guns[pick()].id + '.webp)'"></i>
                         <span class="gs-stars"></span>
                       }
                     </span>
@@ -490,14 +535,18 @@
                 <button type="button" class="wf-btn" data-testid="wf-share-front" (click)="share($event)">{{ t('warfare.party.share') }}</button>
               }
               @if (v.party; as p) {
-                <h3>{{ t('warfare.party.title', { n: p.members.length }) }}</h3>
-                <p class="wf-l-note">{{ t('warfare.party.line', { n: p.members.length, k: p.kills, z: p.zombieKills }) }}</p>
+                <h3>{{ t('warfare.party.title', { n: p.members.length + p.away.length }) }}</h3>
+                <p class="wf-l-note">{{ t('warfare.party.line', { n: p.members.length + p.away.length, k: p.kills, z: p.zombieKills }) }}</p>
                 <div class="wf-l-roster">
                   @for (m of p.members; track m.id) {
                     <div class="wf-l-mate"><span class="wf-l-teal">◆</span> {{ m.me ? t('warfare.you') : m.name }}@if (!m.alive) { <span class="dim"> · {{ t('warfare.party.down') }}</span> }</div>
                   }
+                  @for (m of p.away; track m.id) {
+                    <div class="wf-l-mate"><span class="wf-l-teal">◆</span> {{ m.name }}<span class="dim"> · {{ t(m.place ? m.place === 'base' ? 'warfare.mate.atBase' : 'warfare.place.' + m.place : 'warfare.mate.away') }}</span>
+                      @if (v.free && m.place && m.place !== 'base' && m.place !== mode()) { <button type="button" class="wf-btn" [attr.data-testid]="'wf-join-' + m.name" (click)="goWith(m.place)">{{ t('warfare.mate.go') }}</button> }</div>
+                  }
                 </div>
-                <button type="button" class="wf-btn" data-testid="wf-leave" (click)="leaveParty()">{{ t('warfare.party.leave') }}</button>
+                <button type="button" class="wf-btn" data-testid="wf-party-leave" (click)="leaveParty()">{{ t('warfare.party.leave') }}</button>
               }
               <h3>{{ t('warfare.front.list', { n: v.front.length + 1 }) }}</h3>
               <div class="wf-l-front">
@@ -507,7 +556,7 @@
                     @if (openRow() === s.id) {
                       <button type="button" class="wf-btn" (click)="mute(s.name, !s.muted)">{{ t(s.muted ? 'warfare.chat.unmute' : 'warfare.chat.mute') }}</button>
                       <button type="button" class="wf-btn" (click)="report(s.id)">{{ t('warfare.chat.report') }}</button>
-                    } @else if (!s.inParty && (v.party?.members?.length ?? 0) < 4) {
+                    } @else if (!s.inParty && (v.party ? v.party.members.length + v.party.away.length : 0) < 4) {
                       <button type="button" class="wf-btn" [attr.data-testid]="'wf-invite-' + s.name" (click)="invite(s.id)">{{ t('warfare.party.invite') }}</button>
                     }
                   </div>
@@ -519,46 +568,52 @@
               <div class="wf-l-settings">
                 @if (mode() !== 'battle') { <button type="button" class="wf-btn" (click)="openSkills()">{{ t('warfare.skills.title') }}</button> }
                 @if (mode() === 'war') { <button type="button" class="wf-btn" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button> }
-                <button type="button" class="wf-btn" (click)="changeMode()">{{ t('warfare.mode.change') }}</button>
                 <button type="button" class="wf-btn" [attr.aria-pressed]="!muted()" (click)="toggleSound()">{{ t(muted() ? 'warfare.sound.off' : 'warfare.sound.on') }}</button>
                 <a class="wf-btn" routerLink="/play">{{ t('warfare.menu.library') }}</a>
               </div>
             </section>
           }
 
-          @if (tab() === 'stats') {
+          @if (tab() === 'stats' && own(); as o) {
             <section class="wf-l-plate wf-l-wide" data-testid="wf-stats">
               <h2 class="wf-l-cart">{{ t('warfare.locker.tab.stats') }}</h2>
               <!-- Six numbers that matter, then the guns; the rest behind More (Fortnite's career page). -->
               @if (!more()) {
               <div class="wf-l-tiles wf-l-big">
-                <div><span>{{ t('warfare.stat.kills') }}</span><b>{{ v.stats.kills }}</b></div>
-                <div><span>{{ t('warfare.stat.zombieKills') }}</span><b>{{ v.stats.zombieKills }}</b></div>
-                <div><span>{{ t('warfare.stat.deaths') }}</span><b>{{ v.stats.deaths }}</b></div>
-                <div><span>{{ t('warfare.stat.kd') }}</span><b>{{ kd(v.stats.kills, v.stats.deaths) }}</b></div>
-                <div><span>{{ t('warfare.stat.accuracy') }}</span><b>{{ pct(v.stats.hits, v.stats.shots) }}</b></div>
-                <div><span>{{ t('warfare.stat.longest') }}</span><b>{{ metres(v.stats.longestKill) }} m</b></div>
+                <div><span>{{ t('warfare.stat.kills') }}</span><b>{{ o.stats.kills }}</b></div>
+                <div><span>{{ t('warfare.stat.zombieKills') }}</span><b>{{ o.stats.zombieKills }}</b></div>
+                <div><span>{{ t('warfare.stat.deaths') }}</span><b>{{ o.stats.deaths }}</b></div>
+                <div><span>{{ t('warfare.stat.kd') }}</span><b>{{ kd(o.stats.kills, o.stats.deaths) }}</b></div>
+                <div><span>{{ t('warfare.stat.accuracy') }}</span><b>{{ pct(o.stats.hits, o.stats.shots) }}</b></div>
+                <div><span>{{ t('warfare.stat.longest') }}</span><b>{{ metres(o.stats.longestKill) }} m</b></div>
               </div>
+              <div class="wf-l-two">
                 <table class="wf-l-rows wf-l-guntable">
                   <tr class="head"><td></td><td class="n">{{ t('warfare.stat.kills') }}</td><td class="n">{{ t('warfare.stat.zombieKills') }}</td><td class="n">{{ t('warfare.stat.accuracy') }}</td></tr>
-                  @for (g of v.guns; track g.id) {
+                  @for (g of o.guns; track g.id) {
                     <tr><td>{{ t('warfare.gun.' + g.id) }}</td><td class="n">{{ g.kills }}</td><td class="n">{{ g.zombieKills }}</td><td class="n">{{ pct(g.hits, g.shots) }}</td></tr>
                   }
                 </table>
+                <table class="wf-l-rows wf-l-done" data-testid="wf-done">
+                  @for (p of places; track p) {
+                    <tr [attr.data-testid]="'wf-done-' + p"><td>{{ t('warfare.place.' + p) }}</td><td>{{ t('warfare.home.done.' + p) }}</td><td class="n">{{ v.done[p].toLocaleString() }}</td></tr>
+                  }
+                </table>
+              </div>
               } @else {
                 <div class="wf-l-cols">
                   <div class="wf-l-tiles wf-l-small-tiles">
-                    <div><span>{{ t('warfare.stat.shots') }}</span><b>{{ v.stats.shots }}</b></div>
-                    <div><span>{{ t('warfare.stat.dealt') }}</span><b>{{ v.stats.damageDealt }}</b></div>
-                    <div><span>{{ t('warfare.stat.taken') }}</span><b>{{ v.stats.damageTaken }}</b></div>
-                    <div><span>{{ t('warfare.stat.bites') }}</span><b>{{ v.stats.bitesTaken }}</b></div>
-                    <div><span>{{ t('warfare.stat.reloads') }}</span><b>{{ v.stats.reloads }}</b></div>
-                    <div><span>{{ t('warfare.stat.spawns') }}</span><b>{{ v.stats.spawns }}</b></div>
+                    <div><span>{{ t('warfare.stat.shots') }}</span><b>{{ o.stats.shots }}</b></div>
+                    <div><span>{{ t('warfare.stat.dealt') }}</span><b>{{ o.stats.damageDealt }}</b></div>
+                    <div><span>{{ t('warfare.stat.taken') }}</span><b>{{ o.stats.damageTaken }}</b></div>
+                    <div><span>{{ t('warfare.stat.bites') }}</span><b>{{ o.stats.bitesTaken }}</b></div>
+                    <div><span>{{ t('warfare.stat.reloads') }}</span><b>{{ o.stats.reloads }}</b></div>
+                    <div><span>{{ t('warfare.stat.spawns') }}</span><b>{{ o.stats.spawns }}</b></div>
                   </div>
                   <div>
                     <h3>{{ t('warfare.locker.victims') }}</h3>
                     <table>
-                      @for (r of v.victims; track r.name) {
+                      @for (r of o.victims; track r.name) {
                         <tr><td>{{ r.name }}</td><td class="n">{{ r.n }}</td></tr>
                       } @empty {
                         <tr><td class="dim">{{ t('warfare.locker.none') }}</td><td></td></tr>
@@ -566,7 +621,7 @@
                     </table>
                     <h3>{{ t('warfare.locker.nemesis') }}</h3>
                     <table>
-                      @if (v.nemesis; as n) {
+                      @if (o.nemesis; as n) {
                         <tr><td>{{ n.name }}</td><td class="n">{{ n.n }}</td></tr>
                       } @else {
                         <tr><td class="dim">{{ t('warfare.locker.none') }}</td><td></td></tr>
@@ -578,14 +633,15 @@
               <button type="button" class="wf-btn wf-l-more" data-testid="wf-stats-more" [attr.aria-pressed]="more()" (click)="more.set(!more())">{{ t(more() ? 'warfare.locker.less' : 'warfare.locker.more') }}</button>
             </section>
           }
+          }
         </div>
       }
       </div>
 
       <div class="wf-l-foot">
         <p class="wf-l-note">{{ touch() ? t('warfare.menu.touch') : t('warfare.menu.keys') }} · {{ t('warfare.menu.running') }}</p>
+        <button type="button" class="wf-btn" data-testid="wf-world-open" (click)="openWorld()">{{ t('warfare.world.title') }}</button>
         @if (mode() !== 'battle') { <button type="button" class="wf-btn" data-testid="wf-skills-open" (click)="openSkills()">{{ t('warfare.skills.title') }}</button> }
-        <button type="button" class="wf-btn" data-testid="wf-change-mode" (click)="changeMode()">{{ t('warfare.mode.change') }}</button>
         @if (mode() === 'war' && view(); as v) {
           <button type="button" class="wf-btn" data-testid="wf-guide" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button>
         }

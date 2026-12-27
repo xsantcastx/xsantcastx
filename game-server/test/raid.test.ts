@@ -15,6 +15,7 @@ import { FRONT_ROOM, RAID_ROOM, type SnapshotMsg } from '../../src/app/warfare/s
 import { type ItemInst, placeInBag } from '../../src/app/warfare/sim/inventory';
 import { materialise, sizer } from '../../src/app/warfare/sim/loot';
 import { RAID, type RaidView } from '../../src/app/warfare/sim/raid';
+import { grow } from '../../src/app/warfare/sim/skills';
 import { stashOf, stow } from '../../src/app/warfare/sim/stash';
 import { snapshotFor } from '../src/visibility';
 import type { Soldier, WarEvent } from '../../src/app/warfare/sim/world';
@@ -139,14 +140,19 @@ test('home with the free kit: the find is in the saved stash at once, their own 
   const a = await Tab.join(RAID_ROOM, secret('a'));
   await a.go(false);
   a.give('mule12');
+  assert.ok(grow(a.w, a.me, 5));
   a.front.players.get(a.id)!.savedAt = 0; // the everyday save is due, and must wait
   await sleep(700);
   assert.equal(store.saves.get(v.id), was, 'nothing is written during the raid');
   await a.home();
-  assert.equal(a.view!.result!.finds[0].id, 'mule12');
+  assert.deepEqual([a.view!.result!.finds[0].id, a.view!.result!.xp], ['mule12', 5]);
   await until('the save', () => inStash(v.id, 'mule12') === 1);
   assert.equal(gear(v.id), v.gear);
-  assert.deepEqual([inStash(v.id, 'hornet'), saved(v.id).stash.items.length, saved(v.id).scrap], [1, 2, 500]);
+  assert.deepEqual([inStash(v.id, 'hornet'), saved(v.id).stash.items.length, saved(v.id).scrap, saved(v.id).skills.xp], [1, 2, 500, 5]);
+  // Back in Haven: it is there to take out.
+  const back = await Tab.join(FRONT_ROOM, secret('a'));
+  assert.equal(stashOf(back.w, back.me).pages.flatMap(p => [...p.items.values()]).filter(i => i.id === 'mule12').length, 1);
+  assert.equal(back.me.skills!.xp, 5);
 });
 
 test('dead with their own gear: a fresh soldier, with Scrap and stash kept', async () => {
@@ -163,11 +169,12 @@ test('dead with the free kit: their own gear is untouched', async () => {
   const v = await veteran(secret('a')), a = await Tab.join(RAID_ROOM, secret('a'));
   await a.go(false);
   a.give('mule12');
+  grow(a.w, a.me, 5);
   await a.fall();
   await a.room.leave();
   await frontConfig.soldiers.flush();
   assert.equal(gear(v.id), v.gear);
-  assert.deepEqual([inBag(v.id, 'mule12'), inStash(v.id, 'mule12'), inStash(v.id, 'hornet'), saved(v.id).scrap], [0, 0, 1, 500]);
+  assert.deepEqual([inBag(v.id, 'mule12'), inStash(v.id, 'mule12'), inStash(v.id, 'hornet'), saved(v.id).scrap, saved(v.id).skills.xp], [0, 0, 1, 500, 5]);
 });
 
 test('off the page in the middle of a raid: back in time it goes on, gone for longer it is lost', async () => {
