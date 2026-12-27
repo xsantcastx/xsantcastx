@@ -12,4 +12,11 @@ export const WARFARE_PLACES_I18N: Readonly<Record<string, { en: string; es: stri
   'warfare.place.go': { en: 'Go to {{place}}', es: 'Ir a {{place}}' },
   'warfare.place.going': { en: 'On the way to {{place}}…', es: 'De camino a {{place}}…' },
   'warfare.place.home': { en: 'Back to Haven', es: 'Volver a Haven' },
+  'warfare.world.title': { en: 'The World', es: 'El mundo' },
+  'warfare.world.here': { en: 'You are here', es: 'Estás aquí' },
+  'warfare.world.haven': { en: 'Safe camp: shops, your stash and the gates', es: 'Campamento seguro: tiendas, tu alijo y las puertas' },
+  'warfare.world.ashfall': { en: 'Ashfall', es: 'Ashfall' },
+  'warfare.world.ashfall.does': { en: 'The city round Haven: fight and loot', es: 'La ciudad que rodea Haven: lucha y saquea' },
+  'warfare.world.tip': { en: 'Pick a place: an arrow shows you the way', es: 'Elige un lugar: una flecha te enseña el camino' },
+  'warfare.world.going': { en: 'Follow the arrow to {{place}}', es: 'Sigue la flecha: {{place}}' },
 };

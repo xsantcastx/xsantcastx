@@ -1991,3 +1991,17 @@
   .wf-l-page .wf-l-ladder .wf-l-skin { padding: 2px; }
 }
 @media (max-width: 380px) { .wf-l-page .wf-l-ladder .wf-l-skin .wf-l-rarity { font-size: 11px; } }
+
+/* The World page's button on a phone held upright: under the close stone, or beside it where there is one row of tabs. */
+.wf-l-world { display: none; }
+@media (max-width: 600px) and (min-height: 521px) {
+  .wf-l-world {
+    position: absolute; z-index: 2; top: 2px; right: 52px; width: 44px; height: 44px; padding: 8px; display: block; cursor: pointer;
+    background: linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.55)), var(--wf-b-stone); background-size: auto, 128px;
+    border: 2px solid rgb(120 116 108); border-right-color: rgb(40 38 34); border-bottom-color: rgb(40 38 34); box-shadow: inset 0 0 8px rgb(0 0 0);
+  }
+  .wf-l-world.low { top: 51px; right: 4px; }
+  .wf-l-world svg { display: block; width: 100%; height: 100%; fill: rgb(228 190 116); }
+  .wf-l-world:focus-visible { outline: 3px solid var(--wf-ember); }
+}
+@media (max-width: 380px) and (min-height: 521px) { .wf-l-world.low { width: 40px; padding: 6px; } }
