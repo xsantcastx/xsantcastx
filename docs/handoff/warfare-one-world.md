@@ -32,6 +32,10 @@ Each place runs on a world of its own (`createWorld(…, mode)`), and online in 
 Where a soldier is kept: online by the server, under the hash of a secret in this browser (`xw.soldier`); offline in
 `xw.profile`. They are two soldiers and never mixed.
 
+Pay and saves when this was written: `creditSave`, `siegePay` and `battlePay` exist with their specs, and the calls to them
+(browser and server), the base's daily pay and arriving at the gate you left by were being built on the other `one/*` branches.
+Before you rely on one, look for its callers.
+
 Pay (`sim/trip.ts`) is a pure function of the round's result, so whoever keeps the soldier works it out: the server online,
 the browser offline. The page that shows it uses the same function. Never send the amount over the wire to be believed.
 

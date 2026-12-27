@@ -24,7 +24,7 @@ to my base. It is all one place and it is all my soldier."
 3. Every place has one way back: "Back to Haven". You arrive at the gate you left by.
 4. It is one soldier: what you do anywhere pays the same Scrap and experience.
 
-On a phone it is the same: the gate you stand at puts its name on the Use button, and a tap goes through.
+On a phone it is the same, with the Use button.
 
 | Place | Words | Gate | Rules | What it pays | What is at stake |
 | --- | --- | --- | --- | --- | --- |

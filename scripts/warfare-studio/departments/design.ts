@@ -114,7 +114,7 @@ export const design: Department = {
       what: 'Warfare is one game: every place has a gate you can walk to, words, a way home, a pay and a stake, and nothing else lets you in',
       run() {
         const wrong = placeFindings();
-        return wrong.length ? fail(...wrong) : pass(`one Play button, Haven and ${TRIPS.length} gates (${TRIPS.join(', ')}), each walked to and back`);
+        return wrong.length ? fail(...wrong) : pass(`one Play button, Haven and ${TRIPS.length} gates (${TRIPS.join(', ')}): each can be walked to and leads home`);
       },
     },
     {
