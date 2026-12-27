@@ -37,6 +37,7 @@ import { gunRecord } from '../sim/guns';
 import {
   applyBattle, type BattleMsg, applyBoard, applyGround, applyLook, applyPoints, applyRecord, applySupply, applyKing, applyTracks, type BoardMsg, type GroundMsg, type LookMsg, type PointsMsg, type RecordMsg, type SupplyMsg, type KingMsg, type TracksMsg,
 } from '../sim/online';
+import { cleanPlaces, type PlacesMsg } from '../sim/places-news';
 import { TILE } from '../sim/rules';
 import { applyBeast, applyOther, beastAhead, bigKey } from '../sim/forms';
 import { isBuild } from '../sim/builds';
@@ -186,6 +187,8 @@ export class FrontNet {
   /** At the war screen: pictures not played yet, and the last hour. */
   private cam: CamMsg[] = [];
   recap: RecapView | null = null;
+  /** How many players are in the other places, while you are in Haven. */
+  places: PlacesMsg = {};
   /** Your soldier as the server last described it, rebuilt from the snapshot deltas. */
   private meView: MeView | null = null;
   private frames: Frame[] = [];
@@ -249,6 +252,7 @@ export class FrontNet {
         this.loss = null;
         this.tries = 0;
         this.doors = m.doors ?? null;
+        this.places = {};
         this.onWelcome?.();
       });
       on<RosterMsg>('roster', m => { this.roster = m; this.rosterIn = true; });
@@ -272,6 +276,7 @@ export class FrontNet {
       on<MarketMsg>('market', m => { this.marketIn = m; });
       on<CamMsg>('cam', m => { this.cam.push(this.mine(m)); if (this.cam.length > 40) this.cam.shift(); });
       on<RecapView>('recap', m => { this.recap = this.mine(m); });
+      on<unknown>('places', m => { this.places = cleanPlaces(m); });
       on<KingMsg>('king', m => { this.kingIn = m; });
       on<TracksMsg>('tracks', m => { this.tracksIn.push(...m); });
       on<RecordMsg>('record', m => { this.recordIn = this.mine(m); });
