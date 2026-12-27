@@ -1,4 +1,4 @@
-/** Zombies vs Humans online: two friends land in one round among bots, know what they may, and nothing of it is saved. */
+/** Zombies vs Humans online: two friends land in one round among bots, know what they may, and only its pay is saved (trip.test.ts). */
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { Client, type Room as ClientRoom } from '@colyseus/sdk';
@@ -93,7 +93,7 @@ test('whoever asks turns first, and everybody hears it', async () => {
   assert.equal(b.view!.scent, undefined, 'the living do not');
 });
 
-test('the next night begins for the same friends, and leaves nothing in the store', async () => {
+test('the next night begins for the same friends, and only the pay of the last one is in the store', async () => {
   for (const s of humansOf(room.world)) s.alive = false;
   await until('the result', () => b.view?.phase === 'over' && !!b.view.board);
   assert.equal(b.view!.win, 'dead');
@@ -104,5 +104,6 @@ test('the next night begins for the same friends, and leaves nothing in the stor
   await until('a new night', () => a.view?.phase === 'ready' && b.view?.phase === 'ready');
   assert.equal(humansOf(room.world).length, SIEGE.seats);
   await frontConfig.soldiers.flush();
-  assert.equal(await frontConfig.soldiers.load(soldierId(token('a'))!), null);
+  const kept = await frontConfig.soldiers.load(soldierId(token('a'))!) as { dead?: boolean; scrap: number; items?: unknown };
+  assert.ok(kept.dead && kept.scrap > 0 && !kept.items, 'their pay, and none of what they had in here');
 });

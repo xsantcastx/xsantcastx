@@ -2,17 +2,16 @@
  * SiegeRoom — Zombies vs Humans (sim/siege.ts) on a front of its own: twelve places, one night after another.
  *
  * Everything else is the front's (front-room.ts): inputs, snapshots, sight, chat. Bots hold every place until a player
- * takes it, nobody's saved soldier is read or written, and whoever joins late takes a bot's place on its side.
+ * takes it, and whoever joins late takes a bot's place on its side. What a night pays: trip-room.ts.
  */
 import { FRONT_SEED } from '../../src/app/warfare/sim/protocol';
-import { SIEGE, siegeStart, takeSeat } from '../../src/app/warfare/sim/siege';
+import { isHuman, SIEGE, siegeStart, takeSeat } from '../../src/app/warfare/sim/siege';
+import { siegePay } from '../../src/app/warfare/sim/trip';
 import { addSoldier, createWorld, type Soldier, type World } from '../../src/app/warfare/sim/world';
-import { FrontRoom } from './front-room';
+import { TripRoom } from './trip-room';
 
-export class SiegeRoom extends FrontRoom {
+export class SiegeRoom extends TripRoom {
   override maxClients: number = SIEGE.seats;
-  protected override readonly keeps = false;
-  private round = 1;
 
   protected override open(): World { return createWorld(FRONT_SEED, SIEGE.seats, siegeStart(Date.now() / 1000), 'siege'); }
 
@@ -22,11 +21,9 @@ export class SiegeRoom extends FrontRoom {
     return s;
   }
 
-  override stepOnce(): void {
-    super.stepOnce();
-    const { round } = this.world.siege!;
-    if (round === this.round) return;
-    this.round = round;
-    this.broadcastRoster(); // bots took the places of those who left
+  protected round() { return this.world.siege!; }
+  protected payFor(id: string) {
+    const g = this.world.siege!, s = this.world.soldiers.get(id);
+    return siegePay(g.board?.find(r => r[0] === id), g.win, s && isHuman(s) ? 'humans' : 'dead');
   }
 }
