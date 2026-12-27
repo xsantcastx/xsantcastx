@@ -89,6 +89,8 @@ export type LedgerKind =
   | 'gunForged' | 'secret'
   // The Raid (sim/raid.ts): name = in, late, home or lost, `n` = the Scrap that came home or was lost.
   | 'raid'
+  // A night or a battle over, paid onto the soldier kept in Haven (sim/trip.ts): name = siege or battle, `n` = Scrap.
+  | 'tripPay'
   // The zone battle (sim/battle.ts): name = start, taken:<zone> or over:<who won>, `n` = zones held. A building put up or made better (`n` = its level), and brought down.
   | 'battle' | 'build' | 'razed';
 

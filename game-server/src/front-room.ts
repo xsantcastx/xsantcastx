@@ -218,7 +218,7 @@ export class FrontRoom extends Room {
   private lastTick = 0;
   private ticks = 0;
   private events: WarEvent[] = [];
-  /** Soldiers here are the ones saved between visits (siege-room.ts, battle-room.ts: nobody's is). */
+  /** Soldiers here are the ones saved between visits (trip-room.ts: theirs waits outside, and is only paid). */
   protected readonly keeps: boolean = true;
   /** Rows drained from the sim but not yet stored (a failed write keeps them here). */
   private unsaved: LedgerEntry[] = [];
@@ -271,7 +271,7 @@ export class FrontRoom extends Room {
     if (other && other !== this) other.release(id);
     if (known) live.set(id, this);
     let saved: unknown = null;
-    try { if (known && this.keeps && !this.players.has(id)) saved = frontConfig.exchange.waiting(id) ?? await frontConfig.soldiers.load(id); } catch (err) {
+    try { if (known && !this.players.has(id)) saved = frontConfig.exchange.waiting(id) ?? await frontConfig.soldiers.load(id); } catch (err) {
       if (live.get(id) === this && !this.players.has(id)) live.delete(id);
       throw err;
     }
@@ -291,7 +291,7 @@ export class FrontRoom extends Room {
       let s: Soldier;
       try { s = this.enter(id, name); } catch (err) { if (live.get(id) === this) live.delete(id); throw err; }
       s.guest = !known;
-      if (saved) this.restore(s, saved);
+      if (saved !== null) this.restore(s, saved);
       for (const b of this.world.exchange.box) if (b.to === id) b.told = false; // what waits at the Broker is news again
       p = {
         ...untold(), id, client, goneAt: 0, keep: !!known, secret: known ? String(options?.token) : client.sessionId, link: '', activeAt: now, savedAt: now, hurry: false, saved: '', last: IDLE_INPUT, tokens: INPUT_BURST, refillAt: now, overLimit: 0,
@@ -348,7 +348,7 @@ export class FrontRoom extends Room {
     return undefined;
   }
 
-  private restore(s: Soldier, raw: unknown): void {
+  protected restore(s: Soldier, raw: unknown): void {
     if (!loadSoldier(this.world, s, raw)) {
       // Never written over: whoever looks into it finds the old one beside the new.
       console.error(`[front ${this.roomId}] the saved soldier ${s.id} could not be read`);
