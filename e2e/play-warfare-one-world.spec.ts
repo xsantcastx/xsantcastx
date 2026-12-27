@@ -65,7 +65,7 @@ test('one soldier on all four trips: Scrap, bag and skills come home each time',
   await inHaven(page);
   await page.evaluate(() => {
     const h = (window as unknown as { __warfare: { give(id: string, n: number): number; purse(n: number): void; skill(id: string): void } }).__warfare;
-    h.give('medkit', 1); h.give('suppressor', 1); h.purse(321); h.skill('werewolf.form');
+    h.give('medkit', 1); h.give('suppressor', 1); h.purse(321); h.skill('wolf.form');
   });
   let before = null as Awaited<ReturnType<typeof saved>>;
   for (const to of TRIPS) {
@@ -74,7 +74,7 @@ test('one soldier on all four trips: Scrap, bag and skills come home each time',
     if (before) expect(belongings(now), `before ${to}`).toEqual(belongings(before));
     else {
       expect(belongings(now).items).toEqual(expect.arrayContaining(['medkit:1', 'suppressor:1']));
-      expect(belongings(now).got).toContain('werewolf.form');
+      expect(belongings(now).got).toContain('wolf.form');
       expect(now!.scrap).toBe(321);
     }
     before = now;
