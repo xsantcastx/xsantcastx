@@ -1580,7 +1580,7 @@
 .wf-w-season .wf-w-hall { display: block; }
 /* What earns points, in two columns: thirteen lines are too many for one beside the board. */
 .wf-w-season:has(.wf-w-how) { grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.8fr); }
-.wf-w-season .wf-w-how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; align-content: start; }
+.wf-w-season .wf-w-how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px; align-content: start; }
 .wf-w-season .wf-w-how h3 { grid-column: 1 / -1; }
 .wf-w-hall .dim { display: block; font-size: 14px; }
 
