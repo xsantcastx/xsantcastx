@@ -148,6 +148,13 @@ export const SOUNDS = {
 
 export type SoundName = keyof typeof SOUNDS;
 
+/** How a trip ends, the same in every place: sound, loudness, pitch, seconds after. The pay is counted out once the news is over. */
+export const RESULTS = {
+  win: [['find_epic', 1.2, 1, 0]],
+  loss: [['drum', 1.2, 0.6, 0], ['drum', 0.8, 0.5, 0.7]],
+  pay: [['scrap', 1, 1, 1.3], ['cash', 1.4, 1, 1.6]],
+} as const satisfies Record<string, readonly (readonly [SoundName, number, number, number])[]>;
+
 /** Seconds of the ambience loops that repeat seamlessly (LOOP in scripts/warfare-sound/sounds.mjs). */
 export const BED_LOOP_S = 10;
 

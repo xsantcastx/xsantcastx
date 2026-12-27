@@ -45,6 +45,7 @@ import type { ArenaView } from './client/arena-view';
 import { WarfareArenaComponent } from './arena.component';
 import type { ArenaOp } from './sim/arena';
 import { FrontierComponent } from './frontier/frontier.component';
+import { speakers } from './client/speakers';
 import { keepPlace, placeFromUrl } from './client/travel';
 import type { Mode, Place } from './sim/places';
 import { WarfareSiegeComponent } from './siege.component';
@@ -185,6 +186,7 @@ export class WarfareComponent {
     });
     destroyRef.onDestroy(() => {
       this.game?.stop();
+      speakers.close();
       clearInterval(this.refresh);
       if (typeof document !== 'undefined') document.documentElement.classList.remove('wf-on');
     });
@@ -193,6 +195,7 @@ export class WarfareComponent {
   /** Through a gate, or home: this world is put away (its last word written down first) and the other one opens, on the same page. */
   travel(to: Place): void {
     if (to === this.place()) return;
+    speakers.cross(to === 'war'); // first, so that it covers the change
     if (this.menuOpen()) this.toggleMenu();
     this.game?.stop();
     this.game = null;
