@@ -42,7 +42,7 @@ describe('Warfare: challenges that send you through a gate', () => {
   });
 
   it('finishing all three still pays the same a day', () => {
-    expect(CHALLENGE_PAY.reduce((a, b) => a + b)).toBe(150);
+    expect(CHALLENGE_PAY.reduce<number>((a, b) => a + b, 0)).toBe(150);
     for (const [k, c] of TRIP_CHALLENGES) {
       const { d, k: slot } = when(c.id);
       expect(slot).toBe(k);
