@@ -6,6 +6,7 @@
  * client a snapshot of what that client's soldier can see (`canSee`), never more (no wallhacks).
  */
 import type { ChatChannel } from './chat';
+import { type Trip, TRIPS } from './places';
 import type { WarEvent } from './world';
 import { cleanBuild } from './gun-build';
 import type { Stance, WeaponId } from './rules';
@@ -196,7 +197,8 @@ export type PartyMemberView = [string, string, number, number, 0 | 1];
 export interface PartyView { id: string; k: number; z: number; m: PartyMemberView[] }
 
 /** Joining: a soldier's name, and the secret this device keeps so the server knows them again. */
-export interface JoinOptions { name: string; token?: string; /** From a friend's invite link. */ party?: string }
+export interface JoinOptions { name: string; token?: string; /** From a friend's invite link. */ party?: string; /** Coming home to Haven from there: you stand at that gate (sim/road.ts). An older server knows nothing of it. */ from?: Trip }
+export const sanitizeFrom = (raw: unknown): Trip | null => TRIPS.find(p => p === raw) ?? null;
 /** What the code in an invite link looks like. */
 export const PARTY_CODE = /^[0-9a-f]{20}$/;
 /** What a device's secret looks like: long and random. Anything else plays unsaved. */

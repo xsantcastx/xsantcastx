@@ -1301,6 +1301,9 @@ export class WarScene {
     return { x: sx * k - sy * -k, y: -sx * k - sy * -k };
   }
 
+  /** The other way round, as long as it was. */
+  worldToScreenDir(x: number, y: number): { x: number; y: number } { return { x: (x - y) * Math.SQRT1_2, y: (x + y) * Math.SQRT1_2 }; }
+
   /** Where a thumb points on the screen → sim world direction to what is drawn there: the slant of the camera squeezes the ground's height. */
   screenToGroundDir(sx: number, sy: number): { x: number; y: number } {
     return this.screenToWorldDir(sx, sy / CAM_DIR.y);

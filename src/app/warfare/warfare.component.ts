@@ -46,7 +46,7 @@ import { WarfareArenaComponent } from './arena.component';
 import type { ArenaOp } from './sim/arena';
 import { FrontierComponent } from './frontier/frontier.component';
 import { keepPlace, placeFromUrl } from './client/travel';
-import type { Mode, Place } from './sim/places';
+import type { Mode, Place, Trip } from './sim/places';
 import { WarfareSiegeComponent } from './siege.component';
 import type { SiegeScreen } from './client/siege-view';
 import type { RaidOp } from './sim/raid';
@@ -192,7 +192,8 @@ export class WarfareComponent {
 
   /** Through a gate, or home: this world is put away (its last word written down first) and the other one opens, on the same page. */
   travel(to: Place): void {
-    if (to === this.place()) return;
+    const from = this.place();
+    if (to === from) return;
     if (this.menuOpen()) this.toggleMenu();
     this.game?.stop();
     this.game = null;
@@ -205,18 +206,18 @@ export class WarfareComponent {
     this.place.set(to);
     keepPlace(to);
     this.trips.update(([n]) => [n + 1]);
-    afterNextRender(() => this.enter(to), { injector: this.injector });
+    afterNextRender(() => this.enter(to, from === 'war' ? null : from), { injector: this.injector });
   }
 
   /** Into the world of this place. Your base has a page of its own (frontier.component.ts), shown by the template. */
-  private enter(place: Place): void {
+  private enter(place: Place, from: Trip | null = null): void {
     this.place.set(place);
     if (place === 'base' || this.game) return;
     const mode = place;
     this.zone.runOutsideAngular(() => {
       try {
         this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
-          mode,
+          mode, from,
           onTravel: to => this.zone.run(() => this.travel(to)),
           onBattle: v => this.zone.run(() => this.battle.set(v)),
           onSiege: v => this.zone.run(() => this.siege.set(v)),

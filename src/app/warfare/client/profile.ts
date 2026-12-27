@@ -4,6 +4,8 @@
  *
  * Once sign-in and the game server land, the server keeps this; the shape stays the same.
  */
+import { claim, mine, putAside, read, write } from './keep';
+
 const KEY = 'xw.profile';
 const MET = 'xw.online';
 /** True once, for somebody who has a soldier from playing the bots and goes online: that one stays there. */
@@ -16,18 +18,25 @@ export function firstOnline(): boolean {
 }
 
 export function readProfile(): unknown {
-  try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; }
+  try { return JSON.parse(read(KEY) || 'null'); } catch { putAside(KEY); return null; }
 }
 
 /** Today's board and the Hall of Fame of the war on this device (sim/fame.ts). */
 const FAME = 'xw.fame';
 export function readHall(): unknown {
-  try { return JSON.parse(localStorage.getItem(FAME) || 'null'); } catch { return null; }
+  try { return JSON.parse(read(FAME) || 'null'); } catch { return null; }
 }
 export function writeHall(fame: object): void {
-  try { localStorage.setItem(FAME, JSON.stringify(fame)); } catch { /* storage blocked: this session only */ }
+  write(FAME, JSON.stringify(fame));
 }
 
-export function writeProfile(save: object): void {
-  try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* storage blocked: this session only */ }
+/** False when this browser keeps nothing: the soldier lasts until the page closes (keep.ts). */
+export function writeProfile(save: object): boolean {
+  claim(KEY);
+  return write(KEY, JSON.stringify(save));
 }
+/** The soldier on this device is the one on this page: not when another page has taken them over since (keep.ts). */
+export const takeProfile = (): void => claim(KEY);
+export const profileMine = (): boolean => mine(KEY);
+/** The save is there and the war could not read it: a copy stays, for whoever looks into it. */
+export const keepUnreadable = (): void => putAside(KEY);

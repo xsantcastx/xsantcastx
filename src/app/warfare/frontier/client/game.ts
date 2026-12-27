@@ -12,6 +12,7 @@ import { levelOf, readCopy } from '../sim/copy';
 import { type Online, type Sign, type Visit } from './online';
 import { type Sfx, Sounds } from './sfx';
 import { FrontierView, type Mode } from './view';
+import * as keep from '../../client/keep';
 
 const KEY = 'xw.frontier', STEP = 1 / 30;
 
@@ -331,7 +332,7 @@ export class FrontierGame {
   takeDown(): void { if (recycle(this.w, this.chosen)) { this.sfx.play('splinter'); this.panel = 'home'; } this.hud(); }
   /** Throw the whole world away and choose a side again. */
   restart(): void {
-    localStorage.removeItem(KEY);
+    keep.drop(KEY);
     this.stopped = true;
     location.reload();
   }
@@ -365,12 +366,14 @@ export class FrontierGame {
       if (e.code === 'Space') { if (!(e.target instanceof HTMLButtonElement)) { e.preventDefault(); this.grow(); } } else if (e.code === 'Escape') this.back();
     }, o);
     addEventListener('keyup', e => this.keys.delete(e.code), o);
-    addEventListener('blur', () => this.keys.clear(), o);
+    addEventListener('blur', () => { this.keys.clear(); this.write(); }, o);
     document.addEventListener('visibilitychange', () => { this.keys.clear(); if (document.hidden) { this.hiddenAt = Date.now(); this.write(); } else this.woke(); }, o);
     addEventListener('pagehide', () => this.write(), o);
+    addEventListener('focus', () => { if (this.phase !== 'load' && !keep.mine(KEY)) location.reload(); }, o);
   }
   /** A tab or an installed app that slept through the night: the same as coming back to the page. */
   private woke(): void {
+    if (this.phase !== 'load' && !keep.mine(KEY)) { location.reload(); return; }
     const gone = (Date.now() - this.hiddenAt) / 1000;
     if (this.phase !== 'play' || !this.hiddenAt || gone < 300 || this.w.draft) return;
     this.drain();
@@ -491,11 +494,17 @@ export class FrontierGame {
   }
 
   // ── Saved in this browser ────────────────────────────────────────────────────────────────────────────────────
-  private read(): ReturnType<typeof load> { try { return load(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { return null; } }
+  private read(): ReturnType<typeof load> {
+    keep.claim(KEY);
+    let old: ReturnType<typeof load> = null;
+    try { old = load(JSON.parse(keep.read(KEY) ?? 'null')); } catch { /* not even JSON */ }
+    if (!old) keep.putAside(KEY); // a base we cannot read is never written over without a copy
+    return old;
+  }
   private write(): void {
     this.savedAt = this.real;
-    if (this.stopped || this.phase !== 'play') return;
-    try { localStorage.setItem(KEY, JSON.stringify(save(this.w, Date.now()))); } catch { /* storage is full or off: the game goes on without it */ }
+    if (this.stopped || this.phase !== 'play' || !keep.mine(KEY)) return; // never over what another page has built since
+    keep.write(KEY, JSON.stringify(save(this.w, Date.now())));
   }
 
   /** For the browser tests and for taking pictures: let time pass, then draw once. */

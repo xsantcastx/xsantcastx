@@ -54,12 +54,18 @@ const RETRY_MS = 5000;
 export class SoldierVault {
   private readonly waiting = new Map<string, { name: string; json: string }>();
   private readonly writing = new Map<string, Promise<void>>();
+  /** How many saves each has had here. */
+  private readonly saves = new Map<string, number>();
   private retry: NodeJS.Timeout | null = null;
   constructor(readonly store: SoldierStore) {}
 
   async load(id: string): Promise<unknown> {
-    const w = this.waiting.get(id);
-    return w ? JSON.parse(w.json) : this.store.load(id);
+    for (;;) {
+      const w = this.waiting.get(id), n = this.saves.get(id);
+      if (w) return JSON.parse(w.json);
+      const raw = await this.store.load(id);
+      if (this.saves.get(id) === n) return raw; // saved while we read: what we have may be the older one
+    }
   }
 
   /** Something of theirs is still not written. */
@@ -67,6 +73,7 @@ export class SoldierVault {
 
   save(id: string, name: string, json: string): Promise<void> {
     this.waiting.set(id, { name, json });
+    this.saves.set(id, (this.saves.get(id) ?? 0) + 1);
     let run = this.writing.get(id);
     if (!run) this.writing.set(id, run = this.write(id).finally(() => this.writing.delete(id)));
     return run;

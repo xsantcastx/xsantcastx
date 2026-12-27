@@ -11,5 +11,6 @@ export const WARFARE_PLACES_I18N: Readonly<Record<string, { en: string; es: stri
   'warfare.place.base.does': { en: 'Build it up and raid your neighbours', es: 'Constrúyela y ataca a tus vecinos' },
   'warfare.place.go': { en: 'Go to {{place}}', es: 'Ir a {{place}}' },
   'warfare.place.going': { en: 'On the way to {{place}}…', es: 'De camino a {{place}}…' },
+  'warfare.place.unkept': { en: 'This browser does not save. Your soldier is safe until you close this page.', es: 'Este navegador no guarda. Tu soldado está a salvo hasta que cierres esta página.' },
   'warfare.place.home': { en: 'Back to Haven', es: 'Volver a Haven' },
 };
