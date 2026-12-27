@@ -1927,8 +1927,9 @@ export class WarfareGame {
       this.tag(this.host.t(`warfare.keeper.${k.id}`), p.x, p.y - 5, '#f0d6a0');
     }
     if (this.me.inSafe && this.onScreen(STASH_AT.x, STASH_AT.y)) { const p = this.view.toScreen(STASH_AT.x, STASH_AT.y, 1.1); this.tag(this.host.t('warfare.stash.title'), p.x, p.y - 5, '#f0d6a0'); }
+    const here = this.atRoad(); // at one gate, the names of the others would only be in the way
     if (this.war && !this.world.raid && this.me.inSafe) for (const q of GATES) {
-      if (!this.onScreen(q.x, q.y)) continue;
+      if ((here && here !== q.id) || !this.onScreen(q.x, q.y)) continue;
       const p = this.view.toScreen(q.x, q.y, GATE_TOP[q.id]);
       this.tag(this.host.t(`warfare.place.${q.id}`), p.x, p.y - 5, GATE_INK[q.id]);
     }

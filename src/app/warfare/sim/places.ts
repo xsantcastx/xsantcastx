@@ -23,7 +23,7 @@ export const HAVEN_GATES: readonly { id: Trip; dx: number; dy: number; rot: numb
   { id: 'raid', dx: 6.6, dy: -2.3, rot: Math.PI / 4 },
   { id: 'siege', dx: 2.2, dy: 5.7, rot: Math.PI / 4 },
   { id: 'base', dx: -5.6, dy: 2.2, rot: Math.PI / 4 },
-  { id: 'battle', dx: 3.2, dy: -6.2, rot: Math.PI / 4 },
+  { id: 'battle', dx: 3.4, dy: -6.2, rot: Math.PI / 4 },
 ];
 /** The gates on the map (px). */
 export const GATES = HAVEN_GATES.map(g => ({ id: g.id, x: MAP_PX / 2 + g.dx * TILE, y: MAP_PX / 2 + g.dy * TILE }));
