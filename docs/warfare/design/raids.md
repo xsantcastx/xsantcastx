@@ -10,17 +10,19 @@ date: 2026-12-24
 
 # Raids you escape from
 
+> Since 2026-12-27 the Raid is a place in the one world: the east gate in Haven leads there ([one-world.md](one-world.md)).
+
 ## Player fantasy
 
 "I had a thermal scope in the bag, forty seconds of air and somebody's footsteps behind me. I stood in the green smoke
 and counted to five."
 
 (Owner's Yes on the ideas board, 2026-12-24: go into a closed zone with better loot and reach a way out before time is
-up, or lose what you carry. An extra mode; nothing of the war is taken away.)
+up, or lose what you carry. Nothing of the war is taken away.)
 
 ## How it plays
 
-1. Press play, choose The Raid, then one of two buttons. **Free kit**: your own gear and skills stay home. **My own
+1. Walk through the east gate in Haven, then press one of two buttons. **Free kit**: your own gear and skills stay home. **My own
    gear**: better guns, but you lose them if you die.
 2. You are in at once, on the edge of the sealed east side of Ashfall. No round, no waiting. Friends in your party who
    press within the first half of your raid come in beside you.
@@ -66,7 +68,7 @@ Death with your own gear is the war's death: bag, both guns, level and skills go
 
 ## Departments touched
 
-- Client: `raid.component.ts`, `client/raid-view.ts`, `client/raid3d.ts`, `client/game.ts`, `mode-picker.component.ts`.
+- Client: `raid.component.ts`, `client/raid-view.ts`, `client/raid3d.ts`, `client/game.ts`.
 - Server: `game-server/src/raid-room.ts`, a room of its own (`raid`). Nothing is saved during a raid; it is written the
   moment it ends. Gone longer than the usual grace counts as lost. A server that shuts down lets everybody out with what
   they carry. No new protocol number.

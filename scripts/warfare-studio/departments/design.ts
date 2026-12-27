@@ -6,6 +6,8 @@ import * as path from 'node:path';
 import { SOLDIER_HP, WEAPONS } from '../../../src/app/warfare/sim/rules';
 import { GUN_TIERS, DAMAGE_CAP_PCT } from '../../../src/app/warfare/sim/guns';
 import { fail, fmt, listFiles, pass, read, rel, ROOT, scaffold, SIM, slug, table, today, warn, worst, type Department, type GateResult } from '../lib/kit';
+import { placeFindings } from '../lib/places';
+import { TRIPS } from '../../../src/app/warfare/sim/places';
 
 export const CARDS = path.join(ROOT, 'docs', 'warfare', 'design');
 export const TEAMS = ['Design', 'Gameplay', 'Netcode', 'Economy', 'Security', 'QA', 'Live ops', 'Assets'];
@@ -105,6 +107,14 @@ export const design: Department = {
         const files = listFiles(CARDS, n => n.endsWith('.md') && n !== 'README.md');
         if (!files.length) return warn('no design cards yet in docs/warfare/design/');
         return worst(files.map(checkCard));
+      },
+    },
+    {
+      id: 'one-world',
+      what: 'Warfare is one game: every place has a gate you can walk to, words, a way home, a pay and a stake, and nothing else lets you in',
+      run() {
+        const wrong = placeFindings();
+        return wrong.length ? fail(...wrong) : pass(`one Play button, Haven and ${TRIPS.length} gates (${TRIPS.join(', ')}), each walked to and back`);
       },
     },
     {

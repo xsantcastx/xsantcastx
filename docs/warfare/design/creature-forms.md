@@ -37,7 +37,7 @@ All in `src/app/warfare/sim/forms.ts`, each with its reason beside it. The main 
 | BEAST_HEAT / BEAST_SHARE | 4 / 6 | Bots turn only far out, one life in six |
 
 Path of Exile 2's players hated animal forms that threw them back into human shape to dodge, so each has a move of its own.
-Off in the Arena (a duel of guns) and in Zombies vs Humans (which has zombies of its own). No attacks in a safe zone, and the clock waits there.
+Off in the Arena (a duel of guns) and in the Long Night (`zombies-vs-humans.md`, which has zombies of its own). No attacks in a safe zone, and the clock waits there.
 
 ## Meaning
 

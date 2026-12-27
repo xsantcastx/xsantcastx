@@ -10,6 +10,8 @@ date: 2026-12-24
 
 # The Lamplighter's secret
 
+> It is hidden in the Long Night, as Zombies vs Humans is called since 2026-12-27 ([one-world.md](one-world.md)).
+
 ## Player fantasy
 
 "Somebody lit a lantern behind the mall and the whole chat went quiet. Four minutes later the Anvil was eating the dead

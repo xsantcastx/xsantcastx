@@ -412,6 +412,15 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > players' bases stand beside the four bots. You raid a copy; theirs is never touched. Shared by choice, Google sign-in,
 > in Firestore `frontier-bases` (free quota, no game server). Watch: real sign-in was only tried with the stand-in.
 
+> **2026-12-27, Warfare is one game (owner: "why is there 2 type of games? it should only be one"):** Play always leads to
+> Haven. Four gates in its camp lead to the Raid (east), the Long Night (south, was Zombies vs Humans), the Front (north, was
+> Zone Battle) and Your Base (west, was the Frontier); each leads back to Haven, on the same page. One soldier, one Scrap, one
+> experience; every save is read as it was. The mode picker, the second Play button and the Frontier's page are gone (its
+> address redirects). Card `docs/warfare/design/one-world.md`, handoff `docs/handoff/warfare-one-world.md`, places
+> `sim/places.ts`, pay `sim/trip.ts`. The studio's gate `design one-world` fails on a place without a gate, words, a way home or
+> a pay, and on any second entrance. In progress on `one/*` branches, not merged. Watch: the pay is a first guess until the
+> economy gate has weighed it.
+
 ## The vision
 
 Every page in the navbar is a **place in the game world**. You walk to the
@@ -438,6 +447,7 @@ world — and every system visible while it works.
 | First-hour design calls (owner delegated "decide like a AAA game", 2026-10-13) | **Arm before the first fight** (forge the blade first, or a starter weapon); **a guaranteed first craft** at the Bench within ~2 min; **Rune Forge appears in context** once the first strike is affordable, not in the tutorial; **in the Delve the dig is never blocked**, only XP/yield is rate-limited, with a visible cue; **legal notices never cover gameplay** (compact consent bar in-world, same consent semantics); the **11 keeper role titles are approved** as written (personal names still owner's) | Implemented in Phase 5; the market deploy and the out-of-credit daily workflow stay with the owner |
 | World meaning (owner, 2026-10-13) | **Nothing exists without a meaning**: every item, material, block, stat, NPC, creature and station has a **source**, a **use**, **world meaning** (lore or a canon tie) and **visibility** (Found in / Used for / description / tooltip). With zero players, a thing with no natural canon tie is **removed**, not given a forced use; no new canon names | `npm run check:meaning` ratchets against `scripts/meaning-baseline.json`; today's debt and fixes are in `docs/world/meaning-audit.md`; CI wiring after review |
 | Art direction | **Terraria-style pixel art for the whole game** (owner, 2026-10-13; replaces the 2026-10-12 "hybrid, Ragnarok-style sprites + paintings"): 16×16 art-px tiles drawn at 2× on the 32 px Delve cells (4× in towns), auto-tiled terrain with outlines, bevels and top faces, saturated per-realm and per-biome palettes, parallax backgrounds, chunky outlined animated sprites, 32×32 pixel item icons, framed pixel slots/panels for the in-world HUD. Terraria is a style reference only; nothing is copied. **Paintings stay** only for the Codex Bestiary creature masters, boss concept sheets (review only) and realm town key art (menus/loading, never behind sprites); site chrome outside the game keeps the design system | Art bible `docs/art/style-guide.md`; all 229 briefs rewritten (+4 parallax). Retires, as replacements land: the Keeper mesh rig and creature rigs, painted in-world `bg-*` backdrops, painted bag icons (later re-icon wave), the paper-doll painting. Needs small pipeline follow-ups: auto-tile importer + renderer (IMP-1/RND-1), parallax family + renderer (IMP-2/RND-2), nearest-neighbour icon ladder (IMP-3), HUD frames (RND-3) |
+| Warfare is one game (owner, 2026-12-27: "it should only be one") | **One Play button into Haven; gates there lead to every other place** and each leads back. One soldier, one Scrap, one experience | No mode picker, no second entrance, no page beside the war. A new way to play goes inside a place or gets a gate; `npm run studio -- check design` enforces it |
 
 ### Where each page lives (proposal; change here, then build)
 

@@ -1,9 +1,10 @@
 # The zone battle map
 
-`src/app/warfare/sim/battle-map.ts`, beside Ashfall and not instead of it: the war's map is untouched
+`src/app/warfare/sim/battle-map.ts`, the ground of the Front, through the north gate in Haven ([one-world.md](design/one-world.md)).
+It stands beside Ashfall and not instead of it: the war's map is untouched
 (`buildAshfall`). 195 x 195 tiles, almost four times Ashfall. Asked for by the owner on 2026-12-24: "a bigger map ...
 Battlefield style ... a safe zone to spawn in ... their home". The rules of the battle (taking zones, winning, turrets,
-what the hive spawns) are not here; they belong to the Zombies vs Humans mode.
+what the hive spawns) are not here: [zone-battle.md](design/zone-battle.md).
 
 ## What is on it
 
@@ -42,4 +43,4 @@ what the hive spawns) are not here; they belong to the Zombies vs Humans mode.
 - Haven, the outposts, the war's points, the meltdown, heat and `spawnZombie` still use Ashfall's places: a battle must not run them.
 - Districts follow the map on screen: `useDistricts(map)`, called by the scene. A new look needs a line in `BY_ID`,
   `SAYS` (street-paint), `GROWS` (scenery) and `LANDMARKS`.
-- To walk round it: `/play/warfare?mode=battle`, and in a test browser `__warfare.goPlace('hive')`.
+- To walk round it: the north gate or `/play/warfare?mode=battle`, and in a test browser `__warfare.goPlace('hive')`.
