@@ -36,7 +36,7 @@ export const coverPicture = (p: Place): string => `/assets/warfare/ui/mode-${p}.
     /* Dark iron rises over the foot of the picture, so the words read on any of them. */
     :host::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgb(5 5 7 / 0.35), rgb(5 5 7 / 0.1) 35%, rgb(8 6 5 / 0.88) 72%, rgb(8 6 5 / 0.97)); }
     div, i { position: relative; z-index: 2; max-width: 100%; }
-    small { display: block; color: var(--wf-dim); font: 600 clamp(14px, 2.6vh, 17px) var(--wf-serif); }
+    small { display: block; color: rgb(214 198 168); font: 600 clamp(15px, 2.6vh, 18px) var(--wf-serif); text-shadow: 0 1px 3px rgb(0 0 0); }
     h2 { margin: 2px 0 6px; color: rgb(240 214 160); font: 700 clamp(28px, 8vh, 54px) / 1.1 var(--wf-display); text-shadow: 0 2px 0 rgb(0 0 0), 0 0 24px rgb(0 0 0 / 0.8); }
     p { margin: 0; color: var(--wf-bone); font: 600 clamp(17px, 3.4vh, 22px) / 1.25 var(--wf-serif); text-shadow: 0 1px 2px rgb(0 0 0); text-wrap: balance; }
     i { flex: none; width: min(420px, 82%); height: 14px; padding: 4px; box-sizing: border-box; background: rgb(8 6 5); box-shadow: var(--wf-rim); }
