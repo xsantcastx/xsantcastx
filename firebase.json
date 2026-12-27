@@ -179,6 +179,12 @@
     ],
     "redirects": [
       {
+        "source": "/play/warfare/frontier",
+        "//": "Your base had a page of its own until 2026-12-27; it is a place in Warfare now. Bookmarks and home screen shortcuts land at the base, and the save (this browser's storage, same site) comes along.",
+        "destination": "/play/warfare?mode=base",
+        "type": 301
+      },
+      {
         "//": "Teórico DGT v2 became the main app at /carnet on 2026-12-16 (v1 lives on at /carnet/v1). Old /carnet/v2 links land on the app.",
         "source": "/carnet/v2{,/**}",
         "destination": "/carnet",

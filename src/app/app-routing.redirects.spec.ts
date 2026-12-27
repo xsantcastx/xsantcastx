@@ -88,12 +88,18 @@ describe('canonical player routing', () => {
     }
   });
 
+  it("the base's old address opens Warfare, already at the base", async () => {
+    await router.navigateByUrl('/play/warfare/frontier');
+    expect(router.url).toBe('/play/warfare?mode=base');
+    expect(leafPath(router)).toBe('play/warfare');
+  });
+
   it('routes nothing beside the store, the games and the owner dashboard', () => {
     const paths = APP_ROUTES.filter(r => r.redirectTo === undefined).map(r => r.path);
     expect(paths).toEqual([
       '', ...PROJECTS.map(p => `apps/${p.id}`), 'apps/decanter/games', 'apps/decanter/gta-6-mac',
       // the games library, Eclipse Realms, Warfare, and Eclipse Realms again for old `/play?…` links
-      'play', 'play/realms', 'play/warfare', 'play/warfare/frontier', 'play',
+      'play', 'play/realms', 'play/warfare', 'play',
       'admin',
     ]);
   });

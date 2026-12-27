@@ -10,7 +10,7 @@ export const GAMES_I18N: Readonly<Record<string, { en: string; es: string }>> = 
   'games.realms.play': { en: 'Play Eclipse Realms', es: 'Jugar a Eclipse Realms' },
   'games.warfare.name': { en: 'XsantcastX Warfare', es: 'XsantcastX Warfare' },
   'games.warfare.badge': { en: 'New · early build', es: 'Nuevo · versión temprana' },
-  'games.warfare.pitch': { en: 'A dark 24/7 isometric war zone. Drop in at Haven, walk out, and fight players and the dead for kills.', es: 'Una oscura zona de guerra isométrica 24/7. Aparece en Haven, sal y pelea contra jugadores y muertos por bajas.' },
-  'games.warfare.play': { en: 'Drop in now', es: 'Entrar ya' },
+  'games.warfare.pitch': { en: 'A ruined city at war, day and night. Start in Haven, walk through a gate and go: raids, nights against the zombies, big battles and a base of your own.', es: 'Una ciudad en ruinas en guerra, de día y de noche. Empiezas en Haven, cruzas una puerta y listo: incursiones, noches contra los zombis, grandes batallas y tu propia base.' },
+  'games.warfare.play': { en: 'Play Warfare', es: 'Jugar a Warfare' },
   'games.back': { en: 'All projects', es: 'Todos los proyectos' },
 };
