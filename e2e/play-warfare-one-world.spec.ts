@@ -154,7 +154,9 @@ for (const [name, viewport] of [['upright', { width: 360, height: 600 }], ['on i
       await there(page, to);
       // Home is one of the things on the screen, big enough for a thumb. In a round it is in the Locker.
       if (to === 'siege' || to === 'battle') await page.getByTestId('wf-menu').tap();
-      const back = page.getByTestId({ raid: 'wf-home', siege: 'wf-leave', battle: 'wf-leave', base: 'fr-exit' }[to]), b = (await back.boundingBox())!;
+      const back = page.getByTestId({ raid: 'wf-home', siege: 'wf-leave', battle: 'wf-leave', base: 'fr-exit' }[to]);
+      await expect(back).toBeVisible();
+      const b = (await back.boundingBox())!;
       expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(43.5);
       expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= viewport.width + 0.5 && b.y + b.height <= viewport.height + 0.5, JSON.stringify(b)).toBe(true);
       await back.tap();
