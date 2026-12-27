@@ -53,6 +53,7 @@ import { type Mode, type Place, type Trip, TRIPS } from './sim/places';
 import type { MateCall } from './client/mates';
 import { WarfareMateChipComponent } from './mate-chip.component';
 import { COVER_MS, coverPicture, WarfareTravelCoverComponent } from './travel-cover.component';
+import { WarfareWorldMapComponent, type Whereabouts } from './world-map.component';
 import { WarfareSiegeComponent } from './siege.component';
 import type { SiegeScreen } from './client/siege-view';
 import type { RaidOp } from './sim/raid';
@@ -75,8 +76,8 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareArenaComponent, WarfareBattleComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareMateChipComponent, FrontierComponent, WarfareRaidComponent, WarfareSiegeComponent, WarfareTravelCoverComponent, WarfareWatchComponent, WarfareZombieMakerComponent],
-  host: { '[class.wf-siege]': "mode() === 'siege' || mode() === 'battle'", '[class.wf-battle]': "mode() === 'battle'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
+  imports: [RouterLink, WarfareArenaComponent, WarfareBattleComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareMateChipComponent, FrontierComponent, WarfareRaidComponent, WarfareSiegeComponent, WarfareTravelCoverComponent, WarfareWatchComponent, WarfareWorldMapComponent, WarfareZombieMakerComponent],
+  host: { '(document:keydown.m)': "place() === 'base' && openWorld()", '[class.wf-siege]': "mode() === 'siege' || mode() === 'battle'", '[class.wf-battle]': "mode() === 'battle'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
   styleUrls: ['./warfare.component.css', './warfare-skills.css', './warfare-home.css'],
@@ -140,6 +141,8 @@ export class WarfareComponent {
   readonly inspecting = signal<number | null>(null);
   /** The zombie maker is open, over the Locker or the street. */
   readonly making = signal(false);
+  /** The World page is open: where you are on it. */
+  readonly world = signal<Whereabouts | null>(null);
   readonly touch = signal(false);
   /** What the phone's throw button throws; null hides it. */
   readonly medicine = signal<{ id: string; qty: number; now: boolean } | null>(null);
@@ -239,6 +242,7 @@ export class WarfareComponent {
     if (this.covered() || to === this.place()) return;
     speakers.cross(to === 'war'); // first, so that it covers the change
     if (this.menuOpen()) this.toggleMenu();
+    this.closeWorld();
     this.lost.set(null);
     this.far.set(0);
     clearTimeout(this.coverTimer);
@@ -319,10 +323,11 @@ export class WarfareComponent {
           onBattle: v => this.zone.run(() => this.battle.set(v)),
           onSiege: v => this.zone.run(() => this.siege.set(v)),
           // Home or down with the Locker open: it makes way for the news.
-          onRaid: v => this.zone.run(() => { this.raid.set(v); this.asking.set(null); if (v && this.menuOpen()) this.toggleMenu(); }),
+          onRaid: v => this.zone.run(() => { this.raid.set(v); this.asking.set(null); if (v && this.menuOpen()) this.toggleMenu(); if (v) this.closeWorld(); }),
           t: (key, vars) => this.t(key, vars),
           touch: this.touch(),
           onMenu: () => this.zone.run(() => { if (!this.covered()) this.toggleMenu(); }),
+          onWorld: () => this.zone.run(() => { if (!this.covered()) this.openWorld(); }),
           onReady: () => this.zone.run(() => this.arrive()),
           // On a phone the page waits out the tap that asked for it, or its click lands on whatever opens under the thumb.
           onMedicine: med => this.medicine.set(med),
@@ -365,6 +370,25 @@ export class WarfareComponent {
   openSkills(): void {
     if (this.menuOpen()) this.toggleMenu();
     setTimeout(() => this.game?.setSkills(true), this.touch() ? 300 : 0);
+  }
+
+  /** The World page, over whatever place you are in. The soldier stands still while you read it, as behind the Locker. */
+  openWorld(): void {
+    if (this.menuOpen()) this.toggleMenu();
+    this.paint();
+    this.game?.setMenu(true);
+    this.world.set(this.game?.whereabouts() ?? { here: this.place() ?? 'war', out: false, to: null });
+  }
+  closeWorld(): void {
+    if (!this.world()) return;
+    this.world.set(null);
+    this.game?.setMenu(false);
+  }
+  /** Pick a place and walk there: the arrow leads the way. */
+  headFor(to: Place): void {
+    this.game?.head(to);
+    const v = this.game?.whereabouts();
+    if (v?.to) this.closeWorld(); else if (v) this.world.set(v);
   }
 
   /** From the Locker to the gun screen, and back to a page of the Locker from it. */

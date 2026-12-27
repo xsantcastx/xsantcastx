@@ -144,6 +144,9 @@
   @if (arena(); as a) {
     <app-warfare-arena [view]="a" [act]="arenaOp" />
   }
+  @if (world(); as v) {
+    <app-warfare-world [view]="v" (go)="headFor($event)" (home)="goHome()" (leave)="closeWorld()" />
+  }
   @if (menuOpen()) {
     <div class="wf-locker" [class.away]="away()" role="dialog" [attr.inert]="making() ? '' : null" aria-modal="false" [attr.aria-label]="t('warfare.locker.title')" data-testid="wf-menu-panel">
       <div class="wf-l-dim"></div>
@@ -151,6 +154,8 @@
       <div class="wf-l-page">
       <h2 class="wf-l-plaque">{{ t('warfare.locker.tab.' + tab()) }}</h2>
       <button type="button" class="wf-l-x" [attr.aria-label]="t(touch() ? 'warfare.locker.backTouch' : 'warfare.locker.back')" (click)="toggleMenu()"></button>
+      <!-- Upright on a phone the foot is away: the map's button stands by the close stone. -->
+      <button type="button" class="wf-l-world" [class.low]="tabs().length > 4 && tab() !== 'exchange'" data-testid="wf-world-icon" [attr.aria-label]="t('warfare.world.title')" (click)="openWorld()"><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.world" /></svg></button>
       <div class="wf-l-tabs" role="tablist">
         @if (tab() === 'exchange') {
           @for (k of marketTabs; track k) {
@@ -635,6 +640,7 @@
 
       <div class="wf-l-foot">
         <p class="wf-l-note">{{ touch() ? t('warfare.menu.touch') : t('warfare.menu.keys') }} · {{ t('warfare.menu.running') }}</p>
+        <button type="button" class="wf-btn" data-testid="wf-world-open" (click)="openWorld()">{{ t('warfare.world.title') }}</button>
         @if (mode() !== 'battle') { <button type="button" class="wf-btn" data-testid="wf-skills-open" (click)="openSkills()">{{ t('warfare.skills.title') }}</button> }
         @if (mode() === 'war' && view(); as v) {
           <button type="button" class="wf-btn" data-testid="wf-guide" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button>

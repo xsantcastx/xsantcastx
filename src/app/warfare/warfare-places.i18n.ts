@@ -40,4 +40,11 @@ export const WARFARE_PLACES_I18N: Readonly<Record<string, { en: string; es: stri
   'warfare.deed.dawn': { en: 'A dawn in the Long Night', es: 'Un amanecer en la noche larga' },
   'warfare.deed.zone': { en: 'A zone at the Front', es: 'Una zona en el Frente' },
   'warfare.deed.win': { en: 'A win at the Front', es: 'Una victoria en el Frente' },
+  'warfare.world.title': { en: 'The World', es: 'El mundo' },
+  'warfare.world.here': { en: 'You are here', es: 'Estás aquí' },
+  'warfare.world.haven': { en: 'Safe camp: shops and your stash', es: 'A salvo: tiendas y tu alijo' },
+  'warfare.world.ashfall': { en: 'Ashfall', es: 'Ashfall' },
+  'warfare.world.ashfall.does': { en: 'The city round Haven: fight and loot', es: 'La ciudad que rodea Haven: lucha y saquea' },
+  'warfare.world.tip': { en: 'Pick a place: an arrow shows you the way', es: 'Elige un lugar: una flecha te enseña el camino' },
+  'warfare.world.going': { en: 'Follow the arrow to {{place}}', es: 'Sigue la flecha: {{place}}' },
 };

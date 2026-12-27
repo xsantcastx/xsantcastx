@@ -92,6 +92,7 @@ import { madeLook, savedLook } from './zombie-closet';
 import { battleStart, type BattleView, battleView, hiveHp, ownCrowd, SEATS, sideIn, SIDES, zoneDef } from '../sim/battle';
 import { safeBase } from '../sim/battle-map';
 import { type BuildKind, BUILDS, maxHpOf, place as putUp } from '../sim/buildings';
+import type { Whereabouts } from '../world-map.component';
 import { GATE_REACH, gateAt, GATES, type Mode, type Place, type Trip } from '../sim/places';
 import { BOSSES, secretNews, siegeNotice, type SiegeScreen, siegeScreen } from './siege-view';
 import { ANVIL, anvilAt, ashOf, atAnvil, type Forged, forge, levelInHand, nextCost, payAsh } from '../sim/anvil';
@@ -171,6 +172,8 @@ export interface GameHost {
   t: (key: string, vars?: Record<string, string | number>) => string;
   touch: boolean;
   onMenu: () => void;
+  /** The world on a map (world-map.component.ts). */
+  onWorld: () => void;
   /** Your soldier and the city can be shown (scene3d.ts `ready`): lift the loading cover. */
   onReady: () => void;
   /** What the heal button would use, how many you hold, and whether you need it now; null with none. */
@@ -361,6 +364,8 @@ export class WarfareGame {
   /** The point picked in the Locker: an arrow leads there until it is yours. And your own point under attack, until when. */
   private going: string | null = null;
   private alarm: { site: string; until: number } | null = null;
+  /** The place picked on the World page: an arrow leads to its gate (or home to Haven) until you are there. */
+  private bound: Place | null = null;
   /** Prices on heads as you may know them (bounty-view.ts), read twice a second. */
   private wanted: Wanted[] = [];
   private wantedAt = -1;
@@ -657,6 +662,15 @@ export class WarfareGame {
 
   /** From the War tab: an arrow to this point (or stop), another banner, a day's skin on the gun in hand, and the map. */
   goTo(site: string): void { this.going = this.going === site ? null : site; }
+  /** From the World page: an arrow to this place's gate (or stop); and what the page shows. */
+  head(to: Place): void { this.bound = this.bound === to ? null : to; }
+  whereabouts(): Whereabouts { return { here: this.host.mode, out: Math.hypot(this.me.x - MAP_PX / 2, this.me.y - MAP_PX / 2) >= HAVEN_RADIUS, to: this.boundFor() && this.bound }; }
+  private boundFor(): { x: number; y: number } | null {
+    const at = this.bound === 'war' ? { x: MAP_PX / 2, y: MAP_PX / 2 } : GATES.find(g => g.id === this.bound);
+    if (at && Math.hypot(at.x - this.me.x, at.y - this.me.y) >= (this.bound === 'war' ? HAVEN_RADIUS : GATE_REACH)) return at;
+    this.bound = null; // there
+    return null;
+  }
   fly(id: string): void { this.trade({ op: 'banner', id }); }
   wearDay(id: string): void { this.trade({ op: 'paint', hand: this.me.active, id }); }
   warMap(cv: HTMLCanvasElement): void { paintMap(cv, this.world, this.me, [], [], false); }
@@ -2305,6 +2319,8 @@ export class WarfareGame {
     const home = (color: string, key: string | null) => out.push({ x: c, y: c, color, label: key ? t(key, { m: m(c, c) }) : '', named: true });
     if (!inHaven && me.infection) home('150, 220, 90', 'warfare.way.ivy');
     else if (!inHaven && me.hp < HURT_HP) home('240, 120, 90', 'warfare.way.haven');
+    const to = this.boundFor();
+    if (to && !out.some(p => p.x === to.x && p.y === to.y)) out.push({ x: to.x, y: to.y, color: '95, 212, 196', label: t('warfare.way.prey', { name: t(`warfare.place.${this.bound}`), m: m(to.x, to.y) }), named: true });
     // A head in your bag goes to the Judge; otherwise the one you picked at the board: their body, themselves in sight, or the last report.
     if (!out.length && this.carrying().length) {
       out.push({ x: JUDGE.x, y: JUDGE.y, color: MARK_COLOR.head, label: t('warfare.way.judge', { m: m(JUDGE.x, JUDGE.y) }) });
@@ -3051,6 +3067,7 @@ export class WarfareGame {
       if (e.code === 'KeyE' && !e.repeat) this.pressedUse = true;
       if (e.code === 'KeyQ') this.pressedSwap = this.me.active === 0 ? 1 : 0;
       if (e.code === 'KeyC') this.pressedStance = this.me.stance === 'crouch' ? 'stand' : 'crouch';
+      if (e.code === 'KeyM' && !e.repeat && !this.hasMap()) { this.host.onWorld(); return; }
       if (e.code === 'KeyM' && this.hasMap()) this.mapOpen = !this.mapOpen;
       if (this.bag.key(e.code)) return;
       if (e.code === 'KeyB' || e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); this.bag.setOpen(!this.bag.isOpen); }
