@@ -440,7 +440,7 @@ export class WarScene {
       const half = (EXIT_WIDTH / 2 + TILE * 0.45) / r;
       for (const a of [gate.angle - half, gate.angle + half]) {
         const bx = (z.x + Math.cos(a) * r) / TILE, bz = (z.y + Math.sin(a) * r) / TILE;
-        if (!battle && GATES.some(q => Math.hypot(q.x / TILE - bx, q.y / TILE - bz) < 1.6)) continue; // that gate has its own light, and a fire would stand in its way
+        if (!battle && GATES.some(q => Math.hypot(q.x / TILE - bx, q.y / TILE - bz) < 2)) continue; // that gate has its own light, and a fire would stand in its way
         const b = new Mesh(bowl, iron); b.position.set(bx, 0.25, bz); b.castShadow = true;
         const c = new Mesh(coal, ember); c.position.set(bx, 0.5, bz);
         const glow = new Sprite(glowMat); glow.position.set(bx, 0.8, bz); glow.scale.set(1.6, 1.6, 1);
