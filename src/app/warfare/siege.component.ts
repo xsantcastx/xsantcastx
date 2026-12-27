@@ -1,5 +1,5 @@
 /**
- * siege.component.ts: Zombies vs Humans on the page (rules: sim/siege.ts, words: client/siege-view.ts). Before dusk one
+ * siege.component.ts: the Long Night (Zombies vs Humans) on the page (rules: sim/siege.ts, words: client/siege-view.ts). Before dusk one
  * button: be the first zombie. After the night the result: who won, who lasted longest, and when the next one starts.
  */
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';

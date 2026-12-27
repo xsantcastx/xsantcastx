@@ -5,7 +5,8 @@ and sleeps when nobody plays: [DEPLOY.md](DEPLOY.md).** Only the live site uses 
 
 - **Colyseus 0.18** (`@colyseus/core` + `@colyseus/ws-transport`), Node 24, TypeScript.
 - **One room = one front** of up to 100 soldiers on Ashfall (room name `front`; `joinOrCreate` fills a
-  front before opening the next one).
+  front before opening the next one). Three of Haven's gates lead to rooms of their own on the same server: `raid`, `siege`
+  (the Long Night) and `battle` (the Front). It is one game and one soldier: `docs/handoff/warfare-one-world.md`.
 - **Same rules as the client:** it compiles and runs `src/app/warfare/sim/` (pure TS) directly. A balance
   change in `sim/rules.ts` changes both sides at once.
 - **The server decides everything.** It steps the sim at a fixed 60 Hz; clients send inputs only
@@ -45,8 +46,9 @@ and sleeps when nobody plays: [DEPLOY.md](DEPLOY.md).** Only the live site uses 
 | File | What it does |
 | --- | --- |
 | `api/front.ts` | The starter (a Vercel Function): wakes the server, and puts it to sleep. |
-| `src/index.ts` | Boot: env config, `Server` + WebSocket transport, defines the `front` room. |
+| `src/index.ts` | Boot: env config, `Server` + WebSocket transport, defines the four rooms. |
 | `src/front-room.ts` | The room: input queue, rate limit, fixed 60 Hz step, 15 Hz snapshots, who is who, saves, ledger flush. |
+| `src/raid-room.ts`, `src/siege-room.ts`, `src/battle-room.ts` | The Raid, the Long Night and the Front: what they do differently from a front. |
 | `src/visibility.ts` | Per-client snapshot: `canSee` filter for soldiers, Walkers and events. |
 | `src/ledger-sink.ts` | `LedgerSink` interface, `JsonlFileSink`, `MemorySink` (tests). |
 | `src/soldier-store.ts` | Saved soldiers: files, memory, and the vault that retries. |

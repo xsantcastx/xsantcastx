@@ -1,4 +1,4 @@
-/** bring.ts — the gun you built in the war, kept in this browser so that the other modes start with a copy (sim/bring.ts). */
+/** bring.ts — the gun you built in the war, kept in this browser so that the Long Night and the Front start with a copy (sim/bring.ts). */
 import { equipped } from '../sim/inventory';
 import { GEAR_SLOTS } from '../sim/items';
 import { levelOf } from '../sim/skills';

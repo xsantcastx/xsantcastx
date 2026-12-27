@@ -1,5 +1,5 @@
 /**
- * battle.component.ts: the zone battle on the page (rules: sim/battle.ts, words: client/battle-view.ts). Before it starts,
+ * battle.component.ts: the Front (the zone battle) on the page (rules: sim/battle.ts, words: client/battle-view.ts). Before it starts,
  * which side; in the fight the score, and at most three big cards that say what a press does where you stand; then the
  * result. Everything is one press, and its key stands on it.
  */

@@ -10,6 +10,8 @@ date: 2026-12-24
 
 # Zone Battle and the hive
 
+> Since 2026-12-27 this is **the Front**, a place in the one world: the north gate in Haven leads there ([one-world.md](one-world.md)).
+
 ## Player fantasy
 
 "I had two nests at the Hive Gate and nine monsters. I pressed Attack, they went over the sandbags, and the turret that had
@@ -21,7 +23,7 @@ like 10-year-olds just to click here, here, here, and that's it".)
 
 ## How it plays
 
-1. Press play and choose Zone Battle. Three sides of six, players first and bots in the other places.
+1. Walk through the north gate in Haven. (Until 2026-12-27: a choice after Play.) Three sides of six, players first and bots in the other places.
 2. Twenty seconds to pick a side: Humans (guns and turrets), the Hive (claws and monsters) or the Robots (guns and
    machines).
 3. Follow the arrow and stand in a circle until it is yours. Zones pay power, and so do kills.
@@ -59,7 +61,8 @@ hard they hit.
 Humans and robots start every life with a copy of the gun they built in the war (`sim/bring.ts`), and everybody sees the zombie you
 made.
 
-Nothing is saved or taken home: no Scrap, no loot, no levels, and the soldier of the war is not touched.
+No loot goes home and nothing is lost. Since 2026-12-27 a battle pays Scrap and experience onto your soldier (`battlePay`,
+`sim/trip.ts`); before, it paid nothing.
 
 ## Meaning
 
@@ -86,4 +89,3 @@ Nothing is saved or taken home: no Scrap, no loot, no levels, and the soldier of
 ## Open questions
 
 - Balance is measured with bots only. Watch who wins when people play.
-- The mode picture still shows only humans and the hive.

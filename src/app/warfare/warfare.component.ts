@@ -308,7 +308,7 @@ export class WarfareComponent {
     afterNextRender(() => this.enter(to, from === 'war' ? null : from), { injector: this.injector });
   }
 
-  /** Into the world of this place. Your base has a page of its own (frontier.component.ts), shown by the template. */
+  /** Into the world of this place. Your base has a component of its own (frontier.component.ts), shown by the template. */
   private enter(place: Place, from: Trip | null = null): void {
     this.place.set(place);
     sawPlace(place);

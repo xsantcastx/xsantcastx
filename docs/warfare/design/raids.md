@@ -10,6 +10,8 @@ date: 2026-12-24
 
 # Raids you escape from
 
+> Since 2026-12-27 the Raid is a place in the one world: the east gate in Haven leads there ([one-world.md](one-world.md)).
+
 ## Player fantasy
 
 "I had a thermal scope in the bag, forty seconds of air and somebody's footsteps behind me. I stood in the green smoke

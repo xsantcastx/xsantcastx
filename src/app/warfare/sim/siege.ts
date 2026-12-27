@@ -11,8 +11,8 @@
  *
  * When the result has been read the next night begins by itself, with the same people: friends stay together.
  *
- * It runs on the war's own world: `World.siege` is set and world.ts leaves the war's clockwork out. Nothing here is
- * saved or taken home. Pure TypeScript, no DOM; only types come from world.ts, which lends what it needs.
+ * It runs on the war's own world: `World.siege` is set and world.ts leaves the war's clockwork out. Nothing you
+ * find here is saved or taken home; what the night pays your soldier is in sim/trip.ts. Pure TypeScript, no DOM; only types come from world.ts, which lends what it needs.
  */
 import { ammoFor, itemDef } from './items';
 import { addToBag } from './inventory';

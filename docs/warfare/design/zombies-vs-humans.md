@@ -10,6 +10,8 @@ date: 2026-12-24
 
 # Zombies vs Humans
 
+> Since 2026-12-27 this is **the Long Night**, a place in the one world: the south gate in Haven leads there ([one-world.md](one-world.md)).
+
 ## Player fantasy
 
 "There were twelve of us in the street and somebody was going to turn. At four minutes there were five of us behind a
@@ -20,7 +22,7 @@ some zombies styles of call of duty".)
 
 ## How it plays
 
-1. Press play and choose: The War, or Zombies vs Humans. The last one played is lit.
+1. Walk through the south gate in Haven. (Until 2026-12-27: a choice after Play.)
 2. Twelve soldiers in a walled-off part of Ashfall, players first and bots in the other places. Half a minute to find a
    door. Anybody may ask to be the first zombie.
 3. Night falls and one or two of them turn. Whoever dies joins the dead for the rest of the night; the dead who are shot
@@ -55,7 +57,8 @@ All in `SIEGE` and `DEAD` (`sim/siege.ts`), each with its reason beside it.
 You start each night with a copy of the gun you built in the war: its attachments, its finish, full rounds and a
 torch in the place of whatever sat on its side (`sim/bring.ts`). Friends see the zombie you made when you turn.
 
-Nothing is saved or taken home: no Scrap, no loot, no record, and today's kills of the war do not move.
+No loot goes home and nothing is lost; today's kills of the war do not move. Since 2026-12-27 the night pays Scrap and
+experience onto your soldier (`siegePay`, `sim/trip.ts`); before, it paid nothing.
 
 ## Meaning
 
@@ -70,7 +73,7 @@ Nothing is saved or taken home: no Scrap, no loot, no record, and today's kills 
 
 ## Departments touched
 
-- Client: `mode-picker.component.ts`, `siege.component.ts`, `client/siege-view.ts`, `client/game.ts`.
+- Client: `siege.component.ts`, `client/siege-view.ts`, `client/game.ts`.
 - Server: `game-server/src/siege-room.ts`, a room of its own (`siege`). No new protocol number: an older server has no
   such room and the page plays the bots.
 - Netcode: the round itself, twice a second and only when it changed.

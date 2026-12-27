@@ -12,7 +12,18 @@ comment saying why it is that value. Examples: `rotating-outposts.md` (shipped),
 - `npm run studio -- design numbers` shows what gun numbers mean in play (DPS, shots and time to kill per tier).
 
 **Gates:** `cards` (sections, owner call, status; no work on an idea without the owner's Yes),
-`rules-explained` (warns for each number in rules.ts with no reason written down).
+`one-world` (Warfare stays one game, below), `rules-explained` (warns for each number in rules.ts with no reason written down).
+
+**A new place, or a new way to play** (owner, 2026-12-27: "it should only be one"; card `one-world.md`)
+There is one Play button and it leads to Haven. First ask whether the idea fits inside a place there is. If it needs ground of
+its own, it is a place, and `one-world` fails until it has all of these:
+1. a line in `TRIPS` and one gate in `HAVEN_GATES` (`sim/places.ts`), which a soldier can walk to on the real map;
+2. its name and what you do there, English and Spanish (`warfare-places.i18n.ts`);
+3. `<app-warfare-<id> … (leave)="goHome()">`, whose page (`<id>.component.ts`) has a "Back to Haven" button;
+4. a row in the table of `one-world.md`: what it pays and what is at stake.
+
+It also fails on a `createWorld` mode without a gate, on a route under `play/warfare` that does more than redirect, and on a
+link elsewhere on the site that skips Haven. Logic: `lib/places.ts`.
 
 **How to deliver**
 1. Check the ideas board: the owner said Yes. If not, add it as Pending and stop.

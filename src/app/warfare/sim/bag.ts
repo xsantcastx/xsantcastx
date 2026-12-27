@@ -63,7 +63,7 @@ export type BagOp =
   | { op: 'paint'; hand: 0 | 1; id: string }
   /** Name one of your guns (empty: its model's name again). */
   | { op: 'name'; uid: number; name: string }
-  // What you bring into a round of the other modes (sim/bring.ts).
+  // What you bring into the Long Night or the Front (sim/bring.ts).
   | BringOp
   | { op: 'banner'; id: string }
   | { op: 'pet'; id: PetId | null }
