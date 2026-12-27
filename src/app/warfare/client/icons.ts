@@ -1,3 +1,4 @@
+import type { Place } from '../sim/places';
 import type { FormId } from '../sim/skill-tree';
 
 /** The phone buttons' signs, drawn in 24x24. From Material Design Icons (pictogrammers.com, Apache 2.0). */
@@ -12,6 +13,15 @@ export const ICONS = {
   world: 'M15,19L9,16.89V5L15,7.11M20.5,3C20.44,3 20.39,3 20.34,3L15,5.1L9,3L3.36,4.9C3.15,4.97 3,5.15 3,5.38V20.5A0.5,0.5 0 0,0 3.5,21C3.55,21 3.61,21 3.66,20.97L9,18.9L15,21L20.64,19.1C20.85,19 21,18.85 21,18.62V3.5A0.5,0.5 0 0,0 20.5,3Z',
   stance: 'M12,2A2,2 0 0,1 14,4A2,2 0 0,1 12,6A2,2 0 0,1 10,4A2,2 0 0,1 12,2M10.5,7H13.5A2,2 0 0,1 15.5,9V14.5H14V22H10V14.5H8.5V9A2,2 0 0,1 10.5,7Z',
 } as const;
+
+/** The five places' signs, drawn in 24x24 for Warfare: the camp fire, a gas mask, a moon over stakes, three flags, a house with a flag. */
+export const PLACE_ICONS: Readonly<Record<Place, string>> = {
+  war: 'M12.6 1C13.2 4.2 18 6.6 18 11.2C18 14.6 15.4 17 12 17C8.6 17 6 14.6 6 11.2C6 9 7.2 7.4 8.4 6.2C8.6 7.6 9.2 8.4 10 8.8C9.8 5.8 10.8 3 12.6 1ZM12.2 9.4C11.8 11 9.8 11.6 9.8 13.4C9.8 14.7 10.8 15.6 12 15.6C13.3 15.6 14.3 14.7 14.3 13.4C14.3 11.7 12.8 11 12.2 9.4ZM2.6 17.2L12 19.4L21.4 17.2L22 19.6L16.2 21L22 22.2L21.4 24L12 22L2.6 24L2 22.2L7.8 21L2 19.6Z',
+  raid: 'M12 1.5C6.8 1.5 3.5 5 3.5 9.8V13.5L1 15V20L5 21.5L7.6 18.2C8 21 9.6 22.5 12 22.5C14.4 22.5 16 21 16.4 18.2L19 21.5L23 20V15L20.5 13.5V9.8C20.5 5 17.2 1.5 12 1.5ZM8.2 7.4A2.9 2.9 0 1 1 8.2 13.2A2.9 2.9 0 1 1 8.2 7.4ZM15.8 7.4A2.9 2.9 0 1 1 15.8 13.2A2.9 2.9 0 1 1 15.8 7.4ZM9.4 15.8H14.6V17.2H9.4ZM9.7 18.6H14.3V20H9.7Z',
+  siege: 'M13.8 1A6.3 6.3 0 1 0 18.6 9.2A5.6 5.6 0 0 1 13.8 1ZM1 24V16.5L3.2 12L5.4 16.5V18H6.9V16.5L9.1 13.6L11 16.5V18H13V16.5L14.9 13.6L17.1 16.5V18H18.6V16.5L20.8 12L23 16.5V24H18.6V21H17.1V24H13V21H11V24H6.9V21H5.4V24Z',
+  battle: 'M8.8 1H10.4V1.6H16.4L14.6 4.8L16.4 8H10.4V23H8.8ZM1 7H2.6V7.6H8L6.4 10.4L8 13.2H2.6V23H1ZM16.4 9H18V9.6H23.4L21.8 12.4L23.4 15.2H18V23H16.4Z',
+  base: 'M11 0.8H12.6L18.4 3L12.6 5.2V7L22.6 14.2L21.4 16L20 15V23H14.6V16.4H9.4V23H4V15L2.6 16L1.4 14.2L11 7Z',
+};
 
 /** What stands on each war banner (sim/territory.ts BANNERS), from the same set. */
 export const BANNER_MARKS: Readonly<Record<string, string>> = {

@@ -17,13 +17,13 @@ export const TRIPS: readonly Trip[] = ['raid', 'siege', 'base', 'battle'];
 
 /**
  * The gates, in tiles from Haven's centre: each stands beside the street that leads that way, clear of its exit lane
- * (places.spec.ts). East the walled-off district, south the fence the dead come to, west the open land, north the front.
+ * (places.spec.ts) and not in front of one another from the camera, which looks down from +x +y. East the walled-off district, south the fence the dead come to, west the open land, north the front.
  */
 export const HAVEN_GATES: readonly { id: Trip; dx: number; dy: number; rot: number }[] = [
-  { id: 'raid', dx: 5.7, dy: -2.6, rot: Math.PI / 4 },
+  { id: 'raid', dx: 6.6, dy: -2.3, rot: Math.PI / 4 },
   { id: 'siege', dx: 2.2, dy: 5.7, rot: Math.PI / 4 },
   { id: 'base', dx: -5.6, dy: 2.2, rot: Math.PI / 4 },
-  { id: 'battle', dx: 2, dy: -5.6, rot: Math.PI / 4 },
+  { id: 'battle', dx: 3.4, dy: -6.2, rot: Math.PI / 4 },
 ];
 /** The gates on the map (px). */
 export const GATES = HAVEN_GATES.map(g => ({ id: g.id, x: MAP_PX / 2 + g.dx * TILE, y: MAP_PX / 2 + g.dy * TILE }));

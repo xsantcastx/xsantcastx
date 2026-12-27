@@ -51,7 +51,7 @@ The genre's own answer to "too many modes": Destiny's Tower and Deep Rock Galact
 
 ## Code
 
-`sim/places.ts` (places, gates), `sim/trip.ts` (pay), `client/travel.ts` (address), `sim/road.ts` (arriving and leaving), `warfare.component.ts` `travel()`
+`sim/places.ts` (places, gates), `client/gates3d.ts` (how the gates look), `sim/trip.ts` (pay), `client/travel.ts` (address), `sim/road.ts` (arriving and leaving), `warfare.component.ts` `travel()`
 (one page, one trip at a time, each with its own canvases), `warfare-places.i18n.ts` (words).
 
 ## What each place pays

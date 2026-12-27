@@ -93,6 +93,7 @@ import { battleStart, type BattleView, battleView, hiveHp, ownCrowd, SEATS, side
 import { safeBase } from '../sim/battle-map';
 import { type BuildKind, BUILDS, maxHpOf, place as putUp } from '../sim/buildings';
 import type { Whereabouts } from '../world-map.component';
+import { GATE_INK, GATE_TOP } from './gates3d';
 import { GATE_REACH, gateAt, GATES, type Mode, type Place, type Trip } from '../sim/places';
 import { BOSSES, secretNews, siegeNotice, type SiegeScreen, siegeScreen } from './siege-view';
 import { ANVIL, anvilAt, ashOf, atAnvil, type Forged, forge, levelInHand, nextCost, payAsh } from '../sim/anvil';
@@ -2035,6 +2036,12 @@ export class WarfareGame {
       this.tag(this.host.t(`warfare.keeper.${k.id}`), p.x, p.y - 5, '#f0d6a0');
     }
     if (this.me.inSafe && this.onScreen(STASH_AT.x, STASH_AT.y)) { const p = this.view.toScreen(STASH_AT.x, STASH_AT.y, 1.1); this.tag(this.host.t('warfare.stash.title'), p.x, p.y - 5, '#f0d6a0'); }
+    const here = this.atRoad(); // at one gate, the names of the others would only be in the way
+    if (this.war && !this.world.raid && this.me.inSafe) for (const q of GATES) {
+      if ((here && here !== q.id) || !this.onScreen(q.x, q.y)) continue;
+      const p = this.view.toScreen(q.x, q.y, GATE_TOP[q.id]);
+      this.tag(this.host.t(`warfare.place.${q.id}`), p.x, p.y - 5, GATE_INK[q.id]);
+    }
     // Your party: a teal tag even out of sight (their position is shared with you, nothing else).
     for (const m of party?.members ?? []) {
       if (m.me || !m.alive) continue;
