@@ -255,4 +255,10 @@ h2 { font-size: 28px; line-height: 1.15; text-align: center; color: var(--gold);
   .fr-sides { padding: 62px 10px 8px; gap: 9px; }
   .fr-sides .fr-ask { font-size: 23px; }
   .fr-side { height: 21.5vh; }
+  .fr-side b { font-size: 19px; }
+  .fr-side small { font-size: 16px; }
+  .fr-draft { gap: 7px; }
+  .fr-mut { height: 106px; padding: 8px 14px; }
+  .fr-over-all { gap: 10px; }
+  .fr-note { font-size: 17px; }
 }
