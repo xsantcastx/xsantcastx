@@ -15,7 +15,7 @@
       <button type="button" class="fr-icon named" [class.on]="h.map" (click)="game!.toggleMap()" data-testid="fr-map"><svg viewBox="0 0 24 24"><path [attr.d]="signs.map"/></svg><small>{{ t('frontier.map') }}</small></button>
     }
     <button type="button" class="fr-icon" (click)="sound()" [attr.aria-label]="t('frontier.sound')" [attr.aria-pressed]="!muted()"><svg viewBox="0 0 24 24"><path [attr.d]="muted() ? signs.mute : signs.sound"/></svg></button>
-    <a class="fr-icon" routerLink="/play" data-testid="fr-exit" [attr.aria-label]="t('frontier.exit')"><svg viewBox="0 0 24 24"><path [attr.d]="signs.exit"/></svg></a>
+    <button type="button" class="fr-icon" (click)="leave.emit()" data-testid="fr-exit" [attr.aria-label]="t('warfare.place.home')" [title]="t('warfare.place.home')"><svg viewBox="0 0 24 24"><path [attr.d]="signs.exit"/></svg></button>
   </div>
 
   @switch (h.phase) {

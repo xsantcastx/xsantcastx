@@ -2,11 +2,10 @@
  * siege.component.ts: Zombies vs Humans on the page (rules: sim/siege.ts, words: client/siege-view.ts). Before dusk one
  * button: be the first zombie. After the night the result: who won, who lasted longest, and when the next one starts.
  */
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { TranslationService } from '../translation.service';
 import type { SiegeScreen } from './client/siege-view';
 import type { SiegeOp } from './sim/siege';
-import { askMode } from './mode-picker.component';
 
 @Component({
   selector: 'app-warfare-siege',
@@ -30,7 +29,7 @@ import { askMode } from './mode-picker.component';
           }
         </table>
         <div class="g-foot">
-          <button type="button" data-testid="wf-mode-change" (click)="change()">{{ t('warfare.mode.change') }}</button>
+          <button type="button" data-testid="wf-home" (click)="leave.emit()">{{ t('warfare.place.home') }}</button>
           @if (v.alone) { <button type="button" class="g-go" data-testid="wf-again" (click)="act()({ op: 'siege', do: 'again' })">{{ t('warfare.siege.playAgain', { s: v.next }) }}</button> }
           @else { <p role="status">{{ t('warfare.siege.next', { s: v.next }) }}</p> }
         </div>
@@ -43,7 +42,8 @@ export class WarfareSiegeComponent {
   readonly view = input.required<SiegeScreen>();
   readonly touch = input(false);
   readonly act = input.required<(op: SiegeOp) => void>();
-  readonly change = askMode;
+  /** Back to Haven. */
+  readonly leave = output();
   t(key: string, vars?: Record<string, string | number>): string { return this.i18n.translate(key, vars); }
   clock(s: number): string { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 }

@@ -84,7 +84,7 @@ import { madeLook, savedLook } from './zombie-closet';
 import { battleStart, type BattleView, battleView, hiveHp, ownCrowd, SEATS, sideIn, SIDES, zoneDef } from '../sim/battle';
 import { safeBase } from '../sim/battle-map';
 import { type BuildKind, BUILDS, maxHpOf, place as putUp } from '../sim/buildings';
-import type { Mode } from '../mode-picker.component';
+import { GATE_REACH, gateAt, GATES, type Mode, type Place, type Trip } from '../sim/places';
 import { BOSSES, secretNews, siegeNotice, type SiegeScreen, siegeScreen } from './siege-view';
 import { ANVIL, anvilAt, ashOf, atAnvil, type Forged, forge, levelInHand, nextCost, payAsh } from '../sim/anvil';
 import { lanternHere, secretFall } from '../sim/secret';
@@ -149,6 +149,8 @@ const ROSE_LINE_S = 5;
 export interface GameHost {
   /** The war; a round of Zombies vs Humans (sim/siege.ts) or a zone battle (sim/battle.ts), worlds of their own that nothing is saved from; or the Raid (sim/raid.ts: the soldier of the war, elsewhere). */
   mode: Mode;
+  /** Through a gate in Haven, or home again: the page puts this world away and opens that one. */
+  onTravel: (to: Place) => void;
   /** Zombies vs Humans: the choice before dusk and the result; null in between. */
   onSiege: (v: SiegeScreen | null) => void;
   /** A zone battle: the sides, the score and what you can press, the result. */
@@ -640,7 +642,7 @@ export class WarfareGame {
     if (!this.trades) return null;
     // Two of them can be in reach: the nearer one answers.
     const far = (k: { x: number; y: number }) => Math.hypot(this.me.x - k.x, this.me.y - k.y);
-    const k = KEEPERS.filter(q => q.id !== 'ivy' && far(q) < Math.min(KEEPER_REACH, far(STASH_AT))).sort((a, b) => far(a) - far(b))[0];
+    const k = KEEPERS.filter(q => q.id !== 'ivy' && far(q) < Math.min(KEEPER_REACH, far(STASH_AT), ...GATES.map(far).filter(d => d < GATE_REACH))).sort((a, b) => far(a) - far(b))[0];
     return (k?.id as Exclude<KeeperId, 'ivy'> | undefined) ?? null;
   }
 
@@ -652,9 +654,17 @@ export class WarfareGame {
 
   /** What the use key does where you stand in Haven, before doors and crates. */
   private useHere(): (() => void) | null {
-    const k = this.atKeeper(), p = this.atWall();
-    return k ? () => this.talk(k) : this.atStash() ? () => this.openStash() : p ? () => this.read(p) : null;
+    const k = this.atKeeper(), p = this.atWall(), to = this.atRoad();
+    return k ? () => this.talk(k) : to ? () => this.travel(to) : this.atStash() ? () => this.openStash() : p ? () => this.read(p) : null;
   }
+
+  /** At one of Haven's gates, free to go: no fight behind you, and nobody nearer to talk to. */
+  private atRoad(): Trip | null {
+    const { me } = this;
+    return this.war && !this.world.raid && this.trades && this.world.time >= me.combatUntil && !this.atKeeper() ? gateAt(me.x, me.y) : null;
+  }
+  /** On a phone a beat later, as at Mags', or the tap's click lands on what opens there. */
+  travel(to: Place): void { this.letGo(); this.save(); setTimeout(() => this.host.onTravel(to), this.host.touch ? 300 : 0); }
 
   private openStash(): void {
     this.keys.clear();
@@ -2094,7 +2104,7 @@ export class WarfareGame {
       if (!me.inSafe) this.drawStashes();
       if (this.war && !this.world.raid) this.drawPoint();
       this.drawHunger();
-      if (!this.drawAnvilHint() && !this.drawTalkHint() && !this.drawStashHint() && !this.drawWallHint() && !this.drawCrateHint() && !this.drawHeadHint() && !this.drawLootHint()) this.drawDoorHint();
+      if (!this.drawAnvilHint() && !this.drawTalkHint() && !this.drawRoadHint() && !this.drawStashHint() && !this.drawWallHint() && !this.drawCrateHint() && !this.drawHeadHint() && !this.drawLootHint()) this.drawDoorHint();
       this.drawHeal();
       this.drawGains();
       this.drawWays(now);
@@ -2299,6 +2309,13 @@ export class WarfareGame {
     const id = this.atKeeper(), k = KEEPERS.find(q => q.id === id);
     if (!k) return false;
     if (!this.bag.isTrading) this.prompt(k.x, k.y, -0.45, 'E', this.host.t(TALK[id!]));
+    return true;
+  }
+
+  private drawRoadHint(): boolean {
+    const to = this.atRoad(), g = GATES.find(q => q.id === to);
+    if (!g) return false;
+    this.prompt(g.x, g.y, -0.45, 'E', this.host.t('warfare.place.go', { place: this.host.t(`warfare.place.${to}`) }));
     return true;
   }
 
@@ -3303,6 +3320,8 @@ export class WarfareGame {
       /** Stand beside a keeper in Haven. */
       goKeeper: (id: KeeperId) => { const k = KEEPERS.find(q => q.id === id)!; Object.assign(this.me, { x: k.x + TILE * 0.9, y: k.y - TILE * 0.5, inSafe: true, combatUntil: 0 }); this.camX = this.me.x; this.camY = this.me.y; },
       /** Stand at your stash in Haven. */
+      goGate: (id: Trip) => { const g = GATES.find(q => q.id === id)!; Object.assign(this.me, { x: g.x, y: g.y + TILE * 0.9, inSafe: true, combatUntil: 0 }); this.camX = this.me.x; this.camY = this.me.y; },
+      travel: (to: Place) => this.travel(to),
       goStash: () => { Object.assign(this.me, { x: STASH_AT.x, y: STASH_AT.y + TILE * 1.2, inSafe: true, combatUntil: 0 }); this.camX = this.me.x; this.camY = this.me.y; },
       stash: () => this.stashView(),
       scrap: (n: number) => { this.me.scrap = n; },

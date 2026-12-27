@@ -5,6 +5,7 @@
  * (owner's playtest: zombies walked through the cover he hid behind).
  */
 import { BLOCK, isSolid, ROAD, rng, Tile, tileAt, type WarMap } from './map';
+import { HAVEN_GATES } from './places';
 import { DOOR_CLEAR, EXIT_MAX, EXIT_MIN_APART, EXIT_RUN, EXIT_WIDTH, HAVEN_BOARD, HAVEN_HALL, HAVEN_KEEPERS, HAVEN_LEADERS, HAVEN_SCREEN, HAVEN_STASH, MAP_PX, PIT, TILE, warZones } from './rules';
 
 /** A prop in tile units: centre (x, z), turn about the vertical, scale. */
@@ -108,6 +109,8 @@ export function placeProps(dug: WarMap, seed = 7): Props {
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.3;
     const rad = hr - 1.4;
+    // Where a gate to another place stands there are no stacks.
+    if (!battle && HAVEN_GATES.some(g => Math.hypot(g.dx - Math.cos(a) * rad, g.dy - Math.sin(a) * rad) < 1.6)) continue;
     camps.push({ x: hx + Math.cos(a) * rad, z: hz + Math.sin(a) * rad, rot: -a + Math.PI / 2, s: 1 });
   }
 
@@ -239,11 +242,12 @@ export function coverOf(p: Props): Cover[] {
   add('keeper', HAVEN_KEEPERS.map(k => ({ x: MAP_PX / 2 / TILE + k.dx, z: MAP_PX / 2 / TILE + k.dy, rot: 0, s: 1 })));
   add('board', [HAVEN_BOARD, HAVEN_LEADERS, HAVEN_SCREEN].map(b => ({ x: MAP_PX / 2 / TILE + b.dx, z: MAP_PX / 2 / TILE + b.dy, rot: b.rot, s: 1 })));
   add('statue', [{ x: MAP_PX / 2 / TILE + HAVEN_HALL.dx, z: MAP_PX / 2 / TILE + HAVEN_HALL.dy, rot: HAVEN_HALL.rot, s: 1 }]);
+  add('gate', HAVEN_GATES.map(g => ({ x: MAP_PX / 2 / TILE + g.dx, z: MAP_PX / 2 / TILE + g.dy, rot: g.rot, s: 1 })));
   add('stash', [{ x: MAP_PX / 2 / TILE + HAVEN_STASH.dx, z: MAP_PX / 2 / TILE + HAVEN_STASH.dy, rot: HAVEN_STASH.rot, s: 1 }]);
   return out;
 }
 
-type PropKind = 'car' | 'bags' | 'hog' | 'lamp' | 'tent' | 'camp' | 'pit' | 'keeper' | 'board' | 'statue' | 'heart' | 'stash';
+type PropKind = 'car' | 'bags' | 'hog' | 'lamp' | 'tent' | 'camp' | 'pit' | 'keeper' | 'board' | 'statue' | 'heart' | 'stash' | 'gate';
 
 /** One solid prop's circles, sized to what is drawn: a body bumps what it can see, never air beside it. */
 function circlesOf(kind: PropKind, q: Placed): Cover[] {
@@ -265,6 +269,7 @@ function circlesOf(kind: PropKind, q: Placed): Cover[] {
     case 'keeper': return along([0], 0.3, 0.95);
     case 'board': return along([-0.75, -0.25, 0.25, 0.75], 0.22, 2);
     case 'statue': return along([0], 0.65, 1.9);
+    case 'gate': return along([-0.75, 0.75], 0.18, 2.2);
     case 'stash': return along([-0.28, 0.28], 0.3, 0.45);
   }
 }

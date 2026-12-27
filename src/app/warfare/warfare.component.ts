@@ -15,11 +15,12 @@ import { bagArtVars, loadStonePhoto } from './client/bag-art';
 import { gunGlow } from './client/gun-style';
 import { cornerUrl, ironUrl, paperBloodUrl, paperUrl, wearUrl } from './client/grime';
 import {
-  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, NgZone, signal, viewChild, viewChildren,
+  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, NgZone, signal, viewChild, viewChildren,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslationService } from '../translation.service';
 import { WARFARE_I18N } from './warfare.i18n';
+import { WARFARE_PLACES_I18N } from './warfare-places.i18n';
 import { WARFARE_BATTLE_I18N } from './warfare-battle.i18n';
 import { WarfareBattleComponent } from './battle.component';
 import type { BattleScreen } from './client/battle-view';
@@ -43,7 +44,9 @@ import type { SiegeOp } from './sim/siege';
 import type { ArenaView } from './client/arena-view';
 import { WarfareArenaComponent } from './arena.component';
 import type { ArenaOp } from './sim/arena';
-import { askMode, keepMode, type Mode, modeFromUrl, WarfareModePickerComponent } from './mode-picker.component';
+import { FrontierComponent } from './frontier/frontier.component';
+import { keepPlace, placeFromUrl } from './client/travel';
+import type { Mode, Place } from './sim/places';
 import { WarfareSiegeComponent } from './siege.component';
 import type { SiegeScreen } from './client/siege-view';
 import type { RaidOp } from './sim/raid';
@@ -66,7 +69,7 @@ function secondThumb(e: PointerEvent): void {
 @Component({
   selector: 'app-warfare',
   standalone: true,
-  imports: [RouterLink, WarfareArenaComponent, WarfareBattleComponent, WarfareGunsmithComponent, WarfareMarketComponent, WarfareModePickerComponent, WarfareRaidComponent, WarfareSiegeComponent, WarfareWatchComponent, WarfareZombieMakerComponent],
+  imports: [RouterLink, WarfareArenaComponent, WarfareBattleComponent, WarfareGunsmithComponent, WarfareMarketComponent, FrontierComponent, WarfareRaidComponent, WarfareSiegeComponent, WarfareWatchComponent, WarfareZombieMakerComponent],
   host: { '[class.wf-siege]': "mode() === 'siege' || mode() === 'battle'", '[class.wf-battle]': "mode() === 'battle'", '[class.wf-pit]': '!!arena()', '[class.wf-rail]': 'arena() && !arena()!.inside' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './warfare.component.html',
@@ -75,6 +78,7 @@ function secondThumb(e: PointerEvent): void {
 export class WarfareComponent {
   private readonly i18n = inject(TranslationService);
   private readonly zone = inject(NgZone);
+  private readonly injector = inject(Injector);
   private readonly glCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('gl');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
   private readonly hud = viewChild.required<ElementRef<HTMLElement>>('hud');
@@ -86,16 +90,19 @@ export class WarfareComponent {
   private readonly beastHost = viewChild.required<ElementRef<HTMLElement>>('beastBtn');
 
   readonly started = signal(false);
-  /** What is being played; null until you say (`asking`: in the browser, with nothing in the address). */
-  readonly mode = signal<Mode | null>(null);
-  readonly asking = signal(false);
+  /** Where you are; null until the browser has read the address. */
+  readonly place = signal<Place | null>(null);
+  readonly mode = computed((): Mode | null => { const p = this.place(); return p === 'base' ? null : p; });
+  /** One element for the trip under way: each gets canvases and HUD hosts of its own, because a 3D view gives its canvas up when it ends. */
+  readonly trips = signal<readonly number[]>([0]);
   readonly siege = signal<SiegeScreen | null>(null);
   readonly battle = signal<BattleScreen | null>(null);
   /** The Raid: the choice before it or its result; null while you are in there. */
   readonly raid = signal<RaidScreen | null>(null);
   /** The night is over, or you are not on a raid: that page has the screen. */
   readonly ended = computed(() => (this.siege() ?? this.battle())?.phase === 'over' || !!this.raid());
-  readonly changeMode = askMode;
+  readonly travelled = computed(() => this.trips()[0] > 0);
+  readonly goHome = (): void => this.travel('war');
   /** This browser gives us no 3D: say so instead of loading for ever. */
   readonly broken = signal(false);
   readonly menuOpen = signal(false);
@@ -161,7 +168,7 @@ export class WarfareComponent {
     this.i18n.register(WARFARE_SKILLS_I18N);
     this.i18n.register(WARFARE_BATTLE_I18N);
     this.i18n.register(WARFARE_ZOMBIE_I18N);
-    this.i18n.register(WARFARE_BATTLE_I18N);
+    this.i18n.register(WARFARE_PLACES_I18N);
     const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.touch.set(matchMedia('(pointer: coarse)').matches);
@@ -173,8 +180,7 @@ export class WarfareComponent {
       // The Locker wears the Bag's stone, iron frame and plaque (one look for every page).
       const host = this.el.nativeElement as HTMLElement;
       void loadStonePhoto().then(() => { for (const [k, v] of Object.entries(bagArtVars())) host.style.setProperty(k, v); });
-      const mode = modeFromUrl();
-      if (mode) this.play(mode); else this.asking.set(true);
+      this.enter(placeFromUrl());
       (this.el.nativeElement as HTMLElement).addEventListener('pointerup', secondThumb);
     });
     destroyRef.onDestroy(() => {
@@ -184,16 +190,34 @@ export class WarfareComponent {
     });
   }
 
-  /** Into the world of this mode. */
-  play(mode: Mode): void {
-    if (this.game) return;
-    if (this.asking()) keepMode(mode);
-    this.asking.set(false);
-    this.mode.set(mode);
+  /** Through a gate, or home: this world is put away (its last word written down first) and the other one opens, on the same page. */
+  travel(to: Place): void {
+    if (to === this.place()) return;
+    if (this.menuOpen()) this.toggleMenu();
+    this.game?.stop();
+    this.game = null;
+    this.started.set(false);
+    for (const s of [this.siege, this.battle, this.raid, this.arena, this.watch, this.inspecting, this.medicine, this.throwable, this.beast, this.view]) s.set(null);
+    this.making.set(false);
+    this.canShare.set(false);
+    this.posture.set('stand');
+    this.tab.set('loadout');
+    this.place.set(to);
+    keepPlace(to);
+    this.trips.update(([n]) => [n + 1]);
+    afterNextRender(() => this.enter(to), { injector: this.injector });
+  }
+
+  /** Into the world of this place. Your base has a page of its own (frontier.component.ts), shown by the template. */
+  private enter(place: Place): void {
+    this.place.set(place);
+    if (place === 'base' || this.game) return;
+    const mode = place;
     this.zone.runOutsideAngular(() => {
       try {
         this.game = new WarfareGame(this.glCanvas().nativeElement, this.canvas().nativeElement, {
           mode,
+          onTravel: to => this.zone.run(() => this.travel(to)),
           onBattle: v => this.zone.run(() => this.battle.set(v)),
           onSiege: v => this.zone.run(() => this.siege.set(v)),
           // Home or down with the Locker open: it makes way for the news.

@@ -5,7 +5,7 @@
  * outside Angular (client/game.ts) and hands this component one plain object to draw: big picture buttons, one row of
  * them at a time, and one line that says what to do next.
  */
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, NgZone, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, NgZone, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LazyFirestoreService } from '../../shared/lazy-firestore.service';
 import { TranslationService } from '../../translation.service';
@@ -30,6 +30,8 @@ export class FrontierComponent {
   private readonly zone = inject(NgZone);
   private readonly gl = viewChild.required<ElementRef<HTMLCanvasElement>>('gl');
   private readonly over = viewChild.required<ElementRef<HTMLCanvasElement>>('over');
+  /** Back to Haven. */
+  readonly leave = output();
   readonly hud = signal<Hud | null>(null);
   readonly pics = signal<Record<string, string>>({});
   readonly loaded = signal(0);
@@ -65,7 +67,6 @@ export class FrontierComponent {
   constructor() {
     this.i18n.register(FRONTIER_I18N);
     afterNextRender(() => {
-      document.documentElement.classList.add('wf-on');
       void document.fonts?.load('700 14px Cinzel');
       this.muted.set(readSoundSettings().muted);
       this.zone.runOutsideAngular(() => {
@@ -82,7 +83,6 @@ export class FrontierComponent {
     inject(DestroyRef).onDestroy(() => {
       this.game?.stop();
       if (typeof document === 'undefined') return;
-      document.documentElement.classList.remove('wf-on');
       delete (window as unknown as Record<string, unknown>)['__frontier'];
     });
   }

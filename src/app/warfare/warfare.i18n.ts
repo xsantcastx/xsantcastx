@@ -709,16 +709,8 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.market.news.sold': { en: 'Your {{what}} sold: {{n}} Scrap waits at the Broker', es: 'Vendido: {{what}}. Te esperan {{n}} de chatarra con el Corredor' },
   'warfare.market.news.bought': { en: 'Your order came in: {{what}} waits at the Broker', es: 'Llegó tu pedido: {{what}} te espera con el Corredor' },
   'warfare.market.news.back': { en: 'Nobody took it: {{what}} waits at the Broker', es: 'Nadie lo quiso: {{what}} te espera con el Corredor' },
-  // The question before the game (mode-picker.component.ts), and Zombies vs Humans (sim/siege.ts).
+  // Zombies vs Humans (sim/siege.ts).
   'warfare.bring.gun': { en: 'You brought your {{gun}}', es: 'Has traído tu {{gun}}' },
-  'warfare.mode.title': { en: 'Choose your game', es: 'Elige tu juego' },
-  'warfare.mode.change': { en: 'Change mode', es: 'Cambiar modo' },
-  'warfare.mode.war': { en: 'The War', es: 'La Guerra' },
-  'warfare.mode.war.does': { en: 'Loot the city, fight other soldiers and take their guns.', es: 'Saquea la ciudad, lucha contra otros soldados y quédate con sus armas.' },
-  'warfare.mode.war.how': { en: 'No end · your soldier is kept', es: 'Sin final · tu soldado se guarda' },
-  'warfare.mode.siege': { en: 'Zombies vs Humans', es: 'Zombis contra humanos' },
-  'warfare.mode.siege.does': { en: 'Hold out until dawn. Whoever dies joins the dead.', es: 'Aguanta hasta el amanecer. Quien muere se une a los muertos.' },
-  'warfare.mode.siege.how': { en: 'Rounds of 10 minutes · up to 12 players', es: 'Rondas de 10 minutos · hasta 12 jugadores' },
   'warfare.anvil.use': { en: 'Upgrade to level {{k}} · {{n}} Ash', es: 'Mejorar al nivel {{k}} · {{n}} de Ceniza' },
   'warfare.anvil.short': { en: '{{n}} more Ash: shoot the dead', es: 'Faltan {{n}} de Ceniza: dispara a los muertos' },
   'warfare.anvil.top': { en: 'This gun is as good as it gets', es: 'Esta arma ya no puede mejorar' },
@@ -788,9 +780,6 @@ export const WARFARE_I18N: Readonly<Record<string, { en: string; es: string }>> 
   'warfare.siege.playAgain': { en: 'Play again ({{s}})', es: 'Jugar otra vez ({{s}})' },
   'warfare.siege.next': { en: 'Next night in {{s}} s', es: 'Próxima noche en {{s}} s' },
   // The Raid (sim/raid.ts, client/raid-view.ts, raid.component.ts).
-  'warfare.mode.raid': { en: 'The Raid', es: 'La Incursión' },
-  'warfare.mode.raid.does': { en: 'Go in, fill your bag and get out before your air runs out.', es: 'Entra, llena la mochila y sal antes de quedarte sin aire.' },
-  'warfare.mode.raid.how': { en: '5 minutes · what you find is yours', es: '5 minutos · lo que encuentres es tuyo' },
   'warfare.raid.rule': { en: 'Fill your bag and reach a way out in 5 minutes, or lose what you found.', es: 'Llena la mochila y llega a una salida en 5 minutos, o pierdes lo que encontraste.' },
   'warfare.raid.free': { en: 'Free kit', es: 'Equipo gratis' },
   'warfare.raid.free.does': { en: 'Your own things stay home. Lose nothing of yours.', es: 'Tus cosas se quedan en casa. No pierdes nada tuyo.' },

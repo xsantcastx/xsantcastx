@@ -3,11 +3,10 @@
  * which side; in the fight the score, and at most three big cards that say what a press does where you stand; then the
  * result. Everything is one press, and its key stands on it.
  */
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { TranslationService } from '../translation.service';
 import { type BattleCard, type BattleScreen } from './client/battle-view';
 import { ICONS } from './client/icons';
-import { askMode } from './mode-picker.component';
 import { type BattleOp, type OrderKind, SIDES } from './sim/battle';
 
 export const ORDERS: readonly OrderKind[] = ['attack', 'follow', 'guard'];
@@ -76,7 +75,7 @@ export const ORDERS: readonly OrderKind[] = ['attack', 'follow', 'guard'];
           }
         </table>
         <div class="g-foot">
-          <button type="button" data-testid="wf-mode-change" (click)="change()">{{ t('warfare.mode.change') }}</button>
+          <button type="button" data-testid="wf-home" (click)="leave.emit()">{{ t('warfare.place.home') }}</button>
           @if (v.alone) { <button type="button" class="g-go" data-testid="wf-again" (click)="press({ op: 'battle', do: 'again' })">{{ t('warfare.siege.playAgain', { s: v.next }) }}</button> }
           @else { <p role="status">{{ t('warfare.siege.next', { s: v.next }) }}</p> }
         </div>
@@ -89,7 +88,8 @@ export class WarfareBattleComponent {
   readonly view = input.required<BattleScreen>();
   readonly touch = input(false);
   readonly act = input.required<(op: BattleOp) => void>();
-  readonly change = askMode;
+  /** Back to Haven. */
+  readonly leave = output();
   readonly icons = ICONS;
   readonly orders = ORDERS;
   readonly sides = SIDES;

@@ -2,11 +2,10 @@
  * raid.component.ts: the Raid on the page (rules: sim/raid.ts, words: client/raid-view.ts). At the gate two buttons:
  * the free kit or your own gear. Afterwards what became of your finds, and going again.
  */
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { TranslationService } from '../translation.service';
 import type { RaidScreen } from './client/raid-view';
 import type { RaidOp } from './sim/raid';
-import { askMode } from './mode-picker.component';
 
 @Component({
   selector: 'app-warfare-raid',
@@ -38,13 +37,13 @@ import { askMode } from './mode-picker.component';
         }
         <p class="r-safe">{{ t(!v.own ? 'warfare.raid.safe' : v.out ? 'warfare.raid.safeOwn' : 'warfare.raid.lostOwn') }}</p>
         <div class="r-foot">
-          <button type="button" data-testid="wf-mode-change" (click)="change()">{{ t('warfare.mode.change') }}</button>
+          <button type="button" data-testid="wf-home" (click)="leave.emit()">{{ t('warfare.place.home') }}</button>
           <button type="button" class="r-go" data-testid="wf-raid-again" (click)="act()({ op: 'raid', do: 'ready' })">{{ t('warfare.raid.again') }}</button>
         </div>
       </section>
     } @else {
-      <section class="r-plate" role="dialog" aria-modal="false" [attr.aria-label]="t('warfare.mode.raid')" data-testid="wf-raid-ready">
-        <h2>{{ t('warfare.mode.raid') }}</h2>
+      <section class="r-plate" role="dialog" aria-modal="false" [attr.aria-label]="t('warfare.place.raid')" data-testid="wf-raid-ready">
+        <h2>{{ t('warfare.place.raid') }}</h2>
         @if (v.phase === 'wait') {
           <p class="r-sub" role="status">{{ v.text }}</p>
         } @else {
@@ -59,7 +58,7 @@ import { askMode } from './mode-picker.component';
             </button>
           </div>
         }
-        <button type="button" class="r-change" data-testid="wf-mode-change" (click)="change()">{{ t('warfare.mode.change') }}</button>
+        <button type="button" class="r-change" data-testid="wf-home" (click)="leave.emit()">{{ t('warfare.place.home') }}</button>
       </section>
     }
   `,
@@ -68,6 +67,7 @@ export class WarfareRaidComponent {
   private readonly i18n = inject(TranslationService);
   readonly view = input.required<RaidScreen>();
   readonly act = input.required<(op: RaidOp) => void>();
-  readonly change = askMode;
+  /** Back to Haven. */
+  readonly leave = output();
   t(key: string, vars?: Record<string, string | number>): string { return this.i18n.translate(key, vars); }
 }

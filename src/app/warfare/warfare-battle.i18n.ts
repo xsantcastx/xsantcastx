@@ -1,8 +1,5 @@
 /** The zone battle's words (sim/battle.ts). Plain enough for a ten-year-old: what it is, what it does, what to do now. */
 export const WARFARE_BATTLE_I18N: Readonly<Record<string, { en: string; es: string }>> = {
-  'warfare.mode.battle': { en: 'Zone Battle', es: 'Batalla de zonas' },
-  'warfare.mode.battle.does': { en: 'Humans, the hive and the robots. Take the zones and build your base.', es: 'Humanos, la colmena y los robots. Toma las zonas y construye tu base.' },
-  'warfare.mode.battle.how': { en: 'Battles of 12 minutes · 3 sides of 6', es: 'Batallas de 12 minutos · 3 bandos de 6' },
   'warfare.battle.hello': { en: 'Hold more zones than them when the clock runs out. Talk to the others here.', es: 'Tened más zonas que ellos cuando acabe el tiempo. Habla aquí con los demás.' },
   'warfare.battle.side': { en: 'Pick your side', es: 'Elige tu bando' },
   'warfare.battle.humans': { en: 'Humans', es: 'Humanos' },

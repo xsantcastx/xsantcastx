@@ -17,6 +17,7 @@
 </svg>
 <div class="wf-root">
   <h1 class="wf-sr">{{ t('warfare.title') }}</h1>
+  @for (trip of trips(); track trip) {
   <canvas #gl class="wf-canvas" [attr.aria-label]="t('warfare.canvasLabel')"></canvas>
   <canvas #cv class="wf-canvas wf-hud" aria-hidden="true"></canvas>
   <!-- HUD plates, built and updated by client/hud-dom.ts outside Angular. -->
@@ -37,15 +38,16 @@
 
   <!-- The button that turns you into your creature, built and updated by client/beast-hud.ts outside Angular. -->
   <div #beastBtn class="wf-x" [class.wf-h-off]="menuOpen() || watch() || inspecting() !== null" hidden></div>
+  }
 
   @if (broken()) {
     <div class="wf-loading wf-no3d" role="alert" data-testid="wf-no3d">
       <p>{{ t('warfare.no3d') }} <a routerLink="/play">{{ t('warfare.menu.library') }}</a></p>
     </div>
-  } @else if (asking()) {
-    <app-warfare-mode-picker (pick)="play($event)" />
+  } @else if (place() === 'base') {
+    @defer (on immediate) { <app-frontier (leave)="travel('war')" /> }
   } @else if (!started()) {
-    <p class="wf-loading" role="status" data-testid="wf-loading">{{ t('warfare.loading') }}</p>
+    <p class="wf-loading" role="status" data-testid="wf-loading">{{ travelled() ? t('warfare.place.going', { place: t('warfare.place.' + place()) }) : t('warfare.loading') }}</p>
   }
 
   @if (watch(); as v) {
@@ -103,13 +105,13 @@
   }
 
   @if (siege(); as s) {
-    @if (started() && !menuOpen() && !making()) { <app-warfare-siege [view]="s" [touch]="touch()" [act]="siegeOp" /> }
+    @if (started() && !menuOpen() && !making()) { <app-warfare-siege [view]="s" [touch]="touch()" [act]="siegeOp" (leave)="goHome()" /> }
   }
   @if (raid(); as r) {
-    @if (started() && !menuOpen()) { <app-warfare-raid [view]="r" [act]="raidOp" /> }
+    @if (started() && !menuOpen()) { <app-warfare-raid [view]="r" [act]="raidOp" (leave)="goHome()" /> }
   }
   @if (battle(); as b) {
-    @if (started() && !menuOpen() && inspecting() === null) { <app-warfare-battle [view]="b" [touch]="touch()" [act]="battleOp" /> }
+    @if (started() && !menuOpen() && inspecting() === null) { <app-warfare-battle [view]="b" [touch]="touch()" [act]="battleOp" (leave)="goHome()" /> }
   }
   @if (!ended() && inspecting(); as uid) {
     <app-warfare-gunsmith [game]="game!" [uid]="uid" [touch]="touch()" (leave)="leaveGun()" (other)="game!.inspect($event)" (record)="leaveGun('loadout', $event)" (skins)="leaveGun('skins', $event)" />
@@ -519,7 +521,7 @@
               <div class="wf-l-settings">
                 @if (mode() !== 'battle') { <button type="button" class="wf-btn" (click)="openSkills()">{{ t('warfare.skills.title') }}</button> }
                 @if (mode() === 'war') { <button type="button" class="wf-btn" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button> }
-                <button type="button" class="wf-btn" (click)="changeMode()">{{ t('warfare.mode.change') }}</button>
+                @if (mode() !== 'war') { <button type="button" class="wf-btn" (click)="goHome()">{{ t('warfare.place.home') }}</button> }
                 <button type="button" class="wf-btn" [attr.aria-pressed]="!muted()" (click)="toggleSound()">{{ t(muted() ? 'warfare.sound.off' : 'warfare.sound.on') }}</button>
                 <a class="wf-btn" routerLink="/play">{{ t('warfare.menu.library') }}</a>
               </div>
@@ -585,7 +587,7 @@
       <div class="wf-l-foot">
         <p class="wf-l-note">{{ touch() ? t('warfare.menu.touch') : t('warfare.menu.keys') }} · {{ t('warfare.menu.running') }}</p>
         @if (mode() !== 'battle') { <button type="button" class="wf-btn" data-testid="wf-skills-open" (click)="openSkills()">{{ t('warfare.skills.title') }}</button> }
-        <button type="button" class="wf-btn" data-testid="wf-change-mode" (click)="changeMode()">{{ t('warfare.mode.change') }}</button>
+        @if (mode() !== 'war') { <button type="button" class="wf-btn" data-testid="wf-leave" (click)="goHome()">{{ t('warfare.place.home') }}</button> }
         @if (mode() === 'war' && view(); as v) {
           <button type="button" class="wf-btn" data-testid="wf-guide" (click)="guide(!v.guiding)">{{ t(v.guiding ? 'warfare.guide.skip' : 'warfare.guide.again') }}</button>
         }
