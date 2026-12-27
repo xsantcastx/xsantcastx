@@ -7,6 +7,7 @@ const hook = <T>(page: Page, f: (w: Hooks) => T) => page.evaluate(`(${f.toString
 test.use({ viewport: { width: 640, height: 400 } });
 
 test('after the first steps the guide names a gate, once been there the next, then the Arena, and out in the streets a territory', async ({ page }) => {
+  test.setTimeout(180_000); // three loads of the 3D world
   await page.addInitScript(() => {
     localStorage.setItem('preferred-language', 'en');
     localStorage.setItem('xsantcastx_consent', 'denied');

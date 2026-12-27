@@ -311,6 +311,8 @@
   :host(.wf-battle) ::ng-deep .wf-h-map { right: auto; left: max(9px, env(safe-area-inset-left)); top: calc(max(4px, env(safe-area-inset-top)) + 186px); }
   :host(.wf-battle) ::ng-deep .wf-h-notes { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 228px); }
 }
+/* Too short for map and notice one under the other: the map goes between the Locker and the Bag. */
+@media (max-width: 700px) and (min-height: 521px) and (max-height: 620px) { :host(.wf-battle) ::ng-deep .wf-h-map { left: calc(50% - 48px); top: calc(max(4px, env(safe-area-inset-top)) + 94px); } }
 
 /* ── Chat and party invite (built by client/chat-ui.ts outside Angular, hence ::ng-deep) ──────── */
 
