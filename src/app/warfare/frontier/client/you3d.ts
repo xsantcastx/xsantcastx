@@ -43,7 +43,7 @@ export class You {
     try {
       const m = await (closet ??= WarModels.wardrobe()), { gun, worn, pet } = this.who;
       await Promise.all([m.fetch([...worn, ...Object.values(RAGS), ...Object.values(gun.atts)], [gun.weapon]), pet === 'stray' ? m.raise('walker') : null]);
-      setEdgeLight(0.7);
+      setEdgeLight(1);
       scene.add(this.yard);
       this.models = m;
     } catch (e) { closet = null; console.warn('[frontier] your soldier did not load', e); }
