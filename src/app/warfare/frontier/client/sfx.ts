@@ -1,51 +1,61 @@
-/** sfx.ts — the Frontier's sounds: Warfare's own recordings (client/sound-bank.ts), fetched after the first tap and never piled up. */
-import { guardAudioContext } from '../../../shared/sound/audio-visibility';
-import { keptSound } from '../../client/kept';
-import { readSoundSettings } from '../../client/sound';
-import { type SoundName, SOUNDS } from '../../client/sound-bank';
+/** sfx.ts — the sounds of your base: Warfare's own recordings (client/sound-bank.ts) through the same speakers as the war, so as loud and as mute. */
+import { BED_LOOP_S, RESULTS, type SoundName, SOUNDS } from '../../client/sound-bank';
+import { speakers, type Stay } from '../../client/speakers';
 
 const NAMES = [
-  'shot_ridgeback', 'shot_gravedigger', 'shot_longreach', 'blast', 'bite', 'swipe', 'gurgle', 'zombie_die', 'dying', 'screech', 'groan', 'hammer', 'splinter', 'pickup', 'scrap', 'find_epic', 'kill', 'death', 'hit_armour', 'door_bang',
+  'shot_ridgeback', 'shot_gravedigger', 'shot_longreach', 'blast', 'bite', 'swipe', 'gurgle', 'zombie_die', 'dying', 'screech', 'groan', 'hammer', 'splinter', 'pickup', 'scrap', 'cash', 'find_epic', 'drum', 'death', 'hit_armour',
+  'door_bang', 'door_open', 'door_close', 'bed_day',
 ] as const satisfies readonly SoundName[];
 export type Sfx = (typeof NAMES)[number];
+/** Silent past this many metres from the middle of the screen. */
+const FAR = 45;
 
 export class Sounds {
   private ctx: AudioContext | null = null;
-  private readonly takes = new Map<Sfx, AudioBuffer[]>();
-  private readonly last = new Map<Sfx, number>();
+  private out: AudioNode | null = null;
+  private readonly last = new Map<string, number>();
   private voices = 0;
-  private readonly wake = () => this.open();
+  private readonly stay: Stay = speakers.join((ctx, out) => {
+    this.ctx = ctx;
+    this.out = out;
+    for (const n of NAMES) void speakers.fetch(n).then(() => { if (n === 'bed_day') this.wind(); });
+  });
 
-  constructor() { for (const e of ['pointerup', 'keydown']) addEventListener(e, this.wake, true); }
-
-  private open(): void {
-    if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
-    if (typeof AudioContext === 'undefined') return;
-    const ctx = (this.ctx = new AudioContext());
-    guardAudioContext(ctx);
-    for (const n of NAMES) for (let i = 0; i < Math.min(3, SOUNDS[n].takes); i++) {
-      void keptSound(ctx, `${n}-${i}`).then(b => { const l = this.takes.get(n) ?? []; l.push(b); this.takes.set(n, l); }).catch(() => undefined); // one missing sound is only a quieter fight
-    }
-  }
-
-  /** `far` in metres from the middle of the screen. */
-  play(name: Sfx, far = 0, loud = 1): void {
-    const ctx = this.ctx, list = this.takes.get(name), s = readSoundSettings(), vol = s.muted ? 0 : s.volume * SOUNDS[name].gain * loud * Math.max(0, 1 - far / 45);
-    if (!ctx || !list?.length || vol < 0.02 || this.voices > 14 || ctx.currentTime - (this.last.get(name) ?? -1) < 0.07) return;
-    this.last.set(name, ctx.currentTime);
+  /** The same wind as over the war by day. */
+  private wind(): void {
+    const { ctx, out } = this, take = speakers.takes.get('bed_day')?.[0];
+    if (!ctx || !out || !take) return;
     const src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = list[Math.floor(Math.random() * list.length)];
-    src.playbackRate.value = 0.92 + Math.random() * 0.16;
-    g.gain.value = vol * 0.55;
-    src.connect(g).connect(ctx.destination);
-    this.voices++;
-    src.onended = () => { this.voices--; };
-    src.start();
+    src.buffer = take.buffer; src.loop = true;
+    src.loopStart = take.at + 0.05; src.loopEnd = src.loopStart + BED_LOOP_S;
+    g.gain.value = 0;
+    g.gain.setTargetAtTime(SOUNDS.bed_day.gain, ctx.currentTime, 0.5);
+    src.connect(g).connect(out);
+    src.start(0, src.loopStart);
+    this.stay.loops.push(src);
   }
+
+  /** `far` in metres from the middle of the screen; `later` in seconds from now. Fades with distance as the war's do. */
+  play(name: Sfx, far = 0, loud = 1, rate = 1, later = 0): void {
+    const { ctx, out } = this, list = speakers.takes.get(name), vol = SOUNDS[name].gain * loud * Math.max(0, 1 - far / FAR) ** 2, key = later ? `${name}${later}` : name;
+    if (!ctx || !out || ctx.state !== 'running' || speakers.settings.muted || !list?.length || vol < 0.02 || this.voices > 14 || ctx.currentTime - (this.last.get(key) ?? -1) < 0.07) return;
+    this.last.set(key, ctx.currentTime);
+    const src = ctx.createBufferSource(), g = ctx.createGain(), take = list[Math.floor(Math.random() * list.length)];
+    src.buffer = take.buffer;
+    src.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
+    g.gain.value = vol;
+    src.connect(g).connect(out);
+    this.voices++;
+    src.onended = () => { this.voices--; g.disconnect(); };
+    src.start(ctx.currentTime + later, take.at);
+    speakers.heard(name);
+  }
+
+  /** Won, lost, paid: as everywhere else. */
+  result(how: keyof typeof RESULTS): void { for (const [name, loud, rate, later] of RESULTS[how]) this.play(name, 0, loud, rate, later); }
 
   close(): void {
-    for (const e of ['pointerup', 'keydown']) removeEventListener(e, this.wake, true);
-    void this.ctx?.close();
-    this.ctx = null;
+    this.stay.leave();
+    this.ctx = this.out = null;
   }
 }

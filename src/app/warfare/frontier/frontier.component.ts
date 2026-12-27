@@ -8,8 +8,8 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, NgZone, output, signal, viewChild } from '@angular/core';
 import { LazyFirestoreService } from '../../shared/lazy-firestore.service';
 import { TranslationService } from '../../translation.service';
-import { readSoundSettings } from '../client/sound';
 import { BASE_PAY } from '../sim/basepay';
+import { speakers } from '../client/speakers';
 import { FrontierGame, type Hud } from './client/game';
 import { Online, playerId, type Visit } from './client/online';
 import { MARKS, SIGNS, TINT } from './client/signs';
@@ -72,7 +72,7 @@ export class FrontierComponent {
     this.i18n.register(FRONTIER_I18N);
     afterNextRender(() => {
       void document.fonts?.load('700 14px Cinzel');
-      this.muted.set(readSoundSettings().muted);
+      this.muted.set(speakers.settings.muted);
       this.zone.runOutsideAngular(() => {
         try {
           this.game = new FrontierGame(this.gl().nativeElement, this.over().nativeElement, {
@@ -119,9 +119,8 @@ export class FrontierComponent {
   clock(s: number): string { return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
   power(m: Mutation): number { return has(this.hud()?.mutations ?? {}, m); }
   sound(): void {
-    const s = { ...readSoundSettings(), muted: !this.muted() };
-    this.muted.set(s.muted);
-    try { localStorage.setItem('xw.sound', JSON.stringify(s)); } catch { /* storage is off */ }
+    speakers.set({ muted: !this.muted() });
+    this.muted.set(speakers.settings.muted);
   }
 }
 

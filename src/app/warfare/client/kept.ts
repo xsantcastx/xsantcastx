@@ -1,7 +1,7 @@
 /**
  * kept.ts — what a trip leaves for the next one (one-world.md: every place opens on the same page).
  *
- * Kept: models read from their files, and decoded sounds, so the second trip fetches and unpacks nothing. Each asker
+ * Kept: models read from their files (speakers.ts keeps the sounds), so the second trip fetches and unpacks nothing. Each asker
  * gets nodes and materials of its own (the scenes repaint them); shapes, pictures and moves are shared.
  *
  * Let go: three.js hangs a listener on every shape, material and picture it sends to the graphics card, and a kept one
@@ -41,18 +41,6 @@ export async function keptModel(url: string): Promise<GLTF> {
     copy.traverse(o => { const m = o as Mesh; if (m.isMesh) m.material = Array.isArray(m.material) ? m.material.map(mine) : mine(m.material); });
     return { scene: copy, animations } as unknown as GLTF;
   } finally { step(); }
-}
-
-const sounds = new Map<string, Promise<AudioBuffer>>();
-/** A sound file, decoded once for the page: a buffer plays in any context. */
-export function keptSound(ctx: BaseAudioContext, file: string): Promise<AudioBuffer> {
-  let s = sounds.get(file);
-  if (!s) {
-    s = fetch(`/assets/warfare/sounds/${file}.mp3`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then(b => ctx.decodeAudioData(b));
-    sounds.set(file, s);
-    s.catch(() => sounds.delete(file));
-  }
-  return s;
 }
 
 /** Everything a renderer may still hold, in the order it came. */

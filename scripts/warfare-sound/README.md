@@ -13,7 +13,9 @@ node scripts/warfare-sound/build.mjs --check      # recipes, files, client table
 - `sounds.mjs`: every sound's takes, and the recipes of the few that are still made from code.
 - `dsp.mjs`: noise, filters, envelopes, mixing.
 - `src/app/warfare/client/sound-bank.ts`: how loud each sound is, how far it carries, how many takes, and `later`.
-- `src/app/warfare/client/sound.ts`: when each one plays, and where it is heard from (the machines: `machine-sound.ts`).
+- `src/app/warfare/client/sound.ts`: when each one plays, and where it is heard from (the machines: `machine-sound.ts`,
+  Haven's gates: `gate-sound.ts`, your base: `frontier/client/sfx.ts`).
+- `src/app/warfare/client/speakers.ts`: the one audio context, volume, mute and files every place shares, and the sound of a trip.
 
 **New sound:** a line in `RECIPES` (`[takes, null]` for a recording, with its cut in `CUTS`), a line in `SOUNDS` with the
 same name and takes, cut or build, then play it from `event` (something happened) or `update` (something is going on).

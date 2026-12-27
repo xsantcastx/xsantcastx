@@ -46,6 +46,7 @@ import type { ArenaView } from './client/arena-view';
 import { WarfareArenaComponent } from './arena.component';
 import type { ArenaOp } from './sim/arena';
 import { FrontierComponent } from './frontier/frontier.component';
+import { speakers } from './client/speakers';
 import type { HomeView } from './client/home';
 import { followTrip, keepPlace, placeFromUrl } from './client/travel';
 import { type Mode, type Place, type Trip, TRIPS } from './sim/places';
@@ -227,6 +228,7 @@ export class WarfareComponent {
       followTrip(null);
       clearTimeout(this.coverTimer);
       clearTimeout(this.patience);
+      speakers.close();
       clearInterval(this.refresh);
       if (typeof document !== 'undefined') document.documentElement.classList.remove('wf-on');
     });
@@ -235,6 +237,7 @@ export class WarfareComponent {
   /** Through a gate, or home. One trip at a time: a second press while the cover is up does nothing. */
   travel(to: Place): void {
     if (this.covered() || to === this.place()) return;
+    speakers.cross(to === 'war'); // first, so that it covers the change
     if (this.menuOpen()) this.toggleMenu();
     this.lost.set(null);
     this.far.set(0);

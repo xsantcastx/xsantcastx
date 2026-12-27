@@ -173,6 +173,7 @@ export class FrontierGame {
     this.arrive(this.queue);
     if (mail?.visits.length) {
       me.salvage += BALANCE.guardPay * mail.visits.filter(v => !v.won).length;
+      if (mail.visits.some(v => !v.won)) this.sfx.result('pay');
       this.write();
       this.on.onVisits(mail.visits);
     }
@@ -249,10 +250,10 @@ export class FrontierGame {
       case 'made': play('pickup', 0.6); break;
       case 'form': if (e.on) play('screech'); break;
       case 'warning': play('screech', 1); this.say('warning', 'bad', undefined, 8); break;
-      case 'won': play('find_epic', 1); this.say('won', 'good', { loot: e.loot, name: this.on.name(e.on) }, 6); this.panel = 'home'; this.placing = null; this.met(e.on, true); if (this.w.wins === 1) void this.meet(true); break;
-      case 'lostRaid': this.say('lostRaid', 'plain'); this.met(e.on, false); break;
-      case 'held': play('kill', 1); this.say('held', 'good', { loot: e.loot }, 6); break;
-      case 'robbed': play('death', 1); this.say('robbed', 'bad', { loss: e.loss }, 7); break;
+      case 'won': this.sfx.result('win'); this.sfx.result('pay'); this.say('won', 'good', { loot: e.loot, name: this.on.name(e.on) }, 6); this.panel = 'home'; this.placing = null; this.met(e.on, true); if (this.w.wins === 1) void this.meet(true); break;
+      case 'lostRaid': this.sfx.result('loss'); this.say('lostRaid', 'plain'); this.met(e.on, false); break;
+      case 'held': this.sfx.result('win'); this.sfx.result('pay'); this.say('held', 'good', { loot: e.loot }, 6); break;
+      case 'robbed': this.sfx.result('loss'); this.say('robbed', 'bad', { loss: e.loss }, 7); break;
       case 'heroDown': play('death', 1); this.say('heroDown', 'bad', undefined, BALANCE.heroBack); break;
     }
   }

@@ -96,4 +96,24 @@ describe('warfare sound: what is heard of the war', () => {
     hear({ type: 'siege', what: 'first', n: 0 });
     expect(asked).toContain('secret');
   });
+
+  it('a win, a loss and pay sound the same wherever a trip ends', () => {
+    const { w, me, hear, after } = listening(), pay: SoundName[] = ['scrap', 'cash'];
+    const raid = (what: 'home' | 'lost'): WarEvent => ({ type: 'raid', what, who: 'me', name: 'Me' });
+    for (const won of [{ type: 'siege', what: 'over', n: 1, win: 'humans' }, raid('home')] as WarEvent[]) {
+      expect(hear(won)).toEqual(['find_epic']);
+      expect(after(1)).toEqual([]); // the news first
+      expect(after(1)).toEqual(pay);
+    }
+    expect(hear({ type: 'siege', what: 'over', n: 0, win: 'dead' })).toEqual(['drum']);
+    expect(after(2)).toEqual(['drum', ...pay]); // being there pays too
+    expect(hear(raid('lost'))).toEqual(['drum']);
+    expect(after(2)).toEqual(['drum']); // nobody pays for that
+    expect(hear({ type: 'battle', what: 'over', side: 'hive' })).toEqual(['drum']);
+    w.time += 5;
+    me.raid = { result: { scrap: 0 } } as never;
+    after(0);
+    hear(raid('home'));
+    expect(after(2)).toEqual([]); // home with nothing to sell
+  });
 });
