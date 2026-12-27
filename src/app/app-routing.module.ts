@@ -179,7 +179,7 @@ export const APP_ROUTES: Routes = [
       loadComponent: () => import('./games/games-library.component').then(m => m.GamesLibraryComponent),
       title: 'Games — Eclipse Realms and XsantcastX Warfare, free in your browser',
       data: {
-        description: 'Free browser games from XsantcastX: Eclipse Realms, a pixel-art online RPG, and XsantcastX Warfare, a 24/7 top-down war zone with zombies. Nothing to install.',
+        description: 'Free browser games from XsantcastX: Eclipse Realms, a pixel-art online RPG, and XsantcastX Warfare, a war zone with raids, zombie nights, battles and your own base. Nothing to install.',
       }
     },
   { path: 'play/realms', ...REALMS_ROUTE },
@@ -189,11 +189,11 @@ export const APP_ROUTES: Routes = [
       loadComponent: () => import('./warfare/warfare.component').then(m => m.WarfareComponent),
       title: 'XsantcastX Warfare — a free top-down war zone in your browser',
       data: {
-        description: 'XsantcastX Warfare is a free 24/7 top-down shooter in your browser: drop into the ruined city of Ashfall, fight other soldiers and the walking dead, and bank your kills in a safe zone. Nothing to install.',
-        keywords: 'xsantcastx warfare, browser shooter, top-down shooter, io game, zombie shooter, free online shooter, play in browser',
+        description: 'XsantcastX Warfare is a free top-down shooter in your browser. Start in Haven, then go on raids, hold out against zombies until dawn, fight big battles and build your own base. Nothing to install.',
+        keywords: 'xsantcastx warfare, browser shooter, top-down shooter, io game, zombie shooter, extraction shooter, base building, free online shooter, play in browser',
       }
     },
-  // The Frontier is the way west out of Haven now: the same page, already there.
+  // Your base had an address of its own until 2026-12-27; Hosting 301s it too (firebase.json).
   { path: 'play/warfare/frontier', redirectTo: '/play/warfare?mode=base' },
   // Old deep links (`/play?at=…`, `/play?td=1`): the RPG, unchanged.
   { path: 'play', ...REALMS_ROUTE },

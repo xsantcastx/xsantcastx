@@ -1,7 +1,7 @@
 /**
  * warfare.component.ts — `/play/warfare`: drop straight into the Ashfall war zone.
  *
- * One question before the fight, the war or Zombies vs Humans (mode-picker.component.ts). The war spawns you in Haven
+ * You begin in Haven, and its gates lead to the other places (sim/places.ts). You start
  * with the Ridgeback rifle and the Warden pistol. The world is the shared simulation in sim/ (the multiplayer server will run the same
  * code); this component only turns keys, mouse and thumbs into a SoldierInput and draws what the
  * sim says (a Three.js scene, a 2D canvas for sight and sticks, DOM HUD plates), outside Angular's change detection.
@@ -151,7 +151,7 @@ export class WarfareComponent {
   readonly paperBg = signal('');
   /** `glow`: its colours as CSS, for the skins that shine (null for plain paint). */
   readonly skins = SKINS.map(s => ({ ...s, glow: gunGlow(s.id) }));
-  /** The other modes have no war, prices or purse: only what you carry, how you did and who is there. */
+  /** The other places have no war, prices or purse: only what you carry, how you did and who is there. */
   readonly tabs = computed((): readonly LockerTab[] => this.mode() !== 'war' ? ['loadout', 'stats', 'front'] : ['loadout', 'today', 'war', 'bounties', 'skins', 'pets', 'stats', 'front']);
   /** At the Broker the tabs are his: Buy, Sell, My offers. */
   readonly marketTabs = MARKET_TABS;
@@ -208,7 +208,7 @@ export class WarfareComponent {
     afterNextRender(() => this.enter(to), { injector: this.injector });
   }
 
-  /** Into the world of this place. Your base has a page of its own (frontier.component.ts), shown by the template. */
+  /** Into the world of this place. Your base is a component of its own (frontier.component.ts), shown by the template. */
   private enter(place: Place): void {
     this.place.set(place);
     if (place === 'base' || this.game) return;

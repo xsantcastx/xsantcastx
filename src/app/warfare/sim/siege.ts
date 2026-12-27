@@ -1,5 +1,5 @@
 /**
- * siege.ts — Zombies vs Humans, the second mode: one night in a walled-off part of Ashfall.
+ * siege.ts — the Long Night (Zombies vs Humans): one night in a walled-off part of Ashfall.
  *
  * Everybody starts human. After half a minute one or two of them turn, and whoever dies joins the dead for the rest of
  * the night; the dead who are shot climb out again a few seconds later. Every minute a bigger wave of Ashfall's own dead
