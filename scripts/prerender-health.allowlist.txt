@@ -20,3 +20,9 @@ stub:/
 
 # `/404` is a single-line redirect/template; CLI emits it ~100B.
 stub:/404
+
+# Teórico DGT: a small static app copied in as is (src/carnet/), not a prerendered Angular page.
+stub:/carnet
+stub:/carnet/en
+stub:/carnet/v1
+stub:/carnet/v1/en
