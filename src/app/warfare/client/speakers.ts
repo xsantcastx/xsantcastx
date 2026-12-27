@@ -49,11 +49,15 @@ export class Speakers {
   private listening = false;
   private readonly waiting = new Set<() => void>();
   private readonly coming = new Map<SoundName, Promise<void>>();
+  /** Asked for and never came: tried again in the next place, not at every step of this one. */
+  private readonly lost = new Set<SoundName>();
   private readonly wake = () => this.unlock();
 
   /** Someone is here: `begin` runs once, as soon as there is sound (now, or at the first press), with their own way in. */
   join(begin: (ctx: AudioContext, out: AudioNode) => void): Stay {
     this.settings = readSoundSettings();
+    for (const name of this.lost) this.coming.delete(name);
+    this.lost.clear();
     // Kept as long as anyone is here: a call or a locked phone can stop the context at any time, and the next press wakes it.
     if (!this.listening) for (const e of GESTURES) window.addEventListener(e, this.wake, true);
     this.listening = true;
@@ -97,6 +101,7 @@ export class Speakers {
     this.ctx = this.bus = this.master = null;
     this.takes.clear();
     this.coming.clear();
+    this.lost.clear();
     this.log.length = 0;
     if (typeof window !== 'undefined') delete (window as unknown as Record<string, unknown>)['__warsound'];
   }
@@ -147,7 +152,7 @@ export class Speakers {
       if (ctx !== this.ctx) return;
       const got = all.filter(t => t !== null);
       this.failed += all.length - got.length;
-      if (got.length) this.takes.set(name, got); else this.coming.delete(name); // the next place asks again
+      if (got.length) this.takes.set(name, got); else this.lost.add(name);
     });
     this.coming.set(name, come);
     return come;

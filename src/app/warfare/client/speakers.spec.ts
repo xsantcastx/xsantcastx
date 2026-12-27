@@ -74,6 +74,19 @@ describe('warfare speakers: one pair for every place', () => {
     base.close();
   });
 
+  it('a sound that never came is asked for once a place, not without end', async () => {
+    studio();
+    const first = speakers.join(() => undefined);
+    press();
+    for (let i = 0; i < 5; i++) await speakers.fetch('drum');
+    expect(window.fetch).toHaveBeenCalledTimes(1);
+    first.leave();
+    const next = speakers.join(() => undefined);
+    await speakers.fetch('drum');
+    expect(window.fetch).toHaveBeenCalledTimes(2);
+    next.leave();
+  });
+
   it('volume and mute are the same everywhere, and kept', () => {
     studio();
     const war = new WarSound(createWorld(7, 0, 600), { id: 'me' } as never, { x: 1, y: 0 });
