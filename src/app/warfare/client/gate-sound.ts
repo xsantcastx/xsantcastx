@@ -27,7 +27,7 @@ export const GATE_VOICE: Readonly<Record<Trip, Voice>> = {
   base: { hz: 7000, rest: [1.8, 4], phrases: [[[0, 'hammer', 0.5, 1], [0.5, 'hammer', 0.5, 1], [1, 'hammer', 0.6, 1]], [[0, 'hammer', 0.45, 0.8], [0.6, 'hammer', 0.5, 0.8]]] },
 };
 /** Loudness beside the gate of what never stops there. */
-const HUM = 0.06, WIND = 0.3;
+const HUM = 0.06, WIND = 0.17;
 
 type Play = (name: SoundName, at: { x: number; y: number }, from: string, vol: number, rate: number, reach: Reach) => void;
 /** What sound.ts lends it. `take` fetches a sound that is not here yet, and is undefined until it is. */
