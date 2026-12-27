@@ -17,7 +17,10 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 export const steps = { asked: 0, done: 0, tell: null as ((done: number, asked: number) => void) | null };
 const step = () => { steps.done++; steps.tell?.(steps.done, steps.asked); };
 
+/** The one asked for last is last. */
 const models = new Map<string, Promise<GLTF>>();
+/** As many as the city, its people and a base are made of: beyond that the ones not asked for longest go (bots wear everything in the end). */
+const KEEP = 240;
 let loader: GLTFLoader | null = null;
 
 /** A Forge model by address, asked for twice before it counts as lost. A lost one is asked for again next time. */
@@ -28,9 +31,10 @@ export async function keptModel(url: string): Promise<GLTF> {
     const from = loader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // Forge pieces are meshopt-compressed
     // Not the parser: it holds the whole file.
     file = from.loadAsync(url).catch(() => from.loadAsync(url)).then(({ scene, animations }) => ({ scene, animations }) as unknown as GLTF);
-    models.set(url, file);
     file.catch(() => models.delete(url));
   }
+  models.delete(url);
+  models.set(url, file);
   try {
     const { scene, animations } = await file, own = new Map<Material, Material>(), copy = cloneSkinned(scene);
     const mine = (m: Material) => own.get(m) ?? (own.set(m, m.clone()), own.get(m)!);
@@ -63,4 +67,5 @@ EventDispatcher.prototype.addEventListener = function (this: EventDispatcher, ..
 export function freeGpu(): void {
   for (const ref of onCard) (ref.deref() as { dispose?(): void } | undefined)?.dispose?.();
   onCard.clear();
+  for (const url of [...models.keys()].slice(0, -KEEP)) models.delete(url);
 }
