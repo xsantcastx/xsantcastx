@@ -68,6 +68,12 @@ export const ORDERS: readonly OrderKind[] = ['attack', 'follow', 'guard'];
       <section class="g-result" [class.g-lost]="!v.won" role="dialog" aria-modal="false" [attr.aria-label]="t('warfare.siege.result')" data-testid="wf-result" [attr.data-win]="v.win ?? 'none'">
         <h2>{{ t(v.win ? 'warfare.battle.' + v.win + 'Win' : 'warfare.battle.draw') }}</h2>
         <p class="g-sub">{{ t(v.win ? v.won ? 'warfare.siege.won' : 'warfare.siege.lost' : 'warfare.battle.drawSub') }}</p>
+        @if (v.pay.scrap) {
+          <p class="g-pay" data-testid="wf-pay">
+            <span><img src="/assets/warfare/icons/scrap.webp" alt=""><b>+{{ v.pay.scrap.toLocaleString() }}</b> {{ t('warfare.item.scrap') }}</span>
+            <span><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.stronger" /></svg><b>+{{ v.pay.xp.toLocaleString() }}</b> {{ t('warfare.place.xp') }}</span>
+          </p>
+        }
         <table>
           <tr><th></th><th>{{ t('warfare.battle.col.kills') }}</th><th>{{ t('warfare.battle.col.zones') }}</th><th>{{ t('warfare.battle.col.built') }}</th></tr>
           @for (r of v.rows; track r.row[0]) {

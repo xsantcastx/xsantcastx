@@ -15,6 +15,11 @@ export function firstOnline(): boolean {
   } catch { return false; }
 }
 
+/** Something is written there, whether or not it can be read. */
+export function hasProfile(): boolean {
+  try { return !!localStorage.getItem(KEY); } catch { return true; }
+}
+
 export function readProfile(): unknown {
   try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; }
 }

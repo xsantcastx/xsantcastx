@@ -20,6 +20,11 @@ h2, p { margin: 0; }
 h2 { font: 700 clamp(22px, 5.4vh, 38px)/1.1 var(--wf-display); color: rgb(240 200 116); text-shadow: 0 2px 0 rgb(0 0 0), 0 0 24px rgb(255 150 50 / 0.35); }
 .g-lost h2 { color: rgb(214 74 56); text-shadow: 0 2px 0 rgb(0 0 0), 0 0 24px rgb(200 30 20 / 0.45); }
 .g-sub { margin-top: 4px; font-size: clamp(14px, 2.6vh, 18px); color: rgb(214 200 172); }
+/* What it paid your soldier: the news of the page after who won. */
+.g-pay { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 26px; margin-top: clamp(4px, 1.4vh, 14px); font: 700 clamp(15px, 2.6vh, 19px)/1 var(--wf-display); color: rgb(255 214 122); }
+.g-pay span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.g-pay b { font-size: clamp(26px, 5.4vh, 40px); }
+.g-pay img, .g-pay svg { width: clamp(28px, 5.4vh, 40px); height: clamp(28px, 5.4vh, 40px); object-fit: contain; }
 table { width: 100%; margin: clamp(4px, 2vh, 18px) 0; border-collapse: collapse; font-size: clamp(14px, 2.7vh, 18px); font-variant-numeric: tabular-nums; }
 th { padding: 2px 0; font: 700 13px var(--wf-display); color: rgb(196 168 116); text-align: right; }
 td { padding: clamp(1px, 0.75vh, 6px) 0; text-align: right; border-top: 1px solid rgb(110 90 64 / 0.35); }
@@ -28,6 +33,7 @@ td:first-child { text-align: left; max-width: 190px; overflow: hidden; text-over
 .g-foot { display: flex; gap: 12px; align-items: center; justify-content: center; }
 .g-foot button, .g-foot p { flex: 1 1 0; }
 .g-foot p { font-size: 16px; color: rgb(255 214 122); }
-.g-go { color: rgb(255 236 200); background: linear-gradient(rgb(150 74 24), rgb(84 34 10)); }
+.g-foot button { min-height: 52px; color: rgb(255 236 200); }
+.g-go { background: linear-gradient(rgb(150 74 24), rgb(84 34 10)); }
 @media (max-height: 460px) { .g-foot button { min-height: 44px; } }
 @media (max-width: 480px) { th { font-size: 12px; } .g-foot button { padding: 0 8px; font-size: 13px; } .g-foot p { font-size: 14px; } }

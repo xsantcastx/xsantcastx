@@ -4,6 +4,7 @@
  */
 import { isHuman, type SiegeRow, type SiegeView } from '../sim/siege';
 import type { Soldier } from '../sim/world';
+import { siegePay, type TripPay } from '../sim/trip';
 import type { ChipTone } from './hud-dom';
 import type { WarEvent } from '../sim/world';
 import type { ZombieKind } from '../sim/zombies';
@@ -16,7 +17,7 @@ type T = (key: string, vars?: Record<string, string | number>) => string;
 /** For the page: the choice while everybody gets ready, or the result. */
 export type SiegeScreen =
   | { phase: 'ready'; eager: boolean }
-  | { phase: 'over'; win: 'humans' | 'dead'; won: boolean; rows: SiegeRow[]; place: number; next: number; alone: boolean };
+  | { phase: 'over'; win: 'humans' | 'dead'; won: boolean; rows: SiegeRow[]; place: number; next: number; alone: boolean; pay: TripPay };
 
 /** Lines of the result a small screen has room for; your own always follows. */
 const ROWS = 6;
@@ -26,7 +27,7 @@ export function siegeScreen(v: SiegeView | null, me: Soldier, now: number, alone
   if (v.phase === 'ready') return { phase: 'ready', eager: !!v.eager };
   if (v.phase !== 'over' || !v.win || !v.board) return null;
   const place = v.board.findIndex(r => r[0] === me.id) + 1;
-  return { phase: 'over', win: v.win, won: isHuman(me) === (v.win === 'humans'), rows: v.board.slice(0, ROWS), place, next: Math.max(0, Math.ceil(v.until - now)), alone, ...(place > ROWS ? { rows: [...v.board.slice(0, ROWS - 1), v.board[place - 1]] } : {}) };
+  return { phase: 'over', win: v.win, won: isHuman(me) === (v.win === 'humans'), rows: v.board.slice(0, ROWS), place, next: Math.max(0, Math.ceil(v.until - now)), alone, pay: siegePay(v.board[place - 1], v.win, isHuman(me) ? 'humans' : 'dead'), ...(place > ROWS ? { rows: [...v.board.slice(0, ROWS - 1), v.board[place - 1]] } : {}) };
 }
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
