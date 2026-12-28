@@ -2,19 +2,20 @@
  * projects.data.ts — the projects store's catalogue (owner's decision, 2026-11-18).
  *
  * One entry per project. Adding a project to the store is adding one object to
- * PROJECTS: the carousel, the shelves, the category chips, search, the
+ * PROJECTS: its card on the home page, the
  * `/apps/<id>` route (app-routing.module.ts), the prerender list and the JSON-LD
- * all read from here. The only other step is a line in prerender-routes.txt.
+ * all read from here. The other steps are a line in prerender-routes.txt
+ * and its Spanish pitch in home.i18n.ts (without it the card shows the English one).
  *
  * Everything in this file is public copy. No private repository links, no
  * admin links, no contact addresses, no analytics ids.
  */
 import { SITE_URL } from '../seo.service';
+import { TIKTOK_URL, TWITCH_URL, YOUTUBE_URL } from './channel';
 
-/** The three design systems the store wears. `skin` selects its token set in styles/tokens/_store.css. */
+/** The design systems the app pages wear (the home page and every bar and footer wear `villain`). `skin` selects its token set in styles/tokens/_store.css. */
 export type StoreSkin = 'decanter' | 'cronta' | 'eclipse';
 
-export type ProjectCategory = 'games' | 'mac' | 'web';
 export type ProjectStatus = 'live' | 'soon';
 
 /** A screenshot-strip item: a captured image, or a small drawn sample screen (see project-detail). */
@@ -41,21 +42,16 @@ export interface StoreProject {
   status: ProjectStatus;
   /** One-line pitch, shown on cards. */
   pitch: string;
-  /** Two sentences at most, shown in the carousel and the detail hero. */
+  /** Two sentences at most, shown in the detail hero. */
   blurb: string;
-  /** Small label above the title in the carousel. */
-  kicker: string;
-  categories: ProjectCategory[];
   /** Platform tags on cards. */
   platforms: string[];
   /** One line under the CTA, e.g. price and requirements. */
   note: string;
   cta: ProjectCta;
-  /** The shelf rows this project appears on (by shelf id). */
-  shelves: string[];
   /** Square icon: a raster, or the logo symbol svg. */
   icon: { src: string; alt: string };
-  /** Hero artwork for the carousel slide and the detail hero (optional). */
+  /** Artwork for the home page card and the detail hero (optional). */
   art?: { src: string; alt: string; width: number; height: number };
   features: string[];
   /** Label / value rows in "Platform and requirements". */
@@ -86,28 +82,9 @@ export interface StoreProject {
 /** Decanter's Stripe Payment Link (public). Empty hides the donate section. */
 export const DECANTER_DONATE_URL = 'https://donate.stripe.com/7sY8wO0PX2DUbNW22x5sA00';
 
-export const STORE_TITLE = 'xsantcastx — projects: a browser RPG, a Mac app and a time clock';
+export const STORE_TITLE = 'xsantcastx: directos en Twitch, juegos y apps';
 export const STORE_DESCRIPTION =
-  'Projects by xsantcastx: Eclipse Realms, a pixel-art online RPG you play in your browser; XsantcastX Warfare, a dark isometric war zone with raids, zombie nights, battles and your own base; Decanter, a free Mac app for Windows games; Cronta, a time clock for small shops; and Teórico DGT, a free app to pass the Spanish driving theory test.';
-
-export interface StoreShelf {
-  id: string;
-  title: string;
-  subtitle: string;
-}
-
-export const SHELVES: readonly StoreShelf[] = [
-  { id: 'play', title: 'Play now', subtitle: 'Free, in your browser' },
-  { id: 'apps', title: 'Apps', subtitle: 'Made to be used every day' },
-  { id: 'soon', title: 'Coming soon', subtitle: 'In the works' },
-];
-
-export const CATEGORY_CHIPS: readonly { id: 'all' | ProjectCategory; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'games', label: 'Games' },
-  { id: 'mac', label: 'Mac apps' },
-  { id: 'web', label: 'Web apps' },
-];
+  'Directos de Valorant, League of Legends y RuneScape en Twitch, con resúmenes y clips en YouTube. Y los juegos y apps de xsantcastx: Eclipse Realms, XsantcastX Warfare, Decanter, Cronta y Teórico DGT.';
 
 const A = '/assets/projects';
 
@@ -119,12 +96,9 @@ export const PROJECTS: readonly StoreProject[] = [
     status: 'live',
     pitch: 'A pixel-art online RPG with dark dungeons and loot to chase.',
     blurb: 'Pick a calling, walk a shared world of hand-made maps and dark dungeons, and hunt for loot with rolled affixes. Free, in your browser.',
-    kicker: 'Play now',
-    categories: ['games', 'web'],
     platforms: ['Browser', 'Phone', 'Desktop'],
     note: 'Free to play · Nothing to install',
     cta: { label: 'Play free in your browser', route: '/play/realms' },
-    shelves: ['play'],
     icon: { src: '/assets/brand/icon-192.png', alt: 'Eclipse Realms icon' },
     art: { src: '/assets/og/og-godforge.jpg', alt: 'A violet-lit anvil on a stone altar beneath an eclipse, ringed by broken pillars', width: 1200, height: 630 },
     features: [
@@ -160,12 +134,9 @@ export const PROJECTS: readonly StoreProject[] = [
     status: 'live',
     pitch: 'A dark war zone with raids, zombie nights, big battles and a base of your own.',
     blurb: 'Press Play and you are in Haven, the safe heart of a ruined city at war. Walk out to fight, or take a gate to a raid, a night against the zombies, a battle or your own base.',
-    kicker: 'New · early build',
-    categories: ['games', 'web'],
     platforms: ['Browser', 'Phone', 'Desktop'],
     note: 'Free to play · Nothing to install · Early build',
     cta: { label: 'Play free in your browser', route: '/play/warfare' },
-    shelves: ['play'],
     icon: { src: `${A}/warfare/icon-192.png`, alt: 'XsantcastX Warfare icon: a soldier in a ruined street at night' },
     art: { src: `${A}/warfare/shot-1280.png`, alt: 'Dark isometric 3D: a soldier with a rifle torch firing down a ruined street at night, with the HUD in the corners', width: 1280, height: 720 },
     features: [
@@ -199,12 +170,9 @@ export const PROJECTS: readonly StoreProject[] = [
     status: 'live',
     pitch: 'Play Windows games on your Mac, from a store-style library.',
     blurb: 'A free Mac app that plays Windows games through Wine. Browse what runs well, get a game in a few steps, and play from your own library.',
-    kicker: 'Free Mac app',
-    categories: ['mac'],
     platforms: ['macOS', 'Apple silicon'],
     note: 'Free · Version 0.4.0 · 3.5 MB · Apple silicon · macOS 14+',
     cta: { label: 'Download for Mac', download: 'https://github.com/xsantcastx/decanter-releases/releases/download/v0.4.0/Decanter-0.4.0.dmg' },
-    shelves: ['apps'],
     icon: { src: `${A}/decanter/icon-256.png`, alt: 'Decanter app icon: a white decanter on a claret tile' },
     art: { src: `${A}/decanter/store.jpg`, alt: 'The Decanter Store: a featured game and a shelf of games rated for Mac.', width: 1600, height: 1000 },
     features: [
@@ -273,12 +241,9 @@ export const PROJECTS: readonly StoreProject[] = [
     status: 'live',
     pitch: 'A time clock for small shops: clock in, plan shifts, run payroll.',
     blurb: 'Staff clock in and out on their phone or a wall kiosk. Owners plan shifts, approve time off and run payroll from one dashboard.',
-    kicker: 'Time clock',
-    categories: ['web'],
     platforms: ['Web', 'Phone', 'Kiosk'],
     note: 'Works in any browser · cronta.app',
     cta: { label: 'Open cronta.app', href: 'https://cronta.app' },
-    shelves: ['apps'],
     icon: { src: `${A}/cronta/symbol.svg`, alt: 'Cronta symbol' },
     features: [
       'Clock in, start a break and clock out from a phone or a wall kiosk.',
@@ -311,12 +276,9 @@ export const PROJECTS: readonly StoreProject[] = [
     status: 'live',
     pitch: 'Pass the Spanish driving theory test (permiso B). Free, no ads, in Spanish or English.',
     blurb: 'Practice the DGT theory exam in Spanish or English with a daily path to your exam date, real-style mock exams, weekly leagues and a driver\'s dictionary for Spain-only words. Free, no ads, works offline.',
-    kicker: 'Driving theory',
-    categories: ['web'],
     platforms: ['Phone', 'Browser', 'Offline'],
     note: 'Free · No ads · Install it from the browser',
     cta: { label: 'Open the app', href: '/carnet' },
-    shelves: ['apps'],
     icon: { src: '/carnet/icons/icon-192.png', alt: 'Teórico DGT icon: a blue road sign with a B' },
     art: { src: '/carnet/og.png', alt: 'Test DGT gratis: mock exams, an explanation and a trick for every answer, no ads, no payments', width: 1200, height: 630 },
     features: [
@@ -373,7 +335,10 @@ function appNode(p: StoreProject): Record<string, unknown> {
   };
 }
 
-const PERSON = { '@type': 'Person', '@id': `${SITE_URL}/#person`, name: 'xsantcastx', url: SITE_URL };
+const PERSON = {
+  '@type': 'Person', '@id': `${SITE_URL}/#person`, name: 'xsantcastx', url: SITE_URL,
+  sameAs: [TWITCH_URL, YOUTUBE_URL, TIKTOK_URL],
+};
 
 export function storeJsonLd(): object {
   return {

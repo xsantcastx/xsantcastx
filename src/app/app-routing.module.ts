@@ -122,8 +122,8 @@ function showLibrary(router: Router): boolean {
 }
 
 /**
- * The projects store is the front door (owner's decision, 2026-11-18): `/` is a
- * prerendered app-store page for xsantcastx's projects and `/apps/<id>` is a
+ * `/` is the front door: the owner's streams, videos and apps (2026-12-28, on top of the projects
+ * store of 2026-11-18), prerendered in Spanish, and `/apps/<id>` is a
  * detail page per project (store/projects.data.ts, one entry each). The games
  * live under `/play`: the games library at bare `/play` (2026-12-18), Eclipse
  * Realms at `/play/realms` and at any `/play?…` deep link (fully intact), and
@@ -134,12 +134,12 @@ function showLibrary(router: Router): boolean {
  */
 export const APP_ROUTES: Routes = [
   {
-      // The projects store: the front door. Standalone, lazy, prerendered.
+      // The front door: streams, videos, apps. Standalone, lazy, prerendered.
       path: '',
       pathMatch: 'full',
       loadComponent: () => import('./store/store.component').then(m => m.StoreComponent),
       title: STORE_TITLE,
-      data: { description: STORE_DESCRIPTION, jsonLd: storeJsonLd() }
+      data: { description: STORE_DESCRIPTION, ogImage: `${SITE_URL}/assets/og/og-villain.jpg`, ogImageAlt: 'Modo villano: xsantcastx y La M, dos villanos de dibujos con cuernos y auriculares', jsonLd: storeJsonLd() }
     },
   // One detail route per project (so each prerenders with its own title, description and JSON-LD).
   ...PROJECTS.map(project => ({

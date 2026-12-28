@@ -1,11 +1,17 @@
 /*
- * store.css — layout and components for the projects store (/ and /apps/<id>).
+ * store.css — layout and components for the app pages (/apps/<id>); the home page adds home.css.
  *
- * Components are recreated from the Decanter design system (FeaturedHero, StoreCard, ShelfHeader,
- * Chip/ChipGroup, SearchField, Tag, GetButton, Callout) and read only the semantic --s-* tokens that
+ * Components are recreated from the Decanter design system (SearchField, Tag, GetButton, Callout) and read only the semantic --s-* tokens that
  * styles/tokens/_store.css defines per skin. No colour literals here: every colour is a token.
  */
 @import '../../styles/tokens/_store.css';
+
+@font-face {
+  font-family: "Anton";
+  font-weight: 400;
+  font-display: swap;
+  src: url("/assets/fonts/anton-latin.woff2") format("woff2");
+}
 
 .store {
   min-height: 100vh;
@@ -62,6 +68,7 @@
   -webkit-backdrop-filter: saturate(1.4) blur(18px);
   backdrop-filter: saturate(1.4) blur(18px);
   border-bottom: 1px solid var(--s-line);
+  color: var(--s-text);
 }
 .topbar-in {
   max-width: 1280px;
@@ -74,18 +81,9 @@
 }
 .brand {
   display: inline-flex; align-items: center; gap: 10px;
-  font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em;
+  font: italic 400 21px/1 var(--s-font-display); text-transform: uppercase;
   border-radius: var(--s-radius-ctl);
 }
-.brand-tile {
-  width: 30px; height: 30px; border-radius: 9px;
-  display: grid; place-items: center;
-  background: linear-gradient(160deg, var(--s-accent), var(--s-accent-hi));
-  color: var(--s-on-accent);
-  font-weight: 700; font-size: 15px; letter-spacing: 0;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-}
-.brand-sub { color: var(--s-text-2); font-weight: 400; font-size: 13px; }
 .topbar-back {
   display: inline-flex; align-items: center; gap: 4px;
   min-height: 36px; padding: 0 10px 0 6px;
@@ -93,7 +91,6 @@
   color: var(--s-accent-text); font-weight: 600; font-size: 14px;
 }
 .topbar-back:hover { background: var(--s-accent-soft); }
-.topbar-spacer { flex: 1; }
 .search {
   position: relative;
   width: min(320px, 100%);
@@ -168,143 +165,8 @@
 .tag-art { background: rgba(255, 255, 255, 0.16); color: var(--s-hero-text); }
 .tag-art.tag-live, .tag-art.tag-soon { color: var(--s-hero-text); border-color: rgba(255, 255, 255, 0.35); }
 
-/* ---------------------------------------------------------------- Featured carousel */
-.hero-carousel { position: relative; margin-bottom: 32px; }
-.track {
-  display: flex;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  border-radius: var(--s-radius);
-  overscroll-behavior-x: contain;
-}
-.track::-webkit-scrollbar { display: none; }
-.slide {
-  flex: 0 0 100%;
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
-  position: relative;
-  min-height: 380px;
-  background: var(--s-hero);
-  color: var(--s-hero-text);
-  font-family: var(--s-font);
-  display: flex;
-  align-items: flex-end;
-  overflow: hidden;
-  isolation: isolate;
-}
-.slide-bg {
-  position: absolute; inset: 0; z-index: -2;
-  width: 100%; height: 100%; object-fit: cover; object-position: 70% 40%;
-}
-.slide::after {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: var(--s-art-scrim);
-  pointer-events: none;
-}
-.slide-body {
-  position: relative;
-  padding: 40px 48px 56px;
-  max-width: 600px;
-  display: grid; gap: 12px; justify-items: start;
-}
-.slide-icon { width: 72px; height: 72px; border-radius: var(--s-radius-icon); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
-.slide-title { font-size: 36px; line-height: 40px; }
-.slide-blurb { font-size: 15px; line-height: 22px; color: var(--s-hero-text-2); max-width: 52ch; }
-.slide-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
-.slide-note { font-size: 12.5px; color: var(--s-hero-text-2); }
-.slide-shot {
-  position: absolute; right: 72px; top: 46%; transform: translateY(-50%);
-  width: min(44%, 520px);
-  border-radius: 12px; overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-  z-index: -1;
-}
-.slide-mock { position: absolute; right: 120px; top: 44%; transform: translateY(-50%) scale(0.88); z-index: -1; }
-
-.hero-controls {
-  position: absolute; right: 16px; bottom: 16px;
-  display: flex; align-items: center; gap: 4px;
-  padding: 4px;
-  border-radius: 999px;
-  background: rgba(10, 6, 14, 0.62);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  z-index: 2;
-}
-.hero-controls button {
-  display: grid; place-items: center;
-  width: 32px; height: 32px; border-radius: 50%;
-  border: 0; background: transparent; color: var(--s-hero-text); cursor: pointer; padding: 0;
-}
-.hero-controls button:hover { background: rgba(255, 255, 255, 0.16); }
-.hero-controls button:focus-visible { outline: 2px solid var(--s-hero-text); outline-offset: 1px; }
-.dots { display: flex; align-items: center; }
-.dots button { width: 24px; height: 32px; border-radius: 6px; }
-.dot { width: 8px; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.55); transition: width 200ms ease, background-color 200ms ease; }
-.dots button[aria-current="true"] .dot { width: 22px; background: var(--s-hero-text); }
-
-/* ---------------------------------------------------------------- Chips */
-.filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.chip {
-  height: 28px; padding: 0 14px;
-  border-radius: 999px;
-  background: var(--s-surface-2); color: var(--s-text);
-  border: 1px solid var(--s-line-strong);
-  font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
-}
-.chip:hover { background: var(--s-surface-3); }
-.chip[aria-pressed="true"] { background: var(--s-accent); border-color: var(--s-accent); color: var(--s-on-accent); }
-
-/* ---------------------------------------------------------------- Shelves and cards */
-.shelf { margin-top: 28px; }
-.shelf-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
-.shelf-title { font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; }
-.shelf-sub { color: var(--s-text-2); font-size: 13px; }
-.shelf-row {
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(280px, 340px);
-  gap: 16px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  padding: 4px 4px 16px;
-  margin: -4px -4px 0;
-  list-style: none;
-}
-.card {
-  position: relative;
-  scroll-snap-align: start;
-  display: flex; flex-direction: column; gap: 12px;
-  padding: 16px;
-  background: var(--s-surface);
-  color: var(--s-text);
-  font-family: var(--s-font);
-  border: 1px solid var(--s-line);
-  border-radius: var(--s-radius);
-  box-shadow: var(--s-shadow);
-  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 180ms ease;
-}
-.card:hover { transform: translateY(-3px); border-color: var(--s-line-strong); }
-.card:focus-within { border-color: var(--s-accent-text); }
-.card-top { display: flex; gap: 14px; align-items: center; }
-.card-icon { width: 64px; height: 64px; flex: none; border-radius: var(--s-radius-icon); object-fit: cover; box-shadow: var(--s-shadow); }
-.card-name { font-size: 17px; line-height: 22px; font-weight: 600; }
-.card-link::after { content: ""; position: absolute; inset: 0; border-radius: var(--s-radius); }
-.card-link:focus-visible { outline: none; }
-.card:has(.card-link:focus-visible) { outline: 2px solid var(--s-accent-text); outline-offset: 2px; }
-.card-pitch { font-size: 13px; line-height: 18px; color: var(--s-text-2); }
-.card-foot { margin-top: auto; position: relative; z-index: 1; display: grid; gap: 8px; }
-.card > .tags { margin-top: auto; }
-
-.empty {
-  margin-top: 32px; padding: 32px 20px; text-align: center;
-  border: 1px solid var(--s-line); border-radius: var(--s-radius); background: var(--s-surface);
-  display: grid; gap: 10px; justify-items: center;
-}
-.empty-title { font-size: 20px; line-height: 26px; font-weight: 600; }
-.empty p { color: var(--s-text-2); font-size: 14px; }
-
 /* ---------------------------------------------------------------- Footer */
-.footer { border-top: 1px solid var(--s-line); margin-top: 24px; }
+.footer { border-top: 1px solid var(--s-line); background: var(--s-bg); font-family: var(--s-font); }
 .footer-in {
   max-width: 1280px; margin: 0 auto; padding: 20px 28px 28px;
   display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between;
@@ -426,31 +288,16 @@
 @media (max-width: 899px) {
   .store-page { padding: 16px 16px 40px; }
   .topbar-in { padding: 0 16px; }
-  .slide-shot { width: 52%; right: 24px; opacity: 0.9; }
-  .slide-mock { display: none; }
   .cols { grid-template-columns: 1fr; }
   .detail-hero-in { padding: 32px 16px 32px; }
   .footer-in { padding: 20px 16px 28px; }
 }
 @media (max-width: 640px) {
-  .brand-sub { display: none; }
   .topbar-in { gap: 10px; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; min-height: 0; }
-  .topbar-spacer { display: none; }
-  .search { order: 3; flex: 1 0 100%; width: auto; }
-  .track { border-radius: 12px; }
-  .slide { min-height: 440px; }
-  .slide-body { padding: 24px 20px 64px; max-width: none; }
-  .slide-title { font-size: 28px; line-height: 32px; }
-  .slide-shot { display: none; }
-  .slide-actions { width: 100%; }
-  .slide-actions .btn { flex: 1 1 100%; }
-  .hero-controls { right: 12px; bottom: 12px; }
   .detail-hero-in { flex-direction: column; align-items: flex-start; gap: 18px; min-height: 0; }
   .detail-icon { width: 88px; height: 88px; }
   .detail-title { font-size: 26px; line-height: 32px; }
   .detail-actions, .detail-actions .btn { width: 100%; }
-  .shelf-row { grid-auto-columns: 82%; }
-  .shelf-head { flex-direction: column; gap: 0; }
   .panel { padding: 18px 16px; }
   .facts { grid-template-columns: 1fr; gap: 2px 0; }
   .facts dd { margin-bottom: 10px; }
@@ -459,7 +306,6 @@
 @media (prefers-reduced-motion: reduce) {
   .store *, .store *::before, .store *::after { transition: none !important; animation: none !important; }
   .card:hover { transform: none; }
-  .track { scroll-behavior: auto; }
 }
 
 /* ── Decanter: which games work (/apps/decanter/games) ── */

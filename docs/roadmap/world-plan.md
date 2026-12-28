@@ -8,6 +8,17 @@ Last updated: 2026-12-18
 
 Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]` later / blocked
 
+> **2026-12-28, the front door is the owner's own brand (owner: "make it a streaming and appstore website", look picked:
+> "2 esports"):** `/` shows the streams, the newest videos and the five projects in the villain look
+> (`data-skin="villain"`, `src/app/store/home.css`), Spanish first with an English button (`home.i18n.ts`). Two original
+> cartoon villains, xsantcastx and La M (`src/assets/brand/villain/`, a `-live` copy of each has red eyes). The app pages
+> keep their own skins; their bar and footer wear the villain one. The carousel, search and category chips are gone. All
+> addresses are unchanged. The live badge and videos come from a new Cloud Function, `channelApi`
+> (`functions-game/src/channel.ts`): no keys, YouTube uploads from 2026-12-28 on only, one recap and three clips. **CI does
+> not deploy it:** `firebase deploy --only functions:game:channelApi`, with the owner's OK. Until then the page claims
+> nothing about being live and leaves the video section out. Not merged. Watch: Twitch does not document the preview
+> picture the live check relies on; the cookie banner still speaks the game's English on this Spanish page.
+>
 > **2026-12-22, trial only:** a private copy of the site runs on Vercel (project `xsantcastx-test`) from
 > `vercel.json`, which `node scripts/firebase-to-vercel.js` writes from the `hosting` block of `firebase.json`:
 > edit `firebase.json`, then rerun it. The live site, its domain and its deploys stay on Firebase until the

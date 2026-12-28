@@ -1,137 +1,136 @@
 /**
- * store.component.ts — `/`, the front door (owner's decision, 2026-11-18): an app store for
- * xsantcastx's projects. Base look is the Decanter design system; each project's slide and card
- * wear that project's own design system (data-skin, styles/tokens/_store.css).
+ * store.component.ts — `/`, the front door: the owner's streams, videos and apps in the "Esports" villain look
+ * (owner's pick, 2026-12-28). Spanish first, English behind a button (home.i18n.ts).
  *
- * The featured carousel is a native scroll-snap track (so it swipes on a phone for free) that the
- * arrows, dots and a 6 s timer scroll. The timer pauses on hover, on focus, from the pause button
- * and when the tab is hidden, and never runs under prefers-reduced-motion.
+ * The live badge and the videos come from the `channelApi` function (channel.ts). Until it answers, or if it never
+ * does, the badge makes no claim and the video section stays out of the page. YouTube loads only when a video is
+ * played, and Twitch opens on its own site.
  */
 import {
-  ChangeDetectionStrategy, Component, ElementRef, OnDestroy, PLATFORM_ID, ViewEncapsulation,
+  ChangeDetectionStrategy, Component, DOCUMENT, ElementRef, OnDestroy, PLATFORM_ID, ViewEncapsulation,
   afterNextRender, computed, inject, signal, viewChild,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { RouterLink } from '@angular/router';
-import {
-  CATEGORY_CHIPS, PROJECTS, SHELVES, StoreProject, projectUrl,
-} from './projects.data';
-import { CrontaMockComponent, StoreCtaComponent, StoreFooterComponent, StoreTopbarComponent } from './store-parts';
+import { DomSanitizer } from '@angular/platform-browser';
+import { Router, RouterLink } from '@angular/router';
+import { TranslationService } from '../translation.service';
+import { ChannelVideo, TIKTOK_URL, TWITCH_URL, YOUTUBE_URL, fetchChannel } from './channel';
+import { HOME_TEXT, HomeLang, PROJECTS_ES } from './home.i18n';
+import { PROJECTS, StoreProject, projectUrl } from './projects.data';
+import { CrontaMockComponent, StoreCtaComponent, StoreFooterComponent } from './store-parts';
 
-const ADVANCE_MS = 6000;
+const LANG_KEY = 'xsantcastx-home-lang';
+/** Coming back to the tab asks again, but not more often than this. */
+const RECHECK_MS = 2 * 60_000;
 
 @Component({
   selector: 'app-store',
   standalone: true,
-  imports: [RouterLink, StoreCtaComponent, StoreTopbarComponent, StoreFooterComponent, CrontaMockComponent],
+  imports: [RouterLink, StoreCtaComponent, StoreFooterComponent, CrontaMockComponent],
   templateUrl: './store.component.html',
-  styleUrl: './store.css',
+  styleUrls: ['./store.css', './home.css'],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StoreComponent implements OnDestroy {
-  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly doc = inject(DOCUMENT);
+  private readonly sanitizer = inject(DomSanitizer);
+  private readonly translation = inject(TranslationService);
+  /** The prerendered page already played the entrance; Angular's first render of the same page must not replay it. */
+  readonly skipIntro = isPlatformBrowser(inject(PLATFORM_ID)) && !inject(Router).navigated;
 
-  /** Featured order: the live game first, then the apps. */
-  readonly featured: readonly StoreProject[] = PROJECTS;
-  readonly chips = CATEGORY_CHIPS;
+  readonly projects = PROJECTS;
   readonly url = projectUrl;
+  readonly twitch = TWITCH_URL;
 
-  readonly query = signal('');
-  readonly category = signal<string>('all');
-
-  readonly index = signal(0);
-  private readonly hovering = signal(false);
-  private readonly focusing = signal(false);
-  readonly userPaused = signal(false);
-  private readonly reduced = signal(false);
-  private readonly tabHidden = signal(false);
-  /** True while the timer is actually allowed to advance. */
-  readonly rotating = computed(() =>
-    this.browser && !this.reduced() && !this.userPaused() && !this.hovering() && !this.focusing() && !this.tabHidden());
-
-  private readonly track = viewChild<ElementRef<HTMLElement>>('track');
-  private timer: ReturnType<typeof setInterval> | null = null;
-  private settle: ReturnType<typeof setTimeout> | null = null;
-  private cleanup: (() => void)[] = [];
-
-  readonly matches = computed(() => {
-    const q = this.query().trim().toLowerCase();
-    const cat = this.category();
-    return PROJECTS.filter(p =>
-      (cat === 'all' || p.categories.includes(cat as never)) &&
-      (!q || [p.name, p.pitch, p.kicker, ...p.platforms, ...p.categories].join(' ').toLowerCase().includes(q)));
+  readonly lang = signal<HomeLang>('es');
+  readonly t = computed(() => HOME_TEXT[this.lang()]);
+  readonly live = signal<boolean | null>(null);
+  readonly videos = signal<readonly ChannelVideo[]>([]);
+  readonly playing = signal<ChannelVideo | null>(null);
+  readonly playerUrl = computed(() => {
+    const v = this.playing();
+    return v && this.sanitizer.bypassSecurityTrustResourceUrl(`https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0`);
   });
+  readonly socials = computed(() => [
+    { name: 'Twitch', url: TWITCH_URL, text: this.t().twitch, face: 'villain' },
+    { name: 'YouTube', url: YOUTUBE_URL, text: this.t().youtube, face: 'villainess' },
+    { name: 'TikTok', url: TIKTOK_URL, text: this.t().tiktok, face: 'villain' },
+  ]);
 
-  readonly shelves = computed(() => {
-    const ids = new Set(this.matches().map(p => p.id));
-    return SHELVES
-      .map(s => ({ ...s, items: PROJECTS.filter(p => p.shelves.includes(s.id) && ids.has(p.id)) }))
-      .filter(s => s.items.length > 0);
-  });
-
-  readonly resultsLabel = computed(() => {
-    const n = this.matches().length;
-    return n === 1 ? '1 project shown' : `${n} projects shown`;
-  });
+  private readonly root = viewChild.required<ElementRef<HTMLElement>>('root');
+  private readonly player = viewChild.required<ElementRef<HTMLDialogElement>>('player');
+  private readonly listeners = new AbortController();
+  private checkedAt = 0;
 
   constructor() {
+    this.doc.documentElement.lang = 'es';
     afterNextRender(() => {
-      window.scrollTo(0, 0);
-      const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-      this.reduced.set(mq.matches);
-      const onMq = () => this.reduced.set(mq.matches);
-      mq.addEventListener('change', onMq);
-      const onVis = () => this.tabHidden.set(document.hidden);
-      document.addEventListener('visibilitychange', onVis);
-      this.cleanup.push(() => { mq.removeEventListener('change', onMq); document.removeEventListener('visibilitychange', onVis); });
-      this.timer = setInterval(() => { if (this.rotating()) this.step(1); }, ADVANCE_MS);
+      if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+      else window.scrollTo(0, 0);
+      this.setLang(this.savedLang());
+      void this.check();
+      const { signal: until } = this.listeners;
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && Date.now() - this.checkedAt > RECHECK_MS) void this.check();
+      }, { signal: until });
+      // The two faces lean towards the mouse (home.css reads --px and --py).
+      const el = this.root().nativeElement;
+      el.addEventListener('pointermove', e => {
+        el.style.setProperty('--px', (e.clientX / innerWidth - 0.5).toFixed(3));
+        el.style.setProperty('--py', (e.clientY / innerHeight - 0.5).toFixed(3));
+      }, { signal: until, passive: true });
     });
   }
 
   ngOnDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
-    if (this.settle) clearTimeout(this.settle);
-    this.cleanup.forEach(fn => fn());
+    this.listeners.abort();
+    this.doc.documentElement.lang = this.translation.getCurrentLanguage();
   }
 
-  /** Scroll to slide `i` (wrapping). Under reduced motion the jump is instant. */
-  goTo(i: number): void {
-    const n = this.featured.length;
-    const next = (i + n) % n;
-    this.index.set(next);
-    const el = this.track()?.nativeElement;
-    if (el) el.scrollTo({ left: next * el.clientWidth, behavior: this.reduced() ? 'auto' : 'smooth' });
+  face(name: string): string {
+    return `/assets/brand/villain/${name}${this.live() ? '-live' : ''}.svg`;
   }
 
-  step(by: number): void { this.goTo(this.index() + by); }
-
-  togglePause(): void { this.userPaused.update(v => !v); }
-
-  /** Swipes and wheel-scrolls move the track by hand: follow them once they settle. */
-  onScroll(): void {
-    if (this.settle) clearTimeout(this.settle);
-    this.settle = setTimeout(() => {
-      const el = this.track()?.nativeElement;
-      if (!el || !el.clientWidth) return;
-      const i = Math.round(el.scrollLeft / el.clientWidth);
-      if (i !== this.index()) this.index.set(Math.max(0, Math.min(this.featured.length - 1, i)));
-    }, 90);
+  pitch(p: StoreProject): string {
+    return (this.lang() === 'es' && PROJECTS_ES[p.id]?.pitch) || p.pitch;
   }
 
-  onKey(event: KeyboardEvent): void {
-    if (event.key === 'ArrowLeft') { event.preventDefault(); this.step(-1); }
-    else if (event.key === 'ArrowRight') { event.preventDefault(); this.step(1); }
+  cta(p: StoreProject): string {
+    return (this.lang() === 'es' && PROJECTS_ES[p.id]?.cta) || p.cta.label;
   }
 
-  setHover(v: boolean): void { this.hovering.set(v); }
-  setFocus(v: boolean): void { this.focusing.set(v); }
-
-  focusOut(event: FocusEvent, host: HTMLElement): void {
-    if (!host.contains(event.relatedTarget as Node | null)) this.focusing.set(false);
+  date(v: ChannelVideo): string {
+    return new Date(v.published).toLocaleDateString(this.lang(), { day: 'numeric', month: 'long' });
   }
 
-  setCategory(id: string): void { this.category.set(id); }
+  switchLang(): void {
+    const next = this.lang() === 'es' ? 'en' : 'es';
+    this.setLang(next);
+    try { localStorage.setItem(LANG_KEY, next); } catch { /* private mode: the choice lasts for this visit */ }
+  }
 
-  reset(): void { this.query.set(''); this.category.set('all'); }
+  /** Plays in the page; a ctrl-click or a middle click still opens YouTube through the link. */
+  play(event: MouseEvent, v: ChannelVideo): void {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    this.playing.set(v);
+    this.player().nativeElement.showModal();
+  }
+
+  private setLang(lang: HomeLang): void {
+    this.lang.set(lang);
+    this.doc.documentElement.lang = lang;
+  }
+
+  private savedLang(): HomeLang {
+    try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'es'; } catch { return 'es'; }
+  }
+
+  private async check(): Promise<void> {
+    this.checkedAt = Date.now();
+    const state = await fetchChannel();
+    this.live.set(state?.live ?? null);
+    if (state) this.videos.set(state.videos);
+  }
 }

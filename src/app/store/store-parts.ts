@@ -1,9 +1,9 @@
 /**
- * store-parts.ts — the small shared pieces of the projects store: the top bar, the
- * CTA button, the footer and the Cronta sample screens. Styled by store.css
+ * store-parts.ts — the small shared pieces of the projects store: the top bar of the
+ * app pages, the CTA button, the footer and the Cronta sample screens. Styled by store.css
  * (ViewEncapsulation.None, so a card or a slide can set data-skin and re-skin them).
  */
-import { ChangeDetectionStrategy, Component, ViewEncapsulation, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ViewEncapsulation, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PROJECTS, StoreProject, projectUrl } from './projects.data';
 
@@ -16,20 +16,20 @@ import { PROJECTS, StoreProject, projectUrl } from './projects.data';
   template: `
     @if (project().cta.disabled) {
       <button type="button" class="btn btn-primary" [class.btn-lg]="large()" [class.btn-block]="block()" aria-disabled="true">
-        {{ project().cta.label }}
+        {{ label() || project().cta.label }}
       </button>
     } @else if (project().cta.route) {
       <a class="btn btn-primary" [class.btn-lg]="large()" [class.btn-block]="block()" [routerLink]="project().cta.route">
-        {{ project().cta.label }}
+        {{ label() || project().cta.label }}
       </a>
     } @else if (project().cta.download) {
       <a class="btn btn-primary" [class.btn-lg]="large()" [class.btn-block]="block()" [href]="project().cta.download" download>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
-        {{ project().cta.label }}
+        {{ label() || project().cta.label }}
       </a>
     } @else {
       <a class="btn btn-primary" [class.btn-lg]="large()" [class.btn-block]="block()" [href]="project().cta.href" target="_blank" rel="noopener">
-        {{ project().cta.label }}
+        {{ label() || project().cta.label }}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
         <span class="sr-only">(opens in a new tab)</span>
       </a>
@@ -39,6 +39,8 @@ import { PROJECTS, StoreProject, projectUrl } from './projects.data';
 })
 export class StoreCtaComponent {
   readonly project = input.required<StoreProject>();
+  /** Replaces the catalogue's (English) button text. */
+  readonly label = input('');
   readonly large = input(false);
   readonly block = input(false);
 }
@@ -50,35 +52,24 @@ export class StoreCtaComponent {
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   template: `
-    <header class="topbar">
+    <header class="topbar" data-skin="villain">
       <div class="topbar-in">
         @if (back()) {
           <a class="topbar-back" routerLink="/">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
-            Store
+            Home
           </a>
         }
-        <a class="brand" routerLink="/" aria-label="xsantcastx, all projects">
-          <span class="brand-tile" aria-hidden="true">x</span>
+        <a class="brand" routerLink="/" aria-label="xsantcastx, home">
+          <img src="/assets/brand/villain/villain.svg" alt="" width="30" height="39">
           <span>xsantcastx</span>
-          <span class="brand-sub" aria-hidden="true">Projects</span>
         </a>
-        <span class="topbar-spacer"></span>
-        @if (searchable()) {
-          <div class="search" role="search">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
-            <input type="search" name="q" autocomplete="off" aria-label="Search projects" placeholder="Search projects"
-                   [value]="query()" (input)="query.set($any($event.target).value)">
-          </div>
-        }
       </div>
     </header>
   `,
 })
 export class StoreTopbarComponent {
   readonly back = input(false);
-  readonly searchable = input(false);
-  readonly query = model('');
 }
 
 @Component({
@@ -88,7 +79,7 @@ export class StoreTopbarComponent {
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
   template: `
-    <footer class="footer">
+    <footer class="footer" data-skin="villain">
       <div class="footer-in">
         <p>&copy; {{ year }} xsantcastx</p>
         <nav aria-label="Projects">

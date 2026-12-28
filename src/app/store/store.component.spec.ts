@@ -2,72 +2,93 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideLocationMocks } from '@angular/common/testing';
 
+import { ChannelState } from './channel';
+import { PROJECTS_ES } from './home.i18n';
 import { StoreComponent } from './store.component';
 import { ProjectDetailComponent } from './project-detail.component';
 import { PROJECTS, projectById } from './projects.data';
 import { ActivatedRoute } from '@angular/router';
 
 describe('StoreComponent (the front door)', () => {
-  function create() {
+  const recap = { id: 'aaaaaaaaaaa', title: 'Ranked de Valorant', published: '2027-01-02T20:00:00Z', short: false };
+  const clip = { id: 'bbbbbbbbbbb', title: 'Menudo susto', published: '2027-01-02T21:00:00Z', short: true };
+
+  /** Renders the page with `channelApi` answering `state` (null: it cannot be reached). */
+  async function create(state: ChannelState | null) {
+    localStorage.removeItem('xsantcastx-home-lang');
+    const asked = spyOn(window, 'fetch').and.callFake(async () => {
+      if (!state) throw new TypeError('offline');
+      return new Response(JSON.stringify(state));
+    });
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideLocationMocks()] });
     const fixture = TestBed.createComponent(StoreComponent);
     fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement, cmp: fixture.componentInstance };
+    await new Promise(r => setTimeout(r, 20));
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return { fixture, el, cmp: fixture.componentInstance, asked, status: () => el.querySelector('.home-status')!.textContent!.trim() };
   }
 
-  it('renders one slide per project, with a carousel landmark and a single h1', () => {
-    const { el } = create();
-    expect(el.querySelectorAll('.slide').length).toBe(PROJECTS.length);
-    expect(el.querySelector('section[aria-roledescription="carousel"]')).not.toBeNull();
+  it('is in Spanish, with one h1 and a card per project', async () => {
+    const { el } = await create({ live: false, videos: [] });
+    expect(document.documentElement.lang).toBe('es');
     expect(el.querySelectorAll('h1').length).toBe(1);
-    expect(el.querySelector('.slide[data-skin="decanter"]')).not.toBeNull();
-    expect(el.querySelector('.slide[data-skin="cronta"]')).not.toBeNull();
-    expect(el.querySelector('.slide[data-skin="eclipse"]')).not.toBeNull();
+    expect(el.querySelectorAll('.home-apps li').length).toBe(PROJECTS.length);
+    for (const p of PROJECTS) expect(PROJECTS_ES[p.id]).withContext(p.id).toBeDefined();
   });
 
-  it('shows the shelves, and Decanter downloads from its GitHub release in the same tab', () => {
-    const { el } = create();
-    const titles = Array.from(el.querySelectorAll('.shelf-title')).map(n => n.textContent?.trim());
-    expect(titles).toEqual(['Play now', 'Apps']);
-    const dl = el.querySelector('.card[data-skin="decanter"] a.btn-primary') as HTMLAnchorElement;
-    expect(dl.getAttribute('href')).toBe('https://github.com/xsantcastx/decanter-releases/releases/download/v0.4.0/Decanter-0.4.0.dmg');
+  it('switches to English and remembers it', async () => {
+    const { fixture, el } = await create({ live: false, videos: [] });
+    (el.querySelector('.home-lang') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('h1')!.textContent).toBe('Villain mode');
+    expect(document.documentElement.lang).toBe('en');
+    expect(localStorage.getItem('xsantcastx-home-lang')).toBe('en');
+    localStorage.removeItem('xsantcastx-home-lang');
+  });
+
+  it('says live only when Twitch says so, and claims nothing when it cannot ask', async () => {
+    const on = await create({ live: true, videos: [] });
+    expect(on.status()).toBe('En directo ahora');
+    expect(on.el.querySelector('.home-him img')!.getAttribute('src')).toContain('villain-live.svg');
+    TestBed.resetTestingModule();
+    on.asked.and.callFake(async () => { throw new TypeError('offline'); });
+    const fixture = TestBed.configureTestingModule({ providers: [provideRouter([]), provideLocationMocks()] }).createComponent(StoreComponent);
+    fixture.detectChanges();
+    await new Promise(r => setTimeout(r, 20));
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.home-status')!.textContent!.trim()).toBe('Directo casi cada día');
+    expect(el.querySelector('#videos')).toBeNull();
+  });
+
+  it('shows videos only when there are some, and loads YouTube only on play', async () => {
+    const { fixture, el, cmp } = await create({ live: false, videos: [recap, clip, { ...clip, id: '"><script>' }] });
+    expect(el.querySelectorAll('.home-videos li').length).toBe(2); // a malformed id never reaches the page
+    expect(el.querySelector('iframe')).toBeNull();
+    (el.querySelector('.home-videos a') as HTMLAnchorElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('iframe')!.src).toBe('https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?autoplay=1&rel=0');
+    (el.querySelector('.home-player button') as HTMLButtonElement).click();
+    await new Promise(r => setTimeout(r, 20));
+    fixture.detectChanges();
+    expect(cmp.playing()).toBeNull();
+    expect(el.querySelector('iframe')).toBeNull();
+  });
+
+  it('downloads Decanter in the same tab, opens cronta.app outside and the RPG at /play/realms', async () => {
+    const { el } = await create({ live: false, videos: [] });
+    const cta = (name: string) => Array.from(el.querySelectorAll('.home-apps li'))
+      .find(li => li.querySelector('h3')!.textContent!.trim() === name)!.querySelector('a.btn-primary') as HTMLAnchorElement;
+    const dl = cta('Decanter');
+    expect(dl.getAttribute('href')).toContain('https://github.com/xsantcastx/decanter-releases/releases/download/');
     expect(dl.hasAttribute('download')).toBeTrue();
     expect(dl.getAttribute('target')).toBeNull();
-    expect(dl.textContent?.trim()).toBe('Download for Mac');
+    expect(cta('Cronta').getAttribute('href')).toBe('https://cronta.app');
+    expect(cta('Cronta').getAttribute('rel')).toBe('noopener');
+    expect(cta('Eclipse Realms').getAttribute('href')).toBe('/play/realms');
     // The only GitHub link is the public downloads repo (never a code repo).
     expect(el.querySelector('a[href*="github"]:not([href^="https://github.com/xsantcastx/decanter-releases/releases/download/"])')).toBeNull();
-  });
-
-  it('opens cronta.app as an external, noopener link and Eclipse Realms at /play/realms', () => {
-    const { el } = create();
-    const ext = el.querySelector('.card[data-skin="cronta"] a.btn-primary') as HTMLAnchorElement;
-    expect(ext.getAttribute('href')).toBe('https://cronta.app');
-    expect(ext.getAttribute('rel')).toBe('noopener');
-    const play = el.querySelector('.card[data-skin="eclipse"] a.btn-primary') as HTMLAnchorElement;
-    expect(play.getAttribute('href')).toBe('/play/realms');
-  });
-
-  it('filters by category chip and by search', () => {
-    const { fixture, el, cmp } = create();
-    cmp.setCategory('mac');
-    fixture.detectChanges();
-    expect(Array.from(el.querySelectorAll('.card-name')).map(n => n.textContent?.trim())).toEqual(['Decanter']);
-    cmp.setCategory('all');
-    cmp.query.set('time clock');
-    fixture.detectChanges();
-    expect(Array.from(el.querySelectorAll('.card-name')).map(n => n.textContent?.trim())).toEqual(['Cronta']);
-    cmp.query.set('zzz');
-    fixture.detectChanges();
-    expect(el.querySelector('.empty')).not.toBeNull();
-  });
-
-  it('moves the carousel with the arrows and wraps', () => {
-    const { cmp } = create();
-    expect(cmp.index()).toBe(0);
-    cmp.step(-1);
-    expect(cmp.index()).toBe(PROJECTS.length - 1);
-    cmp.step(1);
-    expect(cmp.index()).toBe(0);
   });
 });
 

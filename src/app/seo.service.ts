@@ -49,6 +49,7 @@ export class SeoService {
     const desc      = (data['description'] as string) || 'Eclipse Realms — a persistent world of five realms. Discover artifacts, forge runes, and walk the trials.';
     const keywords  = data['keywords']  as string | undefined;
     const ogImage   = (data['ogImage']  as string | undefined) || DEFAULT_IMG;
+    const ogAlt     = (data['ogImageAlt'] as string | undefined) || DEFAULT_IMG_ALT;
 
     // The canonical is the bare path, always, with no query string on it.
     //
@@ -93,7 +94,7 @@ export class SeoService {
     this.meta.updateTag({ property: 'og:image:width',   content: '1200' });
     this.meta.updateTag({ property: 'og:image:height',  content: '630' });
     this.meta.updateTag({ property: 'og:image:type',    content: ogImage.endsWith('.png') ? 'image/png' : 'image/jpeg' });
-    this.meta.updateTag({ property: 'og:image:alt',     content: DEFAULT_IMG_ALT });
+    this.meta.updateTag({ property: 'og:image:alt',     content: ogAlt });
     this.meta.updateTag({ property: 'og:site_name',     content: SITE_NAME });
     this.meta.updateTag({ property: 'og:type',          content: 'website' });
     this.meta.updateTag({ property: 'og:locale',        content: 'en_US' });
@@ -103,7 +104,7 @@ export class SeoService {
     this.meta.updateTag({ name: 'twitter:title',       content: pageTitle });
     this.meta.updateTag({ name: 'twitter:description', content: desc });
     this.meta.updateTag({ name: 'twitter:image',       content: ogImage });
-    this.meta.updateTag({ name: 'twitter:image:alt',   content: DEFAULT_IMG_ALT });
+    this.meta.updateTag({ name: 'twitter:image:alt',   content: ogAlt });
 
     // ── Canonical ─────────────────────────────────────────────────────────
     let link = this.doc.querySelector<HTMLLinkElement>('link[rel="canonical"]');

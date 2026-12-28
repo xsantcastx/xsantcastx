@@ -4,8 +4,8 @@ xsantcastx.com's game is **the browser RPG Eclipse Realms** at `/play` (Angular 
 Hosting, installable PWA). The old tools website (126 tools, galaxy map, cosmic engine, /live, MCP,
 embeds, ads) was removed in October 2026; its URLs 301 into the game. Do not rebuild any of it.
 
-**Front door (owner's decision, 2026-11-18):** `/` is now a projects store, an app-store page for the
-owner's projects (Eclipse Realms, Decanter, Cronta) at `src/app/store/`, with a detail page per project
+**Front door (owner's decisions, 2026-11-18 and 2026-12-28):** `/` is the owner's streams, videos and
+projects in the "villain" look, Spanish first, at `src/app/store/`, with a detail page per project
 at `/apps/<id>`. It is not the old tools site: one typed catalogue (`store/projects.data.ts`), no cosmic
 theme. The game is unchanged at `/play`.
 
