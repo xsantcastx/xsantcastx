@@ -64,7 +64,7 @@ export class StoreComponent implements OnDestroy {
   private checkedAt = 0;
 
   constructor() {
-    this.doc.documentElement.lang = 'es';
+    this.setLang('es');
     afterNextRender(() => {
       if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();
       else window.scrollTo(0, 0);
@@ -85,6 +85,7 @@ export class StoreComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.listeners.abort();
+    this.translation.pageLanguage.set(null);
     this.doc.documentElement.lang = this.translation.getCurrentLanguage();
   }
 
@@ -120,6 +121,7 @@ export class StoreComponent implements OnDestroy {
 
   private setLang(lang: HomeLang): void {
     this.lang.set(lang);
+    this.translation.pageLanguage.set(lang);
     this.doc.documentElement.lang = lang;
   }
 

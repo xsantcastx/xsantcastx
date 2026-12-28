@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideLocationMocks } from '@angular/common/testing';
 
+import { TranslationService } from '../translation.service';
 import { ChannelState } from './channel';
 import { PROJECTS_ES } from './home.i18n';
 import { StoreComponent } from './store.component';
@@ -44,6 +45,13 @@ describe('StoreComponent (the front door)', () => {
     expect(el.querySelector('h1')!.textContent).toBe('Villain mode');
     expect(document.documentElement.lang).toBe('en');
     expect(localStorage.getItem('xsantcastx-home-lang')).toBe('en');
+    // The shared cookie banner follows this page's language, and goes back to the saved one elsewhere.
+    const shared = TestBed.inject(TranslationService);
+    expect(shared.translate('cookies.deny')).toBe('Essential Only');
+    (el.querySelector('.home-lang') as HTMLButtonElement).click();
+    expect(shared.translate('cookies.deny')).toBe('Solo esenciales');
+    fixture.destroy();
+    expect(shared.pageLanguage()).toBeNull();
     localStorage.removeItem('xsantcastx-home-lang');
   });
 

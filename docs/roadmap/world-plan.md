@@ -17,7 +17,8 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > (`functions-game/src/channel.ts`): no keys, YouTube uploads from 2026-12-28 on only, one recap and three clips. **CI does
 > not deploy it:** `firebase deploy --only functions:game:channelApi`, with the owner's OK. Until then the page claims
 > nothing about being live and leaves the video section out. Not merged. Watch: Twitch does not document the preview
-> picture the live check relies on; the cookie banner still speaks the game's English on this Spanish page.
+> picture the live check relies on. The cookie banner wears the same look outside the game and follows the page's language
+> (`TranslationService.pageLanguage`); the in-game bar is unchanged.
 >
 > **2026-12-22, trial only:** a private copy of the site runs on Vercel (project `xsantcastx-test`) from
 > `vercel.json`, which `node scripts/firebase-to-vercel.js` writes from the `hosting` block of `firebase.json`:

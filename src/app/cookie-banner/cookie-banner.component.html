@@ -35,10 +35,10 @@
       </div>
     </div>
   } @else {
-    <div #bar class="cookie-banner" role="region" [attr.aria-label]="translate('cookies.banner.aria')">
+    <div #bar class="cookie-banner cookie-banner--page" data-skin="villain" role="region" [attr.aria-label]="translate('cookies.banner.aria')">
       <div class="cookie-content">
         <div class="cookie-text">
-          <h3>🍪 {{ translate('cookies.banner.title') }}</h3>
+          <h3>{{ translate('cookies.banner.title') }}</h3>
           <p>{{ translate('cookies.banner.description') }}</p>
           <p class="cookie-details">
             <small>{{ translate('cookies.banner.details') }}</small>

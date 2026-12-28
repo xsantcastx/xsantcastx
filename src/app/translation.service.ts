@@ -1,4 +1,4 @@
-import { Injectable, PLATFORM_ID, inject } from '@angular/core';
+import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { BehaviorSubject } from 'rxjs';
 
@@ -20,6 +20,8 @@ export class TranslationService {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private currentLanguageSubject = new BehaviorSubject<string>('en');
   public currentLanguage$ = this.currentLanguageSubject.asObservable();
+  /** Set while a page speaks its own language whatever the saved one (the Spanish-first home page), so the shared banners match it. */
+  readonly pageLanguage = signal<'en' | 'es' | null>(null);
 
   private translations: Translations = {
     // ── The Godforge command bar ─────────────────────────────────────────
@@ -205,11 +207,11 @@ export class TranslationService {
 
     // Cookie Banner / GDPR Consent
     'cookies.banner.title': { en: 'Cookie preferences', es: 'Preferencias de cookies' },
-    'cookies.banner.description': { en: 'Tiny analytics breadcrumbs help us see which stars get visited most.', es: 'Pequenas migas de analytics nos ayudan a ver que estrellas se visitan mas.' },
-    'cookies.banner.details': { en: 'Decline and we still count visits anonymously — no cookies, nothing that identifies you. Nothing is ever sold.', es: 'Si rechazas, solo contamos visitas de forma anonima — sin cookies ni nada que te identifique. Nunca se vende nada.' },
-    'cookies.accept': { en: 'Accept Analytics', es: 'Aceptar Analytics' },
-    'cookies.deny': { en: 'Essential Only', es: 'Solo Esenciales' },
-    'cookies.later.aria': { en: 'Not now — ask me next visit', es: 'Ahora no — preguntame en la proxima visita' },
+    'cookies.banner.description': { en: 'Analytics cookies show us which pages get visited most.', es: 'Las cookies de analítica nos dicen qué páginas se visitan más.' },
+    'cookies.banner.details': { en: 'Decline and we still count visits anonymously: no cookies, nothing that identifies you. Nothing is ever sold.', es: 'Si rechazas, solo contamos visitas de forma anónima, sin cookies ni nada que te identifique. Nunca se vende nada.' },
+    'cookies.accept': { en: 'Accept Analytics', es: 'Aceptar analítica' },
+    'cookies.deny': { en: 'Essential Only', es: 'Solo esenciales' },
+    'cookies.later.aria': { en: 'Not now — ask me next visit', es: 'Ahora no, pregúntame en la próxima visita' },
     'cookies.banner.aria': { en: 'Cookie consent banner', es: 'Banner de consentimiento de cookies' },
     'cookies.accept.aria': { en: 'Accept analytics cookies', es: 'Aceptar cookies de analytics' },
     'cookies.deny.aria': { en: 'Use essential cookies only', es: 'Usar solo cookies esenciales' },
@@ -820,7 +822,7 @@ export class TranslationService {
   }
 
   translate(key: string, vars?: Record<string, string | number>): string {
-    const currentLang = this.getCurrentLanguage();
+    const currentLang = this.pageLanguage() ?? this.getCurrentLanguage();
     const translation = this.translations[key];
     let text = (translation && translation[currentLang as 'en' | 'es'])
       || translation?.en

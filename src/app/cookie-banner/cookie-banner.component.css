@@ -143,6 +143,62 @@
 }
 
 /*
+ * On the pages (home, apps): the villain look, tokens from styles/tokens/_store.css. Both choices are the same
+ * size and weight, so neither is pushed.
+ */
+.cookie-banner--page {
+  padding: 16px 24px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 4px solid var(--s-accent);
+  background: var(--s-surface-2);
+  backdrop-filter: none;
+  color: var(--s-text);
+  font-family: var(--s-font);
+}
+.cookie-banner--page .cookie-text { color: var(--s-text); }
+.cookie-banner--page .cookie-text h3 {
+  margin: 0 0 4px;
+  color: var(--s-text);
+  font: 400 24px/1.2 var(--s-font-display);
+  letter-spacing: 0;
+  text-transform: uppercase;
+  transform: skewX(-8deg);
+  transform-origin: left bottom;
+}
+.cookie-banner--page .cookie-text p { margin: 0; font-size: 15px; }
+.cookie-banner--page .cookie-details { color: var(--s-text-2); opacity: 1; }
+.cookie-banner--page .btn-accept,
+.cookie-banner--page .btn-deny {
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 0;
+  background: var(--v-violet-hi);
+  color: var(--s-text);
+  font: 400 17px/1 var(--s-font-display);
+  text-transform: uppercase;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  transition: background-color 150ms;
+}
+.cookie-banner--page .btn-accept:hover,
+.cookie-banner--page .btn-deny:hover { transform: none; box-shadow: none; background: var(--v-violet); color: var(--s-text); }
+/* The slanted cut would clip an outside outline, so the focus ring sits inside. */
+.cookie-banner--page .btn-accept:focus-visible,
+.cookie-banner--page .btn-deny:focus-visible { outline: 3px solid var(--v-eye); outline-offset: -6px; }
+
+@media (max-width: 768px) {
+  .cookie-banner--page { padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .cookie-banner--page .cookie-content { gap: 12px; align-items: stretch; text-align: left; }
+  .cookie-banner--page .cookie-text h3 { font-size: 20px; }
+  .cookie-banner--page .cookie-text p { font-size: 14px; }
+  .cookie-banner--page .cookie-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cookie-banner--page .btn-accept,
+  .cookie-banner--page .btn-deny { padding: 0 8px; font-size: 15px; }
+  .cookie-banner--page .ds-icon { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .cookie-banner--page { animation: none; } }
+
+/*
  * In-world (/play): one slim bar docked under the game frame. The component
  * writes its height to --gf-consent-h on <html> and the /play host gives that
  * much back, so the canvas, the action bar, the touch row and the Hearth all
