@@ -32,7 +32,8 @@
               "src/assets",
               "src/google2e3a7dbeefb8f27f.html",
               "src/decanter",
-              "src/carnet"
+              "src/carnet",
+              "src/videos-privacy"
             ],
             "styles": [
               "src/styles/tokens/_tokens.css",
