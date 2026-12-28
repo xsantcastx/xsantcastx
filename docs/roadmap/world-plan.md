@@ -15,8 +15,9 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > keep their own skins; their bar and footer wear the villain one. The carousel, search and category chips are gone. All
 > addresses are unchanged. The live badge and videos come from a new Cloud Function, `channelApi`
 > (`functions-game/src/channel.ts`): no keys, YouTube uploads from 2026-12-28 on only, one recap and three clips. **CI does
-> not deploy it:** `firebase deploy --only functions:game:channelApi`, with the owner's OK. Until then the page claims
-> nothing about being live and leaves the video section out. Not merged. Watch: Twitch does not document the preview
+> not deploy it:** `firebase deploy --only functions:game:channelApi`, by hand. Site and function live since 2026-12-28.
+> Watch: 11 `e2e/play-*` tests fail, and failed the same way before this change (first-session :62 and :193, bounties :72 and
+> :132, cabinets :66, delve-extras :483 and :514, homestead :37, :95 and :113, life :226); about 100 were not run. Twitch does not document the preview
 > picture the live check relies on. The cookie banner wears the same look outside the game and follows the page's language
 > (`TranslationService.pageLanguage`); the in-game bar is unchanged.
 >
