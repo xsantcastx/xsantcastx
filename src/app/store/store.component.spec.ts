@@ -42,7 +42,7 @@ describe('StoreComponent (the front door)', () => {
     const { fixture, el } = await create({ live: false, videos: [] });
     (el.querySelector('.home-lang') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(el.querySelector('h1')!.textContent).toBe('Villain mode');
+    expect(el.querySelector('h1')!.textContent).toBe('One more round?');
     expect(document.documentElement.lang).toBe('en');
     expect(localStorage.getItem('xsantcastx-home-lang')).toBe('en');
     // The shared cookie banner follows this page's language, and goes back to the saved one elsewhere.

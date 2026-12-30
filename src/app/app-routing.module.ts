@@ -139,7 +139,7 @@ export const APP_ROUTES: Routes = [
       pathMatch: 'full',
       loadComponent: () => import('./store/store.component').then(m => m.StoreComponent),
       title: STORE_TITLE,
-      data: { description: STORE_DESCRIPTION, ogImage: `${SITE_URL}/assets/og/og-villain.jpg`, ogImageAlt: 'Modo villano: xsantcastx y La M, dos villanos de dibujos con cuernos y auriculares', jsonLd: storeJsonLd() }
+      data: { description: STORE_DESCRIPTION, ogImage: `${SITE_URL}/assets/og/og-home.jpg`, ogImageAlt: '¿Otra ronda? xsantcastx y La M, dos personajes de dibujos con cuernos y auriculares', jsonLd: storeJsonLd() }
     },
   // One detail route per project (so each prerenders with its own title, description and JSON-LD).
   ...PROJECTS.map(project => ({
