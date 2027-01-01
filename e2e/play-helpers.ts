@@ -241,8 +241,16 @@ export async function bookRow(page: Page, id: string): Promise<Locator> {
   // The Warlock's tabs, the Ashguard's, the Lanternwright's, the Thornstrider's, then the common page: only the open class's tabs are there to click.
   // The book loads lazily (@defer): wait for it before reading its tabs.
   await expect(page.locator('.sbook .book')).toBeVisible({ timeout: 10000 });
-  const shown = () => expect(row).toBeVisible({ timeout: 800 }).then(() => true, () => false);
-  if (await row.count()) { await expect(row).toBeVisible(); return row; }
+  // A tree shows a page of rows at a time (no screen scrolls): turn its pages until the row is on one.
+  const next = page.locator('[data-book-next]');
+  const shown = async () => {
+    for (;;) {
+      if (await expect(row).toBeVisible({ timeout: 800 }).then(() => true, () => false)) return true;
+      if (!(await next.count()) || await next.isDisabled()) return false;
+      await next.click();
+    }
+  };
+  if (await shown()) return row;
   for (const tree of ['ember', 'bone', 'shadow', 'brand', 'oath', 'ash', 'lamp', 'hearth', 'moth', 'thorn', 'wild', 'briar', 'common']) {
     const tab = page.locator(`[data-book-tab="${tree}"]`);
     if (!(await tab.count())) continue;
@@ -252,6 +260,17 @@ export async function bookRow(page: Page, id: string): Promise<Locator> {
   }
   await expect(row).toBeVisible();
   return row;
+}
+/** The open Bestiary's card for a creature: its picture clicked, the pages of pictures turned until it is on one. */
+export async function bestiaryCard(page: Page, id: string): Promise<Locator> {
+  const pick = page.locator(`[data-best-pick="${id}"]`), prev = page.locator('[data-best-prev]'), next = page.locator('[data-best-next]');
+  await expect(page.locator('.td-best__card')).toBeVisible();
+  while (await prev.count() && await prev.isEnabled()) await prev.click();
+  while (!(await pick.count()) && await next.count() && await next.isEnabled()) await next.click();
+  await pick.click();
+  const card = page.locator(`.td-best [data-creature="${id}"]`);
+  await expect(card).toBeVisible();
+  return card;
 }
 /**
  * In the open Skill Book (K): find the skill's row on its tree's tab and open its card with a click on its icon (what it

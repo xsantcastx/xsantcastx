@@ -149,4 +149,13 @@
 @media (max-height: 500px) and (orientation: landscape) {
   :host-context(.place) { --cell: 32px; }
   :host-context(.place) app-item-grid { --cell: 31px; }
+  /* The pinned card lies at the foot of the shelf's half: nothing to scroll to, and the satchel stays free. */
+  :host-context(.place) .sh-hold { display: none; }
+  :host-context(.place) .sh-card { position: fixed; left: 14px; right: calc(50% + 6px); bottom: 12px; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  :host-context(.place) .sh-card > :not(.sh-x) { grid-area: auto; margin-right: 0; }
+  :host-context(.place) .sh-card > .sh-cardhead { padding-right: 44px; }
+  :host-context(.place) .sh-card > .sh-btn { min-height: 44px; }
+}
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 800px) {
+  :host-context(.place) .sh-card { right: calc(100% - 318px); }
 }

@@ -66,13 +66,14 @@ export interface GridPick { piece: Piece; el: HTMLElement; ev: Event }
     .ig-cell { border-right: 1px solid var(--ig-rule, color-mix(in srgb, var(--cozy-brass-lo) 55%, var(--cozy-wood-1))); border-bottom: 1px solid var(--ig-rule, color-mix(in srgb, var(--cozy-brass-lo) 55%, var(--cozy-wood-1))); }
     .ig-piece {
       position: absolute; left: calc(var(--x) * var(--cell)); top: calc(var(--y) * var(--cell));
-      width: calc(var(--w) * var(--cell) - 1px); height: calc(var(--h) * var(--cell) - 1px); min-width: 0; min-height: 0; padding: 2px; margin: 0;
+      width: calc(var(--w) * var(--cell)); height: calc(var(--h) * var(--cell)); min-width: 0; min-height: 0; padding: 2px; margin: 0;
       display: grid; place-items: center; cursor: grab; font: inherit; color: var(--cozy-cream);
-      background: color-mix(in srgb, var(--cozy-mana-lo) 42%, var(--cozy-well)); border: 0;
+      /* The clear edge lets the ruled line show; the target stays a whole cell. */
+      background: color-mix(in srgb, var(--cozy-mana-lo) 42%, var(--cozy-well)) padding-box; border: 0 solid transparent; border-width: 0 1px 1px 0;
       box-shadow: inset 0 -2px 0 0 color-mix(in srgb, var(--rim, transparent) 60%, transparent);
       -webkit-touch-callout: none;
     }
-    .ig-piece:hover, .ig-piece:focus-visible, .ig-piece.is-picked { outline: 0; background: color-mix(in srgb, var(--cozy-leaf) 42%, var(--cozy-well)); }
+    .ig-piece:hover, .ig-piece:focus-visible, .ig-piece.is-picked { outline: 0; background: color-mix(in srgb, var(--cozy-leaf) 42%, var(--cozy-well)) padding-box; }
     .ig-piece img { width: 100%; height: 100%; object-fit: contain; image-rendering: auto; pointer-events: none; }
     .ig-piece em { font: 700 11px var(--cozy-font-read); font-style: normal; }
     .ig-piece.is-held { opacity: 0.35; }

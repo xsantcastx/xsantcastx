@@ -3788,12 +3788,17 @@ export class SideScrollerComponent implements OnDestroy {
     this.bestiaryOpen = true;
     setTimeout(() => (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>('.td-best .places-close')?.focus());
   }
-  /** The Bestiary turns in pages, so the window never scrolls: eight cards on a computer, fewer on a phone. */
+  /** The Bestiary: pictures to pick from and one card, so the window never scrolls; a phone turns pages of pictures. */
   bestiaryPage = 0;
-  private get bestiaryPer(): number { const w = globalThis.innerWidth ?? 1280, h = globalThis.innerHeight ?? 720; return w > 900 && h > 500 ? (h > 860 ? 8 : 4) : h > 700 ? 4 : h > 500 ? 2 : 1; }
+  /** Pictures a page: all of them on a computer; a phone turns pages (rows of six upright, of four sideways). */
+  private get bestiaryPer(): number { const w = globalThis.innerWidth ?? 1280, h = globalThis.innerHeight ?? 720; return w > 900 && h > 500 ? 999 : h > 760 ? 24 : h > 500 ? 12 : h > 360 ? 16 : 12; }
   get bestiaryPages(): number { return Math.ceil((this.bestiary?.entries.length ?? 0) / this.bestiaryPer); }
-  get bestiaryShown() { const n = this.bestiaryPer, p = Math.min(this.bestiaryPage, Math.max(0, this.bestiaryPages - 1)); return this.bestiary?.entries.slice(p * n, p * n + n) ?? []; }
-  turnBestiary(by: number): void { this.bestiaryPage = Math.min(this.bestiaryPages - 1, Math.max(0, this.bestiaryPage + by)); }
+  get bestiaryAt(): number { return Math.min(this.bestiaryPage, Math.max(0, this.bestiaryPages - 1)); }
+  get bestiaryShown() { const n = this.bestiaryPer, p = this.bestiaryAt; return this.bestiary?.entries.slice(p * n, p * n + n) ?? []; }
+  /** The picked creature, else the first beaten one on the page, else the first. */
+  bestiaryPick: string | null = null;
+  get bestiaryCard() { const shown = this.bestiaryShown; return shown.find(e => e.id === this.bestiaryPick) ?? shown.find(e => e.kills > 0) ?? shown[0] ?? null; }
+  turnBestiary(by: number): void { this.bestiaryPage = Math.min(this.bestiaryPages - 1, Math.max(0, this.bestiaryAt + by)); }
   closeBestiary(): void { this.bestiaryOpen = false; this.focusWorld(); }
 
   // ── Town tasks (shared/town-tasks): talk to a giver, accept, hand in; the Tasks rows under the goals ──

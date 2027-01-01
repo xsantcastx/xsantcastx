@@ -364,7 +364,7 @@
 
 .craft-toast {
   position: absolute;
-  z-index: 7;
+  z-index: 8;
   left: 50%;
   top: 6px;
   transform: translateX(-50%);
@@ -414,7 +414,7 @@
 }
 
 @media (max-width: 900px), (hover: none) and (pointer: coarse) and (max-height: 500px) {
-  .craft-toast { top: 4px; width: max-content; max-width: calc(100% - 16px); font-size: 10px; }
+  .craft-toast { top: 58px; width: max-content; max-width: calc(100% - 16px); font-size: 10px; }
   .sound-host { top: calc(var(--hud-top, 56px) + 4px); right: 8px; }
   .pet-host { top: calc(var(--hud-top, 56px) + 4px); right: 8px; left: 8px; display: grid; justify-items: end; }
 }

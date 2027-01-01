@@ -27,7 +27,8 @@ const place = (page: Page) => page.locator('.place:not([hidden])').first();
 const canvas = (page: Page) => page.locator('.viewport canvas, canvas').first();
 
 /** The brass the primary wears (_cozy.css --cozy-brass #c99a3e), as a computed colour. */
-const BRASS = 'rgb(201, 154, 62)';
+/** The one primary's blood-red plate (--cozy-go, docs/design/ui-system.md: the Diablo II look). Tabs and quiet buttons never wear it. */
+const GO = 'linear-gradient(rgb(116, 26, 18), rgb(64, 16, 11))';
 
 /** Every visible control inside `root` smaller than 44 px either way (skipping the satchel grid's pockets). */
 const smallControls = (page: Page, root: string) => page.evaluate(sel => {
@@ -156,7 +157,9 @@ test.describe('the shops (ui-pass-3 §4)', () => {
           await place(page).locator('[data-shop-shelf] [data-offer]').first().tap();
           await expect(place(page).locator('[data-shop-card]')).toBeVisible();
           expect(await smallControls(page, '.place:not([hidden])'), at).toEqual([]);
-          await place(page).locator('[data-seg="satchel"]').tap();
+          // Upright, the satchel is the other tab; sideways both halves are already in view.
+          const seg = place(page).locator('[data-seg="satchel"]');
+          if (await seg.isVisible()) await seg.tap();
           expect(await smallControls(page, '.place:not([hidden])'), `${at} satchel side`).toEqual([]);
         }
       });
@@ -225,7 +228,7 @@ test.describe('the Glass at 844×390 (ui-pass-3 §14)', () => {
     const name = (await glass.locator('.km__name input').boundingBox())!;
     expect(name.y + name.height, 'name field above the fold').toBeLessThanOrEqual(390);
     const keep = glass.locator('.km__keep');
-    expect(await keep.evaluate(el => getComputedStyle(el).backgroundColor)).toBe(BRASS);
+    expect(await keep.evaluate(el => getComputedStyle(el).backgroundImage)).toBe(GO);
     const kb = (await keep.boundingBox())!;
     expect(kb.y + kb.height).toBeLessThanOrEqual(390);
     // Four portrait chips, each a 44px target; the chosen calling's card follows the choice.
@@ -320,11 +323,11 @@ test.describe('the map (ui-pass-3 §8)', () => {
         await chip.click();
         await expect(chip).toHaveAttribute('aria-pressed', 'true');
         expect(kind).toBeTruthy();
-        // A pin's card: its name and one brass Walk here, in view.
+        // A pin's card: its name and one red Walk here, in view.
         await page.locator('[data-map-view] .mw__pin').first().dispatchEvent('click');
         const walk = page.locator('[data-map-card] [data-map-walk]');
         await expect(walk).toBeVisible();
-        expect(await walk.evaluate(el => getComputedStyle(el).backgroundColor)).toBe(BRASS);
+        expect(await walk.evaluate(el => getComputedStyle(el).backgroundImage)).toBe(GO);
         const wb = (await walk.boundingBox())!;
         expect(wb.y + wb.height).toBeLessThanOrEqual(size.height);
         expect(wb.height).toBeGreaterThanOrEqual(44);
@@ -410,7 +413,7 @@ test.describe('the station kit (ui-pass-3 §5)', () => {
   for (const size of [{ tag: '360x640', width: 360, height: 640 }, { tag: '844x390', width: 844, height: 390 }]) {
     test.describe(size.tag, () => {
       test.use({ viewport: { width: size.width, height: size.height }, isMobile: true, hasTouch: true, userAgent: ANDROID_UA });
-      test('no tab is brass; one tab row; every sticky footer leaves the last element in view at the end', async ({ page }) => {
+      test('no tab looks like the primary; one tab row; every sticky footer leaves the last element in view at the end', async ({ page }) => {
         test.setTimeout(150_000);
         for (const at of ['crafting', 'market', 'gambler', 'enchanting', 'shop-general']) {
           await seed(page, STASH);
@@ -419,19 +422,18 @@ test.describe('the station kit (ui-pass-3 §5)', () => {
           await page.waitForTimeout(500);
           const tabs = await page.evaluate(() => [...document.querySelectorAll('.place [role=tab]')].map(t => {
             const cs = getComputedStyle(t), r = t.getBoundingClientRect();
-            return { fill: cs.backgroundColor, image: cs.backgroundImage, top: Math.round(r.top), h: r.height, w: r.width, shown: r.width > 0 && cs.display !== 'none' };
+            return { image: cs.backgroundImage, top: Math.round(r.top), h: r.height, w: r.width, shown: r.width > 0 && cs.display !== 'none' };
           }).filter(t => t.shown));
           for (const t of tabs) {
-            expect(t.fill, `${at}: a tab filled with brass`).not.toBe('rgb(201, 154, 62)');
-            expect(t.image, `${at}: a tab painted with a gradient`).toBe('none');
+            expect(t.image, `${at}: a tab painted as the primary`).not.toBe(GO);
             expect(Math.min(t.w, t.h), `${at}: a 44px tab`).toBeGreaterThanOrEqual(43.5);
           }
           // One row of tabs per tab bar (Market's ten scroll sideways instead of taking 40% of a phone).
           const rows = await page.evaluate(() => [...document.querySelectorAll('.place [role=tablist]')].map(l => new Set([...l.querySelectorAll('[role=tab]')].map(t => Math.round(t.getBoundingClientRect().top))).size));
           for (const r of rows) expect(r, `${at}: tab rows`).toBe(1);
-          // The one primary is brass (Director 2026-11-03), unless it is blocked (plain wood, then).
-          const prim = await page.evaluate(() => [...document.querySelectorAll('.place .ab__btn')].map(b => ({ bg: getComputedStyle(b).backgroundColor, blocked: b.classList.contains('is-blocked') })));
-          for (const p of prim) if (!p.blocked) expect(p.bg, `${at}: a brass primary`).toBe('rgb(201, 154, 62)');
+          // The one primary is the red plate (owner 2027-01-01, the Diablo II look), unless it is blocked (plain stone, then).
+          const prim = await page.evaluate(() => [...document.querySelectorAll('.place .ab__btn')].map(b => ({ bg: getComputedStyle(b).backgroundImage, blocked: b.classList.contains('is-blocked') })));
+          for (const p of prim) if (!p.blocked) expect(p.bg, `${at}: a red primary`).toBe(GO);
           // At scrollTop max, the body's last element is fully in view and is what a tap there would hit.
           const end = await page.evaluate(async () => {
             const body = document.querySelector('.place-body') as HTMLElement | null;

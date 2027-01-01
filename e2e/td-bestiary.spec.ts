@@ -1,10 +1,10 @@
 /**
- * td-bestiary.spec.ts — the Bestiary window in the top-down game: opened from the Map's menu row, a card per creature,
+ * td-bestiary.spec.ts — the Bestiary window in the top-down game: opened from the Map's menu row, a picture per creature and the picked one's card,
  * "Discovered N of M", the undefeated as dark silhouettes with "???", the defeated with a name and a count.
  * Screenshots: docs/handoff/cozy-ui/bestiary*.jpg.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { seed, openMenu } from './play-helpers';
+import { bestiaryCard, seed, openMenu } from './play-helpers';
 
 const canvas = (page: Page) => page.locator('canvas').first();
 const KILLS = { version: 1, kills: { 'ash-wolf': 12, 'rivet-maw': 3 } };
@@ -26,19 +26,21 @@ test('the Bestiary: Map menu opens it; known cards show name and count, the rest
   await page.locator('#game-menu [data-open="bestiary"]').click();
   const best = page.locator('.td-best');
   await expect(best).toBeVisible();
-  const total = await best.locator('.td-best__card').count();
+  // Every creature is a picture to pick from, on one page on a computer; the picked one's card stands beside them.
+  const total = await best.locator('[data-best-pick]').count();
+  const unknown = await best.locator('[data-best-pick][data-known="false"]').count();
   expect(total).toBeGreaterThanOrEqual(16);
   await expect(best.locator('[data-best="summary"]')).toHaveText(`Discovered 2 of ${total}`);
-  const wolf = best.locator('[data-creature="ash-wolf"]');
+  const wolf = await bestiaryCard(page, 'ash-wolf');
   await expect(wolf.locator('h3')).toHaveText('Ash Wolf');
   await expect(wolf).toContainText('Defeated 12');
   await expect(wolf).toContainText('The Emberwood, Ember Isle');
-  const dragon = best.locator('[data-creature="bone-dragon"]');
+  const dragon = await bestiaryCard(page, 'bone-dragon');
   await expect(dragon.locator('h3')).toHaveText('???');
   await expect(dragon).toContainText('Lv 25');
   await expect(dragon).toContainText('The Ashen Crypt');
   await expect(dragon).not.toContainText('Ashbone');
-  expect(await best.locator('.td-best__card[data-known="false"]').count()).toBe(total - 2);
+  expect(unknown).toBe(total - 2);
   await page.screenshot({ path: 'docs/handoff/cozy-ui/bestiary.jpg', type: 'jpeg', quality: 78 });
   await page.keyboard.press('Escape');
   await expect(best).toHaveCount(0);
@@ -54,7 +56,7 @@ test('the Bestiary: Map menu opens it; known cards show name and count, the rest
   await expect(best).toHaveCount(0);
 });
 
-test('the Bestiary on a phone: two columns, scrolls inside, nothing wider than the screen', async ({ page }) => {
+test('the Bestiary on a phone: six pictures a row, no card scrolls, nothing wider than the screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);
   // A portrait phone has the thumb HUD's Map (docs/design/ui-pass-3.md §A.2); a wider one the dock's.
@@ -69,6 +71,8 @@ test('the Bestiary on a phone: two columns, scrolls inside, nothing wider than t
   expect(box.x + box.width).toBeLessThanOrEqual(391);
   await page.screenshot({ path: 'docs/handoff/cozy-ui/bestiary-phone.jpg', type: 'jpeg', quality: 78 });
   const cols = await best.locator('.td-best__grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
-  expect(cols).toBe(2);
+  expect(cols).toBe(6);
+  await bestiaryCard(page, 'ash-wolf');
+  expect(await best.evaluate(el => [el, ...Array.from(el.querySelectorAll('*'))].filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).length)).toBe(0);
   await page.screenshot({ path: 'docs/handoff/cozy-ui/bestiary-phone.jpg', type: 'jpeg', quality: 78 });
 });

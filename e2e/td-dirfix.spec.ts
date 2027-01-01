@@ -151,8 +151,9 @@ test.describe('crowns', () => {
   test('a wolf behind a tree eight tiles off (it wears its bar) fades the crown', async ({ page }) => {
     test.setTimeout(90000);
     await open(page);
-    const r = await art<{ tree: Pt; mob: Pt } | null>(page, 'behindTree', 'ash-wolf', 1, 0, 3000, 10);
-    expect(r, 'a tree whose crown fades on this map').not.toBeNull();
+    // The trees are drawn a few frames at a time after the map opens: ask until one is ready.
+    let r: { tree: Pt; mob: Pt } | null = null;
+    await expect.poll(async () => (r = await art<{ tree: Pt; mob: Pt } | null>(page, 'behindTree', 'ash-wolf', 1, 0, 3000, 10)), { timeout: 20000, message: 'a tree whose crown fades on this map' }).not.toBeNull();
     // The Keeper eight tiles south-east of the tree (in front of it on the screen, out of the old six-tile reach).
     // The tile eight tiles off can be blocked (a rock, another tree) and the jump then lands further away, so try the
     // spots round it until the Keeper stands outside the old reach but inside the bar's.

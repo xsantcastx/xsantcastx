@@ -140,9 +140,44 @@
 .purse-coin, .stage--td .tally-coin { width: 20px; height: 20px; border-radius: 0; box-shadow: none; background: url('/assets/game/currencies/gold-96.webp') center / contain no-repeat; }
 .soul-pip, .stage--td .td-soul .soul-pip { width: 16px; height: 16px; box-shadow: none; background: url('/assets/realms/emblems/skills/soul-harvest.webp') center / cover; }
 
-/* ── The Bestiary, a page at a time ── */
-.td-best__body { display: flex; flex-direction: column; }
-.td-best__pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: auto; padding-top: 8px; font: 600 16px/1 var(--cozy-font-read); color: var(--cozy-glow); }
+/* ── The Bestiary: every creature's picture, and the picked one's card ── */
+.td-best__body { display: grid; grid-template: 'sum card' auto 'hint card' auto 'picks card' auto 'pager card' 1fr / auto minmax(0, 1fr); gap: 6px 18px; align-content: start; }
+.td-best__sum { grid-area: sum; margin: 0; }
+.td-best .td-map__hint { grid-area: hint; margin: 0; width: 0; min-width: 100%; }
+.td-best__grid { grid-area: picks; display: grid; grid-template-columns: repeat(7, var(--pick)); gap: 3px; --pick: clamp(50px, calc((100dvh - 430px) / 6), 78px); justify-content: start; }
+.td-best__pick { display: grid; place-items: center; width: var(--pick); height: var(--pick); padding: 3px; border: 0; cursor: pointer; overflow: hidden;
+  background: radial-gradient(circle at 50% 60%, var(--cozy-wood-3), var(--cozy-wood-0) 75%); box-shadow: inset 0 0 0 1px var(--cozy-wood-3); }
+.td-best__pick[data-known='true'][data-rank='champion'] { box-shadow: inset 0 0 0 1px var(--cozy-loot-rare); }
+.td-best__pick[data-known='true'][data-rank='boss'] { box-shadow: inset 0 0 0 1px var(--cozy-loot-legendary); }
+.td-best__pick:hover, .td-best__pick:focus-visible { background: color-mix(in srgb, var(--cozy-leaf) 25%, var(--cozy-well)); outline: none; }
+.td-best__pick[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--cozy-glow); }
+.td-best__pick img { max-width: 100%; max-height: 100%; image-rendering: pixelated; pointer-events: none; }
+.td-best__card { grid-area: card; align-self: start; padding: 12px 14px 14px; }
+.td-best__card h3 { font: 600 20px/1.2 var(--font-pixel); color: var(--cozy-glow); }
+.td-best__art { --art-h: clamp(90px, calc((100dvh - 480px) * .5), 260px); }
+.stage--bar .td-best__art { --art-h: clamp(90px, calc((100dvh - 560px) * .6), 260px); }
+.td-best__facts { columns: 2; column-gap: 18px; margin-top: 4px; }
+.td-best__facts > * { break-inside: avoid; margin: 0 0 7px; font-size: 14px; }
+@media (max-width: 900px) and (min-height: 501px) {
+  .td-best__body { grid-template: 'sum' auto 'picks' auto 'pager' auto 'card' auto / minmax(0, 1fr); gap: 6px; }
+  .td-best .td-map__hint { display: none; }
+  .td-best__grid { --pick: 52px; grid-template-columns: repeat(6, var(--pick)); justify-content: space-between; }
+  .td-best__card { padding: 8px 10px; }
+  .td-best__card h3 { font-size: 17px; }
+  .td-best__facts { column-gap: 12px; }
+  .td-best__facts > * { font-size: 12px; margin-bottom: 5px; }
+  .stage .td-best__art { --art-h: clamp(44px, calc(100dvh - 720px), 150px); }
+}
+@media (max-width: 380px) and (min-height: 501px) { .td-best__grid { --pick: 47px; } }
+/* A short phone: the picture beside the name. */
+@media (max-width: 900px) and (max-height: 760px), (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  .td-best__card { display: grid; grid-template: 'art name' auto 'art meta' auto 'facts facts' auto / 56px minmax(0, 1fr); gap: 2px 10px; }
+  .stage .td-best__art { --art-h: 48px; grid-area: art; }
+  .td-best__card h3 { grid-area: name; }
+  .td-best__card .td-best__meta { grid-area: meta; }
+  .td-best__facts { grid-area: facts; }
+}
+.td-best__pager { grid-area: pager; align-self: start; display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0; font: 600 16px/1 var(--cozy-font-read); color: var(--cozy-glow); }
 .td-best__pager button { width: 44px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; cursor: pointer; background: linear-gradient(var(--cozy-wood-3), var(--cozy-wood-1)); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-4); }
 .td-best__pager button:disabled { opacity: .35; cursor: default; }
 .pg-arrow { border-block: 8px solid transparent; border-left: 11px solid var(--cozy-glow); }
@@ -152,7 +187,6 @@
 .stage--bar .places.td-map { top: calc((100% - var(--hud-bar-h, 116px)) / 2); max-height: calc(100% - var(--hud-bar-h, 116px) - 90px); }
 .stage--bar .places.td-best, .stage--bar .places.td-map--world { height: calc(100% - var(--hud-bar-h, 116px) - 76px); max-height: 870px; }
 .stage--bar .td-best__body { padding: 4px 4px 0; }
-.stage--bar .td-best .td-best__grid { margin-top: 4px; }
 @media (min-width: 1700px) and (min-height: 980px) { .stage--bar .places.td-map { --hud-bar-h: 146px; } }
 
 /* ── The minimap: the same iron ring as the orbs ── */
@@ -245,18 +279,20 @@
   .stage .place:not(.place--slate) { left: calc(8px + env(safe-area-inset-left, 0px)); width: auto; max-width: none; max-height: none; }
   .stage:has(.place:not(.place--slate):not([hidden])) .guide { visibility: hidden; }
   .stage .td-best .td-map__hint { display: none; }
-  .stage .td-best__body { padding-block: 2px 6px; position: relative; }
-  .stage .td-best .td-best__grid { grid-template-columns: minmax(0, 1fr); margin-top: 4px; }
-  .stage .td-best__card { display: block; min-height: 0; columns: 3; column-gap: 14px; }
-  .stage .td-best__card > * { break-inside: avoid; }
-  .stage .td-best__pager { position: absolute; top: -4px; right: 12px; padding: 0; }
+  .td-best__body { padding-block: 0; gap: 4px 14px; }
+  .td-best__grid { --pick: 50px; grid-template-columns: repeat(4, var(--pick)); }
+  .td-best__card { padding: 6px 12px; }
+  .td-best__card h3 { font-size: 17px; margin: 0; }
+  .td-best__facts { columns: 3; column-gap: 12px; margin-top: 0; }
+  .td-best__facts > * { break-inside: auto; }
+  .td-best__facts > * { font-size: 12px; margin-bottom: 4px; }
 }
 /* The game menu on a computer: Diablo II's, in the middle of the screen, every button in view. */
 .stage--bar .places.game-menu { left: 0; right: 0; top: 40px; margin-inline: auto; width: min(720px, calc(100% - 80px)); max-height: calc(100% - var(--hud-bar-h, 116px) - 64px); }
 .stage--bar .game-menu .win-body ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stage--bar .game-menu .win-body ul.game-menu__resume { grid-template-columns: minmax(0, 1fr); }
-.stage--bar .game-menu li button { min-height: 40px; }
-@media (max-height: 840px) { .stage--bar .game-menu__group { margin-top: 7px; } .stage--bar .game-menu li button { min-height: 36px; padding-block: 5px; } .stage--bar .game-menu li button strong { font-size: 13px; } .stage--bar .game-menu__end { margin-top: 6px; } }
+.stage--bar .game-menu li button { min-height: 44px; }
+@media (max-height: 760px) { .stage--bar .game-menu__group { margin-top: 7px; } .stage--bar .game-menu li button { min-height: 36px; padding-block: 5px; } .stage--bar .game-menu li button strong { font-size: 13px; } .stage--bar .game-menu__end { margin-top: 6px; } }
 /* The inventory on a phone held sideways: the two pages stand beside the grid, so all six rows are in view. */
 @media (orientation: landscape) and (max-height: 500px) {
   .stage--land .book.book--paged:not(.book--thumb) { --cell: clamp(42px, round(down, calc((100dvh - 78px) / 6), 1px), 52px); }

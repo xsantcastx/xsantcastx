@@ -95,7 +95,7 @@
 
 /* ── A portrait phone (docs/design/ui-pass-3.md §A.5): the Vault | Satchel switch, the tab chips, two-page grids ── */
 .vs-side[hidden] { display: none !important; }
-.vs-hero--phone .vs-side { max-width: none; flex-basis: 100%; --cell: min(64px, round(down, calc((100vw - 40px) / 5), 1px)); }
+.vs-hero--phone .vs-side { max-width: none; flex-basis: 100%; --cell: min(64px, round(down, calc((100vw - 52px) / 5), 1px)); }
 .vs-hero--phone app-item-grid { --cell: inherit; }
 .vs-seg { flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .vs-segbtn, .vs-tabchip, .vs-page { min-height: 44px; padding: 0 12px; border: 0; border-radius: 0; cursor: pointer; font: 400 14px/1 var(--font-pixel); color: var(--cozy-cream);

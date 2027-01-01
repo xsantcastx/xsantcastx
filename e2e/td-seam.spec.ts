@@ -9,7 +9,7 @@
  * Screenshots: docs/handoff/cozy-ui/seam-*.jpg.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { seed, openMenu } from './play-helpers';
+import { bestiaryCard, seed, openMenu } from './play-helpers';
 
 const canvas = (page: Page) => page.locator('canvas').first();
 const SHOTS = 'docs/handoff/cozy-ui';
@@ -138,7 +138,7 @@ test('the Bestiary card and the Lore page', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await canvas(page).focus();
   await page.keyboard.press('b');
-  const card = page.locator('.td-best [data-creature="seam-eater-risen"]');
+  const card = await bestiaryCard(page, 'seam-eater-risen');
   await expect(card.locator('h3')).toHaveText('The Seam Eater');
   await expect(card).toContainText('The Ninefold Stones, Ember Isle (under an eclipse)');
   await expect(card).toContainText('Seamstitch Grips');
@@ -149,6 +149,9 @@ test('the Bestiary card and the Lore page', async ({ page }) => {
   await page.keyboard.press('c');
   await page.locator('.ksheet [data-sheet-lore]').click();
   const pg = page.locator('.ksheet [data-lore-page="seam-eater"]');
+  // The lore turns a page at a time (no screen scrolls).
+  const next = page.locator('[data-lore-pages] .px-arrow--next');
+  while (!(await pg.count()) && await next.isEnabled()) await next.click();
   await expect(pg).toContainText('The Seam Eater');
   await expect(pg).toContainText('Wanewalkers');
   await pg.scrollIntoViewIfNeeded();
