@@ -21,6 +21,8 @@ FOLK = [['smock_padded', 'trousers_cargo_jeans', 'boots_combat_black', 'hair_lon
         ['jacket_field', 'trousers_cargo_jeans', 'boots_combat_black', 'hair_crop', 'beard_stubble'], ['smock_padded', 'gravewarden_legs', 'boots_combat', 'gravewarden_helm_cowl'],
         ['tshirt', 'gravewarden_legs', 'boots_combat_black', 'hair_shaved_sides', 'beard_full'], ['jacket_field', 'gravewarden_legs', 'boots_combat', 'gravewarden_cape', 'hair_slick_silver']]
 DYES = [(.54, .29, .22), (.34, .41, .25), (.28, .38, .48), (.60, .48, .26), (.43, .29, .41), (.49, .44, .36)]
+HOSE = [(.17, .12, .08), (.10, .10, .11), (.20, .16, .10), (.09, .07, .06), (.13, .14, .11), (.16, .10, .07)]   # trousers: browns and greys, never near skin
+PLAIN = ('smock', 'tshirt', 'jacket', 'trousers', 'cape')   # woven anew in one dye: their pictures have army patterns, or a panel near black
 CLOTH = ('smock', 'tshirt', 'jacket', 'trousers', 'legs', 'cape', 'cowl')
 
 
@@ -34,8 +36,8 @@ def bring(path):
     return rig, [o for o in new if o.type == 'MESH' and (not rig or o.find_armature() == rig)]
 
 
-def steep(mesh, dye, lift):
-    """The piece's own picture, multiplied by a dye."""
+def steep(mesh, dye, lift, plain=False):
+    """The piece's own picture, multiplied by a dye; `plain` keeps only a little of its light and dark."""
     for m in mesh.data.materials:
         for n in m.node_tree.nodes if m and m.use_nodes else ():
             if n.type == 'TEX_IMAGE' and any(l.to_socket.name in ('Base Color', 'A', 'Color1') for l in n.outputs['Color'].links):
@@ -43,7 +45,16 @@ def steep(mesh, dye, lift):
                 px = np.empty(len(im.pixels), np.float32)
                 n.image.pixels.foreach_get(px)
                 px = px.reshape(-1, 4)
-                px[:, :3] = np.clip(px[:, :3] * np.sqrt(np.array(dye) * lift), 0, 1)
+                if plain:
+                    grey = px[:, :3].mean(1)
+                    drawn = grey > .012   # the rest is the empty ground between the pieces
+                    wear = np.clip((grey / max(np.median(grey[drawn]), .02)) ** .1, .8, 1.15)
+                    w, h = n.image.size
+                    y, x = np.divmod(np.arange(w * h), w)
+                    wear *= 1 + .09 * np.where((x // 2 + y // 2) % 2, 1, -1) + np.random.default_rng(7).normal(0, .05, w * h)   # over and under, and uneven thread
+                    px[:, :3] = np.where(drawn[:, None], np.clip(np.sqrt(np.array(dye)) * .4 * wear[:, None], 0, 1), px[:, :3])
+                else:
+                    px[:, :3] = np.clip(px[:, :3] * np.sqrt(np.array(dye) * lift), 0, 1)
                 im.pixels.foreach_set(px.ravel())
                 im.update()
                 im.pack()
@@ -85,7 +96,11 @@ def person(who, base, pieces, clips, steel=None, cloth=None):
             if piece.startswith('gravewarden') and steel and not any(c in piece for c in CLOTH):
                 steep(o, *steel)
             elif cloth and any(c in piece for c in CLOTH):
-                steep(o, *(cloth if isinstance(cloth, tuple) else cloth[len(piece) % len(cloth)]))
+                dye, lift = cloth if isinstance(cloth, tuple) else cloth[len(piece) % len(cloth)]
+                red = 'cape' in piece and isinstance(cloth, tuple)
+                if 'trousers' in piece:
+                    dye = HOSE[(len(piece) + int(who[-1])) % 6]
+                steep(o, (.62, .05, .04) if red else dye, lift, any(c in piece for c in PLAIN))
             w = o.matrix_world.copy()
             o.parent = rig
             o.matrix_world = w

@@ -91,8 +91,14 @@ falling and waking, the play setting), `RealmsBody` (anyone who walks, fights an
 - `-RealmsX= -RealmsY=` start somewhere else, `-RealmsNear=3` brings the camera closer, `-RealmsFree` lifts the limit of 60 frames.
 - The dead have the Bone Walker's life, blow, pace and sight from `creatures.json`. The hero's life (160) and blow (28 to 36) stand
   for middling gear in `keeper-combat.ts`; they are set in `town()`.
-- The hero carries two lights: one that falls on people only (lighting channel 1), and a pool some eight metres across with shadows.
-  Everyone has a cold edge (`M_Rim`, an overlay); a foe under the pointer a warm outline (`M_Outline`, the same body swollen, seen from within).
+- The hero carries two lights. One hangs over him and falls on the ground and the houses only (lighting channel 2): on people it burnt their heads
+  and left the side we see in their own grainy shadow. The other falls on people only (channel 1), from the camera's side, without shadows.
+  Everyone has a cold edge (`M_Rim`, an overlay); a foe under the pointer a warm outline, the hero behind a house a pale one (`M_Outline*`, the same body swollen, seen from within).
+- Right in front of the hero, trees and houses vanish altogether: keeping even an eighth of the leaves put dark pepper on him.
+- The hair pictures are undyed grey; `people()` in `lay_out.py` dyes them, and only steel counts as metal. `bodies.py` weaves the townsfolk's clothes anew,
+  since their pictures have army patterns.
+- `-RealmsFaces -RealmsX=2015 -RealmsY=1395` takes close pictures (`people-close.jpg`). `-RealmsTry="r.Something=1|r.Other=2"` tries settings after our own.
+- Strollers step aside for the hero and keep two metres from where he wakes.
 - A house gets its cut-out materials (`MI_*_thin`) only while it stands between the camera and the hero: cut-outs cost more to draw.
 
 Speed on a MacBook Air M5 (no fan), 1920x1080, with everyone in town: with the limit of 60 it held 60.0 frames a second for four minutes

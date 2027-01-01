@@ -676,13 +676,29 @@ def people(root):
                 clip and lib.rename_loaded_asset(a, f'{folder}/{who}_{clip}')
         say(who, {k: len(v) if k.startswith(('Mat', 'Tex')) else v for k, v in found.items()})
     # Drawn for a brighter world: by night and without reflections, true metal and dark cloth would be black holes.
+    # The hair pictures are grey-white strands that wait for a dye; the cape is a red near black; the shield's paint is near white.
+    HAIR = [(.50, .33, .21), (.30, .19, .12), (.62, .44, .27), (.22, .17, .14), (.55, .30, .16), (.45, .36, .27)]
+    STEEL = ('mail', 'greaves', 'chest', 'arms', 'belt', 'pauldrons', 'boots', 'helm')
     E = U.MaterialEditingLibrary
     for path in lib.list_assets('/Game/Realms/People', recursive=True):
         i = U.load_asset(path.split('.')[0])
         if isinstance(i, U.MaterialInstanceConstant):
-            k = .8 if '/Arms/' in path else 1.9 if i.get_name() == 'player' else 2.6 if 'hair' in i.get_name() or 'beard' in i.get_name() else 2.3
-            E.set_material_instance_vector_parameter_value(i, 'BaseColorFactor', U.LinearColor(k, k * .97, k * .93, 1))
-            E.set_material_instance_scalar_parameter_value(i, 'MetallicFactor', .4)
+            name, who = i.get_name(), path.split('/People/')[1].split('/')[0]
+            k, metal = (2.3, 2.23, 2.14), 0
+            if 'hair' in name or 'beard' in name:
+                k = (.9, .9, .92) if 'silver' in name else HAIR[int(who[-1]) % 6] if who[-1].isdigit() else HAIR[1]
+            elif name == 'player':
+                k = (1.9, 1.84, 1.77)
+            elif name == 'walker':
+                k = (3.3, 3.1, 2.8)
+            elif name.startswith('antique'):
+                k, metal = (.72, .72, .74), .75
+            elif name.startswith('kite'):
+                k, metal = ((.34, .30, .25), .5) if 'body' in name else ((1.5, 1.45, 1.4), .6)
+            elif 'gravewarden' in name and any(s in name for s in STEEL):
+                k, metal = (3.4, 3.35, 3.3), .6
+            E.set_material_instance_vector_parameter_value(i, 'BaseColorFactor', U.LinearColor(*k, 1))
+            E.set_material_instance_scalar_parameter_value(i, 'MetallicFactor', metal)
             E.update_material_instance(i)
     lib.save_directory('/Game/Realms/People', only_if_is_dirty=True, recursive=True)
 
@@ -709,7 +725,7 @@ NOISE = """struct F { float h(float3 p) { p = frac(p * 0.1031); p += dot(p, p.yz
 VEIL = """
 float3 look = ResolvedView.ViewForward, to = P - Eye; float deep = dot(to, look), off = length(to - look * deep);
 float before = dot(P.xy - (Eye + look * 5100).xy, -normalize(look.xy));   // how far in front of the hero, along the ground
-float keep = deep < 3600 || deep > 5250 || before < 14 ? 1 : lerp(0.12, 1, smoothstep(130, 330, off));
+float keep = deep < 3600 || deep > 5250 || before < 14 ? 1 : smoothstep(150, 330, off)   /* nothing at all is left right in front: a few leaves would be pepper on him */;
 """
 
 
@@ -871,7 +887,7 @@ return lerp(lerp(0.3, 1, cloud) * lerp(0.62, 1, bough) * 0.68, lerp(0.72, 1, clo
 float3 look = ResolvedView.ViewForward, to = P - Eye; float deep = dot(to, look), off = length(to - look * deep);
 float a = Leaf > 0 ? A : 1;
 if (deep < 3600 || deep > 4985) return a;                                  // the play camera hangs 51 m off; pictures are left whole
-float keep = lerp(0.12, 1, smoothstep(110, 330, off));
+float keep = smoothstep(140, 340, off);
 return keep > InterleavedGradientNoise(Parameters.SvPosition.xy, ResolvedView.StateFrameIndexMod8) ? a : 0;""", {'P': (X(m, 'WorldPosition', -900, 0), ''), 'Eye': (X(m, 'CameraPositionWS', -900, 100), ''), 'A': (t, 'A'), 'Leaf': (leaf, '')}, {'return': 1})
     join(e, '', MP.MP_OPACITY_MASK)
     finish(m)
@@ -998,12 +1014,13 @@ return smoothstep(edge, edge - 0.12, d) * 0.9;""", {'UV': (X(m, 'TextureCoordina
                {'N': (X(m, 'VertexNormalWS', -700, 0), ''), 'V': (X(m, 'CameraVectorWS', -700, 100), '')}, {'return': 3})
     join(e, '', MP.MP_EMISSIVE_COLOR)
     finish(m)
-    m = fresh('M_Outline')
-    m.set_editor_properties({'blend_mode': U.BlendMode.BLEND_MASKED, 'shading_model': U.MaterialShadingModel.MSM_UNLIT, 'two_sided': True, 'used_with_skeletal_mesh': True})
-    join(X(m, 'Constant3Vector', constant=U.LinearColor(1.5, .62, .16)), '', MP.MP_EMISSIVE_COLOR)
-    join(custom(m, 'return Side < 0 ? 1 : 0;', {'Side': (X(m, 'TwoSidedSign', -700, 0), '')}, {'return': 1}), '', MP.MP_OPACITY_MASK)
-    join(custom(m, 'return normalize(N) * 2.2;', {'N': (X(m, 'VertexNormalWS', -700, 200), '')}, {'return': 3}), '', MP.MP_WORLD_POSITION_OFFSET)
-    finish(m)
+    for name, colour in (('M_Outline', (1.5, .62, .16)), ('M_OutlineHero', (.55, .75, 1.1))):
+        m = fresh(name)
+        m.set_editor_properties({'blend_mode': U.BlendMode.BLEND_MASKED, 'shading_model': U.MaterialShadingModel.MSM_UNLIT, 'two_sided': True, 'used_with_skeletal_mesh': True})
+        join(X(m, 'Constant3Vector', constant=U.LinearColor(*colour)), '', MP.MP_EMISSIVE_COLOR)
+        join(custom(m, 'return Side < 0 ? 1 : 0;', {'Side': (X(m, 'TwoSidedSign', -700, 0), '')}, {'return': 1}), '', MP.MP_OPACITY_MASK)
+        join(custom(m, 'return normalize(N) * 2.2;', {'N': (X(m, 'VertexNormalWS', -700, 200), '')}, {'return': 3}), '', MP.MP_WORLD_POSITION_OFFSET)
+        finish(m)
     lib.save_directory(MAT, only_if_is_dirty=True, recursive=True)
     say('materials made')
 
