@@ -10,5 +10,5 @@ export const CORPSE_I18N: Readonly<Record<string, { en: string; es: string }>> =
   'corpse.takeAll': { en: 'Take all', es: 'Tomar todo' },
   'corpse.empty': { en: 'Nothing left to take.', es: 'No queda nada que tomar.' },
   'corpse.close': { en: 'Close', es: 'Cerrar' },
-  'corpse.full': { en: 'Your satchel is full.', es: 'Tu morral esta lleno.' },
+  'corpse.full': { en: 'Your inventory is full.', es: 'Tu inventario esta lleno.' },
 };

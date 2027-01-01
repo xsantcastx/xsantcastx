@@ -12,8 +12,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > the ui", "the inventory", "everything"):** carved stone frames, painted items (91 new ones, CC0 sources or our own
 > paintings), life and mana orbs with statues, one blood-red button per window, painted class portraits. Every window,
 > computer and phone, both ways up, fits with no scrolling: the spellbook, bestiary and lore turn pages. Rules in
-> `docs/design/ui-system.md` (top block), art scripts in `scripts/realms-ui/`. Saves are untouched. Still pixel: the world
-> itself (its own thread), the sickle and the blank Spellstone; guides still say "Satchel" in places.
+> `docs/design/ui-system.md` (top block), art scripts in `scripts/realms-ui/`. Saves are untouched. Pass 4 painted the
+> last 146 pixel icons (`render_items.py`), the reels and the Gambler's boxes, gave every quest and crafting tab a Spanish
+> name, and calls the bag "Inventory" everywhere. Still pixel: the world itself (its own thread), the creatures in the
+> bestiary, the Keeper on the character page, the Slate and the realm machines' symbols.
 >
 > **2026-12-28, the front door is the owner's own brand (owner: "make it a streaming and appstore website", look picked:
 > "2 esports"):** `/` shows the streams, the newest videos and the five projects in the villain look

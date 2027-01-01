@@ -39,8 +39,8 @@ export const TD_PROLOGUE_I18N: Readonly<Record<string, { en: string; es: string 
   'play.pro.gold': { en: 'It dropped Gold: walk over the coins to pick them up. Gold only comes from the hunt.', es: 'Solto oro: pasa por encima de las monedas para recogerlas. El oro solo sale de la caza.' },
   'play.pro.book.keys': { en: 'Press K for your Spellbook: your skills, and where level-up points go.', es: 'Pulsa K para tu Libro de hechizos: tus habilidades y donde van los puntos al subir.' },
   'play.pro.book.touch': { en: 'Tap Spells: your skills, and where level-up points go.', es: 'Toca Hechizos: tus habilidades y donde van los puntos al subir.' },
-  'play.pro.bag.keys': { en: 'Press I for your Satchel: loot lands here. Click an item to wear it.', es: 'Pulsa I para tu Morral: el botin llega aqui. Haz clic en un objeto para ponertelo.' },
-  'play.pro.bag.touch': { en: 'Tap the Satchel: loot lands here. Tap an item to wear it.', es: 'Toca el Morral: el botin llega aqui. Toca un objeto para ponertelo.' },
+  'play.pro.bag.keys': { en: 'Press I for your Inventory: loot lands here. Click an item to wear it.', es: 'Pulsa I para tu Inventario: el botin llega aqui. Haz clic en un objeto para ponertelo.' },
+  'play.pro.bag.touch': { en: 'Tap the Inventory: loot lands here. Tap an item to wear it.', es: 'Toca el Inventario: el botin llega aqui. Toca un objeto para ponertelo.' },
   'play.pro.story': { en: 'Sexton Aldous Wren has a "!" over him. Talk to him for your first story.', es: 'El sacristan Aldous Wren tiene un "!" encima. Habla con el para tu primera historia.' },
 
   // Glim, as each step begins.
@@ -49,7 +49,7 @@ export const TD_PROLOGUE_I18N: Readonly<Record<string, { en: string; es: string 
   'play.pro.tip.fight': { en: 'The wilds start past the town\'s edge. I\'ll point at the nearest thing with teeth.', es: 'Lo salvaje empieza pasado el borde del pueblo. Te senalo lo mas cercano con dientes.' },
   'play.pro.tip.gold': { en: 'Coins! Everything here is paid for by the hunt. Go on, they\'re yours.', es: 'Monedas! Aqui todo se paga con la caza. Anda, son tuyas.' },
   'play.pro.tip.book': { en: 'Every level gives you a point to spend. Your Spellbook is where they go.', es: 'Cada nivel te da un punto para gastar. Tu Libro de hechizos es donde van.' },
-  'play.pro.tip.bag': { en: 'What you find goes in the Satchel. Wear the good bits; I\'ll admire them.', es: 'Lo que encuentres va al Morral. Ponte lo bueno; yo lo admirare.' },
+  'play.pro.tip.bag': { en: 'What you find goes in the Inventory. Wear the good bits; I\'ll admire them.', es: 'Lo que encuentres va al Inventario. Ponte lo bueno; yo lo admirare.' },
   'play.pro.tip.story': { en: 'The sexton counts his graves twice. Lately the count is off. Go and ask him.', es: 'El sacristan cuenta sus tumbas dos veces. Ultimamente no le salen las cuentas. Ve a preguntarle.' },
 
 };

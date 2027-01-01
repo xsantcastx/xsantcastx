@@ -185,7 +185,7 @@ test.describe('Ember Delve, played', () => {
     // Back down the pit and along the trench to the torch.
     expect(Math.abs((await walkUntilBlocked(page)) - end)).toBeLessThanOrEqual(8);
     await page.keyboard.press('x');
-    await expect(messageLine(page)).toContainText('Torch back in the satchel');
+    await expect(messageLine(page)).toContainText('Torch back in the inventory');
     await expect.poll(() => hotbarCount(page, 'Torch')).toBe(3);
   });
 

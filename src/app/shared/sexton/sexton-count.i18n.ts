@@ -29,7 +29,7 @@ export const SEXTON_I18N: Readonly<Record<string, { en: string; es: string }>> =
   'sexton.reward.paid': { en: '{{gold}} Gold · {{xp}} Hunting XP', es: '{{gold}} de Oro · {{xp}} XP de Caza' },
   'sexton.choice.rest': { en: 'Laid to rest: the curse goes and its gift halves; Wren adds {{gold}} Gold more.', es: 'En paz: la maldicion se va y su don se reduce a la mitad; Wren anade {{gold}} de Oro mas.' },
   'sexton.choice.keep': { en: 'Kept: the cowl keeps its whole gift, and its cost.', es: 'Guardada: la capucha conserva todo su don, y su precio.' },
-  'sexton.choice.needCowl': { en: 'To lay it to rest, bring the cowl in your satchel.', es: 'Para darle descanso, trae la capucha en tu morral.' },
+  'sexton.choice.needCowl': { en: 'To lay it to rest, bring the cowl in your inventory.', es: 'Para darle descanso, trae la capucha en tu inventario.' },
   'sexton.btn.accept': { en: 'I will count them', es: 'Las contare' },
   'sexton.btn.rest': { en: 'Lay it to rest', es: 'Dale descanso' },
   'sexton.btn.keep': { en: 'Keep it as it is', es: 'Guardala como esta' },

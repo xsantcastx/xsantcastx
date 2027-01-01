@@ -24,17 +24,13 @@
             @if (rolling[col]) {
               <div class="rl-strip" aria-hidden="true">
                 @for (s of blur; track $index) {
-                  <span class="rl-cell"><svg class="rl-sprite" viewBox="0 0 16 16" shape-rendering="crispEdges">
-                    @for (l of layers(s); track l.color) { <path [attr.fill]="l.color" [attr.d]="l.d" /> }
-                  </svg></span>
+                  <span class="rl-cell"><img class="rl-sprite" [src]="art(s)" alt="" aria-hidden="true" /></span>
                 }
               </div>
             } @else {
               @for (row of rows; track row) {
                 <span class="rl-cell" [class.is-lit]="isLit(row * 3 + col)" [attr.data-symbol]="cells[row * 3 + col]">
-                  <svg class="rl-sprite" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                    @for (l of layers(cells[row * 3 + col]); track l.color) { <path [attr.fill]="l.color" [attr.d]="l.d" /> }
-                  </svg>
+                  <img class="rl-sprite" [src]="art(cells[row * 3 + col])" alt="" aria-hidden="true" />
                   @if (orbs[row * 3 + col]; as v) { <em class="rl-orb">×{{ v }}</em> }
                 </span>
               }
@@ -82,17 +78,13 @@
     <ul class="rl-pay">
       @for (r of payRows; track r.id) {
         <li>
-          <svg class="rl-pay__icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-            @for (l of r.layers; track l.color) { <path [attr.fill]="l.color" [attr.d]="l.d" /> }
-          </svg>
+          <img class="rl-pay__icon" [src]="art(r.id)" alt="" aria-hidden="true" />
           <span><b>{{ r.name }}</b> {{ r.line }}@if (r.prize) { <small> · {{ r.prize }}</small> }</span>
           <em>{{ r.odds }}</em>
         </li>
       }
       <li>
-        <svg class="rl-pay__icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-          @for (l of eclipseLayers; track l.color) { <path [attr.fill]="l.color" [attr.d]="l.d" /> }
-        </svg>
+        <img class="rl-pay__icon" [src]="art('eclipse')" alt="" aria-hidden="true" />
         <span><b>Eclipse</b> {{ eclipseLine }}</span>
         <em>{{ eclipseOdds }}</em>
       </li>

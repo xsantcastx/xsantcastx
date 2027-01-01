@@ -45,7 +45,7 @@ describe('ToolStatsComponent (Keeper Stats → Tools)', () => {
   const row = (family: string) => el().querySelector<HTMLElement>(`.tst__row[data-family="${family}"]`)!;
 
   it('says tools work from the satchel, and shows the starter pace per family', () => {
-    expect(el().textContent).toContain('Tools work from your satchel — no need to equip.');
+    expect(el().textContent).toContain('Tools work from your inventory — no need to equip.');
     expect(row('pickaxe').textContent).toContain('Pickaxe · tier I');
     expect(row('pickaxe').textContent).toContain('Mining power 1');
     expect(row('pickaxe').textContent).toContain('0.52 s per swing (slowest)');

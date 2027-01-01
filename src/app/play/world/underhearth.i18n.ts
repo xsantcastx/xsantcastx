@@ -17,7 +17,7 @@ export const UNDERHEARTH_I18N: Readonly<Record<string, { en: string; es: string 
   // ── Engine: Bark Rope ──
   'play.uh.rope.noTie': { en: 'Nothing to tie the rope to here. Tie it at a ledge or under rock.', es: 'Aqui no hay donde atar la cuerda. Atala en un borde o bajo la roca.' },
   'play.uh.rope.spooled': { en: 'The rope unrolls {{n}} cells down. Climb it like a ladder.', es: 'La cuerda se desenrolla {{n}} casillas hacia abajo. Subela como una escalera.' },
-  'play.uh.rope.taken': { en: 'The rope rolls back up: {{n}} coils in the satchel.', es: 'La cuerda se recoge: {{n}} rollos en la mochila.' },
+  'play.uh.rope.taken': { en: 'The rope rolls back up: {{n}} coils in the inventory.', es: 'La cuerda se recoge: {{n}} rollos en el inventario.' },
 
   // ── Engine: the Thornroot Grapple ──
   'play.uh.grapple.none': { en: 'You need a Thornroot Grapple (Crafting Bench, Smithing 20).', es: 'Necesitas un Garfio de Espinarraiz (Banco de Fabricacion, Herreria 20).' },

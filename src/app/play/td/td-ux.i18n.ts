@@ -6,14 +6,14 @@
 export const TD_UX_I18N: Readonly<Record<string, { en: string; es: string }>> = {
   // The prologue card's keys (desktop) and taps (phones).
   'ux.keys.title': { en: 'Keys', es: 'Teclas' },
-  'ux.keys.satchel': { en: 'Satchel', es: 'Morral' },
+  'ux.keys.satchel': { en: 'Inventory', es: 'Inventario' },
   'ux.keys.spells': { en: 'Spellbook', es: 'Hechizos' },
   'ux.keys.character': { en: 'Character', es: 'Personaje' },
   'ux.keys.map': { en: 'Map', es: 'Mapa' },
   'ux.keys.interact': { en: 'Interact', es: 'Usar' },
   'ux.keys.skills': { en: 'Skills', es: 'Habilidades' },
   'ux.keys.close': { en: 'Close', es: 'Cerrar' },
-  'ux.taps': { en: 'Tap Satchel, Spells, Character or Places at the bottom; tap the world to walk and to use things.', es: 'Toca Morral, Hechizos, Personaje o Lugares abajo; toca el mundo para caminar y usar cosas.' },
+  'ux.taps': { en: 'Tap Inventory, Spells, Character or Places at the bottom; tap the world to walk and to use things.', es: 'Toca Inventario, Hechizos, Personaje o Lugares abajo; toca el mundo para caminar y usar cosas.' },
 
   // The experience bar along the bottom of the HUD (Diablo II).
   'ux.xp.aria': { en: 'Experience: level {{level}}, {{pct}}% of the way to {{next}}', es: 'Experiencia: nivel {{level}}, {{pct}}% hacia el {{next}}' },

@@ -87,7 +87,7 @@ export const GLIM_ALIVE_I18N: Readonly<Record<string, { en: string; es: string }
   'glim.tip.delve.3': { en: 'Ore glows a little at its edges. Look for the warm specks.', es: 'El mineral brilla un poco en los bordes. Busca las motas calidas.' },
   'glim.tip.delve.4': { en: 'Loose rock comes down when you dig under it. Dig from the side.', es: 'La roca suelta cae si cavas debajo. Cava de lado.' },
   'glim.tip.town.1': { en: 'Stations do one thing each, and do it well. Walk up and press the one button.', es: 'Cada puesto hace una cosa, y bien. Acercate y pulsa el boton.' },
-  'glim.tip.town.2': { en: 'Your pets can be told what to do. Open the pet well in the Satchel.', es: 'A tus mascotas se les puede mandar. Abre el hueco de mascota en el Morral.' },
+  'glim.tip.town.2': { en: 'Your pets can be told what to do. Open the pet well in the Inventory.', es: 'A tus mascotas se les puede mandar. Abre el hueco de mascota en el Inventario.' },
   'glim.tip.town.3': { en: 'Nights are darker but nothing is angrier. A good time to walk and look.', es: 'Las noches son mas oscuras, no mas peligrosas. Buen momento para pasear y mirar.' },
   'glim.tip.hunt.1': { en: 'Watch for the wind-up. A dodge right then and it swings at air.', es: 'Atento a la carga. Esquiva justo entonces y golpeara al aire.' },
   'glim.tip.hunt.2': { en: 'A pet told to Fight joins in. A tired pet rests behind you, then comes back.', es: 'Una mascota en Pelear se une. Si se cansa, descansa detras de ti y vuelve.' },

@@ -1,6 +1,6 @@
 """item_paintings.py: a painting for every item that had only a pixel icon.
 
-    python item_paintings.py <render dir>
+    python item_paintings.py <render dir> [id ...]
 
 Diablo II's own rule: many items share a base picture, and the rare ones are that picture recoloured. Each row
 names an existing painting in src/assets/game (or a render of a CC0 Poly Haven model, `render:`), a hue, how
@@ -13,10 +13,11 @@ from PIL import Image, ImageEnhance
 from scipy import ndimage as nd
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
-R = sys.argv[1]
+R, ONLY = sys.argv[1], sys.argv[2:]
 OUT = f'{ROOT}/src/assets/realms/items'
 # Hues in degrees. None keeps the painting's own colours.
 BONE, EMBER, TEAL, GREEN, GOLD, VIOLET, BLUE, RED, ASH = 42, 18, 178, 96, 44, 272, 212, 4, 220
+RENDERS = {'Lantern_01_0', 'picke_dirty_01_0', 'wooden_axe_02_90', 'wooden_axe_03_90'}  # render_model.py's, recoloured below
 ITEMS = {
     # uniques
     'unique-tinders-due': ('ember-vambraces', GOLD, .35, 1.0), 'unique-lantern-oath': ('crown-of-the-first-dawn', None, 0, 1.0),
@@ -70,7 +71,12 @@ ITEMS = {
     'greater-health-potion': ('embervial', RED, .9, 1.15), 'minor-mana-potion': ('astral-ink', BLUE, .9, 1.05),
     'lesser-mana-potion': ('solar-resin', 222, 1.0, .9), 'greater-mana-potion': ('embervial', 222, 1.0, 1.15),
     'rejuvenation-potion': ('phial-null', 288, .9, 1.35), 'waygate-scroll': ('scroll-shattering-memory', BLUE, .3, 1.1),
+    # the library has these under a longer name
+    'mirrorblade-kael': ('mirrorblade-of-kael', None, 0, 1.0), 'fragment-first-sun': ('fragment-of-the-first-sun', None, 0, 1.0),
+    'relic-third-dawn': ('relic-of-the-third-dawn', None, 0, 1.0), 'godstone': ('godstone', None, 0, 1.0),
 }
+# Everything render_items.py made, as it_<id>.png in the render dir: already lit and coloured, only cropped here.
+ITEMS |= {os.path.basename(f)[3:-4]: ('picture:', None, 0, 1.0) for f in glob.glob(f'{R}/it_*.png') if os.path.basename(f)[3:-4] not in RENDERS}
 
 
 def library():
@@ -132,7 +138,11 @@ lib, done, missing = library(), [], []
 # Names that were guessed by eye: settle them against the library.
 FIX = {'unique-mourners-ledger': 'unique-ashen-covenant', 'unique-abbess-censer': 'aurumleaf-pendant', 'charm-rabbits-foot': None, 'unique-mirror-of-small-mercies': None}
 for iid, (src, hue, amt, br) in ITEMS.items():
-    if src.startswith('render:'):
+    if ONLY and iid not in ONLY:
+        continue
+    if src == 'picture:':
+        im = Image.open(f'{R}/it_{iid}.png').convert('RGBA')
+    elif src.startswith('render:'):
         im = Image.open(f'{R}/it_{src[7:]}.png').convert('RGBA')
         if 'antern' not in src:
             im = im.crop(im.getchannel('A').point(lambda p: 255 if p > 20 else 0).getbbox())
@@ -156,4 +166,4 @@ for iid, (src, hue, amt, br) in ITEMS.items():
 print(len(done), 'missing', missing)
 with open(f'{ROOT}/src/app/shared/art/item-paintings.generated.ts', 'w') as f:
     f.write("/** Written by scripts/realms-ui/item_paintings.py: item ids with a painting in assets/realms/items. Do not edit by hand. */\nexport const ITEM_PAINTINGS: readonly string[] = [\n")
-    f.write(''.join(f"  '{i}',\n" for i in sorted(done)) + '];\n')
+    f.write(''.join(f"  '{i}',\n" for i in sorted(os.path.basename(p)[:-5] for p in glob.glob(f'{OUT}/*.webp'))) + '];\n')
