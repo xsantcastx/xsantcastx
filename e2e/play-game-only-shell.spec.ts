@@ -66,7 +66,7 @@ for (const size of SIZES) {
         await expect(page.locator('.viewport canvas')).toHaveCount(0);
       }
       await page.goto('/world');
-      await expect(page).toHaveURL(/\/play(\?|$)/);
+      await expect(page).toHaveURL(/\/play\/realms$/); // bare `/play` is the games library: a refresh must stay here
       await expect(canvas(page)).toHaveAttribute('data-player-x', /\d/, { timeout: 20000 });
     });
 

@@ -14,7 +14,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > slow devices fall back by themselves. Handoff and known gaps: `docs/handoff/realm-3d.md`. The pixel-art rule no longer binds
 > Eclipse Realms. Also fixed: the first-goals card asked for a Forge Bellows that is no longer sold; the eleven stale tests listed in
 > the note below now pass; and the `play-` suite loads again (a duplicate helper stopped all of it).
-> Watch: speed on real phones is unmeasured; `e2e/market-presentation.spec.ts` predates the current Market.
+> Old addresses open the game again in an installed copy (they landed on the games library), and a refresh after closing a
+> shop stays in the game. Watch: speed on real phones is unmeasured. Tests that predate the current stations and still fail,
+> on main too: `market-presentation`, `play-update:103` (sells at the retired Vendor), `play-minigames:192` (the old
+> Enchanting list) and `play-loot:129` (an aura word in the side view).
 >
 > **2027-01-01, the UI wears the look of Diablo II: Resurrected (owner: "loop until we get the graphics right", "same for
 > the ui", "the inventory", "everything"):** carved stone frames, painted items (91 new ones, CC0 sources or our own

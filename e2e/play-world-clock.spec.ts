@@ -84,10 +84,9 @@ for (const size of [{ tag: '1280x800', width: 1280, height: 800, phone: false },
     await expect(panel.locator('[data-eclipse-countdown]')).toContainText('Next eclipse in');
     await expect(panel.locator('[data-now-playing]')).toContainText('Now playing');
     await expect(panel.locator('.sl-tile--game')).toHaveText(['Reels', 'Rune Drop', 'Seam Sweeper', 'Eclipse Ascent', 'Cascade']);
-    await expect(panel.locator('.sl-tile[data-face="factory"]')).toBeVisible();
     await expect(panel.locator('.sl-tile[data-app="pets"]')).toBeVisible();
     await expect(panel.locator('.sl-tile[data-app="codex"]')).toBeVisible();
-    await expect(panel.locator('.ph-dock__app')).toHaveCount(4);
+    await expect(panel.locator('.ph-dock__app')).toHaveCount(3);
     if (size.phone) await atLeast44(page, '.sl-tile, .ph-dot, .ph-dock__app, .ph-round, [data-eclipse-widget]');
     await page.waitForTimeout(400);
     await shot(page, `${size.width}-slate-day`);

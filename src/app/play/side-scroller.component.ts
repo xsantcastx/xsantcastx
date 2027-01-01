@@ -9,7 +9,7 @@ import {
   afterNextRender, Component, ComponentRef, ElementRef, HostListener, Injector, NgZone, OnDestroy, PLATFORM_ID, ViewChild,
   ViewContainerRef, inject,
 } from '@angular/core';
-import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
+import { Location, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { PROLOGUE_ROWS, PROLOGUE_WALK_TILES, type PrologueStep, guideFor, prologueStep, prologueView, tipKey } from './td/td-prologue';
 import { TD_PROLOGUE_I18N } from './td/td-prologue.i18n';
@@ -575,6 +575,7 @@ export class SideScrollerComponent implements OnDestroy {
   /** The station name card that follows the pointer. Written directly, outside change detection. */
   @ViewChild('stationTip', { static: true }) stationTip!: ElementRef<HTMLElement>;
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
   /** Pages built in the panel see IN_WORLD_PANEL and drop their full-page backdrop and hero. */
@@ -1803,7 +1804,7 @@ export class SideScrollerComponent implements OnDestroy {
     this.inventory.setWearCheck(item => meetsRequirements(item, this.standing));
     // Hydration can swap the server canvas after the first callback. Wait until
     // the canvas that is actually on screen has a size, then draw into that one.
-    afterNextRender(() => this.startWorld());
+    afterNextRender(() => { this.keepAddress(); this.startWorld(); });
     // The hearth pill renders on the server too: its strings must exist before the engine does.
     this.i18n.register(HEARTH_I18N);
     this.i18n.register(WORLD_BOSSES_I18N);
@@ -2938,7 +2939,11 @@ export class SideScrollerComponent implements OnDestroy {
   }
   private setAt(at: string | null): void {
     if ((this.route.snapshot.queryParamMap.get('at') ?? null) === at) return;
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { at }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { at }, queryParamsHandling: 'merge', replaceUrl: true }).then(() => this.keepAddress());
+  }
+  /** Bare `/play` is the games library: a refresh there would leave the game, so its own address stands in the bar. */
+  private keepAddress(): void {
+    if (this.location.path() === '/play') this.location.replaceState('/play/realms', '', this.location.getState());
   }
   /** Keep Tab inside the open dialog. The rest of the stage is also `inert` while it is up. */
   /** A tap on the dim around the Slate (the veil itself, nothing inside it) puts the phone away. */

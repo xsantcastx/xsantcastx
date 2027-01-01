@@ -53,7 +53,7 @@ test.describe('One World (preview): the Seamworks on the Ember surface — deskt
     await expect(canvas(page)).toHaveAttribute('data-region', 'basalt-seamworks');
     await expect(canvas(page)).toHaveAttribute('data-area', 'Basalt Seamworks');
     await expect(page.locator('#game-title')).toHaveText('Basalt Seamworks');
-    for (const [id, title] of [['crafting', 'Crafting Bench'], ['vendor', 'Material Vendor'], ['vault', 'The Vault']] as const) {
+    for (const [id, title] of [['crafting', 'Kael\'s Anvil'], ['shop-general', 'Edrin Kade\'s General Store'], ['vault', 'The Vault']] as const) {
       const at = await stationPoint(page, id);
       await walkNear(page, at.x);
       await expect(page.locator('.prompt')).toHaveClass(/armed/);
@@ -144,7 +144,7 @@ test.describe('One World (preview) — phone, touch', () => {
     await expect(canvas(page)).toHaveAttribute('data-region', 'basalt-seamworks', { timeout: 8000 });
     // The menu's Places walk to a counter (the settlement's own stations).
     await page.locator('.places-toggle').click();
-    await page.locator('#places-list button', { hasText: 'Crafting Bench' }).click();
-    await expect(page.locator('#place-title')).toHaveText('Crafting Bench', { timeout: 30000 });
+    await page.locator('#places-list button', { hasText: 'Kael\'s Anvil' }).click();
+    await expect(page.locator('#place-title')).toHaveText('Kael\'s Anvil', { timeout: 30000 });
   });
 });

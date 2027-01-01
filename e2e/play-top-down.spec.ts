@@ -158,7 +158,7 @@ test('a first visit starts with making a character: the Glass opens with the War
   await page.setViewportSize({ width: 390, height: 844 });
   // A truly new browser: no first-visit record (playwright.config seeds one for every other spec).
   await page.addInitScript(() => localStorage.removeItem('eclipse-onboarding'));
-  await page.goto('/play');
+  await page.goto('/play/realms');
   await expect(page.locator('app-keeper-maker')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('.km__classcard[data-vocation="warlock"]')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('.stage')).toHaveClass(/stage--td/);
