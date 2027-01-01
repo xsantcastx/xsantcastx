@@ -381,3 +381,28 @@ button:disabled { cursor: default; }
   .brow__branch { grid-template-columns: auto auto; align-items: center; gap: 6px; }
   .bmark { height: 40px; }
 }
+@media (max-width: 480px) {
+  .book__foot { gap: 5px; }
+  .book__turn { gap: 4px; font-size: 13px; }
+  .book__turn button { width: 36px; }
+  .book__unused small { max-width: 46px; }
+  .book__tab { min-width: 0; }
+  .book__ribbon { margin-block: 0; }
+  .book__accept, .book__cancel, .book__reset { padding: 0 5px; font-size: 11px; letter-spacing: 0; }
+  .book__reset { max-width: 64px; }
+  .book__trees { gap: 2px; }
+}
+/* A phone on its side: the window is short, so two rows stand side by side and the tree's name waits on its tab. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .book { gap: 2px; }
+  .book__ribbon { display: none; }
+  .book__spread { grid-template-columns: 1fr 1fr; }
+  .book__scroll { padding: 4px; }
+  .book__leaf, .book__leaf--right { padding: 4px 10px; border-top: 0; }
+  .book__tab, .book__tab[aria-selected="true"] { height: 44px; }
+  .book__help { min-height: 40px; }
+  .brow { padding: 2px 0; gap: 0; border-bottom: 0; }
+  .brow__marks { padding-left: 0; gap: 10px; }
+  .brow__nodes { gap: 0; }
+  .book__foot { min-height: 46px; padding-top: 2px; }
+}

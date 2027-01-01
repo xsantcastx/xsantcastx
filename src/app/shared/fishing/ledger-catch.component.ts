@@ -67,7 +67,7 @@ import { ledgerXp } from './fishing.model';
     :host-context(.place) :is(.lc__go, .lc__done) { grid-column: 3; grid-row: 1 / span 2; justify-self: end; max-width: 180px; }
     :host-context(.place) .lc__go { border: 0; background: var(--cozy-go); color: var(--cozy-glow); box-shadow: var(--cozy-go-rim); font: 600 14px/1.1 var(--font-pixel); letter-spacing: .03em; text-transform: none; }
     :host-context(.place) .lc__go:disabled { background: var(--cozy-wood-1); color: var(--cozy-ink-soft); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-3); }
-    @media (max-width: 480px) { :host-context(.place) .lc__head > div { display: none; } :host-context(.place) .lc__go { max-width: 96px; padding: 0 8px; } }
+    @media (max-width: 480px), (max-height: 500px) { :host-context(.place) .lc__head > div { display: none; } :host-context(.place) .lc__today { font-size: 13px; line-height: 1.15; } :host-context(.place) .lc__reward { font-size: 13px; line-height: 1.15; } :host-context(.place) .lc__go { max-width: 96px; padding: 0 8px; } }
     .lc__go:focus-visible { outline: 2px solid var(--gf-accent-text); outline-offset: 2px; }
   `],
 })

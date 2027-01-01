@@ -3422,6 +3422,8 @@ export class SideScrollerComponent implements OnDestroy {
   spendPoint(attr: Attribute): void { const lv = this.huntingLevel; this.looks.spendPoint(attr, lv, Date.now(), keeperAttributePoints(lv)); this.tickAbilities(); }
   // ── The Keeper's level (docs/design/leveling.md): the fanfare, the milestones tab, the title, the frame ──
   /** The character sheet's tab: the attributes, or the level milestones. */
+  /** The lore log's open page (one at a time, so the sheet never scrolls). */
+  lorePage = 0;
   sheetTab: 'attrs' | 'skills' | 'milestones' | 'lore' = 'attrs';
   /** The character sheet's Lore tab: the lore log's pages (shared/lore). */
   readonly lorePages = LORE_PAGES;
@@ -3788,7 +3790,7 @@ export class SideScrollerComponent implements OnDestroy {
   }
   /** The Bestiary turns in pages, so the window never scrolls: eight cards on a computer, fewer on a phone. */
   bestiaryPage = 0;
-  private get bestiaryPer(): number { const w = globalThis.innerWidth ?? 1280, h = globalThis.innerHeight ?? 720; return w > 900 && h > 500 ? (h > 860 ? 8 : 4) : h > 700 ? 4 : h > 500 ? 2 : 3; }
+  private get bestiaryPer(): number { const w = globalThis.innerWidth ?? 1280, h = globalThis.innerHeight ?? 720; return w > 900 && h > 500 ? (h > 860 ? 8 : 4) : h > 700 ? 4 : h > 500 ? 2 : 1; }
   get bestiaryPages(): number { return Math.ceil((this.bestiary?.entries.length ?? 0) / this.bestiaryPer); }
   get bestiaryShown() { const n = this.bestiaryPer, p = Math.min(this.bestiaryPage, Math.max(0, this.bestiaryPages - 1)); return this.bestiary?.entries.slice(p * n, p * n + n) ?? []; }
   turnBestiary(by: number): void { this.bestiaryPage = Math.min(this.bestiaryPages - 1, Math.max(0, this.bestiaryPage + by)); }

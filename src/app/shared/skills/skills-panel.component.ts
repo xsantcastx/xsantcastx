@@ -214,6 +214,13 @@ interface SkillCard {
     :host-context(.place) .sk__table { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 16px; width: 100%; }
     :host-context(.place) .sk__row { font-size: 14px; line-height: 1.25; }
     :host-context(.place) .sk__row-where { font-size: 13px; }
+    @media (min-width: 901px) and (max-height: 900px) {
+      :host-context(.place) .sk__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      :host-context(.place) .sk__tonext { display: none; }
+      :host-context(.place) .sk__head { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 8px; }
+      :host-context(.place) .sk__mark { width: 32px; height: 32px; }
+      :host-context(.place) .sk__name { font-size: 14px; }
+    }
     @media (max-width: 900px) {
       :host-context(.place) .sk__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
       :host-context(.place) .sk__card { min-height: 52px; padding: 5px 8px; }
@@ -222,6 +229,21 @@ interface SkillCard {
       :host-context(.place) .sk__name { font-size: 13px; }
       :host-context(.place) .sk__lvl { font-size: 18px; }
       :host-context(.place) :is(.sk__next, .sk__tonext) { display: none; }
+      :host-context(.place) .sk__mission { margin-bottom: 6px; }
+    }
+    @media (max-width: 480px) {
+      :host-context(.place) .sk__card { min-height: 46px; padding-block: 3px; }
+      :host-context(.place) .sk__grid { gap: 4px; }
+      :host-context(.place) .sk__name { font-size: 12px; letter-spacing: 0; }
+      :host-context(.place) .sk__lvl { font-size: 16px; }
+      :host-context(.place) .sk__mark { width: 24px; height: 24px; }
+      :host-context(.place) .sk__head { grid-template-columns: 24px minmax(0, 1fr) auto; }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+      :host-context(.place) .sk { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; align-items: start; }
+      :host-context(.place) .sk__grid { grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+      :host-context(.place) .sk__card { min-height: 46px; padding-block: 3px; }
+      :host-context(.place) .sk__name { font-size: 12px; letter-spacing: 0; }
     }
 
     @media (prefers-reduced-motion: reduce) { .sk__fill { transition: none; } }

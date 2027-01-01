@@ -150,7 +150,9 @@
 .td-best__art { background: radial-gradient(circle at 50% 60%, var(--cozy-wood-3), var(--cozy-wood-0) 75%); box-shadow: inset 0 0 0 1px var(--cozy-wood-3); }
 /* Windows in the middle of the screen stop above the bar. */
 .stage--bar .places.td-map { top: calc((100% - var(--hud-bar-h, 116px)) / 2); max-height: calc(100% - var(--hud-bar-h, 116px) - 90px); }
-.stage--bar .places.td-best, .stage--bar .places.td-map--world { height: calc(100% - var(--hud-bar-h, 116px) - 90px); max-height: 840px; }
+.stage--bar .places.td-best, .stage--bar .places.td-map--world { height: calc(100% - var(--hud-bar-h, 116px) - 76px); max-height: 870px; }
+.stage--bar .td-best__body { padding: 4px 4px 0; }
+.stage--bar .td-best .td-best__grid { margin-top: 4px; }
 @media (min-width: 1700px) and (min-height: 980px) { .stage--bar .places.td-map { --hud-bar-h: 146px; } }
 
 /* ── The minimap: the same iron ring as the orbs ── */
@@ -168,3 +170,83 @@
 .spellbook.sbook > .win-head { flex: none; }
 /* The stash is two full grids side by side: a wider slab. */
 @media (min-width: 901px) and (min-height: 501px) { .place:not(.place--slate):has(.vs-hero) { width: min(1004px, calc(100% - 32px)); } }
+
+/* ── The character sheet on a computer: Diablo II's, the attributes on the left and the totals on the right ── */
+.stage--bar .spellbook.ksheet { top: 64px; right: 40px; width: min(660px, calc(100% - 80px)); max-height: calc(100% - var(--hud-bar-h, 116px) - 104px); padding: 10px 16px 14px; }
+.stage--bar .ksheet > * { flex: none; }
+.stage--bar .ks__cols { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px; }
+.stage--bar .ks__tabs button { min-height: 34px; font: 600 14px/1 var(--cozy-font-read); }
+.stage--bar .ks__totals { gap: 1px; font-size: 15px; }
+.stage--bar .ks__totals dt, .stage--bar .ks__totals dd { padding: 5px 9px; background: var(--cozy-well); }
+.stage--bar .ksheet .sb__body small { font-size: 13px; line-height: 1.2; }
+.stage--bar .ks__skills { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ks__lore-page p { font-size: 14px; line-height: 1.4; }
+.ks__skill-ico img { image-rendering: auto; }
+.ks__pager button, .ks__title-pick button { background: none; }
+@media (max-height: 840px) {
+  .stage--bar .spellbook.ksheet { top: 44px; max-height: calc(100% - var(--hud-bar-h, 116px) - 84px); }
+  .stage--bar .ks__next { display: none; }
+  .stage--bar .ks__mile { padding-block: 1px; }
+  .stage--bar .ks__pager { margin-top: 0; }
+}
+/* The sheet on a phone fills the screen, and everything on it stands in view. */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  .stage .spellbook.ksheet { inset: calc(8px + env(safe-area-inset-top, 0px)) 8px calc(8px + env(safe-area-inset-bottom, 0px)); width: auto; height: auto; max-height: none; padding: 4px 10px 8px; translate: none; }
+  .stage:has(.ksheet) .guide { visibility: hidden; }
+  .ksheet > * { flex: none; }
+  .ksheet .ks__skill-name { font-size: 12px; }
+  .ksheet .ks__next { display: none; }
+  .ksheet .ks__level { margin: 2px 0 0; }
+  .ksheet .ks__tabs { margin: 6px 0 2px; }
+  .ksheet .ks__left { margin: 4px 0 6px; }
+  .ksheet .sb__body small { font-size: 13px; line-height: 1.15; }
+  .ksheet .sb__kind { margin: 6px 0 4px; }
+  .ksheet .ks__lore-page p { font-size: 14px; line-height: 1.3; }
+  .ksheet .ks__skills { grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
+  .ksheet .ks__mile { padding-block: 2px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .ksheet .ks__level { position: absolute; top: 10px; right: 64px; width: 300px; }
+  .ksheet .ks__left small { display: inline; margin-left: 10px; }
+  .ksheet .ks__cols .sb__list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .ksheet .sb__kind { display: none; }
+  .ksheet .ks__totals { grid-template-columns: repeat(3, auto 1fr); gap: 2px 8px; margin-top: 6px; }
+  .ksheet .ks__totals dd { text-align: left; margin-right: 16px; }
+  .ksheet .ks__skills { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ksheet .ks__skill { gap: 1px 6px; padding-block: 2px; }
+  .ksheet .ks__miles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .ksheet .ks__mile { grid-template-columns: 28px minmax(0, 1fr); gap: 6px; padding: 2px 4px; }
+  .ksheet .ks__mile .ks__val { width: 28px; }
+  .ksheet .ks__skill { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .ksheet .ks__skill .ks__skill-lv { width: 26px; }
+  .ksheet .ks__lore-lead { display: none; }
+  .ksheet .ks__lore { margin-top: 2px; gap: 2px; }
+  .ksheet .ks__lore-page { padding: 4px 10px; }
+  .ksheet .ks__lore-page p { font-size: 13px; line-height: 1.2; margin-bottom: 3px; }
+  .ksheet .ks__lore-page h3 { margin: 0 0 2px; }
+  .ksheet .ks__lore-page small { display: none; }
+  .ksheet .ks__pager { margin-top: 0; }
+  .ksheet .ks__title-pick { margin: 0; }
+  .ksheet .sb__body small { line-height: 1.05; }
+}
+@media (max-width: 480px) {
+  .ksheet .ks__tabs { grid-template-columns: 1fr 1.25fr 1fr .8fr; }
+  .ksheet .ks__tabs button { font-size: 13px; letter-spacing: 0; padding-inline: 2px; overflow-wrap: normal; }
+  .ksheet .ks__skill .ks__skill-lv { width: 26px; }
+}
+/* A phone held upright: a station takes the whole screen, so all of it is in view at once. */
+@media (max-width: 900px) and (orientation: portrait) {
+  .stage .place:not(.place--slate) { top: calc(8px + env(safe-area-inset-top, 0px)); height: auto; max-height: none; }
+  .stage:has(.place:not(.place--slate):not([hidden])) .guide { visibility: hidden; }
+}
+/* ... and held sideways: the whole screen too, each window in two halves. */
+@media (max-width: 900px) and (orientation: landscape), (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  .stage .place:not(.place--slate) { left: calc(8px + env(safe-area-inset-left, 0px)); width: auto; max-width: none; max-height: none; }
+  .stage:has(.place:not(.place--slate):not([hidden])) .guide { visibility: hidden; }
+  .stage .td-best .td-map__hint { display: none; }
+  .stage .td-best__body { padding-block: 2px 6px; position: relative; }
+  .stage .td-best .td-best__grid { grid-template-columns: minmax(0, 1fr); margin-top: 4px; }
+  .stage .td-best__card { display: block; min-height: 0; columns: 3; column-gap: 14px; }
+  .stage .td-best__card > * { break-inside: avoid; }
+  .stage .td-best__pager { position: absolute; top: -4px; right: 12px; padding: 0; }
+}

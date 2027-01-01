@@ -1,6 +1,6 @@
 <!-- Row A: the face chip (Character) — the level on its corner. Glim's button sits beside it (the play view's own). -->
 <button type="button" class="th-face" data-th="face" data-world-rail (click)="hud.openCharacter()" [attr.aria-label]="t('thumb.face', { n: level })">
-  <span class="th-face__pic" aria-hidden="true">@if (hud.dollFigure) { <img [src]="hud.dollFigure" alt="" draggable="false"> }</span>
+  <span class="th-face__pic" aria-hidden="true"><img [src]="hud.tdPortrait" alt="" draggable="false"></span>
   <b class="th-face__lv" aria-hidden="true">{{ level }}</b>
 </button>
 

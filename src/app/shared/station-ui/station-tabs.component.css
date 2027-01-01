@@ -1,6 +1,9 @@
-:host { display: block; min-width: 0; }
+:host { display: flex; min-width: 0; }
+.tabs__turn { display: none; }
 
 .tabs {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   gap: 2px;
   overflow-x: auto;
@@ -60,6 +63,11 @@
 :host-context(.place) .tab:hover { color: var(--cozy-cream); background: linear-gradient(var(--cozy-wood-2), var(--cozy-wood-1)); }
 :host-context(.place) .tab.is-on { color: var(--cozy-glow); background: linear-gradient(var(--cozy-wood-3), var(--cozy-wood-1)); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-brass); }
 :host-context(.place) .tab:focus-visible { outline: 2px solid var(--cozy-glow); outline-offset: 2px; }
+@media (max-width: 900px), (max-height: 500px) {
+  :host-context(.place) .tabs { overflow-x: hidden; }
+  :host-context(.place) .tabs__turn { display: grid; place-items: center; flex: none; width: 36px; min-height: 44px; margin: 2px 0 4px; padding: 0; border: 0; background: none; color: var(--cozy-brass); font-size: 17px; cursor: pointer; }
+  :host-context(.place) .tabs__turn:disabled { opacity: .25; }
+}
 /* A computer shows every tab at once (two rows if it must), nothing to scroll. */
 @media (min-width: 901px) and (min-height: 501px) {
   :host-context(.place) .tabs { flex-wrap: wrap; overflow: visible; gap: 3px; }

@@ -115,10 +115,11 @@ export class JournalListComponent {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   /** Inside the /play panel: the pixel grid, paged, instead of the scrolling list. */
   readonly inWorld = injectInWorldPanel();
-  /** A phone held sideways has the height for 2 rows of 4; upright (and desktop) 3 rows of 5. */
+  /** A phone held sideways has the height for 2 rows of 4; upright (and desktop) 3 rows of 5, or 2 when the phone is short. */
+  private readonly short = signal(false);
   private readonly landscape = signal(false);
   readonly cols = computed(() => (this.landscape() ? 4 : 5));
-  readonly perPage = computed(() => this.cols() * (this.landscape() ? 2 : 3));
+  readonly perPage = computed(() => this.cols() * (this.landscape() || this.short() ? 2 : 3));
   readonly page = signal(0);
   readonly pages = computed(() => Math.max(1, Math.ceil(this.rows().length / this.perPage())));
   readonly pageRows = computed(() => this.rows().slice(this.page() * this.perPage(), (this.page() + 1) * this.perPage()));
@@ -130,7 +131,11 @@ export class JournalListComponent {
       this.landscape.set(mq.matches);
       const on = (): void => this.landscape.set(mq.matches);
       mq.addEventListener('change', on);
-      inject(DestroyRef).onDestroy(() => mq.removeEventListener('change', on));
+      const sq = matchMedia('(max-width: 640px) and (max-height: 780px)');
+      const onShort = (): void => this.short.set(sq.matches);
+      onShort();
+      sq.addEventListener('change', onShort);
+      inject(DestroyRef).onDestroy(() => { mq.removeEventListener('change', on); sq.removeEventListener('change', onShort); });
     }
     // The page always holds the picked one (a tab change or a craft that reshuffles the list moves it), and never runs past the end.
     effect(() => {

@@ -151,8 +151,8 @@ export class SkillBookComponent implements AfterViewInit, OnDestroy, OnChanges {
   private measure(): void {
     const el = this.host.nativeElement.querySelector<HTMLElement>('.book__scroll');
     if (!el) return;
-    const leaves = this.host.nativeElement.clientWidth > 700 ? 2 : 1, row = leaves === 2 && innerHeight > 500 ? 100 : 116;
-    const per = Math.max(1, Math.floor((el.clientHeight - (leaves === 2 ? 74 : 66)) / row));
+    const leaves = this.host.nativeElement.clientWidth > 600 ? 2 : 1, flat = innerHeight <= 500, row = leaves === 2 && !flat ? 100 : 116;
+    const per = Math.max(1, Math.floor((el.clientHeight - (flat ? 20 : leaves === 2 ? 74 : 66)) / row));
     if (per !== this.perLeaf || leaves !== this.leaves) { this.perLeaf = per; this.leaves = leaves; this.cdr.detectChanges(); }
   }
   get spreads(): number { return Math.max(1, Math.ceil((this.page?.rows.length ?? 0) / (this.perLeaf * this.leaves))); }

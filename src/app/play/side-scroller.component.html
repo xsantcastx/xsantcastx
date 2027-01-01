@@ -410,15 +410,23 @@
           <!-- The lore log (shared/lore): pages of the world's history, the fifth calling's among them. -->
           <div class="ks__lore" data-lore>
             <p class="ks__lore-lead">{{ t('lore.lead') }}</p>
-            @for (pg of lorePages; track pg.id) {
+            @for (pg of lorePages.slice(lorePage, lorePage + 1); track pg.id) {
               <article class="ks__lore-page" [attr.data-lore-page]="pg.id">
                 <small>{{ t(pg.kicker) }}</small>
                 <h3>{{ t(pg.title) }}</h3>
                 @for (para of pg.body; track para) { <p>{{ t(para) }}</p> }
               </article>
             }
+            @if (lorePages.length > 1) {
+              <p class="ks__pager" data-lore-pages>
+                <button type="button" class="px-arrow px-arrow--prev" [disabled]="lorePage <= 0" (click)="lorePage = lorePage - 1" [attr.aria-label]="t('play.lvl.pagePrev')"></button>
+                <span>{{ lorePage + 1 }} / {{ lorePages.length }}</span>
+                <button type="button" class="px-arrow px-arrow--next" [disabled]="lorePage >= lorePages.length - 1" (click)="lorePage = lorePage + 1" [attr.aria-label]="t('play.lvl.pageNext')"></button>
+              </p>
+            }
           </div>
         } @else {
+        <div class="ks__cols"><div>
         <p class="ks__left" [class.ks__left--has]="sh.left > 0">{{ t('play.td.points', { n: sh.left }) }} <small>{{ t('play.lvl.skillPoints', { n: sh.skillPoints }) }}</small></p>
         <ul class="sb__list">
           @for (r of sh.rows; track r.id) {
@@ -429,10 +437,12 @@
             </li>
           }
         </ul>
+        </div><div>
         <h3 class="sb__kind">{{ t('play.td.totals') }}</h3>
         <dl class="ks__totals">
           @for (tot of sh.totals; track tot.key) { <dt>{{ t(tot.key) }}</dt><dd>{{ tot.value }}</dd> }
         </dl>
+        </div></div>
         }
       </section>
     }
