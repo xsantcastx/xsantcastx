@@ -319,6 +319,25 @@ def _forge_rest_pose(HS, obj, b=None):
     for pb in pose:
         out[pb.name] = W @ pb.head
         out[pb.name + '_tail'] = W @ pb.tail
+    fist = (b or {}).get('fist', 0.0)
+    for side in 'lr' if fist else '':             # fingers closed round a hilt (the Forge's own bones stop at the hand)
+        at = lambda n: pose[f'{n}_{side}'].head.copy()
+        across = (at('pinky_01') - at('index_01')).normalized()
+        along = (at('middle_02') - at('middle_01')).normalized()
+        palm = along.cross(across).normalized()
+        if (pose['thumb_03_' + side].tail - at('middle_01')).dot(palm) < 0:
+            palm.negate()                         # the thumb stands on the palm's side
+        axis = along.cross(palm).normalized()     # turning about it takes the fingers into the palm
+        bends = [(f'{f}_0{i + 1}', axis, a) for f in ('index', 'middle', 'ring', 'pinky') for i, a in enumerate((62, 82, 48))]
+        lay = {'thumb_02': along * 0.75 + palm * 0.5 + across * 0.35, 'thumb_03': across * 0.9 + along * 0.35 - palm * 0.1}   # the thumb over them
+        for n, ax, deg in bends + [(n, None, 0) for n in lay]:
+            pb = pose[f'{n}_{side}']
+            bpy.context.view_layer.update()
+            m = pb.matrix.copy(); loc = m.to_translation()
+            q = Quaternion(ax, math.radians(deg)) if ax else (pb.tail - pb.head).normalized().rotation_difference(lay[n].normalized())
+            q = Quaternion().slerp(q, fist)
+            pb.matrix = Matrix.Translation(loc) @ q.to_matrix().to_4x4() @ Matrix.Translation(-loc) @ m
+    bpy.context.view_layer.update()
     mod = next(m for m in obj.modifiers if m.type == 'ARMATURE')
     bpy.context.view_layer.objects.active = obj
     with bpy.context.temp_override(object=obj, active_object=obj):

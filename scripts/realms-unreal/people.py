@@ -796,7 +796,7 @@ def sword_clips():
 
 def gravewarden():
     """The player: mail to the elbow and knee under scoured plate, a dark red coat, hood and torn cape of the same cloth."""
-    F = folk({'height': 1.84, 'bulk': 1.12, 'age': 0.4, 'veteran': 0.6, 'seed': 5, 'mh': {'muscle': 0.75, 'weight': 0.5}}, '#dcc0aa', JARTUR,
+    F = folk({'height': 1.84, 'bulk': 1.12, 'age': 0.4, 'veteran': 0.6, 'seed': 5, 'fist': 1.0, 'mh': {'muscle': 0.75, 'weight': 0.5}}, '#dcc0aa', JARTUR,
              hose=('hessian_230', '#2a2520'))
     M = F.M; M['iron'] = steel('iron', '#85868a', 0.6, 0.85); M['edge'] = steel('edge', '#b4b3ae', 0.3, 0.3); M['rivet'] = steel('rivet', '#6a5a45', 0.6, 0.6); M['plate2'] = steel('plate2', '#67696d', 0.7, 0.8)
     M['mail'] = scan('mail:mail', 0.2, '#56575a', dirt=0.6, metal=0.75, hem=0.3, rough=(0.3, 0.75)); M['strap'] = M['leather']
