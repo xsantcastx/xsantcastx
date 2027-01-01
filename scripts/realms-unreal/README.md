@@ -14,7 +14,13 @@ The last export is in the project files, `realms-unreal/game/`.
 | `creatures.json`, `elites.json`, `zones.json` | life, damage, speed, drops, special attacks; elite affixes; level bands |
 | `skills.json` | every skill with its numbers, each class's set, names and lines in English and Spanish |
 | `quests.json` | daily, weekly and epic quests, with names in both languages |
+| `scenes/<id>.json` | what the 3D view stands up in each land and floor: `sets` of a `mesh`, its `tint`, and every place it has |
+| `built/B_*.glb` | the 146 houses, stalls, walls and other things the view builds by code |
 
+- A place in `scenes/` is `[x, y, z, yaw, scale, height scale]`, in Unreal's own axes: cm, z up, degrees. A `mesh` that starts
+  with `B_` is in `built/`; any other is in `models/props/`.
+- Each built model has a material slot for each stuff it is made of (`slate`, `timber` ...; `plaster_lit` glows). Its vertex
+  colours are the shade and dye, to multiply the picture by.
 - Lengths named `x`, `y` and `tileCm` are centimetres, Unreal's unit: a tile is 80 cm. `origin` and `size` are in tiles. Numbers
   inside `def`, `creatures`, `elites` and `skills` are the game's own: **1 world pixel = 5 cm**, 16 to a tile.
 - `+x` is east and `+y` is south.
@@ -33,7 +39,12 @@ list of glTF extensions does not name). How to run it is at its top; the last se
   (`realm3d/mason.ts`).
 - Who wears what, and which body plays which creature, is in `realm3d/people.ts` (`HERO`, `FOLK`, `MOBS`).
 
-Houses, walls and the fountain are built by code (`realm3d/buildings.ts`), so they are not here.
+## Surfaces and ground
+
+`python3 scripts/realms-unreal/surfaces.py <export folder> <out folder>` fetches the CC0 scans at 2k: `surfaces/wall_<stuff>_*.jpg`
+for the material slots above, the rest for the ground. `ground/<id>_a.png` and `_b.png` say, a pixel a tile, which ground lies where.
+
+Checked by standing the first town up again from these files alone, in Three.js. Nothing has been opened in Unreal yet.
 
 Items, pictures, texts and windows are in `ui/`.
 
