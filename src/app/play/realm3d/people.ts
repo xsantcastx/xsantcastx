@@ -65,6 +65,8 @@ export class People {
     const m = this.models!;
     if (f.kind === 'hero') {
       const fig = m.soldier(m.loaded(HERO));
+      // The Keeper must read at a glance: the same steel, polished.
+      fig.traverse(o => { const q = o as SkinnedMesh; if (q.isSkinnedMesh && /gravewarden/.test(q.name)) q.material = this.dyed(q.material as MeshStandardMaterial, /cape|legs/.test(q.name) ? '#8a2a22' : '#b8b0a4', /cape|legs/.test(q.name) ? 3.2 : 2); });
       this.atEase(fig);
       this.arm(fig);
       return { fig, kind: 'hero' };
@@ -73,15 +75,14 @@ export class People {
       const n = f.kind === 'folk' ? Math.imul(++this.folk, 2654435761) >>> 7 : [...f.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), wear = m.loaded([...FOLK[n % FOLK.length]]), fig = m.soldier(wear);
       this.atEase(fig);
       // The pieces hang on the body in the order they were named; each bolt of cloth has its own dye.
-      let i = 0;
-      fig.traverse(o => { const s = o as SkinnedMesh; if (s.isSkinnedMesh) s.material = this.dyed(s.material as MeshStandardMaterial, CLOTH.test(s.name) ? DYES[(n >>> (3 + i)) % DYES.length] : '', s.name); i++; });
+      fig.traverse(o => { const s = o as SkinnedMesh; if (s.isSkinnedMesh) s.material = this.dyed(s.material as MeshStandardMaterial, CLOTH.test(s.name) ? DYES[(n >>> (3 + s.name.length)) % DYES.length] : ''); });
       fig.scale.setScalar(0.94 + (n % 9) * 0.012);
       return { fig, kind: 'person' };
     }
     const look = MOBS.find(([re]) => re.test(f.id))![1], fig = look.form ? m.creature(look.form, 'undead', false, null) : m.undead(look.kind!);
     if (!fig) return null;
     if (look.bones) { bareBones(fig, look.bones); this.upright(fig); }
-    else if (look.tint) fig.traverse(o => { const s = o as SkinnedMesh; if (s.isSkinnedMesh) s.material = this.dyed(s.material as MeshStandardMaterial, look.tint!, ''); });
+    else if (look.tint) fig.traverse(o => { const s = o as SkinnedMesh; if (s.isSkinnedMesh) s.material = this.dyed(s.material as MeshStandardMaterial, look.tint!); });
     if (look.arm) this.arm(fig, f.id === 'bone-walker' && hash(f.x, f.y) > 0.6);
     fig.scale.multiplyScalar(look.size ?? 1);
     return { fig, kind: 'mob' };
@@ -113,11 +114,11 @@ export class People {
 
   private readonly vats = new Map<string, MeshStandardMaterial>();
   /** The same material, steeped in a dye. */
-  private dyed(base: MeshStandardMaterial, dye: string, _name: string): MeshStandardMaterial {
+  private dyed(base: MeshStandardMaterial, dye: string, lift = 5): MeshStandardMaterial {
     if (!dye) return base;
-    const k = `${base.uuid}${dye}`;
+    const k = `${base.uuid}${dye}${lift}`;
     let m = this.vats.get(k);
-    if (!m) { m = base.clone(); m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey; m.color.multiply(new Color(dye)).multiplyScalar(5); this.vats.set(k, m); }
+    if (!m) { m = base.clone(); m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey; m.color.multiply(new Color(dye)).multiplyScalar(lift); this.vats.set(k, m); }
     return m;
   }
 

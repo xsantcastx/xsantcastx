@@ -6897,7 +6897,7 @@ export class TopDownEngine {
     for (const cp of this.mobs.remains) if (inView(cp.x, cp.y)) figures.push({ ref: cp, kind: 'corpse', id: cp.kind.id, x: cp.x, y: cp.y, face: cp.face });
     view.draw({
       cam: this.isoCam, level: surface ? this.world.continent : this.level.id, ground: (c, r) => this.level.ground(c, r), things, figures, hero: { x: p.x, y: p.y },
-      dark: this.level.dark ? 1 : this.darkness, time: this.time, dt: this.frameDt,
+      dark: this.level.dark ? 1 : this.darkness, under: this.level.dark, time: this.time, dt: this.frameDt,
     });
     // The world's own canvas lies under the 3D one; everything else is drawn on the overlay.
     L.light.style.display = 'none'; L.lit = true;

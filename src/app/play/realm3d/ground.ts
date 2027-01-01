@@ -19,6 +19,9 @@ const MADE: Readonly<Record<GroundKind, number>> = {
 /** How much fallen leaf and bare earth creeps over it (0–1). */
 const WILD: Partial<Record<GroundKind, number>> = { grass: 0.52, flowers: 0.4, moss: 0.45, dirt: 0.35, cobble: 0.3, flagstone: 0.35, sand: 0.2 };
 
+/** Inside a wall or a hill: nothing to see. */
+const SHUT: ReadonlySet<GroundKind> = new Set<GroundKind>(['rock', 'wall', 'vinewall', 'drownwall', 'bark']);
+
 export class GroundSheet {
   readonly mesh: Mesh;
   private readonly data = new Uint8Array(N * N * 4);
@@ -62,7 +65,7 @@ export class GroundSheet {
           vec4 w = vec4((1.0 - qf.x) * (1.0 - qf.y), qf.x * (1.0 - qf.y), (1.0 - qf.x) * qf.y, qf.x * qf.y);
           float creep = dot(vec4(a.b, b.b, c.b, d.b), w);
           vec4 isWet = vec4(equal(id, ivec4(${WATER})));
-          float wet = dot(isWet, w);
+          float wet = dot(isWet, w), shut = dot(vec4(a.g, b.g, c.g, d.g), w);
           id = ivec4(mix(vec4(id), vec4(${SURFACE.mud}.0), isWet) + 0.5);
           if (id.y == id.x) { w.x += w.y; w.y = 0.0; }
           if (id.z == id.x) { w.x += w.z; w.z = 0.0; } else if (id.z == id.y) { w.y += w.z; w.z = 0.0; }
@@ -92,6 +95,7 @@ export class GroundSheet {
             land = mix(land, mix(land * 0.5, vec3(0.008, 0.016, 0.02), smoothstep(0.58, 0.85, wet)), deep);
             slope = mix(slope, r1 * 0.16, deep); gdRough = mix(gdRough, 0.24, deep); gdWet = deep;
           }
+          land *= 1.0 - 0.985 * smoothstep(0.55, 0.95, shut);
           gdN = normalize(vec3(slope.x, 1.0, -slope.y));
           diffuseColor.rgb = land;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gdRough;')
@@ -112,7 +116,7 @@ export class GroundSheet {
     this.at = { c, r, level: f.level };
     for (let j = r - N / 2; j < r + N / 2; j++) for (let i = c - N / 2; i < c + N / 2; i++) {
       const g = f.ground(i, j), k = ((((j % N) + N) % N) * N + (((i % N) + N) % N)) * 4;
-      this.data[k] = MADE[g] ?? SURFACE.mud; this.data[k + 2] = (WILD[g] ?? 0.1) * 255; this.data[k + 3] = 255;
+      this.data[k] = MADE[g] ?? SURFACE.mud; this.data[k + 1] = SHUT.has(g) ? 255 : 0; this.data[k + 2] = (WILD[g] ?? 0.1) * 255; this.data[k + 3] = 255;
     }
     this.tex.needsUpdate = true;
   }

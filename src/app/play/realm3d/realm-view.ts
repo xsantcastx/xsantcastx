@@ -21,6 +21,7 @@ import { Flames } from './flames';
 import { GroundSheet } from './ground';
 import { People } from './people';
 import { GLOW } from './mason';
+import { Walls } from './walls';
 import { Growth, Props, WIND } from './scatter';
 import { SEEN } from './see-through';
 
@@ -49,6 +50,7 @@ export class RealmView {
   private readonly grade = new GradePass();
   private land: GroundSheet | null = null;
   private readonly props: Props;
+  private readonly walls: Walls;
   private readonly growth: Growth;
   private readonly people: People;
   /** Everything has arrived: the engine keeps the old picture until then. */
@@ -73,6 +75,7 @@ export class RealmView {
     this.flames = new Flames(stage);
     this.props = new Props(stage);
     this.growth = new Growth(stage);
+    this.walls = new Walls(stage);
     this.people = new People(stage);
     const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(gl, target);
@@ -112,6 +115,7 @@ export class RealmView {
     const reach = Math.max(hw, hh * 2);
     this.land?.follow(f, cx, cz);
     this.growth.sow(f, cx, cz, reach);
+    this.walls.raise(f, cx, cz, reach);
     this.props.show(f.things);
     this.people.show(f);
     this.light(f, cx, cz, reach);
@@ -125,20 +129,20 @@ export class RealmView {
     const aim = (l: DirectionalLight, x: number, y: number, z: number) => { l.position.set(cx + x, y, cz + z); l.target.position.set(cx, 0, cz); };
     aim(this.moon, -24, 24, 21); aim(this.back, -4, 16, -34);
     this.moon.color.set(0xb4bfcc).lerp(warmSun, day);
-    this.moon.intensity = 1.5 + 2 * day;
+    this.moon.intensity = f.under ? 0.5 : 1.5 + 2 * day;
     this.back.intensity = 0.5 + 0.3 * day;
-    this.sky.intensity = 0.62 + 0.9 * day;
+    this.sky.intensity = f.under ? 0.42 : 0.62 + 0.9 * day;
     this.fill.intensity = 0.06 + 0.3 * day;
     const c = this.moon.shadow.camera;
     if (c.right !== reach * 1.3) { c.left = c.bottom = -reach * 1.3; c.right = c.top = reach * 1.3; c.near = 1; c.far = 110; c.updateProjectionMatrix(); }
     // The Keeper's own light, held up in front of them.
     this.own.position.set(hx + 1.1, 4.2, hz + 1.3);
-    this.own.intensity = (78 + 3 * Math.sin(f.time * 7.3) * Math.sin(f.time * 3.1)) * (0.15 + 0.85 * n);
+    this.own.intensity = ((f.under ? 52 : 70) + 3 * Math.sin(f.time * 7.3) * Math.sin(f.time * 3.1)) * (0.15 + 0.85 * n);
     const lit = f.things.flatMap(t => { const b = BURNS.find(([re]) => re.test(t.key)); return b ? [{ x: t.x * U, y: b[1], z: (t.y - 6) * U, k: b[2], flame: b[3] }] : []; })
       .sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
     this.fires.forEach((p, i) => {
       const l = lit[i];
-      p.intensity = l ? l.k * (0.3 + 0.7 * n) * (0.88 + 0.12 * Math.sin(f.time * 9 + i * 2) * Math.sin(f.time * 5.3 + i)) : 0;
+      p.intensity = l ? l.k * (f.under ? 0.5 : 1) * (0.3 + 0.7 * n) * (0.88 + 0.12 * Math.sin(f.time * 9 + i * 2) * Math.sin(f.time * 5.3 + i)) : 0;
       if (l) { p.position.set(l.x, l.y + 0.35, l.z); p.color.set(l.flame ? 0xff8f45 : 0xffb478); }
     });
     this.flames.show(lit.filter(l => l.flame > 0), f.time);

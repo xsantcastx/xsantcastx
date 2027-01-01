@@ -98,7 +98,7 @@ export class Mason {
   }
 }
 
-const row = (k: 2 | 3) => Object.values(STUFF).map(s => s[k].toFixed(2)).join(', ');
+const row = (k: 1 | 2 | 3) => Object.values(STUFF).map(s => s[k].toFixed(2)).join(', ');
 let made: Promise<MeshStandardMaterial> | null = null;
 /** The one material every built thing wears. */
 export function masonry(): Promise<MeshStandardMaterial> {
@@ -107,14 +107,16 @@ export function masonry(): Promise<MeshStandardMaterial> {
     const mat = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, envMapIntensity: 0.3 });
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, { msColor: { value: color }, msForm: { value: form }, msGlow: GLOW });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 lay; varying vec2 vLay; varying vec2 vAt; varying vec3 vPlace;')
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nconst float MS_SPAN[${n}] = float[${n}](${row(1)}); attribute vec2 lay; varying vec2 vLay; varying vec2 vAt; varying vec3 vPlace;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vLay = lay; vAt = uv;
           #ifdef USE_INSTANCING
             vPlace = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
           #else
             vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;
-          #endif`);
+          #endif
+          // A wall built of many pieces is one wall: its courses run on by where they stand, not piece by piece.
+          if (lay.y < -0.5) vAt = (abs(normal.x) > 0.7 ? vPlace.zy : abs(normal.y) > 0.7 ? vPlace.xz : vPlace.xy) / MS_SPAN[int(lay.x + 0.5)];`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
           precision highp sampler2DArray;
           uniform sampler2DArray msColor, msForm; uniform float msGlow; varying vec2 vLay; varying vec2 vAt; varying vec3 vPlace;

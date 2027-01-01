@@ -39,7 +39,7 @@ function sway(mat: MeshStandardMaterial, k: number): void {
 }
 
 /** One model in many places. */
-class Crowd {
+export class Crowd {
   private parts: { mesh: InstancedMesh; local: Matrix4 }[] = [];
   private cap = 0;
   private places: Matrix4[] = [];
@@ -55,8 +55,9 @@ class Crowd {
         const mat = m.material as MeshStandardMaterial, leaf = mat.name === 'leaf' || mat.transparent || mat.alphaTest > 0;
         if (leaf) { mat.transparent = false; mat.alphaTest = opts.cut ?? 0.4; mat.side = DoubleSide; mat.depthWrite = true; sway(mat, mat.name === 'leaf' ? 0.006 : 0.03); }
         if (opts.tint) mat.color.multiply(new Color(opts.tint));
-        if (name.startsWith('rock_')) mat.color.multiplyScalar(2.6);
+        if (name.startsWith('rock_')) { mat.color.multiplyScalar(1.6); mat.roughness = 1; mat.roughnessMap = null; mat.metalness = 0; mat.metalnessMap = null; }
         mat.envMapIntensity = 0.35;
+        if (name.startsWith('rock_')) seeThrough(mat, 'rock');
         if (name.startsWith('tree_')) { seeThrough(mat, mat.name); if (leaf) mat.color.multiplyScalar(2.1); else mat.color.multiplyScalar(1.5); }
         this.src!.push({ geo: m.geometry, mat, local: m.matrixWorld.clone(), leaf });
       });
@@ -85,13 +86,13 @@ class Crowd {
   }
 }
 const tmp = new Matrix4();
-const place = (x: number, y: number, z: number, turn: number, s: number, sy = s): Matrix4 =>
+export const place = (x: number, y: number, z: number, turn: number, s: number, sy = s): Matrix4 =>
   new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, turn), new Vector3(s, sy, s));
 
 /** A model that plays one of the engine's things: sizes from … to, sunk a little into the ground. */
 interface Part { model: string; size: readonly [number, number]; sink?: number; tint?: string }
 const T = (model: string, a = 0.85, b = 1.15, sink = 0, tint?: string): Part => ({ model, size: [a, b], sink, tint });
-const R = (model: string, a: number, b: number, sink: number, tint = '#8f98a2'): Part => T(model, a, b, sink, tint);
+const R = (model: string, a: number, b: number, sink: number, tint = '#7e8da2'): Part => T(model, a, b, sink, tint);
 /** The engine's sprite key → the models that can play it. */
 const CAST: readonly [RegExp, readonly Part[]][] = [
   [/^(low-|flat-)?tree:pine|^giant/, [T('tree_pine_a', 0.8, 1.1), T('tree_pine_b', 0.9, 1.2)]],
@@ -188,7 +189,7 @@ export class Growth {
       return m;
     });
     const few = (name: string, shadow = false, tint?: string) => new Crowd(stage, name, { shadow, tint, cut: 0.35 });
-    this.small = { fern_a: few('fern_a', true, '#9a9a88'), rock_f: few('rock_f', true, '#8f98a2'), rock_g: few('rock_g', true, '#8f98a2'), branches: few('branches', true), straw_a: few('straw_a', false, '#b8a680'), straw_b: few('straw_b', false, '#b8a680') };
+    this.small = { fern_a: few('fern_a', true, '#9a9a88'), rock_f: few('rock_f', true, '#7e8da2'), rock_g: few('rock_g', true, '#7e8da2'), branches: few('branches', true), straw_a: few('straw_a', false, '#b8a680'), straw_b: few('straw_b', false, '#b8a680') };
   }
   /** Sow the tiles in view (and a margin), again only when the view has moved a few tiles. */
   sow(f: FrameIn, x: number, z: number, half: number): void {

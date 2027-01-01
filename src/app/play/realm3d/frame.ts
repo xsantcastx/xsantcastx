@@ -35,6 +35,8 @@ export interface FrameIn {
   hero: { x: number; y: number };
   /** 0 noon … 1 deep night. */
   dark: number;
+  /** Under the ground: no moon, the Keeper's light and what burns there. */
+  under: boolean;
   time: number;
   dt: number;
 }
