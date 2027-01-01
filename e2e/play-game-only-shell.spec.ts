@@ -23,13 +23,6 @@ const SITE_CHROME = [
   'app-forge-flame', 'app-forged-today', 'app-npc-dialogue', 'app-place-banner-outlet',
 ];
 
-async function openMenu(page: Page): Promise<void> {
-  const list = page.locator('#places-list');
-  if (await list.isVisible()) return;
-  await page.locator('.places-toggle').first().click();
-  await expect(list).toBeVisible();
-}
-
 /** Visible, hit-testable position:fixed boxes, minus full-viewport layers (curtains, the game frame itself). */
 async function fixedBoxes(page: Page) {
   return page.evaluate(() => {

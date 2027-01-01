@@ -4,10 +4,18 @@ The working build tracker for turning Eclipse Realms into one walkable world.
 Update it in the same commit that lands the work; an item is only `[x]` once it
 is merged to `main` **and** checked in a production build.
 
-Last updated: 2026-12-18
+Last updated: 2027-01-01
 
 Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]` later / blocked
 
+> **2027-01-01, Eclipse Realms in real 3D (owner: "1st is the graphics", "i hate it", and Diablo II: Resurrected pictures with
+> "like this"):** a third way to draw the same world, `src/app/play/realm3d/` in Three.js, now the default on devices with a
+> real graphics card. Dark, lit, original art, CC0 materials. The older isometric and classic views stay in the settings, and
+> slow devices fall back by themselves. Handoff and known gaps: `docs/handoff/realm-3d.md`. The pixel-art rule no longer binds
+> Eclipse Realms. Also fixed: the first-goals card asked for a Forge Bellows that is no longer sold; the eleven stale tests listed in
+> the note below now pass; and the `play-` suite loads again (a duplicate helper stopped all of it).
+> Watch: speed on real phones is unmeasured; `e2e/market-presentation.spec.ts` predates the current Market.
+>
 > **2026-12-28, the front door is the owner's own brand (owner: "make it a streaming and appstore website", look picked:
 > "2 esports"):** `/` shows the streams, the newest videos and the five projects in the villain look
 > (`data-skin="villain"`, `src/app/store/home.css`), Spanish first with an English button (`home.i18n.ts`). Two original
