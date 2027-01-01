@@ -1,6 +1,6 @@
 # realms-unreal: Eclipse Realms' world and rules, as files for Unreal
 
-The owner chose Unreal Engine 5.9 for the new look (2027-01-01). Nothing has been built in Unreal yet. This folder carries the
+The owner chose Unreal Engine 5.9 for the new look (2027-01-01). This folder carries the
 game over: `export-game.mjs` runs the browser game's own code and writes what it plays as JSON.
 
     CHROME=<path to Chromium> node scripts/realms-unreal/export-game.mjs <out folder>
@@ -44,7 +44,20 @@ list of glTF extensions does not name). How to run it is at its top; the last se
 `python3 scripts/realms-unreal/surfaces.py <export folder> <out folder>` fetches the CC0 scans at 2k: `surfaces/wall_<stuff>_*.jpg`
 for the material slots above, the rest for the ground. `ground/<id>_a.png` and `_b.png` say, a pixel a tile, which ground lies where.
 
-Checked by standing the first town up again from these files alone, in Three.js. Nothing has been opened in Unreal yet.
+Checked by standing the first town up again from these files alone, in Three.js.
+
+## Standing it up in Unreal
+
+`lay_out.py` builds Ember Isle's town square in an Unreal 5.9 project, without opening the editor's window, and takes a picture.
+How to run it is at its top. `prep` runs outside Unreal (Pillow, numpy) and writes `ue/` into the data folder; `import`,
+`materials`, `place` and `shoot` run inside. `import` takes again only the models whose files changed.
+
+- The project needs the Python Editor Script and Editor Scripting Utilities plugins. It is not in this repository.
+- Light, exposure and lens are at `MOON`, `WARM`, `EXPOSURE` and `LENS`; each lamp's strength is in `place`.
+- Dyes go past 1, which Unreal cuts off in vertex colours, so `prep` moves them to the spare UV sets 1 and 2.
+- The level is a still picture of the place: no people, no collision, nothing to play yet.
+
+![Ember Isle in Unreal, the first picture](shots/ember-isle-01.jpg)
 
 Items, pictures, texts and windows are in `ui/`.
 
