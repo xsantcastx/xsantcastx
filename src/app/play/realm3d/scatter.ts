@@ -55,6 +55,7 @@ class Crowd {
         const mat = m.material as MeshStandardMaterial, leaf = mat.name === 'leaf' || mat.transparent || mat.alphaTest > 0;
         if (leaf) { mat.transparent = false; mat.alphaTest = opts.cut ?? 0.4; mat.side = DoubleSide; mat.depthWrite = true; sway(mat, mat.name === 'leaf' ? 0.006 : 0.03); }
         if (opts.tint) mat.color.multiply(new Color(opts.tint));
+        if (name.startsWith('rock_')) mat.color.multiplyScalar(2.6);
         mat.envMapIntensity = 0.35;
         if (name.startsWith('tree_')) { seeThrough(mat, mat.name); if (leaf) mat.color.multiplyScalar(2.1); else mat.color.multiplyScalar(1.5); }
         this.src!.push({ geo: m.geometry, mat, local: m.matrixWorld.clone(), leaf });
@@ -90,13 +91,14 @@ const place = (x: number, y: number, z: number, turn: number, s: number, sy = s)
 /** A model that plays one of the engine's things: sizes from … to, sunk a little into the ground. */
 interface Part { model: string; size: readonly [number, number]; sink?: number; tint?: string }
 const T = (model: string, a = 0.85, b = 1.15, sink = 0, tint?: string): Part => ({ model, size: [a, b], sink, tint });
+const R = (model: string, a: number, b: number, sink: number, tint = '#8f98a2'): Part => T(model, a, b, sink, tint);
 /** The engine's sprite key → the models that can play it. */
 const CAST: readonly [RegExp, readonly Part[]][] = [
   [/^(low-|flat-)?tree:pine|^giant/, [T('tree_pine_a', 0.8, 1.1), T('tree_pine_b', 0.9, 1.2)]],
   [/tree:(oak|fruit)|^hd-tree|^jungle/, [T('tree_dead_a'), T('tree_oak_a', 0.8, 1.05), T('tree_dead_b'), T('tree_oak_b', 0.75, 1)]],
   [/^swamp-tree|^storm-oak|^dark-post/, [T('tree_dead_a'), T('tree_dead_b')]],
-  [/^boulder/, [T('rock_b', 0.38, 0.6, 0.12), T('rock_c', 0.45, 0.7, 0.1), T('rock_d', 0.45, 0.7, 0.12), T('rock_e', 0.38, 0.6, 0.1)]],
-  [/^ore-seam/, [T('rock_d', 0.5, 0.6, 0.1, '#b08a78')]],
+  [/^boulder/, [R('rock_b', 0.38, 0.6, 0.12), R('rock_c', 0.45, 0.7, 0.1), R('rock_d', 0.45, 0.7, 0.12), R('rock_e', 0.38, 0.6, 0.1)]],
+  [/^ore-seam/, [R('rock_d', 0.5, 0.6, 0.1, '#b08a78')]],
   [/^bush|^thorn-hedge|^reeds/, [T('shrub_a', 0.55, 0.8, 0.03), T('shrub_b', 0.6, 0.85, 0.03), T('shrub_d', 0.7, 0.95, 0.03)]],
   [/^fern|^flowerbed|^gloomcap/, [T('fern_a', 0.9, 1.3), T('fern_b', 0.8, 1.1)]],
   [/^(split-)?stump/, [T('stump', 0.6, 0.8, 0.02)]],
@@ -186,7 +188,7 @@ export class Growth {
       return m;
     });
     const few = (name: string, shadow = false, tint?: string) => new Crowd(stage, name, { shadow, tint, cut: 0.35 });
-    this.small = { fern_a: few('fern_a', true, '#9a9a88'), rock_f: few('rock_f', true), rock_g: few('rock_g', true), branches: few('branches', true), straw_a: few('straw_a', false, '#b8a680'), straw_b: few('straw_b', false, '#b8a680') };
+    this.small = { fern_a: few('fern_a', true, '#9a9a88'), rock_f: few('rock_f', true, '#8f98a2'), rock_g: few('rock_g', true, '#8f98a2'), branches: few('branches', true), straw_a: few('straw_a', false, '#b8a680'), straw_b: few('straw_b', false, '#b8a680') };
   }
   /** Sow the tiles in view (and a margin), again only when the view has moved a few tiles. */
   sow(f: FrameIn, x: number, z: number, half: number): void {

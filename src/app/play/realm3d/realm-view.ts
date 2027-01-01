@@ -39,7 +39,7 @@ export class RealmView {
   private readonly lens = new OrthographicCamera(-1, 1, 1, -1, 1, 140);
   private readonly moon = new DirectionalLight(0x9db8e6, 1);
   private readonly back = new DirectionalLight(0x6f93d8, 1);
-  private readonly sky = new HemisphereLight(0x75859a, 0x1c1812, 1);
+  private readonly sky = new HemisphereLight(0x7d8890, 0x1c1812, 1);
   private readonly fill = new AmbientLight(0x8090b0, 0.1);
   private readonly own = new PointLight(0xffd6ab, 40, 19, 1.35);
   private readonly fires: PointLight[] = [];
@@ -124,7 +124,7 @@ export class RealmView {
     // The moon stands behind the scene and to the left, so shadows fall toward the lens.
     const aim = (l: DirectionalLight, x: number, y: number, z: number) => { l.position.set(cx + x, y, cz + z); l.target.position.set(cx, 0, cz); };
     aim(this.moon, -24, 24, 21); aim(this.back, -4, 16, -34);
-    this.moon.color.set(0xa9bbd6).lerp(warmSun, day);
+    this.moon.color.set(0xb4bfcc).lerp(warmSun, day);
     this.moon.intensity = 1.5 + 2 * day;
     this.back.intensity = 0.5 + 0.3 * day;
     this.sky.intensity = 0.62 + 0.9 * day;
@@ -133,13 +133,13 @@ export class RealmView {
     if (c.right !== reach * 1.3) { c.left = c.bottom = -reach * 1.3; c.right = c.top = reach * 1.3; c.near = 1; c.far = 110; c.updateProjectionMatrix(); }
     // The Keeper's own light, held up in front of them.
     this.own.position.set(hx + 1.1, 4.2, hz + 1.3);
-    this.own.intensity = (44 + 2 * Math.sin(f.time * 7.3) * Math.sin(f.time * 3.1)) * (0.15 + 0.85 * n);
+    this.own.intensity = (78 + 3 * Math.sin(f.time * 7.3) * Math.sin(f.time * 3.1)) * (0.15 + 0.85 * n);
     const lit = f.things.flatMap(t => { const b = BURNS.find(([re]) => re.test(t.key)); return b ? [{ x: t.x * U, y: b[1], z: (t.y - 6) * U, k: b[2], flame: b[3] }] : []; })
       .sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
     this.fires.forEach((p, i) => {
       const l = lit[i];
       p.intensity = l ? l.k * (0.3 + 0.7 * n) * (0.88 + 0.12 * Math.sin(f.time * 9 + i * 2) * Math.sin(f.time * 5.3 + i)) : 0;
-      if (l) p.position.set(l.x, l.y + 0.35, l.z);
+      if (l) { p.position.set(l.x, l.y + 0.35, l.z); p.color.set(l.flame ? 0xff8f45 : 0xffb478); }
     });
     this.flames.show(lit.filter(l => l.flame > 0), f.time);
     setEdgeLight(day * 0.6);
