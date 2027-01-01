@@ -1,7 +1,7 @@
 /**
  * play-game-only-shell.spec.ts — the game is the site (docs/handoff/game-only-shell.md).
  *
- *   - `/` (and `/home`, `/world`) lands in the game.
+ *   - `/` (and `/home`) is the owner's front page since 2026-12-28; `/world` lands in the game.
  *   - /play carries no site chrome: no header, footer, bottom tab bar, command
  *     palette, corner Forge Flame, "Keepers forged today" counter or NPC orb.
  *   - The ☰ menu reaches Character, Sound and Account & settings, and the
@@ -22,13 +22,6 @@ const SITE_CHROME = [
   'app-header', 'app-footer', '.gftabs', '.gfnav', 'app-command-palette',
   'app-forge-flame', 'app-forged-today', 'app-npc-dialogue', 'app-place-banner-outlet',
 ];
-
-async function openMenu(page: Page): Promise<void> {
-  const list = page.locator('#places-list');
-  if (await list.isVisible()) return;
-  await page.locator('.places-toggle').first().click();
-  await expect(list).toBeVisible();
-}
 
 /** Visible, hit-testable position:fixed boxes, minus full-viewport layers (curtains, the game frame itself). */
 async function fixedBoxes(page: Page) {
@@ -65,13 +58,16 @@ for (const size of SIZES) {
   test.describe(`game-only shell at ${size.name}`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
 
-    test('/ lands in the game, and so do /home and /world', async ({ page }) => {
+    test('/ and /home are the front page; /world lands in the game', async ({ page }) => {
       await seed(page);
-      for (const from of ['/', '/home', '/world']) {
+      for (const from of ['/', '/home']) {
         await page.goto(from);
-        await expect(page).toHaveURL(/\/play(\?|$)/);
-        await expect(canvas(page)).toHaveAttribute('data-player-x', /\d/, { timeout: 20000 });
+        await expect(page).toHaveURL(/:\d+\/$/);
+        await expect(page.locator('.viewport canvas')).toHaveCount(0);
       }
+      await page.goto('/world');
+      await expect(page).toHaveURL(/\/play\/realms$/); // bare `/play` is the games library: a refresh must stay here
+      await expect(canvas(page)).toHaveAttribute('data-player-x', /\d/, { timeout: 20000 });
     });
 
     test('no site chrome anywhere in /play', async ({ page }) => {

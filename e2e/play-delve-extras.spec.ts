@@ -462,7 +462,7 @@ async function openQuestBoard(page: Page): Promise<void> {
   await page.keyboard.press('e');
   await expect(page.locator('#place-title')).toHaveText('Quest Board');
   await expect(page.locator('section.place app-station-shell.qb')).toBeVisible({ timeout: 15000 });
-  await page.locator('section.place app-station-tabs').getByRole('button', { name: /^Delve/ }).click();
+  await page.locator('section.place app-station-tabs').getByRole('tab', { name: /^Delve/ }).click();
 }
 async function openMission(page: Page, title: string): Promise<void> {
   // "Words in the Stone" must not pick "Words in the Stone II".

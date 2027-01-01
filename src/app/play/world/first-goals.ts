@@ -30,6 +30,8 @@ export const FIRST_GOALS: readonly FirstGoalId[] = ['buy', 'craft', 'hunt', 'del
 export interface FirstGoalFacts {
   /** At least one Homestead building owned (a Gold-per-second maker). */
   bought: boolean;
+  /** Nothing is for sale there (economy isRetiredIncomeUpgrade): the buying goal is not asked, and the rest count from 1. */
+  noBuildings?: boolean;
   /** Any Hunting XP: a creature has fallen to the Keeper. */
   hunted: boolean;
   /** The Basalt Edge was forged (or anything was crafted at a bench). */
@@ -86,8 +88,8 @@ const BLADE_EMBER = 1;
  * The blade goal is met once the Edge (or any craft) is made and a weapon is
  * worn; a Keeper who has already felled a creature is past needing it.
  */
-export function currentFirstGoal(facts: Pick<FirstGoalFacts, 'bought' | 'hunted' | 'crafted' | 'armed' | 'dug'>): FirstGoalId | null {
-  if (!facts.bought) return 'buy';
+export function currentFirstGoal(facts: Pick<FirstGoalFacts, 'bought' | 'noBuildings' | 'hunted' | 'crafted' | 'armed' | 'dug'>): FirstGoalId | null {
+  if (!facts.bought && !facts.noBuildings) return 'buy';
   if (!facts.hunted && !(facts.crafted && facts.armed)) return 'craft';
   if (!facts.hunted) return 'hunt';
   if (!facts.dug) return 'delve';
@@ -97,8 +99,9 @@ export function currentFirstGoal(facts: Pick<FirstGoalFacts, 'bought' | 'hunted'
 export function firstGoal(facts: FirstGoalFacts): FirstGoalView | null {
   const id = currentFirstGoal(facts);
   if (!id) return null;
+  const goals = facts.noBuildings ? FIRST_GOALS.filter(g => g !== 'buy') : FIRST_GOALS;
   const view = (key: string, target: FirstGoalTarget | null): FirstGoalView =>
-    ({ id, n: FIRST_GOALS.indexOf(id) + 1, total: FIRST_GOALS.length, key, target });
+    ({ id, n: goals.indexOf(id) + 1, total: goals.length, key, target });
 
   // Off the beaten path: point back to the Seamworks, where every first goal is.
   if (facts.areaId === HOMESTEAD_ID) {

@@ -88,6 +88,16 @@ describe('canonical player routing', () => {
     }
   });
 
+  it('opens the game for a retired address, and the games library only for /play itself', async () => {
+    const shown = () => { let snap = router.routerState.snapshot.root; while (snap.firstChild) snap = snap.firstChild; return String(snap.title ?? ''); };
+    await router.navigateByUrl('/play');
+    expect(shown()).toContain('Games');
+    for (const url of ['/forge/crafting', '/codex', '/no-such-page']) {
+      await router.navigateByUrl(url);
+      expect(shown()).withContext(url).not.toContain('Games');
+    }
+  });
+
   it("the base's old address opens Warfare, already at the base", async () => {
     await router.navigateByUrl('/play/warfare/frontier');
     expect(router.url).toBe('/play/warfare?mode=base');

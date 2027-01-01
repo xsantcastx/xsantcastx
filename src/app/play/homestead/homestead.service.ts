@@ -76,7 +76,7 @@ export const COLUMN_RUNGS: readonly ColumnRungDef[] = [
   ...AUTO_CLICKERS.map(u => ({ id: u.id, name: u.name, art: u.id, baseCost: u.baseCost, building: 'automatons' as const })),
 ].filter(r => !isRetiredIncomeUpgrade(r.id));
 /** True while the furnace and the automatons are retired (Gold comes from the hunt). */
-const INCOME_RETIRED = FORGE_UPGRADES.some(u => isRetiredIncomeUpgrade(u.id));
+export const INCOME_RETIRED = FORGE_UPGRADES.some(u => isRetiredIncomeUpgrade(u.id));
 
 /** Which plot building a ladder id belongs to (a purchase anywhere grows it). */
 export function buildingOfUpgrade(id: string): HomesteadBuildingId | null {

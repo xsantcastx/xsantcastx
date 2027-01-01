@@ -25,7 +25,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { canvas, focusWorld, openPlay, playerX, seed, walk, type Blobs } from './play-helpers';
 import { TOWNS } from '../src/app/play/world/world.model';
 import type { RealmTownId, StationDef, TownDef } from '../src/app/play/world/world.model';
-import { KEEPER_HALF, TOWN_KEEPERS, TOWNSFOLK_LINE } from '../src/app/play/world/life';
+import { KEEPER_HALF, TOWN_KEEPERS, TOWNSFOLK_LINE, placeKeepers } from '../src/app/play/world/life';
 import { LIFE_I18N } from '../src/app/play/world/life.i18n';
 
 /** A drawn name tag: text, world x, plate left / right on the canvas (device px), canvas width. */
@@ -226,7 +226,8 @@ test.describe('Phase 4 Life, walked in every town', () => {
   test('a keeper greets once: standing beside it, or stepping away and back, does not re-greet', async ({ page }) => {
     await instrument(page);
     const town = await enterTown(page, 'infernal');
-    const kael = 1619; // read from the tag below; the walk target only
+    // Where the town's own layout stands him; the tag drawn below must agree.
+    const kael = placeKeepers(town).find(k => k.def.id === 'kael')!.x;
     await focusWorld(page);
     await record(page, true);
     await walk(page, 'd', kael - 40);

@@ -378,7 +378,8 @@ test.describe('the Homestead Gold list on a phone', () => {
     if (MEASURE_ONLY) return; // measuring only
     await seed(page);
     await openPlay(page);
-    await page.locator('.guide-go').tap();
+    await walkTo(page, 1075, 40);
+    await page.keyboard.press('e');
     await expect(canvas(page)).toHaveAttribute('data-area', 'Your Homestead', { timeout: 30000 });
     const toggle = page.locator('.hc-toggle');
     // (The furnace and automatons are retired since forge income ended, so the list no longer unfolds itself for a

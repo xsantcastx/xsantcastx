@@ -8,7 +8,7 @@
     <!-- Buildings first: the 15-Gold Bellows is a new player's first goal, so it
          sits right under the Strike button, above the million-Gold corner. -->
     <ol class="hc-rows">
-      @if (hud.forge.length) { <li class="hc-group">{{ t('homeForge.column.buildings') }}</li> }
+      @if (hud.forge.length && hud.rows.length) { <li class="hc-group">{{ t('homeForge.column.buildings') }}</li> }
       @for (row of hud.rows; track row.id) {
         @if (row.state === 'mystery') {
           <li class="hc-row hc-row--mystery">

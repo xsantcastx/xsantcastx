@@ -54,7 +54,7 @@ async function openBounties(page: Page): Promise<void> {
   await openPlay(page, '?at=quests');
   await expect(page.locator('#place-title')).toHaveText('Quest Board', { timeout: 15000 });
   await expect(page.locator('section.place app-station-shell.qb')).toBeVisible({ timeout: 15000 });
-  await page.locator('section.place app-station-tabs').getByRole('button', { name: /^Bounties/ }).click();
+  await page.locator('section.place app-station-tabs').getByRole('tab', { name: /^Bounties/ }).click();
 }
 async function claimRow(page: Page, text: string | RegExp, touch = false): Promise<void> {
   const row = page.locator('section.place app-journal-list .jl__row', { hasText: text }).first();
@@ -139,7 +139,7 @@ test.describe('The Board Herald\'s bounties (phone, 390×844)', () => {
     });
     await openPlay(page, '?at=quests');
     await expect(page.locator('section.place app-station-shell.qb')).toBeVisible({ timeout: 15000 });
-    const tab = page.locator('section.place app-station-tabs').getByRole('button', { name: /^Bounties/ });
+    const tab = page.locator('section.place app-station-tabs').getByRole('tab', { name: /^Bounties/ });
     const tabBox = await tab.boundingBox();
     expect(tabBox!.height, 'the Bounties tab is a 44px target').toBeGreaterThanOrEqual(44);
     await tab.tap();

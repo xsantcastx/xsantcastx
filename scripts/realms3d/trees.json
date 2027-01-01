@@ -1,0 +1,11 @@
+{
+ "note": "ez-tree presets with changes. height: metres. bare: no leaves. bark: a Poly Haven bark scan.",
+ "trees": [
+  { "name": "tree_dead_a", "preset": "Oak Medium", "seed": 1201, "height": 5.6, "bark": "bark_brown_02", "barkTint": "#8d8580", "bare": true, "options": { "branch": { "gnarliness": { "0": 0.06, "1": 0.22, "2": 0.25, "3": 0.2 }, "start": { "1": 0.32 }, "children": { "0": 7, "1": 5, "2": 4 } } } },
+  { "name": "tree_dead_b", "preset": "Ash Medium", "seed": 77, "height": 6.2, "bark": "bark_brown_02", "barkTint": "#8d8580", "bare": true, "options": { "branch": { "gnarliness": { "0": 0.08, "1": 0.25, "2": 0.25, "3": 0.2 }, "start": { "1": 0.3 } } } },
+  { "name": "tree_oak_a", "preset": "Oak Medium", "seed": 35729, "height": 6.4, "bark": "bark_brown_02", "barkTint": "#a59a90", "leafTint": "#7d8a5a", "options": { "leaves": { "count": 9 } } },
+  { "name": "tree_oak_b", "preset": "Ash Medium", "seed": 4410, "height": 6.8, "bark": "bark_brown_02", "barkTint": "#a59a90", "leafTint": "#76855c", "options": {} },
+  { "name": "tree_pine_a", "preset": "Pine Medium", "seed": 311, "height": 7.6, "bark": "pine_bark", "barkTint": "#a8988c", "leafTint": "#75886c", "options": {} },
+  { "name": "tree_pine_b", "preset": "Pine Small", "seed": 92, "height": 5.2, "bark": "pine_bark", "barkTint": "#a8988c", "leafTint": "#75886c", "options": {} }
+ ]
+}

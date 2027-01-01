@@ -8,13 +8,24 @@ Last updated: 2027-01-01
 
 Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]` later / blocked
 
+> **2027-01-01, Eclipse Realms in real 3D (owner: "1st is the graphics", "i hate it", and Diablo II: Resurrected pictures with
+> "like this"):** a third way to draw the same world, `src/app/play/realm3d/` in Three.js, now the default on devices with a
+> real graphics card. Dark, lit, original art, CC0 materials. The older isometric and classic views stay in the settings, and
+> slow devices fall back by themselves. Handoff and known gaps: `docs/handoff/realm-3d.md`. The pixel-art rule no longer binds
+> Eclipse Realms. Also fixed: the first-goals card asked for a Forge Bellows that is no longer sold; the eleven stale tests listed in
+> the note below now pass; and the `play-` suite loads again (a duplicate helper stopped all of it).
+> Old addresses open the game again in an installed copy (they landed on the games library), and a refresh after closing a
+> shop stays in the game. Watch: speed on real phones is unmeasured. Tests that predate the current stations and still fail,
+> on main too: `market-presentation`, `play-update:103` (sells at the retired Vendor), `play-minigames:192` (the old
+> Enchanting list) and `play-loot:129` (an aura word in the side view).
+>
 > **2027-01-01, the UI wears the look of Diablo II: Resurrected (owner: "loop until we get the graphics right", "same for
 > the ui", "the inventory", "everything"):** carved stone frames, painted items (91 new ones, CC0 sources or our own
 > paintings), life and mana orbs with statues, one blood-red button per window, painted class portraits. Every window,
 > computer and phone, both ways up, fits with no scrolling: the spellbook, bestiary and lore turn pages. Rules in
 > `docs/design/ui-system.md` (top block), art scripts in `scripts/realms-ui/`. Saves are untouched. Pass 4 painted the
 > last 146 pixel icons (`render_items.py`), the reels and the Gambler's boxes, gave every quest and crafting tab a Spanish
-> name, and calls the bag "Inventory" everywhere. Still pixel: the world itself (its own thread), the creatures in the
+> name, and calls the bag "Inventory" everywhere. Still pixel: the creatures in the
 > bestiary, the Keeper on the character page, the Slate and the realm machines' symbols.
 >
 > **2026-12-28, the front door is the owner's own brand (owner: "make it a streaming and appstore website", look picked:

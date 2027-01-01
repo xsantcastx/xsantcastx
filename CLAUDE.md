@@ -48,13 +48,14 @@ canon NPCs and keepers, the Rune Forge, and a (flagged-off) player auction house
    a source, a use, a canon/lore tie and player-visible Found in / Used for. Wire it up or remove it.
    `npm run check:meaning` (baseline-gated, runs in CI) enforces it.
 2. **Decide like a AAA game.** The owner delegates design calls; make them (with the reasoning), don't
-   bounce options back. References: **Terraria** for art, HUD and feel (mobile HUD = Terraria mobile);
+   bounce options back. References: **Diablo II: Resurrected** for the look; **Terraria** for feel (mobile HUD = Terraria mobile);
    POE2 for inventory/stash; Zelda/Souls/Minecraft onboarding norms.
-3. **Windows, HUD and inventory = the look of Diablo II: Resurrected** (owner, 2027-01-01; original art; see the top of
-   `docs/design/ui-system.md`). **The world canvas = Terraria-style pixel art** until its own redo lands. 16×16 art-pixel tiles at 2× on 32 px cells, auto-tiling,
-   saturated biome palettes, parallax, chunky outlined sprites. Bible: `docs/art/style-guide.md`;
-   briefs: `docs/art-commissions/`; importer: `scripts/import-assets.py` (never hand-write `assets/`
-   paths — use `artFor()` / `spriteFor()`).
+3. **Art = dark, lit, real 3D** (owner, 2027-01-01, replacing the Terraria pixel-art rule): the mood, light and materials of
+   Diablo II: Resurrected with our own original characters, names and art. The world is drawn by `src/app/play/realm3d/`
+   (`docs/handoff/realm-3d.md`). The older pixel views stay as settings; their bible is `docs/art/style-guide.md`, briefs
+   `docs/art-commissions/`, importer `scripts/import-assets.py` (never hand-write `assets/` paths: use `artFor()` / `spriteFor()`).
+   **Windows, HUD and inventory** wear the same look: paintings in windows, pixel icons on the canvas; rules at the top of
+   `docs/design/ui-system.md`.
 4. **Gold only, never real money** for anything game-like (reels, gambler, market). No path from
    donations to in-game currency. Show odds; no deceptive near-misses; RTP < 100% (a Gold sink).
 5. **"For dummies" stations:** one plain primary action with its cost; everything else behind Details.
@@ -95,6 +96,7 @@ New player-facing text goes in **lazy** i18n tables (EN + ES), never the eager t
 ```
 src/app/play/                 the world: side-scroller host, HUD, engine/ (terrain, tile-art,
                               lighting, parallax, sprite, rigs), world/ (towns, stations, panels, i18n)
+src/app/play/realm3d/         Eclipse Realms in real 3D (Three.js), the default look
 src/app/shared/               game systems: rpg/ (inventory, layout, item groups), vault/, skills/,
                               crafting/, economy/, rune-forge/, minigames/, npc/, save/, pwa/, games/
 scripts/                      gates, importer, economy sim, meaning check

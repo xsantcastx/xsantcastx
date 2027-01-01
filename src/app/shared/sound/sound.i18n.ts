@@ -31,6 +31,8 @@ export const SOUND_I18N: Readonly<Record<string, { en: string; es: string }>> = 
   'play.sound.night.full.line': { en: 'The night as it is: your light is a small island and the dark is deep.', es: 'La noche tal cual: tu luz es una isla pequena y la oscuridad es honda.' },
   'play.sound.night.softer.line': { en: 'A lighter night: shapes and ground stay easier to see past your light.', es: 'Una noche mas clara: formas y suelo se ven mejor mas alla de tu luz.' },
   'play.sound.graphics': { en: 'Graphics', es: 'Graficos' },
+  'play.sound.graphics.real': { en: 'Real 3D', es: '3D real' },
+  'play.sound.graphics.real.line': { en: 'The world in real 3D: firelight, shadows, stone you could touch. Eases itself on slower devices.', es: 'El mundo en 3D real: luz de fuego, sombras, piedra que casi se toca. Se aligera solo en dispositivos lentos.' },
   'play.sound.graphics.classic': { en: 'Classic', es: 'Clasico' },
   'play.sound.graphics.iso': { en: 'Isometric (Beta)', es: 'Isometrico (Beta)' },
   'play.sound.graphics.classic.line': { en: 'The world seen from above, as it has always been.', es: 'El mundo visto desde arriba, como siempre.' },
