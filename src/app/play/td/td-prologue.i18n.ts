@@ -18,7 +18,7 @@ export const TD_PROLOGUE_I18N: Readonly<Record<string, { en: string; es: string 
   'play.pro.title.fight': { en: 'Win a first fight', es: 'Gana una primera pelea' },
   'play.pro.title.gold': { en: 'Pick up the Gold', es: 'Recoge el oro' },
   'play.pro.title.book': { en: 'Open the Spellbook', es: 'Abre el Libro de hechizos' },
-  'play.pro.title.bag': { en: 'Open the Satchel', es: 'Abre el Morral' },
+  'play.pro.title.bag': { en: 'Open your Inventory', es: 'Abre tu Inventario' },
   'play.pro.title.story': { en: 'Meet the Sexton', es: 'Conoce al Sacristan' },
 
   // The goal line: one plain sentence, keyboard or touch.

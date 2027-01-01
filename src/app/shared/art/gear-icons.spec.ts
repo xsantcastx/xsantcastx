@@ -4,7 +4,7 @@
  */
 import { ITEM_DEFINITIONS } from '../rpg/item-definition';
 import { gearLookOf, itemBase } from '../rpg/item-base';
-import { itemArt } from '../rpg/material-catalog';
+import { itemWorldArt } from '../rpg/material-catalog';
 import { GEAR_BASES, GEAR_N, GEAR_RARITIES, gearIcon, paintGearCells, type GearLook } from './gear-icons';
 
 const SVG = /^data:image\/svg\+xml,/;
@@ -46,18 +46,18 @@ describe('gear icons (32 px, per instance)', () => {
     expect(glow('legendary')).toBeTrue();
   });
 
-  it('wires every weapon and armour definition through itemArt, and two drops of one definition differ', () => {
+  it('wires every weapon and armour definition through itemWorldArt, and two drops of one definition differ', () => {
     const gear = ITEM_DEFINITIONS.filter(def => def.family === 'equipment' && def.slot && !def.soulbound);
     expect(gear.length).toBeGreaterThan(40);
     const based = gear.filter(def => itemBase({ definitionId: def.id, name: def.name }));
     // Most pieces have a painter; a few uniques (tongs, an anvil, an hourglass…) keep their own 16-px icon.
     expect(based.length / gear.length).toBeGreaterThan(.8);
     for (const def of based) {
-      const a = itemArt({ id: 'drop-a', definitionId: def.id, name: def.name, rarity: 'rare' })!.src;
-      const b = itemArt({ id: 'drop-b', definitionId: def.id, name: def.name, rarity: 'rare' })!.src;
+      const a = itemWorldArt({ id: 'drop-a', definitionId: def.id, name: def.name, rarity: 'rare' })!.src;
+      const b = itemWorldArt({ id: 'drop-b', definitionId: def.id, name: def.name, rarity: 'rare' })!.src;
       expect(a).withContext(def.id).toMatch(SVG);
       expect(decodeURIComponent(a)).withContext(def.id).toContain('0 0 32 32');
-      expect(a === b && itemArt({ id: 'drop-c', definitionId: def.id, name: def.name, rarity: 'rare' })!.src === a).withContext(def.id).toBeFalse();
+      expect(a === b && itemWorldArt({ id: 'drop-c', definitionId: def.id, name: def.name, rarity: 'rare' })!.src === a).withContext(def.id).toBeFalse();
     }
   });
 

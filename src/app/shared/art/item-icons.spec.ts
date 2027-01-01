@@ -1,5 +1,5 @@
 /**
- * item-icons.spec.ts — one art style for items: every item is a pixel icon.
+ * item-icons.spec.ts — every item has a pixel icon for the world canvas, and a picture for the windows.
  * Pure data; no DOM.
  */
 import { ITEM_DEFINITIONS } from '../rpg/item-definition';
@@ -7,29 +7,37 @@ import { ALL_CHARMS, mintCharm } from '../rpg/item.model';
 import { itemArt } from '../rpg/material-catalog';
 import { RUNES, RUNEWORDS } from '../rune-forge/rune.model';
 import * as MANIFEST from './art-manifest.generated';
-import { artFor } from './art';
+import { artFor, worldArtFor } from './art';
 import { SHAPES } from './item-icon-shapes';
 import { FILE_STEMS, ITEM_ICONS, ITEM_ICON_IDS, PLAQUE_ICON_IDS, RUNE_ICONS, itemIcon, plaqueIcon, runeGlyph, runeIcon } from './item-icons';
 
 const SVG = /^data:image\/svg\+xml,/;
+/** What a window shows: a painting, or the pixel icon where none is painted yet. */
+const PICTURE = /^data:image\/svg\+xml,|\.webp$/;
 
 describe('item icons (pixel)', () => {
-  it('gives every authored item definition its pixel icon through artFor', () => {
-    const painted = ITEM_DEFINITIONS.filter(def => !SVG.test(artFor(def.id)?.src ?? '')).map(def => def.id);
+  it('shows every authored item definition a picture in the windows: its painting, else its pixel icon', () => {
+    expect(ITEM_DEFINITIONS.filter(def => !artFor(def.id)?.src).map(def => def.id)).toEqual([]);
+    const painted = ITEM_DEFINITIONS.filter(def => /\.webp$/.test(artFor(def.id)?.src ?? ''));
+    expect(painted.length / ITEM_DEFINITIONS.length).toBeGreaterThan(.8);
+  });
+
+  it('gives every authored item definition its pixel icon for the pixel world', () => {
+    const painted = ITEM_DEFINITIONS.filter(def => !SVG.test(worldArtFor(def.id)?.src ?? '')).map(def => def.id);
     expect(painted).toEqual([]);
   });
 
-  it('gives every charm its pixel icon, minted ids included (no initials in the satchel)', () => {
-    const missing = ALL_CHARMS.filter(seed => !SVG.test(itemArt(mintCharm(seed, '2026-10-15T00:00:00.000Z', () => .5))?.src ?? '')).map(seed => seed.id);
+  it('gives every charm a picture, minted ids included (no initials in the satchel)', () => {
+    const missing = ALL_CHARMS.filter(seed => !PICTURE.test(itemArt(mintCharm(seed, '2026-10-15T00:00:00.000Z', () => .5))?.src ?? '')).map(seed => seed.id);
     expect(missing).toEqual([]);
     for (const seed of ALL_CHARMS) {
-      expect(itemArt({ id: seed.id })?.src).withContext(seed.id).toMatch(SVG);
+      expect(itemArt({ id: seed.id })?.src).withContext(seed.id).toMatch(PICTURE);
       // As the satchel ledger stores it: a minted id and a `type:name` definition.
-      expect(itemArt({ id: `${seed.id}-mf3k2x1a-1z`, definitionId: `charm:${seed.name}`, name: seed.name })?.src).withContext(seed.name).toMatch(SVG);
-      expect(itemArt({ id: 'e2e-1', definitionId: `charm:${seed.name}`, name: seed.name })?.src).withContext(seed.name).toMatch(SVG);
+      expect(itemArt({ id: `${seed.id}-mf3k2x1a-1z`, definitionId: `charm:${seed.name}`, name: seed.name })?.src).withContext(seed.name).toMatch(PICTURE);
+      expect(itemArt({ id: 'e2e-1', definitionId: `charm:${seed.name}`, name: seed.name })?.src).withContext(seed.name).toMatch(PICTURE);
     }
-    // Every satchel item resolves through itemArt, by definition id or minted id.
-    const loose = ITEM_DEFINITIONS.filter(def => !SVG.test(itemArt({ id: `e2e-${def.id}`, name: def.name, definitionId: `artifact:${def.name}` })?.src ?? '')).map(def => def.id);
+    // Every satchel item resolves through itemWorldArt, by definition id or minted id.
+    const loose = ITEM_DEFINITIONS.filter(def => !PICTURE.test(itemArt({ id: `e2e-${def.id}`, name: def.name, definitionId: `artifact:${def.name}` })?.src ?? '')).map(def => def.id);
     expect(loose).toEqual([]);
   });
 
@@ -91,10 +99,10 @@ describe('item icons (pixel)', () => {
 
   it('keeps aether the currency and Aether the rune apart', () => {
     expect(itemIcon('aether')!.src).not.toBe(runeIcon('aether')!.src);
-    expect(artFor('aether')!.src).toBe(itemIcon('aether')!.src);
+    expect(worldArtFor('aether')!.src).toBe(itemIcon('aether')!.src);
     // The named runes and rune-words are tablets wherever they show; a plaque reads a bare rune word as the rune.
-    expect(artFor('rune-of-cinder')!.src).toBe(runeIcon('rune-of-cinder')!.src);
-    expect(artFor('first-light')!.src).toBe(runeIcon('first-light')!.src);
+    expect(worldArtFor('rune-of-cinder')!.src).toBe(runeIcon('rune-of-cinder')!.src);
+    expect(worldArtFor('first-light')!.src).toBe(runeIcon('first-light')!.src);
     expect(plaqueIcon('eclipse')!.src).toBe(runeIcon('eclipse')!.src);
   });
 
