@@ -6897,19 +6897,28 @@ export class TopDownEngine {
   /** Blows the Keeper has struck, and the swing timer last frame. */
   private realBlows = 0;
   private realAct = 0;
+  private realSince = 0;
   /**
    * The world drawn by Three.js under the isometric view's own overlay (names, bars, effects). False until its models are
-   * in: the isometric picture stands in meanwhile.
+   * in and a dozen seconds have passed: the isometric picture stands in from then.
    */
   private drawReal(): boolean {
     if (!this.realAsked) {
-      this.realAsked = true;
-      void import('../realm3d/realm-view').then(m => { this.real = new m.RealmView(optForced()); }).catch(e => console.warn('3D view did not load', e));
+      this.realAsked = true; this.realSince = performance.now();
+      void import('../realm3d/realm-view').then(m => { this.real = new m.RealmView(optForced()); }).catch(e => { console.warn('3D view did not load', e); realTooSlow(); });
     }
     // Too slow for this device even at its lightest: the isometric picture from here on (this visit).
     if (this.real?.tooSlow) { this.real.dispose(); this.real = null; realTooSlow(); return false; }
     const view = this.real, L = view?.ready ? this.isoLayer() : null;
-    if (!view || !L) return false;
+    if (!view || !L) {
+      // While the models come in: a dark screen and an ember, never a flash of the other look (unless they take too long).
+      if (performance.now() - this.realSince > 12000) return false;
+      const c = this.ctx, w = this.canvas.width, h = this.canvas.height, r = Math.min(w, h) * .09 * (1 + .12 * Math.sin(this.time * 3));
+      c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = '#050406'; c.fillRect(0, 0, w, h);
+      const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, r); g.addColorStop(0, 'rgba(255,170,80,.75)'); g.addColorStop(.3, 'rgba(220,90,25,.35)'); g.addColorStop(1, 'rgba(120,30,5,0)');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      return true;
+    }
     this.isoLook();
     const W = this.isoWorld, p = this.player, inView = this.isoIn;
     if (!view.canvas.isConnected) this.canvas.parentElement!.insertBefore(view.canvas, L.light);
@@ -6919,6 +6928,7 @@ export class TopDownEngine {
     if (this.actT > this.realAct) this.realBlows++;
     this.realAct = this.actT;
     const surface = this.level === this.world, things = this.visible.map(o => ({ key: spriteKey(o.sprite()) ?? '', x: o.x, y: o.y }));
+    if (surface) for (const h of this.hearths) if (h.shrine) things.push({ key: 'blessing-shrine', x: h.shrine.x, y: h.shrine.y });
     if (surface) for (const h of this.hearths) things.push({ key: this.hearthLit.has(h.id) ? 'hearth' : 'hearth-cold', x: h.x, y: h.y });
     for (const f of this.gather.fires) if (f.lv === this.level.id) things.push({ key: 'hearth', x: f.x, y: f.y });
     const figures: FigureIn[] = [{ ref: p, kind: 'hero', id: 'hero', x: p.x, y: p.y, face: p.face, blow: this.realBlows, hp: this.hp }];
@@ -7017,7 +7027,7 @@ export class TopDownEngine {
       for (const h of this.hearths) {
         if (!real && inView(h.x, h.y)) q.push(K.hearth, (h.x + h.y) / 2, h);
         const sh = h.shrine;
-        if (sh && inView(sh.x, sh.y)) q.push(K.shrine, (sh.x + sh.y) / 2, sh);
+        if (!real && sh && inView(sh.x, sh.y)) q.push(K.shrine, (sh.x + sh.y) / 2, sh);
       }
       if (this.world.continent === SEXTON_CONTINENT && this.sexton.step !== 'offer') for (const st of SEXTON_STONES) {
         const x = st.c * TILE + TILE / 2, y = st.r * TILE + TILE;

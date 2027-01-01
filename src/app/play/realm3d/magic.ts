@@ -53,6 +53,6 @@ export class Magic {
     }
     for (const a of ['position', 'glow']) this.geo.attributes[a].needsUpdate = true;
     const bright = [...glows].sort((a, b) => b.k * b.size - a.k * a.size);
-    this.lamps.forEach((l, i) => { const g = bright[i]; l.intensity = g ? 11 * g.k * Math.sqrt(g.size) * room : 0; if (g) { l.color.set(g.color); l.position.set(g.x * U, g.up + 0.4, g.y * U); } });
+    this.lamps.forEach((l, i) => { const g = bright[i]; l.intensity = g ? 15 * g.k * Math.sqrt(g.size) * room : 0; if (g) { l.color.set(g.color); l.position.set(g.x * U, g.up + 1.5, g.y * U); } });
   }
 }

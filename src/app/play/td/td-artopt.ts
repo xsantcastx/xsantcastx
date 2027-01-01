@@ -44,21 +44,34 @@ export function artOpt(): ArtOpt {
  * dev `?artopt=` parameter (webdriver or localhost only) still overrides it, for the specs and the comparison shots.
  */
 export type Graphics = 'classic' | 'iso' | 'real';
-/** In the order the setting lists them: Isometric (Beta) first, the default. */
-export const GRAPHICS: readonly Graphics[] = ['iso', 'classic'];
+/** In the order the setting lists them: Real 3D first, the default wherever the device can draw it (`canReal`). */
+export const GRAPHICS: readonly Graphics[] = ['real', 'iso', 'classic'];
 export const GRAPHICS_KEY = 'eclipse-td-graphics';
 let graphicsNow: Graphics | null = null;
 const graphicsListeners = new Set<(g: Graphics) => void>();
 const slowListeners = new Set<() => void>();
-/** The graphics this device chose; Isometric (Beta) until it chooses (owner 2026-10-27: the new default for everyone). */
+/** The graphics this device chose; Real 3D until it chooses, where the device can draw it (owner 2027-01-01), else Isometric. */
 export function graphics(): Graphics {
   if (graphicsNow) return graphicsNow;
-  let v: Graphics = defaultGraphics(unitSpecs());
+  let v: Graphics = defaultGraphics(unitSpecs(), canReal());
   try { const st = typeof localStorage === 'undefined' ? null : localStorage.getItem(GRAPHICS_KEY); if (st === 'classic' || st === 'iso' || st === 'real') v = st; } catch { /* private mode: the default */ }
   return (graphicsNow = v);
 }
-/** No stored choice: Isometric for every player; the unit specs (Karma/Jasmine), written for the top-down engine, Classic. */
-export function defaultGraphics(unit: boolean): Graphics { return unit ? 'classic' : 'iso'; }
+/** No stored choice: Real 3D where it can be drawn, else Isometric; the unit specs (Karma/Jasmine), written for the top-down engine, Classic. */
+export function defaultGraphics(unit: boolean, real = false): Graphics { return unit ? 'classic' : real ? 'real' : 'iso'; }
+/** A graphics card drawn by the processor: far too slow for a lit 3D world. */
+export const SOFTWARE_GL = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+/** Can this device draw Real 3D: WebGL 2 on a real graphics card. Automated browsers keep Isometric unless a spec asks. */
+function canReal(): boolean {
+  try {
+    if (typeof document === 'undefined' || typeof navigator === 'undefined' || navigator.webdriver) return false;
+    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+    if (!gl) return false;
+    const info = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return !SOFTWARE_GL.test(name);
+  } catch { return false; }
+}
 /** Running under Karma/Jasmine (a Playwright browser is not: it gets the players' default unless a spec pins it). */
 function unitSpecs(): boolean {
   const g = globalThis as unknown as { jasmine?: unknown; __karma__?: unknown; parent?: { __karma__?: unknown } };
@@ -71,6 +84,7 @@ export function setGraphics(g: Graphics): void {
   if (!GRAPHICS.includes(g)) return;
   const was = graphics();
   try { localStorage.setItem(GRAPHICS_KEY, g); } catch { /* private mode: this session only */ }
+  if (g === 'real') slow = false;
   if (was === g) return;
   graphicsNow = g; cached = null;
   for (const f of graphicsListeners) f(g);
@@ -96,6 +110,6 @@ export const optReal = (): boolean => artOpt() === 'real' && !slow;
 
 // ── Real 3D (docs/handoff/realm-3d.md) ──
 /** Asked for by ?artopt=real (tests, photographs): drawn at its best whatever it costs. */
-export function optForced(): boolean { return optReal() && graphics() !== 'real'; }
+export function optForced(): boolean { return optReal() && artOptParam(); }
 /** This device can't keep the 3D view moving: the isometric one for the rest of the visit. */
 export function realTooSlow(): void { slow = true; }

@@ -17,7 +17,7 @@ const MADE: Readonly<Record<GroundKind, number>> = {
   drownwall: SURFACE.flags, bark: SURFACE.planks, plank: SURFACE.planks, boardwalk: SURFACE.planks, rug: SURFACE.planks, ember: SURFACE.burnt, water: WATER, blackwater: WATER,
 };
 /** How much fallen leaf and bare earth creeps over it (0–1). */
-const WILD: Partial<Record<GroundKind, number>> = { grass: 0.52, flowers: 0.4, moss: 0.45, dirt: 0.35, cobble: 0.3, flagstone: 0.35, sand: 0.2 };
+const WILD: Partial<Record<GroundKind, number>> = { grass: 0.43, flowers: 0.4, moss: 0.45, dirt: 0.35, cobble: 0.3, flagstone: 0.35, sand: 0.2 };
 
 /** Inside a wall or a hill: nothing to see. */
 const SHUT: ReadonlySet<GroundKind> = new Set<GroundKind>(['rock', 'wall', 'vinewall', 'drownwall', 'bark']);
@@ -27,6 +27,7 @@ export class GroundSheet {
   private readonly data = new Uint8Array(N * N * 4);
   private readonly tex: DataTexture;
   private readonly time = { value: 0 };
+  private readonly under = { value: 0 };
   private at: { c: number; r: number; level: string } | null = null;
 
   constructor(sf: Surfaces) {
@@ -35,13 +36,13 @@ export class GroundSheet {
     t.wrapS = t.wrapT = RepeatWrapping;
     const mat = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
     mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { sfColor: sf.color, sfForm: sf.form, sfNoise: sf.noise, gdWhat: { value: t }, gdTime: this.time });
+      Object.assign(s.uniforms, { sfColor: sf.color, sfForm: sf.form, sfNoise: sf.noise, gdWhat: { value: t }, gdTime: this.time, gdUnder: this.under });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 gdAt;')
         .replace('#include <project_vertex>', '#include <project_vertex>\ngdAt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
           ${surfaceGlsl(sf)}
-          uniform sampler2D gdWhat; uniform float gdTime; varying vec3 gdAt;
+          uniform sampler2D gdWhat; uniform float gdTime; uniform float gdUnder; varying vec3 gdAt;
           vec3 gdN; float gdRough; float gdWet = 0.0; float gdShut = 0.0;
           void gdLay(int id, float w, vec2 p, vec2 px, vec2 py, inout vec4 c, inout vec4 f, inout float sum) {
             if (w < 0.006) return;
@@ -84,7 +85,7 @@ export class GroundSheet {
           }
           vec3 land = col.rgb * (0.55 + 0.8 * mix(n1.g, n2.r, 0.45)) * (0.7 + 0.45 * form.b);
           // The moor is green: what grass there is pulls the scan's straw colour toward it.
-          land = mix(land, vec3(0.62, 1.0, 0.5) * dot(land, vec3(0.4, 0.5, 0.1)) * 1.25, (1.0 - cover * 0.6) * creep * step(0.38, creep) * 0.75);
+          land = mix(land, vec3(0.5, 0.95, 0.4) * dot(land, vec3(0.4, 0.5, 0.1)) * 1.25, (1.0 - cover * 0.6) * creep * step(0.38, creep) * 0.85);
           vec2 slope = form.rg;
           gdRough = col.a;
           // Water: a dark sheet over its bed, a wet bank round it.
@@ -95,6 +96,8 @@ export class GroundSheet {
             land = mix(land, mix(land * 0.5, vec3(0.008, 0.016, 0.02), smoothstep(0.58, 0.85, wet)), deep);
             slope = mix(slope, r1 * 0.16, deep); gdRough = mix(gdRough, 0.24, deep); gdWet = deep;
           }
+          // Under the ground no sun ever warmed the stone: grey, and a little cold.
+          land = mix(land, mix(vec3(dot(land, vec3(0.3, 0.55, 0.15))), land, 0.42) * vec3(0.8, 0.84, 0.88), gdUnder);
           gdShut = smoothstep(0.55, 0.95, shut); land *= 1.0 - 0.99 * gdShut;
           gdN = normalize(vec3(slope.x, 1.0, -slope.y));
           diffuseColor.rgb = land;`)
@@ -109,7 +112,7 @@ export class GroundSheet {
 
   /** Follow the view's middle (metres), and read the tiles again when it has moved far enough. */
   follow(f: FrameIn, x: number, z: number): void {
-    this.time.value = f.time % 1000;
+    this.time.value = f.time % 1000; this.under.value = f.under ? 1 : 0;
     this.mesh.position.set(x, 0, z);
     const c = Math.floor(x / TILE_M), r = Math.floor(z / TILE_M), a = this.at;
     if (a && a.level === f.level && Math.abs(a.c - c) < 12 && Math.abs(a.r - r) < 12) return;

@@ -161,6 +161,47 @@ const SIMPLE: readonly [RegExp, (m: Mason, n: number) => void][] = [
   [/^statue-broken$/, m => { m.box(0, 0, 0, 1.2, 0.9, 1.2, 'blocks', 0.9); m.turned(0, 0.9, 0, [[0.45, 0], [0.36, 0.5], [0.28, 1.1], [0.36, 1.5], [0.1, 1.7]], 9, 'blocks', 1.05); }],
   [/^cage$/, m => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; m.beam([Math.sin(a) * 0.55, 0.1, Math.cos(a) * 0.55], [Math.sin(a) * 0.5, 2, Math.cos(a) * 0.5], 0.05, 'iron', 1.5); } m.turned(0, 0, 0, [[0.62, 0], [0.62, 0.1], [0, 0.1]], 12, 'iron', 1.4); m.turned(0, 2, 0, [[0.56, 0], [0.1, 0.45]], 12, 'iron', 1.4); }],
   [/^ladder/, m => { for (const x of [-0.3, 0.3]) m.beam([x, 0, 0.3], [x, 3.6, -0.3], 0.09); for (let y = 0.3; y < 3.5; y += 0.38) m.beam([-0.3, y, 0.3 - y / 6], [0.3, y, 0.3 - y / 6], 0.06, 'timber', 1.3); }],
+  [/ship$/, m => {
+    // A cog at her mooring: a round-bellied hull of planks, a mast, a square sail that has seen weather.
+    const L = 5, rib = (t: number): number => 1.5 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), 2.6)), 0.6), rise = (t: number): number => 1.15 + 1.1 * t * t;
+    for (const side of [1, -1]) for (let i = 0; i < 12; i++) for (let j = 0; j < 5; j++) {
+      const a = -1 + i / 6, b = -1 + (i + 1) / 6, P = (t: number, k: number): [number, number, number] => [t * L * (0.86 + 0.14 * k), -0.3 + (rise(t) + 0.3) * k, side * rib(t) * (0.45 + 0.55 * Math.sqrt(k))];
+      const q = [P(a, j / 5), P(b, j / 5), P(b, (j + 1) / 5), P(a, (j + 1) / 5)], [o, r, u, v] = side > 0 ? q : [q[1], q[0], q[3], q[2]];
+      m.quad(o, r, u, v, 'planks', j === 4 ? 1.5 : 0.75 + 0.1 * j); m.quad(r, o, v, u, 'planks', 0.5);
+    }
+    for (let i = 0; i < 9; i++) { const x = -3.6 + i * 0.9; m.box(x, 0.75, 0, 0.88, 0.08, 2 * rib(x / L) * 0.9, 'planks', 1.1 + m.rnd() * 0.3); }
+    m.box(-3.7, 1.2, 0, 1.7, 1, 1.9, 'planks', 0.95); m.box(-3.7, 2.2, 0, 1.9, 0.1, 2.1, 'planks', 1.3);
+    m.beam([0.3, 0.6, 0], [0.3, 8, 0], 0.24); m.beam([0.3, 7, -2.4], [0.3, 7, 2.4], 0.15); m.beam([4.6, 2, 0], [6.6, 3.1, 0], 0.16);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) {
+      const S = (a: number, b: number): [number, number, number] => [0.45 + Math.sin(Math.PI * b) * 0.8, 6.9 - b * 4.1, -2.2 + a * 4.4], c = i % 2 ? [1.0, 0.92, 0.76] : [0.72, 0.3, 0.2];
+      const q = [S(i / 6, (j + 1) / 5), S((i + 1) / 6, (j + 1) / 5), S((i + 1) / 6, j / 5), S(i / 6, j / 5)];
+      m.quad(q[1], q[0], q[3], q[2], 'cloth', c, 0, 1, [i, j]); m.quad(q[0], q[1], q[2], q[3], 'cloth', c, 0, 1, [i, j]);
+    }
+    for (const z of [-1.3, 1.3]) for (const x of [-2, 2.4]) m.beam([x, 1.3, z], [0.3, 6.9, 0], 0.035, 'timber', 0.7);
+    lantern(m, -4.5, 2.5, 0.7);
+  }],
+  [/^(tower|lantern-tower)$/, (m, n) => {
+    m.box(0, 0, -1.7, 3.9, 0.7, 3.9, 'blocks', 0.75, { taper: 0.06 }); m.box(0, 0.7, -1.7, 3.3, 7.6, 3.3, 'fieldstone', 0.95, { taper: 0.08 }); m.box(0, 8.2, -1.7, 3.7, 0.45, 3.7, 'blocks', 0.9);
+    for (const a of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (a || z) m.box(a * 1.5, 8.65, -1.7 + z * 1.5, 0.65, 0.75, 0.65, 'blocks', 0.85);
+    m.box(0, 0.5, 0, 1.3, 2.3, 0.2, 'planks', 0.9); m.box(0, 2.8, 0, 1.7, 0.35, 0.34, 'blocks', 1);
+    for (const y of [4, 6.3]) { m.box(0, y, -0.18, 0.5, 1, 0.1, 'plaster', WARM, { glow: 0.9 }); m.box(1.5, y, -1.7, 0.1, 1, 0.5, 'plaster', WARM, { glow: 0.9 }); }
+    if (n === 0) { m.turned(0, 8.6, -1.7, [[0.5, 0], [0.7, 0.3], [0.7, 1.3], [0.4, 1.6]], 8, 'plaster', WARM, 0.8); m.turned(0, 10.2, -1.7, [[1, 0], [0.1, 1.5]], 8, 'slate', 1); }
+    lantern(m, 1, 2.3, 0.25);
+  }],
+  [/^rootglass-bole$/, m => {
+    // The great hollow tree they live in: a bole as wide as a house, roots like knees, lit windows.
+    m.turned(0, 0, -1.5, [[2.9, 0], [2.2, 0.8], [1.85, 2], [1.7, 4], [1.9, 5.4], [2.3, 6.4], [0, 6.6]], 14, 'timber', 1.1);
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + 0.3; m.beam([Math.cos(a) * 1.5, 1.5, -1.5 + Math.sin(a) * 1.5], [Math.cos(a) * 3.9, -0.1, -1.5 + Math.sin(a) * 3.9], 0.55, 'timber', 0.95); m.beam([Math.cos(a) * 1.2, 5.4, -1.5 + Math.sin(a) * 1.2], [Math.cos(a) * 4, 7.8 + m.rnd() * 1.6, -1.5 + Math.sin(a) * 4], 0.4, 'timber', 0.9); }
+    for (let i = 0; i < 260; i++) { const a = m.rnd() * 6.283, r = Math.sqrt(m.rnd()) * 4.6, y = 7 + m.rnd() * 3.4 * (1 - r / 7); m.box(Math.cos(a) * r, y, -1.5 + Math.sin(a) * r, 0.9 + m.rnd() * 0.6, 0.16, 0.8 + m.rnd() * 0.5, 'thatch', [0.28 + m.rnd() * 0.16, 0.5 + m.rnd() * 0.2, 0.2], { turn: m.rnd() * 3 }); }
+    m.box(0, 0.05, 0.55, 1.25, 2.2, 0.2, 'planks', 1); for (const [x, y] of [[-0.75, 3.5], [0.75, 3.5], [0, 4.7]]) m.box(x, y, 0.16, 0.5, 0.7, 0.16, 'plaster', WARM, { glow: 1 });
+    lantern(m, 1, 2, 0.8); lantern(m, -1, 2, 0.8);
+  }],
+  [/^blessing-shrine$/, m => { m.box(0, 0, 0, 1.5, 0.22, 1.5, 'blocks', 0.8); m.box(0, 0.22, 0, 0.95, 1.1, 0.95, 'blocks', 1, { taper: 0.12 }); m.box(0, 1.32, 0, 1.25, 0.2, 1.25, 'blocks', 1.1); m.turned(0, 1.52, 0, [[0.2, 0], [0.45, 0.18], [0.5, 0.34], [0.36, 0.28]], 10, 'iron', 2); m.turned(0, 1.66, 0, [[0.3, 0], [0.26, 0.12], [0, 0.2]], 8, 'plaster', WARM, 1.6); }],
+  [/^chains$/, m => { for (const x of [-0.35, 0.3]) for (let y = 0.6; y < 2.8; y += 0.16) m.box(x, y, 0, 0.09, 0.14, 0.05, 'iron', 1.8, { turn: (y * 10) % 3 }); }],
+  [/^bones$/, m => { for (let i = 0; i < 11; i++) { const a = m.rnd() * 6.283, x = (m.rnd() - 0.5) * 1, z = (m.rnd() - 0.5) * 0.8; m.beam([x, 0.05 + i * 0.012, z], [x + Math.cos(a) * 0.42, 0.06 + i * 0.012, z + Math.sin(a) * 0.42], 0.05, 'plaster', [0.9, 0.82, 0.64]); } m.turned(0.1, 0.05, 0.15, [[0.07, 0], [0.13, 0.08], [0.13, 0.17], [0.05, 0.24]], 8, 'plaster', [0.95, 0.87, 0.7]); }],
+  [/^split-stump$/, m => { m.turned(0, 0, 0, [[0.62, 0], [0.42, 0.3], [0.4, 0.7], [0, 0.71]], 9, 'timber', 1.2); m.box(0.12, 0.7, 0, 0.3, 0.6, 0.5, 'timber', 1.4, { taper: 0.7 }); }],
+  [/^(circle|inscription)$/, (m, n) => { void n; for (const r of [0.95, 0.7]) for (let i = 0; i < 26; i++) { if (m.rnd() > 0.88) continue; const a = i / 26 * 6.283, b = (i + 0.8) / 26 * 6.283; m.beam([Math.cos(a) * r, 0.02, Math.sin(a) * r], [Math.cos(b) * r, 0.02, Math.sin(b) * r], 0.05, 'plaster', [0.75, 0.68, 0.9]); } for (let i = 0; i < 5; i++) { const a = i * 2.513, b = a + 2.513; m.beam([Math.cos(a) * 0.68, 0.02, Math.sin(a) * 0.68], [Math.cos(b) * 0.68, 0.02, Math.sin(b) * 0.68], 0.03, 'plaster', [0.75, 0.68, 0.9]); } }],
+  [/^cobweb/, m => { for (let i = 0; i < 6; i++) { const a = i / 5 * 1.57; m.beam([0, 2.2, -0.3], [Math.cos(a) * 1.1, 2.2 - Math.sin(a) * 1.1, -0.1], 0.012, 'plaster', 0.8); if (i) for (const r of [0.4, 0.7, 1]) { const b = (i - 1) / 5 * 1.57; m.beam([Math.cos(a) * r, 2.2 - Math.sin(a) * r, -0.2], [Math.cos(b) * r, 2.2 - Math.sin(b) * r, -0.2], 0.01, 'plaster', 0.7); } } }],
   [/^table$/, m => { m.box(0, 0.86, 0, 1.5, 0.09, 0.95, 'planks', 1.4); for (const x of [-0.62, 0.62]) for (const z of [-0.36, 0.36]) m.box(x, 0, z, 0.11, 0.86, 0.11, 'timber', 1.2); m.turned(0.3, 0.95, 0.1, [[0.06, 0], [0.08, 0.16], [0.07, 0.2], [0.05, 0.2]], 8, 'iron', 2.4); m.turned(-0.3, 0.95, -0.1, [[0.05, 0], [0.16, 0.04], [0.17, 0.06], [0, 0.04]], 10, 'clay', 0.9); m.turned(0, 0.95, 0.2, [[0.03, 0], [0.03, 0.16], [0, 0.17]], 6, 'plaster', WARM, 0.8); }],
   [/^counter$/, m => { m.box(0, 0, 0, 1.6, 1.05, 0.6, 'planks', 1); m.box(0, 1.05, 0, 1.75, 0.1, 0.78, 'planks', 1.5); for (const x of [-0.4, 0, 0.45]) m.turned(x, 1.15, 0, [[0.06, 0], [0.1, 0.12], [0.04, 0.24], [0.05, 0.3]], 8, 'clay', 1); }],
   [/^shelf$/, m => { m.box(0, 0, -0.1, 1.5, 2.5, 0.08, 'planks', 0.7); for (const x of [-0.74, 0.74]) m.box(x, 0, 0.08, 0.08, 2.5, 0.42, 'planks', 1); for (let i = 0; i < 5; i++) { const y = 0.1 + i * 0.58; m.box(0, y, 0.08, 1.5, 0.06, 0.4, 'planks', 1.3); if (i < 4) for (let x = -0.62; x < 0.62; x += 0.13) if (m.rnd() > 0.2) m.box(x, y + 0.06, 0.1, 0.1, 0.24 + m.rnd() * 0.14, 0.26, 'cloth', DYES[Math.floor(m.rnd() * 5)].map(v => v * 1.5)); } }],

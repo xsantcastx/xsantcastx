@@ -33,7 +33,7 @@ const M = U / R2;
 /** Fires lit at once. */
 const FIRES = 7;
 /** What burns, by the engine's sprite key: how high (m), how strong, how big the flame (0: a lamp behind glass). */
-const BURNS: readonly [RegExp, number, number, number][] = [[/^hearth/, 0.55, 60, 1], [/^torch-post|^brazier-1/, 1.6, 34, 0.55], [/^lamp|^lantern-post|^root-lamp|^great-lantern/, 1.9, 22, 0], [/^forge/, 0.9, 40, 0.7], [/^house/, 1.9, 16, 0], [/^stall/, 2.3, 12, 0]];
+const BURNS: readonly [RegExp, number, number, number][] = [[/^hearth/, 0.55, 60, 1], [/^torch-post|^brazier-1/, 1.6, 34, 0.55], [/^lamp|^lantern-post|^root-lamp|^great-lantern/, 1.9, 22, 0], [/^forge/, 0.9, 40, 0.7], [/^blessing-shrine/, 2, 14, 0], [/^house/, 1.9, 16, 0], [/^stall/, 2.3, 12, 0]];
 
 export class RealmView {
   readonly canvas = document.createElement('canvas');
@@ -170,15 +170,15 @@ export class RealmView {
     const aim = (l: DirectionalLight, x: number, y: number, z: number) => { l.position.set(cx + x, y, cz + z); l.target.position.set(cx, 0, cz); };
     aim(this.moon, -24, 24, 21); aim(this.back, -4, 16, -34);
     this.moon.color.set(0xb4bfcc).lerp(warmSun, day);
-    this.moon.intensity = f.under ? 0.5 : 1.5 + 2 * day;
+    this.moon.intensity = f.under ? 0.5 : 1.5 + 3.4 * day;
     this.back.intensity = 0.5 + 0.3 * day;
-    this.sky.intensity = f.under ? 0.42 : 0.62 + 0.9 * day;
+    this.sky.intensity = f.under ? 0.42 : 0.62 + 1.7 * day;
     this.fill.intensity = 0.06 + 0.3 * day;
     const c = this.moon.shadow.camera;
     if (c.right !== reach * 1.3) { c.left = c.bottom = -reach * 1.3; c.right = c.top = reach * 1.3; c.near = 1; c.far = 110; c.updateProjectionMatrix(); }
     // The Keeper's own light, held up in front of them.
-    this.own.position.set(hx + 1.1, 4.2, hz + 1.3);
-    this.own.intensity = ((f.under ? 52 : 70) + 3 * Math.sin(f.time * 7.3) * Math.sin(f.time * 3.1)) * (0.15 + 0.85 * n);
+    this.own.position.set(hx + 1.3, 5.2, hz + 1.6);
+    this.own.intensity = ((f.under ? 56 : 76) + 3 * Math.sin(f.time * 7.3) * Math.sin(f.time * 3.1)) * (0.15 + 0.85 * n);
     const lit = f.things.flatMap(t => { const b = BURNS.find(([re]) => re.test(t.key)); return b ? [{ x: t.x * U, y: b[1], z: (t.y - 6) * U, k: b[2], flame: b[3] }] : []; })
       .sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
     this.fires.forEach((p, i) => {
