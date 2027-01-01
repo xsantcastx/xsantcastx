@@ -123,9 +123,9 @@
 :host-context(.place) .km__value { padding-top: 13px; font: 600 12px/1.2 var(--cozy-font-read); color: var(--cozy-cream); }
 :host-context(.place) .km__row { background: var(--cozy-well); box-shadow: inset 0 0 0 2px var(--cozy-wood-1); }
 /* The one primary is brass; Surprise me is a quiet link above it (ui-system §6: one brass per surface). */
-:host-context(.place) .km__keep { min-height: 52px; font: 700 14px/1 var(--font-game); color: var(--cozy-wood-0); background: var(--cozy-brass);
-  box-shadow: inset 0 2px 0 0 var(--cozy-brass-hi), inset 0 -3px 0 0 var(--cozy-brass-lo), 0 0 0 2px var(--cozy-wood-0); }
-:host-context(.place) .km__keep:hover { background: var(--cozy-brass-hi); }
+:host-context(.place) .km__keep { min-height: 52px; font: 700 14px/1 var(--font-game); color: var(--cozy-glow); background: var(--cozy-go);
+  box-shadow: var(--cozy-go-rim); }
+:host-context(.place) .km__keep:hover { background: var(--cozy-go-hi); }
 :host-context(.place) .km__random { min-height: 44px; background: none; box-shadow: none; color: var(--cozy-cream); text-decoration: underline; text-underline-offset: 3px;
   font: 700 12px/1 var(--cozy-font-read); text-transform: none; letter-spacing: .02em; }
 :host-context(.place) .km__random:hover { color: var(--cozy-glow); }

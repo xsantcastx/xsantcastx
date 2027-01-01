@@ -91,13 +91,14 @@ interface SkillCard {
             <p class="sk__next">
               @if (card.next; as next) { {{ next }} } @else { {{ t('skills.allDone') }} }
             </p>
-            <p class="sk__hint">{{ t(card.def.hintKey) }}</p>
-            @if (card.go; as go) {
-              <a class="sk__go" [routerLink]="go.href">{{ t(go.key) }}</a>
-            }
 
             <details class="sk__details">
               <summary>{{ t('skills.details') }}</summary>
+              <p class="sk__open">{{ t(card.def.labelKey) }} · {{ card.view.level }}</p>
+              <p class="sk__hint">{{ t(card.def.hintKey) }}</p>
+              @if (card.go; as go) {
+                <a class="sk__go" [routerLink]="go.href">{{ t(go.key) }}</a>
+              }
               <p class="sk__xp">{{ t('skills.xpTotal', { xp: xp(card.view.xp) }) }}</p>
               <ol class="sk__table">
                 @for (row of card.rows; track $index) {
@@ -187,6 +188,41 @@ interface SkillCard {
     .sk__row-where { display: block; color: var(--gf-faint); font-size: 0.7rem; }
     .sk__row-lvl { font-variant-numeric: tabular-nums; text-align: right; color: var(--gf-dim); }
     .sk__row--earned .sk__row-lvl { color: var(--gf-accent-text); }
+
+    /* In the world nothing scrolls: nine small cards, and a card opens over them as a page of its own. */
+    .sk__open { display: none; }
+    :host-context(.place) .sk { position: relative; }
+    :host-context(.place) .sk__lead { display: none; }
+    :host-context(.place) .sk__mission { margin: 0 0 8px; }
+    :host-context(.place) .sk__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    :host-context(.place) .sk__card { position: relative; gap: 4px; padding: 8px 10px; border: 0; background: var(--cozy-well); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-3); }
+    :host-context(.place) .sk__card:hover { box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-brass); }
+    :host-context(.place) .sk__name { font: 600 16px/1.1 var(--font-pixel); letter-spacing: .02em; text-transform: none; color: var(--cozy-glow); }
+    :host-context(.place) .sk__lvl { font-size: 24px; color: var(--cozy-cream); }
+    :host-context(.place) .sk__bar { box-shadow: 0 0 0 1px var(--cozy-wood-3); }
+    :host-context(.place) :is(.sk__next, .sk__tonext) { font-size: 14px; line-height: 1.25; }
+    :host-context(.place) .sk__next { min-height: 2.5em; }
+    :host-context(.place) .sk__tonext { margin: 0; color: var(--cozy-ink-soft); }
+    :host-context(.place) .sk__details > summary { position: absolute; inset: 0; min-height: 44px; font-size: 0; list-style: none; }
+    :host-context(.place) .sk__card:has(.sk__details[open]) { position: static; }
+    :host-context(.place) .sk__details[open] { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: start; gap: 8px; padding: 14px 16px; background: var(--cozy-plate); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-brass-lo); }
+    :host-context(.place) .sk__details[open] > summary { inset: 8px 8px auto auto; width: 44px; height: 44px; justify-content: center; }
+    :host-context(.place) .sk__details[open] > summary::before { content: ''; width: 28px; height: 28px; background: url('/assets/realms/ui/close.webp') center / 100% no-repeat; }
+    :host-context(.place) .sk__open { display: block; margin: 0; font: 600 20px/1.2 var(--font-pixel); color: var(--cozy-glow); }
+    :host-context(.place) :is(.sk__hint, .sk__xp) { margin: 0; font-size: 15px; color: var(--cozy-cream); }
+    :host-context(.place) .sk__go { border: 0; background: var(--cozy-go); color: var(--cozy-glow); box-shadow: var(--cozy-go-rim); font: 600 14px/1 var(--font-pixel); letter-spacing: .03em; text-transform: none; }
+    :host-context(.place) .sk__table { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 4px 16px; width: 100%; }
+    :host-context(.place) .sk__row { font-size: 14px; line-height: 1.25; }
+    :host-context(.place) .sk__row-where { font-size: 13px; }
+    @media (max-width: 900px) {
+      :host-context(.place) .sk__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+      :host-context(.place) .sk__card { min-height: 52px; padding: 5px 8px; }
+      :host-context(.place) .sk__head { grid-template-columns: 28px minmax(0, 1fr) auto; gap: 6px; }
+      :host-context(.place) .sk__mark { width: 28px; height: 28px; }
+      :host-context(.place) .sk__name { font-size: 13px; }
+      :host-context(.place) .sk__lvl { font-size: 18px; }
+      :host-context(.place) :is(.sk__next, .sk__tonext) { display: none; }
+    }
 
     @media (prefers-reduced-motion: reduce) { .sk__fill { transition: none; } }
   `],

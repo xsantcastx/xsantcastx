@@ -57,6 +57,17 @@ import { ledgerXp } from './fishing.model';
       font: 700 11px/1 var(--cozy-font-read); letter-spacing: 0.1em; text-transform: uppercase;
     }
     .lc__go:disabled { opacity: .55; cursor: default; }
+    /* In the world: one strip, the day's fish and its button (the Warden's words stay on the page for a reader). */
+    :host-context(.place) .lc { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; padding: 8px 12px; border: 0; background: var(--cozy-well); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-3); }
+    :host-context(.place) .lc__head { grid-row: 1 / span 2; }
+    :host-context(.place) .lc__title { font: 600 16px/1.2 var(--font-pixel); color: var(--cozy-glow); }
+    :host-context(.place) :is(.lc__line, .lc__kicker, .lc__count) { display: none; }
+    :host-context(.place) .lc__today { grid-column: 2; font-size: 15px; line-height: 1.25; }
+    :host-context(.place) .lc__reward { grid-column: 2; font-size: 14px; color: var(--cozy-ink-soft); }
+    :host-context(.place) :is(.lc__go, .lc__done) { grid-column: 3; grid-row: 1 / span 2; justify-self: end; max-width: 180px; }
+    :host-context(.place) .lc__go { border: 0; background: var(--cozy-go); color: var(--cozy-glow); box-shadow: var(--cozy-go-rim); font: 600 14px/1.1 var(--font-pixel); letter-spacing: .03em; text-transform: none; }
+    :host-context(.place) .lc__go:disabled { background: var(--cozy-wood-1); color: var(--cozy-ink-soft); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-3); }
+    @media (max-width: 480px) { :host-context(.place) .lc__head > div { display: none; } :host-context(.place) .lc__go { max-width: 96px; padding: 0 8px; } }
     .lc__go:focus-visible { outline: 2px solid var(--gf-accent-text); outline-offset: 2px; }
   `],
 })

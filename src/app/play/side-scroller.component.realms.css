@@ -33,6 +33,8 @@
   top: auto; right: 32px; bottom: calc(var(--hud-bar-h, 116px) + 32px);
   width: calc(10 * var(--cell) + 42px); height: auto; gap: 0; overflow: visible;
 }
+/* A tall screen has room for the bull's horns between the window and the bar. */
+@media (min-height: 940px) { .stage--bar .book { --cell: clamp(28px, calc((100dvh - var(--hud-bar-h, 116px) - 262px) / 13.3), 50px); bottom: calc(var(--hud-bar-h, 116px) + 78px); } }
 @media (min-width: 1700px) and (min-height: 980px) { .stage--bar .book { --hud-bar-h: 146px; } }
 .stage--bar .book-head { display: grid; grid-template-columns: 1fr; justify-items: center; gap: 4px; min-height: 0; margin: 0 0 10px; box-shadow: none; }
 .stage--bar .book-head h2 { font-size: 24px; }
@@ -126,3 +128,43 @@
 .prompt.armed > button:first-of-type, .top-actions button:first-child, .fall-card button, .guide .guide-go {
   background: linear-gradient(color-mix(in srgb, var(--cozy-berry) 62%, var(--cozy-wood-0)), color-mix(in srgb, var(--cozy-berry) 34%, var(--cozy-wood-0))) !important;
   color: var(--cozy-glow) !important; box-shadow: 0 0 0 1px var(--cozy-wood-0), 0 0 0 2px var(--cozy-brass), 0 0 0 3px var(--cozy-wood-0) !important; }
+
+/* A calmer stone behind words: the same slate, darker, in every window that is read rather than packed. */
+.places, .place:not(.place--slate), .anchor-sheet, .win-host { --px-win-planks: linear-gradient(color-mix(in srgb, var(--cozy-wood-0) 55%, transparent), color-mix(in srgb, var(--cozy-wood-0) 55%, transparent)), url('/assets/realms/ui/slate.webp') 0 0 / 300px; }
+.hero-face img { image-rendering: auto; }
+@media (min-width: 901px) and (min-height: 501px) {
+  .stage--td .vitals { grid-template-columns: 58px minmax(0, 1fr); }
+  .stage--td .hero-face { width: 58px; height: 58px; }
+  .stage--td .hero-face img { top: 4px; width: 50px; height: 50px; image-rendering: auto; }
+}
+.purse-coin, .stage--td .tally-coin { width: 20px; height: 20px; border-radius: 0; box-shadow: none; background: url('/assets/game/currencies/gold-96.webp') center / contain no-repeat; }
+.soul-pip, .stage--td .td-soul .soul-pip { width: 16px; height: 16px; box-shadow: none; background: url('/assets/realms/emblems/skills/soul-harvest.webp') center / cover; }
+
+/* ── The Bestiary, a page at a time ── */
+.td-best__body { display: flex; flex-direction: column; }
+.td-best__pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: auto; padding-top: 8px; font: 600 16px/1 var(--cozy-font-read); color: var(--cozy-glow); }
+.td-best__pager button { width: 44px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; cursor: pointer; background: linear-gradient(var(--cozy-wood-3), var(--cozy-wood-1)); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-4); }
+.td-best__pager button:disabled { opacity: .35; cursor: default; }
+.pg-arrow { border-block: 8px solid transparent; border-left: 11px solid var(--cozy-glow); }
+.pg-arrow--prev { rotate: 180deg; }
+.td-best__art { background: radial-gradient(circle at 50% 60%, var(--cozy-wood-3), var(--cozy-wood-0) 75%); box-shadow: inset 0 0 0 1px var(--cozy-wood-3); }
+/* Windows in the middle of the screen stop above the bar. */
+.stage--bar .places.td-map { top: calc((100% - var(--hud-bar-h, 116px)) / 2); max-height: calc(100% - var(--hud-bar-h, 116px) - 90px); }
+.stage--bar .places.td-best, .stage--bar .places.td-map--world { height: calc(100% - var(--hud-bar-h, 116px) - 90px); max-height: 840px; }
+@media (min-width: 1700px) and (min-height: 980px) { .stage--bar .places.td-map { --hud-bar-h: 146px; } }
+
+/* ── The minimap: the same iron ring as the orbs ── */
+.td-mini { background: var(--cozy-wood-0); box-shadow: 0 4px 14px var(--cozy-wood-0); }
+.td-mini::before { inset: -9%; z-index: 1; background: url('/assets/realms/ui/ring.webp') center / 100% no-repeat; }
+.td-mini__n { display: none; }
+.td-mini__sky { z-index: 2; color: var(--cozy-glow); background: linear-gradient(var(--cozy-wood-2), var(--cozy-wood-0)); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-brass-lo); }
+
+/* ── The spellbook stands between the top of the screen and the bar ── */
+.stage--bar .spellbook.sbook { top: 40px; height: min(780px, calc(100% - var(--hud-bar-h, 116px) - 80px)); }
+@media (min-width: 1700px) and (min-height: 980px) { .stage--bar .spellbook.sbook { --hud-bar-h: 146px; } }
+/* Every line a hosted page sets in the site's own faces reads in the game's. */
+.book, .places, .place:not(.place--slate), .anchor-sheet, .win-host, .guide { font-family: var(--cozy-font-read); --font-lore: var(--cozy-font-read); }
+.guide-text { font: 500 15px/1.3 var(--cozy-font-read); text-transform: none; letter-spacing: 0; }
+.spellbook.sbook > .win-head { flex: none; }
+/* The stash is two full grids side by side: a wider slab. */
+@media (min-width: 901px) and (min-height: 501px) { .place:not(.place--slate):has(.vs-hero) { width: min(1004px, calc(100% - 32px)); } }

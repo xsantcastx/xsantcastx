@@ -22,4 +22,4 @@ def grade(path, name, gain, gamma, foot, flip):
 
 
 grade(sys.argv[1], 'figure-life', .85, .85, 1, True)
-grade(sys.argv[2], 'figure-mana', .95, .52, .93, False)
+grade(sys.argv[2], 'figure-mana', 1.05, .40, .93, False)

@@ -179,6 +179,13 @@
   <!-- The foot: Unused points, Accept, Cancel (or Reset when nothing is pending). Sticky on a phone. -->
   <footer class="book__foot">
     <div class="book__unused" [class.book__unused--has]="unused > 0"><small>{{ t('book.unused') }}</small><b data-book-unused>{{ unused }}</b></div>
+    @if (page && spreads > 1) {
+      <nav class="book__turn" data-book-pages>
+        <button type="button" data-book-prev [disabled]="spreadAt === 0" [attr.aria-label]="t('book.page.prev')" (click)="turn(-1)"><i class="book__arrow book__arrow--prev" aria-hidden="true"></i></button>
+        <span>{{ spreadAt + 1 }} / {{ spreads }}</span>
+        <button type="button" data-book-next [disabled]="spreadAt >= spreads - 1" [attr.aria-label]="t('book.page.next')" (click)="turn(1)"><i class="book__arrow" aria-hidden="true"></i></button>
+      </nav>
+    }
     @if (pending) {
       <span class="book__pending">{{ t('book.pendingN', { n: pending }) }}</span>
       <button type="button" class="book__accept" data-book-accept (click)="doAccept()">{{ t('book.accept') }}</button>

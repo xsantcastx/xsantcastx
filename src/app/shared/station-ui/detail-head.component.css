@@ -61,3 +61,9 @@
   :host-context(.place) .dh__icon { width: 48px; height: 48px; }
   :host-context(.place) .dh__icon img { width: 40px; height: 40px; }
 }
+
+@media (min-width: 901px) and (min-height: 501px) {
+  :host-context(.place) .dh__icon { width: 104px; height: 104px; background: color-mix(in srgb, var(--cozy-mana-lo) 42%, var(--cozy-well)); box-shadow: 0 0 0 1px var(--cozy-wood-0), 0 0 0 2px var(--cozy-wood-3), 0 0 0 3px var(--cozy-wood-0); }
+  :host-context(.place) .dh__icon img { width: 94px; height: 94px; image-rendering: auto; filter: brightness(1.15); }
+  :host-context(.place) .dh__name { font-size: 20px; text-transform: none; letter-spacing: .03em; }
+}

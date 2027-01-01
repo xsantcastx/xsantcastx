@@ -19,7 +19,7 @@ import type { StationArt } from './station-ui.model';
         @if (art(); as a) {
           <img [src]="a.src" [attr.srcset]="a.srcset || null" sizes="72px" alt="" width="72" height="72" decoding="async">
         } @else {
-          <span class="dh__glyph">{{ name().slice(0, 1) }}</span>
+          <img class="dh__glyph" [src]="blank" alt="">
         }
         @if (count() > 1) { <span class="dh__count">{{ count() }}</span> }
       </span>
@@ -32,6 +32,8 @@ import type { StationArt } from './station-ui.model';
   styleUrls: ['./station-tokens.css', './detail-head.component.css'],
 })
 export class DetailHeadComponent {
+  /** A row with no picture of its own (a quest, a Codex page) shows a sealed page. */
+  readonly blank = '/assets/game/market/categories/quest-items-96.webp';
   readonly name = input.required<string>();
   readonly art = input<StationArt | null>(null);
   readonly rarity = input<string>('');

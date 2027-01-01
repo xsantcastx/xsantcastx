@@ -44,7 +44,7 @@ import { WhereaboutsService } from '../shared/save/whereabouts.service';
 import { StorageHealthService } from '../shared/save/storage-health.service';
 import { INVENTORY_ERA } from '../shared/rpg/inventory.model';
 import { RESET_STAMP_KEY } from '../shared/save/save-reset';
-import { artFor, bigSrc, glyphArt, REALM_ART, skillArt, standTurn, worldArtFor } from '../shared/art/art';
+import { artFor, bigSrc, glyphArt, portraitArt, REALM_ART, skillArt, standTurn, worldArtFor } from '../shared/art/art';
 import { ItemGridComponent, type GridPick, type PieceLook } from '../shared/inventory-grid/item-grid.component';
 import { ItemDragService, type DragHeld, type DropTarget } from '../shared/inventory-grid/item-drag.service';
 import { DropTargetDirective } from '../shared/inventory-grid/drop-target.directive';
@@ -3786,6 +3786,12 @@ export class SideScrollerComponent implements OnDestroy {
     this.bestiaryOpen = true;
     setTimeout(() => (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>('.td-best .places-close')?.focus());
   }
+  /** The Bestiary turns in pages, so the window never scrolls: eight cards on a computer, fewer on a phone. */
+  bestiaryPage = 0;
+  private get bestiaryPer(): number { const w = globalThis.innerWidth ?? 1280, h = globalThis.innerHeight ?? 720; return w > 900 && h > 500 ? (h > 860 ? 8 : 4) : h > 700 ? 4 : h > 500 ? 2 : 3; }
+  get bestiaryPages(): number { return Math.ceil((this.bestiary?.entries.length ?? 0) / this.bestiaryPer); }
+  get bestiaryShown() { const n = this.bestiaryPer, p = Math.min(this.bestiaryPage, Math.max(0, this.bestiaryPages - 1)); return this.bestiary?.entries.slice(p * n, p * n + n) ?? []; }
+  turnBestiary(by: number): void { this.bestiaryPage = Math.min(this.bestiaryPages - 1, Math.max(0, this.bestiaryPage + by)); }
   closeBestiary(): void { this.bestiaryOpen = false; this.focusWorld(); }
 
   // ── Town tasks (shared/town-tasks): talk to a giver, accept, hand in; the Tasks rows under the goals ──
@@ -4735,7 +4741,7 @@ export class SideScrollerComponent implements OnDestroy {
   /** The Keeper as gear requirements read them: the Hunting level and the points spent on each attribute. */
   get standing(): KeeperStanding { return { level: this.huntingLevel, stats: this.looks.look.stats }; }
   /** The HUD portrait (top-down): the Keeper's own face, from the engine's sprite; '' until the world is up. */
-  get tdPortrait(): string { return this.topDown ? (this.engine as unknown as { heroPortrait?: () => string } | undefined)?.heroPortrait?.() ?? '' : ''; }
+  get tdPortrait(): string { return portraitArt(this.looks.look.vocation); }
   /** The resource strip's icons: the materials' own art. */
   get oreArt(): string { return materialDisplay(CINDER_ORE_ID)?.art ?? ''; }
   get emberArt(): string { return materialDisplay(EMBER_RESIDUE_ID)?.art ?? ''; }

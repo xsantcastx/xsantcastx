@@ -202,9 +202,9 @@
 /* The one primary is brass (ui-system §6, Director 2026-11-03), the same as the Glass's Become: "Verb · N Gold" on one
    line, the coin inline (no dark pill), wood-0 lettering. */
 :host-context(.place) .ab__btn { min-height: 52px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px;
-  padding: var(--space-2) var(--space-3); border: 0; border-radius: 0; background: var(--cozy-brass); color: var(--cozy-wood-0); text-shadow: none; animation: none;
-  box-shadow: inset 0 2px 0 0 var(--cozy-brass-hi), inset 0 -3px 0 0 var(--cozy-brass-lo), 0 0 0 2px var(--cozy-wood-0); }
-:host-context(.place) .ab__btn:hover { filter: none; background: var(--cozy-brass-hi); }
+  padding: var(--space-2) var(--space-3); border: 0; border-radius: 0; background: var(--cozy-go); color: var(--cozy-glow); text-shadow: none; animation: none;
+  box-shadow: var(--cozy-go-rim); }
+:host-context(.place) .ab__btn:hover { filter: none; background: var(--cozy-go-hi); }
 :host-context(.place) .ab__btn:active { transform: translateY(2px); box-shadow: inset 0 2px 0 0 var(--cozy-brass-hi), 0 0 0 2px var(--cozy-wood-0); }
 :host-context(.place) .ab__label { font: 700 15px/1.15 var(--font-game); letter-spacing: .03em; }
 :host-context(.place) .ab__costs { gap: 2px 8px; align-items: center; }
@@ -220,7 +220,7 @@
 :host-context(.place) .ab__row { flex-wrap: nowrap; gap: 10px; }
 :host-context(.place) .ab__row > .ab__btn { flex: 1 1 0; min-width: 0; }
 :host-context(.place) .ab__step { border: 0; border-radius: 0; background: var(--obsidian-1); box-shadow: 0 -2px 0 0 var(--edge-raised), 0 2px 0 0 var(--edge-raised), -2px 0 0 0 var(--edge-raised), 2px 0 0 0 var(--edge-raised); }
-:host-context(.place) .ab__all { border: 0; border-radius: 0; box-shadow: none; background: var(--violet); }
+:host-context(.place) .ab__all { border: 0; border-radius: 0; background: linear-gradient(var(--cozy-wood-3), var(--cozy-wood-1)); color: var(--cozy-cream); font-family: var(--font-game); text-transform: none; letter-spacing: .03em; box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-4); }
 :host-context(.place) .ab__meter { height: 6px; border-radius: 0; }
 :host-context(.place) .ab__meter > span { border-radius: 0; }
 @container station (max-width: 420px) { :host-context(.place) .ab__all { display: none; } }

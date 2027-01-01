@@ -761,7 +761,7 @@
         <p class="td-best__sum" data-best="summary">{{ t('play.best.found', { n: bs.found, total: bs.entries.length }) }}</p>
         <p class="td-map__hint">{{ t('play.best.hint') }}</p>
         <ul class="td-best__grid">
-          @for (e of bs.entries; track e.id) {
+          @for (e of bestiaryShown; track e.id) {
             <li class="td-best__card" [attr.data-creature]="e.id" [attr.data-known]="e.kills > 0" [attr.data-rank]="e.rank" [attr.aria-label]="e.kills > 0 ? null : t('play.best.cardAria', { n: e.level })">
               <div class="td-best__art"><img [src]="e.kills > 0 ? e.lit : e.dark" alt="" draggable="false"></div>
               <h3>{{ e.kills > 0 ? mobName(e) : t('play.best.unknown') }}</h3>
@@ -803,6 +803,14 @@
             </li>
           }
         </ul>
+        @if (bestiaryPages > 1) {
+          <!-- A page of the book at a time: nothing scrolls. -->
+          <nav class="td-best__pager" data-best-pager>
+            <button type="button" data-best-prev [disabled]="bestiaryPage === 0" (click)="turnBestiary(-1)" [attr.aria-label]="t('play.best.prev')"><i class="pg-arrow pg-arrow--prev" aria-hidden="true"></i></button>
+            <span aria-live="polite">{{ bestiaryPage + 1 }} / {{ bestiaryPages }}</span>
+            <button type="button" data-best-next [disabled]="bestiaryPage >= bestiaryPages - 1" (click)="turnBestiary(1)" [attr.aria-label]="t('play.best.next')"><i class="pg-arrow" aria-hidden="true"></i></button>
+          </nav>
+        }
       </div>
     </section>
   }
@@ -894,7 +902,7 @@
     @if (topDown) {
       <!-- The portrait (docs/design/ui-pass-top-heroes.md): the Keeper's face in a frame, the level on its corner. -->
       <div class="hero-face" aria-hidden="true" [attr.data-frame]="keeperFrame">
-        @if (tdPortrait) { <img [src]="tdPortrait" alt=""> }
+        <img [src]="tdPortrait" alt="">
         <b class="hero-lv" [class.hero-lv--up]="lvPulse" data-keeper-level>{{ huntingLevel }}</b>
         @if (tdAura) { <i class="td-aura-badge hero-aura" [innerHTML]="skillIcon(tdAura)"></i> }
       </div>

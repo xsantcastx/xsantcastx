@@ -962,10 +962,10 @@
   min-height: 44px;
   border: 0;
   border-radius: 0;
-  background: var(--cozy-brass);
-  color: var(--cozy-wood-0);
+  background: var(--cozy-go);
+  color: var(--cozy-glow);
   text-shadow: none;
-  box-shadow: 0 -2px 0 0 var(--cozy-brass-hi), 0 2px 0 0 var(--cozy-brass-lo), -2px 0 0 0 var(--cozy-brass-hi), 2px 0 0 0 var(--cozy-brass-lo), 0 4px 0 0 var(--cozy-wood-0);
+  box-shadow: var(--cozy-go-rim);
 }
 .story-card__go:active, .glim-talk-card__close:active { translate: 0 2px; }
 
@@ -1118,9 +1118,9 @@ h1#game-title { font-family: var(--font-pixel); color: var(--cozy-cream); text-s
 }
 :is(.topbar, .prompt, .touch, .guide, .hearth-pill, .dock) button:not(.win-x, .clasp, .glim-hud, .guide-glim, .guide-fold):hover { background: var(--cozy-wood-3); color: var(--cozy-glow); }
 .top-actions button:first-child, .dock button[type="submit"], .prompt.armed > button:first-of-type, .slip-actions .wear, .fall-card button, .guide .guide-go {
-  background: var(--cozy-brass) !important;
-  color: var(--cozy-wood-0) !important;
-  box-shadow: var(--cozy-brass-chip) !important;
+  background: var(--cozy-go) !important;
+  color: var(--cozy-glow) !important;
+  box-shadow: var(--cozy-go-rim) !important;
   text-shadow: none;
 }
 .top-actions .quiet { background: color-mix(in srgb, var(--cozy-wood-1) 85%, transparent) !important; }
@@ -1308,7 +1308,7 @@ h1#game-title { font-family: var(--font-pixel); color: var(--cozy-cream); text-s
 .stage--menu .area-card { display: none; }
 /* The zone's fixed level under the name (td-zones.ts); berry, with a warning line, when it is well above the Keeper. */
 .area-card__lv { font: 700 15px/1 var(--font-pixel); font-style: normal; letter-spacing: .12em; color: var(--cozy-brass-hi); text-shadow: 2px 2px 0 var(--cozy-wood-0); }
-.area-card__danger { font: 700 13px/1 var(--cozy-font-read); letter-spacing: .08em; color: var(--cozy-berry); text-shadow: 2px 2px 0 var(--cozy-wood-0); }
+.area-card__danger { font: 700 13px/1 var(--cozy-font-read); letter-spacing: .08em; color: var(--cozy-warn); text-shadow: 2px 2px 0 var(--cozy-wood-0); }
 .area-card--danger strong { color: color-mix(in srgb, var(--cozy-cream) 70%, var(--cozy-berry)); }
-.area-card--danger .area-card__lv { color: var(--cozy-berry); }
+.area-card--danger .area-card__lv { color: var(--cozy-warn); }
 .area-card--danger i { background: linear-gradient(90deg, transparent, var(--cozy-berry) 18% 82%, transparent); }

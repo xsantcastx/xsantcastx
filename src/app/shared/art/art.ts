@@ -207,6 +207,8 @@ export function runeArt(id: string | undefined | null): ArtEntry | null {
 
 /** A spell's carved tile, by skill id (scripts/realms-ui/emblems.py). */
 export function skillArt(id: string): string { return `/assets/realms/emblems/skills/${id}.webp`; }
+/** The Keeper's painted bust, by class (scripts/realms-ui/portraits.py). */
+export function portraitArt(vocation: string): string { return `/assets/realms/portraits/${vocation}.webp`; }
 /** An engraved gold glyph: a menu button, a hand verb, an empty slot (scripts/realms-ui/emblems.py GLYPHS). */
 export function glyphArt(name: string): string { return `/assets/realms/emblems/ui/${name}.webp`; }
 

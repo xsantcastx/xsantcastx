@@ -44,6 +44,8 @@ ITEMS = {
     'set-abbey-censer-chain': ('aurumleaf-pendant', TEAL, .6, .85), 'set-abbey-sandals': ('astral-striders', TEAL, .6, .7),
     'set-rootcradle-circlet': ('unique-nameless-crown', GREEN, .7, 1.2), 'set-rootcradle-wrap': ('keepers-mantle', GREEN, .6, 1.35),
     'set-rootcradle-bracers': ('verdant-bracers', 60, .5, 1.1), 'set-rootcradle-greaves': ('luminous-greaves', GREEN, .6, .75),
+    # leg pieces whose painting ends in a boot: cut at the ankle (LEGS below), so they never read as the boots
+    'solstice-greaves': ('solstice-greaves', None, 0, 1.0), 'luminous-greaves': ('luminous-greaves', None, 0, 1.0),
     'set-lamplighter-lantern': ('render:Lantern_01_0', GOLD, .45, 2.3), 'set-lamplighter-coat': ('cinderhide-coat', GOLD, .55, 1.0),
     'set-lamplighter-gloves': ('godforge-gauntlets', GOLD, .6, 1.1), 'set-lamplighter-signet': ('keeper-signet', GOLD, .7, 1.2),
     # ranged and tools
@@ -104,6 +106,28 @@ def colour(im, hue, amount, bright, head=False):
     return Image.fromarray((np.concatenate([rgb, al], -1) * 255).astype('uint8'), 'RGBA')
 
 
+# Leg armour: how far down the picture the shin plate ends (the painted boot under it goes).
+LEGS = {'solstice-greaves': .70, 'unique-thornroot-greaves': .70, 'luminous-greaves': .71, 'set-rootcradle-greaves': .71}
+
+
+def ankle(im, at):
+    a = np.asarray(im).copy(); h, w = a.shape[:2]
+    lab, n = nd.label(a[..., 3] > 40)
+    edge = np.full((h, w), at * h)
+    x = np.arange(w)[None, :]
+    for i in range(1, n + 1):  # each leg gets its own gently bowed hem
+        xs = np.where((lab[int(at * h)] == i))[0]
+        if len(xs) > 4:
+            c, r = (xs[0] + xs[-1]) / 2, (xs[-1] - xs[0]) / 2 + 1
+            near = np.abs(x - c) < r * 1.6
+            edge = np.where(near, at * h - .05 * h * ((x - c) / r) ** 2 + .02 * h, edge)
+    y = np.arange(h)[:, None]
+    a[..., 3] = (a[..., 3] * np.clip(edge - y + .5, 0, 1)).astype('uint8')
+    rim = (edge - y > 0) & (edge - y < h * .018)
+    a[..., :3] = np.where(rim[..., None], np.clip(a[..., :3] * 1.5 + 25, 0, 255), a[..., :3]).astype('uint8')
+    return Image.fromarray(a, 'RGBA')
+
+
 lib, done, missing = library(), [], []
 # Names that were guessed by eye: settle them against the library.
 FIX = {'unique-mourners-ledger': 'unique-ashen-covenant', 'unique-abbess-censer': 'aurumleaf-pendant', 'charm-rabbits-foot': None, 'unique-mirror-of-small-mercies': None}
@@ -124,6 +148,8 @@ for iid, (src, hue, amt, br) in ITEMS.items():
             print('  ', iid, src, '->', key)
         im = Image.open(lib[key]).convert('RGBA')
     im = im.crop(im.getchannel('A').point(lambda p: 255 if p > 20 else 0).getbbox())
+    if iid in LEGS:
+        im = ankle(im, LEGS[iid]); im = im.crop(im.getbbox())
     s = max(im.size); sq = Image.new('RGBA', (int(s * 1.06),) * 2); sq.paste(im, ((sq.width - im.width) // 2, (sq.height - im.height) // 2))
     im = colour(sq.resize((160, 160), Image.LANCZOS), hue, amt, br)
     im.save(f'{OUT}/{iid}.webp', quality=84, method=6); done.append(iid)

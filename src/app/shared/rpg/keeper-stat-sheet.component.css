@@ -107,3 +107,11 @@
 .ks--compact .ks__list { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 2px 8px; }
 .ks--compact .ks__label { font-size: 0.66rem; }
 .ks--compact .ks__value { font-size: 0.76rem; }
+
+/* In the world's inventory: Diablo II's stat page, two columns of sunk lines, the number in gold. */
+:host-context(.book) .ks { padding: 0; border: 0; background: none; }
+:host-context(.book) .ks__head { margin: 0 0 8px; text-align: center; font: 600 16px/1.2 var(--font-pixel); letter-spacing: .03em; text-transform: none; color: var(--cozy-glow); }
+:host-context(.book) .ks__list { grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+:host-context(.book) .ks__row { min-height: 30px; align-items: center; padding: 2px 10px; border-radius: 0; background: var(--cozy-well); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-2); }
+:host-context(.book) .ks__label { font: 500 15px/1.2 var(--cozy-font-read); color: var(--cozy-cream); }
+:host-context(.book) .ks__value { font: 600 16px/1 var(--cozy-font-read); color: var(--cozy-glow); }

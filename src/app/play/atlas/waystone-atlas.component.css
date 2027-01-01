@@ -27,7 +27,7 @@
 .wa__row[data-state='here'] .wa__chip { color: var(--cozy-brass-hi); }
 .wa__foot { position: sticky; bottom: 0; z-index: 1; margin: 0 -14px; padding: 10px 14px calc(12px + var(--hud-safe-b, 0px)); background: var(--cozy-wood-1);
   box-shadow: 0 -2px 0 0 var(--cozy-wood-0); }
-.wa__go { width: 100%; min-height: 48px; padding: 0 16px; cursor: pointer; border: 0; border-radius: 0; background: var(--cozy-brass); color: var(--cozy-wood-0);
-  font: 700 15px var(--cozy-font-read); box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 -3px 0 var(--cozy-brass-lo); }
+.wa__go { width: 100%; min-height: 48px; padding: 0 16px; cursor: pointer; border: 0; border-radius: 0; background: var(--cozy-go); color: var(--cozy-glow);
+  font: 700 15px var(--cozy-font-read); box-shadow: var(--cozy-go-rim); }
 .wa__go:disabled { opacity: .55; cursor: not-allowed; }
 .wa__go:focus-visible { outline: 2px solid var(--cozy-glow); outline-offset: 2px; }

@@ -47,7 +47,7 @@ export interface JournalRow {
                 @if (row.art; as a) {
                   <img [src]="a.src" [attr.srcset]="a.srcset || null" sizes="40px" alt="" width="40" height="40" decoding="async">
                 } @else {
-                  <span class="jg__glyph" aria-hidden="true">{{ row.name.slice(0, 1) }}</span>
+                  <img class="jg__glyph" [src]="blank" alt="">
                 }
                 @if (row.ready) { <span class="jg__dot" aria-hidden="true"></span> }
                 @if (count(row); as n) { <b class="jg__qty" aria-hidden="true">{{ n }}</b> }
@@ -83,7 +83,7 @@ export interface JournalRow {
                 <img [src]="a.src" [attr.srcset]="a.srcset || null" sizes="40px"
                      alt="" width="40" height="40" loading="lazy" decoding="async">
               } @else {
-                <span class="jl__glyph">{{ row.name.slice(0, 1) }}</span>
+                <img class="jl__glyph" [src]="blank" alt="">
               }
               @if (row.ready) { <span class="jl__dot" aria-hidden="true"></span> }
             </span>
@@ -102,6 +102,8 @@ export interface JournalRow {
   styleUrls: ['./station-tokens.css', './journal-list.component.css'],
 })
 export class JournalListComponent {
+  /** A row with no picture of its own (a quest, a Codex page) shows a sealed page. */
+  readonly blank = '/assets/game/market/categories/quest-items-96.webp';
   readonly rows = input.required<readonly JournalRow[]>();
   readonly selected = input<string | null>(null);
   readonly label = input<string>('');

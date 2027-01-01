@@ -67,6 +67,8 @@ export function trackedMission(all: readonly DelveMissionState[]): DelveMissionS
       background: var(--gf-panel, rgba(10, 6, 26, 0.85));
       color: var(--gf-ink, #ddd7ee);
     }
+    :host-context(.place) .dmc { border: 0; border-radius: 0; background: var(--cozy-well); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-3); }
+    :host-context(.place) .dmc__text { font-size: 14px; }
     .dmc--ready { border-color: var(--gf-accent, #6affe0); }
     .dmc__mark {
       flex: 0 0 auto; width: 8px; height: 8px;

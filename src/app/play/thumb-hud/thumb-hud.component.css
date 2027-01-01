@@ -34,7 +34,7 @@
 .th-face__pic { position: absolute; inset: 2px; overflow: hidden; pointer-events: none; }
 .th-face__pic img { position: absolute; left: 50%; top: -6px; width: 80px; height: 80px; translate: -50% 0; image-rendering: pixelated; }
 .th-face__lv { position: absolute; right: -6px; bottom: -6px; min-width: 20px; height: 20px; padding: 0 3px; display: grid; place-items: center;
-  font: 700 12px/1 var(--cozy-font-read); color: var(--cozy-ink); background: var(--cozy-brass-hi); box-shadow: 0 0 0 2px var(--cozy-wood-0); }
+  font: 700 12px/1 var(--cozy-font-read); color: var(--cozy-wood-0); background: var(--cozy-brass-hi); box-shadow: 0 0 0 2px var(--cozy-wood-0); }
 
 /* ── Row C: the ticker ── */
 .th-ticker { position: absolute; z-index: 6; left: calc(var(--sl) + 8px); right: calc(var(--sr) + var(--tick-right)); top: calc(var(--st) + var(--tick-top));
@@ -71,7 +71,7 @@
 .th-key--empty { cursor: default; opacity: .55; }
 .th-page { position: absolute; z-index: 6; right: calc(var(--sr) + var(--pg)); bottom: calc(var(--sb) + var(--pg)); width: 44px; height: 44px; display: grid; place-items: center; }
 .th-page[aria-pressed='true'] { box-shadow: var(--px-btn-rim), inset 0 0 0 2px var(--cozy-brass-hi); }
-.th-page__badge { position: absolute; left: 50%; top: -12px; translate: -50% 0; padding: 1px 3px; font: 700 10px/1 var(--cozy-font-read); color: var(--cozy-ink); background: var(--cozy-brass-hi); box-shadow: 0 0 0 2px var(--cozy-wood-0); white-space: nowrap; }
+.th-page__badge { position: absolute; left: 50%; top: -12px; translate: -50% 0; padding: 1px 3px; font: 700 10px/1 var(--cozy-font-read); color: var(--cozy-wood-0); background: var(--cozy-brass-hi); box-shadow: 0 0 0 2px var(--cozy-wood-0); white-space: nowrap; }
 
 /* The disc: the one round wooden control (besides the orbs), Attack or the verb in reach. */
 .th-disc { position: absolute; z-index: 6; right: calc(var(--sr) + var(--disc-r)); bottom: calc(var(--sb) + var(--disc-r)); width: var(--disc); height: var(--disc);
