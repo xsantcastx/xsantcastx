@@ -496,7 +496,7 @@ export class PvpArenaComponent implements OnInit, OnDestroy {
     if (!result.ok) {
       this.message = PURCHASE_COPY[result.code];
     } else if (result.item) {
-      this.message = `${result.item.name} is in your satchel.`;
+      this.message = `${result.item.name} is in your inventory.`;
     } else {
       this.message = `${row.stock.name} paid out.`;
     }

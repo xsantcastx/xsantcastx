@@ -53,7 +53,7 @@ export const GATHER_I18N: Readonly<Record<string, { en: string; es: string }>> =
   'gather.found.fish': { en: 'Found in: {{waters}} fishing spots (Fishing {{n}}){{when}}.', es: 'Se encuentra: puntos de pesca de {{waters}} (Pesca {{n}}){{when}}.' },
   'gather.use.fish': { en: 'Used for: {{meal}} at a campfire or a lit hearth (Cooking {{n}}). The Fishing Store buys it.', es: 'Sirve para: {{meal}} en una fogata o un hogar encendido (Cocina {{n}}). La Tienda de Pesca lo compra.' },
   'gather.found.meal': { en: 'Found in: Cooking {{n}}, from {{raw}} at a campfire or a lit hearth.', es: 'Se encuentra: Cocina {{n}}, con {{raw}} en una fogata o un hogar encendido.' },
-  'gather.use.meal': { en: 'Used for: eat it from the satchel. It mends {{heal}} life over 12 s, one meal at a time. Potions are for the fight.', es: 'Sirve para: comerlo desde el morral. Cura {{heal}} de vida en 12 s, una comida a la vez. Las pociones son para el combate.' },
+  'gather.use.meal': { en: 'Used for: eat it from the inventory. It mends {{heal}} life over 12 s, one meal at a time. Potions are for the fight.', es: 'Sirve para: comerlo desde el inventario. Cura {{heal}} de vida en 12 s, una comida a la vez. Las pociones son para el combate.' },
   'gather.found.burnt': { en: 'Found in: a fish that burned at the fire.', es: 'Se encuentra: un pescado que se quemo en el fuego.' },
   'gather.use.burnt': { en: 'Used for: bait, the weakest. The Fishing Store buys it for little.', es: 'Sirve para: cebo, el mas debil. La Tienda de Pesca lo compra por poco.' },
   'gather.found.tinder': { en: 'Found in: the General Store.', es: 'Se encuentra: la Tienda General.' },

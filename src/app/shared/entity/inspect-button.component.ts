@@ -22,11 +22,12 @@ import { type EntityType } from './entity.model';
       min-height: 44px;
       min-width: 44px;
       padding: 0.35rem 0.75rem;
-      border-radius: 8px;
-      border: 1px solid rgba(255,255,255,0.14);
-      background: rgba(255,255,255,0.04);
-      color: inherit;
-      font: inherit;
+      border: 0;
+      border-radius: 0;
+      background: var(--cozy-wood-2);
+      box-shadow: var(--px-btn-rim);
+      color: var(--cozy-cream);
+      font: 400 14px/1 var(--font-pixel);
       letter-spacing: 0.06em;
       cursor: pointer;
     }

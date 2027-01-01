@@ -226,7 +226,7 @@ export const STORY_I18N: Readonly<Record<string, { en: string; es: string }>> = 
   // ── Leads: where to look next, never what is there ──
   'story.lead.p.arrival': { en: 'Step into the world on the Seamworks square.', es: 'Entra en el mundo por la plaza de Basalt Seamworks.' },
   'story.lead.p.homestead': { en: 'Light the town hearth in the Seamworks (walk to the fire, E).', es: 'Enciende el hogar del pueblo en Basalt Seamworks (ve al fuego, E).' },
-  'story.lead.p.edge': { en: 'Wear a weapon from your Satchel (I).', es: 'Ponte un arma de tu Morral (I).' },
+  'story.lead.p.edge': { en: 'Wear a weapon from your Inventory (I).', es: 'Ponte un arma de tu Inventario (I).' },
   'story.lead.p.maw': { en: 'Win a first fight in the wilds past the Seamworks.', es: 'Gana una primera pelea en las tierras salvajes pasado Basalt Seamworks.' },
   'story.lead.p.dig': { en: 'Mine a seam of Cinder Ore: walk up to one and press E. The Ember Mine has plenty.', es: 'Pica una veta de Cinder Ore: acercate y pulsa E. La Ember Mine tiene muchas.' },
   'story.lead.p.words': { en: 'Something is carved into the Delve\'s first rows. Stand by it and read it (E).', es: 'Hay algo grabado en las primeras filas de la Sima. Ponte al lado y leelo (E).' },

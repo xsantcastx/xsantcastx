@@ -596,7 +596,7 @@ test.describe('Delve extras: gear in chests, played', () => {
     await expect(async () => {
       await focusWorld(page);
       await page.keyboard.press('x');
-      await expect(messageLine(page)).toContainText('Chest back in the satchel', { timeout: 1500 });
+      await expect(messageLine(page)).toContainText('Chest back in the inventory', { timeout: 1500 });
     }).toPass({ timeout: 12000 });
     await expect.poll(() => hotbarCount(page, 'Chest')).toBe(1);
   });

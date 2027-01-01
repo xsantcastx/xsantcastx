@@ -223,8 +223,8 @@ export class GamblerComponent implements OnInit, OnDestroy {
   luckProgress = 0;
   luckLabel = '';
   walletGold: StationCost = { kind: 'gold', label: 'Gold', need: 0, have: 0 };
-  /** One picture for every box on the shelf: a sealed pixel chest in Godforge violet (it was the painted `chest-overlay`). */
-  readonly boxArt: StationArt | null = iconOf('chest', 'obsidian', 'eclipse', 'iron');
+  /** Each box's painted chest. */
+  boxArt(id: string): StationArt | null { return artFor(id); }
   /** How many other boxes an "Open ×N" press opened alongside the one revealed. */
   extraPulls = 0;
 
@@ -297,7 +297,7 @@ export class GamblerComponent implements OnInit, OnDestroy {
     this.boxRows = boxes.map(box => ({
       id: box.id,
       name: box.name,
-      art: this.boxArt,
+      art: this.boxArt(box.id),
       rarity: box.maxRarity,
       sub: `${this.compact(box.cost)} ${this.t('stationUi.gold')}`,
       locked: this.hydrated && !this.affordable(box),

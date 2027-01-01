@@ -264,7 +264,7 @@ test.describe('the /play HUD at 1280×800', () => {
     await openPlay(page);
     await expect(page.locator('.top-actions')).toContainText('Lugares');
     await expect(page.locator('.top-actions')).toContainText('Volver al campamento');
-    await expect(page.locator('.satchel .clasp')).toContainText('Mochila');
+    await expect(page.locator('.satchel .clasp')).toContainText('Inventario');
     await expect(page.locator('.satchel .tally')).toContainText('Monedas');
     await expect(page.locator('.keys-toggle')).toHaveText('Teclas');
     // The Seamworks quest chain on the objective line (engine-keyed or the HUD's own), never the English.

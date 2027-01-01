@@ -70,7 +70,7 @@ export class DelveChestService {
   /** Put one piece of gear from the bag into the chest. */
   putGear(areaId: string, index: number, itemId: string): ChestMove {
     const item = this.inventory.itemById(itemId);
-    if (!item || item.equipped || item.explorerId) return { ok: false, message: 'Only gear in your satchel (not worn) can go in.', key: 'play.delve.chest.gearOnlyBag' };
+    if (!item || item.equipped || item.explorerId) return { ok: false, message: 'Only gear in your inventory (not worn) can go in.', key: 'play.delve.chest.gearOnlyBag' };
     const chest = this.saves.chest(areaId, index);
     if (!chest) return { ok: false, message: 'The chest is not ready yet.', key: 'play.delve.chest.notReady' };
     const holder = chestHolderId(chest);

@@ -275,7 +275,7 @@ test.describe('phones', () => {
     const { ctx, page } = await touchCtx(browser, 360, 640);
     await enter(page, { 'godforge-inventory': inventory([FIVE[0], FIVE[2], KEEP]) });
     // A portrait phone: the thumb HUD's Bag (docs/design/ui-pass-3.md §A.2).
-    await page.getByRole('button', { name: /^(Satchel|Bag)/ }).first().tap();
+    await page.getByRole('button', { name: /^(Inventory|Satchel|Bag)/ }).first().tap();
     const book = page.locator('#satchel-book');
     await expect(book.locator('[data-grid="b"]')).toBeVisible();
     for (const id of ['d-helm', 'd-ring']) {

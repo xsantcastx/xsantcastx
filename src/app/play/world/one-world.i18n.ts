@@ -35,7 +35,7 @@ export const ONE_WORLD_I18N: Readonly<Record<string, { en: string; es: string }>
 
   // ── The arrival and the save's move (delve-migration-v3.ts) ──
   'play.world.arrive': { en: 'The Basalt Seamworks, on the Ember surface. The Delve is under your feet; the stone in the square takes you anywhere you have lit.', es: 'Las Costuras de Basalto, en la superficie de las Brasas. La Sima esta bajo tus pies; la piedra de la plaza te lleva a cualquier piedra que hayas encendido.' },
-  'play.world.migrated': { en: 'Your Delve moved under the town. What you had earned came with you; what your chests held is back in your Satchel and Vault.', es: 'Tu Sima se movio bajo el pueblo. Lo que habias ganado vino contigo; lo que guardaban tus cofres esta de vuelta en tu Mochila y tu Boveda.' },
+  'play.world.migrated': { en: 'Your Delve moved under the town. What you had earned came with you; what your chests held is back in your Inventory and Vault.', es: 'Tu Sima se movio bajo el pueblo. Lo que habias ganado vino contigo; lo que guardaban tus cofres esta de vuelta en tu Inventario y tu Boveda.' },
 
   // ── Menu → One World (preview) ──
   'play.world.menu': { en: 'One World (preview)', es: 'Un Solo Mundo (vista previa)' },

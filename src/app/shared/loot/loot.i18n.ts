@@ -89,7 +89,7 @@ export const LOOT_I18N: Readonly<Record<string, { en: string; es: string }>> = {
   'play.loot.picked': { en: 'Picked up {{name}}.', es: 'Recogiste {{name}}.' },
   'play.loot.tooFar': { en: 'Too far to reach. Walking over to it.', es: 'Demasiado lejos. Vas hacia alla.' },
   'play.td.loot.noneNear': { en: 'Nothing to pick up in reach. Click an item to walk to it.', es: 'No hay nada que recoger al alcance. Pulsa un objeto para ir a por el.' },
-  'play.loot.full': { en: 'No room for {{name}}. Make space in the Satchel.', es: 'No cabe {{name}}. Haz espacio en la Mochila.' },
+  'play.loot.full': { en: 'No room for {{name}}. Make space in the Inventory.', es: 'No cabe {{name}}. Haz espacio en el Inventario.' },
   'play.loot.purse': { en: 'Your fallen purse', es: 'Tu bolsa caida' },
   'play.loot.fall.purse': { en: 'You dropped {{n}} Gold where you fell. Walk back to take it.', es: 'Dejaste {{n}} de Oro donde caiste. Vuelve a buscarlo.' },
   'play.loot.fall.none': { en: 'Nothing is lost but the walk back.', es: 'No pierdes nada salvo el camino de vuelta.' },

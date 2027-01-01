@@ -54,7 +54,7 @@ export const KEYS_I18N: Readonly<Record<string, { en: string; es: string }>> = {
   'keys.action.map': { en: 'Map', es: 'Mapa' },
   'keys.action.hearth': { en: 'Hearth', es: 'Hogar' },
   'keys.action.plates': { en: 'Name plates', es: 'Nombres' },
-  'keys.action.bag': { en: 'Satchel', es: 'Mochila' },
+  'keys.action.bag': { en: 'Inventory', es: 'Inventario' },
   'keys.action.sheet': { en: 'Character', es: 'Personaje' },
   'keys.action.spellbook': { en: 'Spellbook', es: 'Libro de hechizos' },
   'keys.action.bestiary': { en: 'Bestiary', es: 'Bestiario' },

@@ -523,7 +523,7 @@ export class CraftingBenchComponent implements OnInit, OnDestroy {
     this.journalTabs = [
       { id: 'ready', label: this.t('crafting.tab.ready'), badge: ready.length || null },
       { id: 'all', label: this.t('crafting.all') },
-      ...this.categories.filter(cat => this.cards.some(card => card.recipe.category === cat.id)).map(cat => ({ id: cat.id, label: cat.label })),
+      ...this.categories.filter(cat => this.cards.some(card => card.recipe.category === cat.id)).map(cat => ({ id: cat.id, label: this.t(`crafting.cat.${cat.id}`) })),
     ];
     if (browser && !this.userPicked) this.journalTab = ready.length || this.focus === 'ready' ? 'ready' : 'all';
     const readyIds = new Set(ready.map(card => card.recipe.id));
