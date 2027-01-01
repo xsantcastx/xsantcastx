@@ -50,7 +50,8 @@ canon NPCs and keepers, the Rune Forge, and a (flagged-off) player auction house
 2. **Decide like a AAA game.** The owner delegates design calls; make them (with the reasoning), don't
    bounce options back. References: **Terraria** for art, HUD and feel (mobile HUD = Terraria mobile);
    POE2 for inventory/stash; Zelda/Souls/Minecraft onboarding norms.
-3. **Art = Terraria-style pixel art.** 16×16 art-pixel tiles at 2× on 32 px cells, auto-tiling,
+3. **Windows, HUD and inventory = the look of Diablo II: Resurrected** (owner, 2027-01-01; original art; see the top of
+   `docs/design/ui-system.md`). **The world canvas = Terraria-style pixel art** until its own redo lands. 16×16 art-pixel tiles at 2× on 32 px cells, auto-tiling,
    saturated biome palettes, parallax, chunky outlined sprites. Bible: `docs/art/style-guide.md`;
    briefs: `docs/art-commissions/`; importer: `scripts/import-assets.py` (never hand-write `assets/`
    paths — use `artFor()` / `spriteFor()`).

@@ -4,10 +4,17 @@ The working build tracker for turning Eclipse Realms into one walkable world.
 Update it in the same commit that lands the work; an item is only `[x]` once it
 is merged to `main` **and** checked in a production build.
 
-Last updated: 2026-12-18
+Last updated: 2027-01-01
 
 Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]` later / blocked
 
+> **2027-01-01, the UI wears the look of Diablo II: Resurrected (owner: "loop until we get the graphics right", "same for
+> the ui", "the inventory", "everything"):** carved stone frames, painted items (91 new ones, CC0 sources or our own
+> paintings), life and mana orbs with statues, one blood-red button per window, painted class portraits. Every window,
+> computer and phone, both ways up, fits with no scrolling: the spellbook, bestiary and lore turn pages. Rules in
+> `docs/design/ui-system.md` (top block), art scripts in `scripts/realms-ui/`. Saves are untouched. Still pixel: the world
+> itself (its own thread), the sickle and the blank Spellstone; guides still say "Satchel" in places.
+>
 > **2026-12-28, the front door is the owner's own brand (owner: "make it a streaming and appstore website", look picked:
 > "2 esports"):** `/` shows the streams, the newest videos and the five projects in the villain look
 > (`data-skin="villain"`, `src/app/store/home.css`), Spanish first with an English button (`home.i18n.ts`). Two original
