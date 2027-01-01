@@ -39,6 +39,12 @@ list of glTF extensions does not name). How to run it is at its top; the last se
   (`realm3d/mason.ts`).
 - Who wears what, and which body plays which creature, is in `realm3d/people.ts` (`HERO`, `FOLK`, `MOBS`).
 
+## Finer people
+
+`people.py` makes the dead and the townsfolk for Unreal: MakeHuman's CC0 body and skin photographs, sculpted, dressed in draped
+cloth and baked to two sets of 2k pictures. `figures/<who>.glb`: `bone_walker` (the browser's `walker`), `keeper`, `hooded`, `woman`.
+Same bones and clip names as the browser's people. About 76,000 triangles each, metres, feet at the origin.
+
 ## Surfaces and ground
 
 `python3 scripts/realms-unreal/surfaces.py <export folder> <out folder>` fetches the CC0 scans at 2k: `surfaces/wall_<stuff>_*.jpg`

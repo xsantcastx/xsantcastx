@@ -22,4 +22,11 @@ game's own cuts (`src/assets/warfare/sounds`); who made what, and that each page
 | `death` | made by code, `scripts/warfare-sound/sounds.mjs` | ours |
 | `brook`, `steel`, `step_wood` | made by code, `sounds.py` (`step_wood` from `step`) | ours |
 
+In `sounds/`, waiting to take the place of the three made by code (both pages say CC0, read 2027-01-01):
+
+| File | By | Licence |
+| --- | --- | --- |
+| `water_flowing` | rubberduck, [30 CC0 SFX loops](https://opengameart.org/content/30-cc0-sfx-loops) | CC0 |
+| `sword_swing_1` to `10`, `sword_clash_1` to `10` | StarNinjas, [20 Sword Sound Effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | CC0 |
+
 `splash` is in the project but nothing plays it yet: nobody can walk into the water.
