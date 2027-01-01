@@ -231,3 +231,10 @@
   :host-context(.place) .ab__btn { min-height: 52px; }
   :host-context(.place) .ab__row { gap: 6px; }
 }
+/* A phone held sideways: everything about the picked thing stands beside the list, with nothing to scroll. */
+@media (max-height: 520px) and (orientation: landscape) {
+  :host-context(.place):host(.ab-host--primary) { padding-block: 2px; }
+  :host-context(.place) .ab { gap: 3px; }
+  :host-context(.place) .ab__btn { min-height: 44px; padding-block: 4px; }
+  :host-context(.place) .ab__why { line-height: 1.15; }
+}

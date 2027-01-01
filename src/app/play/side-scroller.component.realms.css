@@ -230,7 +230,8 @@
   .ksheet .sb__body small { line-height: 1.05; }
 }
 @media (max-width: 480px) {
-  .ksheet .ks__tabs { grid-template-columns: 1fr 1.25fr 1fr .8fr; }
+  .ksheet .ks__lore-lead, .ksheet .ks__lore-page small { display: none; }
+  .ksheet .ks__lore-page { padding-block: 6px; }
   .ksheet .ks__tabs button { font-size: 13px; letter-spacing: 0; padding-inline: 2px; overflow-wrap: normal; }
   .ksheet .ks__skill .ks__skill-lv { width: 26px; }
 }
@@ -249,4 +250,21 @@
   .stage .td-best__card { display: block; min-height: 0; columns: 3; column-gap: 14px; }
   .stage .td-best__card > * { break-inside: avoid; }
   .stage .td-best__pager { position: absolute; top: -4px; right: 12px; padding: 0; }
+}
+/* The game menu on a computer: Diablo II's, in the middle of the screen, every button in view. */
+.stage--bar .places.game-menu { left: 0; right: 0; top: 40px; margin-inline: auto; width: min(720px, calc(100% - 80px)); max-height: calc(100% - var(--hud-bar-h, 116px) - 64px); }
+.stage--bar .game-menu .win-body ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stage--bar .game-menu .win-body ul.game-menu__resume { grid-template-columns: minmax(0, 1fr); }
+.stage--bar .game-menu li button { min-height: 40px; }
+@media (max-height: 840px) { .stage--bar .game-menu__group { margin-top: 7px; } .stage--bar .game-menu li button { min-height: 36px; padding-block: 5px; } .stage--bar .game-menu li button strong { font-size: 13px; } .stage--bar .game-menu__end { margin-top: 6px; } }
+/* The inventory on a phone held sideways: the two pages stand beside the grid, so all six rows are in view. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .stage--land .book.book--paged:not(.book--thumb) { --cell: clamp(42px, round(down, calc((100dvh - 78px) / 6), 1px), 52px); }
+  .stage--land .book--paged:not(.book--thumb) .book-body { grid-template-columns: var(--sp-left) minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "doll grid pages" "purse grid pages"; }
+  .stage--land .book--paged:not(.book--thumb) .book-pages { width: 88px; grid-template-columns: 1fr; align-content: start; }
+  .stage--land .book--paged:not(.book--thumb) .satchel-grid { max-height: none; overflow: hidden; }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  .stage--land .book--paged:not(.book--thumb) .book-doll .wells { --cell: 40px; gap: 2px; }
+  .stage--land .book--paged:not(.book--thumb) .book-purse { min-height: 46px; padding-block: 0; }
 }

@@ -128,3 +128,7 @@ button.rg__cell.is-on {
   :host-context(.place) .rg__icon { width: 28px; height: 28px; }
   :host-context(.place) .rg__icon img { width: 28px; height: 28px; }
 }
+@media (max-height: 520px) and (orientation: landscape) {
+  :host-context(.place) .rg__count { white-space: nowrap; }
+  :host-context(.place) .rg__icon, :host-context(.place) .rg__icon img { width: 24px; height: 24px; }
+}

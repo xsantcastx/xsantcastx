@@ -406,3 +406,5 @@ button:disabled { cursor: default; }
   .brow__nodes { gap: 0; }
   .book__foot { min-height: 46px; padding-top: 2px; }
 }
+@media (max-width: 380px) { .brow__name b { font-size: 13px; letter-spacing: 0; white-space: normal; } .book__tab--keys { padding-inline: 6px; } .book__tab { width: 42px; } .book__tab--keys { width: auto; } .book__reset { text-overflow: clip; max-width: 54px; font-size: 10px; } }
+@media (max-width: 480px) and (max-height: 650px) { .book__ribbon em { display: none; } }

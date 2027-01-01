@@ -655,3 +655,8 @@
   .mk__eclipse-fill { transition: none; }
   .mk__patron-cta:hover, .mk__eclipse-btn:hover { transform: none; }
 }
+/* A phone held sideways: everything about the picked thing stands beside the list, with nothing to scroll. */
+@media (max-height: 520px) and (orientation: landscape) {
+  :host-context(.place) .mkj-detail { position: relative; gap: 4px; }
+  :host-context(.place) .mkj-what app-inspect-button { position: absolute; top: 2px; right: 0; }
+}

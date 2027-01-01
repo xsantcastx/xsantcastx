@@ -817,3 +817,9 @@
 .gbj-panel__hint { margin: 0; font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-normal); }
 .gbj-panel .gb__mini { justify-self: start; }
 .gbj-details .gb__opened { text-align: left; }
+@media (max-height: 500px) and (orientation: landscape) {
+  :host-context(.place) .gbj-odds-box { padding: 4px 10px; }
+  :host-context(.place) .gbj-detail, :host-context(.place) .gbj-hero { gap: 4px; }
+  :host-context(.place) .gbj-odds { display: flex; flex-wrap: wrap; gap: 0 16px; }
+  :host-context(.place) .gbj-odds .gb__odd { gap: 6px; }
+}

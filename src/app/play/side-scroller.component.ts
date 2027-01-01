@@ -2780,7 +2780,7 @@ export class SideScrollerComponent implements OnDestroy {
       this.loadPanel(entry, injector);
       return;
     }
-    this.showPanel({ kind: 'page', stationId: station.id, title: entry.title, kicker: entry.kicker });
+    this.showPanel({ kind: 'page', stationId: station.id, title: station.panel === 'skills' ? this.t('skills.title') : entry.title, kicker: entry.kicker });
     this.noteVisit(entry.route);
     this.loadPanel(entry, this.panelInjector);
   }
@@ -2826,7 +2826,7 @@ export class SideScrollerComponent implements OnDestroy {
   private openPanelHere(id: PanelId): void {
     if (id === 'character') { this.openCharacter(); return; }
     const entry = PANEL_REGISTRY[id];
-    this.showPanel({ kind: 'page', stationId: id, title: entry.title, kicker: entry.kicker, own: true });
+    this.showPanel({ kind: 'page', stationId: id, title: id === 'skills' ? this.t('skills.title') : id === 'account' ? this.t('account.menu') : entry.title, kicker: entry.kicker, own: true });
     this.noteVisit(entry.route);
     this.loadPanel(entry, this.panelInjector);
   }

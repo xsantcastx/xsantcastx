@@ -109,3 +109,6 @@
 .ss__help { position: relative; }
 .ss__help .ss__sr { inset: 0; width: auto; height: auto; clip: auto; clip-path: none; opacity: 0; font-size: 12px; }
 :host-context(.place) .ss__helpbody { padding: 12px; display: grid; gap: var(--space-6); }
+@media (max-height: 520px) and (orientation: landscape) {
+  :host-context(.place) .ss, :host-context(.place) .ss__hero { gap: 4px; }
+}

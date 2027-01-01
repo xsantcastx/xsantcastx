@@ -120,6 +120,10 @@ import { keeperAvatarArt } from '../art/art';
       font-size: 11px; line-height: 1.45; color: #7d918c;
     }
 
+    :host-context(.place) .cs__signin { border: 0; border-radius: 0; background: linear-gradient(var(--cozy-wood-3), var(--cozy-wood-1)); color: var(--cozy-cream); font-size: 15px; box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-4); }
+    :host-context(.place) .cs__signin:hover { box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-brass); }
+    :host-context(.place) .cs__pitch { font-size: 13px; color: var(--cozy-ink-soft); }
+
     /* ── Signed in ──────────────────────────────────────────────────────── */
 
     .cs__account { display: flex; align-items: center; gap: 9px; }

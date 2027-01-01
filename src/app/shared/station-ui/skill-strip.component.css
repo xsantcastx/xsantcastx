@@ -59,3 +59,5 @@
 :host-context(.place) .sk__pct { font-size: 10px; line-height: 16px; }
 /* A phone held sideways: the height goes to the grid and the card (the level is on the Details card). */
 @media (max-height: 520px) and (orientation: landscape) { :host-context(.place) .sk { display: none; } }
+:host-context(.place) .sk__fill { background: linear-gradient(var(--cozy-brass-lo), color-mix(in srgb, var(--cozy-brass-lo) 55%, var(--cozy-wood-0))); }
+:host-context(.place) .sk__pct { color: var(--cozy-cream); }
