@@ -86,7 +86,8 @@ test.describe('desktop', () => {
       const put = page.locator('.d2tip--pinned [data-quick-belt]');
       await expect(put).toHaveText('Put on hotkey');
       await put.click();
-      await expect(page.locator(`#satchel-book .book-belt__quick[data-belt="quick${slotN}"]`)).toHaveAttribute('data-quick-key', key);
+      // On a computer the belt is the bottom bar's alone (the inventory no longer draws a second one).
+      await expect(page.locator(`[data-hud-bar] .td-quick[data-quick="${slotN}"]`)).toHaveAttribute('data-quick-key', key);
       await expect(put).toHaveText('Off the hotkey');
       await page.locator('.d2tip--pinned .d2tip__close').click();
     }

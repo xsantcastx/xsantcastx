@@ -157,3 +157,10 @@
 .eb-runes .eb-detail--runes { flex: 1 1 240px; min-width: 0; }
 .eb-runes .eb-act { flex: 1 1 100%; }
 .eb-pick { margin: 0; font: 600 13px/1.3 var(--cozy-font-read); color: var(--cozy-cream); }
+/* A phone held sideways: everything about the picked thing stands beside the list, with nothing to scroll. */
+@media (max-height: 520px) and (orientation: landscape) {
+  :host-context(.place) .eb-runes { display: grid; grid-template-columns: 246px minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 4px 16px; align-items: start; }
+  :host-context(.place) .eb-grid { grid-row: 1 / span 2; position: relative; --cell: 24px; }
+  :host-context(.place) .eb-grid .eb-pick { display: none; }
+  :host-context(.place) .eb-link { position: absolute; left: calc(100% + 16px); bottom: 0; white-space: nowrap; }
+}

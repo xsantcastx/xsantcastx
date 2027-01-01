@@ -15,7 +15,7 @@
 .sh-side--shelf { grid-area: shelf; }
 .sh-side--satchel { grid-area: satchel; max-width: 400px; container-type: inline-size; }
 .sh-hold, .sh-announce { grid-column: 1 / -1; margin: 0; color: var(--cozy-cream); font: 600 13px/1.3 var(--cozy-font-read); }
-.sh-h { margin: 0; color: var(--cozy-cream); font: 700 13px/1.2 var(--font-display, var(--font-game)); letter-spacing: .04em; text-transform: uppercase; }
+.sh-h { margin: 0; color: var(--cozy-cream); font: 700 13px/1.2 var(--font-display, var(--cozy-font-read)); letter-spacing: .04em; text-transform: uppercase; }
 .sh-buys { display: block; margin-top: 2px; color: color-mix(in srgb, var(--cozy-cream) 70%, transparent); font: 500 12px/1.3 var(--cozy-font-read); text-transform: none; letter-spacing: 0; }
 
 /* ── The shelf: one priced tile per offer. The price under the icon, never a corner count (that reads as a stack). ── */
@@ -39,13 +39,13 @@
 .sh-offer.is-on { box-shadow: inset 0 0 0 2px var(--rim, var(--cozy-glow)), 0 0 0 2px var(--cozy-brass-hi); background: var(--cozy-wood-1); }
 .sh-icon { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; overflow: hidden; pointer-events: none; }
 .sh-icon img { width: 32px; height: 32px; max-width: 100%; max-height: 100%; object-fit: contain; image-rendering: pixelated; }
-.sh-icon em { font: 700 13px var(--font-game); font-style: normal; color: var(--cozy-cream); }
+.sh-icon em { font: 700 13px var(--cozy-font-read); font-style: normal; color: var(--cozy-cream); }
 .sh-price {
   display: inline-flex; align-items: center; gap: 3px; pointer-events: none; white-space: nowrap;
   font: 700 12px/1 var(--cozy-font-read); color: var(--cozy-glow); text-shadow: 1px 1px 0 var(--cozy-wood-0);
 }
 .sh-coin { width: 12px; height: 12px; image-rendering: pixelated; flex: none; }
-.sh-offer.is-poor .sh-price, .sh-meta.is-poor { color: var(--cozy-berry); text-shadow: none; }
+.sh-offer.is-poor .sh-price, .sh-meta.is-poor { color: var(--cozy-warn); text-shadow: none; }
 
 /* ── The buy card (and the sell card): the item, its meta line, 1 · 5 · 10 · Max, one brass action. ── */
 .sh-card, .sh-tip {
@@ -65,13 +65,13 @@
 .sh-line { color: var(--cozy-cream); font: 500 13px/1.3 var(--cozy-font-read); }
 .sh-muted { color: color-mix(in srgb, var(--cozy-cream) 65%, transparent); }
 .sh-hint { color: var(--cozy-glow); font: 600 12px/1.3 var(--cozy-font-read); }
-.sh-why { color: var(--cozy-berry); font: 600 12px/1.3 var(--cozy-font-read); text-align: center; }
+.sh-why { color: var(--cozy-warn); font: 600 12px/1.3 var(--cozy-font-read); text-align: center; }
 .sh-x { position: absolute; top: 2px; right: 2px; color: var(--cozy-cream); }
 
 .sh-qty { display: grid; grid-template-columns: repeat(4, minmax(44px, 1fr)); gap: 4px; }
 .sh-step, .sh-segbtn {
   min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; border-radius: 0; cursor: pointer; touch-action: manipulation;
-  font: 700 13px/1 var(--font-game); letter-spacing: .04em; color: color-mix(in srgb, var(--cozy-cream) 80%, transparent);
+  font: 700 13px/1 var(--cozy-font-read); letter-spacing: .04em; color: color-mix(in srgb, var(--cozy-cream) 80%, transparent);
   background: var(--cozy-wood-1); box-shadow: inset 0 2px 0 0 var(--cozy-wood-2), inset 0 -2px 0 0 var(--cozy-plate-seam), 0 0 0 2px var(--cozy-wood-0);
 }
 .sh-step:hover, .sh-segbtn:hover { background: var(--cozy-wood-2); color: var(--cozy-cream); }
@@ -85,15 +85,15 @@
 .sh-acts .sh-btn { flex: 1 1 140px; }
 .sh-btn {
   min-height: 44px; min-width: 44px; padding: 0 12px; border: 0; border-radius: 0; cursor: pointer; touch-action: manipulation;
-  font: 700 13px/1.1 var(--font-game); letter-spacing: .03em; color: var(--cozy-cream);
+  font: 700 13px/1.1 var(--cozy-font-read); letter-spacing: .03em; color: var(--cozy-cream);
   background: var(--cozy-wood-2); box-shadow: inset 0 2px 0 0 var(--cozy-wood-3), inset 0 -2px 0 0 var(--cozy-wood-1), 0 0 0 2px var(--cozy-wood-0);
 }
 .sh-btn:hover { background: var(--cozy-wood-3); }
 .sh-btn.is-primary {
-  min-height: 52px; width: 100%; font-size: 15px; color: var(--cozy-wood-0); background: var(--cozy-brass);
-  box-shadow: inset 0 2px 0 0 var(--cozy-brass-hi), inset 0 -3px 0 0 var(--cozy-brass-lo), 0 0 0 2px var(--cozy-wood-0);
+  min-height: 52px; width: 100%; font-size: 15px; color: var(--cozy-glow); background: var(--cozy-go);
+  box-shadow: var(--cozy-go-rim);
 }
-.sh-btn.is-primary:hover { background: var(--cozy-brass-hi); }
+.sh-btn.is-primary:hover { background: var(--cozy-go-hi); }
 .sh-btn.is-primary[aria-disabled="true"] { cursor: default; color: color-mix(in srgb, var(--cozy-cream) 40%, transparent); background: var(--cozy-wood-1);
   box-shadow: inset 0 2px 0 0 var(--cozy-wood-2), 0 0 0 2px var(--cozy-wood-0); }
 .sh-btn:active { translate: 0 2px; }
@@ -138,4 +138,24 @@
   .sh-cardicon { width: 44px; height: 44px; }
   .sh-cardicon img { width: 36px; height: 36px; }
   .sh-lines { max-height: 60px; overflow: auto; }
+}
+
+/* A computer: Diablo II's vendor cells. */
+@media (min-width: 901px) and (min-height: 501px) {
+  .sh-shelf { --tile: 72px; gap: 1px; padding: 1px; background: var(--cozy-well); box-shadow: 0 0 0 1px var(--cozy-wood-0), 0 0 0 2px var(--cozy-wood-3), 0 0 0 3px var(--cozy-wood-0); }
+  .sh-offer { background: color-mix(in srgb, var(--cozy-mana-lo) 42%, var(--cozy-well)); box-shadow: inset 0 -2px 0 0 color-mix(in srgb, var(--rim, var(--cozy-loot-common)) 70%, transparent); }
+  .sh-offer:hover, .sh-offer:focus-visible { background: color-mix(in srgb, var(--cozy-mana-lo) 75%, var(--cozy-well)); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  :host-context(.place) { --cell: 32px; }
+  :host-context(.place) app-item-grid { --cell: 31px; }
+  /* The pinned card lies at the foot of the shelf's half: nothing to scroll to, and the satchel stays free. */
+  :host-context(.place) .sh-hold { display: none; }
+  :host-context(.place) .sh-card { position: fixed; left: 14px; right: calc(50% + 6px); bottom: 12px; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  :host-context(.place) .sh-card > :not(.sh-x) { grid-area: auto; margin-right: 0; }
+  :host-context(.place) .sh-card > .sh-cardhead { padding-right: 44px; }
+  :host-context(.place) .sh-card > .sh-btn { min-height: 44px; }
+}
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 800px) {
+  :host-context(.place) .sh-card { right: calc(100% - 318px); }
 }

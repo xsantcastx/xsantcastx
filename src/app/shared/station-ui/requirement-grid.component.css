@@ -118,5 +118,17 @@ button.rg__cell.is-on {
 :host-context(.place) .rg__name { display: none; }
 :host-context(.place) .rg__count { font: 700 11px/1.2 var(--cozy-font-read); white-space: nowrap; text-shadow: 1px 1px 0 var(--cozy-wood-0); }
 :host-context(.place) .is-met .rg__count { color: var(--cozy-leaf); }
-:host-context(.place) .is-short .rg__count { color: var(--cozy-berry); }
+:host-context(.place) .is-short .rg__count { color: var(--cozy-warn); }
 :host-context(.place) .rg__cell--empty, :host-context(.place) .rg__grid > li:has(> .rg__cell--empty) { display: none; }
+/* A phone: what it takes stands in one row, however many it is. */
+@media (max-width: 640px), (max-height: 520px) and (orientation: landscape) {
+  :host-context(.place) .rg__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 6px; padding: 2px; }
+  :host-context(.place) .rg__cell { width: 100%; padding: 3px 2px; }
+  :host-context(.place) .rg__count { white-space: normal; line-height: 1.1; }
+  :host-context(.place) .rg__icon { width: 28px; height: 28px; }
+  :host-context(.place) .rg__icon img { width: 28px; height: 28px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  :host-context(.place) .rg__count { white-space: nowrap; }
+  :host-context(.place) .rg__icon, :host-context(.place) .rg__icon img { width: 24px; height: 24px; }
+}

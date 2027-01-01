@@ -103,7 +103,7 @@ import { keeperAvatarArt } from '../art/art';
         radial-gradient(ellipse 80% 100% at 50% 0%, rgba(139, 92, 246, 0.12), transparent 70%),
         rgba(10, 6, 26, 0.6);
       color: #cfe9e2; cursor: pointer;
-      font: 600 12px/1 var(--font-game); letter-spacing: .04em;
+      font: 600 12px/1 var(--cozy-font-read); letter-spacing: .04em;
       transition: border-color .25s ease, box-shadow .25s ease, color .25s ease;
     }
     .cs__signin:hover {
@@ -120,6 +120,10 @@ import { keeperAvatarArt } from '../art/art';
       font-size: 11px; line-height: 1.45; color: #7d918c;
     }
 
+    :host-context(.place) .cs__signin { border: 0; border-radius: 0; background: linear-gradient(var(--cozy-wood-3), var(--cozy-wood-1)); color: var(--cozy-cream); font-size: 15px; box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-4); }
+    :host-context(.place) .cs__signin:hover { box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-brass); }
+    :host-context(.place) .cs__pitch { font-size: 13px; color: var(--cozy-ink-soft); }
+
     /* ── Signed in ──────────────────────────────────────────────────────── */
 
     .cs__account { display: flex; align-items: center; gap: 9px; }
@@ -133,7 +137,7 @@ import { keeperAvatarArt } from '../art/art';
     }
     .cs__avatar--initial {
       display: grid; place-items: center;
-      font: 700 11px/1 var(--font-game); color: #F2ECFF;
+      font: 700 11px/1 var(--cozy-font-read); color: #F2ECFF;
       background: radial-gradient(circle at 50% 50%, #A78BFA 0%, rgba(8, 3, 24, .92) 90%);
     }
 
@@ -141,7 +145,7 @@ import { keeperAvatarArt } from '../art/art';
 
     .cs__state {
       display: flex; align-items: center; gap: 5px;
-      font: 600 11px/1 var(--font-game); letter-spacing: .04em;
+      font: 600 11px/1 var(--cozy-font-read); letter-spacing: .04em;
       color: #A78BFA;
     }
     .cs__state[data-state="syncing"] { color: #e8c898; }
@@ -172,7 +176,7 @@ import { keeperAvatarArt } from '../art/art';
       border-radius: 999px;
       background: transparent;
       color: #9fb4ae; cursor: pointer;
-      font: 600 10px/1 var(--font-game); letter-spacing: .06em;
+      font: 600 10px/1 var(--cozy-font-read); letter-spacing: .06em;
       border: 1px solid rgba(255, 255, 255, 0.1);
       transition: border-color .25s ease, color .25s ease;
     }

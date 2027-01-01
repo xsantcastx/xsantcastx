@@ -307,3 +307,12 @@
   .rl-strip,
   .rl-orb { animation: none; }
 }
+/* A phone: the whole cabinet and its buttons on one screen. */
+@media (max-width: 440px) and (max-height: 780px) { :host { --rl-cell: 48px; --rl-sprite: 34px; } }
+/* Held sideways: the cabinet on the left, the bet and the spin on the right. */
+@media (max-height: 500px) and (orientation: landscape) {
+  :host { --rl-cell: 60px; --rl-sprite: 42px; }
+  .rl-stage { grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; row-gap: 6px; align-content: start; }
+  .rl-stage > .rl-cabinet { grid-row: 1 / span 9; }
+  .rl-stage > :not(.rl-cabinet) { grid-column: 2; }
+}

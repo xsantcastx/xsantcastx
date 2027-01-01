@@ -99,7 +99,7 @@ button,
 }
 
 .wordmark {
-  font: 700 11px var(--font-game);
+  font: 700 11px var(--cozy-font-read);
   letter-spacing: .28em;
   text-transform: uppercase;
   color: var(--adventure-beacon-text);
@@ -110,7 +110,7 @@ button,
 
 .realm-tag {
   display: block;
-  font: 600 9px var(--font-game);
+  font: 600 9px var(--cozy-font-read);
   letter-spacing: .22em;
   text-transform: uppercase;
   color: var(--adventure-ember);
@@ -145,7 +145,7 @@ h2 { font-size: 26px; line-height: .95; }
 button, .touch button {
   padding: 8px 12px;
   color: var(--adventure-parchment);
-  font: 600 11px var(--font-game);
+  font: 600 11px var(--cozy-font-read);
   letter-spacing: .08em;
   text-transform: uppercase;
   cursor: pointer;
@@ -195,7 +195,7 @@ button:disabled { opacity: .4; cursor: default; }
   animation: tip-in .14s ease-out;
 }
 .station-tip[hidden] { display: none; }
-.station-tip b { font: 600 10px var(--font-game); letter-spacing: .14em; text-transform: uppercase; color: var(--adventure-beacon-text); }
+.station-tip b { font: 600 10px var(--cozy-font-read); letter-spacing: .14em; text-transform: uppercase; color: var(--adventure-beacon-text); }
 .station-tip small { font: italic 400 14px/1.25 var(--font-lore, Georgia, serif); color: var(--adventure-dialogue); }
 .station-tip small:empty { display: none; }
 
@@ -240,7 +240,7 @@ button:disabled { opacity: .4; cursor: default; }
 }
 
 .vitals label, .satchel span, .prompt strong, .dock small, .keys {
-  font: 600 9px var(--font-game);
+  font: 600 9px var(--cozy-font-read);
   letter-spacing: .14em;
   text-transform: uppercase;
   color: var(--adventure-smoke);
@@ -415,7 +415,7 @@ button:disabled { opacity: .4; cursor: default; }
 
 .capacity span {
   white-space: nowrap;
-  font: 600 9px var(--font-game);
+  font: 600 9px var(--cozy-font-read);
   letter-spacing: .16em;
   text-transform: uppercase;
   color: var(--adventure-smoke);
@@ -438,7 +438,7 @@ button:disabled { opacity: .4; cursor: default; }
 .capacity.full span { color: var(--adventure-ember); }
 
 /* Satchel slots on the clasp ("23/40"), amber at the limit; a dot when Overflow holds things. */
-.clasp-count { margin-left: auto; padding-right: 8px; font: 600 10px var(--font-game); letter-spacing: .08em; color: var(--adventure-smoke); }
+.clasp-count { margin-left: auto; padding-right: 8px; font: 600 10px var(--cozy-font-read); letter-spacing: .08em; color: var(--adventure-smoke); }
 .satchel .clasp.is-full .clasp-count { color: var(--adventure-ember); }
 .bag-dot {
   display: block;
@@ -580,7 +580,7 @@ button:disabled { opacity: .4; cursor: default; }
 }
 
 .book .well em, .book .pocket em, .slip-art em {
-  font: 600 8px/1.15 var(--font-game);
+  font: 600 8px/1.15 var(--cozy-font-read);
   font-style: normal;
   letter-spacing: .08em;
   text-transform: uppercase;
@@ -715,7 +715,7 @@ button:disabled { opacity: .4; cursor: default; }
 }
 
 .slip li {
-  font: 600 10px var(--font-game);
+  font: 600 10px var(--cozy-font-read);
   letter-spacing: .06em;
   text-transform: uppercase;
   color: var(--adventure-beacon-text);
@@ -737,7 +737,7 @@ button:disabled { opacity: .4; cursor: default; }
    carry their sign in the text, so colour is never the only channel. */
 .slip-copy .compare-label {
   margin: 8px 0 0;
-  font: 600 9px var(--font-game);
+  font: 600 9px var(--cozy-font-read);
   letter-spacing: .08em;
   text-transform: uppercase;
   opacity: .7;
@@ -796,7 +796,7 @@ button:disabled { opacity: .4; cursor: default; }
   border-radius: 2px;
   background: var(--adventure-hud-panel-solid);
   color: var(--adventure-beacon-text);
-  font: 600 10px var(--font-game);
+  font: 600 10px var(--cozy-font-read);
   letter-spacing: .1em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -850,7 +850,7 @@ kbd {
   border-bottom-width: 2px;
   border-radius: 2px;
   color: var(--adventure-beacon-text);
-  font: 600 10px var(--font-game);
+  font: 600 10px var(--cozy-font-read);
 }
 
 /* The Hearth hangs in the top HUD strip, left of the satchel: above every
@@ -891,7 +891,7 @@ kbd {
   max-width: 220px;
   padding: 0 14px;
   white-space: nowrap;
-  font: 600 10px var(--font-game);
+  font: 600 10px var(--cozy-font-read);
   letter-spacing: .14em;
   text-transform: uppercase;
   color: var(--adventure-parchment);
@@ -1276,12 +1276,12 @@ input::placeholder { color: var(--adventure-hud-muted); }
   padding: 4px;
 }
 .hotbar .hot img { width: 30px; height: 30px; object-fit: contain; }
-.hotbar .hot em { font: 600 11px var(--font-game); font-style: normal; color: var(--adventure-dialogue); }
+.hotbar .hot em { font: 600 11px var(--cozy-font-read); font-style: normal; color: var(--adventure-dialogue); }
 .hotbar .hot b {
   position: absolute;
   right: 3px;
   bottom: 2px;
-  font: 600 11px var(--font-game);
+  font: 600 11px var(--cozy-font-read);
   color: var(--adventure-parchment);
 }
 .hotbar .hot .key-hint { position: absolute; top: 2px; left: 3px; margin: 0; font-size: 9px; }
@@ -1300,7 +1300,7 @@ input::placeholder { color: var(--adventure-hud-muted); }
   background: var(--adventure-hud-panel-solid);
   border: 1px solid var(--adventure-hud-shadow);
   color: var(--adventure-dialogue);
-  font: 600 10px var(--font-game);
+  font: 600 10px var(--cozy-font-read);
   letter-spacing: .08em;
   text-transform: uppercase;
 }
@@ -1369,7 +1369,7 @@ input::placeholder { color: var(--adventure-hud-muted); }
   padding: 0;
   list-style: none;
   color: var(--adventure-dialogue);
-  font: 600 10px var(--font-game);
+  font: 600 10px var(--cozy-font-read);
   letter-spacing: .08em;
   text-transform: uppercase;
 }
@@ -1382,16 +1382,16 @@ input::placeholder { color: var(--adventure-hud-muted); }
 .map-pin-chip, .map-pin-icon { display: inline-flex; align-items: center; gap: 6px; }
 .map-pin-chip i, .map-pin-icon i { width: 10px; height: 10px; box-shadow: 0 0 0 1px var(--adventure-hud-ink); }
 .map-pin-chip.is-selected, .map-pin-icon[aria-checked="true"], .map-pin-add[aria-pressed="true"] { border-color: var(--adventure-ember); }
-.map-pin-tracked { font: 600 10px var(--font-game); letter-spacing: .08em; text-transform: uppercase; color: var(--adventure-dialogue); }
+.map-pin-tracked { font: 600 10px var(--cozy-font-read); letter-spacing: .08em; text-transform: uppercase; color: var(--adventure-dialogue); }
 .map-pin-icon { min-width: 44px; }
-.map-pin-name { display: inline-flex; align-items: center; gap: 6px; color: var(--adventure-dialogue); font: 600 11px var(--font-game); letter-spacing: .06em; text-transform: uppercase; }
+.map-pin-name { display: inline-flex; align-items: center; gap: 6px; color: var(--adventure-dialogue); font: 600 11px var(--cozy-font-read); letter-spacing: .06em; text-transform: uppercase; }
 .map-pin-name input { min-height: 44px; width: 14ch; padding: 0 8px; font: 400 15px var(--font-lore, Georgia, serif); text-transform: none; }
 
 /* A chest placed in the Delve: what is in it, what you carry. Two plain lists. */
 .chest { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .chest h3 {
   margin: 0 0 8px;
-  font: 600 11px var(--font-game);
+  font: 600 11px var(--cozy-font-read);
   letter-spacing: .12em;
   text-transform: uppercase;
   color: var(--adventure-beacon-text);
@@ -1410,7 +1410,7 @@ input::placeholder { color: var(--adventure-hud-muted); }
 .chest li img { width: 40px; height: 40px; object-fit: contain; grid-column: 1; }
 .chest li span { display: grid; gap: 2px; grid-column: 2; min-width: 0; }
 .chest li b { font: 500 18px var(--font-lore, Georgia, serif); color: var(--adventure-parchment); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chest li small { font: 600 11px var(--font-game); color: var(--adventure-dialogue); }
+.chest li small { font: 600 11px var(--cozy-font-read); color: var(--adventure-dialogue); }
 .chest li button { grid-column: 3; min-height: 44px; }
 .chest-empty { margin: 0 0 6px; color: var(--adventure-dialogue); font: italic 400 15px var(--font-lore, Georgia, serif); }
 
@@ -1457,7 +1457,7 @@ input::placeholder { color: var(--adventure-hud-muted); }
 .guide-text b {
   margin-right: 6px;
   color: var(--adventure-beacon-text);
-  font: 600 10px var(--font-game);
+  font: 600 10px var(--cozy-font-read);
   letter-spacing: .1em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -1553,7 +1553,7 @@ input::placeholder { color: var(--adventure-hud-muted); }
 .glim-say__text b {
   margin-right: 6px;
   color: var(--adventure-beacon-text);
-  font: 600 10px var(--font-game);
+  font: 600 10px var(--cozy-font-read);
   letter-spacing: .1em;
   text-transform: uppercase;
 }
@@ -1591,7 +1591,7 @@ input::placeholder { color: var(--adventure-hud-muted); }
   border: 1px solid var(--adventure-hud-gold);
   background: color-mix(in srgb, var(--adventure-hud-gold) 14.00%, transparent);
   color: var(--adventure-parchment);
-  font: 600 11px var(--font-game);
+  font: 600 11px var(--cozy-font-read);
   letter-spacing: .08em;
   text-transform: uppercase;
   pointer-events: auto;
@@ -1633,7 +1633,7 @@ input::placeholder { color: var(--adventure-hud-muted); }
   border: 1px solid var(--adventure-ember);
   background: var(--adventure-hud-panel-solid);
   color: var(--adventure-hud-gold);
-  font: 600 8px/14px var(--font-game);
+  font: 600 8px/14px var(--cozy-font-read);
   letter-spacing: .14em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -1650,7 +1650,7 @@ input::placeholder { color: var(--adventure-hud-muted); }
   border: 2px solid var(--mono);
   background: color-mix(in srgb, var(--mono) 28.00%, var(--adventure-hud-panel-solid));
   color: var(--adventure-parchment);
-  font: 700 10px/1 var(--font-game);
+  font: 700 10px/1 var(--cozy-font-read);
   font-style: normal;
 }
 .glim-say__mono--face { overflow: hidden; }
@@ -1696,7 +1696,7 @@ input::placeholder { color: var(--adventure-hud-muted); }
 .story-card__kicker {
   margin: 0 0 4px;
   color: var(--adventure-ember);
-  font: 600 10px var(--font-game);
+  font: 600 10px var(--cozy-font-read);
   letter-spacing: .16em;
   text-transform: uppercase;
 }
@@ -1959,7 +1959,7 @@ input::placeholder { color: var(--adventure-hud-muted); }
   .bag-badge {
     display: block;
     color: var(--adventure-smoke);
-    font: 600 9px/1 var(--font-game);
+    font: 600 9px/1 var(--cozy-font-read);
     font-style: normal;
     letter-spacing: .02em;
     text-align: center;

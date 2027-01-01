@@ -81,22 +81,22 @@ export interface FeedbackContext { area?: string; vocation?: string; level?: num
     .fb__warn { padding: 8px 10px; background: var(--obsidian-2); box-shadow: inset 0 0 0 2px var(--gold-deep); font-style: normal; }
     .fb__hint { font-size: 12px; opacity: .8; }
     .fb__ok { font-size: 16px; color: var(--adventure-parchment); }
-    .fb__name { font: 600 12px var(--font-game); letter-spacing: .08em; text-transform: uppercase; }
+    .fb__name { font: 600 12px var(--cozy-font-read); letter-spacing: .08em; text-transform: uppercase; }
     .fb__types { display: flex; gap: 4px; }
-    .fb__types button { flex: 1; min-height: 44px; padding: 0 6px; border: 0; cursor: pointer; font: 600 12px var(--font-game); letter-spacing: .06em; text-transform: uppercase;
+    .fb__types button { flex: 1; min-height: 44px; padding: 0 6px; border: 0; cursor: pointer; font: 600 12px var(--cozy-font-read); letter-spacing: .06em; text-transform: uppercase;
       color: var(--adventure-parchment); background: var(--obsidian-2); box-shadow: inset 0 0 0 2px var(--gold-deep); }
     .fb__types button.on { color: var(--obsidian-0); background: var(--adventure-ember); }
     .fb__field { display: grid; gap: 4px; }
     .fb__field textarea { width: 100%; box-sizing: border-box; min-height: 112px; resize: vertical; padding: 8px 10px; font: 400 16px/1.35 var(--font-lore, Georgia, serif);
       color: var(--adventure-parchment); background: var(--obsidian-2); border: 0; box-shadow: inset 0 0 0 2px var(--gold-deep); }
     .fb__field textarea:focus-visible { outline: 2px solid var(--adventure-ember); outline-offset: 1px; }
-    .fb__count { justify-self: end; font: 600 11px var(--font-game); letter-spacing: .06em; opacity: .75; }
+    .fb__count { justify-self: end; font: 600 11px var(--cozy-font-read); letter-spacing: .06em; opacity: .75; }
     .fb__count--low { color: var(--adventure-ember); }
-    .fb__check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font: 600 12px var(--font-game); letter-spacing: .06em; text-transform: uppercase; }
+    .fb__check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font: 600 12px var(--cozy-font-read); letter-spacing: .06em; text-transform: uppercase; }
     .fb__check input { width: 22px; height: 22px; accent-color: var(--adventure-ember); }
     .fb__shot { width: 100%; max-height: 180px; object-fit: contain; image-rendering: pixelated; background: var(--obsidian-0); box-shadow: inset 0 0 0 2px var(--gold-deep); }
     .fb__foot { position: sticky; bottom: 0; display: grid; gap: 6px; padding-top: 6px; background: linear-gradient(to top, var(--obsidian-1, var(--obsidian-0)) 70%, transparent); }
-    .fb__send { min-height: 44px; border: 0; cursor: pointer; font: 700 13px var(--font-game); letter-spacing: .08em; text-transform: uppercase;
+    .fb__send { min-height: 44px; border: 0; cursor: pointer; font: 700 13px var(--cozy-font-read); letter-spacing: .08em; text-transform: uppercase;
       color: var(--obsidian-0); background: var(--adventure-ember); }
     .fb__send:disabled { opacity: .5; cursor: not-allowed; }
   `],

@@ -334,7 +334,7 @@ export class ItemDragService implements OnDestroy {
       g.appendChild(img);
     } else {
       g.textContent = held.mark;
-      Object.assign(g.style, { color: 'var(--cozy-cream)', font: '700 12px var(--font-game)' });
+      Object.assign(g.style, { color: 'var(--cozy-cream)', font: '700 12px var(--cozy-font-read)' });
     }
     document.body.appendChild(g);
     this.ghost = g;

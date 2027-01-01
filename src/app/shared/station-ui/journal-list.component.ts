@@ -47,7 +47,7 @@ export interface JournalRow {
                 @if (row.art; as a) {
                   <img [src]="a.src" [attr.srcset]="a.srcset || null" sizes="40px" alt="" width="40" height="40" decoding="async">
                 } @else {
-                  <span class="jg__glyph" aria-hidden="true">{{ row.name.slice(0, 1) }}</span>
+                  <img class="jg__glyph" [src]="blank" alt="">
                 }
                 @if (row.ready) { <span class="jg__dot" aria-hidden="true"></span> }
                 @if (count(row); as n) { <b class="jg__qty" aria-hidden="true">{{ n }}</b> }
@@ -83,7 +83,7 @@ export interface JournalRow {
                 <img [src]="a.src" [attr.srcset]="a.srcset || null" sizes="40px"
                      alt="" width="40" height="40" loading="lazy" decoding="async">
               } @else {
-                <span class="jl__glyph">{{ row.name.slice(0, 1) }}</span>
+                <img class="jl__glyph" [src]="blank" alt="">
               }
               @if (row.ready) { <span class="jl__dot" aria-hidden="true"></span> }
             </span>
@@ -102,6 +102,8 @@ export interface JournalRow {
   styleUrls: ['./station-tokens.css', './journal-list.component.css'],
 })
 export class JournalListComponent {
+  /** A row with no picture of its own (a quest, a Codex page) shows a sealed page. */
+  readonly blank = '/assets/game/market/categories/quest-items-96.webp';
   readonly rows = input.required<readonly JournalRow[]>();
   readonly selected = input<string | null>(null);
   readonly label = input<string>('');
@@ -113,10 +115,11 @@ export class JournalListComponent {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   /** Inside the /play panel: the pixel grid, paged, instead of the scrolling list. */
   readonly inWorld = injectInWorldPanel();
-  /** A phone held sideways has the height for 2 rows of 4; upright (and desktop) 3 rows of 5. */
+  /** A phone held sideways has the height for 2 rows of 4; upright (and desktop) 3 rows of 5, or 2 when the phone is short. */
+  private readonly short = signal(false);
   private readonly landscape = signal(false);
   readonly cols = computed(() => (this.landscape() ? 4 : 5));
-  readonly perPage = computed(() => this.cols() * (this.landscape() ? 2 : 3));
+  readonly perPage = computed(() => this.cols() * (this.landscape() || this.short() ? 2 : 3));
   readonly page = signal(0);
   readonly pages = computed(() => Math.max(1, Math.ceil(this.rows().length / this.perPage())));
   readonly pageRows = computed(() => this.rows().slice(this.page() * this.perPage(), (this.page() + 1) * this.perPage()));
@@ -128,7 +131,11 @@ export class JournalListComponent {
       this.landscape.set(mq.matches);
       const on = (): void => this.landscape.set(mq.matches);
       mq.addEventListener('change', on);
-      inject(DestroyRef).onDestroy(() => mq.removeEventListener('change', on));
+      const sq = matchMedia('(max-width: 640px) and (max-height: 780px)');
+      const onShort = (): void => this.short.set(sq.matches);
+      onShort();
+      sq.addEventListener('change', onShort);
+      inject(DestroyRef).onDestroy(() => { mq.removeEventListener('change', on); sq.removeEventListener('change', onShort); });
     }
     // The page always holds the picked one (a tab change or a craft that reshuffles the list moves it), and never runs past the end.
     effect(() => {

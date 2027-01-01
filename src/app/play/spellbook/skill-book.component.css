@@ -35,7 +35,7 @@ button:disabled { cursor: default; }
   background: linear-gradient(180deg, var(--cozy-wood-2), var(--cozy-wood-1));
   color: color-mix(in srgb, var(--cozy-cream) 72%, transparent);
   box-shadow: 0 -2px 0 0 var(--cozy-wood-0), -2px 0 0 0 var(--cozy-wood-0), 2px 0 0 0 var(--cozy-wood-0), inset 0 2px 0 0 color-mix(in srgb, var(--cozy-wood-hi) 35%, transparent);
-  font: 700 13px/1 var(--font-pixel); letter-spacing: .03em;
+  font: 700 13px/1 var(--cozy-font-read); letter-spacing: .03em;
 }
 .book__tab:hover { color: var(--cozy-cream); background: linear-gradient(180deg, var(--cozy-wood-3), var(--cozy-wood-2)); }
 .book__tab[aria-selected="true"] {
@@ -103,18 +103,18 @@ button:disabled { cursor: default; }
 .brow__icon--lit > span { filter: none; }
 .brow__name { min-width: 0; display: grid; gap: 2px; }
 .brow__name b { font: 700 15px/1.1 var(--font-game); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.brow__name small { font: 500 13px/1.15 var(--font-game); color: var(--ink-soft); }
+.brow__name small { font: 500 13px/1.15 var(--cozy-font-read); color: var(--ink-soft); }
 .brow--shut .brow__name b { color: color-mix(in srgb, var(--ink) 45%, transparent); }
 .brow__rank { display: flex; align-items: center; gap: 4px; }
 .brow__rank b { font: 700 13px/1 var(--cozy-font-read); color: var(--ink); white-space: nowrap; }
-.brow__rank--pending b { color: var(--cozy-berry); }
+.brow__rank--pending b { color: var(--cozy-warn); }
 .brow__minus, .brow__plus, .brow__stone {
   display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
   font: 700 22px/1 var(--cozy-font-read);
 }
 .brow__minus { width: 32px; background: var(--cozy-parch-shade); color: var(--ink); box-shadow: 0 0 0 2px var(--cozy-parch-edge); }
-.brow__plus { background: var(--cozy-brass); color: var(--cozy-wood-0); box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 2px 0 0 var(--cozy-brass-hi), inset 0 -3px 0 0 var(--cozy-brass-lo); }
-.brow__plus:hover:not(:disabled) { background: var(--cozy-brass-hi); }
+.brow__plus { background: var(--cozy-go); color: var(--cozy-glow); box-shadow: var(--cozy-go-rim); }
+.brow__plus:hover:not(:disabled) { background: var(--cozy-go-hi); }
 .brow__plus:disabled { background: var(--cozy-parch-shade); color: color-mix(in srgb, var(--ink) 35%, transparent); box-shadow: 0 0 0 2px var(--cozy-parch-edge); }
 .brow__stone { background: var(--cozy-wood-2); box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 2px 0 0 color-mix(in srgb, var(--cozy-wood-hi) 45%, transparent); }
 .brow__stone[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 0 0 2px var(--cozy-glow); }
@@ -125,7 +125,7 @@ button:disabled { cursor: default; }
 /* The marks: two branches of three, joined by ink strokes; a 16px gap between the branches. */
 .brow__marks { display: flex; gap: 16px; padding-left: 52px; }
 .brow__branch { display: grid; gap: 1px; }
-.brow__blabel { font: 700 11px/1 var(--font-pixel); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.brow__blabel { font: 700 11px/1 var(--cozy-font-read); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
 .brow__nodes { position: relative; display: flex; gap: 2px; }
 .brow__nodes::before { content: ''; position: absolute; left: 22px; right: 22px; top: 50%; height: 2px; translate: 0 -50%; background: color-mix(in srgb, var(--ink) 40%, transparent); }
 .brow__common { margin: 0; padding-left: 52px; font: italic 500 14px/1.3 var(--font-game); color: var(--ink-soft); }
@@ -172,23 +172,23 @@ button:disabled { cursor: default; }
 .bstone {
   display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; margin-left: 52px; padding: 8px 10px;
   background: var(--page-shade); box-shadow: 0 0 0 2px var(--cozy-parch-edge);
-  font: 500 13px/1.3 var(--font-game); color: var(--ink);
+  font: 500 13px/1.3 var(--cozy-font-read); color: var(--ink);
 }
 .bstone__art { grid-row: span 2; image-rendering: pixelated; }
 .bstone p { margin: 0; }
-.bstone__why { grid-column: 1 / -1; color: var(--cozy-berry); }
+.bstone__why { grid-column: 1 / -1; color: var(--cozy-warn); }
 .bstone__acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .bstone__cut, .bstone__belt, .bkey__key, .bkey__aura, .bask__yes, .bask__no, .bcard__act {
-  min-height: 44px; padding: 0 14px; font: 700 13px/1 var(--font-pixel); letter-spacing: .04em;
+  min-height: 44px; padding: 0 14px; font: 700 13px/1 var(--cozy-font-read); letter-spacing: .04em;
 }
-.bstone__cut, .bask__yes, .bcard__act { background: var(--cozy-brass); color: var(--cozy-wood-0); box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 2px 0 0 var(--cozy-brass-hi), inset 0 -3px 0 0 var(--cozy-brass-lo); }
+.bstone__cut, .bask__yes, .bcard__act { background: var(--cozy-go); color: var(--cozy-glow); box-shadow: var(--cozy-go-rim); }
 .bstone__cut:disabled { background: var(--cozy-parch-shade); color: color-mix(in srgb, var(--ink) 45%, transparent); box-shadow: 0 0 0 2px var(--cozy-parch-edge); }
 .bstone__belt, .bask__no { background: var(--cozy-wood-2); color: var(--cozy-cream); box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 2px 0 0 color-mix(in srgb, var(--cozy-wood-hi) 45%, transparent); }
 
 /* The Keys tab. */
 .bkey { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 2px solid color-mix(in srgb, var(--cozy-parch-edge) 70%, transparent); }
 .bkey__name { font: 700 15px/1.15 var(--font-game); color: var(--ink); }
-.bkey__name small { display: block; font: 500 12px/1 var(--font-game); color: var(--ink-soft); }
+.bkey__name small { display: block; font: 500 12px/1 var(--cozy-font-read); color: var(--ink-soft); }
 /* Eight keys in one row (4 px grid: 44 px caps, 4 px gaps); a narrow page wraps them to two rows of four under the name. */
 .bkey__keys { display: grid; grid-template-columns: repeat(8, 44px); gap: 4px; }
 .bkey__key { width: 44px; padding: 0; font: 700 15px/1 var(--cozy-font-read); }
@@ -212,16 +212,16 @@ button:disabled { cursor: default; }
 /* ── The foot: Unused points in a sunk well, Accept (brass), Cancel (wood) or Reset (ink) ── */
 .book__foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 52px; padding: 4px 2px 0; }
 .book__unused { display: flex; align-items: center; gap: 8px; margin-right: auto; }
-.book__unused small { font: 700 13px/1 var(--font-pixel); color: var(--cozy-cream); }
+.book__unused small { font: 700 13px/1 var(--cozy-font-read); color: var(--cozy-cream); }
 .book__unused b {
   display: grid; place-items: center; min-width: 54px; height: 40px; padding: 0 10px; background: var(--cozy-well);
   box-shadow: var(--px-cell-rim, inset 0 0 0 2px var(--cozy-wood-0)); font: 700 18px/1 var(--cozy-font-read); color: color-mix(in srgb, var(--cozy-cream) 60%, transparent);
 }
 .book__unused--has b { color: var(--cozy-glow); }
-.book__pending { font: 600 13px/1 var(--font-game); color: var(--cozy-brass-hi); }
+.book__pending { font: 600 13px/1 var(--cozy-font-read); color: var(--cozy-brass-hi); }
 .book__accept, .book__cancel, .book__reset { min-width: 96px; min-height: 44px; padding: 0 16px; font: 700 14px/1 var(--font-pixel); letter-spacing: .06em; text-transform: uppercase; }
-.book__accept { background: var(--cozy-brass); color: var(--cozy-wood-0); box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 2px 0 0 var(--cozy-brass-hi), inset 0 -3px 0 0 var(--cozy-brass-lo); }
-.book__accept:hover:not(:disabled) { background: var(--cozy-brass-hi); }
+.book__accept { background: var(--cozy-go); color: var(--cozy-glow); box-shadow: var(--cozy-go-rim); }
+.book__accept:hover:not(:disabled) { background: var(--cozy-go-hi); }
 .book__accept:disabled { background: var(--cozy-wood-2); color: color-mix(in srgb, var(--cozy-cream) 40%, transparent); box-shadow: 0 0 0 2px var(--cozy-wood-0); }
 .book__cancel { background: var(--cozy-wood-2); color: var(--cozy-cream); box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 2px 0 0 color-mix(in srgb, var(--cozy-wood-hi) 45%, transparent); }
 .book__reset { min-width: 0; background: transparent; color: color-mix(in srgb, var(--cozy-cream) 75%, transparent); text-decoration: underline; text-underline-offset: 3px; }
@@ -240,14 +240,14 @@ button:disabled { cursor: default; }
 .bcard__x { position: absolute; top: 2px; right: 2px; width: 44px; height: 44px; background: transparent; color: var(--ink); font: 700 20px/1 var(--cozy-font-read); }
 .bcard p { margin: 0; }
 .bcard__name { margin: 0 40px 0 0; font: 700 17px/1.15 var(--font-game); color: var(--ink); }
-.bcard__name--star { color: var(--cozy-brass-lo); }
-.bcard__kind { font: 600 12px/1.2 var(--font-game); color: var(--ink-soft); }
-.bcard__words { font: italic 500 14px/1.2 var(--font-lore, var(--font-game)); color: var(--cozy-berry); }
-.bcard__head { margin-top: 4px !important; font: 700 12px/1 var(--font-pixel); letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); }
+.bcard__name--star { color: var(--cozy-brass-hi); }
+.bcard__kind { font: 600 12px/1.2 var(--cozy-font-read); color: var(--ink-soft); }
+.bcard__words { font: italic 500 14px/1.2 var(--font-lore, var(--font-game)); color: var(--cozy-warn); }
+.bcard__head { margin-top: 4px !important; font: 700 12px/1 var(--cozy-font-read); letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); }
 .bcard__line { font: 500 14px/1.35 var(--cozy-font-read); }
 .bcard__next, .bcard__syn, .bcard__extra { font: 500 13px/1.3 var(--cozy-font-read); color: var(--ink-soft); }
 .bcard__syn--live { color: var(--cozy-leaf); }
-.bcard__need { font: 600 13px/1.3 var(--cozy-font-read); color: var(--cozy-berry); }
+.bcard__need { font: 600 13px/1.3 var(--cozy-font-read); color: var(--cozy-warn); }
 .bcard__act { justify-self: start; margin-top: 6px; }
 
 /* Confirms and the one-time note: a parchment slip over the book. */
@@ -262,7 +262,7 @@ button:disabled { cursor: default; }
   width: min(440px, 100%); display: grid; gap: 10px; padding: 18px 18px 16px; background: var(--page); color: var(--ink);
   box-shadow: 0 0 0 2px var(--cozy-parch-edge), 0 0 0 4px var(--cozy-wood-0);
 }
-.bnote__parch h4 { margin: 0; font: 700 18px/1.15 var(--font-display, var(--font-pixel)); color: var(--cozy-berry); }
+.bnote__parch h4 { margin: 0; font: 700 18px/1.15 var(--font-display, var(--font-pixel)); color: var(--cozy-warn); }
 .bnote__parch p { margin: 0; font: 500 15px/1.4 var(--font-game); }
 .bnote__parch button { justify-self: start; }
 
@@ -329,7 +329,7 @@ button:disabled { cursor: default; }
 .bkeys__page { position: absolute; right: 79px; bottom: 79px; width: 44px; height: 44px; padding: 0; font: 700 11px/1 var(--cozy-font-read); color: var(--cozy-cream);
   background: var(--cozy-wood-2); box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 2px 0 0 color-mix(in srgb, var(--cozy-wood-hi) 45%, transparent); }
 .bkeys__page[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 0 0 2px var(--cozy-brass-hi); }
-.bkeys__hint { min-height: 18px; margin: 0; font: 600 13px/1.35 var(--cozy-font-read); color: var(--cozy-brass-lo); text-align: center; }
+.bkeys__hint { min-height: 18px; margin: 0; font: 600 13px/1.35 var(--cozy-font-read); color: var(--cozy-brass-hi); text-align: center; }
 /* The learnt skills: 64 px tiles, the name under, "on 3" when a key holds it; a lifted tile dims while its ghost flies. */
 .bkeys__skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
 .bkeys__skill { position: relative; min-height: 96px; padding: 6px 4px; display: grid; justify-items: center; align-content: start; gap: 4px; color: var(--ink);
@@ -337,7 +337,7 @@ button:disabled { cursor: default; }
 .bkeys__skill[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 0 0 3px var(--cozy-brass); background: var(--cozy-parch); }
 .bkeys__skill.is-drag { opacity: .45; }
 .bkeys__ico { width: 64px; height: 64px; padding: 8px; display: block; background: var(--cozy-well); box-shadow: inset 0 0 0 2px var(--cozy-wood-0); pointer-events: none; }
-.bkeys__name { font: 700 12px/1.15 var(--font-game); text-align: center; overflow-wrap: break-word; hyphens: auto; pointer-events: none; }
+.bkeys__name { font: 700 12px/1.15 var(--cozy-font-read); text-align: center; overflow-wrap: break-word; hyphens: auto; pointer-events: none; }
 .bkeys__on { position: absolute; top: 2px; right: 2px; padding: 2px 4px; font: 700 11px/1 var(--cozy-font-read); color: var(--cozy-wood-0); background: var(--cozy-brass-hi); box-shadow: 0 0 0 2px var(--cozy-wood-0); pointer-events: none; }
 .bkeys__ghost { position: fixed; z-index: 40; width: 56px; height: 56px; padding: 6px; pointer-events: none; background: var(--cozy-well); box-shadow: 0 0 0 2px var(--cozy-brass-hi), 0 0 0 4px var(--cozy-wood-0); }
 .bkeys__ghost > span, .bkeys__keyico > span, .bkeys__ico > span { display: block; width: 100%; height: 100%; }
@@ -361,3 +361,50 @@ button:disabled { cursor: default; }
   .bkeys__ico { width: 52px; height: 52px; padding: 6px; }
 }
 .bkeys__beltart--empty { width: 28px; height: 28px; opacity: .5; }
+
+/* Turning the page (nothing scrolls): two arrows at the foot. */
+.book__turn { display: flex; align-items: center; gap: 8px; font: 600 15px/1 var(--cozy-font-read); color: var(--cozy-glow); white-space: nowrap; }
+.book__turn button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; background: linear-gradient(var(--cozy-wood-3), var(--cozy-wood-1)); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-4); }
+.book__turn button:disabled { opacity: .35; }
+.book__arrow { border-block: 8px solid transparent; border-left: 11px solid var(--cozy-glow); }
+.book__arrow--prev { rotate: 180deg; }
+/* The Diablo II look: carved panels, gold names, big spell tiles; no ribbon. */
+.book__ribbon span { padding: 0; background: none; box-shadow: none; clip-path: none; color: var(--cozy-glow); font: 600 20px/1.1 var(--font-pixel); }
+.book__ribbon em, .bkeys__hint { font: italic 400 15px/1.2 var(--cozy-font-read); }
+.book__spread::after { background: linear-gradient(90deg, transparent, var(--cozy-wood-0) 45% 55%, transparent); }
+.brow__name b { color: var(--cozy-glow); }
+.brow--shut .brow__name b { color: color-mix(in srgb, var(--ink) 55%, transparent); }
+@media (min-width: 901px) and (min-height: 501px) {
+  .book__leaf, .book__leaf--right { padding-block: 10px; gap: 0; }
+  .brow { padding: 3px 0; gap: 0; border-bottom-width: 1px; }
+  .brow__marks { padding-left: 52px; }
+  .brow__branch { grid-template-columns: auto auto; align-items: center; gap: 6px; }
+  .bmark { height: 44px; }
+}
+@media (max-width: 480px) {
+  .book__foot { gap: 5px; }
+  .book__turn { gap: 4px; font-size: 13px; }
+  .book__turn button { width: 36px; }
+  .book__unused small { max-width: 46px; }
+  .book__tab { min-width: 0; }
+  .book__ribbon { margin-block: 0; }
+  .book__accept, .book__cancel, .book__reset { padding: 0 5px; font-size: 11px; letter-spacing: 0; }
+  .book__reset { max-width: 64px; }
+  .book__trees { gap: 2px; }
+}
+/* A phone on its side: the window is short, so two rows stand side by side and the tree's name waits on its tab. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .book { gap: 2px; }
+  .book__ribbon { display: none; }
+  .book__spread { grid-template-columns: 1fr 1fr; }
+  .book__scroll { padding: 4px; }
+  .book__leaf, .book__leaf--right { padding: 4px 10px; border-top: 0; }
+  .book__tab, .book__tab[aria-selected="true"] { height: 44px; }
+  .book__help { min-height: 40px; }
+  .brow { padding: 2px 0; gap: 0; border-bottom: 0; }
+  .brow__marks { padding-left: 0; gap: 10px; }
+  .brow__nodes { gap: 0; }
+  .book__foot { min-height: 46px; padding-top: 2px; }
+}
+@media (max-width: 380px) { .brow__name b { font-size: 13px; letter-spacing: 0; white-space: normal; } .book__tab--keys { padding-inline: 6px; } .book__tab { width: 42px; } .book__tab--keys { width: auto; } .book__reset { text-overflow: clip; max-width: 54px; font-size: 10px; } }
+@media (max-width: 480px) and (max-height: 650px) { .book__ribbon em { display: none; } .book__leaf, .book__leaf--right { padding-block: 8px; } }

@@ -1,5 +1,25 @@
 # Eclipse Realms UI system
 
+> **2027-01-01, the owner asked for the look of Diablo II: Resurrected on every screen** (inventory first, then
+> everything; no screen scrolls; so easy a ten-year-old clicks through it). Where a line further down still says wood,
+> parchment, Pixelify or pixel art, this block wins. Our own carvings and paintings only, never Blizzard's.
+>
+> - **Frame and plate:** `--px-win-frame` (carved stone, `assets/realms/ui/frame.webp`, a border-image; the slim one on
+>   phones) over `--px-win-planks` (dark slate). "Parchment" tokens are now dark pages with pale ink.
+> - **Lettering:** Cinzel (`--font-pixel`, `--font-game`) for titles, names and buttons; Alegreya
+>   (`--cozy-font-read`) for every other line. Nothing else.
+> - **One red button per window:** `--cozy-go` with `--cozy-go-rim`. Brass is for frames, the chosen tab and numbers.
+>   A bad number or "you lack" is `--cozy-warn`, never the button red.
+> - **Pictures:** a window shows a painting (`artFor`, `itemArt`, `skillArt`, `glyphArt`, `portraitArt`); the world canvas
+>   keeps pixel icons (`worldArtFor`, `itemWorldArt`). Items lie on midnight-blue cells.
+> - **Nothing scrolls.** Long lists turn pages (`.pg-arrow`, `.jg__pager`, the spellbook's `measure()`), tab rows that don't
+>   fit get an arrow at each end (`station-tabs`). Check 1920x1080, 1366x768, 1280x720, 390x664, 360x640, 750x342 and
+>   844x390, in Spanish (the longer words).
+> - **Where it lives:** `side-scroller.component.realms.css` (last of the play view's sheets) for windows and the desktop
+>   layouts; `.stage--bar` is a computer, `.place` is a station. A phone station takes the whole screen.
+> - **Making art:** `scripts/realms-ui/` (README there): stone relief, item paintings, emblems, statues, portraits. Sources
+>   and licences in `src/assets/realms/CREDITS.md`.
+
 The one reference for how a screen in the game is built. If a value is not here, take it from the nearest thing that
 is, and add it here in the same change. Benchmarks: Diablo II Resurrected and PoE2 (orbs, tooltips, stash), Tibia
 (compact panels), WoW (frames, bars), Stardew, Eastward and Sea of Stars (crisp pixel UI).

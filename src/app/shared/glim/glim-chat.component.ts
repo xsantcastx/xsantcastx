@@ -55,7 +55,7 @@ import type { GlimMood } from './glim-art';
     .gc__choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 2px; }
     .gc__choice, .gc__quiet {
       min-height: 44px; padding: 6px 12px; border-radius: 0; cursor: pointer; text-align: left;
-      font: 600 12px var(--font-game); letter-spacing: .06em; color: var(--adventure-parchment);
+      font: 600 12px var(--cozy-font-read); letter-spacing: .06em; color: var(--adventure-parchment);
       border: 0; background: var(--obsidian-2); box-shadow: var(--px-btn-rim);
     }
     .gc__choice:active, .gc__quiet:active { translate: 0 2px; }

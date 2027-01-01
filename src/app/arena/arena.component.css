@@ -667,3 +667,7 @@ button.gp-play-btn { font-family: inherit; }
 .tr-details { display: grid; gap: var(--space-6); }
 .tr-details .gp-hero__inner { text-align: start; }
 .tr-details .gp-how, .tr-details .gp-cta { padding: var(--space-4) 0 0; }
+@media (max-height: 500px) and (orientation: landscape) {
+  :host-context(.place) [class$='-facts'] div { display: flex; gap: 8px; align-items: baseline; padding: 4px 8px; }
+  :host-context(.place) [class$='-facts'] dd { margin: 0; }
+}

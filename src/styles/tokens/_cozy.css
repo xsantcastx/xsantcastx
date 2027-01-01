@@ -1,55 +1,62 @@
-/* ── Cozy top-down palette (docs/design/top-down.md; references in docs/design/refs/cozy/) ─────────────────
-   The game's menus match its world: warm wood frames, a dark-plank plate, parchment for the quest scroll and
-   notes, brass for the one primary button, lantern glow for what is lit. The same browns the top-down art paints
-   with (src/app/play/td/td-art.ts PAL), so a window looks cut from the town's own timber. */
+/* ── The Realms palette (owner, 2027-01-01: every screen like Diablo II: Resurrected; docs/design/ui-system.md) ──
+   Carved grey stone and iron, near-black wells, aged gold lettering, blood red for the one primary button. The names
+   still say wood and brass from the town-timber look they replaced, because every window, station and card reads them:
+   one remap here restyles the whole game. Warfare keeps its own --wf-* set. */
 :root {
-  /* Wood, darkest (the pixel outline) to lightest (the lit top-left edge). */
-  --cozy-wood-0: #24150c;
-  --cozy-wood-1: #3b2415;
-  --cozy-wood-2: #6e4526;
-  --cozy-wood-3: #8a5a32;
-  --cozy-wood-4: #a06a3b;
-  --cozy-wood-hi: #c8925a;
-  /* The plate inside a window: dark planks, one seam darker. */
-  --cozy-plate: #2e1d12;
-  --cozy-plate-seam: #26180f;
+  /* Stone, darkest (the cut seam) to lightest (the lit edge). */
+  --cozy-wood-0: #070707;
+  --cozy-wood-1: #1d1c1b;
+  --cozy-wood-2: #33312e;
+  --cozy-wood-3: #57534d;
+  --cozy-wood-4: #77716a;
+  --cozy-wood-hi: #a8a298;
+  /* The slab inside a window, and a seam in it. */
+  --cozy-plate: #161514;
+  --cozy-plate-seam: #0c0c0b;
   /* A slot / cell sunk into the plate. */
-  --cozy-well: #1f130b;
-  /* Parchment (the quest scroll, notes, help cards) and the ink written on it. */
-  --cozy-parch: #f1e2c0;
-  --cozy-parch-shade: #e2c995;
-  --cozy-parch-edge: #b8925c;
-  --cozy-ink: #3a2414;
-  --cozy-ink-soft: #6e4e30;
+  --cozy-well: #0a0a0a;
+  /* A page to read (the quest scroll, notes, the spellbook, help cards) and its lettering: dark leather, pale ink,
+     like a Diablo II panel. The names keep the parchment they were. */
+  --cozy-parch: #171412;
+  --cozy-parch-shade: #26211c;
+  --cozy-parch-edge: #5a4a2f;
+  --cozy-ink: #e6dfd0;
+  --cozy-ink-soft: #b0a48d;
+  /* The one thing to press: blood red in a gold rim. */
+  --cozy-go: linear-gradient(#741a12, #40100b);
+  --cozy-go-hi: linear-gradient(#96241a, #571610);
+  --cozy-go-rim: 0 0 0 1px var(--cozy-wood-0), 0 0 0 2px var(--cozy-brass), 0 0 0 3px var(--cozy-wood-0), inset 0 1px 0 0 color-mix(in srgb, var(--cozy-glow) 30%, transparent);
+  /* Red words (a price too high, a need unmet) on the dark. */
+  --cozy-warn: #e5614f;
   /* Brass (the primary button) and lantern glow (titles, what is selected). */
-  --cozy-brass: #c99a3e;
-  --cozy-brass-hi: #f0cf7a;
-  --cozy-brass-lo: #7d5a1f;
-  --cozy-glow: #ffd27a;
-  --cozy-cream: #f6e7c8;
+  --cozy-brass: #a8863f;
+  --cozy-brass-hi: #d8bd7e;
+  --cozy-brass-lo: #5c4520;
+  --cozy-glow: #dcc383;
+  --cozy-cream: #e6dfd0;
   /* Accents from the town: leaf green, awning red, river blue. */
-  --cozy-leaf: #6f9a3c;
-  --cozy-berry: #b8432e;
-  --cozy-river: #4e7bb0;
+  --cozy-leaf: #7f9a4c;
+  --cozy-berry: #b3261a;
+  --cozy-river: #5b7fae;
   /* Mana (the Warlock's blue): the bar's dark, mid and bright stops; text in the mid-light. */
-  --cozy-mana-lo: #3a4fb0;
-  --cozy-mana: #5f8bff;
-  --cozy-mana-hi: #c8dcff;
-  --cozy-mana-text: #9fb8ff;
+  --cozy-mana-lo: #1a2a8a;
+  --cozy-mana: #4a6cf0;
+  --cozy-mana-hi: #a9bfff;
+  --cozy-mana-text: #8d9dff;
   /* Loot rarity, the D2/D4 ladder the hover card is framed in (owner 2026-10-20, docs/design/refs/cozy/top-heroes-items.jpg). */
-  --cozy-loot-common: #d8d2c2;
-  --cozy-loot-uncommon: #6fd36a;
-  --cozy-loot-rare: #5aa8ff;
+  --cozy-loot-common: #e4e0d8;
+  --cozy-loot-uncommon: #58d058;
+  --cozy-loot-rare: #6f8cff;
   --cozy-loot-epic: #b46bff;
   --cozy-loot-legendary: #ff9a3c;
-  --cozy-loot-mythic: #ffd25a;
+  --cozy-loot-mythic: #ffe066;
   --cozy-loot-material: #e9cf9a;
   /* D2: a socketed normal base reads grey; a runeword reads gold (docs/design/runewords.md). */
   --cozy-loot-socketed: #9a958a;
   --cozy-loot-runeword: #d9b45a;
   --cozy-loot-rune: #f0a64a;
-  /* The game's lettering: Pixelify Sans (tokens/fonts.css), like the references' quest scroll. */
+  /* The game's lettering: Cinzel (tokens/fonts.css), carved capitals for titles, buttons, tabs and name plates. */
   --font-game: var(--font-pixel);
-  /* Small stat lines (item cards): a clean sans, since the pixel face draws 2 like 8 under 13px. */
-  --cozy-font-read: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Every other line: Alegreya, a book face that stays clear when it is small. */
+  --cozy-font-read: "Realms Text", "Alegreya", Georgia, serif;
 }

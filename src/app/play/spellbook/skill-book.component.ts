@@ -7,7 +7,8 @@
  * hands in the saved tree and the fight's context, and takes back the tree to save (`accept`), the keys and the aura,
  * and the per-row Spellstone button (`cut` / `belt`: a satchel stone recording the row's rank and marks, S2).
  */
-import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges, inject } from '@angular/core';
+import { skillArt } from '../../shared/art/art';
+import { ChangeDetectionStrategy, Component, AfterViewInit, ChangeDetectorRef, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { TranslationService } from '../../translation.service';
@@ -30,11 +31,12 @@ type Card = { kind: 'row'; row: BookRow } | { kind: 'mark'; row: BookRow; mark: 
   templateUrl: './skill-book.component.html',
   styleUrl: './skill-book.component.css',
 })
-export class SkillBookComponent implements OnChanges {
+export class SkillBookComponent implements AfterViewInit, OnDestroy, OnChanges {
   private readonly i18n = inject(TranslationService);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly keymap = inject(KeymapService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly icons = new Map<string, SafeHtml>();
 
   /** The saved tree (the Keeper's look), the level, the class. */
@@ -134,10 +136,32 @@ export class SkillBookComponent implements OnChanges {
   }
   /** Which page a row sits on (0 left, 1 right): its card opens over the other one. */
   sideOf(id: SkillId): 0 | 1 { return this.halves[1].some(r => r.id === id) ? 1 : 0; }
-  /** The page's rows split for the open book: the first half on the left page, the rest on the right. */
+  /** What fits without scrolling (owner: no screen scrolls): rows a leaf, leaves side by side. Measured by `measure`. */
+  private perLeaf = 4;
+  private leaves: 1 | 2 = 2;
+  spread = 0;
+  private sizer: ResizeObserver | null = null;
+  ngAfterViewInit(): void {
+    if (typeof ResizeObserver === 'undefined') return;
+    this.sizer = new ResizeObserver(() => this.measure());
+    this.sizer.observe(this.host.nativeElement);
+    this.measure();
+  }
+  ngOnDestroy(): void { this.sizer?.disconnect(); }
+  private measure(): void {
+    const el = this.host.nativeElement.querySelector<HTMLElement>('.book__scroll');
+    if (!el) return;
+    const leaves = this.host.nativeElement.clientWidth > 600 ? 2 : 1, flat = innerHeight <= 500, row = leaves === 2 && !flat ? 100 : flat ? 116 : 122;
+    const per = Math.max(1, Math.floor((el.clientHeight - (flat ? 20 : leaves === 2 ? 74 : 70)) / row));
+    if (per !== this.perLeaf || leaves !== this.leaves) { this.perLeaf = per; this.leaves = leaves; this.cdr.detectChanges(); }
+  }
+  get spreads(): number { return Math.max(1, Math.ceil((this.page?.rows.length ?? 0) / (this.perLeaf * this.leaves))); }
+  get spreadAt(): number { return Math.min(this.spread, this.spreads - 1); }
+  turn(by: number): void { this.spread = Math.min(this.spreads - 1, Math.max(0, this.spreadAt + by)); this.card = null; this.picked = null; this.stoneRow = null; }
+  /** The open spread's rows: a full left page, the rest on the right. */
   get halves(): [BookRow[], BookRow[]] {
-    const rows = this.page?.rows ?? [], cut = Math.ceil(rows.length / 2);
-    return [rows.slice(0, cut), rows.slice(cut)];
+    const n = this.perLeaf, from = this.spreadAt * n * this.leaves, rows = this.page?.rows ?? [];
+    return [rows.slice(from, from + n), this.leaves === 2 ? rows.slice(from + n, from + 2 * n) : []];
   }
   get unused(): number { return unusedPoints({ level: this.level, staged: this.staged }); }
   get pending(): number { return this.staged && this.tree ? pendingCount(this.tree, this.staged) : 0; }
@@ -241,7 +265,7 @@ export class SkillBookComponent implements OnChanges {
   }
 
   // ── Tabs ──
-  openTab(id: TreeId | 'keys'): void { this.tab = id; this.card = null; this.picked = null; this.stoneRow = null; this.pinned = false; this.keyPick = null; this.keyDone = null; }
+  openTab(id: TreeId | 'keys'): void { this.tab = id; this.spread = 0; this.card = null; this.picked = null; this.stoneRow = null; this.pinned = false; this.keyPick = null; this.keyDone = null; }
   tabKey(i: number, ev: KeyboardEvent): void {
     const step = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
@@ -377,7 +401,7 @@ export class SkillBookComponent implements OnChanges {
   icon(id: string): SafeHtml {
     let h = this.icons.get(id);
     if (!h) {
-      h = this.sanitizer.bypassSecurityTrustHtml(`<svg viewBox="0 0 16 16" width="100%" height="100%" shape-rendering="crispEdges" aria-hidden="true">${SKILLS[id as SkillId]?.icon ?? ''}</svg>`);
+      h = this.sanitizer.bypassSecurityTrustHtml(SKILLS[id as SkillId] ? `<img class="skill-tile" src="${skillArt(id)}" alt="" draggable="false">` : '');
       this.icons.set(id, h);
     }
     return h;

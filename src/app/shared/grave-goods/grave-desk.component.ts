@@ -55,7 +55,7 @@ interface DeskRow { id: string; name: string; rarity: string; art: string; line:
     .gd__icon { width: 36px; height: 36px; display: grid; place-items: center; background: var(--obsidian-0); }
     .gd__icon img { width: 32px; height: 32px; image-rendering: pixelated; }
     .gd__body { display: grid; gap: 2px; min-width: 0; }
-    .gd__body b { font: 700 13px var(--font-game); letter-spacing: .04em; }
+    .gd__body b { font: 700 13px var(--cozy-font-read); letter-spacing: .04em; }
     .gd__row[data-rarity='rare'] .gd__body b { color: var(--cozy-loot-rare); }
     .gd__row[data-rarity='epic'] .gd__body b { color: var(--cozy-loot-epic); }
     .gd__row[data-rarity='legendary'] .gd__body b { color: var(--cozy-loot-legendary); }
@@ -65,11 +65,11 @@ interface DeskRow { id: string; name: string; rarity: string; art: string; line:
       min-height: 44px; padding: 6px 12px; border: 0; border-radius: 0; cursor: pointer;
       background: color-mix(in srgb, var(--adventure-hud-gold) 30%, var(--obsidian-2)); color: var(--adventure-parchment);
       box-shadow: 0 -2px 0 0 var(--gold-bright), 0 2px 0 0 var(--gold-bright), -2px 0 0 0 var(--gold-bright), 2px 0 0 0 var(--gold-bright);
-      font: 600 12px var(--font-game); letter-spacing: .04em; white-space: nowrap;
+      font: 600 12px var(--cozy-font-read); letter-spacing: .04em; white-space: nowrap;
     }
     .gd__act:disabled { opacity: .5; cursor: not-allowed; }
     .gd__act:focus-visible { outline: 2px solid var(--adventure-hud-gold); outline-offset: 2px; }
-    .gd__done { font: 600 12px var(--font-game); letter-spacing: .06em; text-transform: uppercase; color: var(--adventure-hud-gold); }
+    .gd__done { font: 600 12px var(--cozy-font-read); letter-spacing: .06em; text-transform: uppercase; color: var(--adventure-hud-gold); }
   `],
 })
 export class GraveDeskComponent implements OnChanges, OnDestroy {

@@ -50,7 +50,7 @@
 /* The step's words ("Step 1 of 7") make way for the text: the bar under the chip carries the count, a 1/7 badge names it. */
 .stage--thumb .guide:not(.guide--open) .guide-text b { display: none; }
 .stage--thumb .guide:not(.guide--open) .guide-text[data-step]::before { content: attr(data-step); float: left; margin: 1px 6px 0 0; padding: 0 4px;
-  font: 700 11px/14px var(--cozy-font-read); color: var(--cozy-ink); background: var(--cozy-brass-hi); box-shadow: 0 0 0 1px var(--cozy-wood-0); }
+  font: 700 11px/14px var(--cozy-font-read); color: var(--cozy-wood-0); background: var(--cozy-brass-hi); box-shadow: 0 0 0 1px var(--cozy-wood-0); }
 .stage--thumb .guide:not(.guide--open) .guide-go { flex: none; width: 44px; min-width: 44px; height: 40px; min-height: 0 !important; padding: 0 !important; font-size: 0 !important; display: grid; place-items: center; }
 .stage--thumb .guide:not(.guide--open) .guide-go::before { content: "▸"; font: 700 20px/1 var(--cozy-font-read); }
 /* The 4 px progress bar along the chip's foot: it carries the step count. */
@@ -93,7 +93,7 @@
 .stage--thumb.stage--chat .td-chat__say { flex: none; gap: 6px; }
 .stage--thumb.stage--chat .td-chat__say input { min-height: 44px !important; font: 500 16px var(--cozy-font-read) !important; background: var(--cozy-well); box-shadow: inset 0 0 0 2px var(--cozy-wood-1); }
 .stage--thumb.stage--chat .td-chat__say button, .stage--thumb.stage--chat .td-chat__join { min-height: 44px !important; min-width: 76px; padding: 0 14px !important; border: 0 !important; border-radius: 0 !important;
-  font: 400 15px/1 var(--font-pixel) !important; color: var(--cozy-ink) !important; background: var(--cozy-brass-hi) !important; box-shadow: var(--px-btn-rim) !important; }
+  font: 400 15px/1 var(--font-pixel) !important; color: var(--cozy-glow) !important; background: var(--cozy-go) !important; box-shadow: var(--cozy-go-rim) !important; }
 .stage--thumb.stage--chat .td-chat__join { flex: none; width: 100%; }
 
 /* ── The satchel on a portrait phone (§A.3): a full-screen sheet, Bag | Worn | Nearby, the grid as two 5-column pages ──
@@ -119,7 +119,7 @@
 .book-tab.is-on { background: var(--cozy-wood-3); box-shadow: var(--px-btn-rim), inset 0 0 0 2px var(--cozy-brass-hi); }
 .book-tab.is-drop-over { box-shadow: var(--px-btn-rim), inset 0 0 0 3px var(--cozy-glow); }
 .book-tab__n, .book-face .book-tab__n { position: absolute; top: -6px; right: -4px; min-width: 18px; height: 18px; padding: 0 3px; display: grid; place-items: center;
-  font: 700 11px/1 var(--cozy-font-read); color: var(--cozy-ink); background: var(--cozy-brass-hi); box-shadow: 0 0 0 2px var(--cozy-wood-0); }
+  font: 700 11px/1 var(--cozy-font-read); color: var(--cozy-wood-0); background: var(--cozy-brass-hi); box-shadow: 0 0 0 2px var(--cozy-wood-0); }
 .book-face { position: relative; }
 .book--thumb .book-body { flex: 1 1 auto; min-height: 0; display: flex !important; flex-direction: column; gap: 4px !important; overflow: auto; padding: 0 !important; }
 .book--thumb[data-bag-tab='bag'] .book-body { overflow: hidden; }
@@ -168,7 +168,7 @@
 .book--thumb .d2tip.d2tip--pinned.d2tip--sheet.d2tip--top { top: calc(10px + 52px + env(safe-area-inset-top, 0px)) !important; bottom: auto !important; }
 .book--thumb .d2tip--sheet .d2tip__title .d2tip__against { align-self: flex-start; margin: 4px 0 0; }
 .d2tip__verdict { margin: 0 32px 6px 0; font: 700 13px/1.3 var(--cozy-font-read); color: var(--cozy-glow); }
-.d2tip__verdict[data-tone='down'] { color: var(--cozy-berry); }
+.d2tip__verdict[data-tone='down'] { color: var(--cozy-warn); }
 .d2tip__verdict[data-tone='up'] { color: var(--cozy-leaf); }
 .d2tip__against { min-height: 44px; margin-left: 6px; padding: 0 8px; border: 0; cursor: pointer; font: 600 12px/1 var(--cozy-font-read); color: var(--cozy-cream);
   background: var(--cozy-wood-2); box-shadow: var(--px-btn-rim); }
@@ -195,7 +195,7 @@
 .near-rot > i { display: block; height: 100%; width: max(4px, calc(var(--rot, 0) * 100%)); background: var(--cozy-brass-hi); }
 .near-rot.is-late > i { background: var(--cozy-berry); }
 .near-all, .near-walk, .near-row__exp { flex: none; min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 0; cursor: pointer; font: 400 14px/1 var(--font-pixel); }
-.near-all { color: var(--cozy-ink); background: var(--cozy-brass-hi); box-shadow: var(--px-btn-rim); }
+.near-all { color: var(--cozy-glow); background: var(--cozy-go); box-shadow: var(--cozy-go-rim); }
 .near-all:disabled, .near-card__take:disabled { filter: grayscale(1); opacity: .55; cursor: not-allowed; }
 .near-walk, .near-row__exp { color: var(--cozy-cream); background: var(--cozy-wood-2); box-shadow: var(--px-btn-rim); }
 .near-row__exp[aria-expanded='true'] i { display: inline-block; rotate: 90deg; }
@@ -205,7 +205,7 @@
   outline: 2px solid var(--rim, var(--cozy-loot-material)); outline-offset: -2px; }
 .near-cell.is-sel { outline-width: 3px; background: color-mix(in srgb, var(--cozy-brass-hi) 28%, var(--cozy-plate)); }
 .near-cell img { max-width: 40px; max-height: 40px; image-rendering: pixelated; pointer-events: none; }
-.near-cell em { font: 700 12px var(--font-pixel); font-style: normal; color: var(--cozy-cream); }
+.near-cell em { font: 700 12px var(--cozy-font-read); font-style: normal; color: var(--cozy-cream); }
 .near-cell b { position: absolute; right: 3px; bottom: 2px; font: 700 11px/1 var(--cozy-font-read); color: var(--cozy-cream); text-shadow: 1px 1px 0 var(--cozy-wood-0); }
 .near-card { position: sticky; bottom: 0; z-index: 3; padding: 8px 10px 10px; background: var(--cozy-wood-0); box-shadow: 0 0 0 2px var(--rim, var(--cozy-loot-material)); }
 .near-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

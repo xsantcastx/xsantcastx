@@ -38,7 +38,11 @@ test('the book on a desk: rows and marks, staged until Accept, Cancel undoes, a 
   // The Warlock's three pages and the Common page, Ember open; one row a skill, in the order they open.
   await expect(page.locator('.book__tab:not(.book__tab--keys)')).toHaveCount(4);
   await expect(page.locator('[data-book-tab="ember"]')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.brow')).toHaveCount(7);   // Ember: six shipped rows and S9's Kiln Breath
+  // Ember: six shipped rows on the first spread, S9's Kiln Breath on the next (the book turns pages, it never scrolls).
+  await expect(page.locator('.brow')).toHaveCount(6);
+  await page.locator('[data-book-next]').click();
+  await expect(page.locator('.brow')).toHaveCount(1);
+  await page.locator('[data-book-prev]').click();
   await expect(page.locator('.brow').first()).toHaveAttribute('data-row', 'ember-bolt');
   await expect(page.locator('.brow[data-row="ember-bolt"] .brow__rank b')).toHaveText('r 1/20');
   await expect(page.locator('.brow[data-row="meteor"] .brow__name small')).toHaveText('Opens at level 24');
@@ -139,7 +143,7 @@ test.describe('the book on a phone', () => {
   test.use({ hasTouch: true, isMobile: true });
 
   for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }]) {
-    test(`${size.width}×${size.height}: the book scrolls in its window; the last row's marks and Accept are reached and pressed`, async ({ page }) => {
+    test(`${size.width}×${size.height}: the book turns pages instead of scrolling; the last row's marks and Accept are reached and pressed`, async ({ page }) => {
       test.setTimeout(120_000);
       await page.setViewportSize(size);
       await open(page, { level: 30, key: false });
@@ -148,8 +152,13 @@ test.describe('the book on a phone', () => {
       else await page.locator('[data-hb="spellbook"]:visible, .td-dock button[title*="(K)"]:visible').first().tap();
       await expect(page.locator('.sbook .book')).toBeVisible();
       const scroll = page.locator('.sbook .book__scroll');
-      // The page is longer than the window: it scrolls inside it (not the whole screen).
-      expect(await scroll.evaluate(e => e.scrollHeight > e.clientHeight)).toBe(true);
+      // The tree is longer than the window: it has pages, and no page scrolls.
+      const next = page.locator('[data-book-next]');
+      await expect(next).toBeEnabled();
+      expect(await scroll.evaluate(e => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+      // On to the last page with an open row.
+      const openRows = page.locator('.brow:has(.brow__plus)');
+      while (await next.isEnabled()) { await next.tap(); if (!(await openRows.count())) { await page.locator('[data-book-prev]').tap(); break; } }
       // The last open row on the page (S9's rows past level 30 sit locked below it): a rank, then its first mark (a tap
       // picks it and shows its card; the card's Take takes it).
       const last = page.locator('.brow:has(.brow__plus)').last();
@@ -162,8 +171,7 @@ test.describe('the book on a phone', () => {
       await expect(page.locator(`.bcard[data-card="${id}.a1"]`)).toBeVisible();
       await page.locator('.bcard__act').tap();
       await expect(mark).toHaveClass(/bmark--pending/);
-      // Scrolled to its very end, the book's foot is on screen: Accept is what a tap there hits.
-      await scroll.evaluate(e => { e.scrollTop = e.scrollHeight; });
+      // The book's foot is on screen: Accept is what a tap there hits.
       const accept = page.locator('[data-book-accept]');
       const box = (await accept.boundingBox())!;
       expect(box.y + box.height).toBeLessThanOrEqual(size.height);
