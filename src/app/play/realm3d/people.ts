@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { animateUndeadModel, fallModel, modelRig, playLegs, playUpper, WarModels } from '../../warfare/client/models';
 import type { UndeadKind } from '../../warfare/sim/zombies';
 import { type FigureIn, type FrameIn, U } from './frame';
+import type { Gore } from './gore';
 import { hash } from './scatter';
 import { bareBones } from './skeleton';
 
@@ -41,7 +42,9 @@ const MOBS: readonly [RegExp, Look][] = [
 /** What moves from the waist up; the legs have their own clip. */
 const UPPER = /^(spine|chest|neck|head|shoulder|upper_arm|forearm|hand|weapon|gun)/;
 
-interface Body { fig: Group; kind: string; x: number; z: number; turn: number; speed: number; blow: number; swing: number; seen: number; fell?: boolean }
+/** Nothing in them to spill. */
+const DRY = /^(bone-|raised-skeleton|the-uncounted|drowned-knight)|golem|sentinel|wisp|wraith|colossus|anvil/;
+interface Body { fig: Group; kind: string; x: number; z: number; turn: number; speed: number; blow: number; swing: number; seen: number; hp?: number; dry?: boolean }
 
 export class People {
   private readonly bodies = new Map<object, Body>();
@@ -51,7 +54,7 @@ export class People {
   private tick = 0;
   private folk = 0;
   ready: Promise<void>;
-  constructor(private readonly stage: Group) { this.ready = this.load(); }
+  constructor(private readonly stage: Group, private readonly gore: Gore) { this.ready = this.load(); }
 
   private async load(): Promise<void> {
     const m = await WarModels.wardrobe(), gltf = new GLTFLoader(), arm = (n: string) => gltf.loadAsync(`assets/realms3d/${n}.glb`).then(g => { g.scene.traverse(o => { if ((o as Mesh).isMesh) o.castShadow = true; }); return g.scene as Object3D; }).catch(() => null);
@@ -63,7 +66,7 @@ export class People {
 
   private make(f: FigureIn): { fig: Group; kind: string } | null {
     const m = this.models!;
-    if (f.kind === 'hero') {
+    if (f.kind === 'hero' || f.kind === 'peer') {
       const fig = m.soldier(m.loaded(HERO));
       // The Keeper must read at a glance: the same steel, polished.
       fig.traverse(o => { const q = o as SkinnedMesh; if (q.isSkinnedMesh && /gravewarden/.test(q.name)) q.material = this.dyed(q.material as MeshStandardMaterial, /cape|legs/.test(q.name) ? '#8a2a22' : '#b8b0a4', /cape|legs/.test(q.name) ? 3.2 : 2); });
@@ -142,7 +145,9 @@ export class People {
         made.fig.scale.multiplyScalar(LIFE);
         b = { ...made, x, z, turn: q.face < 0 ? Math.PI * 0.75 : -Math.PI * 0.25, speed: 0, blow: q.blow ?? 0, swing: 0, seen: 0 };
         if (q.kind === 'hero') b.turn = -Math.PI * 0.42;
+        b.hp = q.hp; b.dry = DRY.test(q.id);
         this.bodies.set(q.ref, b);
+        if (q.kind === 'corpse' && !b.dry) this.gore.spill(x, z, 3.4, f.time, 1.2);
         this.stage.add(b.fig);
         if (q.kind === 'corpse') { fallModel(b.fig, 'stand', 'die'); modelRig(b.fig)!.mixer.update(9); }
       }
@@ -153,6 +158,7 @@ export class People {
       if (step > 0.004 && step < 2) { const want = -Math.atan2(dz, dx), d = Math.atan2(Math.sin(want - b.turn), Math.cos(want - b.turn)); b.turn += d * Math.min(1, f.dt * 12); }
       b.fig.position.set(x, 0, z);
       b.fig.rotation.y = b.turn;
+      if (q.hp !== undefined) { if (b.hp !== undefined && q.hp < b.hp && !b.dry) this.gore.spill(x + (Math.random() - 0.5) * 0.9, z + (Math.random() - 0.5) * 0.9, 1.1 + Math.random() * 0.9, f.time); b.hp = q.hp; }
       const hit = (q.blow ?? 0) !== b.blow;
       b.blow = q.blow ?? 0;
       if (q.kind !== 'corpse') this.move(b, hit, f.dt);

@@ -161,6 +161,18 @@ const SIMPLE: readonly [RegExp, (m: Mason, n: number) => void][] = [
   [/^statue-broken$/, m => { m.box(0, 0, 0, 1.2, 0.9, 1.2, 'blocks', 0.9); m.turned(0, 0.9, 0, [[0.45, 0], [0.36, 0.5], [0.28, 1.1], [0.36, 1.5], [0.1, 1.7]], 9, 'blocks', 1.05); }],
   [/^cage$/, m => { for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; m.beam([Math.sin(a) * 0.55, 0.1, Math.cos(a) * 0.55], [Math.sin(a) * 0.5, 2, Math.cos(a) * 0.5], 0.05, 'iron', 1.5); } m.turned(0, 0, 0, [[0.62, 0], [0.62, 0.1], [0, 0.1]], 12, 'iron', 1.4); m.turned(0, 2, 0, [[0.56, 0], [0.1, 0.45]], 12, 'iron', 1.4); }],
   [/^ladder/, m => { for (const x of [-0.3, 0.3]) m.beam([x, 0, 0.3], [x, 3.6, -0.3], 0.09); for (let y = 0.3; y < 3.5; y += 0.38) m.beam([-0.3, y, 0.3 - y / 6], [0.3, y, 0.3 - y / 6], 0.06, 'timber', 1.3); }],
+  [/^table$/, m => { m.box(0, 0.86, 0, 1.5, 0.09, 0.95, 'planks', 1.4); for (const x of [-0.62, 0.62]) for (const z of [-0.36, 0.36]) m.box(x, 0, z, 0.11, 0.86, 0.11, 'timber', 1.2); m.turned(0.3, 0.95, 0.1, [[0.06, 0], [0.08, 0.16], [0.07, 0.2], [0.05, 0.2]], 8, 'iron', 2.4); m.turned(-0.3, 0.95, -0.1, [[0.05, 0], [0.16, 0.04], [0.17, 0.06], [0, 0.04]], 10, 'clay', 0.9); m.turned(0, 0.95, 0.2, [[0.03, 0], [0.03, 0.16], [0, 0.17]], 6, 'plaster', WARM, 0.8); }],
+  [/^counter$/, m => { m.box(0, 0, 0, 1.6, 1.05, 0.6, 'planks', 1); m.box(0, 1.05, 0, 1.75, 0.1, 0.78, 'planks', 1.5); for (const x of [-0.4, 0, 0.45]) m.turned(x, 1.15, 0, [[0.06, 0], [0.1, 0.12], [0.04, 0.24], [0.05, 0.3]], 8, 'clay', 1); }],
+  [/^shelf$/, m => { m.box(0, 0, -0.1, 1.5, 2.5, 0.08, 'planks', 0.7); for (const x of [-0.74, 0.74]) m.box(x, 0, 0.08, 0.08, 2.5, 0.42, 'planks', 1); for (let i = 0; i < 5; i++) { const y = 0.1 + i * 0.58; m.box(0, y, 0.08, 1.5, 0.06, 0.4, 'planks', 1.3); if (i < 4) for (let x = -0.62; x < 0.62; x += 0.13) if (m.rnd() > 0.2) m.box(x, y + 0.06, 0.1, 0.1, 0.24 + m.rnd() * 0.14, 0.26, 'cloth', DYES[Math.floor(m.rnd() * 5)].map(v => v * 1.5)); } }],
+  [/^bed/, m => { m.box(0, 0.12, -0.9, 1.3, 0.3, 2.3, 'timber', 1.2); m.box(0, 0.42, -0.9, 1.2, 0.2, 2.2, 'cloth', [0.9, 0.84, 0.7]); m.box(0, 0.5, -0.6, 1.26, 0.17, 1.55, 'cloth', DYES[0].map(v => v * 1.5)); m.box(0, 0.6, -1.75, 0.8, 0.16, 0.36, 'cloth', [1.2, 1.15, 1]); m.box(0, 0, -2.05, 1.4, 1.3, 0.1, 'planks', 1.2); }],
+  [/^(cave-mouth|mine-shaft|crypt-door|barrow-door|sealed-door|temple-gate|forge-gate)/, m => {
+    // A way under the ground: two rough piers, a lintel, the dark between them.
+    for (const x of [-1.05, 1.05]) m.box(x, 0, -0.3, 0.7, 2.9, 0.9, 'blocks', 0.8, { taper: 0.12 });
+    m.box(0, 2.75, -0.3, 3, 0.55, 1, 'blocks', 0.9, { taper: 0.05 }); m.box(0, 3.3, -0.4, 2.1, 0.4, 0.8, 'blocks', 0.75, { taper: 0.3 });
+    m.quad([-0.8, 0, -0.1], [0.8, 0, -0.1], [0.8, 2.8, -0.1], [-0.8, 2.8, -0.1], 'iron', 0.02); m.box(0, 0, 0.35, 1.8, 0.14, 0.5, 'blocks', 0.8);
+    for (const x of [-1.05, 1.05]) m.box(x, 0, -1, 1.2, 2.2 + m.rnd(), 1.1, 'fieldstone', 0.6, { taper: 0.4, turn: m.rnd() });
+    lantern(m, 0.75, 2.2, 0.15);
+  }],
   [/^stairs/, (m) => { for (let i = 0; i < 6; i++) m.box(0, 0, 0.3 - i * 0.3, 1.5, 0.12 + i * 0.16, 0.32, 'blocks', 0.9); }],
 ];
 

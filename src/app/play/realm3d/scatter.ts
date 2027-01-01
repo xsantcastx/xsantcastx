@@ -136,6 +136,8 @@ export class Props {
     for (const [k, c] of this.crowds) if (!by.has(k)) c.put([]);
   }
   private readonly shapes = new Map<string, BufferGeometry | null>();
+  /** Is there a model for it? */
+  has(key: string): boolean { return !!key && (CAST.some(([re]) => re.test(key)) || !!this.built(key)); }
   private built(key: string): BufferGeometry | null {
     let g = this.shapes.get(key);
     if (g === undefined) this.shapes.set(key, g = build(key));

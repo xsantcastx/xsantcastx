@@ -42,7 +42,7 @@ export class GroundSheet {
         .replace('#include <common>', `#include <common>
           ${surfaceGlsl(sf)}
           uniform sampler2D gdWhat; uniform float gdTime; varying vec3 gdAt;
-          vec3 gdN; float gdRough; float gdWet = 0.0;
+          vec3 gdN; float gdRough; float gdWet = 0.0; float gdShut = 0.0;
           void gdLay(int id, float w, vec2 p, vec2 px, vec2 py, inout vec4 c, inout vec4 f, inout float sum) {
             if (w < 0.006) return;
             float k = 0.9 / SF_SPAN[id];
@@ -95,12 +95,12 @@ export class GroundSheet {
             land = mix(land, mix(land * 0.5, vec3(0.008, 0.016, 0.02), smoothstep(0.58, 0.85, wet)), deep);
             slope = mix(slope, r1 * 0.16, deep); gdRough = mix(gdRough, 0.24, deep); gdWet = deep;
           }
-          land *= 1.0 - 0.985 * smoothstep(0.55, 0.95, shut);
+          gdShut = smoothstep(0.55, 0.95, shut); land *= 1.0 - 0.99 * gdShut;
           gdN = normalize(vec3(slope.x, 1.0, -slope.y));
           diffuseColor.rgb = land;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gdRough;')
         .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gdN, 0.0)).xyz);')
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.5)) * (1.0 - 0.8 * gdWet);\nreflectedLight.indirectSpecular *= mix(0.5, 0.1, gdWet);');
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(0.5)) * (1.0 - 0.8 * gdWet);\nreflectedLight.indirectSpecular *= mix(0.5, 0.1, gdWet) * (1.0 - gdShut); reflectedLight.directSpecular *= 1.0 - gdShut;');
     };
     this.mesh = new Mesh(new PlaneGeometry(90, 90).rotateX(-Math.PI / 2), mat);
     this.mesh.receiveShadow = true;

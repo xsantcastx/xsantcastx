@@ -26,10 +26,10 @@ import { organic, paintFieldTile } from './td-terrain';
 import { castShadow } from './td-shade';
 import { AURA_LOOKS, AuraFx, rimGlow, type AuraLook, type AuraLookId } from './td-aura';
 // The art-direction prototype (td-artopt.ts, docs/handoff/artopt/): only reachable with ?artopt= in an automated browser.
-import { offerClassic, onGraphics, optCamera, optHdFigures, optHdWorld, optIso, optReal } from './td-artopt';
+import { offerClassic, onGraphics, optCamera, optHdFigures, optHdWorld, optForced, optIso, optReal, realTooSlow } from './td-artopt';
 import { IsoQueue, isoFlat, isoOf, isoProp, lightPass, worldOfIso } from './td-iso';
 import type { RealmView } from '../realm3d/realm-view';
-import type { FigureIn } from '../realm3d/frame';
+import type { FigureIn, GlowIn } from '../realm3d/frame';
 import { behindCrown, crownFade, drawContact, inBarReach, drawIsoArt, drawIsoIcon, drawIsoShadow, fenceJoins, isoArt, isoIcon, isoPartDepth, isoParts, isoPropBakes, isoPropPixels, isoPropsBusy, isoPropsFrame } from './td-iso-props';
 import { IsoFloorFx, airFoot, liftShadow } from './td-iso-fx';
 import { layBoss, layDressing, layFight } from './td-iso-fx-show';
@@ -72,6 +72,17 @@ export const MEND_PER_SEC = 6;
 /** The out-of-fight mend now (life a second): 6 after 4 s unhurt, none while a curse's drain outweighs regeneration. */
 export function outOfFightMend(regen: number, unhurtSecs: number): number { return regen >= 0 && unhurtSecs > 4 ? MEND_PER_SEC : 0; }
 
+/** What each spell's picture is made of in the 3D view: its colour, its breadth in metres, its sparks a frame. */
+const EFFECT_GLOW: Readonly<Partial<Record<Effect['kind'], readonly [string, number, number]>>> = {
+  'wave': ['#ff8a35', 2.6, 4], 'heal': ['#7fe08a', 1.4, 1], 'drain': ['#c03a4a', 1, 1], 'curse': ['#b06bff', 1.6, 1.5], 'ward': ['#9fd8ff', 1.6, 1],
+  'bolt-hit': ['#ff8a35', 1.3, 4], 'raise': ['#9a7bff', 1.6, 2], 'spark': ['#ffe0a0', 0.6, 2], 'pulse': ['#b06bff', 1, 1], 'crit': ['#fff2c8', 1.1, 4],
+  'flash': ['#e8e1cf', 1.2, 2], 'pillar': ['#ffd27a', 2.8, 4], 'cinder': ['#ff7a2a', 1, 2], 'flame': ['#ff7a2a', 1.2, 1], 'meteor': ['#ff6a1e', 2.2, 4],
+  'brand': ['#ff8a35', 1.2, 3], 'bash': ['#ffe0a0', 1, 3], 'oath': ['#ffd27a', 2, 2], 'cry': ['#ffb347', 2, 2], 'vow': ['#ffd27a', 2, 2],
+  'kindle-hit': ['#ffd27a', 1.3, 4], 'lamp-flash': ['#ffe9b0', 2.8, 3], 'banish': ['#ffe9b0', 2.2, 3], 'hearthglow': ['#ffc870', 2, 1.5],
+  'lward': ['#ffe0a0', 1.6, 1], 'lward-break': ['#ffe0a0', 1.8, 4], 'wisp-call': ['#ffe0a0', 1.2, 2], 'beacon-plant': ['#ffd27a', 1.8, 2], 'dawn-rise': ['#ffe9b0', 3.4, 4], 'lastlight': ['#ffe9b0', 3, 3],
+  'command': ['#8fe060', 1, 1], 'wild-call': ['#8fe060', 1.6, 2], 'trap-spring': ['#ffe0a0', 1, 3], 'rootwalk': ['#8fe060', 1.4, 1],
+  'lc-chain': ['#a8c8ff', 1.4, 4], 'lc-strike': ['#a8c8ff', 2.6, 4], 'lc-cone': ['#ff7a2a', 1.6, 4], 'lc-quake': ['#ffb347', 1.6, 2], 'lc-rime': ['#8fd0ff', 1.6, 1], 'lc-glim': ['#ffe0a0', 1.4, 1],
+};
 /** The most creatures the minimap marks at once (owner's player notes 2026-10-21: "cap the count for performance"). */
 /** Seconds of the Keeper standing still after which the pet stops strolling and settles beside him (td-roam). */
 const PET_SETTLE = 14;
@@ -107,7 +118,7 @@ import { nearbyList, nearbySig, stackName, type LooseDrop, type NearbyContainer,
 import { heapOffset, pileAt, pilesOf, tileCentre, tileKey } from './td-ground-pile';
 import type { PileRow } from '../engine/engine.model';
 import { corpseSize, corpseSprite, flyDots } from './td-corpse-art';
-import { BOSS_TELL, CALL_TELL, CHANT_SECS, CHARGE_HIT, MOBS, MobSystem, mobScale, setMobScaleCap, PICK_REACH, RAISED_SKELETON, minionPalId, mobCell, mobSheet, windsUp, type AllyNear, type Drop, type Minion, type Mob } from './td-mobs';
+import { BOSS_TELL, CALL_TELL, CHANT_SECS, CHARGE_HIT, MOBS, MobSystem, mobScale, setMobScaleCap, PICK_REACH, RAISED_SKELETON, minionPalId, mobCell, mobSheet, windsUp, type AllyNear, type Drop, type Effect, type Minion, type Mob } from './td-mobs';
 import type { AllyClaim } from '../world/ally-claims';
 /** S5: the Keepers within this many tiles are the heals' and guards' allies; at most this many ally claims a send. */
 const ALLY_SEEN_TILES = 14;
@@ -747,6 +758,12 @@ export class TopDownEngine {
       boss: () => layBoss(this.mobs, this.player),
       dress: () => this.level instanceof HandLevel ? layDressing((this.level as unknown as { objects: TdObject[] }).objects, this.player) : 0,
       freeze: (on: boolean) => { this.fxFreeze = on; },
+      // The 3D view's photographs: every creature near bleeds a third of its life away; the `n` nearest fall.
+      wound: (n: number) => {
+        const p = this.player, near = this.mobs.mobs.filter(m => m.hp > 0 && Math.hypot(m.x - p.x, m.y - p.y) < 220).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+        near.forEach((m, i) => { m.hp = i < n ? 0 : Math.max(1, m.hp * .66); if (i < n) this.mobs['kill'](m); });
+        return near.length;
+      },
       // S9's photographs (e2e/td-s9-shots.spec.ts): the given rows at their rank (the Keeper's own calling), a full purse
       // of mana, the nearest creature targeted, and the row cast. Returns why not, or null.
       cast: (ranks: Record<string, number>, id: string, marks: Record<string, number> = {}) => {
@@ -5116,7 +5133,7 @@ export class TopDownEngine {
     }
     // A task giver's head mark: '!' a task on offer, '?' one to hand in (MapleStory), seen from across the square.
     for (const k of this.keepers) { const m = k.kid ? this.taskMarks[k.kid] : undefined; if (m && this.level === this.world && inView(k.x, k.y)) { this.at(k.x, k.y); this.headMark(m, k.x, k.y - (Math.hypot(this.player.x - k.x, this.player.y - k.y) < 90 ? up(54) : up(44))); } }
-    this.drawEffects();
+    if (this.real && optReal()) this.asLight(() => this.drawEffects()); else this.drawEffects();
     this.drawSeek();
     this.drawFightUi(inView);
     // A giver standing on their own already wears their name: no second plate.
@@ -6863,6 +6880,20 @@ export class TopDownEngine {
   // ── Real 3D (play/realm3d; docs/handoff/realm-3d.md) ──
   private real: RealmView | null = null;
   private realAsked = false;
+  /** The light of every spell in the air, for the 3D view: what flies, what bursts, what is being blessed. */
+  private realGlows(): GlowIn[] {
+    const m = this.mobs, out: GlowIn[] = [], TONE: Readonly<Record<string, string>> = { fire: '#ff7a2a', breath: '#ff6a1e', ink: '#8a5cff', shard: '#7fc8ff', spore: '#8fe060', arcane: '#b06bff', cold: '#8fd0ff' };
+    for (const b of m.bolts) out.push({ x: b.x, y: b.y + (b.lift ?? 22), up: 1.3, color: b.mage ? TONE[b.mage] ?? '#e8e1cf' : b.lamp ? '#ffe0a0' : '#ff8a35', k: 1, size: 0.9, sparks: 1.2 });
+    for (const q of m.shots) if (TONE[q.kind]) out.push({ x: q.x, y: q.y + (q.lift ?? 0), up: 1, color: TONE[q.kind], k: 0.9, size: 0.8, sparks: 1 });
+    for (const e of m.effects) {
+      if (e.age < 0) continue;
+      const g = EFFECT_GLOW[e.kind], t = e.age / e.life;
+      if (g) out.push({ x: e.x, y: e.y, up: 0.9, color: g[0], k: Math.max(0, 1 - t), size: g[1], sparks: t < 0.35 ? g[2] : 0 });
+    }
+    return out;
+  }
+  private readonly peerRefs = new Map<string, object>();
+  private peerRef(id: string): object { let r = this.peerRefs.get(id); if (!r) this.peerRefs.set(id, r = {}); return r; }
   /** Blows the Keeper has struck, and the swing timer last frame. */
   private realBlows = 0;
   private realAct = 0;
@@ -6873,8 +6904,10 @@ export class TopDownEngine {
   private drawReal(): boolean {
     if (!this.realAsked) {
       this.realAsked = true;
-      void import('../realm3d/realm-view').then(m => { this.real = new m.RealmView(); }).catch(e => console.warn('3D view did not load', e));
+      void import('../realm3d/realm-view').then(m => { this.real = new m.RealmView(optForced()); }).catch(e => console.warn('3D view did not load', e));
     }
+    // Too slow for this device even at its lightest: the isometric picture from here on (this visit).
+    if (this.real?.tooSlow) { this.real.dispose(); this.real = null; realTooSlow(); return false; }
     const view = this.real, L = view?.ready ? this.isoLayer() : null;
     if (!view || !L) return false;
     this.isoLook();
@@ -6888,36 +6921,30 @@ export class TopDownEngine {
     const surface = this.level === this.world, things = this.visible.map(o => ({ key: spriteKey(o.sprite()) ?? '', x: o.x, y: o.y }));
     if (surface) for (const h of this.hearths) things.push({ key: this.hearthLit.has(h.id) ? 'hearth' : 'hearth-cold', x: h.x, y: h.y });
     for (const f of this.gather.fires) if (f.lv === this.level.id) things.push({ key: 'hearth', x: f.x, y: f.y });
-    const figures: FigureIn[] = [{ ref: p, kind: 'hero', id: 'hero', x: p.x, y: p.y, face: p.face, blow: this.realBlows }];
+    const figures: FigureIn[] = [{ ref: p, kind: 'hero', id: 'hero', x: p.x, y: p.y, face: p.face, blow: this.realBlows, hp: this.hp }];
     if (surface) {
       for (const k of this.keepers) if (inView(k.x, k.y)) figures.push({ ref: k, kind: 'keeper', id: k.kid ?? k.name ?? 'keeper', x: k.x, y: k.y, face: k.face });
       for (const k of this.folk) if (inView(k.x, k.y)) figures.push({ ref: k, kind: 'folk', id: k.name ?? 'folk', x: k.x, y: k.y, face: k.face });
     }
-    for (const m of this.mobs.mobs) if (inView(m.x, m.y)) figures.push({ ref: m, kind: 'mob', id: m.def.id, x: m.x, y: m.y, face: m.face, blow: m.lungeAt ?? 0 });
+    for (const m of this.mobs.mobs) if (inView(m.x, m.y)) figures.push({ ref: m, kind: 'mob', id: m.def.id, x: m.x, y: m.y, face: m.face, blow: m.lungeAt ?? 0, hp: m.hp });
+    for (const m of this.mobs.minions) if (inView(m.x, m.y)) figures.push({ ref: m, kind: 'mob', id: 'raised-skeleton', x: m.x, y: m.y, face: m.face });
+    for (const k of this.peers.drawn) if (inView(k.x, k.y)) figures.push({ ref: this.peerRef(k.id), kind: 'peer', id: k.id, x: k.x, y: k.y, face: k.face });
     for (const cp of this.mobs.remains) if (inView(cp.x, cp.y)) figures.push({ ref: cp, kind: 'corpse', id: cp.kind.id, x: cp.x, y: cp.y, face: cp.face });
     view.draw({
+      glows: this.realGlows(),
       cam: this.isoCam, level: surface ? this.world.continent : this.level.id, ground: (c, r) => this.level.ground(c, r), things, figures, hero: { x: p.x, y: p.y },
       dark: this.level.dark ? 1 : this.darkness, under: this.level.dark, time: this.time, dt: this.frameDt,
     });
-    // The world's own canvas lies under the 3D one; everything else is drawn on the overlay.
+    // The world's own canvas lies under the 3D one; what the view has no model for, and everything over the world, is
+    // drawn on the overlay by the isometric view's own code (drawIso below).
     L.light.style.display = 'none'; L.lit = true;
     this.isoUi();
-    const fallen = this.purseHere();
-    this.isoGroundFx();
-    this.plane(); this.gather.drawLine(this.ctx, p, this.time); this.gather.drawStrike(this.ctx, this.time, this.still);
-    this.drawJoystick();
-    this.drawWorldUi(inView, fallen);
-    if (surface || this.mobs.partyFx.length) this.drawPartyOver(inView, this.isoProj);
-    if (surface) this.drawPostArrows(true);
-    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-    this.drawScreenFx();
-    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-    this.ctx = this.worldCtx;
-    this.cam.x = W.x; this.cam.y = W.y;
+    this.drawIso(view);
     return true;
   }
 
-  private drawIso(): void {
+  /** The isometric picture; over the 3D view (`real`) only what that has no model for, and the effects, names and bars. */
+  private drawIso(real: RealmView | null = null): void {
     const c = this.ctx, s = this.scale, p = this.player, cw = this.canvas.width, ch = this.canvas.height, ic = this.isoCam;
     if (this.perf) { if (this.isoFlush) this.ctx.getImageData(0, 0, 1, 1); this.isoMark = performance.now(); this.isoProf[10]++; }
     // The isometric twins (td-iso-props.ts) bake on first sight, within this much of the frame.
@@ -6928,7 +6955,7 @@ export class TopDownEngine {
     const ground = this.isoGround ??= new IsoGround(this.isoSource);
     if (ground.gen !== this.isoGen) { ground.clear(); ground.gen = this.isoGen; }
     ground.bakeMs = 0;
-    if (!(this.isoSkip & 1)) ground.draw(c, ic.x, ic.y, ic.w, ic.h, s, Math.floor(this.time * 3) % 4);
+    if (!real && !(this.isoSkip & 1)) ground.draw(c, ic.x, ic.y, ic.w, ic.h, s, Math.floor(this.time * 3) % 4);
     this.groundView = null;
     this.prof(0);
     // On the floor, flat: decals and shadows, a Nightroad's planks, the ground effects, puddles, the fish under the water.
@@ -6938,7 +6965,7 @@ export class TopDownEngine {
     this.plane();
     const surface = this.level === this.world, lowDetail = envDetail() === 'low';
     if (!(this.isoSkip & 2)) {
-    this.drawShadows(visible, inView);
+    if (!real) this.drawShadows(visible, inView);
     this.prof(8);
     // Back onto the floor: the figures' shadows above leave the last one's upright anchor set, and everything below lies
     // on the projected ground (an open Nightroad's planks, auras, sigils, tells) — under that anchor it rode along with
@@ -6946,7 +6973,7 @@ export class TopDownEngine {
     this.plane();
     if (this.perf) this.isoFloorAt = c.getTransform();
     if (surface) this.darkLayer.drawGround(c, this.world.continent, (x, y) => inView(x, y, 32), this.isoDeck);
-    this.isoGroundFx();
+    if (real) this.asLight(() => this.isoGroundFx()); else this.isoGroundFx();
     this.prof(9);
     this.plane();
     if (surface) {
@@ -6961,10 +6988,11 @@ export class TopDownEngine {
     this.prof(1);
     const q = this.isoQ;
     q.reset();
-    this.isoQueueWalls();
+    if (!real) this.isoQueueWalls();
     const fallen = this.purseHere();
     for (const o of visible) {
       if (!inView(o.x, o.y, 120)) continue;
+      if (real?.has(spriteKey(o.sprite()) ?? '')) continue;
       const ip = o.id ? isoProp(o.id) : null;
       if (ip) { q.push(K.prop, (o.x + o.y - TILE / 2) / 2, o, 0, 0); continue; }
       const sp = o.sprite(), st = sp.iso ? isoStructure(sp) : null;
@@ -6984,10 +7012,10 @@ export class TopDownEngine {
       }
     }
     if (surface) {
-      for (const k of this.keepers) if (inView(k.x, k.y)) q.push(K.person, (k.x + k.y) / 2, k, 0);
-      for (const f of this.folk) if (inView(f.x, f.y)) q.push(K.person, (f.x + f.y) / 2, f, f.moving ? 1 : 0);
+      if (!real) for (const k of this.keepers) if (inView(k.x, k.y)) q.push(K.person, (k.x + k.y) / 2, k, 0);
+      if (!real) for (const f of this.folk) if (inView(f.x, f.y)) q.push(K.person, (f.x + f.y) / 2, f, f.moving ? 1 : 0);
       for (const h of this.hearths) {
-        if (inView(h.x, h.y)) q.push(K.hearth, (h.x + h.y) / 2, h);
+        if (!real && inView(h.x, h.y)) q.push(K.hearth, (h.x + h.y) / 2, h);
         const sh = h.shrine;
         if (sh && inView(sh.x, sh.y)) q.push(K.shrine, (sh.x + sh.y) / 2, sh);
       }
@@ -6996,12 +7024,12 @@ export class TopDownEngine {
         if (inView(x, y)) q.push(K.chalk, (x + y + .5) / 2, st, x, y);
       }
     }
-    for (const cp of this.mobs.remains) if (inView(cp.x, cp.y)) q.push(K.corpse, (cp.x + cp.y - 9) / 2, cp);
+    if (!real) for (const cp of this.mobs.remains) if (inView(cp.x, cp.y)) q.push(K.corpse, (cp.x + cp.y - 9) / 2, cp);
     for (const g of this.groundLoot()) if (inView(g.x, g.y)) q.push(K.drop, (g.x + g.y - 6) / 2, g);
     if (fallen && inView(fallen.x, fallen.y)) q.push(K.purse, (fallen.x + fallen.y) / 2, fallen);
     for (const g of this.gates.ends(this.time)) if (inView(g.x, g.y)) q.push(K.gate, (g.x + g.y - .5) / 2, g);
-    for (const m of this.mobs.mobs) if (inView(m.x, m.y)) q.push(K.mob, (m.x + m.y) / 2, m);
-    for (const k of this.mobs.minions) if (inView(k.x, k.y)) q.push(K.raised, (k.x + k.y) / 2, k);
+    if (!real) for (const m of this.mobs.mobs) if (inView(m.x, m.y)) q.push(K.mob, (m.x + m.y) / 2, m);
+    if (!real) for (const k of this.mobs.minions) if (inView(k.x, k.y)) q.push(K.raised, (k.x + k.y) / 2, k);
     for (const b of this.mobs.beacons) if (inView(b.x, b.y)) q.push(K.beacon, (b.x + b.y) / 2, b);
     for (const b of this.mobs.beasts) if (inView(b.x, b.y)) q.push(K.beast, (b.x + b.y) / 2, b);
     const pet = this.pet;
@@ -7021,13 +7049,13 @@ export class TopDownEngine {
         }
       }
       // Other Keepers: always under the local Keeper where they overlap.
-      for (const pp of this.peers.drawn) {
+      if (!real) for (const pp of this.peers.drawn) {
         if (!inView(pp.x, pp.y)) continue;
         const under = Math.abs(pp.x - p.x) < 18 && Math.abs(pp.y - p.y) < 36;
         q.push(K.peer, under ? Math.min((pp.x + pp.y) / 2, PY - .01) : (pp.x + pp.y) / 2, pp);
       }
     }
-    q.push(K.person, PY, p, p.moving ? 2 : 0);
+    if (!real) q.push(K.person, PY, p, p.moving ? 2 : 0);
     // What a tree's crown fades for (td-iso-props behindCrown): the Keeper, the target, and every hostile in view near
     // enough to wear its bar (inBarReach: the bar and the body read together, never a bar over a tree; Director, dirfix).
     // A town has none, so the Town scene pays nothing more.
@@ -7036,7 +7064,7 @@ export class TopDownEngine {
       add(p.x, p.y); if (tg) add(tg.x, tg.y);
       for (const m of this.mobs.mobs) if (m !== tg && inBarReach(m.x - p.x, m.y - p.y, !!m.elite && m.elite.role !== 'minion') && inView(m.x, m.y)) add(m.x, m.y);
       this.isoFadeN = n; this.isoFaded = 0; }
-    for (const f of this.gather.fires) if (f.lv === this.level.id && inView(f.x, f.y)) q.push(K.fire, (f.x + f.y) / 2, f);
+    if (!real) for (const f of this.gather.fires) if (f.lv === this.level.id && inView(f.x, f.y)) q.push(K.fire, (f.x + f.y) / 2, f);
     q.sort();
     this.prof(2);
     if (!(this.isoSkip & 4)) {
@@ -7067,11 +7095,10 @@ export class TopDownEngine {
     this.prof(4);
     // Mist, then the one light map (night, a dungeon's dark, an inn's warm dark), the eyes in the dark, the dark layer.
     const layers = this.isoLayers;
-    if (layers) layers.lit = false;
-    if (!(this.isoSkip & 16)) { this.drawFog(); this.drawLight(); }
+    if (layers && !real) layers.lit = false;
+    if (!real && !(this.isoSkip & 16)) { this.drawFog(); this.drawLight(); }
     // Over the light: on the UI layer when the light map is up (so the dark never dims a name), else on the world.
-    this.isoUi();
-    this.drawNightEyes(inView);
+    if (!real) { this.isoUi(); this.drawNightEyes(inView); }
     if (surface && this.world.continent === SEXTON_CONTINENT && pageShown(this.sexton.step, this.phaseNow)) {
       const px = SEXTON_PAGE.c * TILE + TILE / 2, py = SEXTON_PAGE.r * TILE + TILE - 3;
       if (inView(px, py, 40)) { this.isoAt(px, py); ledgerPage(this.ctx, px, py, 1, this.time, this.still); }
@@ -7095,6 +7122,7 @@ export class TopDownEngine {
     this.ctx = this.worldCtx;
     this.cam.x = W.x; this.cam.y = W.y;
     c.setTransform(1, 0, 0, 1, 0, 0);
+    if (real) return;
     // The ring round the view baked ahead of the walk (and the view's water frames), inside the frame's budget.
     this.prof(6);
     // The budget: what is left of ISO_FRAME_MS since the frame began (the canvas still has to be rasterised after this),
@@ -7112,6 +7140,28 @@ export class TopDownEngine {
   }
   /** The floor projector (td-iso-fx.ts): the ground effects' world pixels laid as crisp iso pixels. */
   private readonly isoFloorFx = new IsoFloorFx();
+  private soft: HTMLCanvasElement[] = [];
+  /**
+   * 3D view: pixel-painted magic (rings, tells, bursts) laid as light. It is painted aside, melted through a small copy
+   * and added to the picture, so every shape a player must read is there and no square of it is.
+   */
+  private asLight(draw: () => void): void {
+    const main = this.ctx, W = main.canvas.width, H = main.canvas.height, k = Math.max(2, Math.round(this.scale * 2));
+    const [full, small] = this.soft.length ? this.soft : this.soft = [document.createElement('canvas'), document.createElement('canvas')];
+    const g = full.getContext('2d')!, l = small.getContext('2d')!, w = Math.ceil(W / k), h = Math.ceil(H / k);
+    if (full.width !== W || full.height !== H) { full.width = W; full.height = H; small.width = w; small.height = h; }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H);
+    this.ctx = g;
+    try { draw(); } finally { this.ctx = main; }
+    l.clearRect(0, 0, w, h); l.imageSmoothingEnabled = true; l.imageSmoothingQuality = 'high';
+    l.drawImage(full, 0, 0, w * k, h * k, 0, 0, w, h);
+    main.save();
+    main.setTransform(1, 0, 0, 1, 0, 0);
+    main.globalAlpha = .8; main.globalCompositeOperation = 'lighter'; main.imageSmoothingEnabled = true; main.imageSmoothingQuality = 'high';
+    main.drawImage(small, 0, 0, w, h, 0, 0, w * k, h * k);
+    main.globalAlpha = .3; main.drawImage(small, 0, 0, w, h, 0, 0, w * k, h * k);
+    main.restore();
+  }
   /**
    * Iso: the floor's effects (auras, novas, tells, hazards, a boss's cone, the loot rings, the class zones) through the
    * projector, their rings laid in world px (td-fx setIsoFloor) so the projection squashes them once; then the shadows

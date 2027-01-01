@@ -18,6 +18,8 @@ import { loadSurfaces } from '../../warfare/client/world/surfaces';
 import { setEdgeLight } from '../../warfare/client/fx/figure-light';
 import { type FrameIn, U } from './frame';
 import { Flames } from './flames';
+import { Gore } from './gore';
+import { Magic } from './magic';
 import { GroundSheet } from './ground';
 import { People } from './people';
 import { GLOW } from './mason';
@@ -53,10 +55,22 @@ export class RealmView {
   private readonly walls: Walls;
   private readonly growth: Growth;
   private readonly people: People;
+  private readonly gore: Gore;
+  private readonly magic: Magic;
   /** Everything has arrived: the engine keeps the old picture until then. */
   ready = false;
 
-  constructor() {
+  /** Given up: even the lightest picture comes too slowly here. */
+  tooSlow = false;
+  /** How much is left out (0 nothing … 3), the time of a frame now (ms), and frames until the next look at it. */
+  private ease = 0;
+  private pace = 16;
+  private look = 90;
+  private w = 0;
+  private h = 0;
+
+  /** `best`: never trade the picture for speed (photographs). */
+  constructor(private readonly best = false) {
     const gl = this.gl = new WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' });
     gl.shadowMap.enabled = true;
     gl.shadowMap.type = PCFShadowMap;
@@ -76,7 +90,9 @@ export class RealmView {
     this.props = new Props(stage);
     this.growth = new Growth(stage);
     this.walls = new Walls(stage);
-    this.people = new People(stage);
+    this.gore = new Gore(stage);
+    this.magic = new Magic(stage);
+    this.people = new People(stage, this.gore);
     const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(gl, target);
     this.composer.addPass(new RenderPass(this.scene, this.lens));
@@ -95,12 +111,34 @@ export class RealmView {
     pm.dispose();
   }
 
+  has(key: string): boolean { return this.props.has(key); }
+
+  /** Backing px of the screen; drawn smaller when the device needs it. */
   resize(w: number, h: number): void {
-    if (this.canvas.width === w && this.canvas.height === h) return;
+    if (this.w === w && this.h === h) return;
+    this.w = w; this.h = h;
+    this.fit();
+  }
+  private fit(): void {
+    const k = [1, 0.8, 0.66, 0.5][this.ease], w = Math.max(1, Math.round(this.w * k)), h = Math.max(1, Math.round(this.h * k));
     this.gl.setPixelRatio(1);
     this.gl.setSize(w, h, false);
     this.composer.setPixelRatio(1);
     this.composer.setSize(w, h);
+  }
+  /** Keep it moving: when frames come slower than 24 a second, draw less; when nothing is left to leave out, give up. */
+  private keepPace(dt: number): void {
+    if (this.best || typeof document === 'undefined' || document.hidden) return;
+    this.pace += (Math.min(400, dt * 1000) - this.pace) * 0.06;
+    if (--this.look > 0) return;
+    this.look = 75;
+    if (this.pace < 42) return;
+    if (this.ease === 3) { this.tooSlow = this.pace > 70; return; }
+    this.ease++;
+    this.own.castShadow = false;
+    if (this.ease > 1) { this.bloom.enabled = false; this.moon.shadow.mapSize.set(1024, 1024); this.moon.shadow.map?.dispose(); this.moon.shadow.map = null; }
+    this.pace = 30;
+    this.fit();
   }
 
   draw(f: FrameIn): void {
@@ -118,8 +156,11 @@ export class RealmView {
     this.walls.raise(f, cx, cz, reach);
     this.props.show(f.things);
     this.people.show(f);
+    this.gore.show(f.time);
+    this.magic.show(f.glows, f.dt, this.canvas.height / (2 * hh), 0.35 + 0.65 * f.dark);
     this.light(f, cx, cz, reach);
     this.composer.render(f.dt);
+    this.keepPace(f.dt);
   }
 
   private light(f: FrameIn, cx: number, cz: number, reach: number): void {
@@ -150,7 +191,7 @@ export class RealmView {
     const u = this.grade.uniforms as Record<string, { value: unknown }>;
     (u['dark'].value as Vector3).set(0.94 + 0.04 * day, 1, 1.06 - 0.04 * day);
     (u['bright'].value as Vector3).set(1.06, 1, 0.92);
-    u['sat'].value = 0.86; u['edge'].value = 0.75 - 0.35 * day; u['exposure'].value = 1.15; u['time'].value = f.time % 7;
+    u['sat'].value = 0.86; u['edge'].value = 0.75 - 0.35 * day; u['exposure'].value = f.under ? 1.1 : 1.45 - 0.3 * day; u['time'].value = f.time % 7;
   }
 
   dispose(): void { this.canvas.remove(); this.composer.dispose(); this.gl.dispose(); }

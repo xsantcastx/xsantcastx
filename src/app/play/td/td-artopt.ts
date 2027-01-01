@@ -90,5 +90,12 @@ export const optHdFigures = (): boolean => artOpt() === 'b' || artOpt() === 'c' 
 export const optHdWorld = (): boolean => artOpt() === 'b' || optIso();
 /** The isometric projection (td-iso.ts): the same square world drawn as 2:1 diamonds, D2's angle. */
 export const optIso = (): boolean => artOpt() === 'iso' || artOpt() === 'real';
+let slow = false;
 /** Real 3D (play/realm3d, docs/handoff/realm-3d.md): the isometric view's angle and overlays, its world drawn by Three.js. */
-export const optReal = (): boolean => artOpt() === 'real';
+export const optReal = (): boolean => artOpt() === 'real' && !slow;
+
+// ── Real 3D (docs/handoff/realm-3d.md) ──
+/** Asked for by ?artopt=real (tests, photographs): drawn at its best whatever it costs. */
+export function optForced(): boolean { return optReal() && graphics() !== 'real'; }
+/** This device can't keep the 3D view moving: the isometric one for the rest of the visit. */
+export function realTooSlow(): void { slow = true; }
