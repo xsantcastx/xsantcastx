@@ -121,10 +121,10 @@ for (const [label, size, touch] of [['desktop', { width: 1280, height: 800 }, fa
       await expect(reward).toContainText('Pickaxe I', { timeout: 20000 });
       // Where it went: a toast over the bench, and the icon flew to the Satchel.
       const toast = page.locator('.craft-toast');
-      await expect(toast).toContainText('Crafted Pickaxe I — in your Satchel');
+      await expect(toast).toContainText('Crafted Pickaxe I — in your Inventory');
       await expect.poll(() => page.evaluate(() => (window as unknown as { craftFly?: string }).craftFly ?? '')).not.toBe('');
       await shot(page, `${label}-crafted`);
-      const open = toast.getByRole('button', { name: /Open the Satchel/ });
+      const open = toast.getByRole('button', { name: /Open your Inventory/ });
       const box = await open.boundingBox();
       expect(box!.height, 'Open is a 44px target (sub-pixel rounding allowed)').toBeGreaterThanOrEqual(43.5);
       await open.click();

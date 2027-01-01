@@ -59,7 +59,7 @@
   @if (topDown && tdRaised > 0 && !panel) {
     <!-- The raised walk with the Keeper until they fall; this lets them go (owner 2026-10-20). -->
     <button type="button" class="td-release" (click)="releaseRaised()" [attr.aria-label]="t('play.td.raised.releaseAria', { n: tdRaised })" data-engine-ignore>
-      <svg viewBox="0 0 16 16" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true"><rect x="5" y="2" width="6" height="5" fill="#ddd2ea"/><rect x="6" y="4" width="1" height="1" fill="#b06bff"/><rect x="9" y="4" width="1" height="1" fill="#b06bff"/><rect x="6" y="7" width="4" height="1" fill="#a99bc0"/><rect x="7" y="8" width="2" height="5" fill="#a99bc0"/><rect x="4" y="9" width="8" height="1" fill="#ddd2ea"/></svg>
+      <img class="glyph" [src]="glyph('release')" width="20" height="20" alt="" draggable="false">
       <span>{{ t('play.td.raised.release', { n: tdRaised }) }}</span>
     </button>
   }
@@ -81,7 +81,7 @@
                 (click)="drinkPotion(b.kind)" [attr.aria-label]="beltTitle(b)" [title]="beltTitle(b)">
           @if (b.potion) { <img [src]="art(b.potion.id)" alt="" draggable="false"> }
           @else {
-            <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><rect x="7" y="2" width="2" height="2" fill="#5a3a22"/><rect x="6" y="4" width="4" height="2" fill="#6a5a6a"/><rect x="4" y="6" width="8" height="7" fill="#3a2e3a"/><rect x="5" y="13" width="6" height="1" fill="#3a2e3a"/><rect x="5" y="7" width="1" height="3" fill="#6a5a6a"/></svg>
+            <img class="glyph" [src]="glyph('phial')" width="28" height="28" alt="" draggable="false">
           }
           <b class="td-pot__n">{{ b.count }}</b><kbd>{{ b.key }}</kbd>
         </button>
@@ -105,7 +105,7 @@
       <!-- Phones: the ground's name plates on or off (Alt held does it on a keyboard). -->
       <button type="button" class="td-pot td-labels" data-loot-labels [class.td-labels--on]="lootLabelsOn" [attr.aria-pressed]="lootLabelsOn"
               (click)="toggleLootLabels()" [attr.aria-label]="t('play.pile.labels')" [title]="t('play.pile.labels') + ' (Alt)'">
-        <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="4" width="14" height="7" fill="#2a1a24"/><rect x="2" y="5" width="12" height="5" [attr.fill]="lootLabelsOn ? '#e6c35a' : '#6a5a6a'"/><rect x="4" y="7" width="8" height="1" fill="#2a1a24"/><rect x="7" y="11" width="2" height="3" fill="#8a5a32"/></svg>
+        <img class="glyph" [src]="glyph('labels')" width="28" height="28" alt="" draggable="false">
       </button>
     </div>
   }
@@ -119,26 +119,26 @@
     @if (!thumbHud) {
     <nav class="td-dock" [attr.aria-label]="t('play.td.dock.label')" data-engine-ignore>
       <button type="button" (click)="toggleBag()" [attr.aria-expanded]="bagOpen" [title]="t('play.td.dock.bag') + ' (I)'">
-        <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><rect x="5" y="2" width="6" height="2" fill="#5a3a22"/><rect x="4" y="3" width="2" height="3" fill="#5a3a22"/><rect x="10" y="3" width="2" height="3" fill="#5a3a22"/><rect x="2" y="5" width="12" height="9" fill="#8a5a32"/><rect x="2" y="5" width="12" height="2" fill="#b07a44"/><rect x="7" y="8" width="2" height="3" fill="#e6c35a"/><rect x="2" y="13" width="12" height="1" fill="#5a3a22"/></svg>
+        <img class="glyph" [src]="glyph('bag')" width="28" height="28" alt="" draggable="false">
         <span>{{ t('play.td.dock.bag') }}</span><kbd>I</kbd>
       </button>
       <button type="button" (click)="toggleSpellbook()" [attr.aria-expanded]="spellbookOpen" [title]="t('play.td.dock.book') + ' (K)'">
-        <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="2" width="12" height="12" fill="#6b3aa0"/><rect x="3" y="3" width="10" height="10" fill="#3b2140"/><rect x="7" y="2" width="2" height="12" fill="#2a1a24"/><rect x="4" y="5" width="2" height="1" fill="#e9d8ff"/><rect x="10" y="5" width="2" height="1" fill="#e9d8ff"/><rect x="4" y="8" width="2" height="1" fill="#e9d8ff"/><rect x="10" y="8" width="2" height="1" fill="#e9d8ff"/></svg>
+        <img class="glyph" [src]="glyph('spellbook')" width="28" height="28" alt="" draggable="false">
         <span>{{ t('play.td.dock.book') }}</span><kbd>K</kbd>
       </button>
       <button type="button" (click)="toggleSheet()" [attr.aria-expanded]="sheetOpen" [title]="t('play.td.dock.sheet') + ' (C)'">
-        <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><rect x="5" y="1" width="6" height="6" fill="#c9d6b8"/><rect x="4" y="1" width="8" height="3" fill="#2e2238"/><rect x="6" y="4" width="1" height="1" fill="#b06bff"/><rect x="9" y="4" width="1" height="1" fill="#b06bff"/><rect x="3" y="8" width="10" height="7" fill="#2e2238"/><rect x="7" y="8" width="2" height="7" fill="#e9e4f0"/><rect x="3" y="8" width="10" height="1" fill="#4a3a5a"/></svg>
+        <img class="glyph" [src]="glyph('sheet')" width="28" height="28" alt="" draggable="false">
         <span>{{ t('play.td.dock.sheet') }}</span><kbd>C</kbd>
       </button>
       <!-- A phone has the menu icon top-right (and a dock of four, clear of the attack button). -->
       @if (keyCaps) {
       <button type="button" data-game-menu-toggle (click)="toggleGameMenu()" [attr.aria-expanded]="gameMenuOpen" [title]="t('menu.title') + ' (Esc)'">
-        <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="3" width="10" height="2" fill="#e9dcae"/><rect x="3" y="7" width="10" height="2" fill="#e9dcae"/><rect x="3" y="11" width="10" height="2" fill="#e9dcae"/></svg>
+        <img class="glyph" [src]="glyph('menu')" width="28" height="28" alt="" draggable="false">
         <span>{{ t('menu.title') }}</span><kbd>Esc</kbd>
       </button>
       }
       <button type="button" (click)="togglePlaces()" [attr.aria-expanded]="placesOpen" [title]="t('play.td.dock.places') + ' (M)'">
-        <svg viewBox="0 0 16 16" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="2" width="12" height="12" fill="#e9dcae"/><rect x="2" y="2" width="12" height="1" fill="#b89a5a"/><rect x="2" y="13" width="12" height="1" fill="#b89a5a"/><rect x="4" y="5" width="3" height="2" fill="#6f9a3c"/><rect x="9" y="8" width="3" height="3" fill="#5aa8ff"/><rect x="6" y="9" width="1" height="1" fill="#b8432e"/><rect x="7" y="8" width="1" height="1" fill="#b8432e"/><rect x="8" y="7" width="1" height="1" fill="#b8432e"/><rect x="10" y="4" width="2" height="2" fill="#b8432e"/></svg>
+        <img class="glyph" [src]="glyph('map')" width="28" height="28" alt="" draggable="false">
         <span>{{ t('play.td.dock.places') }}</span><kbd>M</kbd>
       </button>
     </nav>
@@ -410,15 +410,23 @@
           <!-- The lore log (shared/lore): pages of the world's history, the fifth calling's among them. -->
           <div class="ks__lore" data-lore>
             <p class="ks__lore-lead">{{ t('lore.lead') }}</p>
-            @for (pg of lorePages; track pg.id) {
+            @for (pg of lorePages.slice(lorePage, lorePage + 1); track pg.id) {
               <article class="ks__lore-page" [attr.data-lore-page]="pg.id">
                 <small>{{ t(pg.kicker) }}</small>
                 <h3>{{ t(pg.title) }}</h3>
                 @for (para of pg.body; track para) { <p>{{ t(para) }}</p> }
               </article>
             }
+            @if (lorePages.length > 1) {
+              <p class="ks__pager" data-lore-pages>
+                <button type="button" class="px-arrow px-arrow--prev" [disabled]="lorePage <= 0" (click)="lorePage = lorePage - 1" [attr.aria-label]="t('play.lvl.pagePrev')"></button>
+                <span>{{ lorePage + 1 }} / {{ lorePages.length }}</span>
+                <button type="button" class="px-arrow px-arrow--next" [disabled]="lorePage >= lorePages.length - 1" (click)="lorePage = lorePage + 1" [attr.aria-label]="t('play.lvl.pageNext')"></button>
+              </p>
+            }
           </div>
         } @else {
+        <div class="ks__cols"><div>
         <p class="ks__left" [class.ks__left--has]="sh.left > 0">{{ t('play.td.points', { n: sh.left }) }} <small>{{ t('play.lvl.skillPoints', { n: sh.skillPoints }) }}</small></p>
         <ul class="sb__list">
           @for (r of sh.rows; track r.id) {
@@ -429,10 +437,12 @@
             </li>
           }
         </ul>
+        </div><div>
         <h3 class="sb__kind">{{ t('play.td.totals') }}</h3>
         <dl class="ks__totals">
           @for (tot of sh.totals; track tot.key) { <dt>{{ t(tot.key) }}</dt><dd>{{ tot.value }}</dd> }
         </dl>
+        </div></div>
         }
       </section>
     }
@@ -760,9 +770,15 @@
       <div class="td-best__body">
         <p class="td-best__sum" data-best="summary">{{ t('play.best.found', { n: bs.found, total: bs.entries.length }) }}</p>
         <p class="td-map__hint">{{ t('play.best.hint') }}</p>
-        <ul class="td-best__grid">
-          @for (e of bs.entries; track e.id) {
-            <li class="td-best__card" [attr.data-creature]="e.id" [attr.data-known]="e.kills > 0" [attr.data-rank]="e.rank" [attr.aria-label]="e.kills > 0 ? null : t('play.best.cardAria', { n: e.level })">
+        <!-- Every creature as a small picture; the picked one's card beside them (under them on a phone held upright). -->
+        <div class="td-best__grid" role="group" [attr.aria-label]="t('play.best.title')">
+          @for (e of bestiaryShown; track e.id) {
+            <button type="button" class="td-best__pick" [attr.data-best-pick]="e.id" [attr.data-known]="e.kills > 0" [attr.data-rank]="e.rank" [attr.aria-pressed]="e.id === bestiaryCard?.id" (click)="bestiaryPick = e.id"
+              [attr.aria-label]="e.kills > 0 ? mobName(e) : t('play.best.cardAria', { n: e.level })"><img [src]="e.kills > 0 ? e.lit : e.dark" alt="" draggable="false"></button>
+          }
+        </div>
+          @if (bestiaryCard; as e) {
+            <article class="td-best__card" [attr.data-creature]="e.id" [attr.data-known]="e.kills > 0" [attr.data-rank]="e.rank" [attr.aria-label]="e.kills > 0 ? null : t('play.best.cardAria', { n: e.level })">
               <div class="td-best__art"><img [src]="e.kills > 0 ? e.lit : e.dark" alt="" draggable="false"></div>
               <h3>{{ e.kills > 0 ? mobName(e) : t('play.best.unknown') }}</h3>
               <p class="td-best__meta">
@@ -770,6 +786,7 @@
                 @if (e.rank !== 'normal') { <b class="td-best__rank">{{ t(e.rank === 'boss' ? 'play.best.rank.boss' : 'play.best.rank.champion') }}</b> }
                 <span class="td-best__count">{{ e.kills > 0 ? t('play.best.defeated', { n: e.kills }) : t('play.best.notYet') }}</span>
               </p>
+              <div class="td-best__facts">
               <!-- What its blows carry (§6): the resist that answers it. Known before the first kill, like its haunts. -->
               <p class="td-best__hits" [attr.data-hits]="e.hits">{{ t('play.best.hits', { type: t('loot.resist.' + e.hits) }) }}</p>
               <p class="td-best__where"><small>{{ t('play.best.haunts') }}</small>
@@ -800,9 +817,17 @@
               } @else {
                 <p class="td-best__lore td-best__lore--hidden">{{ t('play.best.unknown') }}</p>
               }
-            </li>
+              </div>
+            </article>
           }
-        </ul>
+        @if (bestiaryPages > 1) {
+          <!-- A page of the book at a time: nothing scrolls. -->
+          <nav class="td-best__pager" data-best-pager>
+            <button type="button" data-best-prev [disabled]="bestiaryAt === 0" (click)="turnBestiary(-1)" [attr.aria-label]="t('play.best.prev')"><i class="pg-arrow pg-arrow--prev" aria-hidden="true"></i></button>
+            <span aria-live="polite">{{ bestiaryAt + 1 }} / {{ bestiaryPages }}</span>
+            <button type="button" data-best-next [disabled]="bestiaryAt >= bestiaryPages - 1" (click)="turnBestiary(1)" [attr.aria-label]="t('play.best.next')"><i class="pg-arrow" aria-hidden="true"></i></button>
+          </nav>
+        }
       </div>
     </section>
   }
@@ -894,7 +919,7 @@
     @if (topDown) {
       <!-- The portrait (docs/design/ui-pass-top-heroes.md): the Keeper's face in a frame, the level on its corner. -->
       <div class="hero-face" aria-hidden="true" [attr.data-frame]="keeperFrame">
-        @if (tdPortrait) { <img [src]="tdPortrait" alt=""> }
+        <img [src]="tdPortrait" alt="">
         <b class="hero-lv" [class.hero-lv--up]="lvPulse" data-keeper-level>{{ huntingLevel }}</b>
         @if (tdAura) { <i class="td-aura-badge hero-aura" [innerHTML]="skillIcon(tdAura)"></i> }
       </div>
@@ -1152,7 +1177,7 @@
     <section id="satchel-book" class="book win" [class.book--card]="!!slip" [class.book--thumb]="thumb" [class.book--paged]="gridPaged" [class.book--walking]="!!nearWalking" [attr.data-bag-tab]="topDown ? bagTab : null" aria-labelledby="satchel-title" appSheetDrag (sheetDismiss)="closeBag()">
       <!-- The window's title bar: the name, the doll's two faces (Worn | Stats), one × close. -->
       <header class="book-head win-head">
-        <h2 id="satchel-title">{{ t('play.hud.satchel') }}</h2>
+        <h2 id="satchel-title">{{ t('play.hud.inventory') }}</h2>
         @if (thumb) {
           <!-- A portrait phone (docs/design/ui-pass-3.md §A.3): Bag | Worn | Nearby, one at a time; a piece rests on a chip to go there. -->
           <div class="book-tabs" role="tablist" [attr.aria-label]="t('thumb.tabsAria')" data-bag-tabs>
@@ -1193,7 +1218,7 @@
               @for (well of wells; track well.id) {
                 <button type="button" class="well" [appDropTarget]="wellTarget(well.id)" (pointerdown)="pressWell($event, well)" (pointerenter)="hoverWell(well.id, $event)" (pointermove)="moveTip($event)" (pointerleave)="hoverTip = null" [attr.data-slot]="well.id" [class.filled]="well.filled" [class.blocked]="!!well.blocked" [attr.data-blocked]="well.blocked ? '1' : null" [class.prime]="well.id === 'weapon'" [class.picked]="pickedWell(well.id)" [class.is-pulse]="wornPulse === well.id" [class.is-filter]="wornFilter === well.id" [style.--pip]="well.tone" (click)="chooseWell(well, $event)" [attr.aria-pressed]="pickedWell(well.id)" [attr.aria-label]="well.name + ', ' + well.label" [title]="well.blocked ? well.label : well.name">
                   @if (well.filled && well.art) {
-                    <img [src]="well.art" alt="" draggable="false">
+                    <img [src]="well.art" alt="" draggable="false" [class.stands]="well.turn != null" [style.--turn]="(well.turn ?? 0) + 'deg'">
                   } @else if (well.filled) {
                     <em>{{ well.mark }}</em>
                   } @else {
@@ -1217,8 +1242,8 @@
                 } @empty { <p class="book-fits__none">{{ t('thumb.fitsNone') }}</p> }
               </div>
             }
-            @if (!thumb) {
-            <!-- The belt, in the book: drag a potion onto Q or R (that key drinks it), a Spellstone onto F. -->
+            @if (!thumb && !hudBar) {
+            <!-- The belt, in the book (a computer's own belt is the bottom bar, which takes the same drops): drag a potion onto Q or R (that key drinks it), a Spellstone onto F. -->
             <div class="book-belt" role="group" [attr.aria-label]="t('play.potion.belt')">
               @for (b of bookBelt; track b.kind) {
                 <span class="book-belt__slot" [attr.data-belt]="b.kind" [appDropTarget]="beltTarget(b.kind)" [attr.aria-label]="b.label" [title]="b.label" role="img">

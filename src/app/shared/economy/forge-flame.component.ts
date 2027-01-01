@@ -736,7 +736,7 @@ interface LootDrop {
       border: 1px solid rgba(139, 92, 246, .5);
       background: rgba(10, 6, 26, .92);
       color: #ddd2ff;
-      font: 700 11px/1 var(--font-game);
+      font: 700 11px/1 var(--cozy-font-read);
       letter-spacing: .06em;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
@@ -762,7 +762,7 @@ interface LootDrop {
        second one. */
     .ff__loot {
       position: absolute; left: 50%; top: 2px;
-      font: 700 12px/1 var(--font-game);
+      font: 700 12px/1 var(--cozy-font-read);
       letter-spacing: .02em;
       white-space: nowrap;
       color: var(--loot-color, #ddd2ff);
@@ -875,7 +875,7 @@ interface LootDrop {
       box-shadow: 0 18px 44px -18px rgba(0, 0, 0, .9);
       animation: ffBanner .3s cubic-bezier(.22, 1, .36, 1);
     }
-    .ff__banner strong { font: 700 13px/1.2 var(--font-game); color: #f8e8c8; }
+    .ff__banner strong { font: 700 13px/1.2 var(--cozy-font-read); color: #f8e8c8; }
     .ff__banner span   { font-size: 11px; color: #b9cdc7; }
     .ff__banner--grand { border-color: rgba(255, 45, 77, .7); }
     .ff__banner--grand strong { color: #ff8fa3; }

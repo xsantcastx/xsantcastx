@@ -9,7 +9,7 @@
 .vy__to { align-self: start; margin-top: calc(var(--hud-safe-t, 0px) + 18px); font: 700 16px/1.3 var(--font-pixel); }
 .vy__line { align-self: end; margin-bottom: calc(var(--hud-safe-b, 0px) + 74px); font: italic 500 14px/1.45 var(--cozy-font-read); }
 .vy__skip { position: absolute; z-index: 2; right: 16px; bottom: calc(var(--hud-safe-b, 0px) + 16px); min-height: 44px; padding: 0 16px; cursor: pointer; border: 0; border-radius: 0;
-  background: var(--cozy-brass); color: var(--cozy-wood-0); font: 700 14px var(--cozy-font-read); box-shadow: 0 0 0 2px var(--cozy-wood-0); }
+  background: var(--cozy-go); color: var(--cozy-glow); font: 700 14px var(--cozy-font-read); box-shadow: var(--cozy-go-rim); }
 .vy__skip:focus-visible { outline: 2px solid var(--cozy-glow); outline-offset: 2px; }
 /* Reduced motion: one still card, a one-second fade, nothing sliding. */
 @media (prefers-reduced-motion: reduce) { .vy { transition-duration: .5s; } .vy--out { transition-duration: 1s; } }

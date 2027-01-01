@@ -140,3 +140,10 @@
   font: var(--weight-bold) var(--text-sm)/1 var(--font-ui);
 }
 .quests-cta:hover { background: var(--surface-raised); }
+/* A phone held sideways: everything about the picked thing stands beside the list, with nothing to scroll. */
+@media (max-height: 520px) and (orientation: landscape) {
+  :host-context(.place) .qb-detail { position: relative; gap: 4px; }
+  :host-context(.place) .qb-inspect { position: absolute; top: 2px; right: 0; }
+  :host-context(.place) .qb-facts div { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; }
+  :host-context(.place) .qb-facts dd { margin: 0; }
+}

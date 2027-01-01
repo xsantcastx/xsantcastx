@@ -183,3 +183,10 @@
 
 /* In the world the tool lines wait in the help card; the hero keeps them in the DOM only. */
 :host-context(.place) .cb-hero .cb-tool { display: none; }
+/* A phone: the "skip the hammering" tick stands beside the piece's name, so the card needs no scrolling. */
+@media (max-width: 640px), (max-height: 520px) and (orientation: landscape) {
+  :host-context(.place) .cb-detail { position: relative; gap: 6px; }
+  :host-context(.place) .cb-skip { position: absolute; top: 0; right: 0; max-width: 150px; min-height: 44px; margin: 0; font-size: 12px; line-height: 1.15; }
+  :host-context(.place) .cb-detail app-detail-head { padding-right: 156px; }
+}
+@media (max-height: 520px) and (orientation: landscape) { :host-context(.place) .cb-detail { gap: 0; } }

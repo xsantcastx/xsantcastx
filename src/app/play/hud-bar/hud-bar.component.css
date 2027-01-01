@@ -1,90 +1,100 @@
-/* The bottom bar: wood and brass, pixel orbs. Tokens from _cozy.css only. Phones never render it. */
+/* The bottom bar, like Diablo II: Resurrected's: two glass orbs in iron rings, each held by a carved figure, and a stone
+   shelf between them (scripts/realms-ui). Colours from _cozy.css only. Phones never render it. */
 :host { display: contents; }
 .hb { position: absolute; z-index: 5; left: 50%; bottom: 0; translate: -50% 0; width: max-content; max-width: 100%; display: flex; align-items: flex-end; pointer-events: none; }
-.hb__orb { position: relative; flex: none; width: 112px; height: 112px; margin-bottom: 2px; pointer-events: auto; cursor: help; filter: drop-shadow(0 3px 0 var(--cozy-wood-0)); }
-.hb__orb svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-.hb__ring { fill: var(--cozy-brass); }
-.hb__empty { fill: var(--cozy-wood-0); }
-.hb__hp { fill: var(--cozy-berry); }
-.hb__mana { fill: var(--cozy-mana); }
-.hb__glint { fill: color-mix(in srgb, var(--cozy-cream) 60%, transparent); }
-.hb__orb b { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font: 700 13px/1 var(--font-pixel); font-style: normal; color: var(--cozy-cream); text-shadow: 1px 1px 0 var(--cozy-wood-0), -1px -1px 0 var(--cozy-wood-0), 1px -1px 0 var(--cozy-wood-0), -1px 1px 0 var(--cozy-wood-0); pointer-events: none; }
+.hb__orb { --orb: 124px; position: relative; flex: none; z-index: 2; width: var(--orb); height: var(--orb); margin: 0 4px 4px; pointer-events: auto; cursor: help; }
+.hb__orb > i { position: absolute; inset: 0; pointer-events: none; background: center / 100% 100% no-repeat; }
+.hb__ring { inset: -12.5% !important; background-image: url('/assets/realms/ui/ring.webp') !important; filter: drop-shadow(0 4px 8px var(--cozy-wood-0)); }
+.hb__empty { border-radius: 50%; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--cozy-wood-1) 80%, transparent), color-mix(in srgb, var(--cozy-wood-0) 92%, transparent) 75%) !important; }
+.hb__liquid { clip-path: inset(calc((1 - var(--f, 1)) * 100%) 0 0 0); transition: clip-path .25s linear; }
+.hb__liquid--hp { background-image: url('/assets/realms/ui/orb-life.webp') !important; }
+.hb__liquid--mana { background-image: url('/assets/realms/ui/orb-mana.webp') !important; }
+.hb__glass { background-image: url('/assets/realms/ui/glass.webp') !important; }
+.hb__orb b { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; text-align: center; font: 600 17px/1 var(--font-pixel); font-style: normal; color: var(--cozy-cream); text-shadow: 0 0 3px var(--cozy-wood-0), 0 1px 4px var(--cozy-wood-0); pointer-events: none; }
+/* The carved figures stand behind the orbs at the outer side. */
+.hb__figure { z-index: -1; filter: drop-shadow(0 0 10px var(--cozy-wood-0)); }
+.hb__orb > .hb__figure--life { inset: auto 78% -8px auto; width: 134px; height: 176px; background-image: url('/assets/realms/ui/figure-life.webp'); background-size: contain; background-position: bottom right; }
+.hb__orb > .hb__figure--mana { inset: auto auto -8px 80%; width: 126px; height: 170px; background-image: url('/assets/realms/ui/figure-mana.webp'); background-size: contain; background-position: bottom left; }
 
-.hb__panel { position: relative; flex: 0 1 auto; min-width: 0; margin: 0 -12px; padding: 16px 28px 8px; pointer-events: auto;
-  background: var(--px-win-planks), var(--cozy-plate); box-shadow: var(--cozy-chip); }
-.hb__row { --hb-gap: 16px; display: flex; align-items: center; justify-content: center; gap: var(--hb-gap); }
+.hb__panel { position: relative; flex: 0 1 auto; min-width: 0; margin: 0 -10px; padding: 20px 26px 8px; pointer-events: auto; z-index: 1;
+  border-image: url('/assets/realms/ui/bar.webp') 40 fill / 20px / 0 stretch; }
+.hb__row { --hb-gap: 18px; display: flex; align-items: center; justify-content: center; gap: var(--hb-gap); }
 /* A groove between the three groups (menu · skills · belt), so the bar reads as three tools, not one row of boxes. */
 .hb__skills, .hb__belt { position: relative; }
-.hb__skills::before, .hb__belt::before { content: ''; position: absolute; left: calc(var(--hb-gap) / -2 - 1px); top: 4px; bottom: 4px; width: 2px; background: var(--cozy-wood-0); box-shadow: 1px 0 0 0 color-mix(in srgb, var(--cozy-wood-hi) 25%, transparent); pointer-events: none; }
+.hb__skills::before, .hb__belt::before { content: ''; position: absolute; left: calc(var(--hb-gap) / -2 - 1px); top: 4px; bottom: 4px; width: 1px; background: var(--cozy-wood-0); box-shadow: 1px 0 0 0 color-mix(in srgb, var(--cozy-wood-hi) 30%, transparent); pointer-events: none; }
 
-/* The XP strip along the panel's top. */
-.td-xp { position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 8px; box-sizing: border-box; cursor: help;
-  background: var(--cozy-wood-0); box-shadow: inset 0 -1px 0 0 var(--cozy-wood-2); }
-.td-xp::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 14px; }
-.td-xp::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--cozy-wood-0) calc(10% - 2px) 10%); }
-.td-xp__fill { position: absolute; left: 0; top: 1px; bottom: 1px; background: var(--cozy-brass); box-shadow: inset 0 1px 0 0 var(--cozy-brass-hi), inset 0 -1px 0 0 var(--cozy-brass-lo); }
-.td-xp__tip { position: absolute; left: 50%; bottom: 12px; translate: -50% 0; display: none; gap: 2px; padding: 6px 10px; white-space: nowrap; pointer-events: none;
-  font: 600 12px/1.25 var(--cozy-font-read); color: var(--cozy-cream); background: var(--cozy-wood-1);
-  box-shadow: 0 0 0 2px var(--cozy-wood-0), 0 0 0 4px var(--cozy-brass), 0 0 0 6px var(--cozy-wood-0); }
+/* The experience rail along the shelf's top edge: ten lengths of pale light. */
+.td-xp { position: absolute; z-index: 1; left: 14px; right: 14px; top: 3px; height: 7px; box-sizing: border-box; cursor: help;
+  background: var(--cozy-wood-0); box-shadow: 0 0 0 1px var(--cozy-wood-3); }
+.td-xp::before { content: ''; position: absolute; left: 0; right: 0; top: -3px; height: 16px; }
+.td-xp::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), var(--cozy-wood-3) calc(10% - 2px) 10%); }
+.td-xp__fill { position: absolute; left: 0; top: 1px; bottom: 1px; background: linear-gradient(var(--cozy-cream), var(--cozy-glow)); box-shadow: 0 0 6px var(--cozy-brass); }
+.td-xp__tip { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; display: none; gap: 2px; padding: 6px 12px; white-space: nowrap; pointer-events: none;
+  font: 500 15px/1.25 var(--cozy-font-read); color: var(--cozy-cream); background: color-mix(in srgb, var(--cozy-wood-0) 92%, transparent); box-shadow: 0 0 0 1px var(--cozy-wood-3); }
 .td-xp__tip b { font-weight: 700; color: var(--cozy-glow); }
-.td-xp__tip small { font-size: 11px; opacity: .85; }
+.td-xp__tip small { font-size: 14px; opacity: .85; }
 .td-xp:hover .td-xp__tip, .td-xp:focus-visible .td-xp__tip, .td-xp.is-tip .td-xp__tip { display: grid; }
 .td-xp:focus-visible { outline: 2px solid var(--cozy-glow); outline-offset: 0; }
 
-/* The small menu buttons: 4 × 2 icons, names in a tooltip. */
-.td-dock.hb__menu { display: grid; grid-template-columns: repeat(4, 34px); gap: 4px; padding: 0; background: none; box-shadow: none; }
-.td-dock button { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 0; cursor: pointer; color: var(--cozy-cream);
-  background: var(--cozy-wood-2); box-shadow: inset 0 0 0 2px var(--cozy-wood-1), 0 0 0 2px var(--cozy-wood-0); }
-.td-dock button:hover, .td-dock button:focus-visible, .td-dock button[aria-expanded='true'] { background: var(--cozy-wood-3); box-shadow: inset 0 0 0 2px var(--cozy-glow), 0 0 0 2px var(--cozy-wood-0); outline: none; }
-.td-dock svg { width: 22px; height: 22px; image-rendering: pixelated; }
+/* The small menu buttons: 4 × 2 engraved glyphs, names in a tooltip. */
+.td-dock.hb__menu { display: grid; grid-template-columns: repeat(4, 36px); gap: 5px; padding: 0; background: none; box-shadow: none; }
+.td-dock button { position: relative; display: grid; place-items: center; width: 36px; height: 36px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 0; cursor: pointer; color: var(--cozy-cream);
+  background: linear-gradient(var(--cozy-wood-2), var(--cozy-wood-1)); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-brass-lo), inset 0 0 8px var(--cozy-wood-0); }
+.td-dock button:hover, .td-dock button:focus-visible, .td-dock button[aria-expanded='true'] { background: linear-gradient(var(--cozy-wood-3), var(--cozy-wood-2)); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-brass-hi); outline: none; }
+.td-dock .glyph { width: 25px; height: 25px; filter: saturate(.8) brightness(.95); }
+.td-dock button:hover .glyph { filter: brightness(1.25); }
 .td-dock button:active { translate: 0 1px; }
 
-/* The skill slots: two rows of four, the key under each slot's corner. */
-.hb__skills { display: grid; gap: 4px; padding: 0; background: none; box-shadow: none; }
-.hb__skillrow { display: flex; gap: 4px; }
+/* The skill slots: two rows of four carved tiles, the key in each slot's corner. */
+.hb__skills { display: grid; gap: 5px; padding: 0; background: none; box-shadow: none; }
+.hb__skillrow { display: flex; gap: 5px; }
 .hb__slot { position: relative; display: block; width: 44px; height: 44px; }
-.td-skill, .hb__empty-slot { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0; box-sizing: border-box;
-  background: var(--cozy-well); box-shadow: inset 0 0 0 2px var(--cozy-wood-1), inset 2px 2px 0 2px color-mix(in srgb, var(--cozy-wood-0) 70%, transparent); }
+.td-skill, .hb__empty-slot { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0; box-sizing: border-box; overflow: hidden;
+  background: var(--cozy-well); box-shadow: 0 0 0 1px var(--cozy-wood-0), 0 0 0 2px var(--cozy-wood-3), inset 0 0 8px var(--cozy-wood-0); }
 .td-skill { cursor: pointer; }
-.td-skill:hover, .td-skill:focus-visible { box-shadow: inset 0 0 0 2px var(--cozy-glow); outline: none; }
-.td-skill::after { content: ''; position: absolute; inset: 2px; pointer-events: none;
-  background: conic-gradient(color-mix(in srgb, var(--cozy-wood-0) 72%, transparent) calc(var(--cd, 0) * 360deg), transparent 0); }
-.td-skill--dry { filter: saturate(.4) brightness(.8); }
-.td-skill:active { translate: 0 2px; }
-.hb__slotkey, .td-pot kbd { position: absolute; right: 2px; bottom: 1px; font: 700 10px/1 var(--font-pixel); color: var(--cozy-cream); text-shadow: 1px 1px 0 var(--cozy-wood-0); pointer-events: none; }
+.td-skill ::ng-deep .skill-tile { display: block; width: 100%; height: 100%; }
+.td-skill:hover, .td-skill:focus-visible { box-shadow: 0 0 0 1px var(--cozy-wood-0), 0 0 0 2px var(--cozy-glow); outline: none; }
+.td-skill::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: conic-gradient(color-mix(in srgb, var(--cozy-wood-0) 76%, transparent) calc(var(--cd, 0) * 360deg), transparent 0); }
+.td-skill--dry { filter: saturate(.3) brightness(.7); }
+.td-skill:active { translate: 0 1px; }
+.hb__slotkey, .td-pot kbd { position: absolute; right: 3px; bottom: 2px; font: 700 12px/1 var(--cozy-font-read); color: var(--cozy-cream); text-shadow: 0 0 2px var(--cozy-wood-0), 1px 1px 0 var(--cozy-wood-0), -1px -1px 0 var(--cozy-wood-0); pointer-events: none; }
 .hb__slotkey { z-index: 1; }
 
-/* The belt: three glass slots, the count on the glass, the key in the corner. */
-.td-belt { display: flex; gap: 4px; padding: 0; background: none; box-shadow: none; }
-.td-pot { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; cursor: pointer; background: var(--cozy-well);
-  box-shadow: inset 0 0 0 2px var(--pot, var(--cozy-wood-1)), inset 2px 2px 0 2px color-mix(in srgb, var(--cozy-wood-0) 70%, transparent); }
-.td-pot[data-kind='health'] { --pot: color-mix(in srgb, var(--cozy-berry) 70%, var(--cozy-wood-1)); }
-.td-pot[data-kind='mana'] { --pot: color-mix(in srgb, var(--cozy-mana) 70%, var(--cozy-wood-1)); }
-.td-pot:hover, .td-pot:focus-visible { box-shadow: inset 0 0 0 2px var(--cozy-glow); outline: none; }
-.td-pot img { width: 30px; height: 30px; image-rendering: pixelated; pointer-events: none; }
-.td-pot::after { content: ''; position: absolute; inset: 2px; pointer-events: none;
+/* The belt: sunk iron slots, the count on the glass, the key in the corner. */
+.td-belt { display: flex; gap: 5px; padding: 0; background: none; box-shadow: none; }
+.td-pot { position: relative; display: grid; place-items: center; width: 46px; height: 62px; padding: 0; border: 0; border-radius: 0; cursor: pointer; background: none;
+  border-image: url('/assets/realms/ui/well.webp') 24 fill / 12px / 0 stretch; }
+.td-pot:hover, .td-pot:focus-visible { filter: brightness(1.3); outline: none; }
+.td-pot img { width: 40px; height: 40px; object-fit: contain; pointer-events: none; }
+.td-pot::after { content: ''; position: absolute; inset: 4px; pointer-events: none;
   background: conic-gradient(color-mix(in srgb, var(--cozy-wood-0) 72%, transparent) calc(var(--cd, 0) * 360deg), transparent 0); }
-.td-pot--empty img, .td-pot--empty svg { opacity: .55; }
-/* The item hotkeys: an empty one is a dashed well that waits for a drop; one run out is greyed until more is picked up. */
-.td-quick--free { background: color-mix(in srgb, var(--cozy-well) 55%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--cozy-wood-1) 60%, transparent); }
+.td-pot--empty img { opacity: .4; }
+.td-pot--empty img.glyph { width: 26px; height: 26px; filter: grayscale(1); opacity: .35; }
+/* The item hotkeys: an empty one waits for a drop; one run out is greyed until more is picked up. */
 .td-quick--out img { filter: grayscale(1); opacity: .45; }
-.td-quick.is-drop-over { box-shadow: inset 0 0 0 2px var(--cozy-brass-hi); }
-.td-pot__n { position: absolute; left: 3px; top: 2px; font: 700 10px/1 var(--font-pixel); color: var(--cozy-cream); text-shadow: 1px 1px 0 var(--cozy-wood-0); }
+.td-pot.is-drop-over { box-shadow: 0 0 0 2px var(--cozy-glow), 0 0 12px var(--cozy-brass); }
+.td-pot__n { position: absolute; left: 5px; top: 5px; font: 700 13px/1 var(--cozy-font-read); color: var(--cozy-cream); text-shadow: 0 0 2px var(--cozy-wood-0), 1px 1px 0 var(--cozy-wood-0); }
 
 /* A tooltip for anything with data-tip: the name and its key, above the bar. */
-[data-tip]:hover::before, [data-tip]:focus-visible::before { content: attr(data-tip); position: absolute; z-index: 3; left: 50%; bottom: calc(100% + 10px); translate: -50% 0; padding: 4px 8px; white-space: pre; pointer-events: none;
-  font: 600 12px/1.25 var(--cozy-font-read); color: var(--cozy-cream); background: var(--cozy-wood-1); box-shadow: 0 0 0 2px var(--cozy-wood-0), 0 0 0 4px var(--cozy-brass); }
+[data-tip]:hover::before, [data-tip]:focus-visible::before { content: attr(data-tip); position: absolute; z-index: 3; left: 50%; bottom: calc(100% + 10px); translate: -50% 0; padding: 5px 10px; white-space: pre; pointer-events: none;
+  font: 500 15px/1.25 var(--cozy-font-read); color: var(--cozy-cream); background: color-mix(in srgb, var(--cozy-wood-0) 92%, transparent); box-shadow: 0 0 0 1px var(--cozy-wood-3); }
+.td-skill[data-tip] { overflow: visible; }
 
+/* The figures need room beside the bar. */
+@media (max-width: 1240px) { .hb__figure { display: none; } }
 /* Narrow desktop windows: smaller orbs and slots, the bar stays one piece. */
 @media (max-width: 1000px) {
-  .hb__orb { width: 80px; height: 80px; }
-  .hb__orb b { font-size: 12px; bottom: 6px; }
-  .hb__panel { padding: 16px 20px 8px; }
+  .hb__orb { --orb: 84px; }
+  .hb__orb b { font-size: 14px; }
+  .hb__panel { padding: 18px 20px 8px; }
   .hb__row { --hb-gap: 12px; }
   .td-dock.hb__menu { grid-template-columns: repeat(4, 30px); }
   .td-dock button { width: 30px; height: 30px; }
-  .hb__slot, .td-pot { width: 38px; height: 38px; }
+  .hb__slot { width: 38px; height: 38px; }
+  .td-pot { width: 38px; height: 50px; }
+  .td-pot img { width: 32px; height: 32px; }
 }
-/* Big screens: the whole bar one step larger (zoom keeps every pixel edge whole: 1.25 × the 4 px grid). */
+/* Big screens: the whole bar one step larger. */
 @media (min-width: 1700px) and (min-height: 980px) { .hb { zoom: 1.25; } }
-@media (prefers-reduced-motion: reduce) { .td-skill:active, .td-dock button:active { translate: none; } }
+@media (prefers-reduced-motion: reduce) { .td-skill:active, .td-dock button:active { translate: none; } .hb__liquid { transition: none; } }

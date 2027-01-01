@@ -101,7 +101,7 @@ import { OverlayStackService } from '../overlay/overlay-stack.service';
     .csm__eyebrow {
       display: flex; align-items: center; gap: 7px;
       margin: 0 0 8px;
-      font: 600 11px/1 var(--font-game);
+      font: 600 11px/1 var(--cozy-font-read);
       letter-spacing: .12em; text-transform: uppercase; color: #4dffe0;
     }
     .csm__pulse {
@@ -138,7 +138,7 @@ import { OverlayStackService } from '../overlay/overlay-stack.service';
 
     .csm__col-head {
       margin: 0 0 10px;
-      font: 600 12px/1 var(--font-game);
+      font: 600 12px/1 var(--cozy-font-read);
       letter-spacing: .06em; color: #A78BFA;
     }
 
@@ -164,7 +164,7 @@ import { OverlayStackService } from '../overlay/overlay-stack.service';
       border: 1px solid rgba(255, 255, 255, 0.1);
       background: transparent;
       color: #cfe9e2; cursor: pointer; text-align: left;
-      font: 600 13px/1.2 var(--font-game); letter-spacing: .03em;
+      font: 600 13px/1.2 var(--cozy-font-read); letter-spacing: .03em;
       transition: border-color .25s ease, color .25s ease, box-shadow .25s ease;
     }
     .csm__btn:hover { color: #F2ECFF; border-color: rgba(255, 255, 255, 0.3); }

@@ -54,6 +54,8 @@ canon NPCs and keepers, the Rune Forge, and a (flagged-off) player auction house
    Diablo II: Resurrected with our own original characters, names and art. The world is drawn by `src/app/play/realm3d/`
    (`docs/handoff/realm-3d.md`). The older pixel views stay as settings; their bible is `docs/art/style-guide.md`, briefs
    `docs/art-commissions/`, importer `scripts/import-assets.py` (never hand-write `assets/` paths: use `artFor()` / `spriteFor()`).
+   **Windows, HUD and inventory** wear the same look: paintings in windows, pixel icons on the canvas; rules at the top of
+   `docs/design/ui-system.md`.
 4. **Gold only, never real money** for anything game-like (reels, gambler, market). No path from
    donations to in-game currency. Show odds; no deceptive near-misses; RTP < 100% (a Gold sink).
 5. **"For dummies" stations:** one plain primary action with its cost; everything else behind Details.

@@ -82,7 +82,7 @@
 .trade-gold { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-weight: 700; flex-wrap: wrap; }
 .trade-gold input {
   width: 7.5em; min-height: 44px; padding: 0 8px; font: inherit;
-  border: 2px solid var(--cozy-wood-3); border-radius: 6px; background: var(--cozy-cream); color: var(--cozy-ink);
+  border: 2px solid var(--cozy-wood-3); border-radius: 6px; background: var(--cozy-well); color: var(--cozy-ink);
 }
 .trade-gold small { font-weight: 400; color: var(--cozy-ink-soft); }
 .trade-coin { width: 14px; height: 14px; border-radius: 50%; background: var(--cozy-brass); box-shadow: inset -2px -2px 0 var(--cozy-brass-lo), inset 2px 2px 0 var(--cozy-brass-hi); display: inline-block; }
@@ -98,8 +98,8 @@
   box-shadow: inset 0 2px 0 var(--cozy-wood-hi);
 }
 /* The one primary (Accept, then Confirm, then Close) is brass, as every window's is (ui-system §6); the rest is wood. */
-.trade-btn--go { color: var(--cozy-wood-0); background: var(--cozy-brass); border-color: var(--cozy-wood-0); box-shadow: inset 0 2px 0 var(--cozy-brass-hi), inset 0 -3px 0 var(--cozy-brass-lo); }
-.trade-btn--go:hover:not(:disabled) { background: var(--cozy-brass-hi); }
+.trade-btn--go { color: var(--cozy-glow); background: var(--cozy-go); border-color: var(--cozy-wood-0); box-shadow: var(--cozy-go-rim); }
+.trade-btn--go:hover:not(:disabled) { background: var(--cozy-go-hi); }
 /* The confirm stage: both sides in words. */
 .trade-sum { margin-top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .trade-sum__side { padding: 8px 10px; background: color-mix(in srgb, var(--cozy-parch-shade) 70%, transparent); box-shadow: inset 0 0 0 2px var(--cozy-parch-edge); }

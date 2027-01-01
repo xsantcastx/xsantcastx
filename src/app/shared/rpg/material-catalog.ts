@@ -15,7 +15,7 @@ import { itemIcon, runeIcon } from '../art/item-icons';
 import { RUNES } from '../rune-forge/rune.model';
 import { runeStackKey } from '../rune-forge/rune-stack';
 import { ARTBIBLE_DEFINITIONS } from './artbible-items';
-import { artFor, type ArtEntry } from '../art/art';
+import { artFor, paintingFor, runeArt, worldArtFor, type ArtEntry } from '../art/art';
 import { ITEM_DEFINITIONS } from './item-definition';
 import { ALL_CHARMS, type GameItem } from './item.model';
 import { gearIcon } from '../art/gear-icons';
@@ -258,7 +258,7 @@ for (const def of ARTBIBLE_DEFINITIONS) {
 
 // Runes are satchel stacks (`rune-<id>`, rune-forge/rune-stack.ts): each paints as its pixel tablet.
 for (const rune of RUNES) {
-  const row = displayFor(runeStackKey(rune.id), `${rune.name} Rune`, runeIcon(rune.id));
+  const row = displayFor(runeStackKey(rune.id), `${rune.name} Rune`, runeArt(rune.id));
   if (row) BY_ID[row.id] = row;
 }
 
@@ -289,10 +289,14 @@ export function materialDisplay(id: string): MaterialDisplay | undefined {
  * itself is handled by ART_ALIAS, not here.
  */
 export function itemArt(item: { name?: string; id?: string; definitionId?: string; rarity?: GameItem['rarity']; type?: GameItem['type'] }): ArtEntry | null {
-  // Gear and charms: their own 32-px picture — base, realm, rarity and the instance's seed (art/gear-icons.ts).
-  // A hand-made icon for one of them replaces this line's answer, nothing else.
+  // A painting of this very item first; gear without one wears its base's drawn picture (art/gear-icons.ts).
   const look = gearLookOf(item);
-  if (look) return gearIcon(look);
+  if (look) {
+    const def = item.definitionId ?? '';
+    const id = paintingFor(def) ? def : item.name ? idByName().get(item.name) ?? '' : '';
+    const minted = /^(.+)-[0-9a-z]{6,}-[0-9a-z]{1,4}$/.exec(item.id ?? '')?.[1];
+    return paintingFor(id) ?? (isBasaltEdge(item) ? paintingFor('basalt-edge') : null) ?? paintingFor(item.id) ?? paintingFor(minted) ?? gearIcon(look);
+  }
   if (isBasaltEdge(item)) return artFor('basalt-edge');
   for (const key of [item.definitionId, item.id]) {
     if (!key) continue;
@@ -306,6 +310,12 @@ export function itemArt(item: { name?: string; id?: string; definitionId?: strin
   // A ledger record's definition is often `${type}:${name}` (inventory-ops): resolve the name.
   const id = item.name ? idByName().get(item.name) : undefined;
   return id ? artFor(id) : null;
+}
+
+/** The same item for the world canvas: its pixel picture, never the painting (the ground and the Keeper's hands). */
+export function itemWorldArt(item: Parameters<typeof itemArt>[0]): ArtEntry | null {
+  const look = gearLookOf(item);
+  return look ? gearIcon(look) : worldArtFor(item.definitionId) ?? itemArt(item);
 }
 
 let NAME_TO_ID: Map<string, string> | null = null;

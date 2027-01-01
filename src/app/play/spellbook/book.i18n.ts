@@ -6,6 +6,8 @@
  */
 export const BOOK_I18N: Readonly<Record<string, { en: string; es: string }>> = {
   // ── The book itself ──
+  'book.page.prev': { en: 'Page back', es: 'Página anterior' },
+  'book.page.next': { en: 'Page on', es: 'Página siguiente' },
   'book.title': { en: 'Skill Book', es: 'Libro de habilidades' },
   'book.unused': { en: 'Unused points', es: 'Puntos sin usar' },
   'book.accept': { en: 'Accept', es: 'Aceptar' },

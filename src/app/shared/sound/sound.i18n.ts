@@ -63,7 +63,7 @@ export const SOUND_I18N: Readonly<Record<string, { en: string; es: string }>> = 
   'play.sound.saved': { en: 'Saved with your Keeper, on every device.', es: 'Guardado con tu Guardian, en todos tus dispositivos.' },
 
   // ── Catch & craft ──
-  'play.craft.toast': { en: 'Crafted {{name}} — in your Satchel', es: '{{name}} forjado — en tu Mochila' },
+  'play.craft.toast': { en: 'Crafted {{name}} — in your Inventory', es: '{{name}} forjado — en tu Inventario' },
   'play.craft.open': { en: 'Open', es: 'Abrir' },
-  'play.craft.openAria': { en: 'Open the Satchel to see {{name}}', es: 'Abre la Mochila para ver {{name}}' },
+  'play.craft.openAria': { en: 'Open your Inventory to see {{name}}', es: 'Abre tu Inventario para ver {{name}}' },
 };

@@ -89,13 +89,13 @@
   color: var(--cozy-cream); background: var(--cozy-wood-2);
   box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 2px 0 0 color-mix(in srgb, var(--cozy-wood-hi) 40%, transparent), inset 0 -2px 0 0 var(--cozy-plate-seam); }
 .vs-actions .vs-chip:hover, .vs-actions .vs-chip:focus-visible { background: var(--cozy-wood-3); outline: 2px solid var(--cozy-glow); outline-offset: 0; }
-.vs-actions .vs-chip--primary { color: var(--cozy-wood-0); background: var(--cozy-brass);
-  box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 2px 0 0 var(--cozy-brass-hi), inset 0 -3px 0 0 var(--cozy-brass-lo); }
-.vs-actions .vs-chip--primary:hover, .vs-actions .vs-chip--primary:focus-visible { background: var(--cozy-brass-hi); }
+.vs-actions .vs-chip--primary { color: var(--cozy-glow); background: var(--cozy-go);
+  box-shadow: var(--cozy-go-rim); }
+.vs-actions .vs-chip--primary:hover, .vs-actions .vs-chip--primary:focus-visible { background: var(--cozy-go-hi); }
 
 /* ── A portrait phone (docs/design/ui-pass-3.md §A.5): the Vault | Satchel switch, the tab chips, two-page grids ── */
 .vs-side[hidden] { display: none !important; }
-.vs-hero--phone .vs-side { max-width: none; flex-basis: 100%; --cell: min(64px, round(down, calc((100vw - 40px) / 5), 1px)); }
+.vs-hero--phone .vs-side { max-width: none; flex-basis: 100%; --cell: min(64px, round(down, calc((100vw - 52px) / 5), 1px)); }
 .vs-hero--phone app-item-grid { --cell: inherit; }
 .vs-seg { flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .vs-segbtn, .vs-tabchip, .vs-page { min-height: 44px; padding: 0 12px; border: 0; border-radius: 0; cursor: pointer; font: 400 14px/1 var(--font-pixel); color: var(--cozy-cream);
@@ -144,4 +144,15 @@
   .vs-tabrow--side { justify-self: stretch; min-height: 48px; box-sizing: border-box; align-items: center; }
   .vs-hero--paged:not(.vs-hero--phone) app-item-grid { --cell: 44px; display: block; max-height: calc(max(2 * 44px, round(down, calc(100dvh - 222px), 44px)) + 2px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
   .vs-hero--paged:not(.vs-hero--phone) > :not(.vs-side) { grid-column: 1 / -1; }
+}
+
+/* A computer (Diablo II's stash): both grids as big as the screen lets them, the two buttons under the satchel. */
+@media (min-width: 901px) and (min-height: 501px) {
+  .vs-hero:not(.vs-hero--paged) { --cell: clamp(28px, calc((100dvh - 290px) / 12), 46px); display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto 1fr; justify-content: space-between; gap: 10px 20px; }
+  .vs-hero:not(.vs-hero--paged) app-item-grid { --cell: inherit; }
+  .vs-hero:not(.vs-hero--paged) .vs-side { max-width: none; container-type: normal; }
+  .vs-hero:not(.vs-hero--paged) .vs-side:first-child { grid-row: 1 / span 3; }
+  .vs-hero:not(.vs-hero--paged) :is(.vs-card, .vs-actions, .vs-hold) { grid-column: 2; max-width: calc(10 * var(--cell)); }
+  .vs-h { font-size: 17px; color: var(--cozy-glow); }
+  .vs-actions .vs-chip { flex: 1 1 0; }
 }

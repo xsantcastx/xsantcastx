@@ -161,13 +161,13 @@ interface FoodRow { id: string; name: string; qty: number; favourite: boolean }
       flex: 1 1 120px; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--adventure-hud-brass); border-radius: 2px;
       background: var(--adventure-hud-panel-deep); color: var(--adventure-parchment); font: 16px system-ui, sans-serif;
     }
-    .ps__love { display: grid; gap: 4px; margin: 0; font: 600 12px var(--font-game); letter-spacing: .06em; }
+    .ps__love { display: grid; gap: 4px; margin: 0; font: 600 12px var(--cozy-font-read); letter-spacing: .06em; }
     .ps__love i { display: block; height: 6px; background: var(--adventure-hud-panel-deep); border: 1px solid color-mix(in srgb, var(--adventure-hud-brass) 30%, transparent); }
     .ps__love em { display: block; height: 100%; background: var(--adventure-ember); }
     .ps__row { display: flex; flex-wrap: wrap; gap: 6px; }
     .ps__primary, .ps__btn {
       min-height: 44px; min-width: 64px; padding: 6px 12px; border: 0; border-radius: 0; cursor: pointer;
-      font: 600 12px var(--font-game); letter-spacing: .08em;
+      font: 600 12px var(--cozy-font-read); letter-spacing: .08em;
     }
     .ps__primary { background: var(--gold); color: var(--obsidian-0); text-shadow: none;
       box-shadow: 0 -2px 0 0 var(--gold-bright), 0 2px 0 0 var(--gold-deep), -2px 0 0 0 var(--gold-bright), 2px 0 0 0 var(--gold-deep), 0 4px 0 0 var(--obsidian-0); }
