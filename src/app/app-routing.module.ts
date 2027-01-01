@@ -116,6 +116,8 @@ const REALMS_ROUTE: Route = {
 function showLibrary(router: Router): boolean {
   const next = router.currentNavigation()?.extractedUrl;
   if (next && Object.keys(next.queryParams).length > 0) return false;
+  // A retired address on its way to its place in the game (`extractedUrl` is still the one asked for).
+  if (next && router.serializeUrl(next).split(/[?#]/)[0] !== '/play') return false;
   const current = router.parseUrl(router.url);
   const currentPath = router.url.split(/[?#]/)[0];
   return !(currentPath === '/play' && Object.keys(current.queryParams).length > 0);

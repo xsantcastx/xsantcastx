@@ -2454,7 +2454,8 @@ export class TopDownEngine {
    * the fall's cost and hands back the purse), the world goes dark, and they wake at the last lit hearth, whole.
    */
   private hurt(n: number): void {
-    if (this.waking) return;
+    // Nobody is hit behind the dark screen while the 3D world loads.
+    if (this.waking || performance.now() - this.realDark < 1000) return;
     if (this.life && !this.roomDown) {
       // Protocol 10: shown at once, never the last point — the room decides the fall (lifeHeard → fallNow).
       if (this.inRoomBite) this.lifeBiteLocal += n; else this.lifeHurt += n;
@@ -6899,6 +6900,8 @@ export class TopDownEngine {
   private realBlows = 0;
   private realAct = 0;
   private realSince = 0;
+  /** When the loading screen was last drawn. */
+  private realDark = -1e9;
   /**
    * The world drawn by Three.js under the isometric view's own overlay (names, bars, effects). False until its models are
    * in and a dozen seconds have passed: the isometric picture stands in from then.
@@ -6914,6 +6917,7 @@ export class TopDownEngine {
     if (!view || !L) {
       // While the models come in: a dark screen and an ember, never a flash of the other look (unless they take too long).
       if (performance.now() - this.realSince > 12000) return false;
+      this.realDark = performance.now();
       const c = this.ctx, w = this.canvas.width, h = this.canvas.height, r = Math.min(w, h) * .09 * (1 + .12 * Math.sin(this.time * 3));
       c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = '#050406'; c.fillRect(0, 0, w, h);
       const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, r); g.addColorStop(0, 'rgba(255,170,80,.75)'); g.addColorStop(.3, 'rgba(220,90,25,.35)'); g.addColorStop(1, 'rgba(120,30,5,0)');

@@ -1,9 +1,10 @@
 import { DEFAULT_LOOK, randomLook } from '../sim/zombie-look';
+import { drop } from './keep';
 import { savedLook, saveLook } from './zombie-closet';
 
 describe('Warfare zombie closet', () => {
   let had: string | null;
-  beforeEach(() => { had = localStorage.getItem('xw.zombie'); localStorage.removeItem('xw.zombie'); });
+  beforeEach(() => { had = localStorage.getItem('xw.zombie'); drop('xw.zombie'); }); // and what a blocked storage left in memory
   afterEach(() => (had === null ? localStorage.removeItem('xw.zombie') : localStorage.setItem('xw.zombie', had)));
 
   it('starts with the common zombie and gives back what you saved', () => {
