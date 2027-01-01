@@ -42,7 +42,8 @@ list of glTF extensions does not name). How to run it is at its top; the last se
 ## Finer people
 
 `people.py` makes the dead and the townsfolk for Unreal: MakeHuman's CC0 body and skin photographs, sculpted, dressed in draped
-cloth and baked to two sets of 2k pictures. `figures/<who>.glb`: `bone_walker` (the browser's `walker`), `keeper`, `hooded`, `woman`.
+cloth and baked to two sets of 2k pictures. `figures/<who>.glb`: `bone_walker` (the browser's `walker`), `ash_ghoul`, `bone_priest`, `keeper`, `hooded`, `woman`.
+`skin(char=1)` burns a body, `crumple()` turns a hood from a helmet into cloth.
 Same bones and clip names as the browser's people. About 76,000 triangles each, metres, feet at the origin.
 
 - `people()` brings them in with four lighter versions each, half the triangles every time. Their colours stay as baked; the skin is only a little less wet
