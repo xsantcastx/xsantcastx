@@ -77,7 +77,7 @@ building scans' own height pictures, into `ue/fine/`: 40,000 to 2.1 million tria
 ## Playing it
 
 Double-click `play.command`, put beside the project folder (on the owner's Mac it is called `Play Eclipse Realms`). Left click walks
-and attacks, the wheel zooms, Esc closes.
+and attacks, the wheel zooms, M mutes, Esc closes.
 
 The game's own code is C++ in the project's `Source/EclipseRealms/Realms/`: `RealmsGame` (who is in town, camera, clicks, health bars,
 falling and waking, the play setting), `RealmsBody` (anyone who walks, fights and falls), `RealmsAnim` (one clip fading into the next),
@@ -97,6 +97,10 @@ falling and waking, the play setting), `RealmsBody` (anyone who walks, fights an
 - Right in front of the hero, trees and houses vanish altogether: keeping even an eighth of the leaves put dark pepper on him.
 - The hair pictures are undyed grey; `people()` in `lay_out.py` dyes them, and only steel counts as metal. `bodies.py` weaves the townsfolk's clothes anew,
   since their pictures have army patterns.
+- `RealmsSound` is what is heard, and from where: the ears are the hero's, as the camera hangs 51 m off. Steps follow the feet's own bones, woodier on
+  the bridge; one of the dead at a time groans. `Levels` in it is the balance. M mutes. Sources: [SOUNDS.md](SOUNDS.md).
+- `-NonRealtimeAudio -RealmsListen` in place of `-nosound` works the sound out without a speaker, logs each one by the audio clock, and keeps it all in
+  `Saved/BouncedWavFiles/realms.wav`. In the proof his hits peak at about 0.7, blows on him 0.3, swings and steps 0.1 to 0.2.
 - `-RealmsFaces -RealmsX=2015 -RealmsY=1395` takes close pictures (`people-close.jpg`). `-RealmsTry="r.Something=1|r.Other=2"` tries settings after our own.
 - Strollers step aside for the hero and keep two metres from where he wakes.
 - A house gets its cut-out materials (`MI_*_thin`) only while it stands between the camera and the hero: cut-outs cost more to draw.

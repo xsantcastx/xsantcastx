@@ -703,6 +703,18 @@ def people(root):
     lib.save_directory('/Game/Realms/People', only_if_is_dirty=True, recursive=True)
 
 
+def sounds(root):
+    """What sounds.py made, as it is; the fires, the water and the night go round and round."""
+    import unreal
+    files = [f'{root}/ue/sounds/{f}' for f in sorted(os.listdir(f'{root}/ue/sounds')) if f.endswith('.wav')]
+    import_files(files, '/Game/Realms/Sounds')
+    for f in files:
+        a = asset('/Game/Realms/Sounds/' + os.path.basename(f)[:-4])
+        a.set_editor_property('looping', os.path.basename(f).startswith(('fire', 'brook', 'bed_')))
+    unreal.EditorAssetLibrary.save_directory('/Game/Realms/Sounds', only_if_is_dirty=False, recursive=True)
+    say('sounds', len(files))
+
+
 def mesh_in(folder):
     import unreal
     if not unreal.EditorAssetLibrary.does_directory_exist(folder):
@@ -1359,4 +1371,4 @@ elif __name__ == '__main__' and len(sys.argv) > 3 and sys.argv[1] == 'town':
 
 elif os.environ.get('STEP') and __name__ == '__main__':
     for step in os.environ['STEP'].split(','):
-        {'import': lambda: import_all(os.environ['REALMS']), 'materials': materials, 'people': lambda: people(os.environ['REALMS']), 'place': lambda: place(os.environ['REALMS']), 'shoot': lambda: shoot(os.environ['SHOT']), 'photo': lambda: photo(os.environ['SHOT']), 'play': lambda: play(os.environ.get('PLAY', 'cvars,shadows,small,lumen'))}[step]()
+        {'import': lambda: import_all(os.environ['REALMS']), 'materials': materials, 'sounds': lambda: sounds(os.environ['REALMS']), 'people': lambda: people(os.environ['REALMS']), 'place': lambda: place(os.environ['REALMS']), 'shoot': lambda: shoot(os.environ['SHOT']), 'photo': lambda: photo(os.environ['SHOT']), 'play': lambda: play(os.environ.get('PLAY', 'cvars,shadows,small,lumen'))}[step]()
