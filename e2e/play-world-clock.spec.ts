@@ -148,7 +148,7 @@ for (const size of [{ tag: '1280x800', width: 1280, height: 800, phone: false },
     await shot(page, `${size.width}-slate-eclipse`);
     await panel.locator('[data-eclipse-widget]').click();
     await expect(panel.locator('.sl-eclipse [data-ledger-count]')).toHaveText('1 eclipses observed');
-    await expect(panel.locator('.sl-eclipse [data-effect]')).toHaveCount(6);
+    await expect(panel.locator('.sl-eclipse [data-effect]')).toHaveCount(7);
     if (size.phone) await atLeast44(page, '.sl-back');
     await page.waitForTimeout(400);
     await shot(page, `${size.width}-slate-eclipse-app`);
