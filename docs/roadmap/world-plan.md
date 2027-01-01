@@ -8,6 +8,11 @@ Last updated: 2027-01-01
 
 Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]` later / blocked
 
+> **2027-01-01, owner's decision (on a card): the new Eclipse Realms look is built in Unreal Engine 5.9.** The browser game stays
+> live as it is; what happens to it later is not decided. Nothing is built in Unreal yet. `scripts/realms-unreal/` writes the
+> world, creatures, skills and quests as files for Unreal, from the game's own code. The owner's Mac is being made ready: it needs
+> about 150 GB free (an estimate) and perhaps an older Xcode beside 27.3.
+>
 > **2027-01-01, Eclipse Realms in real 3D (owner: "1st is the graphics", "i hate it", and Diablo II: Resurrected pictures with
 > "like this"):** a third way to draw the same world, `src/app/play/realm3d/` in Three.js, now the default on devices with a
 > real graphics card. Dark, lit, original art, CC0 materials. The older isometric and classic views stay in the settings, and
