@@ -49,6 +49,7 @@ if 'items' in want:
         stem = f"{ROOT}/src/{it['source'].rsplit('-', 1)[0]}"
         best = max(glob.glob(f'{glob.escape(stem)}-[0-9]*.webp'), key=lambda f: int(f.rsplit('-', 1)[1][:-5]), default=f"{ROOT}/src/{it['source']}")
         png(Image.open(best).convert('RGBA'), f"{OUT}/items/{it['id']}.png")
+    png(Image.open(f'{ROOT}/src/assets/game/currencies/gold-256.webp').convert('RGBA'), f'{OUT}/items/gold.png')  # the coins beside every sum
 if 'frames' in want:
     make('relief.py', TEX, f'{ART}/ui')
     for n in ('figure-life', 'figure-mana'): png(Image.open(f'{ART}/ui/{n}.webp').convert('RGBA'), f'{OUT}/frames/{n}.png')

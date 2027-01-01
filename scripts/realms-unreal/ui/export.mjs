@@ -129,7 +129,7 @@ write('unreal', {
   'ui.hint.stow': { en: 'Right-click to take off', es: 'Clic derecho para quitar' },
   'ui.hint.use': { en: 'Right-click to use', es: 'Clic derecho para usar' },
   'ui.hint.take': { en: 'Click to take', es: 'Clic para coger' },
-  'ui.holding': { en: 'Holding {name}. Click where it goes.', es: 'Llevas {name}. Haz clic donde va.' },
+  'ui.holding': { en: 'Holding {{name}}. Click where it goes.', es: 'Llevas {{name}}. Haz clic donde va.' },
   'ui.nearby.empty': { en: 'Nothing is lying near you.', es: 'No hay nada cerca de ti.' },
   'ui.stats.empty': { en: 'Nothing you wear adds to these yet.', es: 'Nada de lo que llevas suma todavía.' },
   'ui.noFit': { en: 'That does not go there.', es: 'Eso no va ahí.' },
