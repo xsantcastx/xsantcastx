@@ -15,7 +15,7 @@ ROOT, WHAT, *ONLY = sys.argv[sys.argv.index('--') + 1:]
 HERE = os.path.dirname(os.path.abspath(__file__))
 IDS = {s['name']: s['id'] for s in json.load(open(f'{HERE}/../realms3d/surfaces.json'))['surfaces']}
 # How deep a stuff is cut, the finest piece it is cut into, how round its edges are, how far they are chipped (metres).
-CUT = {'fieldstone': (.05, .028, .016, .02), 'blocks': (.035, .026, .018, .022), 'plaster': (.012, .05, .006, .006), 'timber': (.014, .028, .012, .012), 'planks': (.012, .03, .008, .008),
+CUT = {'fieldstone': (.05, .028, .018, .032), 'blocks': (.035, .026, .022, .045), 'plaster': (.012, .05, .006, .006), 'timber': (.014, .028, .012, .012), 'planks': (.012, .03, .008, .008),
        'slate': (.035, .03, .008, .012), 'thatch': (.07, .03, .03, .03), 'clay': (.05, .028, .01, .012), 'iron': (.003, .05, .004, 0), 'cloth': (.004, .05, .004, 0)}
 os.makedirs(f'{ROOT}/ue/fine', exist_ok=True)
 _h = {}

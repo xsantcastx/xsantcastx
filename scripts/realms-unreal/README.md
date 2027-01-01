@@ -61,12 +61,18 @@ building scans' own height pictures, into `ue/fine/`: 40,000 to 2.1 million tria
   never streams Nanite's fine triangles in, so it shows only the crude stand-ins.
 - At 3840x2160 with texture streaming off, `photo` takes 15 GB. Keep it smaller on a 16 GB machine.
 - `play` turns the running game to the setting for playing: no bounced light, shadows from the moon, the hearth and three
-  lamps, drawn at 58% and built up again. Its parts can be measured one at a time.
+  lamps, drawn at 58% and built up again. Its parts can be measured one at a time. On an M5 MacBook with 16 GB, plugged in, at
+  1920x1080 over three minutes: 64.5 frames a second on average, 54.8 for the slowest hundredth (2027-01-01, before the people).
+- Cloud and bare boughs pass between moon and ground in `M_Clouds`, a light function. Where cobbles are broken out is drawn in `prep`.
 - Light, exposure and lens are at `MOON`, `WARM`, `EXPOSURE` and `LENS`; each lamp's strength is in `place`.
 - Dyes go past 1, which Unreal cuts off in vertex colours, so `prep` moves them to the spare UV sets 1 and 2.
-- The level is a still picture of the place: no people, no collision, nothing to play yet.
+- The models have no collision. `lay_out.py town <data> <project>/Content/Realms/town.json` writes plain boxes for what is solid
+  (houses, water, fences, trunks; low steps for the bridge), and who lives there with the browser game's numbers.
 
-![Ember Isle in Unreal, third pass](shots/ember-isle-03.jpg)
+`bodies.py` runs in Blender and joins each person, the clothes and the clips into one skinned body in `ue/people/`; the step
+`people` takes them into the project.
+
+![Ember Isle in Unreal, fourth pass](shots/ember-isle-04.jpg)
 
 Items, pictures, texts and windows are in `ui/`.
 

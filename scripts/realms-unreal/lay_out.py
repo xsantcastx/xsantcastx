@@ -130,6 +130,14 @@ def prep(root):
     bare = np.clip((near - .12) / .35, 0, 1) * (1 - W[..., 7])
     W[..., 1] += bare * W[..., 0]
     W[..., 0] *= 1 - bare
+    # Where cobbles are broken out, mud and rubble show; drawn from a seed of its own, so nothing else moves.
+    keep, rng = rng, np.random.default_rng(23)
+    worn = noise(int(tiles / 2.2)) * .5 + noise(int(tiles / .7)) * .5
+    gone = np.clip((worn - np.quantile(worn, .84)) / .035, 0, 1) * W[..., 3] * .95
+    rng = keep
+    W[..., 3] -= gone
+    W[..., 1] += gone * .65
+    W[..., 5] += gone * .35
     save(W[..., :4], 'T_ground_A')
     save(W[..., 4:], 'T_ground_B')
     save(np.dstack([cover, tone, noise(int(tiles / 2)), near]), 'T_ground_C')
@@ -603,6 +611,27 @@ def import_all(root):
                 slot = str(sm.get_editor_property('material_slot_name')).split('.')[0].replace('_001', '')
                 mi = asset(f'{MAT}/MI_S_{slot}')
                 mi and mesh.set_material(i, mi) or mi or say('no material', name, slot)
+        elif name.startswith(('tree', 'shrub')):
+            j, _ = read_glb(source(ue, name))
+            for i, sm in enumerate(mesh.get_editor_property('static_materials')):
+                slot = str(sm.get_editor_property('material_slot_name')).split('.')[0]
+                g = next((g for g in j['materials'] if g['name'].split('.')[0] == slot), j['materials'][min(i, len(j['materials']) - 1)])
+                rough = g.get('pbrMetallicRoughness', {})
+                file = lambda t: t and asset(f'{PROPS}/{name}/' + (j['images'][j['textures'][t['index']]['source']].get('name') or f'{name}_texture_{t["index"]}'))
+                pic, bump = file(rough.get('baseColorTexture')), file(g.get('normalTexture'))
+                if not pic:
+                    say('no picture on', name, slot)
+                    continue
+                n = f'MI_T_{name}_{slot}'
+                mi = asset(f'{MAT}/{n}') or U.AssetToolsHelpers.get_asset_tools().create_asset(n, MAT, U.MaterialInstanceConstant, U.MaterialInstanceConstantFactoryNew())
+                E = U.MaterialEditingLibrary
+                E.set_material_instance_parent(mi, asset(f'{MAT}/M_Tree'))
+                E.set_material_instance_texture_parameter_value(mi, 'Colour', pic)
+                bump and E.set_material_instance_texture_parameter_value(mi, 'Normal', bump)
+                E.set_material_instance_vector_parameter_value(mi, 'Tint', U.LinearColor(*rough.get('baseColorFactor', (1, 1, 1, 1))))
+                E.set_material_instance_scalar_parameter_value(mi, 'Leaf', float(g.get('alphaMode', 'OPAQUE') != 'OPAQUE'))
+                E.update_material_instance(mi)
+                mesh.set_material(i, mi)
         elif not name.startswith('B_'):
             for sm in mesh.get_editor_property('static_materials'):
                 b = sm.get_editor_property('material_interface').get_base_material()
@@ -620,6 +649,33 @@ def import_all(root):
                     U.EditorStaticMeshLibrary.enable_section_cast_shadow(mesh, False, 0, i)
     lib.save_directory('/Game/Realms', only_if_is_dirty=True, recursive=True)
     say('models', len(sets))
+
+
+def people(root):
+    """The bodies bodies.py made, with their clips, each in a folder of its own under plain names."""
+    import unreal
+    U, lib = unreal, unreal.EditorAssetLibrary
+    for f in sorted(os.listdir(f'{root}/ue/people')):
+        who = f[:-4]
+        arms = who in ('sword', 'shield')
+        folder = '/Game/Realms/People/' + ('Arms' if arms else who)
+        if not stale(f'{folder}/{who}', f'{root}/ue/people/{f}'):
+            continue
+        if not arms and lib.does_directory_exist(folder):
+            lib.delete_directory(folder)   # our own earlier import, made again from the same file
+        import_files([f'{root}/ue/people/{f}'], folder)
+        found = {}
+        for path in lib.list_assets(folder, recursive=True):
+            a = U.load_asset(path.split('.')[0])
+            kind = a.get_class().get_name()
+            found.setdefault(kind, []).append(a.get_name())
+            if kind in ('SkeletalMesh', 'StaticMesh') and (not arms or who in a.get_name().lower() or a.get_name().startswith(('antique', 'kite'))):
+                path.split('.')[0] == f'{folder}/{who}' or lib.rename_loaded_asset(a, f'{folder}/{who}')
+            elif kind == 'AnimSequence':
+                clip = next((c for c in ('die_front', 'die', 'walk2', 'walk', 'idle', 'run', 'swing', 'hit', 'attack', 'talk') if a.get_name().lower().endswith(c)), None)
+                clip and lib.rename_loaded_asset(a, f'{folder}/{who}_{clip}')
+        say(who, {k: len(v) if k.startswith(('Mat', 'Tex')) else v for k, v in found.items()})
+    lib.save_directory('/Game/Realms/People', only_if_is_dirty=True, recursive=True)
 
 
 def mesh_in(folder):
@@ -704,7 +760,7 @@ if (Lit > 0) {
   Glow = float3(0.05, 0.28, 1) * (smoothstep(0.06, 0.02, d) * 5 + exp(-max(d, 0) * 14) * 0.6) * Lit;
   return 0.11 * C * smoothstep(0.02, 0.07, d);
 }
-float3 c = C * dye;
+float3 c = C * dye * Lift;
 float big = f.b(P / 130), small = f.b(P / 17);
 c *= 0.78 + 0.5 * big;                                                       // no wall has one colour
 float low = smoothstep(75, 0, P.z + big * 50);
@@ -717,7 +773,7 @@ if (Cloth > 0) {
   c *= lerp(1, float3(0.35, 0.3, 0.25), smoothstep(0.66, 0.8, f.b(P / 14 + 77)) * 0.6);
   c = lerp(c, dot(c, 0.333).xxx, 0.25);
 }
-return saturate(c);""", {'C': (tex['Colour'], 'RGB'), 'A': (tex['Arm'], 'RGB'), 'D1': (u1, ''), 'D2': (u2, ''), 'Lit': (lit, ''), 'Rough': (rough, ''), 'P': (at, ''), 'Up': (up, ''), 'Moss': (moss, ''), 'T0': (uv0, ''), 'Cloth': (X(m, 'ScalarParameter', parameter_name='Cloth', default_value=0), '')}, {'return': 3, 'Glow': 3, 'R': 1, 'O': 1})
+return saturate(c);""", {'C': (tex['Colour'], 'RGB'), 'A': (tex['Arm'], 'RGB'), 'D1': (u1, ''), 'D2': (u2, ''), 'Lit': (lit, ''), 'Rough': (rough, ''), 'P': (at, ''), 'Up': (up, ''), 'Moss': (moss, ''), 'T0': (uv0, ''), 'Lift': (X(m, 'ScalarParameter', parameter_name='Lift', default_value=1), ''), 'Cloth': (X(m, 'ScalarParameter', parameter_name='Cloth', default_value=0), '')}, {'return': 3, 'Glow': 3, 'R': 1, 'O': 1})
     join(e, 'return', MP.MP_BASE_COLOR) if E.connect_material_property(e, 'return', MP.MP_BASE_COLOR) else join(e, '', MP.MP_BASE_COLOR)
     join(e, 'Glow', MP.MP_EMISSIVE_COLOR), join(e, 'R', MP.MP_ROUGHNESS), join(e, 'O', MP.MP_AMBIENT_OCCLUSION), join(tex['Normal'], 'RGB', MP.MP_NORMAL)
     e = custom(m, 'return Lit > 0 ? 0 : 0.35;', {'Lit': (lit, '')}, {'return': 1})  # a flame inside its own glass would only whiten it
@@ -756,9 +812,38 @@ return saturate(C * T * 0.6 * lerp(0.35, 1, saturate(P.z / 30)) * lerp(0.75, 1.2
             for p, k in (('Colour', 'C'), ('Normal', 'N'), ('Arm', 'M')):
                 E.set_material_instance_texture_parameter_value(i, p, asset(f'{TEX}/T_wall_{stuff}_{k}'))
             E.set_material_instance_scalar_parameter_value(i, 'Lit', 1.7 if end else 0)
+            E.set_material_instance_scalar_parameter_value(i, 'Lift', {'slate': 4.2, 'thatch': 2.6, 'clay': 2.6}.get(stuff, 1))
             E.set_material_instance_scalar_parameter_value(i, 'Cloth', 1 if stuff == 'cloth' else 0)
             E.set_material_instance_scalar_parameter_value(i, 'Moss', {'fieldstone': 1, 'blocks': .9, 'slate': .8, 'thatch': .8, 'clay': .6}.get(stuff, 0))
             E.update_material_instance(i)
+
+    # Broken cloud and bare boughs between the moon and the ground.
+    m = fresh('M_Clouds')
+    m.set_editor_property('material_domain', U.MaterialDomain.MD_LIGHT_FUNCTION)
+    mx, my, mz = MOON['from']
+    e = custom(m, NOISE + f'float2 q = P.xy - P.z * float2({mx / mz:.4f}, {my / mz:.4f});' + """
+float cloud = smoothstep(0.34, 0.62, f.b(float3(q / 620 + Time * 0.012, 3)));
+float bough = smoothstep(0.36, 0.52, f.b(float3(q.x / 75, q.y / 48, 7)));
+return lerp(0.3, 1, cloud) * lerp(0.62, 1, bough);""", {'P': (X(m, 'WorldPosition', -900, 0), ''), 'Time': (X(m, 'Time', -900, 100), '')}, {'return': 1})
+    join(e, '', MP.MP_EMISSIVE_COLOR)
+    finish(m)
+
+    # Trees: dull as late autumn, and worn thin where one stands between the camera and the hero, who is always mid-picture.
+    m = fresh('M_Tree')
+    m.set_editor_properties({'used_with_instanced_static_meshes': True, 'two_sided': True, 'blend_mode': U.BlendMode.BLEND_MASKED, 'opacity_mask_clip_value': .4})
+    t = X(m, 'TextureSampleParameter2D', -700, 0, parameter_name='Colour', texture=asset(f'{TEX}/T_wall_blocks_C'), sampler_type=ST.SAMPLERTYPE_COLOR)
+    leaf = X(m, 'ScalarParameter', parameter_name='Leaf', default_value=0)
+    join(X(m, 'TextureSampleParameter2D', -700, 300, parameter_name='Normal', texture=asset(f'{TEX}/T_wall_blocks_N'), sampler_type=ST.SAMPLERTYPE_NORMAL), 'RGB', MP.MP_NORMAL)
+    e = custom(m, 'C *= Tint; return lerp(C, lerp(dot(C, float3(0.3, 0.5, 0.2)).xxx * float3(1.15, 0.95, 0.5), C, 0.35) * 0.9, Leaf);', {'C': (t, 'RGB'), 'Leaf': (leaf, ''), 'Tint': (X(m, 'VectorParameter', parameter_name='Tint', default_value=U.LinearColor(1, 1, 1, 1)), '')}, {'return': 3})
+    join(e, '', MP.MP_BASE_COLOR), join(X(m, 'Constant', r=.9), '', MP.MP_ROUGHNESS), join(X(m, 'Constant', r=.15), '', MP.MP_SPECULAR)
+    e = custom(m, """
+float3 look = ResolvedView.ViewForward, to = P - Eye; float deep = dot(to, look), off = length(to - look * deep);
+float a = Leaf > 0 ? A : 1;
+if (deep < 3600 || deep > 4985) return a;                                  // the play camera hangs 51 m off; pictures are left whole
+float keep = lerp(0.12, 1, smoothstep(110, 330, off));
+return keep > InterleavedGradientNoise(Parameters.SvPosition.xy, ResolvedView.StateFrameIndexMod8) ? a : 0;""", {'P': (X(m, 'WorldPosition', -900, 0), ''), 'Eye': (X(m, 'CameraPositionWS', -900, 100), ''), 'A': (t, 'A'), 'Leaf': (leaf, '')}, {'return': 1})
+    join(e, '', MP.MP_OPACITY_MASK)
+    finish(m)
 
     # Scanned things, each with its own pictures; leaves are cut out and lit from both sides.
     for leafy in (False, True):
@@ -855,11 +940,27 @@ float3 c = lerp(float3(0.9, 0.09, 0.01), float3(1, 0.42, 0.05), smoothstep(0.08,
 return lerp(c, float3(1, 0.85, 0.45), smoothstep(0.5, 1, k)) * smoothstep(0.02, 0.35, k) * 3;""", {'UV': (X(m, 'TextureCoordinate', -700, 0), ''), 'T': (X(m, 'Time', -700, 100), '')}, {'return': 3})
     join(e, 'return', MP.MP_EMISSIVE_COLOR) if E.connect_material_property(e, 'return', MP.MP_EMISSIVE_COLOR) else join(e, '', MP.MP_EMISSIVE_COLOR)
     finish(m)
+
+    # Blood: drops in the air, and what they leave on the ground.
+    m = fresh('M_BloodDrop')
+    m.set_editor_property('used_with_instanced_static_meshes', True)
+    join(X(m, 'Constant3Vector', constant=U.LinearColor(.16, .004, .003)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant', r=.22), '', MP.MP_ROUGHNESS)
+    finish(m)
+    m = fresh('M_BloodStain')
+    m.set_editor_properties({'material_domain': U.MaterialDomain.MD_DEFERRED_DECAL, 'blend_mode': U.BlendMode.BLEND_TRANSLUCENT})
+    e = custom(m, NOISE + """
+float2 p = UV * 2 - 1; float d = length(p), a = atan2(p.y, p.x);
+float edge = 0.34 + 0.5 * f.b(float3(cos(a) * 2.2, sin(a) * 2.2, P.x * 0.07 + P.y * 0.05)) + 0.2 * (f.b(float3(p * 7, P.x * 0.1)) - 0.5);
+return smoothstep(edge, edge - 0.12, d) * 0.9;""", {'UV': (X(m, 'TextureCoordinate', -700, 0), ''), 'P': (X(m, 'ActorPositionWS', -700, 100), '')}, {'return': 1})
+    join(e, '', MP.MP_OPACITY)
+    join(X(m, 'Constant3Vector', constant=U.LinearColor(.075, .004, .003)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant', r=.3), '', MP.MP_ROUGHNESS)
+    finish(m)
+    lib.save_directory(MAT, only_if_is_dirty=True, recursive=True)
     say('materials made')
 
 
 # The light. Exposure is set by hand: 1 is white before the film curve.
-MOON = {'from': (-26, -12, 27), 'colour': (.42, .6, 1), 'lux': 7.0}
+MOON = {'from': (-26, -12, 27), 'colour': (.42, .6, 1), 'lux': 6.5}
 WARM, FIRE, RUNE = (1, .40, .11), (1, .32, .07), (.25, .6, 1)
 EXPOSURE = 0.3
 LENS = {'yaw': -135, 'pitch': -50, 'fov': 20, 'across': 2500, 'at': (1800, 1400, 60)}
@@ -890,6 +991,8 @@ def place(root):
         c.set_editor_property('mobility', U.ComponentMobility.STATIC if name.startswith('B_') else U.ComponentMobility.MOVABLE)
         c.set_static_mesh(mesh)
         c.set_cast_shadow(shadow)
+        c.set_collision_enabled(U.CollisionEnabled.NO_COLLISION)   # `town` writes plain boxes for what is solid
+        c.set_editor_property('can_ever_affect_navigation', False)
         shadow or c.set_editor_property('affect_dynamic_indirect_lighting', False)
         c.add_instances([U.Transform(V(x, y, z), U.Rotator(roll=(more or (0, 0))[1], pitch=(more or (0, 0))[0], yaw=yaw), V(s, s, sz)) for x, y, z, yaw, s, sz, *more in at], False, True)
         return c
@@ -927,7 +1030,7 @@ def place(root):
         if l['colour'][2] > l['colour'][0]:
             lamp('Rune ' + n, (x, y + 45, z), .8, RUNE, 500, False)
         elif n == 'B_lamp':
-            lamp('Lamp', (x, y, z - 42), 13, WARM, 950, True, 16)
+            lamp('Lamp', (x, y, z - 42), 13, WARM, 1150, True, 30)
         elif n == 'B_forge':
             pane or lamp('Forge', (x, y + 20, z + 50), 12, FIRE, 1000, True, 22)
         elif n.startswith('B_house'):
@@ -935,7 +1038,7 @@ def place(root):
         else:
             lamp('Lantern ' + n, (x, y, z), 7, WARM, 700, True, 10)
     for x, y, z, *_ in d['sets'].get('S_stone_fire_pit', d['sets'].get('firepit'))['at']:
-        lamp('Hearth fire', (x, y, 75), 42, FIRE, 1600, True, 24)
+        lamp('Hearth fire', (x, y, 75), 42, FIRE, 1900, True, 42)
         f = actors.spawn_actor_from_class(U.StaticMeshActor, V(x, y, 78), U.Rotator(roll=90, pitch=0, yaw=LENS['yaw'] - 90))
         f.set_actor_label('Hearth flame')
         f.static_mesh_component.set_static_mesh(asset('/Engine/BasicShapes/Plane'))
@@ -950,12 +1053,14 @@ def place(root):
     c.set_mobility(U.ComponentMobility.MOVABLE)
     c.set_intensity(MOON['lux'])
     c.set_light_color(C(*MOON['colour'], 1))
-    c.set_editor_properties({'light_source_angle': 1.2, 'dynamic_shadow_distance_movable_light': 20000, 'volumetric_scattering_intensity': .5, 'specular_scale': .3, 'contact_shadow_length': .03})
+    c.set_light_function_material(asset(f'{MAT}/M_Clouds'))
+    c.set_editor_property('forward_shading_priority', 1)
+    c.set_editor_properties({'light_source_angle': 2.2, 'dynamic_shadow_distance_movable_light': 20000, 'volumetric_scattering_intensity': .5, 'specular_scale': .3, 'contact_shadow_length': .03})
     s = actors.spawn_actor_from_class(U.DirectionalLight, V(CX, CY, 3000), U.MathLibrary.find_look_at_rotation(V(20, 9, 26), V(0, 0, 0)))
     s.set_actor_label('Moon thrown back by the mist')   # so that what turns from the moon still shows its shape
     c = s.get_component_by_class(U.DirectionalLightComponent)
     c.set_mobility(U.ComponentMobility.MOVABLE)
-    c.set_intensity(.7)
+    c.set_intensity(1.1)
     c.set_light_color(C(.34, .55, 1, 1))
     c.set_editor_properties({'cast_shadows': False, 'specular_scale': 0, 'volumetric_scattering_intensity': 0, 'affect_global_illumination': False} if hasattr(c, 'affect_global_illumination') else {'cast_shadows': False, 'specular_scale': 0, 'volumetric_scattering_intensity': 0})
     s = actors.spawn_actor_from_class(U.SkyLight, V(CX, CY, 2000))
@@ -979,7 +1084,93 @@ def place(root):
     a.set_actor_label('Town camera')
     a.camera_component.set_editor_properties({'field_of_view': LENS['fov'], 'constrain_aspect_ratio': True, 'aspect_ratio': 16 / 9})
     a.set_editor_property('auto_activate_for_player', U.AutoReceiveInput.PLAYER0)
+    for a in actors.get_all_level_actors():
+        for c in a.get_components_by_class(U.StaticMeshComponent):
+            c.set_collision_enabled(U.CollisionEnabled.NO_COLLISION)
+            c.set_editor_property('can_ever_affect_navigation', False)
+    walk(actors)
     say('level saved', levels.save_current_level())
+
+
+def walk(actors):
+    """Where a path may lead: the town, the river and its far bank."""
+    import unreal
+    U = unreal
+    v = actors.spawn_actor_from_class(U.NavMeshBoundsVolume, U.Vector(1800, 1500, 0))
+    v.set_actor_label('Walkable town')
+    side = v.get_actor_bounds(False)[1]
+    want = (3400, 2500, 300)
+    if min(side.x, side.y, side.z) > 1:
+        v.set_actor_scale3d(U.Vector(*(w / s for w, s in zip(want, (side.x, side.y, side.z)))))
+    say('walkable', v.get_actor_bounds(False))
+
+
+def town(root, out):
+    """Who lives in the first playable town and what is solid in it, for the game to read. Needs no engine."""
+    import numpy as np
+    land, d = json.load(open(f'{root}/lands/ember-isle.json')), json.load(open(f'{root}/ue/layout.json'))
+    (c0, r0), (w, h) = land['origin'], land['size']
+    flat = np.repeat(land['ground'][::2], land['ground'][1::2]).reshape(h, w)
+    blocks = []
+    add = lambda x0, y0, x1, y1, high: blocks.append({'x': round(float(x0 + x1) / 2, 1), 'y': round(float(y0 + y1) / 2, 1), 'wide': round(float(x1 - x0), 1), 'deep': round(float(y1 - y0), 1), 'high': round(high, 1)})
+    near = lambda x, y, far=0: abs(x - 1800) < 3500 + far and abs(y - 1500) < 2600 + far
+
+    wet = np.isin(flat, [i for i, n in enumerate(land['grounds']) if n in ('water', 'blackwater')])
+    done = np.zeros_like(wet)
+    for r, c in zip(*np.nonzero(wet)):
+        if done[r, c] or not near((c + c0) * TILE, (r + r0) * TILE, 200):
+            continue
+        a = b = 1
+        while c + a < w and wet[r, c + a] and not done[r, c + a]:
+            a += 1
+        while r + b < h and wet[r + b, c:c + a].all() and not done[r + b, c:c + a].any():
+            b += 1
+        done[r:r + b, c:c + a] = True
+        add((c + c0) * TILE, (r + r0) * TILE, (c + c0 + a) * TILE, (r + r0 + b) * TILE, 250)
+
+    for c, r, a, b in bridges(flat, land['grounds'], c0, r0):   # the same hump as build_bridge, in steps of a hand's breadth
+        x0, y0, long = (c + c0) * TILE, (r + r0) * TILE, b * TILE
+        n = int(long / 20)
+        for i in range(n):
+            z = (i + .5) / n - .5
+            add(x0, y0 + long * i / n, x0 + a * TILE, y0 + long * (i + 1) / n, 100 * (.16 + .26 * math.cos(math.pi * z) ** 2))
+        for x in (x0 + 5, x0 + a * TILE - 5):
+            add(x - 6, y0, x + 6, y0 + long, 150)
+
+    soft = ('grass', 'straw', 'fern', 'branches', 'log', 'shrub', 'B_bridge', 'B_bones', 'S_namaqualand', 'S_wooden_broom', 'S_wooden_bucket', 'S_wooden_stool', 'S_jug', 'S_wooden_bowl', 'S_wicker', 'S_ceramic', 'S_wooden_lantern') + tuple('S_' + k for k in LEAFY)
+    for name, s in d['sets'].items():
+        if name.startswith(soft) or not s['at']:
+            continue
+        j, data = read_glb(source(f'{root}/ue', name))
+        corners = []
+        for p in (p for m in j['meshes'] for p in m['primitives']):
+            a = j['accessors'][p['attributes']['POSITION']]
+            v = j['bufferViews'][a['bufferView']]
+            step = v.get('byteStride', 12) // 4
+            q = np.frombuffer(data, '<f4', a['count'] * step - step + 3, v.get('byteOffset', 0) + a.get('byteOffset', 0))
+            corners.append(q[np.arange(a['count'])[:, None] * step + np.arange(3)])
+        q = np.concatenate(corners) * 100
+        q = q[(q[:, 1] > 15) & (q[:, 1] < 110)]
+        if not len(q):
+            continue
+        for x, y, z, yaw, k, *_ in s['at']:
+            if not near(x, y) or z > 20:
+                continue
+            t = math.radians(yaw)
+            px, py = q[:, 0] * k, q[:, 2] * k
+            px, py = x + px * math.cos(t) - py * math.sin(t), y + px * math.sin(t) + py * math.cos(t)
+            add(px.min(), py.min(), px.max(), py.max(), 250)
+
+    beast = next(c for c in json.load(open(f'{root}/creatures.json')) if c['id'] == 'bone-walker')
+    people = [{'id': 'hero', 'name': 'You', 'kind': 'hero', 'look': 'P_hero', 'x': 1930, 'y': 1480, 'yaw': 45, 'tall': 186, 'health': 160, 'harm': 28, 'harmMost': 36, 'every': .75, 'speed': 420, 'bArmed': True}]
+    for i, (who, x, y, yaw, stroll) in enumerate((('Kael', 2440, 885, 90, 0), ('Idris Calder', 1080, 1525, 90, 0), ('Edrin Kade', 1800, 1765, 90, 0), ('Davy Tarn', 1420, 1400, 0, 420), ('Orla Stave', 2150, 1330, 180, 450), ('Mara Voss', 1560, 960, 0, 500))):
+        people.append({'id': f'folk{i}', 'name': who, 'kind': 'folk', 'look': f'P_folk{i}', 'x': x, 'y': y, 'yaw': yaw, 'stroll': stroll, 'tall': 174 + i * 7 % 11, 'speed': 105 + i * 6})
+    for i, (x, y) in enumerate(((1800, 3080), (1330, 3260), (2330, 3420))):
+        people.append({'id': f'dead{i}', 'name': beast['name'], 'kind': 'foe', 'look': 'P_walker', 'x': x, 'y': y, 'yaw': -90, 'stroll': 180, 'tall': 178 + i * 4, 'health': beast['hp'], 'harm': beast['dmg'][0], 'harmMost': beast['dmg'][1],
+                       'every': beast['rate'], 'sight': beast['sight'] * 5, 'speed': beast['speed'] * 5})
+    json.dump({'people': people, 'blocks': blocks}, open(out, 'w'), indent=1)
+    print('REALMS town', len(people), 'people', len(blocks), 'solid', out)
+    return blocks
 
 
 VIEWS = {'wide': {}, 'stall': {'at': (1810, 1860, 110), 'across': 1150}, 'door': {'at': (1100, 380, 190), 'across': 1250}}
@@ -1095,6 +1286,10 @@ if __name__ == '__main__' and len(sys.argv) > 2 and sys.argv[1] == 'prep':
     prep(sys.argv[2])
     sys.exit()
 
+elif __name__ == '__main__' and len(sys.argv) > 3 and sys.argv[1] == 'town':
+    town(sys.argv[2], sys.argv[3])
+    sys.exit()
+
 elif os.environ.get('STEP') and __name__ == '__main__':
     for step in os.environ['STEP'].split(','):
-        {'import': lambda: import_all(os.environ['REALMS']), 'materials': materials, 'place': lambda: place(os.environ['REALMS']), 'shoot': lambda: shoot(os.environ['SHOT']), 'photo': lambda: photo(os.environ['SHOT']), 'play': lambda: play(os.environ.get('PLAY', 'cvars,shadows,small,lumen'))}[step]()
+        {'import': lambda: import_all(os.environ['REALMS']), 'materials': materials, 'people': lambda: people(os.environ['REALMS']), 'place': lambda: place(os.environ['REALMS']), 'shoot': lambda: shoot(os.environ['SHOT']), 'photo': lambda: photo(os.environ['SHOT']), 'play': lambda: play(os.environ.get('PLAY', 'cvars,shadows,small,lumen'))}[step]()
