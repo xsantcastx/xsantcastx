@@ -20,9 +20,10 @@ game's own cuts (`src/assets/warfare/sounds`); who made what, and that each page
 | `bed_night` | [mistersherlock](https://freesound.org/s/159509/) | CC0 |
 | `bed_haven` | [midimagician](https://freesound.org/s/249418/), [ElevatorFan2020](https://freesound.org/s/876887/) | CC0 |
 | `death` | made by code, `scripts/warfare-sound/sounds.mjs` | ours |
-| `brook`, `steel`, `step_wood` | made by code, `sounds.py` (`step_wood` from `step`) | ours |
+| `step_wood` | made by code from `step`, `sounds.py` | ours |
 
-In `sounds/`, waiting to take the place of the three made by code (both pages say CC0, read 2027-01-01):
+In `sounds/` (both pages say CC0, read 2027-01-01). `sounds.py` starts each swing just before its loudest moment, and lays pieces of
+the two seconds of water over each other at many pitches, since a loop that short would tick:
 
 | File | By | Licence |
 | --- | --- | --- |

@@ -45,6 +45,13 @@ list of glTF extensions does not name). How to run it is at its top; the last se
 cloth and baked to two sets of 2k pictures. `figures/<who>.glb`: `bone_walker` (the browser's `walker`), `keeper`, `hooded`, `woman`.
 Same bones and clip names as the browser's people. About 76,000 triangles each, metres, feet at the origin.
 
+- `people()` brings them in with four lighter versions each, half the triangles every time. Their colours stay as baked; the skin is only a little less wet
+  (`SpecularFactor` .45, `RoughnessFactor` 1.2) and the eyes of the dead dimmer (`EmissiveStrength` .06).
+- `town()` says who wears which body, how tall, and the `dye` on the cloth. Each body is there twice. Keepers stand before their counters, as the awning
+  hides whoever is behind. Near the hero they talk with their hands.
+- The dead have five ways to fall. `die_drop` ends with the legs in the air and `die_front` a hand above the ground, so the game lets them settle;
+  who falls forward is knocked back; `die_blown` needs four metres of open ground behind. `-RealmsFall=die_spin` asks for one.
+
 ## Surfaces and ground
 
 `python3 scripts/realms-unreal/surfaces.py <export folder> <out folder>` fetches the CC0 scans at 2k: `surfaces/wall_<stuff>_*.jpg`
@@ -99,7 +106,7 @@ falling and waking, the play setting), `RealmsBody` (anyone who walks, fights an
   for middling gear in `keeper-combat.ts`; they are set in `town()`.
 - The hero carries two lights. One hangs over him and falls on the ground and the houses only (lighting channel 2): on people it burnt their heads
   and left the side we see in their own grainy shadow. The other falls on people only (channel 1), from the camera's side, without shadows.
-  Everyone has a cold edge (`M_Rim`, an overlay); a foe under the pointer a warm outline, the hero behind a house a pale one (`M_Outline*`, the same body swollen, seen from within).
+  Everyone has a cold edge (`M_Rim`, an overlay); a foe under the pointer a warm outline, the hero behind a house a pale one (`M_Outline*`, the same body swollen, seen from within, and pushed back behind him so that folds of cloth do not draw lines).
 - Right in front of the hero, trees and houses vanish altogether: keeping even an eighth of the leaves put dark pepper on him.
 - The hair pictures are undyed grey; `people()` in `lay_out.py` dyes them, and only steel counts as metal. `bodies.py` weaves the townsfolk's clothes anew,
   since their pictures have army patterns.
@@ -112,7 +119,7 @@ falling and waking, the play setting), `RealmsBody` (anyone who walks, fights an
 - A house gets its cut-out materials (`MI_*_thin`) only while it stands between the camera and the hero: cut-outs cost more to draw.
 
 Speed on a MacBook Air M5 (no fan), 1920x1080, with everyone in town: with the limit of 60 it held 60.0 frames a second for four minutes
-on the far bank (slowest 1%: 57). Without the limit it fell from 85 to 71 as macOS's own heat reading went from 1 to 2
+on the far bank (slowest 1%: 57), and again for three with the finer people. Without the limit it fell from 85 to 71 as macOS's own heat reading went from 1 to 2
 (`notifyutil -g com.apple.system.thermalpressurelevel`): the graphics chip slows by a fifth when warm.
 
 ![In the square](shots/play-1-town.jpg)

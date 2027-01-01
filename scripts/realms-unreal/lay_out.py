@@ -655,15 +655,16 @@ def people(root):
     """The bodies bodies.py made, with their clips, each in a folder of its own under plain names."""
     import unreal
     U, lib = unreal, unreal.EditorAssetLibrary
-    for f in sorted(os.listdir(f'{root}/ue/people')):
-        who = f[:-4]
+    fine = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'figures')
+    figures = {f[:-4]: f'{fine}/{f}' for f in sorted(os.listdir(fine)) if f.endswith('.glb')}
+    for who, file in {**{f[:-4]: f'{root}/ue/people/{f}' for f in sorted(os.listdir(f'{root}/ue/people'))}, **figures}.items():
         arms = who in ('sword', 'shield')
         folder = '/Game/Realms/People/' + ('Arms' if arms else who)
-        if not stale(f'{folder}/{who}', f'{root}/ue/people/{f}'):
+        if not stale(f'{folder}/{who}', file):
             continue
         if not arms and lib.does_directory_exist(folder):
             lib.delete_directory(folder)   # our own earlier import, made again from the same file
-        import_files([f'{root}/ue/people/{f}'], folder)
+        import_files([file], folder)
         found = {}
         for path in lib.list_assets(folder, recursive=True):
             a = U.load_asset(path.split('.')[0])
@@ -672,8 +673,12 @@ def people(root):
             if kind in ('SkeletalMesh', 'StaticMesh') and (not arms or who in a.get_name().lower() or a.get_name().startswith(('antique', 'kite'))):
                 path.split('.')[0] == f'{folder}/{who}' or lib.rename_loaded_asset(a, f'{folder}/{who}')
             elif kind == 'AnimSequence':
-                clip = next((c for c in ('die_front', 'die', 'walk2', 'walk', 'idle', 'run', 'swing', 'hit', 'attack', 'talk') if a.get_name().lower().endswith(c)), None)
+                clip = next((c for c in ('die_blown', 'die_drop', 'die_front', 'die_spin', 'die', 'wave', 'walk2', 'walk', 'idle', 'run', 'swing', 'hit', 'attack', 'talk') if a.get_name().lower().endswith(c)), None)
                 clip and lib.rename_loaded_asset(a, f'{folder}/{who}_{clip}')
+        if who in figures:
+            # Play sees them 130 dots tall: each level has half the triangles of the one before.
+            U.get_editor_subsystem(U.SkeletalMeshEditorSubsystem).regenerate_lod(asset(f'{folder}/{who}'), 5, True, False)
+            lib.save_loaded_asset(asset(f'{folder}/{who}'))
         say(who, {k: len(v) if k.startswith(('Mat', 'Tex')) else v for k, v in found.items()})
     # Drawn for a brighter world: by night and without reflections, true metal and dark cloth would be black holes.
     # The hair pictures are grey-white strands that wait for a dye; the cape is a red near black; the shield's paint is near white.
@@ -682,7 +687,7 @@ def people(root):
     E = U.MaterialEditingLibrary
     for path in lib.list_assets('/Game/Realms/People', recursive=True):
         i = U.load_asset(path.split('.')[0])
-        if isinstance(i, U.MaterialInstanceConstant):
+        if isinstance(i, U.MaterialInstanceConstant) and path.split('/People/')[1].split('/')[0] not in figures:
             name, who = i.get_name(), path.split('/People/')[1].split('/')[0]
             k, metal = (2.3, 2.23, 2.14), 0
             if 'hair' in name or 'beard' in name:
@@ -700,6 +705,10 @@ def people(root):
             E.set_material_instance_vector_parameter_value(i, 'BaseColorFactor', U.LinearColor(*k, 1))
             E.set_material_instance_scalar_parameter_value(i, 'MetallicFactor', metal)
             E.update_material_instance(i)
+        elif isinstance(i, U.MaterialInstanceConstant):   # the finer ones as they were baked, only less wet under so many lamps
+            for k, v in (('EmissiveStrength', .06),) if 'eyes' in i.get_name() else (('SpecularFactor', .45), ('RoughnessFactor', 1.2)) if i.get_name().endswith('_skin') else ():
+                E.set_material_instance_scalar_parameter_value(i, k, v)
+            E.update_material_instance(i)
     lib.save_directory('/Game/Realms/People', only_if_is_dirty=True, recursive=True)
 
 
@@ -710,7 +719,7 @@ def sounds(root):
     import_files(files, '/Game/Realms/Sounds')
     for f in files:
         a = asset('/Game/Realms/Sounds/' + os.path.basename(f)[:-4])
-        a.set_editor_property('looping', os.path.basename(f).startswith(('fire', 'brook', 'bed_')))
+        a.set_editor_property('looping', os.path.basename(f).startswith(('fire', 'water_', 'bed_')))
     unreal.EditorAssetLibrary.save_directory('/Game/Realms/Sounds', only_if_is_dirty=False, recursive=True)
     say('sounds', len(files))
 
@@ -1031,7 +1040,9 @@ return smoothstep(edge, edge - 0.12, d) * 0.9;""", {'UV': (X(m, 'TextureCoordina
         m.set_editor_properties({'blend_mode': U.BlendMode.BLEND_MASKED, 'shading_model': U.MaterialShadingModel.MSM_UNLIT, 'two_sided': True, 'used_with_skeletal_mesh': True})
         join(X(m, 'Constant3Vector', constant=U.LinearColor(*colour)), '', MP.MP_EMISSIVE_COLOR)
         join(custom(m, 'return Side < 0 ? 1 : 0;', {'Side': (X(m, 'TwoSidedSign', -700, 0), '')}, {'return': 1}), '', MP.MP_OPACITY_MASK)
-        join(custom(m, 'return normalize(N) * 2.2;', {'N': (X(m, 'VertexNormalWS', -700, 200), '')}, {'return': 3}), '', MP.MP_WORLD_POSITION_OFFSET)
+        # Pushed back behind the body, so that only what shows past its edge is seen and not every fold; less so near the ground, or it would sink.
+        place = X(m, 'WorldPosition', -700, 300, world_position_shader_offset=U.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+        join(custom(m, 'return normalize(N) * 2.2 + ResolvedView.ViewForward * clamp((P.z - 8) * 1.1, 0, 35);', {'N': (X(m, 'VertexNormalWS', -700, 200), ''), 'P': (place, '')}, {'return': 3}), '', MP.MP_WORLD_POSITION_OFFSET)
         finish(m)
     lib.save_directory(MAT, only_if_is_dirty=True, recursive=True)
     say('materials made')
@@ -1242,10 +1253,14 @@ def town(root, out):
 
     beast = next(c for c in json.load(open(f'{root}/creatures.json')) if c['id'] == 'bone-walker')
     people = [{'id': 'hero', 'name': 'You', 'kind': 'hero', 'look': 'P_hero', 'x': 1930, 'y': 1480, 'yaw': 45, 'tall': 186, 'health': 160, 'harm': 28, 'harmMost': 36, 'every': .75, 'speed': 420, 'bArmed': True}]
-    for i, (who, x, y, yaw, stroll) in enumerate((('Kael', 2440, 885, 90, 0), ('Idris Calder', 1080, 1525, 90, 0), ('Edrin Kade', 1800, 1765, 90, 0), ('Davy Tarn', 1420, 1400, 0, 420), ('Orla Stave', 2150, 1330, 180, 450), ('Mara Voss', 1560, 960, 0, 500))):
-        people.append({'id': f'folk{i}', 'name': who, 'kind': 'folk', 'look': f'P_folk{i}', 'x': x, 'y': y, 'yaw': yaw, 'stroll': stroll, 'tall': 174 + i * 7 % 11, 'speed': 105 + i * 6})
+    # Keepers stand before their counters: behind them the awning would hide them from above. Mara keeps Kael's anvil. Each body is there twice, once at a stall and once about the town, in other cloth and of another height.
+    for i, (who, look, tall, dye, x, y, yaw, stroll) in enumerate((
+            ('Mara Voss', 'woman', 167, (1, 1, 1), 2500, 1045, 70, 0), ('Idris Calder', 'hooded', 179, (1, 1, 1), 1130, 1675, 70, 0), ('Edrin Kade', 'keeper', 176, (1, 1, 1), 1680, 1910, 70, 0),
+            ('Davy Tarn', 'hooded', 174, (.72, .88, 1.05), 1420, 1400, 0, 420), ('Orla Stave', 'woman', 172, (1.1, .78, .7), 2150, 1330, 180, 450), ('Kael', 'keeper', 182, (.72, .66, .62), 1560, 960, 0, 500))):
+        people.append({'id': f'folk{i}', 'name': who, 'kind': 'folk', 'look': look, 'x': x, 'y': y, 'yaw': yaw, 'stroll': stroll, 'tall': tall, 'dye': dict(zip('rgba', (*dye, 1))), 'speed': 105 + i * 6})
+        stroll or add(x - 25, y - 25, x + 25, y + 25, 60)   # paths lead round who stands still
     for i, (x, y) in enumerate(((1800, 3080), (1330, 3260), (2330, 3420))):
-        people.append({'id': f'dead{i}', 'name': beast['name'], 'kind': 'foe', 'look': 'P_walker', 'x': x, 'y': y, 'yaw': -90, 'stroll': 180, 'tall': 178 + i * 4, 'health': beast['hp'], 'harm': beast['dmg'][0], 'harmMost': beast['dmg'][1],
+        people.append({'id': f'dead{i}', 'name': beast['name'], 'kind': 'foe', 'look': 'bone_walker', 'x': x, 'y': y, 'yaw': -90, 'stroll': 180, 'tall': 175 + i * 5, 'health': beast['hp'], 'harm': beast['dmg'][0], 'harmMost': beast['dmg'][1],
                        'every': beast['rate'], 'sight': beast['sight'] * 5, 'speed': beast['speed'] * 5})
     json.dump({'people': people, 'blocks': blocks}, open(out, 'w'), indent=1)
     print('REALMS town', len(people), 'people', len(blocks), 'solid', out)
