@@ -50,6 +50,21 @@ def steep(mesh, dye, lift):
                 n.image = im
 
 
+def rags(mesh):
+    """Bright modern clothes gone grey and brown in the earth."""
+    for m in mesh.data.materials:
+        for n in m.node_tree.nodes if m and m.use_nodes else ():
+            if n.type == 'TEX_IMAGE' and n.image.colorspace_settings.name == 'sRGB':
+                px = np.empty(len(n.image.pixels), np.float32)
+                n.image.pixels.foreach_get(px)
+                px = px.reshape(-1, 4)
+                grey = px[:, :3] @ [.4, .4, .2]
+                px[:, :3] = np.clip((px[:, :3] * .22 + grey[:, None] * .78) * [1.12, .98, .8], 0, 1)
+                n.image.pixels.foreach_set(px.ravel())
+                n.image.update()
+                n.image.pack()
+
+
 def person(who, base, pieces, clips, steel=None, cloth=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rig, meshes = bring(f'{ROOT}/models/characters/{base}.glb')
@@ -80,6 +95,9 @@ def person(who, base, pieces, clips, steel=None, cloth=None):
     for a in list(bpy.data.actions):
         if a not in keep.values():
             bpy.data.actions.remove(a)
+    if base == 'walker':
+        for o in meshes:
+            rags(o)
     bpy.ops.object.select_all(action='DESELECT')
     for o in meshes:
         o.select_set(True)

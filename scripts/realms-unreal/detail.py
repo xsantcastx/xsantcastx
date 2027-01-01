@@ -165,30 +165,38 @@ def built(name):
     if name == 'B_fountain':   # twelve flat sides are drawn out into a true circle
         side = (np.degrees(np.arctan2(co[:, 1], co[:, 0])) + 15) % 30 - 15
         co[:, :2] *= (np.cos(np.radians(side)) / math.cos(math.radians(15)))[:, None]
-    if '_bread_' in name:   # every loaf is swollen from its few flat sides into a round one
-        t = tri[mat == slots.index('plaster')]
-        used, loaves = np.unique(t), []
+    if '_bread_' in name:   # each flat-sided loaf makes way for a round one of its size, with a split crust
+        crust = mat == slots.index('plaster')
+        t, old = tri[crust], uvs[crust]
+        loaves = []
         for c in co[t].mean(1):   # a loaf's sides are loose pieces: what lies within a hand's width is one loaf
-            near = [l for l in loaves if np.hypot(*(l[0] / l[1] - c)[:2]) < .12]
+            near = [l for l in loaves if np.hypot(*(l[0] / l[1] - c)[:2]) < .2]
             if near:
                 near[0][0], near[0][1] = near[0][0] + c, near[0][1] + 1
             else:
                 loaves.append([c.copy(), 1])
         mids = np.array([l[0] / l[1] for l in loaves])
-        whose = np.hypot(co[used, 0][:, None] - mids[:, 0], co[used, 1][:, None] - mids[:, 1]).argmin(1)
+        whose = np.hypot(co[t].mean(1)[:, 0][:, None] - mids[:, 0], co[t].mean(1)[:, 1][:, None] - mids[:, 1]).argmin(1)
+        rng, A, B = np.random.default_rng(3), 40, 16
+        quads = np.array([(a + b * A, (a + 1) % A + b * A, (a + 1) % A + (b + 1) * A, a + (b + 1) * A) for b in range(B - 1) for a in range(A)])
+        tri, uvs, mat = tri[~crust], uvs[~crust], mat[~crust]
         for k in range(len(mids)):
-            v = used[whose == k]
-            lo, hi = co[v].min(0), co[v].max(0)
-            c, rad = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]]), np.maximum((hi - lo) * [.5, .5, 1], .01)
-            q = (co[v] - c) / rad
-            long = np.linalg.norm(q, axis=1)[:, None]
-            co[v] = c + np.where(long > .35, q / np.maximum(long, .01), q) * rad
-        _, first, back = np.unique(co[used].round(3), axis=0, return_index=True, return_inverse=True)
-        to = np.arange(len(co))
-        to[used] = used[first][back.ravel()]
-        tri = to[tri]
-        whole = (tri[:, 0] != tri[:, 1]) & (tri[:, 1] != tri[:, 2]) & (tri[:, 2] != tri[:, 0])
-        tri, uvs, mat = tri[whole], uvs[whole], mat[whole]
+            v = co[t[whose == k]].reshape(-1, 3)
+            lo, hi = v.min(0), v.max(0)
+            a, b = np.meshgrid(np.arange(A) / A * 2 * np.pi, np.linspace(-.35, 1, B) ** 1 * np.pi / 2)
+            q = np.stack([np.cos(a) * np.cos(b), np.sin(a) * np.cos(b), np.sin(b)], -1).reshape(-1, 3)
+            turn, f = rng.random() * 6.28, rng.random(3) * 6.28
+            q *= (1 + .035 * np.sin(3 * a + f[0]) * np.cos(b) + .03 * np.sin(5 * b + 2 * a + f[1])).reshape(-1, 1)
+            across = q[:, 0] * math.cos(turn) + q[:, 1] * math.sin(turn)
+            q[:, 2] -= (.16 * np.exp(-((np.abs(across) - .3) / .07) ** 2) * (q[:, 2] > .4))   # two cuts of the knife
+            new = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2] + .02]) + q * np.maximum((hi - lo) * [.5, .5, .8], .05)
+            faces = np.concatenate([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]])
+            dye = np.repeat(old[whose == k].reshape(-1, old.shape[2]).mean(0)[None], len(new), 0)
+            dye[:, :2] = new[:, :2] * 1.3 + rng.random(2)
+            uvs = np.concatenate([uvs, dye[faces]])
+            tri = np.concatenate([tri, faces + len(co)])
+            mat = np.concatenate([mat, np.full(len(faces), slots.index('plaster'))])
+            co, wornv = np.concatenate([co, new]), np.concatenate([wornv, np.zeros(len(new))])
     mats = list(me.materials)
     me = bpy.data.meshes.new(name)
     me.from_pydata(co, [], tri)

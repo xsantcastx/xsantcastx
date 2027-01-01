@@ -74,6 +74,23 @@ building scans' own height pictures, into `ue/fine/`: 40,000 to 2.1 million tria
 
 ![Ember Isle in Unreal, fourth pass](shots/ember-isle-04.jpg)
 
+## Playing it
+
+The game's own code is C++ in the project's `Source/EclipseRealms/Realms/`: `RealmsGame` (who is in town, camera, clicks, health
+bars, the play setting), `RealmsBody` (anyone who walks, fights and falls), `RealmsAnim` (one clip fading into the next) and
+`RealmsBlood`. The module also needs `Json`, `JsonUtilities` and the folder on its include path. Start the level with
+`?game=/Script/EclipseRealms.RealmsGame`.
+
+- Left click walks there, or attacks one of the dead; held down, the hero follows the pointer.
+- `-RealmsProof -RealmsShots=<folder>` plays by itself: it clicks over the bridge, fights one of the dead to the end, writes
+  `REALMS` lines to the log, takes the four pictures below and quits. `-RealmsNear=3` brings the camera closer.
+- The dead have the Bone Walker's life, blow, pace and sight from `creatures.json`. The hero's life (160) and blow (28 to 36) stand
+  for middling gear in `keeper-combat.ts`; they are set in `town()`.
+- People get a light of their own (lighting channel 1), so that they read at night without lighting the ground.
+
+![In the square](shots/play-1-town.jpg)
+![In the fight](shots/play-3-fight.jpg)
+
 Items, pictures, texts and windows are in `ui/`.
 
 Not here yet: story missions, loot tables, sounds, and the rules that live in code (how a blow,

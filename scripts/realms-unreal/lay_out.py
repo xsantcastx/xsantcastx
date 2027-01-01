@@ -675,6 +675,15 @@ def people(root):
                 clip = next((c for c in ('die_front', 'die', 'walk2', 'walk', 'idle', 'run', 'swing', 'hit', 'attack', 'talk') if a.get_name().lower().endswith(c)), None)
                 clip and lib.rename_loaded_asset(a, f'{folder}/{who}_{clip}')
         say(who, {k: len(v) if k.startswith(('Mat', 'Tex')) else v for k, v in found.items()})
+    # Drawn for a brighter world: by night and without reflections, true metal and dark cloth would be black holes.
+    E = U.MaterialEditingLibrary
+    for path in lib.list_assets('/Game/Realms/People', recursive=True):
+        i = U.load_asset(path.split('.')[0])
+        if isinstance(i, U.MaterialInstanceConstant):
+            k = .8 if '/Arms/' in path else 1.9 if i.get_name() == 'player' else 2.6 if 'hair' in i.get_name() or 'beard' in i.get_name() else 2.3
+            E.set_material_instance_vector_parameter_value(i, 'BaseColorFactor', U.LinearColor(k, k * .97, k * .93, 1))
+            E.set_material_instance_scalar_parameter_value(i, 'MetallicFactor', .4)
+            E.update_material_instance(i)
     lib.save_directory('/Game/Realms/People', only_if_is_dirty=True, recursive=True)
 
 
@@ -906,7 +915,7 @@ float2 w1 = Texture2DSampleLevel(mudN, View.MaterialTextureBilinearWrapedSampler
 float2 w2 = Texture2DSampleLevel(mudN, View.MaterialTextureBilinearWrapedSampler, p / 800 - float2(T * 0.007, T * 0.005), 4.5).rg - 0.5;
 land = lerp(land, lerp(land * 0.3, float3(0.003, 0.007, 0.008), smoothstep(0.5, 0.9, wet)), deep);
 slope = lerp(slope, (w1 + w2) * 0.2, deep); R = lerp(R, 0.14, deep); Spec = lerp(Spec, 0.12, deep);
-N = normalize(lerp(V, float3(0, 0, 1), max(pool * 0.85, deep)) + float3(slope * lerp(0.6, 1, deep), 0));
+N = normalize(lerp(V, float3(0, 0, 1), max(pool * 0.85, deep)) + float3(slope * lerp(0.6, 1.6, deep), 0));
 return land;"""
     e = custom(m, code, ins, {'return': 3, 'N': 3, 'R': 1, 'Spec': 1})
     join(e, 'return', MP.MP_BASE_COLOR) if E.connect_material_property(e, 'return', MP.MP_BASE_COLOR) else join(e, '', MP.MP_BASE_COLOR)
@@ -953,7 +962,7 @@ float2 p = UV * 2 - 1; float d = length(p), a = atan2(p.y, p.x);
 float edge = 0.34 + 0.5 * f.b(float3(cos(a) * 2.2, sin(a) * 2.2, P.x * 0.07 + P.y * 0.05)) + 0.2 * (f.b(float3(p * 7, P.x * 0.1)) - 0.5);
 return smoothstep(edge, edge - 0.12, d) * 0.9;""", {'UV': (X(m, 'TextureCoordinate', -700, 0), ''), 'P': (X(m, 'ActorPositionWS', -700, 100), '')}, {'return': 1})
     join(e, '', MP.MP_OPACITY)
-    join(X(m, 'Constant3Vector', constant=U.LinearColor(.075, .004, .003)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant', r=.3), '', MP.MP_ROUGHNESS)
+    join(X(m, 'Constant3Vector', constant=U.LinearColor(.045, .003, .002)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant', r=.3), '', MP.MP_ROUGHNESS)
     finish(m)
     lib.save_directory(MAT, only_if_is_dirty=True, recursive=True)
     say('materials made')
