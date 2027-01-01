@@ -2,14 +2,13 @@
  * piece-look.ts — how a grid piece looks (name, art, monogram, rarity colour), for every grid: the satchel, the Vault,
  * the "no room" strip. One function so a thing reads the same wherever it sits.
  */
-import { artFor } from '../art/art';
+import { artFor, runeArt } from '../art/art';
 import type { InventorySnapshot } from '../rpg/inventory.service';
 import type { Piece } from '../rpg/inventory-grid';
 import { itemArt, materialDisplay } from '../rpg/material-catalog';
 import { parseRecipeKey, recipeOfDef, stoneIcon } from '../spellstones/spellstones.model';
 import type { PieceLook } from './item-grid.component';
 import { runeOfStack } from '../rune-forge/rune-stack';
-import { runeIcon } from '../art/item-icons';
 import { matchSocketWord } from '../enchanting/socket-words';
 import { isSocketedNormal } from '../enchanting/socket.model';
 import type { GameItem } from '../rpg/item.model';
@@ -43,7 +42,7 @@ export function pieceLookOf(
     const rune = runeOfStack(p.stackKey);
     if (rune) {
       const name = `${rune.name} Rune`;
-      return { name, art: runeIcon(rune.id)?.src ?? '', mark: rune.name.slice(0, 2).toUpperCase(), tone: 'var(--cozy-loot-rune)' };
+      return { name, art: runeArt(rune.id)?.src ?? '', mark: rune.name.slice(0, 2).toUpperCase(), tone: 'var(--cozy-loot-rune)' };
     }
     const d = materialDisplay(p.stackKey ?? '');
     const name = d?.name ?? p.stackKey ?? '';

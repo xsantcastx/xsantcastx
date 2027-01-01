@@ -44,7 +44,7 @@ import { WhereaboutsService } from '../shared/save/whereabouts.service';
 import { StorageHealthService } from '../shared/save/storage-health.service';
 import { INVENTORY_ERA } from '../shared/rpg/inventory.model';
 import { RESET_STAMP_KEY } from '../shared/save/save-reset';
-import { artFor, REALM_ART } from '../shared/art/art';
+import { artFor, bigSrc, glyphArt, REALM_ART, skillArt, standTurn, worldArtFor } from '../shared/art/art';
 import { ItemGridComponent, type GridPick, type PieceLook } from '../shared/inventory-grid/item-grid.component';
 import { ItemDragService, type DragHeld, type DropTarget } from '../shared/inventory-grid/item-drag.service';
 import { DropTargetDirective } from '../shared/inventory-grid/drop-target.directive';
@@ -58,13 +58,11 @@ import type { NearbyContainer, NearbyItem } from './td/td-nearby';
 import type { GridMigrationNote, GridMoveResult } from '../shared/rpg/inventory.service';
 import { parseRecipeKey, recipeKey, recipeOfDef } from '../shared/spellstones/spellstones.model';
 import { itemFromOffer } from './trade/trade-items';
-import { iconOf } from '../shared/art/item-icons';
-import type { IconKind } from '../shared/art/item-icon-shapes';
 import { SheetDragDirective } from './sheet-drag.directive';
 import { HOME_FORGE, IN_WORLD_FOCUS, IN_WORLD_PANEL, IN_WORLD_STATION } from '../shared/in-world-panel';
 import { areaOf, findStation, LootRarity, PanelId, REALM_TOWN_IDS, RealmTownId, StationDef, TOWN_LABELS, TOWNS, TownDef } from './world/world.model';
 import { PANEL_REGISTRY, panelForRoute } from './world/panel-registry';
-import { itemArt, isBasaltEdge, materialDisplay } from '../shared/rpg/material-catalog';
+import { itemArt, itemWorldArt, isBasaltEdge, materialDisplay } from '../shared/rpg/material-catalog';
 import { stackTakesCell } from '../shared/rpg/inventory-grid';
 import { slotsForGroup } from '../shared/rpg/item-groups';
 import { RUNE_TIER_ORDER, STRIKE_COST, runeById, tierOf } from '../shared/rune-forge/rune.model';
@@ -412,12 +410,8 @@ interface StoryTalk {
 }
 interface BagPick { kind: 'stack' | 'item' | 'slot'; ref: string; }
 /** An empty well shows a faint picture of what goes there, never a word that spills out of its box. */
-const WELL_GHOST: Record<string, IconKind> = {
-  weapon: 'sword', 'off-hand': 'shield', head: 'helm', chest: 'cuirass', hands: 'gauntlet', legs: 'greaves', feet: 'boots',
-  trinket: 'ring', charm1: 'coin', charm2: 'coin', charm3: 'coin', pet: 'heart',
-};
-const ghostOf = (slot: string): string => iconOf(WELL_GHOST[slot] ?? 'orb', 'grey').src;
-interface BagWell { id: SlotId; name: string; art: string; mark: string; label: string; filled: boolean; /** The faint picture an empty well shows. */ ghost: string; /** The worn item's rarity colour (the well's top pip). */ tone: string | null; /** The off-hand while a two-handed weapon is worn (item-hands.ts): greyed, nothing goes there. */ blocked?: boolean; }
+const ghostOf = (slot: string): string => glyphArt(`slot-${slot.replace(/\d$/, '')}`);
+interface BagWell { id: SlotId; name: string; art: string; mark: string; label: string; filled: boolean; /** The faint picture an empty well shows. */ ghost: string; /** The worn item's rarity colour (the well's top pip). */ tone: string | null; /** The off-hand while a two-handed weapon is worn (item-hands.ts): greyed, nothing goes there. */ blocked?: boolean; /** A weapon's painting turned upright for its tall slot (art.ts standTurn), or null. */ turn?: number | null; }
 /** A rarity's loot colour (the D2/D4 ladder, _cozy.css --cozy-loot-*): cells, cards and the hover card agree. */
 const lootColor = (rarity: string): string => `var(--cozy-loot-${rarity}, var(--cozy-loot-common))`;
 
@@ -564,7 +558,7 @@ const WORN_CAP: Partial<Record<keyof ItemStats, number>> = {
 
 @Component({
   selector: 'app-side-scroller', standalone: true, imports: [RouterLink, NgTemplateOutlet, KeeperStatSheetComponent, HomesteadColumnComponent, LineTensionComponent, GlimIconComponent, SlateCounterComponent, GlimTalkComponent, GlimChatComponent, SoundSheetComponent, ControlsSheetComponent, HudBarComponent, FeedbackSheetComponent, LootSheetComponent, PetSheetComponent, StorySceneComponent, SheetDragDirective, HearthShrineComponent, GraveDeskComponent, SailingBoardComponent, WaystoneAtlasComponent, VoyageComponent, SextonJournalComponent, SkillBookComponent, FitViewportDirective, HudDragDirective, TdMapWindowComponent, TradeHudComponent, ItemGridComponent, DropTargetDirective, ThumbHudComponent],
-  templateUrl: './side-scroller.component.html', styleUrls: ['./side-scroller.component.css', './side-scroller.component.b.css', './side-scroller.component.c.css', './side-scroller.component.ui.css', './side-scroller.component.thumb.css'],
+  templateUrl: './side-scroller.component.html', styleUrls: ['./side-scroller.component.css', './side-scroller.component.b.css', './side-scroller.component.c.css', './side-scroller.component.ui.css', './side-scroller.component.thumb.css', './side-scroller.component.realms.css'],
 })
 export class SideScrollerComponent implements OnDestroy {
   @ViewChild('worldCanvas') canvas!: ElementRef<HTMLCanvasElement>;
@@ -1532,7 +1526,7 @@ export class SideScrollerComponent implements OnDestroy {
     if (!this.inventory.drop(item.id)) { this.message = this.t('play.hud.msg.stowFailed', { name: item.name }); return false; }
     this.ownGround.set(token, { item: kept });
     const look = itemNameTone(item);
-    lay.call(this.engine, token, look.name, item.rarity, 1, recipeOfDef(item.definitionId) ? this.stoneArt(parseRecipeKey(recipeOfDef(item.definitionId)!)?.skill ?? '') : itemArt(item)?.src ?? '');
+    lay.call(this.engine, token, look.name, item.rarity, 1, recipeOfDef(item.definitionId) ? this.stoneArt(parseRecipeKey(recipeOfDef(item.definitionId)!)?.skill ?? '') : itemWorldArt(item)?.src ?? '');
     this.message = this.t('trade.dropped', { name: look.name });
     this.sound.sfx('equip');
     return true;
@@ -1992,8 +1986,8 @@ export class SideScrollerComponent implements OnDestroy {
       ? (c: HTMLCanvasElement, o: EngineOptions) => createTopDownEngine(c, o) as unknown as SeamworksEngine
       : (c: HTMLCanvasElement, o: EngineOptions) => new SeamworksEngine(c, o);
     this.engine = makeEngine(canvas, {
-      assets: { keeper: this.art('keeper-base'), creature: this.art('rivet-maw'), ore: this.art(CINDER_ORE_ID), blade: this.art('basalt-edge') },
-      art: key => this.art(key),
+      assets: { keeper: this.art('keeper-base'), creature: this.art('rivet-maw'), ore: worldArtFor(CINDER_ORE_ID)?.src ?? '', blade: worldArtFor('basalt-edge')?.src ?? '' },
+      art: key => worldArtFor(key)?.src ?? '',
       // Keeper name tags and their one line of chatter (world/life.i18n.ts).
       translate: key => this.i18n.translate(key),
       // Scene paintings follow the ArtScene convention: assets/images/<basename>-<width>.webp.
@@ -3299,12 +3293,11 @@ export class SideScrollerComponent implements OnDestroy {
     this.tickAbilities();
     this.focusWorld();
   }
-  /** A skill's pixel icon as markup (our own constant rects, td-skills.ts). */
+  /** A skill's carved tile as markup. */
   skillIcon(id: string, size = 28): SafeHtml {
     let h = this.iconCache.get(`${id}@${size}`);
     if (!h) {
-      const sk = TD_SKILLS[id as SkillId];
-      h = this.sanitizer.bypassSecurityTrustHtml(`<svg viewBox="0 0 16 16" width="${size}" height="${size}" shape-rendering="crispEdges" aria-hidden="true">${sk?.icon ?? ''}</svg>`);
+      h = this.sanitizer.bypassSecurityTrustHtml(TD_SKILLS[id as SkillId] ? `<img class="skill-tile" src="${skillArt(id)}" width="${size}" height="${size}" alt="" draggable="false">` : '');
       this.iconCache.set(`${id}@${size}`, h);
     }
     return h;
@@ -4693,6 +4686,7 @@ export class SideScrollerComponent implements OnDestroy {
     return true;
   }
   art(id: string): string { return artFor(id)?.src ?? ''; }
+  readonly glyph = glyphArt;
   /** The Keeper's HP as the bar prints it: whole (lava, breath and the furnace's mouth take fractions a step). */
   get hpShown(): number { return Math.ceil(this.state.hp); }
   get ore(): number { return this.inventory.stackOf(CINDER_ORE_ID); }
@@ -6122,12 +6116,13 @@ export class SideScrollerComponent implements OnDestroy {
       const blocked = id === 'off-hand' && !item && !!shut;
       return {
         id, name,
-        art: item ? (itemArt(item)?.src ?? '') : '',
+        art: item ? bigSrc(itemArt(item)) : '',
         mark: monogram(item?.name ?? name),
         label: blocked ? shut! : item?.name ?? 'Empty',
         filled: !!item,
         ghost: ghostOf(id),
         tone: item ? lootColor(item.rarity) : null,
+        ...(id === 'weapon' && item ? { turn: standTurn(itemArt(item)?.src) } : {}),
         ...(blocked ? { blocked } : {}),
       };
     });
@@ -6339,7 +6334,7 @@ export class SideScrollerComponent implements OnDestroy {
     const tool = toolCard(item.definitionId, this.activity.snapshot.progress);
     if (tool) {
       return {
-        name: item.name, art: itemArt(item)?.src ?? '', mark: monogram(item.name),
+        name: item.name, art: bigSrc(itemArt(item)), mark: monogram(item.name),
         kicker: worn ? this.t('play.hud.book.worn') : rarityLabel(item.rarity),
         tone: lootColor(item.rarity),
         note: this.t('toolStat.fromSatchel'),
@@ -6352,7 +6347,7 @@ export class SideScrollerComponent implements OnDestroy {
     const wells = socketCountFor(item);
     return {
       name: shown.name,
-      art: itemArt(item)?.src ?? '',
+      art: bigSrc(itemArt(item)),
       mark: monogram(item.name),
       kicker: worn ? this.t('play.hud.book.worn') : shown.word ? `${this.t('sock.card.runeword')} · ${item.name}` : wells && item.rarity === 'common' ? this.t('sock.card.sockets', { n: wells }) : rarityLabel(item.rarity),
       tone: shown.word || (wells && item.rarity === 'common') ? shown.tone : lootColor(item.rarity),
@@ -6723,7 +6718,7 @@ export class SideScrollerComponent implements OnDestroy {
       return item && !item.explorerId ? item : undefined;
     };
     const held = (item: GameItem | undefined): HeldItem | null => {
-      const art = item ? itemArt(item)?.src : undefined;
+      const art = item ? itemWorldArt(item)?.src : undefined;
       return item && art ? { art, rarity: item.rarity } : null;
     };
     let aura: ItemRarity | null = null;

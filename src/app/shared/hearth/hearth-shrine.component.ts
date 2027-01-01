@@ -50,7 +50,7 @@ import type { HearthSave } from './hearth-save.model';
     :host { display: block; }
     .hs { display: grid; gap: 8px; color: var(--adventure-parchment); text-shadow: 2px 2px 0 var(--obsidian-0); }
     .hs__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; min-height: 44px; }
-    .hs__held { font: 600 12px var(--font-game); letter-spacing: .08em; text-transform: uppercase; color: var(--adventure-ember); }
+    .hs__held { font: 600 12px var(--cozy-font-read); letter-spacing: .08em; text-transform: uppercase; color: var(--adventure-ember); }
     .hs__card { display: grid; gap: 6px; padding: 10px 12px; background: var(--obsidian-2); box-shadow: 0 -2px 0 0 var(--gold-deep), 0 2px 0 0 var(--gold-deep), -2px 0 0 0 var(--gold-deep), 2px 0 0 0 var(--gold-deep); }
     .hs__card p, .hs__note { margin: 0; font: italic 400 14px/1.35 var(--font-lore, Georgia, serif); color: var(--adventure-dialogue); }
     .hs__note:empty { display: none; }
@@ -61,7 +61,7 @@ import type { HearthSave } from './hearth-save.model';
     }
     .hs__row--held { background: color-mix(in srgb, var(--adventure-hud-gold) 22%, var(--obsidian-2)); }
     .hs__body { display: grid; gap: 2px; min-width: 0; }
-    .hs__body b { font: 700 13px var(--font-game); letter-spacing: .04em; }
+    .hs__body b { font: 700 13px var(--cozy-font-read); letter-spacing: .04em; }
     .hs__body small { font: 400 12px/1.3 system-ui, sans-serif; opacity: .85; }
     /* A stepped pixel flame: an ember base, a flame body, a bright tip (box-shadow pixels, never a gradient). */
     .hs__flame { width: 3px; height: 3px; margin: 0 auto; transform: translate(-9px, -10px); image-rendering: pixelated;
@@ -76,11 +76,11 @@ import type { HearthSave } from './hearth-save.model';
       min-height: 44px; padding: 6px 12px; border: 0; border-radius: 0; cursor: pointer;
       background: color-mix(in srgb, var(--adventure-hud-gold) 30%, var(--obsidian-2)); color: var(--adventure-parchment);
       box-shadow: 0 -2px 0 0 var(--gold-bright), 0 2px 0 0 var(--gold-bright), -2px 0 0 0 var(--gold-bright), 2px 0 0 0 var(--gold-bright);
-      font: 600 12px var(--font-game); letter-spacing: .04em; white-space: nowrap;
+      font: 600 12px var(--cozy-font-read); letter-spacing: .04em; white-space: nowrap;
     }
     .hs__buy:disabled { opacity: .5; cursor: not-allowed; }
     .hs__buy:focus-visible, .hs__help:focus-visible { outline: 2px solid var(--adventure-hud-gold); outline-offset: 2px; }
-    .hs__kindled { font: 600 12px var(--font-game); letter-spacing: .06em; text-transform: uppercase; color: var(--adventure-hud-gold); }
+    .hs__kindled { font: 600 12px var(--cozy-font-read); letter-spacing: .06em; text-transform: uppercase; color: var(--adventure-hud-gold); }
   `],
 })
 export class HearthShrineComponent implements OnDestroy {

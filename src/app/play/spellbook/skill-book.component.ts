@@ -7,6 +7,7 @@
  * hands in the saved tree and the fight's context, and takes back the tree to save (`accept`), the keys and the aura,
  * and the per-row Spellstone button (`cut` / `belt`: a satchel stone recording the row's rank and marks, S2).
  */
+import { skillArt } from '../../shared/art/art';
 import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, Output, SimpleChanges, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
@@ -377,7 +378,7 @@ export class SkillBookComponent implements OnChanges {
   icon(id: string): SafeHtml {
     let h = this.icons.get(id);
     if (!h) {
-      h = this.sanitizer.bypassSecurityTrustHtml(`<svg viewBox="0 0 16 16" width="100%" height="100%" shape-rendering="crispEdges" aria-hidden="true">${SKILLS[id as SkillId]?.icon ?? ''}</svg>`);
+      h = this.sanitizer.bypassSecurityTrustHtml(SKILLS[id as SkillId] ? `<img class="skill-tile" src="${skillArt(id)}" alt="" draggable="false">` : '');
       this.icons.set(id, h);
     }
     return h;

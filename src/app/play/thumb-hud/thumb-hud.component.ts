@@ -14,26 +14,14 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, NgZone, OnDestroy, OnInit, inject } from '@angular/core';
 import type { SideScrollerComponent } from '../side-scroller.component';
 import { DropTargetDirective } from '../../shared/inventory-grid/drop-target.directive';
-import { iconOf } from '../../shared/art/item-icons';
-import type { IconKind } from '../../shared/art/item-icon-shapes';
+import { glyphArt } from '../../shared/art/art';
 
-/** Each More tile's 16-px pixel icon (the item icon set, drawn at 2× in a 32 px well): never a flat swatch. */
-const TILE_ICON: Readonly<Record<string, readonly [IconKind, string]>> = {
-  book: ['book', 'amethyst'], character: ['helm', 'steel'], journal: ['scroll', 'paper'], chat: ['quill', 'ivory'],
-  friends: ['heart', 'rose'], bestiary: ['crest', 'crimson'], settings: ['gear', 'brass'], loot: ['chest', 'wood'],
-  names: ['lens', 'glass'], lore: ['inkwell', 'midnight'], account: ['key', 'gold'], feedback: ['page', 'paper'],
-  menu: ['compass', 'brass'], slate: ['mirror', 'glass'],
+/** Each More tile's engraved glyph (art.ts glyphArt). */
+const TILE_GLYPH: Readonly<Record<string, string>> = {
+  book: 'spellbook', character: 'sheet', journal: 'read', chat: 'chat', friends: 'friends', bestiary: 'bestiary', settings: 'settings', loot: 'loot',
+  names: 'names', lore: 'lore', account: 'account', feedback: 'feedback', menu: 'places', slate: 'slate',
 };
-const tileArt = new Map<string, string>();
-function tileIcon(id: string): string {
-  let src = tileArt.get(id);
-  if (src === undefined) {
-    const k = TILE_ICON[id];
-    try { src = k ? iconOf(k[0], k[1] as never).src : ''; } catch { src = ''; }
-    tileArt.set(id, src);
-  }
-  return src;
-}
+function tileIcon(id: string): string { return TILE_GLYPH[id] ? glyphArt(TILE_GLYPH[id]) : ''; }
 
 /** The verb the disc shows. */
 export type ThumbVerb = 'attack' | 'enter' | 'talk' | 'loot' | 'take' | 'read' | 'use' | 'strike';
@@ -82,6 +70,7 @@ export function tickerLines(src: {
   styleUrls: ['./thumb-hud.component.css'],
 })
 export class ThumbHudComponent implements OnInit, OnDestroy {
+  readonly glyph = glyphArt;
   @Input({ required: true }) hud!: SideScrollerComponent;
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly zone = inject(NgZone);

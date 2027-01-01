@@ -181,7 +181,7 @@
 }
 .hc-toggle { box-shadow: var(--px-groove); align-items: center; font-family: var(--font-game); }
 .hc-purse { font: 700 15px/1.1 var(--font-game); letter-spacing: .04em; text-shadow: 2px 2px 0 var(--obsidian-0); }
-.hc-toggle small { font: 600 11px/1 var(--font-game); }
+.hc-toggle small { font: 600 11px/1 var(--cozy-font-read); }
 .hc-rows { gap: 8px; padding: 2px; }
 .hc-row {
   border: 0;
@@ -191,7 +191,7 @@
 }
 .hc-row--ready { box-shadow: 0 -2px 0 0 var(--gold-deep), 0 2px 0 0 var(--gold-deep), -2px 0 0 0 var(--gold-deep), 2px 0 0 0 var(--gold-deep); }
 .hc-icon { border-radius: 0; image-rendering: pixelated; object-fit: contain; }
-.hc-text b { font: 600 12px/1.2 var(--font-game); letter-spacing: .04em; }
+.hc-text b { font: 600 12px/1.2 var(--cozy-font-read); letter-spacing: .04em; }
 .hc-strike, .hc-buy {
   border: 0;
   border-radius: 0;

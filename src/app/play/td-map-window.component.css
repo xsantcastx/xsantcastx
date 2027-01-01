@@ -52,7 +52,7 @@
 /* Everything on the map sits at (u, v) of the picture, at a fixed screen size whatever the zoom. */
 .mw__zone, .mw__pin, .mw__party, .mw__me { position: absolute; left: calc(var(--mx, 0px) + var(--u) * var(--mw, 0px)); top: calc(var(--my, 0px) + var(--v) * var(--mh, 0px)); }
 .mw__zone { translate: -50% -50%; display: grid; justify-items: center; pointer-events: none; white-space: nowrap;
-  font: 700 12px/1.1 var(--font-pixel); letter-spacing: .04em; color: var(--cozy-ink); text-shadow: 1px 1px 0 var(--cozy-parch), -1px -1px 0 var(--cozy-parch), 1px -1px 0 var(--cozy-parch), -1px 1px 0 var(--cozy-parch); }
+  font: 700 12px/1.1 var(--cozy-font-read); letter-spacing: .04em; color: var(--cozy-ink); text-shadow: 1px 1px 0 var(--cozy-parch), -1px -1px 0 var(--cozy-parch), 1px -1px 0 var(--cozy-parch), -1px 1px 0 var(--cozy-parch); }
 .mw__zone small { font: 700 11px/1.2 var(--cozy-font-read); color: var(--cozy-ink-soft); }
 /* Level lines from two steps in; a label that would overlap another (or a control) waits (collision culling). */
 .mw__view:not([data-near]) .mw__zone small { display: none; }
@@ -86,7 +86,7 @@
 .mw__pin > i { position: relative; display: grid; place-items: center; width: 20px; height: 20px; background: var(--pin); box-shadow: 0 0 0 2px var(--cozy-wood-0); }
 .mw__pin > i::after { content: ''; position: absolute; inset: 2px; background: var(--cozy-wood-0); -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat; }
 .mw__pin[data-cat='quest'] > i::after { content: none; }
-.mw__pin > i b { font: 700 13px/1 var(--font-pixel); color: var(--cozy-wood-0); }
+.mw__pin > i b { font: 700 13px/1 var(--cozy-font-read); color: var(--cozy-wood-0); }
 .mw__pin:hover > i, .mw__pin:focus-visible > i, .mw__pin.is-on > i { box-shadow: 0 0 0 2px var(--cozy-wood-0), 0 0 0 4px var(--cozy-cream); }
 .mw__pin.is-on > i { box-shadow: 0 0 0 2px var(--cozy-wood-0), 0 0 0 4px var(--cozy-brass-hi); }
 .mw__pin:focus-visible { outline: none; }
@@ -94,7 +94,7 @@
 .mw__tip { position: absolute; bottom: calc(100% + 2px); left: 50%; translate: -50% 0; display: none; gap: 2px; width: max-content; max-width: 220px; padding: 6px 8px;
   pointer-events: none; text-align: left; font: 600 12px/1.25 var(--cozy-font-read); color: var(--cozy-cream); background: var(--cozy-wood-1);
   box-shadow: 0 0 0 2px var(--cozy-wood-0), 0 0 0 4px var(--cozy-brass), 0 0 0 6px var(--cozy-wood-0); }
-.mw__tip b { font: 700 13px/1.2 var(--font-pixel); color: var(--cozy-glow); }
+.mw__tip b { font: 700 13px/1.2 var(--cozy-font-read); color: var(--cozy-glow); }
 .mw__tip small { font-size: 11px; opacity: .85; }
 .mw__pin--low .mw__tip { bottom: auto; top: calc(100% + 2px); }
 @media (hover: hover) { .mw__pin:hover .mw__tip { display: grid; } }
@@ -146,7 +146,7 @@
 .mw__legend { position: absolute; z-index: 6; left: 8px; bottom: 8px; max-width: calc(100% - 180px); max-height: calc(100% - 16px); overflow: auto;
   background: var(--cozy-wood-1); box-shadow: 0 0 0 2px var(--cozy-wood-0); color: var(--cozy-cream); font: 600 12px/1.2 var(--cozy-font-read); }
 .mw__legend[open] { z-index: 8; max-width: calc(100% - 16px); }
-.mw__legend summary { display: flex; align-items: center; min-height: 44px; padding: 0 12px; cursor: pointer; list-style: none; font: 700 12px var(--font-pixel); letter-spacing: .06em; }
+.mw__legend summary { display: flex; align-items: center; min-height: 44px; padding: 0 12px; cursor: pointer; list-style: none; font: 700 12px var(--cozy-font-read); letter-spacing: .06em; }
 .mw__legend summary::-webkit-details-marker { display: none; }
 .mw__legend summary::before { content: '?'; display: grid; place-items: center; width: 16px; height: 16px; margin-right: 8px; color: var(--cozy-wood-0); background: var(--cozy-brass); }
 .mw__legend ul { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 6px 14px; margin: 0; padding: 4px 12px 10px; list-style: none; }

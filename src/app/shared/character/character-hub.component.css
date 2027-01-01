@@ -34,7 +34,7 @@
   border-radius: var(--gf-radius-sm);
   background: var(--gf-panel);
   color: var(--gf-dim);
-  font: 700 12px/1 var(--font-game);
+  font: 700 12px/1 var(--cozy-font-read);
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;

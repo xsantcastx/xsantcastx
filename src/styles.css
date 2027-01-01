@@ -1324,29 +1324,27 @@ app-side-scroller :where(button, a, [role="button"], label, summary) {
      timber bottom-right, a dark outline. 8px of frame, square, lit from the top-left like the town. */
   /* Outward from the plate: a dark seam, a lit bevel, a warm timber band, a dark outline — a picture frame cut from
      the town's own wood. 11px, square. */
-  --px-win-rim:
-    0 0 0 2px var(--cozy-wood-0),
-    0 0 0 4px var(--cozy-wood-hi),
-    0 0 0 9px var(--cozy-wood-3),
-    0 0 0 11px var(--cozy-wood-0);
-  --px-win-inner: inset 0 2px 0 0 color-mix(in srgb, var(--cozy-wood-hi) 22%, transparent), inset 0 -2px 0 0 var(--cozy-plate-seam);
-  --px-win-drop: 0 15px 0 0 color-mix(in srgb, var(--cozy-wood-0) 55%, transparent);
-  /* The plate's planks: a seam every 24px (a background-image; the colour stays --px-win-bg). */
-  --px-win-planks: repeating-linear-gradient(180deg, transparent 0 22px, var(--cozy-plate-seam) 22px 24px);
+  /* The rim is a picture now: --px-win-frame, a carved stone border drawn outside the box (border-image). */
+  --px-win-rim: 0 0 0 1px var(--cozy-wood-0);
+  --px-win-frame: url('/assets/realms/ui/frame.webp') 112 / 56px / 29px round;
+  --px-win-inner: inset 0 0 40px 6px color-mix(in srgb, var(--cozy-wood-0) 75%, transparent);
+  --px-win-drop: 0 10px 50px 24px color-mix(in srgb, var(--cozy-wood-0) 70%, transparent);
+  /* The plate: dark broken slate (a whole background layer; the colour stays --px-win-bg). */
+  --px-win-planks: url('/assets/realms/ui/slate.webp') 0 0 / 300px;
   /* A slot / card inside a window: sunk into the plate, shaded top-left, lit bottom-right. */
   --px-cell-bg: var(--cozy-well);
   --px-cell-edge: var(--cozy-wood-1);
-  --px-cell-rim: 0 -2px 0 0 var(--px-cell-edge), 0 2px 0 0 var(--cozy-wood-2), -2px 0 0 0 var(--px-cell-edge), 2px 0 0 0 var(--cozy-wood-2), inset 2px 2px 0 0 color-mix(in srgb, var(--cozy-wood-0) 70%, transparent);
+  --px-cell-rim: 0 0 0 1px var(--cozy-wood-0), 0 0 0 2px var(--cozy-wood-3), inset 0 0 8px 1px var(--cozy-wood-0);
   --px-on-edge: var(--cozy-glow);
-  --px-on-rim: 0 -2px 0 0 var(--px-on-edge), 0 2px 0 0 var(--px-on-edge), -2px 0 0 0 var(--px-on-edge), 2px 0 0 0 var(--px-on-edge);
+  --px-on-rim: 0 0 0 1px var(--cozy-wood-0), 0 0 0 2px var(--px-on-edge), inset 0 0 10px 0 color-mix(in srgb, var(--cozy-brass) 45%, transparent);
   /* A pixel button: a timber block lit top-left, shaded bottom-right, a dark outline. */
-  --px-btn-rim: 0 -2px 0 0 var(--cozy-wood-0), 0 2px 0 0 var(--cozy-wood-0), -2px 0 0 0 var(--cozy-wood-0), 2px 0 0 0 var(--cozy-wood-0), inset 2px 2px 0 0 color-mix(in srgb, var(--cozy-wood-hi) 55%, transparent), inset -2px -2px 0 0 color-mix(in srgb, var(--cozy-wood-0) 50%, transparent);
+  --px-btn-rim: 0 0 0 1px var(--cozy-wood-0), 0 0 0 2px var(--cozy-wood-4), 0 0 0 3px var(--cozy-wood-0), inset 0 1px 0 0 color-mix(in srgb, var(--cozy-wood-hi) 35%, transparent), inset 0 -8px 12px -6px var(--cozy-wood-0);
   /* The groove under a title row: a dark seam and a lit one, carved into the plate. */
-  --px-groove: 0 2px 0 0 var(--cozy-wood-0), 0 4px 0 0 color-mix(in srgb, var(--cozy-wood-hi) 30%, transparent);
+  --px-groove: 0 1px 0 0 var(--cozy-wood-0), 0 2px 0 0 color-mix(in srgb, var(--cozy-wood-hi) 30%, transparent);
   /* Parchment cards (the quest scroll, help, notes). */
-  --px-parch-rim: 0 -2px 0 0 var(--cozy-parch-edge), 0 2px 0 0 var(--cozy-parch-edge), -2px 0 0 0 var(--cozy-parch-edge), 2px 0 0 0 var(--cozy-parch-edge), inset 0 -3px 0 0 var(--cozy-parch-shade);
+  --px-parch-rim: 0 0 0 1px var(--cozy-wood-0), 0 0 0 2px var(--cozy-parch-edge), inset 0 0 24px 0 color-mix(in srgb, var(--cozy-parch-edge) 55%, transparent);
 }
-.px-win { background: var(--px-win-planks), var(--px-win-bg); box-shadow: var(--px-win-rim), var(--px-win-inner), var(--px-win-drop); border: 0; border-radius: 0; }
+.px-win { background: var(--px-win-planks), var(--px-win-bg); box-shadow: var(--px-win-rim), var(--px-win-inner), var(--px-win-drop); border: 1px solid transparent; border-image: var(--px-win-frame); border-radius: 0; }
 .px-card { background: var(--px-cell-bg); box-shadow: var(--px-cell-rim); border: 0; border-radius: 0; }
 .px-parch { background: var(--cozy-parch); color: var(--cozy-ink); box-shadow: var(--px-parch-rim); border: 0; border-radius: 0; }
 

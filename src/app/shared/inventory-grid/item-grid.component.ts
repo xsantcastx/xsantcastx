@@ -59,25 +59,26 @@ export interface GridPick { piece: Piece; el: HTMLElement; ev: Event }
     .ig {
       position: relative; display: grid; width: calc(var(--cols) * var(--cell)); height: calc(var(--rows) * var(--cell));
       grid-template-columns: repeat(var(--cols), var(--cell)); grid-auto-rows: var(--cell);
-      background: var(--cozy-well); outline: 2px solid var(--cozy-wood-0); box-shadow: inset 0 0 0 1px var(--cozy-wood-1);
+      background: var(--cozy-well); box-shadow: 0 0 0 1px var(--cozy-wood-3), 0 0 0 3px var(--cozy-wood-0), 0 0 0 4px color-mix(in srgb, var(--cozy-wood-hi) 35%, transparent);
       touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     }
-    .ig-cell { border-right: 1px solid var(--cozy-plate-seam); border-bottom: 1px solid var(--cozy-plate-seam); box-shadow: inset 1px 1px 0 color-mix(in srgb, var(--cozy-wood-1) 60%, transparent); }
+    /* Diablo II's grid: black cells ruled in dull bronze; a thing lies on midnight blue. */
+    .ig-cell { border-right: 1px solid var(--ig-rule, color-mix(in srgb, var(--cozy-brass-lo) 55%, var(--cozy-wood-1))); border-bottom: 1px solid var(--ig-rule, color-mix(in srgb, var(--cozy-brass-lo) 55%, var(--cozy-wood-1))); }
     .ig-piece {
       position: absolute; left: calc(var(--x) * var(--cell)); top: calc(var(--y) * var(--cell));
-      width: calc(var(--w) * var(--cell)); height: calc(var(--h) * var(--cell)); padding: 2px; margin: 0;
+      width: calc(var(--w) * var(--cell) - 1px); height: calc(var(--h) * var(--cell) - 1px); min-width: 0; min-height: 0; padding: 2px; margin: 0;
       display: grid; place-items: center; cursor: grab; font: inherit; color: var(--cozy-cream);
-      background: color-mix(in srgb, var(--rim, var(--cozy-loot-common)) 14%, var(--cozy-plate));
-      border: 0; outline: 1px solid color-mix(in srgb, var(--rim, var(--cozy-loot-common)) 55%, transparent); outline-offset: -2px;
+      background: color-mix(in srgb, var(--cozy-mana-lo) 42%, var(--cozy-well)); border: 0;
+      box-shadow: inset 0 -2px 0 0 color-mix(in srgb, var(--rim, transparent) 60%, transparent);
       -webkit-touch-callout: none;
     }
-    .ig-piece:hover, .ig-piece:focus-visible, .ig-piece.is-picked { outline: 2px solid var(--rim, var(--cozy-brass-hi)); background: color-mix(in srgb, var(--rim, var(--cozy-loot-common)) 26%, var(--cozy-plate)); }
-    .ig-piece img { max-width: 100%; max-height: 100%; image-rendering: pixelated; pointer-events: none; }
-    .ig-piece em { font: 700 11px var(--font-game); font-style: normal; }
+    .ig-piece:hover, .ig-piece:focus-visible, .ig-piece.is-picked { outline: 0; background: color-mix(in srgb, var(--cozy-leaf) 42%, var(--cozy-well)); }
+    .ig-piece img { width: 100%; height: 100%; object-fit: contain; image-rendering: auto; pointer-events: none; }
+    .ig-piece em { font: 700 11px var(--cozy-font-read); font-style: normal; }
     .ig-piece.is-held { opacity: 0.35; }
     .ig-piece.is-sel { z-index: 3; outline: 3px solid var(--cozy-brass-hi); outline-offset: -3px; background: color-mix(in srgb, var(--cozy-brass-hi) 32%, var(--cozy-plate)); }
     .ig-piece.is-new { animation: igNew 1.2s steps(4) 2; }
-    .ig-qty { position: absolute; right: 2px; bottom: 1px; font: 700 10px var(--cozy-font-read); color: var(--cozy-cream); text-shadow: 1px 1px 0 var(--cozy-wood-0); pointer-events: none; }
+    .ig-qty { position: absolute; right: 2px; bottom: 1px; font: 700 13px/1 var(--cozy-font-read); color: var(--cozy-cream); text-shadow: 0 0 2px var(--cozy-wood-0), 1px 1px 0 var(--cozy-wood-0), -1px -1px 0 var(--cozy-wood-0); pointer-events: none; }
     .ig-preview {
       position: absolute; left: calc(var(--x) * var(--cell)); top: calc(var(--y) * var(--cell)); z-index: 2; pointer-events: none;
       width: calc(var(--w) * var(--cell)); height: calc(var(--h) * var(--cell));

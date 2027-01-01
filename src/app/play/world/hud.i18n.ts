@@ -678,6 +678,7 @@ export const HUD_I18N: Readonly<Record<string, { en: string; es: string }>> = {
   'play.hud.fall.safe': { en: 'Your satchel is safe.', es: 'Tu mochila esta a salvo.' },
 
   // ── Satchel plate and book ──
+  'play.hud.inventory': { en: 'Inventory', es: 'Inventario' },
   'play.hud.satchel': { en: 'Satchel', es: 'Mochila' },
   'play.hud.tally.coins': { en: 'Coins', es: 'Monedas' },
   'play.hud.tally.ore': { en: 'Ore', es: 'Mineral' },

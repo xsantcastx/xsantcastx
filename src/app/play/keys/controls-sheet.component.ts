@@ -80,13 +80,13 @@ interface Clash { action: string; slot: number; code: string; other: string }
     .ks__head h2 { margin: 0; flex: 1; font: 700 15px/1.1 var(--font-game); letter-spacing: .08em; text-transform: uppercase; color: var(--adventure-beacon-text); text-shadow: 2px 2px 0 var(--obsidian-0); }
     .ks__lead, .ks__saved { margin: 0; font: italic 400 14px/1.35 var(--font-lore, Georgia, serif); color: var(--adventure-dialogue); }
     .ks__saved { font-size: 12px; opacity: .75; }
-    .ks__group { margin: 10px 0 0; font: 700 11px var(--font-game); letter-spacing: .12em; text-transform: uppercase; color: var(--adventure-ember); }
+    .ks__group { margin: 10px 0 0; font: 700 11px var(--cozy-font-read); letter-spacing: .12em; text-transform: uppercase; color: var(--adventure-ember); }
     .ks__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px; background: var(--obsidian-2); box-shadow: inset 0 0 0 1px var(--gold-deep); }
     .ks__row--fixed { opacity: .8; }
-    .ks__name { font: 600 13px var(--font-game); letter-spacing: .04em; }
+    .ks__name { font: 600 13px var(--cozy-font-read); letter-spacing: .04em; }
     .ks__keys { display: flex; align-items: center; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
     .ks__keys small { font: italic 400 12px var(--font-lore, Georgia, serif); color: var(--adventure-dialogue); }
-    .kc { display: inline-grid; place-items: center; min-width: 34px; min-height: 34px; padding: 0 8px; box-sizing: border-box; border: 0; font: 700 12px var(--font-pixel, var(--font-game)); color: var(--cozy-wood-0, #2a1a10);
+    .kc { display: inline-grid; place-items: center; min-width: 34px; min-height: 34px; padding: 0 8px; box-sizing: border-box; border: 0; font: 700 12px var(--font-pixel, var(--cozy-font-read)); color: var(--cozy-wood-0, #2a1a10);
       background: var(--cozy-cream, #efe2c0); box-shadow: inset 0 -3px 0 0 rgba(0,0,0,.25), 0 0 0 2px var(--cozy-wood-0, #2a1a10); white-space: nowrap; }
     .kc--btn { cursor: pointer; min-height: 44px; }
     .kc--btn:hover, .kc--btn:focus-visible { background: var(--cozy-brass-hi, #f0cf7a); outline: none; }
@@ -101,7 +101,7 @@ interface Clash { action: string; slot: number; code: string; other: string }
     .ks__clash p { margin: 0; font: 400 14px/1.35 var(--font-lore, Georgia, serif); }
     .ks__clash small { display: block; opacity: .8; }
     .ks__clashbtns { display: flex; flex-wrap: wrap; gap: 6px; }
-    .ks__clashbtns button, .ks__reset { min-height: 44px; padding: 0 12px; border: 0; cursor: pointer; font: 600 12px var(--font-game); letter-spacing: .06em; text-transform: uppercase; color: var(--adventure-parchment); background: var(--obsidian-2); box-shadow: inset 0 0 0 2px var(--gold-deep); }
+    .ks__clashbtns button, .ks__reset { min-height: 44px; padding: 0 12px; border: 0; cursor: pointer; font: 600 12px var(--cozy-font-read); letter-spacing: .06em; text-transform: uppercase; color: var(--adventure-parchment); background: var(--obsidian-2); box-shadow: inset 0 0 0 2px var(--gold-deep); }
     .ks__clashbtns button:hover, .ks__reset:hover { background: var(--adventure-ember); color: var(--obsidian-0); }
     .ks__close { margin-left: auto; }
     .ks__foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 8px; }

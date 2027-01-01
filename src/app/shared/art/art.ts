@@ -9,13 +9,17 @@
  *
  * Pure data — no browser APIs — so it is safe to import from an SSR path.
  */
-import { ART_ALL, type ArtEntry } from './art-manifest.generated';
+import { ART_ALL, ART_ITEMS_RUNES, ART_ITEMS_RUNEWORDS, type ArtEntry } from './art-manifest.generated';
+import { ITEM_PAINTINGS } from './item-paintings.generated';
 import { pixelIcon } from './pixel-icons';
-import { artIcon } from './item-icons';
+import { artIcon, runeIcon } from './item-icons';
 import { NPCS } from '../npc/npc.model';
 import { EXPLORER_ARCHETYPES } from '../rpg/explorer-archetypes';
 
 export type { ArtEntry };
+
+/** Declared up here: ART_PENDING below asks for art while this module is still loading. */
+const PAINTED = new Set(ITEM_PAINTINGS);
 
 /**
  * World-layer sprites (the side-scroller and the towns) live in their own
@@ -183,21 +187,67 @@ export const ART_PENDING: ReadonlySet<string> = new Set(
 );
 
 /**
- * Painted art for a catalogue id, or null when nothing has been painted.
+ * The painting of an item, rune word or charm, or null. Its own library painting, else the one
+ * scripts/realms-ui/item_paintings.py made for it. A bare rune word that also names a currency or a station
+ * (`aether`, `forge`) answers null: only `runeArt()` reads those as runes.
+ */
+export function paintingFor(id: string | undefined | null): ArtEntry | null {
+  if (!id) return null;
+  if (PAINTED.has(id)) { const src = `assets/realms/items/${id}.webp`; return { src, srcset: `${src} 160w`, width: 160, height: 160 }; }
+  if (runeIcon(id) && !id.includes('-')) return null;
+  const key = id === 'basalt-edge' ? 'basalt-edge-portrait' : id;
+  return Object.prototype.hasOwnProperty.call(ART_ALL, key) ? ART_ALL[key] : null;
+}
+
+/** A rune's picture: its painted stone, else the pixel tablet. */
+export function runeArt(id: string | undefined | null): ArtEntry | null {
+  if (!id || !runeIcon(id)) return null;
+  return ART_ITEMS_RUNES[id] ?? ART_ITEMS_RUNEWORDS[id] ?? runeIcon(id);
+}
+
+/** A spell's carved tile, by skill id (scripts/realms-ui/emblems.py). */
+export function skillArt(id: string): string { return `/assets/realms/emblems/skills/${id}.webp`; }
+/** An engraved gold glyph: a menu button, a hand verb, an empty slot (scripts/realms-ui/emblems.py GLYPHS). */
+export function glyphArt(name: string): string { return `/assets/realms/emblems/ui/${name}.webp`; }
+
+/**
+ * How far to turn a weapon's painting so it stands up in a tall hand slot, in degrees clockwise. The paintings lie at
+ * whatever angle they were drawn; one not named here keeps its own (a crossbow, a fan of knives).
+ */
+const STAND_TURN: Readonly<Record<string, number>> = {
+  'eclipse-longblade': -135, 'keeper-staff': -32, 'basalt-edge': 50, 'dawnrender': -45, 'nullthorn-staff': 16, 'starfall-maul': 30,
+  'briarvein-kris': 0, 'cindergnaw': 30, 'meridian-longbow': 0, 'hollow-fang': 150, 'rootbreaker-mace': 30, 'pyreclast-wand': -14,
+  'eclipse-edge': 180, 'radiant-halberd': -28, 'astral-glaive': 30, 'unique-cinderwake': 50, 'unique-hollowmark': -45, 'unique-goldmouth': 180,
+  'unique-verrins-requiem': -135, 'unique-worldsplitter': -42, 'unique-forges-memory': -42, 'unique-hammer-first-watch': 30, 'unique-splinterbow-rootcradle': 0,
+};
+/** The turn for a painting's file (`standTurn(entry.src)`), or null to draw it as it is. */
+export function standTurn(src: string | undefined | null): number | null {
+  const stem = /\/(?:\d+-)?([a-z-]+?)(?:-portrait)?(?:-idle)?(?:-\d+)?\.webp$/.exec(src ?? '')?.[1];
+  return stem !== undefined && Object.prototype.hasOwnProperty.call(STAND_TURN, stem) ? STAND_TURN[stem] : null;
+}
+
+/** The largest picture of an entry (a tall slot, the item card), where `src` is the smallest. */
+export function bigSrc(entry: ArtEntry | null | undefined): string {
+  if (!entry) return '';
+  const last = entry.srcset.split(',').pop()?.trim().split(' ')[0];
+  return entry.src.startsWith('data:') || !last ? entry.src : last;
+}
+
+/**
+ * Art for a catalogue id, or null when nothing exists.
  *
- * An item's pixel icon (item-icons.ts) wins over any painting: the game is one
- * pixel style now, and the paintings are kept for the surfaces that stay painted.
- *
- * The id's own painting wins over its alias: an alias is a stand-in, so the
- * import that lands `seam-eater` (or `pickaxe-1`) takes over at once, with no
- * code change, and the alias row becomes housekeeping. No aliased id had art
- * of its own when this order was introduced, so it changed nothing on screen.
+ * The windows show paintings (owner, 2027-01-01: every screen like Diablo II: Resurrected): the id's own painting,
+ * then its pixel icon, then the stand-in an alias names. The pixel icon beats an alias because a stand-in painting
+ * can be of another thing. The world canvas still draws pixel art: it asks `worldArtFor`.
  */
 export function artFor(id: string | undefined | null): ArtEntry | null {
   if (!id) return null;
-  // One art style (2026-10-14): every item is its pixel icon first (item-icons.ts), the
-  // painting only where no icon exists yet (UI chrome, crests, creatures' Codex splash);
-  // the Fishing and Liquids pixel icons last.
+  return paintingFor(id) ?? artIcon(id) ?? ART_ALL[id] ?? ART_ALL[ART_ALIAS[id] ?? ''] ?? pixelIcon(id);
+}
+
+/** Art for the world canvas: the pixel icon first, so a thing on the ground matches the pixel world round it. */
+export function worldArtFor(id: string | undefined | null): ArtEntry | null {
+  if (!id) return null;
   return artIcon(id) ?? ART_ALL[id] ?? ART_ALL[ART_ALIAS[id] ?? ''] ?? pixelIcon(id);
 }
 

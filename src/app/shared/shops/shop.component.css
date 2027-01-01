@@ -15,7 +15,7 @@
 .sh-side--shelf { grid-area: shelf; }
 .sh-side--satchel { grid-area: satchel; max-width: 400px; container-type: inline-size; }
 .sh-hold, .sh-announce { grid-column: 1 / -1; margin: 0; color: var(--cozy-cream); font: 600 13px/1.3 var(--cozy-font-read); }
-.sh-h { margin: 0; color: var(--cozy-cream); font: 700 13px/1.2 var(--font-display, var(--font-game)); letter-spacing: .04em; text-transform: uppercase; }
+.sh-h { margin: 0; color: var(--cozy-cream); font: 700 13px/1.2 var(--font-display, var(--cozy-font-read)); letter-spacing: .04em; text-transform: uppercase; }
 .sh-buys { display: block; margin-top: 2px; color: color-mix(in srgb, var(--cozy-cream) 70%, transparent); font: 500 12px/1.3 var(--cozy-font-read); text-transform: none; letter-spacing: 0; }
 
 /* ── The shelf: one priced tile per offer. The price under the icon, never a corner count (that reads as a stack). ── */
@@ -39,7 +39,7 @@
 .sh-offer.is-on { box-shadow: inset 0 0 0 2px var(--rim, var(--cozy-glow)), 0 0 0 2px var(--cozy-brass-hi); background: var(--cozy-wood-1); }
 .sh-icon { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; overflow: hidden; pointer-events: none; }
 .sh-icon img { width: 32px; height: 32px; max-width: 100%; max-height: 100%; object-fit: contain; image-rendering: pixelated; }
-.sh-icon em { font: 700 13px var(--font-game); font-style: normal; color: var(--cozy-cream); }
+.sh-icon em { font: 700 13px var(--cozy-font-read); font-style: normal; color: var(--cozy-cream); }
 .sh-price {
   display: inline-flex; align-items: center; gap: 3px; pointer-events: none; white-space: nowrap;
   font: 700 12px/1 var(--cozy-font-read); color: var(--cozy-glow); text-shadow: 1px 1px 0 var(--cozy-wood-0);
@@ -71,7 +71,7 @@
 .sh-qty { display: grid; grid-template-columns: repeat(4, minmax(44px, 1fr)); gap: 4px; }
 .sh-step, .sh-segbtn {
   min-height: 44px; min-width: 44px; padding: 0 8px; border: 0; border-radius: 0; cursor: pointer; touch-action: manipulation;
-  font: 700 13px/1 var(--font-game); letter-spacing: .04em; color: color-mix(in srgb, var(--cozy-cream) 80%, transparent);
+  font: 700 13px/1 var(--cozy-font-read); letter-spacing: .04em; color: color-mix(in srgb, var(--cozy-cream) 80%, transparent);
   background: var(--cozy-wood-1); box-shadow: inset 0 2px 0 0 var(--cozy-wood-2), inset 0 -2px 0 0 var(--cozy-plate-seam), 0 0 0 2px var(--cozy-wood-0);
 }
 .sh-step:hover, .sh-segbtn:hover { background: var(--cozy-wood-2); color: var(--cozy-cream); }
@@ -85,7 +85,7 @@
 .sh-acts .sh-btn { flex: 1 1 140px; }
 .sh-btn {
   min-height: 44px; min-width: 44px; padding: 0 12px; border: 0; border-radius: 0; cursor: pointer; touch-action: manipulation;
-  font: 700 13px/1.1 var(--font-game); letter-spacing: .03em; color: var(--cozy-cream);
+  font: 700 13px/1.1 var(--cozy-font-read); letter-spacing: .03em; color: var(--cozy-cream);
   background: var(--cozy-wood-2); box-shadow: inset 0 2px 0 0 var(--cozy-wood-3), inset 0 -2px 0 0 var(--cozy-wood-1), 0 0 0 2px var(--cozy-wood-0);
 }
 .sh-btn:hover { background: var(--cozy-wood-3); }

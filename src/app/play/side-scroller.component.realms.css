@@ -1,0 +1,128 @@
+/* ── The Realms look (owner, 2027-01-01: every screen like Diablo II: Resurrected; docs/design/ui-system.md) ──────────
+   Loaded last of the play view's sheets. Colours come from the tokens (_cozy.css, the window kit in styles.css); this
+   sheet adds what a colour cannot: the carved frame, the bronze close button, and the inventory's layout. Pictures are
+   carved by scripts/realms-ui/relief.py from CC0 stone. */
+
+/* ── Every window: a slab of slate in a carved stone frame ── */
+.book, .places, .place:not(.place--slate), .anchor-sheet, .win-host, .story-card {
+  border: 1px solid transparent;
+  border-image: var(--px-win-frame);
+  image-rendering: auto;
+}
+.book img, .places img, .place img, .anchor-sheet img, .win-host img, .d2tip img, .book .well img, .book .pocket img, .book .no-room__piece img, .book .book-belt__slot img { image-rendering: auto; }
+/* A phone keeps its room: the same frame at a narrow band, mostly inside the sheet's own margin. */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) and (max-height: 500px) {
+  .book, .places, .place:not(.place--slate), .anchor-sheet, .win-host, .story-card { --px-win-frame: url('/assets/realms/ui/frame.webp') 112 / 22px / 7px round; --px-win-drop: 0 0 0 0 transparent; }
+}
+
+/* ── The title: carved gold capitals in the middle; the close button is a bronze plate on the frame's corner ── */
+.place-head h2, .places .win-head h2, .anchor-sheet .win-head h2, .book-head h2 {
+  font: 600 21px/1.15 var(--font-pixel); letter-spacing: .04em; color: var(--cozy-glow); text-shadow: 0 2px 3px var(--cozy-wood-0);
+}
+.win-x::before, .book-close::before {
+  width: 28px; height: 28px; translate: -50% -50%; box-shadow: 0 0 0 1px var(--cozy-wood-0), 0 2px 6px var(--cozy-wood-0);
+  background: url('/assets/realms/ui/close.webp') center / 100% no-repeat;
+}
+.win-x:hover::before, .win-x:focus-visible::before { filter: brightness(1.45); }
+.win-x:focus-visible, .book-close:focus-visible { background: none !important; }
+
+/* ── The inventory on a computer: Diablo II's page. The worn things above, the grid under them, the gold at the foot ── */
+.stage--bar .book {
+  --cell: clamp(28px, calc((100dvh - var(--hud-bar-h, 116px) - 214px) / 13.3), 50px);
+  --wp-t: 10px; --wp-x: 20px; --wp-b: 12px;
+  top: auto; right: 32px; bottom: calc(var(--hud-bar-h, 116px) + 32px);
+  width: calc(10 * var(--cell) + 42px); height: auto; gap: 0; overflow: visible;
+}
+@media (min-width: 1700px) and (min-height: 980px) { .stage--bar .book { --hud-bar-h: 146px; } }
+.stage--bar .book-head { display: grid; grid-template-columns: 1fr; justify-items: center; gap: 4px; min-height: 0; margin: 0 0 10px; box-shadow: none; }
+.stage--bar .book-head h2 { font-size: 24px; }
+.stage--bar .book-head .win-x { position: absolute; top: -32px; right: -43px; }
+.stage--bar .book-head .win-x__label { display: none; }
+.stage--bar .book-faces { width: 100%; margin: 0; gap: 3px; }
+.stage--bar .book-face { flex: 1 1 0; min-height: 28px; padding: 0 4px; font: 600 13px/1 var(--cozy-font-read); letter-spacing: .02em; color: color-mix(in srgb, var(--cozy-cream) 70%, transparent);
+  background: linear-gradient(var(--cozy-wood-1), var(--cozy-wood-0)); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-wood-3); }
+.stage--bar .book-face.is-on { color: var(--cozy-glow); background: linear-gradient(var(--cozy-wood-3), var(--cozy-wood-1)); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-brass-lo); }
+.stage--bar .book-body { display: flex; flex-direction: column; gap: 10px; overflow: visible; }
+.stage--bar .book-doll, .stage--bar .book-near { position: static; flex: none; width: calc(10 * var(--cell)); height: calc(7.1 * var(--cell)); align-self: center; align-content: start; }
+.stage--bar .book-near { overflow: auto; scrollbar-width: none; }
+.stage--bar .book-doll .book-detail { height: 100%; }
+
+/* The doll: each slot by its place on the page, in grid cells. */
+.stage--bar .book .wells { --cell: inherit; position: relative; display: block; width: calc(10 * var(--cell)); height: calc(7.1 * var(--cell)); padding: 0; }
+.stage--bar .book .doll-figure { display: none; }
+.stage--bar .book .wells .well {
+  position: absolute; left: calc(var(--x) * var(--cell)); top: calc(var(--y) * var(--cell)); width: calc(var(--w) * var(--cell)); height: calc(var(--h) * var(--cell));
+  min-width: 0; min-height: 0; padding: calc(.14 * var(--cell)); opacity: 1; border: 0; background: none; box-shadow: none;
+  border-image: url('/assets/realms/ui/well.webp') 24 fill / 12px / 0 stretch;
+}
+.stage--bar .book .well.filled::before { display: none; }
+.stage--bar .wells [data-slot="weapon"] { --x: 0; --y: 0; --w: 2.15; --h: 4.6; }
+.stage--bar .wells [data-slot="off-hand"] { --x: 7.85; --y: 0; --w: 2.15; --h: 4.6; }
+.stage--bar .wells [data-slot="hands"] { --x: 0; --y: 4.9; --w: 2.15; --h: 2.2; }
+.stage--bar .wells [data-slot="feet"] { --x: 7.85; --y: 4.9; --w: 2.15; --h: 2.2; }
+.stage--bar .wells [data-slot="head"] { --x: 3.92; --y: 0; --w: 2.15; --h: 2.15; }
+.stage--bar .wells [data-slot="chest"] { --x: 3.92; --y: 2.35; --w: 2.15; --h: 2.85; }
+.stage--bar .wells [data-slot="legs"] { --x: 3.92; --y: 5.4; --w: 2.15; --h: 1.7; }
+.stage--bar .wells [data-slot="trinket"] { --x: 6.38; --y: 1.7; --w: 1.15; --h: 1.15; }
+.stage--bar .wells [data-slot="pet"] { --x: 6.38; --y: 5.95; --w: 1.15; --h: 1.15; }
+.stage--bar .wells [data-slot="charm1"] { --x: 2.45; --y: 5.95; --w: 1.15; --h: 1.15; }
+.stage--bar .wells [data-slot="charm2"] { --x: 2.45; --y: 4.6; --w: 1.15; --h: 1.15; }
+.stage--bar .wells [data-slot="charm3"] { --x: 2.45; --y: 3.25; --w: 1.15; --h: 1.15; }
+.stage--bar .book .well img { filter: drop-shadow(0 3px 4px var(--cozy-wood-0)); min-height: 0; }
+.stage--bar .book .well .well-ghost { width: min(60%, 46px); height: min(60%, 46px); opacity: .22; filter: grayscale(1) brightness(.9); }
+/* A weapon's painting is turned to stand up in its tall slot (art.ts standTurn). */
+.stage--bar .book .well img.stands { position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: var(--turn); filter: none; max-width: none;
+  --long: calc(4.1 * var(--cell) * max(cos(var(--turn)), -1 * cos(var(--turn)), .72)); width: var(--long); height: var(--long); }
+.stage--bar .book .well:hover, .stage--bar .book .well:focus-visible { filter: brightness(1.3); outline: 0; }
+.stage--bar .book .well.picked, .stage--bar .book .well.is-drop-over { box-shadow: 0 0 0 2px var(--cozy-glow), 0 0 14px var(--cozy-brass); background: none; }
+.stage--bar .book .well.blocked { background: color-mix(in srgb, var(--cozy-berry) 22%, transparent); }
+
+/* The grid and the foot. */
+.stage--bar .book-bag { gap: 8px; container-type: normal; }
+.stage--bar .book .satchel-grid { --cell: inherit; width: calc(10 * var(--cell)); align-self: center; overflow: visible; }
+.stage--bar .book-purse { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 0; padding: 0; background: none; box-shadow: none; }
+.stage--bar .book-purse .purse-gold { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 8px; min-width: 168px; height: 38px; padding: 0 16px; font: 600 18px/1 var(--font-pixel); color: var(--cozy-glow);
+  border-image: url('/assets/realms/ui/plaque.webp') 24 fill / 12px / 0 stretch; }
+.stage--bar .book-purse .grid-sort { grid-column: 1; grid-row: 1; justify-self: start; min-height: 30px; font-size: 13px; }
+.stage--bar .book-purse .capacity { grid-column: 3; grid-row: 1; justify-self: end; margin: 0; }
+.stage--bar .book-purse .capacity i { display: none; }
+.stage--bar .book-purse .capacity span { font: 500 15px/1 var(--cozy-font-read); color: color-mix(in srgb, var(--cozy-cream) 75%, transparent); letter-spacing: 0; }
+
+/* A held piece's line lies over the foot, so picking something up never moves the window. */
+.stage--bar .book .drag-bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; margin: 0; }
+.book .drag-bar, .book .grid-note { background: linear-gradient(var(--cozy-wood-2), var(--cozy-wood-1)); color: var(--cozy-cream); font: 500 15px/1.2 var(--cozy-font-read); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-brass-lo); justify-content: space-between; }
+.stage--bar .book .drag-bar { min-height: 42px; padding: 4px 8px; }
+.stage--bar .book .drag-bar__x { min-height: 30px; }
+.book .grid-note__ok, .book .drag-bar__x { border: 0; background: linear-gradient(var(--cozy-wood-3), var(--cozy-wood-1)); color: var(--cozy-glow); box-shadow: 0 0 0 1px var(--cozy-wood-0), inset 0 0 0 1px var(--cozy-brass-lo); }
+
+/* ── The item card: Diablo II's. Black glass, every line centred, the name in its rarity's colour ── */
+.d2tip { width: max-content; min-width: 250px; max-width: min(360px, calc(100vw - 24px)); gap: 4px; padding: 12px 18px 12px; text-align: center; font: 400 15px/1.3 var(--cozy-font-read);
+  background: color-mix(in srgb, var(--cozy-wood-0) 90%, transparent); border: 1px solid var(--cozy-wood-3); border-radius: 0; box-shadow: 0 0 0 1px var(--cozy-wood-0), 0 6px 24px var(--cozy-wood-0); }
+.d2tip::before, .d2tip::after { display: none; }
+.d2tip__head { display: block; }
+.d2tip__icon { display: none; }
+.d2tip__title { justify-items: center; }
+.d2tip__title b { font: 600 18px/1.2 var(--font-pixel); }
+.d2tip__title span { font-size: 14px; }
+.d2tip__worth { justify-content: center; }
+.d2tip__meta { justify-content: center; font-size: 14px; }
+.d2tip__calling, .d2tip__unused, .d2tip__special p, .d2tip__set-found, .d2tip__set-pieces, .d2tip__set-tiers, .d2tip__old, .d2tip__range, .d2tip__compare small, .d2tip__foot { font-size: 14px; }
+.d2tip__headline { border-top: 0; padding-top: 0; font-size: 16px; font-weight: 500; }
+.d2tip__affixes, .d2tip__special, .d2tip__compare, .d2tip__foot { border-top: 0; padding-top: 0; }
+.d2tip__affixes li { display: block; }
+.d2tip__affixes li::before { display: none; }
+.d2tip__special p { color: var(--cozy-mana-text); }
+.d2tip__set { border: 0; background: none; padding: 4px 0 0; }
+.d2tip__set-pieces li { padding-left: 0; }
+.d2tip__sockets li { justify-content: center; font-size: 14px; }
+.d2tip__reqs, .d2tip__foot { justify-items: center; }
+.d2tip__reqs p { font-size: 14px; }
+
+/* ── The HUD's own plates beside the bar ── */
+.vitals, .prompt.armed, .td-chat { border-image: url('/assets/realms/ui/plaque.webp') 24 fill / 10px / 4px stretch; box-shadow: none; background: none; }
+.stage--bar .td-chat, .stage--bar .td-chat-tab { bottom: 168px; }
+@media (min-width: 1700px) and (min-height: 980px) { .stage--bar .td-chat, .stage--bar .td-chat-tab { bottom: 212px; } .stage--bar .prompt { bottom: 212px; } .stage--bar .td-toast { bottom: 270px; } }
+/* The one thing to press: blood red in a gold rim, like a shrine's seal. */
+.prompt.armed > button:first-of-type, .top-actions button:first-child, .fall-card button, .guide .guide-go {
+  background: linear-gradient(color-mix(in srgb, var(--cozy-berry) 62%, var(--cozy-wood-0)), color-mix(in srgb, var(--cozy-berry) 34%, var(--cozy-wood-0))) !important;
+  color: var(--cozy-glow) !important; box-shadow: 0 0 0 1px var(--cozy-wood-0), 0 0 0 2px var(--cozy-brass), 0 0 0 3px var(--cozy-wood-0) !important; }

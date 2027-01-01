@@ -156,7 +156,7 @@ function readWeatherShow(): WeatherShow {
     .ss__mute { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font: 600 13px var(--cozy-font-read); letter-spacing: 0; }
     .ss__hush { display: grid; grid-template-columns: 88px 1fr; align-items: center; gap: 4px 10px; }
     .ss__seg { display: flex; gap: 4px; }
-    .ss__seg button { flex: 1; min-height: 44px; padding: 0 6px; border: 0; cursor: pointer; font: 600 13px/1.15 var(--font-pixel); letter-spacing: 0;
+    .ss__seg button { flex: 1; min-height: 44px; padding: 0 6px; border: 0; cursor: pointer; font: 600 13px/1.15 var(--cozy-font-read); letter-spacing: 0;
       color: var(--adventure-parchment); background: var(--obsidian-2); box-shadow: inset 0 0 0 2px var(--gold-deep); }
     .ss__seg button.on { color: var(--obsidian-0); background: var(--adventure-ember); }
     .ss__hushline { grid-column: 2; font: 400 12px/1.35 var(--cozy-font-read); color: color-mix(in srgb, var(--cozy-cream) 82%, transparent); }

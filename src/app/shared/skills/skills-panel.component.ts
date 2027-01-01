@@ -138,7 +138,7 @@ interface SkillCard {
     .sk__mark { object-fit: contain; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
     .sk__name {
       margin: 0;
-      font: 700 12px/1.1 var(--font-game);
+      font: 700 12px/1.1 var(--cozy-font-read);
       letter-spacing: 0.12em; text-transform: uppercase;
       color: var(--gf-ink);
     }
@@ -168,14 +168,14 @@ interface SkillCard {
       border: 1px solid var(--gf-accent);
       border-radius: var(--gf-radius-sm);
       color: var(--gf-accent-text); text-decoration: none;
-      font: 700 11px/1 var(--font-game);
+      font: 700 11px/1 var(--cozy-font-read);
       letter-spacing: 0.1em; text-transform: uppercase;
     }
     .sk__go:focus-visible { outline: 2px solid var(--gf-accent-text); outline-offset: 2px; }
     .sk__details summary {
       min-height: 44px; display: flex; align-items: center;
       cursor: pointer; color: var(--gf-accent-text);
-      font: 700 11px/1 var(--font-game);
+      font: 700 11px/1 var(--cozy-font-read);
       letter-spacing: 0.1em; text-transform: uppercase;
     }
     .sk__details summary:focus-visible { outline: 2px solid var(--gf-accent-text); outline-offset: 2px; }

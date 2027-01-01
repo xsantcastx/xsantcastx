@@ -35,7 +35,7 @@ button:disabled { cursor: default; }
   background: linear-gradient(180deg, var(--cozy-wood-2), var(--cozy-wood-1));
   color: color-mix(in srgb, var(--cozy-cream) 72%, transparent);
   box-shadow: 0 -2px 0 0 var(--cozy-wood-0), -2px 0 0 0 var(--cozy-wood-0), 2px 0 0 0 var(--cozy-wood-0), inset 0 2px 0 0 color-mix(in srgb, var(--cozy-wood-hi) 35%, transparent);
-  font: 700 13px/1 var(--font-pixel); letter-spacing: .03em;
+  font: 700 13px/1 var(--cozy-font-read); letter-spacing: .03em;
 }
 .book__tab:hover { color: var(--cozy-cream); background: linear-gradient(180deg, var(--cozy-wood-3), var(--cozy-wood-2)); }
 .book__tab[aria-selected="true"] {
@@ -103,7 +103,7 @@ button:disabled { cursor: default; }
 .brow__icon--lit > span { filter: none; }
 .brow__name { min-width: 0; display: grid; gap: 2px; }
 .brow__name b { font: 700 15px/1.1 var(--font-game); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.brow__name small { font: 500 13px/1.15 var(--font-game); color: var(--ink-soft); }
+.brow__name small { font: 500 13px/1.15 var(--cozy-font-read); color: var(--ink-soft); }
 .brow--shut .brow__name b { color: color-mix(in srgb, var(--ink) 45%, transparent); }
 .brow__rank { display: flex; align-items: center; gap: 4px; }
 .brow__rank b { font: 700 13px/1 var(--cozy-font-read); color: var(--ink); white-space: nowrap; }
@@ -125,7 +125,7 @@ button:disabled { cursor: default; }
 /* The marks: two branches of three, joined by ink strokes; a 16px gap between the branches. */
 .brow__marks { display: flex; gap: 16px; padding-left: 52px; }
 .brow__branch { display: grid; gap: 1px; }
-.brow__blabel { font: 700 11px/1 var(--font-pixel); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.brow__blabel { font: 700 11px/1 var(--cozy-font-read); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
 .brow__nodes { position: relative; display: flex; gap: 2px; }
 .brow__nodes::before { content: ''; position: absolute; left: 22px; right: 22px; top: 50%; height: 2px; translate: 0 -50%; background: color-mix(in srgb, var(--ink) 40%, transparent); }
 .brow__common { margin: 0; padding-left: 52px; font: italic 500 14px/1.3 var(--font-game); color: var(--ink-soft); }
@@ -172,14 +172,14 @@ button:disabled { cursor: default; }
 .bstone {
   display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; margin-left: 52px; padding: 8px 10px;
   background: var(--page-shade); box-shadow: 0 0 0 2px var(--cozy-parch-edge);
-  font: 500 13px/1.3 var(--font-game); color: var(--ink);
+  font: 500 13px/1.3 var(--cozy-font-read); color: var(--ink);
 }
 .bstone__art { grid-row: span 2; image-rendering: pixelated; }
 .bstone p { margin: 0; }
 .bstone__why { grid-column: 1 / -1; color: var(--cozy-berry); }
 .bstone__acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .bstone__cut, .bstone__belt, .bkey__key, .bkey__aura, .bask__yes, .bask__no, .bcard__act {
-  min-height: 44px; padding: 0 14px; font: 700 13px/1 var(--font-pixel); letter-spacing: .04em;
+  min-height: 44px; padding: 0 14px; font: 700 13px/1 var(--cozy-font-read); letter-spacing: .04em;
 }
 .bstone__cut, .bask__yes, .bcard__act { background: var(--cozy-brass); color: var(--cozy-wood-0); box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 2px 0 0 var(--cozy-brass-hi), inset 0 -3px 0 0 var(--cozy-brass-lo); }
 .bstone__cut:disabled { background: var(--cozy-parch-shade); color: color-mix(in srgb, var(--ink) 45%, transparent); box-shadow: 0 0 0 2px var(--cozy-parch-edge); }
@@ -188,7 +188,7 @@ button:disabled { cursor: default; }
 /* The Keys tab. */
 .bkey { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 2px solid color-mix(in srgb, var(--cozy-parch-edge) 70%, transparent); }
 .bkey__name { font: 700 15px/1.15 var(--font-game); color: var(--ink); }
-.bkey__name small { display: block; font: 500 12px/1 var(--font-game); color: var(--ink-soft); }
+.bkey__name small { display: block; font: 500 12px/1 var(--cozy-font-read); color: var(--ink-soft); }
 /* Eight keys in one row (4 px grid: 44 px caps, 4 px gaps); a narrow page wraps them to two rows of four under the name. */
 .bkey__keys { display: grid; grid-template-columns: repeat(8, 44px); gap: 4px; }
 .bkey__key { width: 44px; padding: 0; font: 700 15px/1 var(--cozy-font-read); }
@@ -212,13 +212,13 @@ button:disabled { cursor: default; }
 /* ── The foot: Unused points in a sunk well, Accept (brass), Cancel (wood) or Reset (ink) ── */
 .book__foot { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 52px; padding: 4px 2px 0; }
 .book__unused { display: flex; align-items: center; gap: 8px; margin-right: auto; }
-.book__unused small { font: 700 13px/1 var(--font-pixel); color: var(--cozy-cream); }
+.book__unused small { font: 700 13px/1 var(--cozy-font-read); color: var(--cozy-cream); }
 .book__unused b {
   display: grid; place-items: center; min-width: 54px; height: 40px; padding: 0 10px; background: var(--cozy-well);
   box-shadow: var(--px-cell-rim, inset 0 0 0 2px var(--cozy-wood-0)); font: 700 18px/1 var(--cozy-font-read); color: color-mix(in srgb, var(--cozy-cream) 60%, transparent);
 }
 .book__unused--has b { color: var(--cozy-glow); }
-.book__pending { font: 600 13px/1 var(--font-game); color: var(--cozy-brass-hi); }
+.book__pending { font: 600 13px/1 var(--cozy-font-read); color: var(--cozy-brass-hi); }
 .book__accept, .book__cancel, .book__reset { min-width: 96px; min-height: 44px; padding: 0 16px; font: 700 14px/1 var(--font-pixel); letter-spacing: .06em; text-transform: uppercase; }
 .book__accept { background: var(--cozy-brass); color: var(--cozy-wood-0); box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 2px 0 0 var(--cozy-brass-hi), inset 0 -3px 0 0 var(--cozy-brass-lo); }
 .book__accept:hover:not(:disabled) { background: var(--cozy-brass-hi); }
@@ -241,9 +241,9 @@ button:disabled { cursor: default; }
 .bcard p { margin: 0; }
 .bcard__name { margin: 0 40px 0 0; font: 700 17px/1.15 var(--font-game); color: var(--ink); }
 .bcard__name--star { color: var(--cozy-brass-lo); }
-.bcard__kind { font: 600 12px/1.2 var(--font-game); color: var(--ink-soft); }
+.bcard__kind { font: 600 12px/1.2 var(--cozy-font-read); color: var(--ink-soft); }
 .bcard__words { font: italic 500 14px/1.2 var(--font-lore, var(--font-game)); color: var(--cozy-berry); }
-.bcard__head { margin-top: 4px !important; font: 700 12px/1 var(--font-pixel); letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); }
+.bcard__head { margin-top: 4px !important; font: 700 12px/1 var(--cozy-font-read); letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); }
 .bcard__line { font: 500 14px/1.35 var(--cozy-font-read); }
 .bcard__next, .bcard__syn, .bcard__extra { font: 500 13px/1.3 var(--cozy-font-read); color: var(--ink-soft); }
 .bcard__syn--live { color: var(--cozy-leaf); }
@@ -337,7 +337,7 @@ button:disabled { cursor: default; }
 .bkeys__skill[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--cozy-wood-0), inset 0 0 0 3px var(--cozy-brass); background: var(--cozy-parch); }
 .bkeys__skill.is-drag { opacity: .45; }
 .bkeys__ico { width: 64px; height: 64px; padding: 8px; display: block; background: var(--cozy-well); box-shadow: inset 0 0 0 2px var(--cozy-wood-0); pointer-events: none; }
-.bkeys__name { font: 700 12px/1.15 var(--font-game); text-align: center; overflow-wrap: break-word; hyphens: auto; pointer-events: none; }
+.bkeys__name { font: 700 12px/1.15 var(--cozy-font-read); text-align: center; overflow-wrap: break-word; hyphens: auto; pointer-events: none; }
 .bkeys__on { position: absolute; top: 2px; right: 2px; padding: 2px 4px; font: 700 11px/1 var(--cozy-font-read); color: var(--cozy-wood-0); background: var(--cozy-brass-hi); box-shadow: 0 0 0 2px var(--cozy-wood-0); pointer-events: none; }
 .bkeys__ghost { position: fixed; z-index: 40; width: 56px; height: 56px; padding: 6px; pointer-events: none; background: var(--cozy-well); box-shadow: 0 0 0 2px var(--cozy-brass-hi), 0 0 0 4px var(--cozy-wood-0); }
 .bkeys__ghost > span, .bkeys__keyico > span, .bkeys__ico > span { display: block; width: 100%; height: 100%; }
