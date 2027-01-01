@@ -10,7 +10,7 @@
  * and the talk as heard — and Glim does not say the stage line again.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { blob, openPlay, seed, openMenu } from './play-helpers';
+import { blob, openPlay, seed, openMenu, walkTo } from './play-helpers';
 
 interface Bond { moments: string[]; answers: Record<string, { a: string; at: number }>; peak: number }
 
@@ -49,8 +49,9 @@ for (const size of [{ tag: '1280x800', width: 1280, height: 800 }, { tag: '390x8
     await expect(page.locator('.glim-say[data-glim-bond]')).toHaveCount(0);
     expect((await blob<Bond>(page, 'godforge-glim'))?.peak).toBe(1);
 
-    // ── A new place, together: Show me walks the Keeper into the Homestead. ──
-    await page.locator('.guide-go').click();
+    // ── A new place, together: the Keeper walks into the Homestead. ──
+    await walkTo(page, 1075, 40);
+    await page.keyboard.press('e');
     await expect(page.locator('.viewport canvas')).toHaveAttribute('data-area', 'Your Homestead', { timeout: 30000 });
     await expect(say(page)).toHaveAttribute('data-glim-bond', 'stage.2', { timeout: 10000 });
     await expect(say(page)).toContainText('Mapmates, I think');

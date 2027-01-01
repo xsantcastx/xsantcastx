@@ -388,13 +388,13 @@ test.describe('the /play goal line and the folded Hearth, 901–1920px', () => {
     // The East Passage's beacon lit, so the Quarry is one Places click away.
     await seed(page, { 'eclipse-seamworks-world-v1': { restored: true, era: ERA, resetAt: null } });
     await openPlay(page);
-    await expect(page.locator('.guide')).toHaveAttribute('data-goal', 'buy');
+    await expect(page.locator('.guide')).toHaveAttribute('data-goal', 'craft');
     for (const width of STRIP_WIDTHS) {
       await page.setViewportSize({ width, height: 800 });
       await page.waitForTimeout(150);
       await assertStripApart(page, 'Seamworks');
     }
-    // The Ember Quarry's goal is the long one ("…Head back to the Seamworks, then to Your Homestead.").
+    // The Ember Quarry's goal is the long one ("…Head back to the Seamworks…").
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.locator('.places-toggle').click();
     await page.locator('#places-list button', { hasText: 'East Passage' }).click();
