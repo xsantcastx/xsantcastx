@@ -138,9 +138,9 @@ def prep(root):
     W[..., 3] -= gone
     W[..., 1] += gone * .65
     W[..., 5] += gone * .35
-    shady = [(p[0], p[1]) for s in json.load(open(f'{root}/scenes/{LAND}.json'))['sets'] if s['mesh'].startswith('tree') for p in s['at']]
+    shady = [(p[0], p[1]) for s in scene_of(root)['sets'] if s['mesh'].startswith('tree') for p in s['at']]
     bare, strewn, pools = field(X, Y, shady)
-    bare = np.maximum(bare * .92, pools) * W[..., 0]
+    bare = np.maximum(bare * .92, np.clip(pools * 1.6, 0, 1)) * W[..., 0]
     W[..., 0] -= bare
     W[..., 1] += bare
     save(W[..., :4], 'T_ground_A')
@@ -160,7 +160,7 @@ def prep(root):
                 im.resize((big, big)).save(to)
 
     # Models: the built ones carry their dye in two spare UV sets (a dye goes past 1, a vertex colour in Unreal cannot).
-    scene = json.load(open(f'{root}/scenes/{LAND}.json'))
+    scene = scene_of(root)
     sets, lights = {}, []
     for s in scene['sets']:
         at = [p for p in s['at'] if math.hypot(p[0] - CX, p[1] - CY) < REACH]
@@ -327,26 +327,30 @@ def dress(sets):
 # Beyond the river, in groups along the path (which runs south at x 1680 to 1920, then bends west past y 3600). Place, yaw, size, pitch, roll.
 # The eye looks from the south-east and above: what is tall stands west of the path or well east of it, never just before a fight.
 BANK = {
-    # a chapel's corner, its arch down; somebody camped in it
-    'B_arch': [(1440, 2715, 0, 0)], 'B_ivy_arch': [(1440, 2715, 0, 0)],
+    # a chapel's corner; its arch looks at the eye, and the fire somebody left burns beyond it
+    'B_arch': [(1440, 2880, 0, -45, .95)], 'B_ivy_arch': [(1440, 2880, 0, -45, .95)],
     'B_ruin_0': [(985, 3190, -6, 93, 1.05), (1330, 3900, -10, 24, .95)], 'B_ruin_1': [(1005, 2905, -4, 88, 1.1), (2560, 3330, -14, -38, .9)], 'B_ruin_2': [(1070, 2660, -4, 47, 1.05), (1150, 4120, -4, 78, 1.1)],
     'B_ivy_ruin': [(1070, 2660, -4, 47, 1.05), (1150, 4120, -4, 78, 1.1)],
-    'B_pillar_1': [(1190, 3390, -12, 20, .8, 4, -5), (1985, 4130, -6, 10, .85, -5, 3)], 'B_pillar_0': [(1270, 3120, 34, 62, .72, 0, 88)], 'B_pillar_2': [(1385, 4240, -5, 30, .8, 2, 3)],
-    'B_embers': [(1425, 2985, 1, 0), (1500, 3690, 1, 120, .85)],
-    'log': [(1275, 2925, 2, 78, .55), (1455, 3130, 3, -12, .5), (2270, 3270, 4, 24, .8), (2075, 3890, 4, -52, .75)],
-    # graves, east
-    'B_grave_0': [(2075, 2810, -7, 8, 1, 7, 4), (2375, 2860, -10, -12, 1, -9, 6), (2200, 3010, -6, 14, .95, 5, -11), (1290, 3650, -8, -16, 1, 8, 7)],
-    'B_grave_1': [(2215, 2790, -5, -5, 1, -6, -7), (2340, 3040, -12, 6, 1, 10, 9), (1420, 3745, -9, 10, .95, -11, -4)],
-    'B_grave_2': [(2065, 2985, -10, -9, 1, 11, 3), (2480, 3010, -7, 11, 1, 4, -8), (1180, 3780, -12, 4, 1, 6, 12)],
-    'B_cross_0': [(2310, 2690, -4, 14, 1, 0, 8), (1385, 3590, -4, -18, 1, 5, -9)], 'B_cross_1': [(2145, 3165, -4, -12, 1, -4, 6), (2465, 2810, -6, 22, .95, 0, -12)],
+    'B_pillar_1': [(1190, 3390, -12, 20, .8, 4, -5), (1985, 4130, -6, 10, .85, -5, 3)], 'B_pillar_0': [(1135, 2990, 34, 74, .7, 0, 88)], 'B_pillar_2': [(1385, 4240, -5, 30, .8, 2, 3)],
+    'B_embers': [(1300, 2765, 1, 0)], 'B_embers_cold': [(1500, 3690, 1, 120, .85)],
+    'log': [(1185, 2790, 2, 104, .55), (1475, 3150, 3, -12, .5), (2270, 3270, 4, 24, .8), (2075, 3890, 4, -52, .75)],
+    # graves, east and farther on; they look south-east, as the chapel did
+    'B_tomb_0': [(2090, 2800, -3, -24, 1.1, 7, 4), (2350, 3030, -6, -30, 1.1, 8, 8), (1290, 3650, -4, -38, 1.1, 8, 7)],
+    'B_tomb_1': [(2235, 2775, -2, -32, 1.1, -5, -7), (2490, 3010, -4, -20, 1.05, 4, -9)],
+    'B_tomb_2': [(2385, 2850, -5, -36, 1.1, -7, 5), (1180, 3780, -6, -28, 1.1, 6, 10)],
+    'B_tomb_3': [(2075, 2985, -4, -33, 1.1, 5, 3), (1425, 3750, -4, -18, 1.05, -6, -4)],
+    'B_tomb_4': [(2210, 2990, -3, -27, 1.15, 4, -8)],
+    'B_cross_0': [(2310, 2690, -4, 14, 1, 0, 8), (1385, 3590, -4, -18, 1, 5, -9)], 'B_cross_1': [(2145, 3165, -4, -12, 1, -4, 6), (2475, 2800, -6, -22, .95, 0, -12)],
     'B_fence_rot': [(1985, 2700, -2, 86), (1992, 2975, -2, 94), (1600, 3330, -2, 82), (1612, 3590, -3, 97), (2010, 3640, -3, 84)], 'B_fence_3': [(2000, 3335, -14, 88, 1, 0, 9)],
-    'B_cart_broken': [(2150, 3520, 0, 12)],
-    'B_ribs': [(1560, 2905, 0, 205, 1.1), (2235, 3390, 0, 178, 1.1), (1455, 4010, 0, 232, 1.1)], 'B_skull': [(1330, 3040, 0, -20, 1.2), (1965, 3115, 0, -62, 1.2), (1640, 3160, 0, -35, 1.15), (1560, 3780, 0, -50, 1.2)], 'B_bones': [(2420, 3190, 0, 40), (1115, 3010, 0, 0, .9)],
-    'S_tree_stump_01': [(1560, 3235, -4, 40, .8), (2590, 2890, -4, 200, .9)], 'S_root_cluster_01': [(2110, 3120, -6, 20, .8), (1160, 2700, -6, 130, .8)],
+    'B_cart_broken': [(2150, 3520, 0, 12)], 'B_sacks': [(2150, 3520, 0, 12)],
+    'B_ribs': [(1540, 3040, 0, 205, 1.1), (2235, 3390, 0, 178, 1.1), (1455, 4010, 0, 232, 1.1)], 'B_skull': [(1330, 3060, 0, -20, 1.2), (1965, 3115, 0, -62, 1.2), (1640, 3160, 0, -35, 1.15), (1560, 3780, 0, -50, 1.2)], 'B_bones': [(2420, 3190, 0, 40), (1115, 3110, 0, 0, .9)],
+    'S_tree_stump_01': [(1560, 3235, -4, 40, .8), (2590, 2890, -4, 200, .9), (2125, 3085, -4, 90, .9)], 'S_root_cluster_01': [(1160, 2700, -6, 130, .8)],
     'B_signpost': [(1975, 3800, -3, 30, 1, 0, 7)],
 }
+BANK['B_mound'] = [(x, y, 0, yaw, k) for n in range(5) for x, y, _, yaw, k, *_ in BANK[f'B_tomb_{n}'] if n != 3]   # the broken one's head lies on its own
+MOVED = {(2120, 3090): (2780, 3330)}   # the oak by the path hung over every fight
 # Bare earth: place, reach. Water after the rain: place, how long and wide, turn. Dead leaves lie under the trees of the scene.
-TRODDEN = [(1440, 2950, 210), (1440, 2720, 190), (1030, 2950, 130), (2230, 2920, 130), (2420, 2950, 110), (2080, 2900, 110), (2150, 3520, 210), (1500, 3690, 150), (1330, 3700, 170), (1950, 2640, 130), (1640, 2640, 120), (1620, 3150, 120), (1960, 3400, 130), (1600, 4010, 150), (1330, 3260, 110), (2330, 3420, 110)]
+TRODDEN = [(1320, 2790, 200), (1480, 2940, 200), (1030, 2950, 130), (2230, 2920, 130), (2420, 2950, 110), (2080, 2900, 110), (2150, 3520, 210), (1500, 3690, 150), (1330, 3700, 170), (1950, 2640, 130), (1640, 2640, 120), (1620, 3150, 120), (1960, 3400, 130), (1600, 4010, 150), (1330, 3260, 110), (2330, 3420, 110)]
 POOLS = [(1955, 2830, 62, 34, 70), (1620, 2990, 70, 38, 100), (1745, 3120, 58, 26, 85), (1870, 3330, 64, 30, 95), (1530, 3440, 80, 46, 40), (2250, 3150, 62, 40, 10), (2035, 3560, 60, 30, 75), (1690, 3700, 78, 36, 120), (1240, 3540, 84, 50, 25), (1780, 2870, 40, 20, 80), (2440, 3560, 90, 55, 150), (1640, 4120, 74, 36, 110), (1800, 2610, 46, 24, 90)]
 
 
@@ -379,7 +383,7 @@ def field(x, y, trees=()):
     for a, b, l, w, t in POOLS:
         c, n = math.cos(math.radians(t)), math.sin(math.radians(t))
         u, v = ((x - a) * c + (y - b) * n) / l, ((y - b) * c - (x - a) * n) / w
-        pool = np.maximum(pool, S(1.35, .55, np.hypot(u, v) + (torn - .5) * 1.1))
+        pool = np.maximum(pool, S(48, -42, (np.hypot(u, v) - 1) * (l + w) / 2 + (torn - .5) * 42))   # 1 in the middle, half at the water's edge, gone 48 cm out
     return bare * far, leaves * far, pool * far
 
 
@@ -388,19 +392,19 @@ def bank(sets):
     import random
     import numpy as np
     rng = random.Random(29)
-    OURS = ('B_arch', 'B_ivy', 'B_cross', 'B_fence_rot', 'B_cart_broken', 'B_ribs', 'B_skull', 'B_toadstools', 'B_flowers', 'B_embers')   # wild.py made these; they need no dyeing
+    OURS = ('B_arch', 'B_ivy', 'B_cross', 'B_fence_rot', 'B_cart_broken', 'B_ribs', 'B_skull', 'B_toadstools', 'B_flowers', 'B_embers', 'B_tomb', 'B_mound', 'B_sacks')   # wild.py made these; they need no dyeing
 
     def put(name, x, y, z=0, yaw=None, s=1, pitch=0, roll=0, sz=None):
         src = None if name.startswith(('S_',) + OURS) else name
         sets.setdefault(name, {'src': src, 'tint': None, 'at': []})['at'].append([x, y, z, rng.random() * 360 if yaw is None else yaw, s, sz or s, pitch, roll])
     trees = [(p[0], p[1]) for n, v in sets.items() if n.startswith('tree') for p in v['at']]
-    solid = [(x, y, 75 if n.startswith(('B_ruin', 'B_grave', 'B_pillar', 'B_cart')) else 50) for n, at in BANK.items() for x, y, *_ in at if n.startswith('B_') and 'flower' not in n]
+    solid = [(x, y, 75 if n.startswith(('B_ruin', 'B_tomb', 'B_pillar', 'B_cart', 'B_arch')) else 50) for n, at in BANK.items() for x, y, *_ in at if n.startswith('B_') and 'flower' not in n]
     clear = lambda x, y, r=1.: all(math.hypot(x - a, y - b) > k * r for a, b, k in solid)
     road = lambda x, y: 1660 < x < 1940 and y < 3620
     # What the browser's rule laid here gives way to the groups: no boulder in a grave, no bush in the arch.
     for n, v in sets.items():
         if n.startswith(('S_rock', 'shrub', 'branches', 'fern', 'straw')):
-            v['at'] = [p for p in v['at'] if not (p[1] > 2520 and 900 < p[0] < 2700 and (not clear(p[0], p[1], 1.25) or road(p[0], p[1]) or 1290 < p[0] < 1600 and p[1] < 3000))]
+            v['at'] = [p for p in v['at'] if not (p[1] > 2520 and 900 < p[0] < 2700 and (not clear(p[0], p[1], 1.25) or road(p[0], p[1]) or 1200 < p[0] < 1640 and p[1] < 3080))]
     for n in ('grass_a', 'grass_d', 'grass_e', 'straw_a', 'straw_b'):
         at = np.array([p[:6] for p in sets[n]['at']], float)
         if not len(at):
@@ -417,8 +421,8 @@ def bank(sets):
     for name, at in BANK.items():
         for p in at:
             put(name, *p)
-    for x, y in ((1225, 2745), (1180, 2770), (2150, 3050), (2085, 3130), (1590, 3270), (2570, 2925), (1290, 3300), (2310, 3300), (2045, 3850), (1120, 3460), (1610, 2710), (1100, 4010)):
-        put(f'B_toadstools_{rng.randrange(2)}', x + rng.uniform(-8, 8), y + rng.uniform(-8, 8), 0, None, rng.uniform(1.2, 1.7))
+    for x, y in ((1130, 2745), (1225, 3060), (2150, 3050), (2085, 3130), (1590, 3270), (2570, 2925), (1290, 3300), (2310, 3300), (2045, 3850), (1120, 3460), (1590, 2800), (1100, 4010)):
+        put(f'B_toadstools_{rng.randrange(2)}', x + rng.uniform(-8, 8), y + rng.uniform(-8, 8), 0, None, rng.uniform(.75, 1.1))
     n = 0
     while n < 95:   # pale flowers, in drifts
         x, y = rng.uniform(300, 3300), rng.uniform(2560, 4700)
@@ -430,11 +434,19 @@ def bank(sets):
         x, y = rng.uniform(900, 2750), rng.uniform(2580, 4300)
         if float(field(x, y)[0]) > .55 and not road(x, y):
             put('S_namaqualand_stones_01_' + rng.choice('abcde'), x, y, -.5, None, rng.uniform(.22, .6)) if rng.random() < .8 else put('branches', x, y, 0, None, rng.uniform(.4, .8))
-    for a, b, yaw, half in ((1005, 2905, 88, 125), (985, 3190, 93, 125), (1070, 2660, 47, 120), (1265, 2735, 0, 100)):   # weeds along the walls' feet
+    for a, b, yaw, half in ((1005, 2905, 88, 125), (985, 3190, 93, 125), (1070, 2660, 47, 120), (1240, 3080, -45, 90)):   # weeds along the walls' feet
         for i in range(12):
             d, t = rng.uniform(-half, half), math.radians(yaw)
             k = rng.choice(('S_nettle_plant_tall_a', 'S_nettle_plant_medium_a', 'S_weed_plant_02_a', 'S_weed_plant_02_b', 'S_nettle_plant_tall_b'))
             put(k, a + d * math.cos(t) - 48 * math.sin(t) * (1 if yaw < 90 else 1) * -1, b + d * math.sin(t) + 48 * math.cos(t) * .9, 0, None, rng.uniform(1.4, 2.6))
+
+
+def scene_of(root):
+    d = json.load(open(f'{root}/scenes/{LAND}.json'))
+    for s in d['sets']:
+        for p in s['at']:
+            p[:2] = MOVED.get((round(p[0]), round(p[1])), p[:2])
+    return d
 
 
 def sheet(path, W, near, swell, relief, root, here):
@@ -443,6 +455,8 @@ def sheet(path, W, near, swell, relief, root, here):
     ids = {s['name']: s['id'] for s in json.load(open(os.path.join(here, '..', 'warfare-world', 'surfaces.json')))['surfaces']}
     line = lambda c: np.concatenate([np.arange(c - 2900, c - 1450, 9.), np.arange(c - 1450, c + 1450, 3.), np.arange(c + 1450, c + 2900, 9.)])
     gx, gy = line(LENS['at'][0]), line(LENS['at'][1])
+    south = LENS['at'][1] + 2900   # no seam may lie under a fight: fine to where the path bends, and on past the last ruin
+    gy = np.concatenate([gy[gy < LENS['at'][1] + 1450 - 1], np.arange(LENS['at'][1] + 1450, south, 3.), np.arange(south, south + 1100, 9.)])
     X, Y = np.meshgrid(gx, gy)
 
     def bil(a, u, v, wrap):
@@ -461,7 +475,7 @@ def sheet(path, W, near, swell, relief, root, here):
             Z += bil(W[..., i], u, v, False) * (bil(relief(f'{root}/heights/{ids[n]}.png'), X / k, Y / k, True) - .6) * (4.5, 5, 4, 5.5, 3, 6, 1)[i]
     S = lambda a, b, t: (lambda q: q * q * (3 - 2 * q))(np.clip((t - a) / (b - a), 0, 1))
     lie = field(X, Y)[2]
-    Z = Z * (1 - lie * .8) - 3.2 * lie
+    Z = Z * (1 - lie * .35) - 4.5 * lie
     Z -= 17 * S(.3, .85, bil(near, u, v, False))
     deep = S(.42, .56, bil(W[..., 7], u, v, False))
     Z = Z * (1 - deep) - 17 * deep
@@ -994,12 +1008,12 @@ return saturate(C * T * 0.6 * lerp(0.35, 1, saturate(P.z / 30)) * lerp(0.75, 1.2
         E.set_material_instance_vector_parameter_value(i, 'Tint', U.LinearColor(*tone, 1))
         E.update_material_instance(i)
     m = asset(f'{MAT}/M_Stuff')
-    for stuff in ('fieldstone', 'blocks', 'plaster', 'timber', 'planks', 'slate', 'thatch', 'clay', 'cloth', 'iron'):
+    for stuff in ('fieldstone', 'blocks', 'plaster', 'timber', 'planks', 'slate', 'thatch', 'clay', 'cloth', 'iron', 'cut'):
         for end in ('', '_lit'):
             i = asset(f'{MAT}/MI_{stuff}{end}') or tools.create_asset(f'MI_{stuff}{end}', MAT, U.MaterialInstanceConstant, U.MaterialInstanceConstantFactoryNew())
             E.set_material_instance_parent(i, m)
             for p, k in (('Colour', 'C'), ('Normal', 'N'), ('Arm', 'M')):
-                E.set_material_instance_texture_parameter_value(i, p, asset(f'{TEX}/T_wall_{stuff}_{k}'))
+                E.set_material_instance_texture_parameter_value(i, p, asset(f'{TEX}/T_wall_{stuff}_{k}' if stuff != 'cut' else {'C': '/Engine/EngineResources/WhiteSquareTexture', 'N': f'{TEX}/T_mud_N', 'M': f'{TEX}/T_wall_plaster_M'}[k]))   # cut stone brings its colour itself
             E.set_material_instance_scalar_parameter_value(i, 'Lit', 1.7 if end else 0)
             E.set_material_instance_scalar_parameter_value(i, 'Lift', {'slate': 4.2, 'thatch': 2.6, 'clay': 2.6}.get(stuff, 1))
             E.set_material_instance_scalar_parameter_value(i, 'Cloth', 1 if stuff == 'cloth' else 0)
@@ -1099,7 +1113,10 @@ land = lerp(land, turf * dot(land, float3(0.4, 0.5, 0.1)) * 1.25, (1 - cover * 0
 float2 slope = c_f.xy; R = c_c.a; Spec = 0.35;
 // After rain: the low joints and worn hollows of stone hold water, and darken.
 float stone = saturate(a.a + b2.r), pool = smoothstep(0.42, 0.72, n.b * 0.6 + n.g * 0.5 + (0.5 - c_f.z) * 0.35) * stone * (1 - cover);
-pool = max(pool, smoothstep(0.42, 0.58, far.g + (0.5 - c_f.z) * 0.22)); slope *= 1 - 0.9 * smoothstep(0.35, 0.6, far.g); land *= (1 - 0.45 * smoothstep(0.05, 0.5, far.g)) * (1 - 0.34 * far.a * saturate(a.g + cover * 0.7) * (1 - a.a));   // standing water, and the wet earth round it
+float damp = smoothstep(0.02, 0.75, far.g), grain = Texture2DSampleLevel(mudC, View.MaterialTextureBilinearWrapedSampler, p / 61, 2).a;
+float water = smoothstep(0.0, 0.13, far.g - 0.66 - (c_f.z - 0.5) * 0.55 - (grain - 0.5) * 0.3);   // the lowest part only, its rim broken by every bump
+slope *= 1 - 0.96 * water; R = lerp(lerp(R, 0.42, damp * 0.8), 0.09, water); Spec = lerp(lerp(Spec, 0.3, damp), 0.5, water);
+land = lerp(land, float3(0.028, 0.036, 0.043), water * 0.6); land *= (1 - 0.44 * damp) * (1 - 0.34 * far.a * saturate(a.g + cover * 0.7) * (1 - a.a)); pool = max(pool, water * 0.9);
 land *= 1 - 0.3 * stone - 0.25 * pool; R = lerp(R * lerp(1, 0.72, stone), 0.13, pool * 0.85); slope *= 1 - 0.6 * pool; Spec = lerp(Spec, 0.5, stone);
 float bank = smoothstep(0.03, 0.55, n.a), deep = smoothstep(0.45, 0.62, wet + (n.b - 0.5) * 0.1);
 land *= 1 - 0.62 * bank; R = lerp(R, 0.3, bank * 0.8);
@@ -1143,6 +1160,18 @@ return thick * edge.x * edge.y * 0.62;""", {'P': (X(m, 'WorldPosition', -900, 0)
     join(fade, '', MP.MP_OPACITY), join(X(m, 'Constant3Vector', constant=U.LinearColor(.14, .2, .27, 1)), '', MP.MP_EMISSIVE_COLOR)
     finish(m)
 
+    # Smoke from a fire that is out, or nearly: a thin rope that loosens as it climbs.
+    m = fresh('M_Smoke')
+    m.set_editor_properties({'blend_mode': U.BlendMode.BLEND_TRANSLUCENT, 'shading_model': U.MaterialShadingModel.MSM_UNLIT, 'two_sided': True})
+    e = custom(m, NOISE + """
+float2 p = float2(UV.x * 2 - 1, 1 - UV.y); float t = T * 0.32;
+float sway = (f.b(float3(p.y * 1.6 - t, 3, t * 0.3)) - 0.5) * 1.5 * p.y;
+float wide = 0.05 + 0.42 * p.y, x = (p.x - sway - 0.16 * p.y) / wide;
+float body = exp(-x * x * 2.2) * smoothstep(0.18, 0.7, f.b(float3(p.x * 3.2 - sway * 2, p.y * 3.6 - t * 2.4, t * 0.5)));
+return body * smoothstep(0, 0.07, p.y) * pow(saturate(1 - p.y), 0.9) * 0.55;""", {'UV': (X(m, 'TextureCoordinate', -700, 0), ''), 'T': (X(m, 'Time', -700, 100), '')}, {'return': 1})
+    join(e, '', MP.MP_OPACITY), join(X(m, 'Constant3Vector', constant=U.LinearColor(.16, .18, .2, 1)), '', MP.MP_EMISSIVE_COLOR)
+    finish(m)
+
     # Fire: the browser's own flame (realm3d/flames.ts), on a card that faces the lens.
     m = fresh('M_Flame')
     m.set_editor_properties({'blend_mode': U.BlendMode.BLEND_ADDITIVE, 'shading_model': U.MaterialShadingModel.MSM_UNLIT, 'two_sided': True})
@@ -1162,17 +1191,32 @@ return lerp(c, float3(1, 0.85, 0.45), smoothstep(0.5, 1, k)) * smoothstep(0.02, 
     # Blood: drops in the air, and what they leave on the ground.
     m = fresh('M_BloodDrop')
     m.set_editor_property('used_with_instanced_static_meshes', True)
-    join(X(m, 'Constant3Vector', constant=U.LinearColor(.2, .004, .003)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant3Vector', constant=U.LinearColor(.006, .0001, .0001)), '', MP.MP_EMISSIVE_COLOR), join(X(m, 'Constant', r=.22), '', MP.MP_ROUGHNESS)
+    join(X(m, 'Constant3Vector', constant=U.LinearColor(.07, .003, .002)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant3Vector', constant=U.LinearColor(.002, .0001, .0001)), '', MP.MP_EMISSIVE_COLOR), join(X(m, 'Constant', r=.22), '', MP.MP_ROUGHNESS)
     finish(m)
-    m = fresh('M_BloodStain')
-    m.set_editor_properties({'material_domain': U.MaterialDomain.MD_DEFERRED_DECAL, 'blend_mode': U.BlendMode.BLEND_TRANSLUCENT})
-    e = custom(m, NOISE + """
+    for name, code in (('M_BloodStain', """
 float2 p = UV * 2 - 1; float d = length(p), a = atan2(p.y, p.x);
 float edge = 0.34 + 0.5 * f.b(float3(cos(a) * 2.2, sin(a) * 2.2, P.x * 0.07 + P.y * 0.05)) + 0.2 * (f.b(float3(p * 7, P.x * 0.1)) - 0.5);
-return smoothstep(edge, edge - 0.12, d) * 0.9;""", {'UV': (X(m, 'TextureCoordinate', -700, 0), ''), 'P': (X(m, 'ActorPositionWS', -700, 100), '')}, {'return': 1})
-    join(e, '', MP.MP_OPACITY)
-    join(X(m, 'Constant3Vector', constant=U.LinearColor(.055, .003, .002)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant', r=.3), '', MP.MP_ROUGHNESS)
-    finish(m)
+return smoothstep(edge, edge - 0.12, d) * 0.88;"""), ('M_BloodSpatter', """
+// Drops that have hit the ground: thrown outward, long where they flew far, and flat.
+float2 p = UV * 2 - 1; float d = length(p), a = atan2(p.y, p.x) / 6.2832 + 0.5, seed = frac(P.x * 0.0137 + P.y * 0.0219), o = 0;
+for (int k = 0; k < 3; k++) {
+  float n = k == 0 ? 13 : k == 1 ? 21 : 34, rows = k == 0 ? 3 : k == 1 ? 5 : 8;
+  float2 g = float2(a * n, d * rows), c = floor(g); c.x = fmod(c.x, n);
+  float3 h = frac(sin(float3(dot(c, float2(127.1, 311.7)), dot(c, float2(269.5, 183.3)), dot(c, float2(419.2, 371.9))) + seed * 97 + k * 13) * 43758.5453);
+  float2 q = (frac(g) - 0.28 - 0.44 * h.xy) * float2(6.2832 * d / n, 1.0 / rows);
+  float r = (0.008 + 0.022 * h.z * h.z) * (k == 0 ? 1.5 : 1);
+  float there = step(h.x * 0.55 + h.y * 0.45, 0.62 - 0.55 * d);
+  o = max(o, there * smoothstep(r, r * 0.6, length(q * float2(1, lerp(1, 0.45, d)))));
+}
+return o * 0.9 * smoothstep(1, 0.9, d);""")):
+        m = fresh(name)
+        m.set_editor_properties({'material_domain': U.MaterialDomain.MD_DEFERRED_DECAL, 'blend_mode': U.BlendMode.BLEND_TRANSLUCENT})
+        e = custom(m, NOISE + code, {'UV': (X(m, 'TextureCoordinate', -700, 0), ''), 'P': (X(m, 'ActorPositionWS', -700, 100), '')}, {'return': 1})
+        fade = X(m, 'Multiply', -100, 0)
+        E.connect_material_expressions(e, '', fade, 'A'), E.connect_material_expressions(X(m, 'DecalLifetimeOpacity', -300, 200), '', fade, 'B') or say('not joined', name)
+        join(fade, '', MP.MP_OPACITY)
+        join(X(m, 'Constant3Vector', constant=U.LinearColor(.030, .0022, .0016)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant', r=.62), '', MP.MP_ROUGHNESS), join(X(m, 'Constant', r=.2), '', MP.MP_SPECULAR)
+        finish(m)
     m = fresh('M_Spark')
     m.set_editor_properties({'shading_model': U.MaterialShadingModel.MSM_UNLIT, 'used_with_instanced_static_meshes': True})
     join(X(m, 'Constant3Vector', constant=U.LinearColor(9, 3.4, .8)), '', MP.MP_EMISSIVE_COLOR)
@@ -1233,6 +1277,8 @@ def place(root):
         c.set_cast_shadow(shadow)
         c.set_collision_enabled(U.CollisionEnabled.NO_COLLISION)   # `town` writes plain boxes for what is solid
         c.set_editor_property('can_ever_affect_navigation', False)
+        if name.startswith(('B_tomb', 'B_cross')):   # their faces turn from the moon: the soft light that people have falls on them too
+            c.set_editor_property('lighting_channels', U.LightingChannels(channel0=True, channel1=True, channel2=True))
         shadow or c.set_editor_property('affect_dynamic_indirect_lighting', False)
         c.add_instances([U.Transform(V(x, y, z), U.Rotator(roll=(more or (0, 0))[1], pitch=(more or (0, 0))[0], yaw=yaw), V(s, s, sz)) for x, y, z, yaw, s, sz, *more in at], False, True)
         return c
@@ -1314,6 +1360,13 @@ def place(root):
     c.set_editor_properties({'cast_shadows': False, 'specular_scale': .2, 'volumetric_scattering_intensity': 0, 'affect_translucent_lighting': False, 'lighting_channels': U.LightingChannels(channel0=False, channel1=True, channel2=False)})
     for x, y, *_ in d['sets'].get('B_embers', {'at': []})['at']:
         lamp('Embers', (x, y, 75), 15, FIRE, 1350, False, 25)
+    for x, y, high, k in [(p[0], p[1], 3.4, 1) for p in d['sets'].get('B_embers_cold', {'at': []})['at']] + [(p[0], p[1], 2.6, .6) for p in d['sets'].get('B_embers', {'at': []})['at']]:
+        f = actors.spawn_actor_from_class(U.StaticMeshActor, V(x, y, high * 50 + 12), U.Rotator(roll=90, pitch=0, yaw=LENS['yaw'] - 90))
+        f.set_actor_label('Smoke')
+        f.static_mesh_component.set_static_mesh(asset('/Engine/BasicShapes/Plane'))
+        f.static_mesh_component.set_material(0, asset(f'{MAT}/M_Smoke'))
+        f.static_mesh_component.set_cast_shadow(False)
+        f.set_actor_scale3d(V(1.5 * k, high, 1))
     for name, at, size in (('River mist', (1800, 2230, 26), (64, 9)), ('Mist in the hollows', (1800, 3650, 34), (56, 24))):
         m = actors.spawn_actor_from_class(U.StaticMeshActor, V(*at))
         m.set_actor_label(name)
@@ -1395,7 +1448,7 @@ def town(root, out):
         for x in (x0 + 5, x0 + a * TILE - 5):
             add(x - 6, y0, x + 6, y0 + long, 150)
 
-    soft = ('grass', 'straw', 'fern', 'branches', 'log', 'shrub', 'B_bridge', 'B_bones', 'B_ribs', 'B_skull', 'B_toadstools', 'B_flowers', 'B_ivy', 'S_namaqualand', 'S_wooden_broom', 'S_wooden_bucket', 'S_wooden_stool', 'S_jug', 'S_wooden_bowl', 'S_wicker', 'S_ceramic', 'S_wooden_lantern') + tuple('S_' + k for k in LEAFY)
+    soft = ('grass', 'straw', 'fern', 'branches', 'log', 'shrub', 'B_bridge', 'B_bones', 'B_ribs', 'B_skull', 'B_toadstools', 'B_flowers', 'B_ivy', 'B_mound', 'B_sacks', 'S_namaqualand', 'S_wooden_broom', 'S_wooden_bucket', 'S_wooden_stool', 'S_jug', 'S_wooden_bowl', 'S_wicker', 'S_ceramic', 'S_wooden_lantern') + tuple('S_' + k for k in LEAFY)
     for name, s in d['sets'].items():
         if name.startswith(soft) and name != 'log' or not s['at']:
             continue
@@ -1408,7 +1461,7 @@ def town(root, out):
             q = np.frombuffer(data, '<f4', a['count'] * step - step + 3, v.get('byteOffset', 0) + a.get('byteOffset', 0))
             corners.append(q[np.arange(a['count'])[:, None] * step + np.arange(3)])
         q = np.concatenate(corners) * 100
-        if name.startswith(('B_arch', 'B_ruin', 'B_fence_rot', 'B_cart_broken', 'B_pillar', 'B_grave', 'B_cross', 'log')):   # these lie and lean, and one may walk under an arch: a box for each half metre of them
+        if name.startswith(('B_arch', 'B_ruin', 'B_fence_rot', 'B_cart_broken', 'B_pillar', 'B_grave', 'B_tomb', 'B_cross', 'log')):   # these lie and lean, and one may walk under an arch: a box for each half metre of them
             for x, y, z, yaw, k, _, *more in s['at']:
                 if name == 'log' and k < .4 or not near(x, y):
                     continue
