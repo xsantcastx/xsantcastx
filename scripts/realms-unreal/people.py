@@ -438,6 +438,55 @@ class Figure:
         bm.to_mesh(me); bm.free()
         o = util.apply_mod(o, 'SOLIDIFY', thickness=0.004, offset=1); util.shade_smooth(o); self.follow(o, 2); self.parts.append(o)
 
+    def tree(self, parts):
+        from mathutils.bvhtree import BVHTree
+        V, P = [], []
+        for o in parts:
+            n = len(V); V += [v.co.copy() for v in o.data.vertices]; P += [tuple(n + i for i in p.vertices) for p in o.data.polygons]
+        return BVHTree.FromPolygons(V, P)
+
+    def tuck(self, o, over, gap=0.004, radial=False):
+        """Pull a layer in under whatever is worn over it, measured out from the skin (or, for skirts, from the body's middle)."""
+        t = self.tree(over); cy = self.ctx.girth(self.J['hips'].z)[3]
+        for v in o.data.vertices:
+            if radial:
+                at = Vector((0, cy, v.co.z)); n = v.co - at; far = n.length; n.normalize()
+            else:
+                at, n, _, _ = self.ctx._bvh.find_nearest(v.co); far = max(0.0, (v.co - at).dot(n))
+            hit = t.ray_cast(at + n * (0.06 if radial else 0.0), n, far + gap)
+            if hit[0]:
+                d = (hit[0] - at).length - gap
+                if d < far:
+                    v.co -= n * (far - max(d, 0.002))
+
+    def lift(self, o, under, gap=0.006):
+        """Push a layer out until it lies over the others: a cape over plate and mail."""
+        t = self.tree(under); cy = self.ctx.girth(self.J['chest'].z)[3]; move = {}
+        for v in o.data.vertices:
+            at = Vector((0, cy, v.co.z)); n = v.co - at; r = n.length; n.normalize(); hit = t.ray_cast(at + n * 0.6, -n, 0.6)
+            move[v.index] = (n, max(0.0, (hit[0] - at).length + gap - r) if hit[0] else 0.0)
+        near = {v.index: [] for v in o.data.vertices}
+        for e in o.data.edges:
+            a, b = e.vertices; near[a].append(b); near[b].append(a)
+        k = {i: m[1] for i, m in move.items()}
+        for _ in range(10):                                         # the cloth round it comes along
+            k = {i: max(move[i][1], 0.5 * k[i] + 0.5 * sum(k[j] for j in near[i]) / max(1, len(near[i]))) for i in k}
+        for v in o.data.vertices:
+            v.co += move[v.index][0] * k[v.index]
+
+    def gloves(self, mat):
+        """Leather to the middle of the forearm: the hand itself, a little thicker, in another material."""
+        me = self.body.data; me.materials.append(self.M[mat]); k = len(me.materials) - 1; J = self.J; on = set()
+        N = [v.normal.copy() for v in me.vertices]
+        for v in me.vertices:
+            b = self.bone(v); r = b.split('.')[0]
+            d = J['hand' + b[-2:]] - J[b] if r == 'forearm' else None
+            if r in ('hand', 'finger', 'thumb', 'fingers') or (d and (v.co - J[b]).dot(d) / d.length_squared > 0.55):
+                on.add(v.index); v.co += N[v.index] * 0.003
+        for p in me.polygons:
+            if all(i in on for i in p.vertices):
+                p.material_index = k
+
     def crumple(self, o, amp=0.007):
         """Long soft folds in a hood or a cape, running down the cloth, and small ones across them."""
         if len(o.data.vertices) < 20000:
@@ -704,7 +753,89 @@ def woman():
     return finish(F)
 
 
-WHO = {'bone_walker': bone_walker, 'ash_ghoul': ash_ghoul, 'bone_priest': bone_priest, 'keeper': keeper, 'hooded': hooded, 'woman': woman}
+def steel(name, tone='#8d8f92', wear=0.5, dirt=0.6):
+    """Plate that has been rained on and scoured with sand: fine scratches, grey bloom, brown in the pits."""
+    g = Nodes(name); base = rgb(tone)
+    sc = g.n('VectorMath', operation='MULTIPLY'); g.put(sc.inputs[0], g.obj); sc.inputs[1].default_value = (26, 26, 240)
+    st = g.n('TexNoise'); g.put(st.inputs['Vector'], sc.outputs[0]); st.inputs['Scale'].default_value = 1.6; st.inputs['Detail'].default_value = 6
+    blot = g.noise(9, 7, 0.65, seed=12); fine = g.noise(150, 4, 0.7, seed=2)
+    col = g.mix(g.ramp(st.outputs[0], 0.4, 0.66, 0, 0.5), base, tuple(c * 0.5 for c in base))
+    col = g.mix(g.ramp(blot, 0.46, 0.68, 0, wear), col, rgb('#4b4743'))
+    rust = g.math('MULTIPLY', g.ramp(g.noise(14, 8, 0.72, seed=33), 0.56, 0.68), dirt)
+    col = g.mix(rust, col, rgb('#3d2415')); col = g.mix(g.ramp(g.noise(5, 5, seed=51), 0.52, 0.72, 0, dirt * 0.8), col, rgb('#211a14'))
+    rough = g.math('ADD', g.ramp(blot, 0.35, 0.7, 0.3, 0.5), g.math('MULTIPLY', rust, 0.35))
+    nrm = g.bump(g.noise(24, 3, seed=7), 0.0016, 0.5); nrm = g.bump(g.math('SUBTRACT', g.math('MULTIPLY', fine, 0.4), rust), 0.0006, 0.6, nrm)
+    return g.done(col, rough, nrm, 0.9)
+
+
+def sword_clips():
+    """Sword in the right hand, shield on the left arm. The blow and the falls are real motion."""
+    A, S = anim, math.sin
+    guard = {'upper_arm.L': {'rot': (-22, 34, 0)}, 'forearm.L': {'rot': (-62, 0, 22)}, 'upper_arm.R': {'rot': (10, -36, 0)}, 'forearm.R': {'rot': (-38, 0, 0)},
+             'hips': {'rot': (0, 0, -14)}, 'spine': {'rot': (5, 0, 4)}, 'chest': {'rot': (3, 0, 6)}, 'neck': {'rot': (0, 0, 2)}, 'head': {'rot': (2, 0, 4)},
+             'thigh.L': {'rot': (-12, 0, 5)}, 'shin.L': {'rot': (14, 0, 0)}, 'thigh.R': {'rot': (6, 0, -6)}, 'shin.R': {'rot': (10, 0, 0)}}
+    def idle(t):
+        a = math.tau * t
+        return A.mix(guard, A.breathe(2 * t, 1.6), {'hips': {'rot': (0, 1.5 * S(a), 0), 'loc': (0.008 * S(a), 0, -0.012)}, 'head': {'rot': (0, 0, 9 * S(a))},
+                                                    'forearm.R': {'rot': (3 * S(2 * a), 0, 0)}, 'forearm.L': {'rot': (2 * S(2 * a + 1), 0, 0)}})
+    def stride(stride_, knee, bob, lift, lean, arm):
+        def at(t):
+            a = math.tau * t; sw = S(a + math.pi / 2)
+            return A.mix(A.legs_cycle(t, stride_, knee, bob, lift), {
+                'upper_arm.L': {'rot': (-20 + arm * 0.35 * sw, 32, 0)}, 'forearm.L': {'rot': (-64, 0, 20)},
+                'upper_arm.R': {'rot': (6 - arm * sw, -34, 0)}, 'forearm.R': {'rot': (-40 - arm * 0.5 * max(0, sw), 0, 0)},
+                'spine': {'rot': (lean, 0, 0)}, 'chest': {'rot': (lean * 0.4, 0, 5 * sw)}, 'neck': {'rot': (-lean * 0.5, 0, 0)}, 'head': {'rot': (-lean * 0.5, 0, 0)}})
+        return at
+    def hit(t):
+        k = S(math.pi * t) * (1 - t) * 1.6
+        return A.mix(guard, {'chest': {'rot': (-16 * k, 0, 9 * k)}, 'head': {'rot': (-14 * k, 0, -6 * k)}, 'hips': {'loc': (0, 0.05 * k, -0.02 * k)}, 'upper_arm.L': {'rot': (-14 * k, 0, 0)}})
+    swing = [c for c in A.stance_clips() if c[0] == 'swing']
+    return [('idle', 90, True, idle), ('walk', 32, True, stride(27, 40, 0.022, 0.9, 5, 20)), ('run', 20, True, stride(44, 78, 0.05, 1.0, 14, 34)), ('hit', 12, False, hit)] \
+        + swing + [c for c in A.undead_falls() if c[0] in ('die', 'die_front')]
+
+
+def gravewarden():
+    """The player: mail to the elbow and knee under scoured plate, a dark red coat, hood and torn cape of the same cloth."""
+    F = folk({'height': 1.84, 'bulk': 1.12, 'age': 0.4, 'veteran': 0.6, 'seed': 5, 'mh': {'muscle': 0.75, 'weight': 0.5}}, '#dcc0aa', JARTUR,
+             hose=('hessian_230', '#2a2520'))
+    M = F.M; M['iron'] = steel('iron', '#85868a', 0.6, 0.85); M['edge'] = steel('edge', '#b4b3ae', 0.3, 0.3); M['rivet'] = steel('rivet', '#6a5a45', 0.6, 0.6); M['plate2'] = steel('plate2', '#67696d', 0.7, 0.8)
+    M['mail'] = scan('mail:mail', 0.2, '#56575a', dirt=0.6, metal=0.75, hem=0.3, rough=(0.3, 0.75)); M['strap'] = M['leather']
+    M['coat'] = scan('coat:rough_linen', 0.35, '#45110f', dirt=0.9, blood=0.3, hem=0.45); M['cape'] = scan('cape:hessian_230', 0.35, '#43110f', dirt=0.9, hem=0.5)
+    M['hood'] = scan('hood:hessian_230', 0.35, '#3b100f', dirt=0.7, hem=0.8)
+    n = lambda: len(F.parts)
+    F.garment('hose', 0.014, legs=0.97, frames=25)
+    F.skirt('mail', 0.46, hem=1.2, gap=0, folds=15, seed=4); mail = F.parts[1:n()]
+    F.garment('mail', 0.012, sleeve=0.55, frames=20); shirt = F.parts[-1]
+    i = n(); F.skirt('coat', 0.68, hem=1.55, gap=40, folds=17, rag=0.45, seed=9); coat = F.parts[i:]
+    F.shoes('leather', top=0.74)
+    i = n()
+    F.add('cuirass', mat='iron', rivet='rivet', strap='leather')
+    F.add('pauldron', sides=['R'], size=1.14, lames=4, flat=0.6, tilt=38, flare=0.22, rim='edge', fringe=0)
+    F.add('pauldron', sides=['L'], size=0.96, lames=3, flat=0.6, tilt=36, flare=0.2, rim='edge', fringe=0)
+    F.add('arm_lames', rere=4, vamb=5, mat='iron', rivet='rivet'); plate = F.parts[i:]
+    F.tuck(shirt, plate)
+    i = n(); F.add('fauld', rows=2, mat='iron', rivet='rivet'); low = F.parts[i:]
+    for o in low:                                                    # stand off the coat a little, as they hang from the belt
+        for v in o.data.vertices:
+            v.co.x *= 1.07; v.co.y *= 1.07
+    for o in coat:
+        F.tuck(o, low, 0.005, True)
+    for o in mail:
+        F.tuck(o, coat, 0.006, True); F.tuck(o, low, 0.01, True)
+    F.add('greave', mat='iron', rivet='rivet', knee='cop', knee_r=0.062); F.add('sabaton', mat='plate2')
+    F.belt(w=0.05, tail=0.3)
+    i = n(); under = list(F.parts)
+    F.add('robe', top='shoulders', mat='cape', length=1.3, gap=205, hem=1.6, folds=11, rag=0.45, seed=3, thick=0.008, sim=True, bending=45, weight=1.6, girth_x=0.24, nu=120, nv=54, soft=True)
+    for o in F.parts[i:]:
+        F.lift(o, under)
+    F.add('hood', mat='hood', sim=True, skirt=1.6, skirt_y=1.2, hem=-82, rag=0.5, push=0.05, mantle=True, scale=0.82, depth=0.02, droop=0.0, peak=0.9, creases=2.0)
+    F.crumple(F.parts[-1]); F.crumple(F.parts[-2])
+    F.gloves('leather')
+    F.add('eyes_human'); F.strip(); F.finer(1)
+    return F, sword_clips(), False
+
+
+WHO = {'gravewarden': gravewarden, 'bone_walker': bone_walker, 'ash_ghoul': ash_ghoul, 'bone_priest': bone_priest, 'keeper': keeper, 'hooded': hooded, 'woman': woman}
 
 
 def tousle(F, colour, count=26, length=(0.05, 0.16), seed=3):
@@ -803,7 +934,8 @@ def write(F, who, folder, clips, armed, size=4096, body_tris=34000, worn_tris=42
     maps = {'skin': {}, 'worn': {}}
     def run(kind, tag, raw, **kw):
         for o, part in pieces:
-            im = bpy.data.images.new(f'{who}_{part}_{tag}', size, size, alpha=True, is_data=raw); im.generated_color = (0, 0, 0, 0); maps[part][tag] = im
+            z = size if part == 'worn' else min(size, 2048)
+            im = bpy.data.images.new(f'{who}_{part}_{tag}', z, z, alpha=True, is_data=raw); im.generated_color = (0, 0, 0, 0); maps[part][tag] = im
             other = [q for q, _ in pieces if q is not o][0]; src = high if part == 'skin' and kind != 'AO' else None
             other.hide_render = kind != 'AO'; high.hide_render = src is None; o.hide_render = False
             for m in {m for m in [*o.data.materials, *high.data.materials] if m}:
@@ -831,7 +963,7 @@ def write(F, who, folder, clips, armed, size=4096, body_tris=34000, worn_tris=42
     for part, ims in maps.items():
         px = {}
         for k, im in ims.items():
-            a = np.empty(size * size * 4, np.float32); im.pixels.foreach_get(a); px[k] = a.reshape(size, size, 4)[::-1]
+            z = im.size[0]; a = np.empty(z * z * 4, np.float32); im.pixels.foreach_get(a); px[k] = a.reshape(z, z, 4)[::-1]
         orm = np.stack([px['ao'][..., 0], px['rough'][..., 0], px['kind'][..., 0]], -1); bare = px['colour'][..., 3] < 0.5
         m = bpy.data.materials.new(f'{who}_{part}'); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; made[part] = m; out = {}
         for k, a, pad in (('colour', px['colour'][..., :3], (0.2, 0.15, 0.12)), ('normal', px['normal'][..., :3], (0.5, 0.5, 1)), ('orm', orm, (1, 0.8, 0))):
@@ -877,11 +1009,11 @@ def write(F, who, folder, clips, armed, size=4096, body_tris=34000, worn_tris=42
 
 
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('who'); ap.add_argument('--look'); ap.add_argument('--out'); ap.add_argument('--samples', type=int, default=24); ap.add_argument('--size', type=int, default=2048)
+    ap = argparse.ArgumentParser(); ap.add_argument('who'); ap.add_argument('--look'); ap.add_argument('--out'); ap.add_argument('--samples', type=int, default=24); ap.add_argument('--size', type=int, default=2048); ap.add_argument('--worn', type=int, default=42000)
     a = ap.parse_args()
     F, clips, armed = WHO[a.who]()
     print(a.who, sum(util.tri_count(o) for o in [F.body, *F.parts]), 'triangles')
     if a.look:
         look(F, a.look, clips, armed, samples=a.samples)
     if a.out:
-        write(F, a.who, a.out, clips, armed, a.size)
+        write(F, a.who, a.out, clips, armed, a.size, worn_tris=a.worn)
