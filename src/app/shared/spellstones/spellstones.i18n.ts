@@ -23,7 +23,7 @@ export const SPELLSTONES_I18N: Readonly<Record<string, { en: string; es: string 
   'play.stone.beltPut': { en: 'Put on belt', es: 'Al cinturon' },
   'play.stone.use': { en: 'Use', es: 'Usar' },
   'play.stone.onBelt': { en: 'On the belt (F)', es: 'En el cinturon (F)' },
-  'play.stone.inscribed': { en: 'The cant takes in the basalt: {{name}}, rank {{rank}}, {{n}} charges. It is in your satchel.', es: 'El canto prende en el basalto: {{name}}, rango {{rank}}, {{n}} cargas. Esta en tu mochila.' },
+  'play.stone.inscribed': { en: 'The cant takes in the basalt: {{name}}, rank {{rank}}, {{n}} charges. It is in your inventory.', es: 'El canto prende en el basalto: {{name}}, rango {{rank}}, {{n}} cargas. Esta en tu inventario.' },
   'play.stone.need.blank': { en: 'No Basalt Blank. Creatures drop them; Edrin Kade sells them.', es: 'No tienes bloque de basalto. Las criaturas los sueltan; Edrin Kade los vende.' },
   'play.stone.need.soul': { en: 'Not enough Soul (needs {{n}}). Kills near your level give Soul.', es: 'No tienes Alma suficiente (hacen falta {{n}}). Las presas cerca de tu nivel dan Alma.' },
   'play.stone.need.rank': { en: 'Learn the spell first: a stone keeps the rank you hold.', es: 'Aprende el hechizo primero: la piedra guarda el rango que tienes.' },

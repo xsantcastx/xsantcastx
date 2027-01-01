@@ -190,7 +190,7 @@ export function gainSoul(s: SpellstoneSave, n: number, cap: number): SpellstoneS
 export const SPELLSTONE_MEANING = {
   blank: {
     sources: ['creature drops (any creature, 1 in 20; bosses two)', 'Edrin Kade sells it (Material Vendor, priced on the hunt)'],
-    uses: ['cut with a ranked spell and Soul in the Skill Book (Create Spellstone): a satchel Spellstone'],
+    uses: ['cut with a ranked spell and Soul in the Skill Book (Create Spellstone): a Spellstone in your inventory'],
     lore: 'The Seamworks scribes cut the cant into basalt because basalt remembers being fire.',
   },
   stone: {

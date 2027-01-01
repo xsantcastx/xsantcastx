@@ -108,7 +108,7 @@ Station has a blurb and a keeper (`serves`); Cinder Ore, Heartstone, Ash and
 Ember gain "Reels prize" as a source. Lore line (pending owner review) in
 `docs/world/lore-addendum.md`. Art briefs: `docs/art-commissions/world-sprites/10-reels.md`
 (cabinet stall + six-symbol icon sheet); until then the symbols are procedural
-16×16 pixel sprites (`reel-sprites.ts`).
+16×16 pixel sprites (`reel-sprites.ts` (gone: the reels show paintings since pass 4 of the Diablo II look)).
 
 ## Tests
 

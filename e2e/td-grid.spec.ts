@@ -245,7 +245,7 @@ test('360×640, by touch: every control of the satchel and the Vault can be reac
     return misses;
   }, sel);
   await enter(page, { 'godforge-inventory': inventory(BASIC, { 'minor-health-potion': 3 }) });
-  await page.getByRole('button', { name: /^(Satchel|Bag)/ }).first().tap();
+  await page.getByRole('button', { name: /^(Inventory|Satchel|Bag)/ }).first().tap();
   await expect(page.locator('#satchel-book [data-grid="b"]')).toBeVisible();
   expect(await reachAll('#satchel-book')).toEqual([]);
   await page.goto('/play?td=1&hour=12&at=vault');
@@ -258,7 +258,7 @@ test('390×844: the satchel grid on a phone (screenshot)', async ({ browser }) =
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   await enter(page, { 'godforge-inventory': inventory(BASIC, { 'minor-health-potion': 3, 'basalt-blank': 2 }) });
-  await page.getByRole('button', { name: /^(Satchel|Bag)/ }).first().tap();
+  await page.getByRole('button', { name: /^(Inventory|Satchel|Bag)/ }).first().tap();
   await expect(page.locator('#satchel-book [data-grid="b"]')).toBeVisible();
   await page.waitForTimeout(600);
   await shot(page, 'satchel-390');

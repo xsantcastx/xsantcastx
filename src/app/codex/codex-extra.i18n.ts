@@ -84,7 +84,7 @@ export const CODEX_EXTRA_I18N: Readonly<Record<string, { en: string; es: string 
   // ── Details ───────────────────────────────────────────────────────────────
   'codex.x.heroA':          { en: 'Everything the Godforge is keeping from you, and everything it has already given up. Fragments, ranks, lore and secrets — the whole record, in one place, kept honestly.', es: 'Todo lo que la Godforge te oculta y todo lo que ya ha revelado. Fragmentos, rangos, saber y secretos: el registro completo, en un solo lugar, llevado con honestidad.' },
   'codex.x.tagline':        { en: 'the Godforge remembers every secret you have found — and every one you have not', es: 'la Godforge recuerda cada secreto que has hallado, y cada uno que no' },
-  'codex.x.heroB':          { en: 'The record of what you have found. The satchel lives on Character. Crafting lives at the Forge.', es: 'El registro de lo que has hallado. La mochila está en Personaje. La fabricación está en la Forja.' },
+  'codex.x.heroB':          { en: 'The record of what you have found. The inventory lives on Character. Crafting lives at the Forge.', es: 'El registro de lo que has hallado. El inventario está en Personaje. La fabricación está en la Forja.' },
   'codex.x.openForge':      { en: 'Open the Forge →', es: 'Abrir la Forja →' },
   'codex.x.discovered':     { en: 'Fragments Discovered', es: 'Fragmentos descubiertos' },
   'codex.x.held':           { en: 'Fragments held', es: 'Fragmentos obtenidos' },

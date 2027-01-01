@@ -72,7 +72,7 @@ function fishingRows(): { place: string; materialIds: string[] }[] {
     'verdant-sigil', 'rootsever-billhook', 'luminous-sigil', 'dawn-lens',
     // The Orrery Wells' sigil and key (Sera Quill's first mission opens the key).
     'celestial-sigil', 'orrery-key'] });
-  rows.push({ place: 'Your first rod, in the satchel from the start', materialIds: ['worn-rod'] });
+  rows.push({ place: 'Your first rod, in your inventory from the start', materialIds: ['worn-rod'] });
   rows.push({ place: `${DELVE_AREA}: a Seam Bucket filled at water or lava`, materialIds: ['seam-bucket-water', 'seam-bucket-lava'] });
   rows.push({ place: 'Rootglass Canopy: the Lodge Warden\'s gifts for Ledger Catches', materialIds: LODGE_CHARMS.map(c => c.id) });
   // Map v2's map tools (shared/delve/map-tools.model.ts).

@@ -27,7 +27,7 @@ async function craftPickaxeI(page: Page): Promise<void> {
   await expect(card).toContainText('Mining power 1');
   await expect(card).toContainText('0.46 s per swing');
   await expect(card).toContainText('Digs Cinder veins');
-  await expect(card).toContainText('Tools work from your satchel — no need to equip.');
+  await expect(card).toContainText('Tools work from your inventory — no need to equip.');
   const make = panel.locator('.cb-hero .ab__btn');
   await expect(make).not.toHaveAttribute('aria-disabled', 'true');
   await make.click();
@@ -59,7 +59,7 @@ test.describe('tool tiers: a forged pickaxe swings faster, and the stats say so'
     await expect(canvas(page)).toHaveAttribute('data-swing-pickaxe', '0.52', { timeout: 10000 });
     const worn = await slipFor(page, 'Worn Pickaxe');
     await expect(worn).toContainText('0.52 s per swing (slowest)');
-    await expect(worn).toContainText('Tools work from your satchel — no need to equip.');
+    await expect(worn).toContainText('Tools work from your inventory — no need to equip.');
     await page.keyboard.press('Escape');
 
     await craftPickaxeI(page);
@@ -78,7 +78,7 @@ test.describe('tool tiers: a forged pickaxe swings faster, and the stats say so'
     await page.locator('#game-menu [data-open="character"]').click();
     const tools = placePanel(page).locator('app-tool-stats');
     await expect(tools).toBeVisible({ timeout: 15000 });
-    await expect(tools).toContainText('Tools work from your satchel — no need to equip.');
+    await expect(tools).toContainText('Tools work from your inventory — no need to equip.');
     const pick = tools.locator('.tst__row[data-family="pickaxe"]');
     await expect(pick).toContainText('Pickaxe · tier I');
     await expect(pick).toContainText('0.46 s per swing');

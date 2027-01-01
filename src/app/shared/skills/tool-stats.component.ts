@@ -1,7 +1,7 @@
 /**
  * tool-stats.component.ts — the Keeper Stats "Tools" block: per family, the
  * tier it works as, its power and its swing pace, plus the one rule players
- * miss ("Tools work from your satchel — no need to equip.").
+ * miss ("Tools work from your inventory — no need to equip.").
  *
  * Reads the inventory and the activity ledger; writes nothing.
  */

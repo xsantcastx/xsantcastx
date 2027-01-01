@@ -5,7 +5,7 @@
  * scripts/check-i18n-keys.js.
  */
 export const TOOLS_I18N: Readonly<Record<string, { en: string; es: string }>> = {
-  'toolStat.fromSatchel':     { en: 'Tools work from your satchel — no need to equip.', es: 'Las herramientas funcionan desde tu morral: no hace falta equiparlas.' },
+  'toolStat.fromSatchel':     { en: 'Tools work from your inventory — no need to equip.', es: 'Las herramientas funcionan desde tu inventario: no hace falta equiparlas.' },
   'toolStat.title':           { en: 'Tools', es: 'Herramientas' },
   'toolStat.power':           { en: '{{skill}} power {{n}}', es: 'Poder de {{skill}} {{n}}' },
   'toolStat.swing':           { en: '{{s}} s per swing', es: '{{s}} s por golpe' },

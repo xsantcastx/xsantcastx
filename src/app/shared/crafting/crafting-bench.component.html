@@ -158,7 +158,7 @@
                   (click)="categoryFilter = 'all'" [attr.aria-pressed]="categoryFilter === 'all'">{{ t('crafting.all') }}</button>
           @for (cat of categories; track cat.id) {
             <button type="button" class="cb-chip" [class.is-on]="categoryFilter === cat.id"
-                    (click)="categoryFilter = cat.id" [attr.aria-pressed]="categoryFilter === cat.id">{{ cat.label }}</button>
+                    (click)="categoryFilter = cat.id" [attr.aria-pressed]="categoryFilter === cat.id">{{ t('crafting.cat.' + cat.id) }}</button>
           }
         </div>
         <div class="cb-selects">

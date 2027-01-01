@@ -43,6 +43,7 @@ import {
   type StationTab,
 } from '../shared/station-ui';
 import { QUESTS_I18N } from './quests.i18n';
+import { QUEST_NAMES_I18N } from '../shared/quests/quest-names.i18n';
 import { BountyService, BountyView } from '../shared/bounties/bounty.service';
 import { BOUNTIES_I18N } from '../shared/bounties/bounties.i18n';
 import { FRAGMENT_EVERY, bountyLine } from '../shared/bounties/bounty.model';
@@ -133,6 +134,7 @@ export class QuestsComponent implements OnInit, OnDestroy {
   constructor() {
     this.i18n.register(STATION_UI_I18N);
     this.i18n.register(QUESTS_I18N);
+    this.i18n.register(QUEST_NAMES_I18N);
     this.i18n.register(BOUNTIES_I18N);
     this.rebuild();
   }
@@ -291,12 +293,15 @@ export class QuestsComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** A quest's or a mission's name or ask in the player's language; the model's own line when it has no row. */
+  private said(key: string, own: string): string { const s = this.t(key); return s === key ? own : s; }
+
   private fromQuest(q: Quest): BoardEntry {
     const done = q.claimed;
     return {
       id: `q:${q.id}`,
-      name: q.title,
-      line: q.description,
+      name: this.said(`quests.q.${q.id}.t`, q.title),
+      line: this.said(`quests.q.${q.id}.d`, q.description),
       ready: q.status === 'completed' && !q.claimed,
       done,
       locked: false,
@@ -356,13 +361,14 @@ export class QuestsComponent implements OnInit, OnDestroy {
       r.recipe ? craftingRecipeById(r.recipe)?.name : undefined,
       r.rune ? runeById(r.rune)?.name : undefined,
     );
+    const own = this.said(`quests.m.${m.mission.id}.t`, m.mission.title);
     const title = m.mission.repeatable && m.timesDone > 0
-      ? `${m.mission.title} · ${this.t('quests.filled', { n: m.timesDone })}`
-      : m.mission.title;
+      ? `${own} · ${this.t('quests.filled', { n: m.timesDone })}`
+      : own;
     return {
       id: `m:${m.mission.id}`,
       name: title,
-      line: m.locked ? m.nextStep : m.mission.brief,
+      line: m.locked ? m.nextStep : this.said(`quests.m.${m.mission.id}.d`, m.mission.brief),
       ready: m.turnInReady,
       done: m.claimed,
       locked: m.locked,

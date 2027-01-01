@@ -90,7 +90,7 @@ test.describe('gathering and weather', () => {
     // One catch lands (the pile reaches 20), the next is refused: the line comes in and the toast says why.
     await expect.poll(() => stackQty(page, 'ash-perch'), { timeout: 40000 }).toBe(20);
     await expect(canvas(page)).toHaveAttribute('data-gather', '', { timeout: 40000 });
-    await expect(page.locator('.td-toast')).toContainText(/satchel is full/i);
+    await expect(page.locator('.td-toast')).toContainText(/inventory is full/i);
     expect(await stackQty(page, 'ash-perch')).toBe(20);
     await shot(page, 'fishing-full-1280');
   });
@@ -166,7 +166,7 @@ test.describe('a 360×640 touch phone', () => {
     await expect.poll(() => stackQty(page, 'ash-perch'), { timeout: 40000 }).toBeGreaterThanOrEqual(1);
     // Off the shore, into the satchel: the log's card, Light.
     await page.evaluate(() => (window as unknown as { __tdArt: { road(dc: number): unknown } }).__tdArt.road(1));
-    await page.getByRole('button', { name: /^(Satchel|Bag)/ }).first().tap();
+    await page.getByRole('button', { name: /^(Inventory|Satchel|Bag)/ }).first().tap();
     const cell = page.locator('#satchel-book [data-stack="ashwood-log"]');
     await expect(cell).toBeVisible();
     await cell.tap();

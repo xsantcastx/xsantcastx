@@ -48,7 +48,7 @@ import { newPlayId, type PlayRecord } from '../games/play-ledger';
 import { PlayLedgerService } from '../games/play-ledger.service';
 import { REELS_I18N } from './reels.i18n';
 import { REELS_GAME_ID, ReelsService } from './reels.service';
-import { spriteLayers, type SpriteLayer } from './reel-sprites';
+import { bigSrc, paintingFor, runeArt } from '../art/art';
 import {
   FREE_SPINS,
   MAX_FREE_SPINS,
@@ -70,7 +70,13 @@ import {
 
 type Phase = 'idle' | 'spin' | 'bonus';
 
-interface PayRow { id: ReelSymbol; name: string; layers: SpriteLayer[]; line: string; prize: string | null; odds: string }
+/** Each symbol's painting: the thing it is named for. */
+const REEL_ART: Readonly<Record<ReelSymbol, string>> = {
+  cinder: bigSrc(paintingFor('cinder-ore')), ash: bigSrc(runeArt('ash')), ember: bigSrc(runeArt('ember')),
+  maw: bigSrc(paintingFor('rivet-maw')), heart: bigSrc(paintingFor('infernal-heartstone')), eclipse: bigSrc(runeArt('eclipse')),
+};
+
+interface PayRow { id: ReelSymbol; name: string; line: string; prize: string | null; odds: string }
 interface HistoryRow { id: string; text: string; bonus: boolean; won: boolean }
 
 /** A pleasant resting window before the first spin. */
@@ -144,7 +150,6 @@ export class ReelsComponent implements OnInit, OnDestroy {
     hitOneIn: REELS_STATS.hitOneIn,
     maxX: MAX_WIN_X.toLocaleString('en-US'),
   };
-  readonly eclipseLayers = spriteLayers('eclipse');
 
   private outcome: ReelsOutcome | null = null;
   /** Auto spin (games/autoplay.ts): the run in progress, or null. */
@@ -163,7 +168,7 @@ export class ReelsComponent implements OnInit, OnDestroy {
 
   t(key: string, vars?: Record<string, string | number>): string { return this.i18n.translate(key, vars); }
   fmt(n: number): string { return Math.floor(n).toLocaleString('en-US'); }
-  layers(symbol: ReelSymbol): SpriteLayer[] { return spriteLayers(symbol); }
+  art(symbol: ReelSymbol): string { return REEL_ART[symbol]; }
 
   ngOnInit(): void {
     if (!this.isBrowser) return;
@@ -446,7 +451,6 @@ export class ReelsComponent implements OnInit, OnDestroy {
     this.payRows = REEL_SYMBOLS.filter(s => s.pay > 0).map(s => ({
       id: s.id,
       name: s.name,
-      layers: spriteLayers(s.id),
       line: this.t('reels.payLine', { x: s.pay / 10 }),
       prize: s.prize ? this.t('reels.payPrize', { name: s.name }) : null,
       odds: pct(cellChance(s.id)),

@@ -107,7 +107,7 @@
 .rl-sprite {
   width: var(--rl-sprite);
   height: var(--rl-sprite);
-  image-rendering: pixelated;
+  object-fit: contain;
 }
 
 /* A rolling reel: a strip of symbols scrolling in whole-pixel steps. */
@@ -186,8 +186,9 @@
   top: 8px;
   width: 28px;
   height: 28px;
-  background: var(--realm-umbral);
-  box-shadow: inset -4px -4px 0 var(--violet-deep), inset 4px 4px 0 var(--violet-bright), 0 0 0 2px var(--obsidian-0);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--cozy-warn), var(--cozy-berry) 40%, var(--cozy-wood-0));
+  box-shadow: 0 0 0 2px var(--cozy-wood-0), 0 2px 6px var(--cozy-wood-0);
   transition: transform var(--dur-base) steps(3);
 }
 
@@ -282,7 +283,7 @@
 .rl-pay { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
 .rl-pay li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: var(--space-2); }
 .rl-pay em { color: var(--ink-2); font-style: normal; font-variant-numeric: tabular-nums; }
-.rl-pay__icon { width: 32px; height: 32px; }
+.rl-pay__icon { width: 32px; height: 32px; object-fit: contain; }
 
 .rl-proof { color: var(--ink-0); }
 .rl-history { margin: 0; padding-left: var(--space-5); }
