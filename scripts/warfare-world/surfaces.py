@@ -8,15 +8,14 @@ Packs every surface in surfaces.json into two tall pictures, one square per surf
 client/world/surfaces.ts loads each as one texture array, so the ground, walls and roofs share two textures.
 
   python3 scripts/warfare-world/surfaces.py            (needs Pillow and numpy; downloads to a cache once)
+  python3 scripts/warfare-world/surfaces.py <surfaces.json> <out folder> [size]   another game's sheet (scripts/realms3d)
 """
-import concurrent.futures as cf, json, os, pathlib, tempfile, urllib.request
+import concurrent.futures as cf, json, os, pathlib, sys, tempfile, urllib.request
 import numpy as np
 from PIL import Image
 
 HERE = pathlib.Path(__file__).parent
-OUT = HERE.parent.parent / 'src/assets/warfare/world'
 CACHE = pathlib.Path(os.environ.get('POLYHAVEN_CACHE', tempfile.gettempdir())) / 'polyhaven'
-SIZES = {512: (80, 84), 256: (80, 84)}
 MAPS = {'color': ('Diffuse',), 'normal': ('nor_gl',), 'height': ('Displacement',), 'ao': ('AO',)}
 
 
@@ -63,7 +62,10 @@ def pack(spec: dict, size: int):
 
 
 def main():
-    specs = json.loads((HERE / 'surfaces.json').read_text())['surfaces']
+    spec = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / 'surfaces.json'
+    OUT = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else HERE.parent.parent / 'src/assets/warfare/world'
+    SIZES = {int(sys.argv[3]): (80, 84)} if len(sys.argv) > 3 else {512: (80, 84), 256: (80, 84)}
+    specs = json.loads(spec.read_text())['surfaces']
     OUT.mkdir(parents=True, exist_ok=True)
     with cf.ThreadPoolExecutor(8) as ex:
         list(ex.map(lambda s: fetch(s['id']), specs))

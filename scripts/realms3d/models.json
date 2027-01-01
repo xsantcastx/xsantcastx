@@ -1,0 +1,234 @@
+{
+ "note": "Poly Haven models for Eclipse Realms 3D, all CC0. Same fields as scripts/warfare-world/models.json.",
+ "licence": "CC0-1.0",
+ "models": [
+  {
+   "name": "rock_b",
+   "id": "rock_moss_set_01",
+   "nodes": [
+    "rock_moss_set_01_rock01"
+   ],
+   "tris": 700,
+   "px": 512
+  },
+  {
+   "name": "rock_c",
+   "id": "rock_moss_set_01",
+   "nodes": [
+    "rock_moss_set_01_rock03"
+   ],
+   "tris": 700,
+   "px": 512
+  },
+  {
+   "name": "rock_d",
+   "id": "rock_moss_set_01",
+   "nodes": [
+    "rock_moss_set_01_rock04"
+   ],
+   "tris": 700,
+   "px": 512
+  },
+  {
+   "name": "rock_e",
+   "id": "rock_moss_set_01",
+   "nodes": [
+    "rock_moss_set_01_rock05"
+   ],
+   "tris": 700,
+   "px": 512
+  },
+  {
+   "name": "rock_f",
+   "id": "rock_moss_set_02",
+   "nodes": [
+    "rock_moss_set_02_rock08"
+   ],
+   "tris": 450,
+   "px": 512
+  },
+  {
+   "name": "rock_g",
+   "id": "rock_moss_set_02",
+   "nodes": [
+    "rock_moss_set_02_rock12"
+   ],
+   "tris": 450,
+   "px": 512
+  },
+  {
+   "name": "log",
+   "id": "dead_tree_trunk_02",
+   "tris": 900,
+   "px": 512
+  },
+  {
+   "name": "stump",
+   "id": "tree_stump_02",
+   "tris": 700,
+   "px": 512
+  },
+  {
+   "name": "roots",
+   "id": "root_cluster_01",
+   "tris": 1600,
+   "px": 512
+  },
+  {
+   "name": "shrub_a",
+   "id": "shrub_02",
+   "nodes": [
+    "shrub_02_a"
+   ],
+   "tris": 1500,
+   "px": 512
+  },
+  {
+   "name": "shrub_b",
+   "id": "shrub_02",
+   "nodes": [
+    "shrub_02_b"
+   ],
+   "tris": 1500,
+   "px": 512
+  },
+  {
+   "name": "shrub_d",
+   "id": "shrub_02",
+   "nodes": [
+    "shrub_02_d"
+   ],
+   "tris": 1500,
+   "px": 512
+  },
+  {
+   "name": "fern_a",
+   "id": "fern_02",
+   "nodes": [
+    "fern_02_a"
+   ],
+   "tris": 480,
+   "px": 256
+  },
+  {
+   "name": "fern_b",
+   "id": "fern_02",
+   "nodes": [
+    "fern_02_b"
+   ],
+   "tris": 900,
+   "px": 256
+  },
+  {
+   "name": "grass_a",
+   "id": "grass_medium_02",
+   "nodes": [
+    "grass_medium_02_a"
+   ],
+   "tris": 240,
+   "px": 256
+  },
+  {
+   "name": "grass_d",
+   "id": "grass_medium_02",
+   "nodes": [
+    "grass_medium_02_d"
+   ],
+   "tris": 420,
+   "px": 256
+  },
+  {
+   "name": "grass_e",
+   "id": "grass_medium_02",
+   "nodes": [
+    "grass_medium_02_e"
+   ],
+   "tris": 380,
+   "px": 256
+  },
+  {
+   "name": "straw_a",
+   "id": "grass_medium_01",
+   "nodes": [
+    "grass_medium_01_tall_a_LOD0"
+   ],
+   "tris": 160,
+   "px": 256
+  },
+  {
+   "name": "straw_b",
+   "id": "grass_medium_01",
+   "nodes": [
+    "grass_medium_01_tall_b_LOD0"
+   ],
+   "tris": 160,
+   "px": 256
+  },
+  {
+   "name": "straw_c",
+   "id": "grass_medium_01",
+   "nodes": [
+    "grass_medium_01_tall_c_LOD0"
+   ],
+   "tris": 160,
+   "px": 256
+  },
+  {
+   "name": "branches",
+   "id": "dry_branches_medium_01",
+   "nodes": [
+    "dry_branches_medium_01_a"
+   ],
+   "tris": 420,
+   "px": 256
+  },
+  {
+   "name": "firepit",
+   "id": "stone_fire_pit",
+   "tris": 1200,
+   "px": 512
+  },
+  {
+   "name": "sword",
+   "id": "antique_estoc",
+   "tris": 1800,
+   "px": 512
+  },
+  {
+   "name": "shield",
+   "id": "kite_shield",
+   "tris": 2600,
+   "px": 512
+  },
+  {
+   "name": "hammer",
+   "id": "ornate_war_hammer",
+   "tris": 1800,
+   "px": 512
+  },
+  {
+   "name": "mace",
+   "id": "ornate_medieval_mace",
+   "tris": 1800,
+   "px": 512
+  },
+  {
+   "name": "barrel",
+   "id": "wine_barrel_01",
+   "tris": 1000,
+   "px": 512
+  },
+  {
+   "name": "crate",
+   "id": "wooden_crate_02",
+   "tris": 900,
+   "px": 512
+  },
+  {
+   "name": "chest",
+   "id": "treasure_chest",
+   "tris": 2400,
+   "px": 512
+  }
+ ]
+}

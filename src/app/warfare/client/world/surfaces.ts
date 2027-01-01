@@ -29,7 +29,7 @@ export interface Surfaces {
 
 const ROOT = 'assets/warfare/world/';
 
-async function strip(url: string, srgb: boolean): Promise<DataArrayTexture> {
+export async function strip(url: string, srgb: boolean): Promise<DataArrayTexture> {
   const img = new Image();
   img.src = url;
   await img.decode();

@@ -1,0 +1,16 @@
+{
+  "name": "realms3d-tools",
+  "private": true,
+  "type": "module",
+  "description": "Imports CC0 scans and bakes trees for Eclipse Realms in 3D. Only for making assets; the site never loads it.",
+  "dependencies": {
+    "@gltf-transform/core": "^4",
+    "@gltf-transform/extensions": "^4",
+    "@gltf-transform/functions": "^4",
+    "meshoptimizer": "^1",
+    "sharp": "^0.35",
+    "@dgreenheck/ez-tree": "^1",
+    "three": "^0.187",
+    "esbuild": "^0.25"
+  }
+}

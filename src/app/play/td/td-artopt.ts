@@ -16,7 +16,7 @@
  * `?artopt=a|b|c|iso|live` is read only in an automated browser (navigator.webdriver) or on localhost, so a, b and c
  * can never reach a player on the live site; `iso` reaches players only through their own Graphics setting.
  */
-export type ArtOpt = 'live' | 'a' | 'b' | 'c' | 'iso';
+export type ArtOpt = 'live' | 'a' | 'b' | 'c' | 'iso' | 'real';
 /** (`iso` is also the player's Isometric graphics: Menu → Settings, `graphics()` below.) */
 
 let cached: ArtOpt | null = null;
@@ -26,12 +26,12 @@ export function artOptParam(): boolean { artOpt(); return fromParam; }
 
 export function artOpt(): ArtOpt {
   if (cached) return cached;
-  let v: ArtOpt = graphics() === 'iso' ? 'iso' : 'live';
+  let v: ArtOpt = graphics() === 'classic' ? 'live' : graphics() as 'iso' | 'real';
   try {
     if (typeof window !== 'undefined' && typeof location !== 'undefined') {
       const dev = (typeof navigator !== 'undefined' && navigator.webdriver === true) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
       const q = dev ? new URLSearchParams(location.search).get('artopt') : null;
-      if (q === 'a' || q === 'b' || q === 'c' || q === 'iso' || q === 'live') { v = q; fromParam = true; }
+      if (q === 'a' || q === 'b' || q === 'c' || q === 'iso' || q === 'real' || q === 'live') { v = q; fromParam = true; }
     }
   } catch { /* no location: the player's setting */ }
   return (cached = v);
@@ -43,7 +43,7 @@ export function artOpt(): ArtOpt {
  * own choice like Environment detail (td-detail.ts): plain localStorage behind try/catch, never the save gateway. The
  * dev `?artopt=` parameter (webdriver or localhost only) still overrides it, for the specs and the comparison shots.
  */
-export type Graphics = 'classic' | 'iso';
+export type Graphics = 'classic' | 'iso' | 'real';
 /** In the order the setting lists them: Isometric (Beta) first, the default. */
 export const GRAPHICS: readonly Graphics[] = ['iso', 'classic'];
 export const GRAPHICS_KEY = 'eclipse-td-graphics';
@@ -54,7 +54,7 @@ const slowListeners = new Set<() => void>();
 export function graphics(): Graphics {
   if (graphicsNow) return graphicsNow;
   let v: Graphics = defaultGraphics(unitSpecs());
-  try { const st = typeof localStorage === 'undefined' ? null : localStorage.getItem(GRAPHICS_KEY); if (st === 'classic' || st === 'iso') v = st; } catch { /* private mode: the default */ }
+  try { const st = typeof localStorage === 'undefined' ? null : localStorage.getItem(GRAPHICS_KEY); if (st === 'classic' || st === 'iso' || st === 'real') v = st; } catch { /* private mode: the default */ }
   return (graphicsNow = v);
 }
 /** No stored choice: Isometric for every player; the unit specs (Karma/Jasmine), written for the top-down engine, Classic. */
@@ -85,8 +85,10 @@ export function onIsoSlow(f: () => void): () => void { slowListeners.add(f); ret
 /** The zoomed-out camera and the ringless aura (A, B and C). */
 export const optCamera = (): boolean => artOpt() !== 'live';
 /** HD figures and effects (B, C and iso). */
-export const optHdFigures = (): boolean => artOpt() === 'b' || artOpt() === 'c' || artOpt() === 'iso';
+export const optHdFigures = (): boolean => artOpt() === 'b' || artOpt() === 'c' || optIso();
 /** HD world: the oak and the ground (B, and iso, which is B seen at D2's angle). */
-export const optHdWorld = (): boolean => artOpt() === 'b' || artOpt() === 'iso';
+export const optHdWorld = (): boolean => artOpt() === 'b' || optIso();
 /** The isometric projection (td-iso.ts): the same square world drawn as 2:1 diamonds, D2's angle. */
-export const optIso = (): boolean => artOpt() === 'iso';
+export const optIso = (): boolean => artOpt() === 'iso' || artOpt() === 'real';
+/** Real 3D (play/realm3d, docs/handoff/realm-3d.md): the isometric view's angle and overlays, its world drawn by Three.js. */
+export const optReal = (): boolean => artOpt() === 'real';

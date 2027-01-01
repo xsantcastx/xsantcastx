@@ -20,14 +20,16 @@ import { CAST_FRAME, FRONT_AX, FRONT_AY, FRONT_H, FRONT_W, PHONE_FRAME, drawWorn
 import { NPC_LOOKS } from '../../shared/keeper-look/npc-looks';
 import { defaultLook, randomLook, type KeeperLook, type KeeperStats } from '../../shared/keeper-look/keeper-look.model';
 import type { KeeperGear } from '../../shared/keeper-look/keeper-gear';
-import { PAL, SOLID_GROUND, hash, jungleTree, paintEdge, paintGround, TILE, type Ground, type Sprite } from './td-art';
+import { PAL, SOLID_GROUND, hash, jungleTree, paintEdge, paintGround, spriteKey, TILE, type Ground, type Sprite } from './td-art';
 import { paintRichGround, richEdge } from './td-ground';
 import { organic, paintFieldTile } from './td-terrain';
 import { castShadow } from './td-shade';
 import { AURA_LOOKS, AuraFx, rimGlow, type AuraLook, type AuraLookId } from './td-aura';
 // The art-direction prototype (td-artopt.ts, docs/handoff/artopt/): only reachable with ?artopt= in an automated browser.
-import { offerClassic, onGraphics, optCamera, optHdFigures, optHdWorld, optIso } from './td-artopt';
+import { offerClassic, onGraphics, optCamera, optHdFigures, optHdWorld, optIso, optReal } from './td-artopt';
 import { IsoQueue, isoFlat, isoOf, isoProp, lightPass, worldOfIso } from './td-iso';
+import type { RealmView } from '../realm3d/realm-view';
+import type { FigureIn } from '../realm3d/frame';
 import { behindCrown, crownFade, drawContact, inBarReach, drawIsoArt, drawIsoIcon, drawIsoShadow, fenceJoins, isoArt, isoIcon, isoPartDepth, isoParts, isoPropBakes, isoPropPixels, isoPropsBusy, isoPropsFrame } from './td-iso-props';
 import { IsoFloorFx, airFoot, liftShadow } from './td-iso-fx';
 import { layBoss, layDressing, layFight } from './td-iso-fx-show';
@@ -1290,6 +1292,7 @@ export class TopDownEngine {
   destroy(): void {
     cancelAnimationFrame(this.raf); this.raf = 0;
     this.isoLayers?.light.remove(); this.isoLayers?.ui.remove(); this.isoLayers = null;
+    this.real?.dispose(); this.real = null;
     this.offDetail(); this.offGraphics();
     if (this.bgTimer) { clearInterval(this.bgTimer); this.bgTimer = null; }
     if (this.fxFall) delete (window as unknown as Record<string, unknown>)['__tdHearth'];
@@ -4683,15 +4686,17 @@ export class TopDownEngine {
   private resizeOpt(): void {
     const cw = this.canvas.clientWidth, ch = this.canvas.clientHeight, narrow = cw < 700, dpr = window.devicePixelRatio || 1;
     const cap = envDetail() === 'low' ? 4 / 3 : narrow ? 2 : 3;
-    const z = baseZoom(cw, ch) * zoomFactor();
-    let fit = backing(z, dpr, cap);
-    if (optHdFigures() && fit.scale % 2) {
+    const z = baseZoom(cw, ch) * zoomFactor() * (optReal() ? .55 : 1);
+    // The 3D picture needs no whole pixels: the screen's own, up to half as many again.
+    const real = Math.min(dpr, 1.5);
+    let fit = optReal() ? { scale: z * real, ratio: real, crisp: true } : backing(z, dpr, cap);
+    if (!optReal() && optHdFigures() && fit.scale % 2) {
       const sc = (fit.scale + 1) / z <= cap + 1e-6 ? fit.scale + 1 : Math.max(2, fit.scale - 1), ratio = sc / z, q = dpr / ratio;
       fit = { scale: sc, ratio, crisp: Math.abs(q - Math.round(q)) < 1e-3 };
     }
     const w = Math.max(1, Math.round(cw * fit.ratio)), h = Math.max(1, Math.round(ch * fit.ratio));
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
-    const fitStyle = fit.crisp ? 'pixelated' : 'auto';
+    const fitStyle = fit.crisp && !optReal() ? 'pixelated' : 'auto';
     if (this.canvas.style.imageRendering !== fitStyle) this.canvas.style.imageRendering = fitStyle;
     this.scale = fit.scale;
     this.chunkCap = Math.max(CHUNK_CAP, (Math.ceil(w / this.scale / (CHUNK * TILE)) + 3) * (Math.ceil(h / this.scale / (CHUNK * TILE)) + 3) + 6);
@@ -4901,6 +4906,7 @@ export class TopDownEngine {
     this.resize();
     this.iso = optIso();
     if (this.iso !== this.isoSeen) { this.isoSeen = this.iso; this.canvas.setAttribute('data-graphics', this.iso ? 'iso' : 'classic'); }
+    if (optReal()) { if (this.drawReal()) return; } else if (this.real) { this.real.dispose(); this.real = null; this.realAsked = false; }
     if (this.iso) { this.drawIso(); return; }
     // Back from Isometric (Settings): its light and UI layers go away.
     if (this.isoLayers) { this.isoLayers.light.remove(); this.isoLayers.ui.remove(); this.isoLayers = null; }
@@ -6840,19 +6846,83 @@ export class TopDownEngine {
     return (this.isoLayers = { light, ui, lit: false, uiDirty: false, css: '' });
   }
 
-  private drawIso(): void {
-    const c = this.ctx, s = this.scale, p = this.player, cw = this.canvas.width, ch = this.canvas.height, ic = this.isoCam;
-    if (this.perf) { if (this.isoFlush) this.ctx.getImageData(0, 0, 1, 1); this.isoMark = performance.now(); this.isoProf[10]++; }
+  /** The isometric camera on the Keeper, and the world under it. */
+  private isoLook(): { PX: number; PY: number } {
+    const s = this.scale, p = this.player, ic = this.isoCam;
     const PX = Math.round(p.x) - Math.round(p.y), PY = (Math.round(p.x) + Math.round(p.y)) / 2;
-    ic.w = cw / s; ic.h = ch / s;
-    // The isometric twins (td-iso-props.ts) bake on first sight, within this much of the frame.
-    isoPropsFrame(this.frameAt + 7, !p.moving && !this.path.length);
+    ic.w = this.canvas.width / s; ic.h = this.canvas.height / s;
     ic.x = Math.round(PX - ic.w / 2 - this.viewShift); ic.y = Math.round(PY - up(20) - ic.h / 2);
     // The world under the view: the bounding box of its four corners (and a margin below for tall things standing just off it).
     { const t = ic.y - 60, b = ic.y + ic.h + 140, l = ic.x - 40, r = ic.x + ic.w + 40, W = this.isoWorld;
       W.x = t + l / 2; W.w = b + r / 2 - W.x; W.y = t - r / 2; W.h = b - l / 2 - W.y; }
-    const W = this.isoWorld, inView = this.isoIn;
+    const W = this.isoWorld;
     this.cam.x = W.x; this.cam.y = W.y; this.cam.w = W.w; this.cam.h = W.h;
+    return { PX, PY };
+  }
+
+  // ── Real 3D (play/realm3d; docs/handoff/realm-3d.md) ──
+  private real: RealmView | null = null;
+  private realAsked = false;
+  /** Blows the Keeper has struck, and the swing timer last frame. */
+  private realBlows = 0;
+  private realAct = 0;
+  /**
+   * The world drawn by Three.js under the isometric view's own overlay (names, bars, effects). False until its models are
+   * in: the isometric picture stands in meanwhile.
+   */
+  private drawReal(): boolean {
+    if (!this.realAsked) {
+      this.realAsked = true;
+      void import('../realm3d/realm-view').then(m => { this.real = new m.RealmView(); }).catch(e => console.warn('3D view did not load', e));
+    }
+    const view = this.real, L = view?.ready ? this.isoLayer() : null;
+    if (!view || !L) return false;
+    this.isoLook();
+    const W = this.isoWorld, p = this.player, inView = this.isoIn;
+    if (!view.canvas.isConnected) this.canvas.parentElement!.insertBefore(view.canvas, L.light);
+    view.resize(this.canvas.width, this.canvas.height);
+    // Trees and fires just off the view still reach into it.
+    this.visible = this.level.objectsIn(W.x - 60, W.y - 60, W.x + W.w + 60, W.y + W.h + 60).filter(o => inView(o.x, o.y, 170));
+    if (this.actT > this.realAct) this.realBlows++;
+    this.realAct = this.actT;
+    const surface = this.level === this.world, things = this.visible.map(o => ({ key: spriteKey(o.sprite()) ?? '', x: o.x, y: o.y }));
+    if (surface) for (const h of this.hearths) things.push({ key: this.hearthLit.has(h.id) ? 'hearth' : 'hearth-cold', x: h.x, y: h.y });
+    for (const f of this.gather.fires) if (f.lv === this.level.id) things.push({ key: 'hearth', x: f.x, y: f.y });
+    const figures: FigureIn[] = [{ ref: p, kind: 'hero', id: 'hero', x: p.x, y: p.y, face: p.face, blow: this.realBlows }];
+    if (surface) {
+      for (const k of this.keepers) if (inView(k.x, k.y)) figures.push({ ref: k, kind: 'keeper', id: k.kid ?? k.name ?? 'keeper', x: k.x, y: k.y, face: k.face });
+      for (const k of this.folk) if (inView(k.x, k.y)) figures.push({ ref: k, kind: 'folk', id: k.name ?? 'folk', x: k.x, y: k.y, face: k.face });
+    }
+    for (const m of this.mobs.mobs) if (inView(m.x, m.y)) figures.push({ ref: m, kind: 'mob', id: m.def.id, x: m.x, y: m.y, face: m.face, blow: m.lungeAt ?? 0 });
+    for (const cp of this.mobs.remains) if (inView(cp.x, cp.y)) figures.push({ ref: cp, kind: 'corpse', id: cp.kind.id, x: cp.x, y: cp.y, face: cp.face });
+    view.draw({
+      cam: this.isoCam, level: surface ? this.world.continent : this.level.id, ground: (c, r) => this.level.ground(c, r), things, figures, hero: { x: p.x, y: p.y },
+      dark: this.level.dark ? 1 : this.darkness, time: this.time, dt: this.frameDt,
+    });
+    // The world's own canvas lies under the 3D one; everything else is drawn on the overlay.
+    L.light.style.display = 'none'; L.lit = true;
+    this.isoUi();
+    const fallen = this.purseHere();
+    this.isoGroundFx();
+    this.plane(); this.gather.drawLine(this.ctx, p, this.time); this.gather.drawStrike(this.ctx, this.time, this.still);
+    this.drawJoystick();
+    this.drawWorldUi(inView, fallen);
+    if (surface || this.mobs.partyFx.length) this.drawPartyOver(inView, this.isoProj);
+    if (surface) this.drawPostArrows(true);
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.drawScreenFx();
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx = this.worldCtx;
+    this.cam.x = W.x; this.cam.y = W.y;
+    return true;
+  }
+
+  private drawIso(): void {
+    const c = this.ctx, s = this.scale, p = this.player, cw = this.canvas.width, ch = this.canvas.height, ic = this.isoCam;
+    if (this.perf) { if (this.isoFlush) this.ctx.getImageData(0, 0, 1, 1); this.isoMark = performance.now(); this.isoProf[10]++; }
+    // The isometric twins (td-iso-props.ts) bake on first sight, within this much of the frame.
+    isoPropsFrame(this.frameAt + 7, !p.moving && !this.path.length);
+    const { PY } = this.isoLook(), W = this.isoWorld, inView = this.isoIn;
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.imageSmoothingEnabled = false;
     // Ground: diamond tiles cached in iso-space chunks (td-iso-ground.ts).
     const ground = this.isoGround ??= new IsoGround(this.isoSource);
