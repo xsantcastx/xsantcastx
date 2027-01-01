@@ -138,15 +138,22 @@ def prep(root):
     W[..., 3] -= gone
     W[..., 1] += gone * .65
     W[..., 5] += gone * .35
+    shady = [(p[0], p[1]) for s in json.load(open(f'{root}/scenes/{LAND}.json'))['sets'] if s['mesh'].startswith('tree') for p in s['at']]
+    bare, strewn, pools = field(X, Y, shady)
+    bare = np.maximum(bare * .92, pools) * W[..., 0]
+    W[..., 0] -= bare
+    W[..., 1] += bare
     save(W[..., :4], 'T_ground_A')
     save(W[..., 4:], 'T_ground_B')
     save(np.dstack([cover, tone, noise(int(tiles / 2)), near]), 'T_ground_C')
+    dry = np.clip((rough(X, Y, 420, 16) * .6 + rough(X, Y, 120, 17) * .4 - .3) / .4, 0, 1)
+    save(np.dstack([strewn, pools, dry, np.clip((Y - 2440) / 200, 0, 1)]), 'T_ground_D')
 
     sheet(f'{out}/glb/G_sheet.glb', W, near, noise(int(tiles / 3)) - .5, relief, root, here)
     for i, m in json.load(open(f'{out}/scans.json')).items() if os.path.exists(f'{out}/scans.json') else ():
         for k in 'CNM':
             to = f'{out}/tex/S_{i}_{k}.png'
-            if m.get(k) and not os.path.exists(to) and m['scan'] not in ('moss_01', 'grass_medium_01', 'grass_medium_02', 'fern_02', 'root_cluster_01') and 'glass' not in i:
+            if m.get(k) and not os.path.exists(to) and m['scan'] not in ('moss_01', 'grass_medium_01', 'grass_medium_02', 'fern_02') and 'glass' not in i:
                 im, big = Image.open(f'{root}/scans/{m["scan"]}/{m[k]}').convert('RGB'), 1024 if m['scan'].startswith(('jug', 'wooden_bowl', 'wicker', 'namaq', 'ceramic')) else 2048
                 if k == 'C' and os.path.exists(f'{root}/scans/{m["scan"]}/alpha.png'):
                     im.putalpha(Image.open(f'{root}/scans/{m["scan"]}/alpha.png').convert('L').resize(im.size))
@@ -167,6 +174,7 @@ def prep(root):
             for k in [k for k in sets if k == old or (old.startswith('rock') and k.startswith(old + '_'))]:
                 sets.setdefault('S_' + new, {'src': None, 'tint': None, 'at': []})['at'] += sets.pop(k)['at']
         dress(sets)
+        bank(sets)
     for i, (c, r, w1, h1) in enumerate(spans):
         build_bridge(f'{out}/glb/B_bridge_{i}.glb', w1 * TILE / 100, h1 * TILE / 100)
         sets[f'B_bridge_{i}'] = {'src': None, 'tint': None, 'at': [[(c + c0 + w1 / 2) * TILE, (r + r0 + h1 / 2) * TILE, 0, 0, 1, 1]]}
@@ -206,6 +214,10 @@ def prep(root):
             if name.startswith('B_stall'):
                 col = col.copy()
                 col[own] *= 1.05
+            if name.startswith(('B_ruin', 'B_grave', 'B_pillar')):  # no lamp reaches them: paler stone, and brown earth on the graves
+                own = np.unique(np.concatenate([np.zeros(0, int)] + [arr(p['indices'], 1, {5123: '<u2', 5125: '<u4'}[acc[p['indices']]['componentType']]).ravel() for p in prims if j['materials'][p['material']]['name'] == 'fieldstone']))
+                col = col * 1.9
+                col[own] *= (.42, .33, .25)
             if name == 'B_lamp':  # soot: the frame stands a hand from its own flame and would burn white
                 col = col.copy()
                 own = np.unique(np.concatenate([arr(p['indices'], 1, {5123: '<u2', 5125: '<u4'}[acc[p['indices']]['componentType']]).ravel() for p in prims if j['materials'][p['material']]['name'] == 'iron']))
@@ -312,6 +324,119 @@ def dress(sets):
         put('S_namaqualand_stones_01_' + rng.choice('abcde'), 1760 + math.cos(a) * d * 1.1, 1200 + math.sin(a) * d * .9, -.5, None, rng.uniform(.5, 1.1))
 
 
+# Beyond the river, in groups along the path (which runs south at x 1680 to 1920, then bends west past y 3600). Place, yaw, size, pitch, roll.
+# The eye looks from the south-east and above: what is tall stands west of the path or well east of it, never just before a fight.
+BANK = {
+    # a chapel's corner, its arch down; somebody camped in it
+    'B_arch': [(1440, 2715, 0, 0)], 'B_ivy_arch': [(1440, 2715, 0, 0)],
+    'B_ruin_0': [(985, 3190, -6, 93, 1.05), (1330, 3900, -10, 24, .95)], 'B_ruin_1': [(1005, 2905, -4, 88, 1.1), (2560, 3330, -14, -38, .9)], 'B_ruin_2': [(1070, 2660, -4, 47, 1.05), (1150, 4120, -4, 78, 1.1)],
+    'B_ivy_ruin': [(1070, 2660, -4, 47, 1.05), (1150, 4120, -4, 78, 1.1)],
+    'B_pillar_1': [(1190, 3390, -12, 20, .8, 4, -5), (1985, 4130, -6, 10, .85, -5, 3)], 'B_pillar_0': [(1270, 3120, 34, 62, .72, 0, 88)], 'B_pillar_2': [(1385, 4240, -5, 30, .8, 2, 3)],
+    'B_embers': [(1425, 2985, 1, 0), (1500, 3690, 1, 120, .85)],
+    'log': [(1275, 2925, 2, 78, .55), (1455, 3130, 3, -12, .5), (2270, 3270, 4, 24, .8), (2075, 3890, 4, -52, .75)],
+    # graves, east
+    'B_grave_0': [(2075, 2810, -7, 8, 1, 7, 4), (2375, 2860, -10, -12, 1, -9, 6), (2200, 3010, -6, 14, .95, 5, -11), (1290, 3650, -8, -16, 1, 8, 7)],
+    'B_grave_1': [(2215, 2790, -5, -5, 1, -6, -7), (2340, 3040, -12, 6, 1, 10, 9), (1420, 3745, -9, 10, .95, -11, -4)],
+    'B_grave_2': [(2065, 2985, -10, -9, 1, 11, 3), (2480, 3010, -7, 11, 1, 4, -8), (1180, 3780, -12, 4, 1, 6, 12)],
+    'B_cross_0': [(2310, 2690, -4, 14, 1, 0, 8), (1385, 3590, -4, -18, 1, 5, -9)], 'B_cross_1': [(2145, 3165, -4, -12, 1, -4, 6), (2465, 2810, -6, 22, .95, 0, -12)],
+    'B_fence_rot': [(1985, 2700, -2, 86), (1992, 2975, -2, 94), (1600, 3330, -2, 82), (1612, 3590, -3, 97), (2010, 3640, -3, 84)], 'B_fence_3': [(2000, 3335, -14, 88, 1, 0, 9)],
+    'B_cart_broken': [(2150, 3520, 0, 12)],
+    'B_ribs': [(1560, 2905, 0, 205, 1.1), (2235, 3390, 0, 178, 1.1), (1455, 4010, 0, 232, 1.1)], 'B_skull': [(1330, 3040, 0, -20, 1.2), (1965, 3115, 0, -62, 1.2), (1640, 3160, 0, -35, 1.15), (1560, 3780, 0, -50, 1.2)], 'B_bones': [(2420, 3190, 0, 40), (1115, 3010, 0, 0, .9)],
+    'S_tree_stump_01': [(1560, 3235, -4, 40, .8), (2590, 2890, -4, 200, .9)], 'S_root_cluster_01': [(2110, 3120, -6, 20, .8), (1160, 2700, -6, 130, .8)],
+    'B_signpost': [(1975, 3800, -3, 30, 1, 0, 7)],
+}
+# Bare earth: place, reach. Water after the rain: place, how long and wide, turn. Dead leaves lie under the trees of the scene.
+TRODDEN = [(1440, 2950, 210), (1440, 2720, 190), (1030, 2950, 130), (2230, 2920, 130), (2420, 2950, 110), (2080, 2900, 110), (2150, 3520, 210), (1500, 3690, 150), (1330, 3700, 170), (1950, 2640, 130), (1640, 2640, 120), (1620, 3150, 120), (1960, 3400, 130), (1600, 4010, 150), (1330, 3260, 110), (2330, 3420, 110)]
+POOLS = [(1955, 2830, 62, 34, 70), (1620, 2990, 70, 38, 100), (1745, 3120, 58, 26, 85), (1870, 3330, 64, 30, 95), (1530, 3440, 80, 46, 40), (2250, 3150, 62, 40, 10), (2035, 3560, 60, 30, 75), (1690, 3700, 78, 36, 120), (1240, 3540, 84, 50, 25), (1780, 2870, 40, 20, 80), (2440, 3560, 90, 55, 150), (1640, 4120, 74, 36, 110), (1800, 2610, 46, 24, 90)]
+
+
+def rough(x, y, size, seed=0):
+    """Smooth noise over the ground, 0 to 1: the same for a picture's dots and a blade's foot."""
+    import numpy as np
+    x, y = np.asarray(x, float) / size + seed * 7.3, np.asarray(y, float) / size - seed * 3.1
+    i, j = np.floor(x), np.floor(y)
+    fx, fy = x - i, y - j
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    h = lambda a, b: np.mod(np.sin(a * 127.1 + b * 311.7 + seed * 74.7) * 43758.5453, 1)
+    return (h(i, j) * (1 - fx) + h(i + 1, j) * fx) * (1 - fy) + (h(i, j + 1) * (1 - fx) + h(i + 1, j + 1) * fx) * fy
+
+
+def field(x, y, trees=()):
+    """The far bank's ground: how bare, how leaf-strewn, how wet, each 0 to 1."""
+    import numpy as np
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    S = lambda a, b, t: (lambda q: q * q * (3 - 2 * q))(np.clip((t - a) / (b - a), 0, 1))
+    far = S(2440, 2640, y)
+    torn = rough(x, y, 95, 1) * .55 + rough(x, y, 38, 2) * .3 + rough(x, y, 15, 3) * .15
+    wide = rough(x, y, 330, 4) * .6 + rough(x, y, 140, 5) * .4
+    bare = S(.56, .70, wide * .7 + torn * .3)
+    for a, b, r in TRODDEN:
+        bare = np.maximum(bare, S(1.25, .55, np.hypot(x - a, y - b) / r + (torn - .5) * 1.3))
+    leaves = S(.60, .74, rough(x, y, 260, 6) * .6 + torn * .4) * .8
+    for a, b in trees:
+        leaves = np.maximum(leaves, S(1.2, .35, np.hypot(x - a, y - b) / 250 + (torn - .5) * 1.4))
+    pool = np.zeros_like(x)
+    for a, b, l, w, t in POOLS:
+        c, n = math.cos(math.radians(t)), math.sin(math.radians(t))
+        u, v = ((x - a) * c + (y - b) * n) / l, ((y - b) * c - (x - a) * n) / w
+        pool = np.maximum(pool, S(1.35, .55, np.hypot(u, v) + (torn - .5) * 1.1))
+    return bare * far, leaves * far, pool * far
+
+
+def bank(sets):
+    """The far bank: the groups of BANK, and the field between them grown unevenly."""
+    import random
+    import numpy as np
+    rng = random.Random(29)
+    OURS = ('B_arch', 'B_ivy', 'B_cross', 'B_fence_rot', 'B_cart_broken', 'B_ribs', 'B_skull', 'B_toadstools', 'B_flowers', 'B_embers')   # wild.py made these; they need no dyeing
+
+    def put(name, x, y, z=0, yaw=None, s=1, pitch=0, roll=0, sz=None):
+        src = None if name.startswith(('S_',) + OURS) else name
+        sets.setdefault(name, {'src': src, 'tint': None, 'at': []})['at'].append([x, y, z, rng.random() * 360 if yaw is None else yaw, s, sz or s, pitch, roll])
+    trees = [(p[0], p[1]) for n, v in sets.items() if n.startswith('tree') for p in v['at']]
+    solid = [(x, y, 75 if n.startswith(('B_ruin', 'B_grave', 'B_pillar', 'B_cart')) else 50) for n, at in BANK.items() for x, y, *_ in at if n.startswith('B_') and 'flower' not in n]
+    clear = lambda x, y, r=1.: all(math.hypot(x - a, y - b) > k * r for a, b, k in solid)
+    road = lambda x, y: 1660 < x < 1940 and y < 3620
+    # What the browser's rule laid here gives way to the groups: no boulder in a grave, no bush in the arch.
+    for n, v in sets.items():
+        if n.startswith(('S_rock', 'shrub', 'branches', 'fern', 'straw')):
+            v['at'] = [p for p in v['at'] if not (p[1] > 2520 and 900 < p[0] < 2700 and (not clear(p[0], p[1], 1.25) or road(p[0], p[1]) or 1290 < p[0] < 1600 and p[1] < 3000))]
+    for n in ('grass_a', 'grass_d', 'grass_e', 'straw_a', 'straw_b'):
+        at = np.array([p[:6] for p in sets[n]['at']], float)
+        if not len(at):
+            continue
+        x, y = at[:, 0], at[:, 1]
+        bare, leaves, pool = field(x, y, trees)
+        far, luck = y > 2500, rough(x * 31, y * 31, 7, 9)
+        high = rough(x, y, 210, 11) * .65 + rough(x, y, 70, 12) * .35   # short turf here, knee-high there
+        size = np.clip((high - .28) / .44, 0, 1)
+        keep = ~far | ((luck > bare * 1.15 - .02) & (luck > leaves * .75) & (pool < .25) & (luck < .5 + size))
+        at[:, 5] *= np.where(far, .42 + 1.0 * size, 1)
+        at[:, 4] *= np.where(far, .74 + .36 * size, 1)
+        sets[n]['at'] = at[keep].tolist()
+    for name, at in BANK.items():
+        for p in at:
+            put(name, *p)
+    for x, y in ((1225, 2745), (1180, 2770), (2150, 3050), (2085, 3130), (1590, 3270), (2570, 2925), (1290, 3300), (2310, 3300), (2045, 3850), (1120, 3460), (1610, 2710), (1100, 4010)):
+        put(f'B_toadstools_{rng.randrange(2)}', x + rng.uniform(-8, 8), y + rng.uniform(-8, 8), 0, None, rng.uniform(1.2, 1.7))
+    n = 0
+    while n < 95:   # pale flowers, in drifts
+        x, y = rng.uniform(300, 3300), rng.uniform(2560, 4700)
+        bare, _, pool = (float(v) for v in field(x, y))
+        if rough(x, y, 190, 14) > .70 and bare < .3 and pool < .1 and not road(x, y) and clear(x, y, .8):
+            put(f'B_flowers_{int(rough(x, y, 400, 15) > .6)}', x, y, 0, None, rng.uniform(1.0, 1.5))
+        n += rough(x, y, 190, 14) > .70
+    for _ in range(420):   # stones and twigs on the bare ground
+        x, y = rng.uniform(900, 2750), rng.uniform(2580, 4300)
+        if float(field(x, y)[0]) > .55 and not road(x, y):
+            put('S_namaqualand_stones_01_' + rng.choice('abcde'), x, y, -.5, None, rng.uniform(.22, .6)) if rng.random() < .8 else put('branches', x, y, 0, None, rng.uniform(.4, .8))
+    for a, b, yaw, half in ((1005, 2905, 88, 125), (985, 3190, 93, 125), (1070, 2660, 47, 120), (1265, 2735, 0, 100)):   # weeds along the walls' feet
+        for i in range(12):
+            d, t = rng.uniform(-half, half), math.radians(yaw)
+            k = rng.choice(('S_nettle_plant_tall_a', 'S_nettle_plant_medium_a', 'S_weed_plant_02_a', 'S_weed_plant_02_b', 'S_nettle_plant_tall_b'))
+            put(k, a + d * math.cos(t) - 48 * math.sin(t) * (1 if yaw < 90 else 1) * -1, b + d * math.sin(t) + 48 * math.cos(t) * .9, 0, None, rng.uniform(1.4, 2.6))
+
+
 def sheet(path, W, near, swell, relief, root, here):
     """The ground in view as a real surface: stones stand up, the river lies in its bed. Finer in the middle, where the eye is."""
     import numpy as np
@@ -335,6 +460,8 @@ def sheet(path, W, near, swell, relief, root, here):
             k = SPAN[n][0] * 100
             Z += bil(W[..., i], u, v, False) * (bil(relief(f'{root}/heights/{ids[n]}.png'), X / k, Y / k, True) - .6) * (4.5, 5, 4, 5.5, 3, 6, 1)[i]
     S = lambda a, b, t: (lambda q: q * q * (3 - 2 * q))(np.clip((t - a) / (b - a), 0, 1))
+    lie = field(X, Y)[2]
+    Z = Z * (1 - lie * .8) - 3.2 * lie
     Z -= 17 * S(.3, .85, bil(near, u, v, False))
     deep = S(.42, .56, bil(W[..., 7], u, v, False))
     Z = Z * (1 - deep) - 17 * deep
@@ -700,6 +827,8 @@ def people(root):
                 k, metal = (.72, .72, .74), .75
             elif name.startswith('kite'):
                 k, metal = ((.34, .30, .25), .5) if 'body' in name else ((1.5, 1.45, 1.4), .6)
+            elif 'cowl' in name:
+                k = (6.2, 5.2, 4.2)   # worn brown wool, to part from the dark behind it
             elif 'gravewarden' in name and any(s in name for s in STEEL):
                 k, metal = (3.4, 3.35, 3.3), .6
             E.set_material_instance_vector_parameter_value(i, 'BaseColorFactor', U.LinearColor(*k, 1))
@@ -940,7 +1069,7 @@ return keep > InterleavedGradientNoise(Parameters.SvPosition.xy, ResolvedView.St
     m.set_editor_property('tangent_space_normal', False)
     m.set_editor_property('used_with_nanite', True) if 'used_with_nanite' in dir(m) else None
     ins = {'V': (X(m, 'VertexNormalWS', -900, 300), ''), 'P': (X(m, 'WorldPosition', -900, 0), ''), 'T': (X(m, 'Time', -900, 100), '')}
-    for k in 'ABC':
+    for k in 'ABCD':
         ins['G' + k] = (X(m, 'TextureObject', texture=asset(f'{TEX}/T_ground_{k}'), sampler_type=ST.SAMPLERTYPE_LINEAR_COLOR), '')
     lays = GROUNDS[:7] + ['leaves']
     for n in lays:
@@ -954,19 +1083,23 @@ return keep > InterleavedGradientNoise(Parameters.SvPosition.xy, ResolvedView.St
     code = f"""
 float2 p = P.xy, dx = ddx(p), dy = ddy(p), g = (p - float2({CX - WINDOW / 2}, {CY - WINDOW / 2})) / {WINDOW}.0;
 float4 a = Texture2DSampleLevel(GA, View.MaterialTextureBilinearClampedSampler, g, 0), b2 = Texture2DSampleLevel(GB, View.MaterialTextureBilinearClampedSampler, g, 0), n = Texture2DSampleLevel(GC, View.MaterialTextureBilinearClampedSampler, g, 0);
+float4 far = Texture2DSampleLevel(GD, View.MaterialTextureBilinearClampedSampler, g, 0);   // the bank beyond: dead leaves, puddles, how dry the grass is, how far over we are
 float wet = b2.a;
 a.g += wet;
 float4 c_c = 0; float3 c_f = 0; float c_s = 0; float4 o_c = 0; float3 o_f = 0; float o_s = 0;
 """ + ''.join(lay(n, ('a.r', 'a.g', 'a.b', 'a.a', 'b2.r', 'b2.g', 'b2.b')[i], 'c_') for i, n in enumerate(GROUNDS[:7])) + """
 c_c /= max(c_s, 1e-4); c_f /= max(c_s, 1e-4);
-float cover = saturate(n.r + (0.5 - c_f.z) * 0.5 - 0.1) * (1 - wet);
-""" + lay('mud', 'cover * step(0.5, n.b)', 'o_') + lay('leaves', 'cover * step(n.b, 0.5)', 'o_') + """
+float cover = saturate(n.r + (0.5 - c_f.z) * 0.5 - 0.1) * (1 - wet), strewn = far.r * smoothstep(0.15, 0.6, far.r + (0.5 - c_f.z) * 0.6);
+cover = lerp(cover, max(cover * 0.5, strewn), far.a);
+""" + lay('mud', 'cover * step(0.5, n.b) * (1 - strewn)', 'o_') + lay('leaves', 'cover * max(step(n.b, 0.5), strewn)', 'o_') + """
 if (o_s > 0) { c_c = lerp(c_c, o_c / o_s, cover); c_f = lerp(c_f, o_f / o_s, cover); }
 float3 land = c_c.rgb * (0.55 + 0.8 * n.g) * (0.7 + 0.45 * c_f.z);
-land = lerp(land, float3(0.5, 0.95, 0.4) * dot(land, float3(0.4, 0.5, 0.1)) * 1.25, (1 - cover * 0.6) * a.r * 0.6);
+float3 turf = lerp(float3(0.5, 0.95, 0.4), lerp(float3(0.55, 0.86, 0.42), float3(1.15, 0.95, 0.52), far.b), far.a);   // beyond the river it is half straw
+land = lerp(land, turf * dot(land, float3(0.4, 0.5, 0.1)) * 1.25, (1 - cover * 0.6) * a.r * 0.6);
 float2 slope = c_f.xy; R = c_c.a; Spec = 0.35;
 // After rain: the low joints and worn hollows of stone hold water, and darken.
 float stone = saturate(a.a + b2.r), pool = smoothstep(0.42, 0.72, n.b * 0.6 + n.g * 0.5 + (0.5 - c_f.z) * 0.35) * stone * (1 - cover);
+pool = max(pool, smoothstep(0.42, 0.58, far.g + (0.5 - c_f.z) * 0.22)); slope *= 1 - 0.9 * smoothstep(0.35, 0.6, far.g); land *= (1 - 0.45 * smoothstep(0.05, 0.5, far.g)) * (1 - 0.34 * far.a * saturate(a.g + cover * 0.7) * (1 - a.a));   // standing water, and the wet earth round it
 land *= 1 - 0.3 * stone - 0.25 * pool; R = lerp(R * lerp(1, 0.72, stone), 0.13, pool * 0.85); slope *= 1 - 0.6 * pool; Spec = lerp(Spec, 0.5, stone);
 float bank = smoothstep(0.03, 0.55, n.a), deep = smoothstep(0.45, 0.62, wet + (n.b - 0.5) * 0.1);
 land *= 1 - 0.62 * bank; R = lerp(R, 0.3, bank * 0.8);
@@ -991,6 +1124,23 @@ float2 w = Texture2DSample(W, {S}, p / 210 + float2(T * 0.03, T * 0.02)).rg + Te
 return normalize(float3(w * 0.1, 1));""", {'P': (X(m, 'WorldPosition', -900, 0), ''), 'T': (X(m, 'Time', -900, 100), ''), 'W': (X(m, 'TextureObject', texture=asset(f'{TEX}/T_mud_N'), sampler_type=ST.SAMPLERTYPE_NORMAL), '')}, {'return': 3})
     join(e, 'return', MP.MP_NORMAL) if E.connect_material_property(e, 'return', MP.MP_NORMAL) else join(e, '', MP.MP_NORMAL)
     join(X(m, 'Constant3Vector', constant=U.LinearColor(.006, .014, .017, 1)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant', r=.12), '', MP.MP_ROUGHNESS)
+    finish(m)
+
+    # Low mist: one sheet a hand above the water and the hollows, thick and thin by noise that drifts, gone where anything comes near it.
+    m = fresh('M_Mist')
+    m.set_editor_properties({'blend_mode': U.BlendMode.BLEND_TRANSLUCENT, 'shading_model': U.MaterialShadingModel.MSM_UNLIT, 'two_sided': False})
+    e = custom(m, NOISE + f"""
+float2 g = (P.xy - float2({CX - WINDOW / 2}, {CY - WINDOW / 2})) / {WINDOW}.0;
+float river = Texture2DSampleLevel(GC, View.MaterialTextureBilinearClampedSampler, g, 3).a, land = Texture2DSampleLevel(GD, View.MaterialTextureBilinearClampedSampler, g, 4).a;
+float2 q = P.xy + float2(T * 9, -T * 5);
+float a = f.b(float3(q / 340, T * 0.03)), b = f.b(float3((P.xy - float2(T * 6, T * 11)) / 120, 4 + T * 0.05));
+float low = smoothstep(0.48, 0.74, f.b(float3(P.xy / 620, 9)));
+float thick = smoothstep(0.34, 0.78, a * 0.62 + b * 0.38) * max(smoothstep(0.1, 0.7, river) * 0.9, low * land * 0.34);
+float2 edge = smoothstep(0, 0.18, UV) * smoothstep(1, 0.82, UV);
+return thick * edge.x * edge.y * 0.62;""", {'P': (X(m, 'WorldPosition', -900, 0), ''), 'T': (X(m, 'Time', -900, 100), ''), 'UV': (X(m, 'TextureCoordinate', -900, 200), ''), 'GC': (X(m, 'TextureObject', texture=asset(f'{TEX}/T_ground_C'), sampler_type=ST.SAMPLERTYPE_LINEAR_COLOR), ''), 'GD': (X(m, 'TextureObject', texture=asset(f'{TEX}/T_ground_D'), sampler_type=ST.SAMPLERTYPE_LINEAR_COLOR), '')}, {'return': 1})
+    fade = X(m, 'DepthFade', -200, 0, fade_distance_default=38)
+    E.connect_material_expressions(e, '', fade, 'Opacity') or say('not joined', 'mist')
+    join(fade, '', MP.MP_OPACITY), join(X(m, 'Constant3Vector', constant=U.LinearColor(.14, .2, .27, 1)), '', MP.MP_EMISSIVE_COLOR)
     finish(m)
 
     # Fire: the browser's own flame (realm3d/flames.ts), on a card that faces the lens.
@@ -1042,7 +1192,7 @@ return smoothstep(edge, edge - 0.12, d) * 0.9;""", {'UV': (X(m, 'TextureCoordina
         join(custom(m, 'return Side < 0 ? 1 : 0;', {'Side': (X(m, 'TwoSidedSign', -700, 0), '')}, {'return': 1}), '', MP.MP_OPACITY_MASK)
         # Pushed back behind the body, so that only what shows past its edge is seen and not every fold; less so near the ground, or it would sink.
         place = X(m, 'WorldPosition', -700, 300, world_position_shader_offset=U.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
-        join(custom(m, 'return normalize(N) * 2.2 + ResolvedView.ViewForward * clamp((P.z - 8) * 1.1, 0, 35);', {'N': (X(m, 'VertexNormalWS', -700, 200), ''), 'P': (place, '')}, {'return': 3}), '', MP.MP_WORLD_POSITION_OFFSET)
+        join(custom(m, 'return normalize(N) * 1.1 + ResolvedView.ViewForward * clamp((P.z - 8) * 1.1, 0, 35);', {'N': (X(m, 'VertexNormalWS', -700, 200), ''), 'P': (place, '')}, {'return': 3}), '', MP.MP_WORLD_POSITION_OFFSET)
         finish(m)
     lib.save_directory(MAT, only_if_is_dirty=True, recursive=True)
     say('materials made')
@@ -1052,6 +1202,7 @@ return smoothstep(edge, edge - 0.12, d) * 0.9;""", {'UV': (X(m, 'TextureCoordina
 MOON = {'from': (-26, -12, 27), 'colour': (.42, .6, 1), 'lux': 9.5}
 WARM, FIRE, RUNE = (1, .40, .11), (1, .32, .07), (.25, .6, 1)
 EXPOSURE = 0.3
+PEOPLE = 3.0   # lux, of the soft light that falls on people alone
 LENS = {'yaw': -135, 'pitch': -50, 'fov': 20, 'across': 2500, 'at': (1800, 1400, 60)}
 
 
@@ -1150,9 +1301,26 @@ def place(root):
     s.set_actor_label('Moon thrown back by the mist')   # so that what turns from the moon still shows its shape
     c = s.get_component_by_class(U.DirectionalLightComponent)
     c.set_mobility(U.ComponentMobility.MOVABLE)
-    c.set_intensity(1.1)
+    c.set_intensity(1.7)
     c.set_light_color(C(.34, .55, 1, 1))
     c.set_editor_properties({'cast_shadows': False, 'specular_scale': 0, 'volumetric_scattering_intensity': 0, 'affect_global_illumination': False} if hasattr(c, 'affect_global_illumination') else {'cast_shadows': False, 'specular_scale': 0, 'volumetric_scattering_intensity': 0})
+    # On people only, from the eye's own side and low: whoever fights shows legs and face, near the hero or not.
+    s = actors.spawn_actor_from_class(U.DirectionalLight, V(CX, CY, 3000), U.MathLibrary.find_look_at_rotation(V(24, 15, 15), V(0, 0, 0)))
+    s.set_actor_label('On people, from the eye')
+    c = s.get_component_by_class(U.DirectionalLightComponent)
+    c.set_mobility(U.ComponentMobility.MOVABLE)
+    c.set_intensity(PEOPLE)
+    c.set_light_color(C(.92, .88, .8, 1))
+    c.set_editor_properties({'cast_shadows': False, 'specular_scale': .2, 'volumetric_scattering_intensity': 0, 'affect_translucent_lighting': False, 'lighting_channels': U.LightingChannels(channel0=False, channel1=True, channel2=False)})
+    for x, y, *_ in d['sets'].get('B_embers', {'at': []})['at']:
+        lamp('Embers', (x, y, 75), 15, FIRE, 1350, False, 25)
+    for name, at, size in (('River mist', (1800, 2230, 26), (64, 9)), ('Mist in the hollows', (1800, 3650, 34), (56, 24))):
+        m = actors.spawn_actor_from_class(U.StaticMeshActor, V(*at))
+        m.set_actor_label(name)
+        m.static_mesh_component.set_static_mesh(asset('/Engine/BasicShapes/Plane'))
+        m.static_mesh_component.set_material(0, asset(f'{MAT}/M_Mist'))
+        m.static_mesh_component.set_cast_shadow(False)
+        m.set_actor_scale3d(V(*size, 1))
     s = actors.spawn_actor_from_class(U.SkyLight, V(CX, CY, 2000))
     s.set_actor_label('Night sky')
     c = s.light_component
@@ -1227,9 +1395,9 @@ def town(root, out):
         for x in (x0 + 5, x0 + a * TILE - 5):
             add(x - 6, y0, x + 6, y0 + long, 150)
 
-    soft = ('grass', 'straw', 'fern', 'branches', 'log', 'shrub', 'B_bridge', 'B_bones', 'S_namaqualand', 'S_wooden_broom', 'S_wooden_bucket', 'S_wooden_stool', 'S_jug', 'S_wooden_bowl', 'S_wicker', 'S_ceramic', 'S_wooden_lantern') + tuple('S_' + k for k in LEAFY)
+    soft = ('grass', 'straw', 'fern', 'branches', 'log', 'shrub', 'B_bridge', 'B_bones', 'B_ribs', 'B_skull', 'B_toadstools', 'B_flowers', 'B_ivy', 'S_namaqualand', 'S_wooden_broom', 'S_wooden_bucket', 'S_wooden_stool', 'S_jug', 'S_wooden_bowl', 'S_wicker', 'S_ceramic', 'S_wooden_lantern') + tuple('S_' + k for k in LEAFY)
     for name, s in d['sets'].items():
-        if name.startswith(soft) or not s['at']:
+        if name.startswith(soft) and name != 'log' or not s['at']:
             continue
         j, data = read_glb(source(f'{root}/ue', name))
         corners = []
@@ -1240,6 +1408,20 @@ def town(root, out):
             q = np.frombuffer(data, '<f4', a['count'] * step - step + 3, v.get('byteOffset', 0) + a.get('byteOffset', 0))
             corners.append(q[np.arange(a['count'])[:, None] * step + np.arange(3)])
         q = np.concatenate(corners) * 100
+        if name.startswith(('B_arch', 'B_ruin', 'B_fence_rot', 'B_cart_broken', 'B_pillar', 'B_grave', 'B_cross', 'log')):   # these lie and lean, and one may walk under an arch: a box for each half metre of them
+            for x, y, z, yaw, k, _, *more in s['at']:
+                if name == 'log' and k < .4 or not near(x, y):
+                    continue
+                p, r, t = (math.radians(v) for v in (*(more or (0, 0)), yaw))
+                sp, cp, sr, cr, sy, cy = math.sin(p), math.cos(p), math.sin(r), math.cos(r), math.sin(t), math.cos(t)
+                axes = np.array([(cp * cy, cp * sy, sp), (sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -sr * cp), (-(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp)])
+                w = q[:, [0, 2, 1]] * k @ axes + (x, y, z)
+                w = w[(w[:, 2] > 18) & (w[:, 2] < 110)]
+                for a in np.unique(np.floor(w[:, :2] / 50), axis=0) if len(w) else ():
+                    c = w[(np.floor(w[:, :2] / 50) == a).all(1)]
+                    if len(c) > 2 and np.ptp(c[:, 0]) + np.ptp(c[:, 1]) > 8:
+                        add(c[:, 0].min(), c[:, 1].min(), c[:, 0].max(), c[:, 1].max(), 250)
+            continue
         q = q[(q[:, 1] > 15) & (q[:, 1] < 110)]
         if not len(q):
             continue

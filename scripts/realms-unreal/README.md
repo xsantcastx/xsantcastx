@@ -87,6 +87,29 @@ building scans' own height pictures, into `ue/fine/`: 40,000 to 2.1 million tria
 
 ![Ember Isle in Unreal, fourth pass](shots/ember-isle-04.jpg)
 
+## The far bank
+
+Beyond the river the dead walk, so that is where a player looks longest. `BANK` in `lay_out.py` lists every group by place: a
+chapel's corner with its arch down and a dying fire in it, two small graveyards, rotten fences, a wrecked cart, bones, logs,
+toadstools. Tall things stand west of the path or well east of it, where they cannot hide a fight. `field` says how bare,
+leaf-strewn and wet each spot of ground is; the ground's pictures, the grass and the flowers all ask it, so they agree.
+
+| What | From |
+| --- | --- |
+| Ruined walls, pillars, graves, fence, signpost, bones, cart | our own models, exported from the browser game, carved by `detail.py` |
+| Arch, crosses, rotten fence, skull, ribs, toadstools, flowers, embers, ivy; the cart's lost wheel and sacks | our own, modelled by `wild.py` |
+| Logs, twigs, grass, trees | the browser game's props, as before |
+| `tree_stump_01`, `root_cluster_01`, `rock_moss_set_02`, `namaqualand_stones_01`, `nettle_plant`, `weed_plant_02` | Poly Haven, CC0 |
+
+Order: `wild.py` (all but ivy), `prep`, `detail.py built B_arch B_ruin_0 ...`, `wild.py <data> ivy` (it climbs the carved stone), then
+`import`, `place`, and `town` for what is solid. Anything that lies or leans is solid by half metres, so one can walk under the arch.
+
+`M_Mist` is one drifting sheet over the river and the hollows. `PEOPLE` is a soft light that falls on people alone, from the
+eye's side. With all of it, over three minutes at the far bank on the same MacBook (1920x1080, drawn at half size, held to 60):
+60.0 frames a second on average, 57.6 for the slowest hundredth (2027-01-01).
+
+![Further along the path](shots/play-7-further-on.jpg)
+
 ## Playing it
 
 Double-click `play.command`, put beside the project folder (on the owner's Mac it is called `Play Eclipse Realms`). Left click walks

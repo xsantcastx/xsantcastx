@@ -1,7 +1,7 @@
 """
 bodies.py: the people of the first playable town, each joined into one skinned body with the clips it needs.
 
-  blender -b --factory-startup -P bodies.py -- <data folder>
+  blender -b --factory-startup -P bodies.py -- <data folder> [who ...]
 
 Reads models/characters, models/worn and the sword and shield; writes ue/people/P_<who>.glb. Clothes, body and clips share
 one set of 24 bones, so a body is its pieces joined; the browser's packed coordinates are undone by Blender's reader.
@@ -13,10 +13,11 @@ import sys
 import bpy
 import numpy as np
 
-ROOT = os.path.abspath(sys.argv[sys.argv.index('--') + 1])
+ROOT, *ONLY = sys.argv[sys.argv.index('--') + 1:]
+ROOT = os.path.abspath(ROOT)
 OUT = f'{ROOT}/ue/people'
 HERO = ['gravewarden_mail', 'gravewarden_legs', 'gravewarden_greaves', 'gravewarden_boots', 'gravewarden_chest', 'gravewarden_arms', 'gravewarden_gloves', 'gravewarden_belt', 'gravewarden_pauldrons',
-        'gravewarden_cape', 'hair_long_greasy', 'beard_stubble']
+        'gravewarden_cape', 'gravewarden_helm_cowl', 'beard_stubble']
 FOLK = [['smock_padded', 'trousers_cargo_jeans', 'boots_combat_black', 'hair_long_greasy', 'beard_full'], ['tshirt', 'trousers_cargo', 'boots_combat', 'gravewarden_cape', 'hair_slick'],
         ['jacket_field', 'trousers_cargo_jeans', 'boots_combat_black', 'hair_crop', 'beard_stubble'], ['smock_padded', 'gravewarden_legs', 'boots_combat', 'gravewarden_helm_cowl'],
         ['tshirt', 'gravewarden_legs', 'boots_combat_black', 'hair_shaved_sides', 'beard_full'], ['jacket_field', 'gravewarden_legs', 'boots_combat', 'gravewarden_cape', 'hair_slick_silver']]
@@ -77,6 +78,8 @@ def rags(mesh):
 
 
 def person(who, base, pieces, clips, steel=None, cloth=None):
+    if ONLY and who not in ONLY:
+        return
     bpy.ops.wm.read_factory_settings(use_empty=True)
     rig, meshes = bring(f'{ROOT}/models/characters/{base}.glb')
     keep = {}
@@ -148,7 +151,7 @@ for i, wear in enumerate(FOLK):
     person(f'P_folk{i}', 'player', wear, {'trader': {**EASE, 'talk': 'talk'}}, cloth=[(DYES[(i + k) % 6], 3.2) for k in range(5)])
 person('P_walker', 'walker', [], {'walker': {k: k for k in ('idle', 'walk', 'walk2', 'run', 'attack', 'hit', 'die', 'die_front')}})
 
-for name in ('sword', 'shield'):
+for name in ('sword', 'shield') if not ONLY else ():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     _, meshes = bring(f'{ROOT}/models/props/{name}.glb')
     bpy.ops.object.select_all(action='DESELECT')
