@@ -38,7 +38,11 @@ function roof(m: Mason, w: number, d: number, eave: number, rise: number, z: num
   // Under the eaves, the barge boards, the ridge.
   for (const u of [-0.5, 0.5]) for (const side of [1, -1]) for (let i = 0; i < 3; i++) { const e = Math.sign(u) * 0.03, p = at(u, i / 3, side, thick * 0.4), q = at(u, (i + 1) / 3, side, thick * 0.4); m.beam([p[0] + e, p[1], p[2]], [q[0] + e, q[1], q[2]], 0.09, stuff === 'thatch' ? 'thatch' : 'timber', 0.8, thick + 0.16); }
   for (let i = 0; i < seg; i++) { const p = at(i / seg - 0.5, 1, 1, thick + 0.03), q = at((i + 1) / seg - 0.5, 1, 1, thick + 0.03); m.beam(p, q, stuff === 'thatch' ? 0.42 : 0.24, stuff, 0.8, stuff === 'thatch' ? 0.2 : 0.13); }
-  for (const side of [1, -1]) { const p = at(-0.5, 0, side, 0), q = at(0.5, 0, side, 0), r = at(0.5, 1, side, 0), s = at(-0.5, 1, side, 0); if (side > 0) m.quad(q, p, s, r, 'planks', 0.4); else m.quad(p, q, r, s, 'planks', 0.4); }
+  // The boards under it sag with it, or they come up through the tiles.
+  for (const side of [1, -1]) for (let i = 0; i < seg; i++) for (let c = 0; c < 5; c++) {
+    const p = at(i / seg - 0.5, c / 5, side, 0), q = at((i + 1) / seg - 0.5, c / 5, side, 0), r = at((i + 1) / seg - 0.5, (c + 1) / 5, side, 0), e = at(i / seg - 0.5, (c + 1) / 5, side, 0);
+    if (side > 0) m.quad(q, p, e, r, 'planks', 0.4); else m.quad(p, q, r, e, 'planks', 0.4);
+  }
 }
 
 function chimney(m: Mason, x: number, z: number, y0: number, y1: number): void {

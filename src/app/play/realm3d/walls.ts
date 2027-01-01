@@ -16,7 +16,7 @@ const ROCKS = ['rock_b', 'rock_c', 'rock_d', 'rock_e'];
 const SOLID: ReadonlySet<Ground> = new Set<Ground>(['rock', 'wall', 'vinewall', 'drownwall', 'bark']);
 
 /** One tile of wall: `low` a broken stub; else its full height, capped, with a pier every so often. */
-function piece(kind: Ground, low: boolean, v: number): BufferGeometry {
+export function piece(kind: Ground, low: boolean, v: number): BufferGeometry {
   const m = new Mason(v * 13 + (low ? 5 : 1)), w = BUILT[kind]!, h = low ? 0.55 + 0.35 * m.rnd() : w.high;
   m.box(0, 0, 0, T + 0.01, h, T + 0.01, w.stuff, w.tint, { glow: -1 });
   if (low) for (let i = 0; i < 3; i++) m.box((m.rnd() - 0.5) * 0.5, h - 0.04, (m.rnd() - 0.5) * 0.5, 0.3 + m.rnd() * 0.25, 0.12 + m.rnd() * 0.22, 0.3 + m.rnd() * 0.2, w.stuff, w.tint, { turn: m.rnd() * 2, taper: 0.2 });
