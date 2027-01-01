@@ -19,6 +19,10 @@ Legend: `[x]` shipped · `[~]` in progress (branch named) · `[ ]` next · `[-]`
 > on main too: `market-presentation`, `play-update:103` (sells at the retired Vendor), `play-minigames:192` (the old
 > Enchanting list) and `play-loot:129` (an aura word in the side view).
 >
+> **2027-01-01, the interface packed for Unreal Engine** (owner: "Move to Unreal Engine 5.9"): `scripts/realms-unreal/ui/` exports the
+> item, spell and frame pictures, fonts, English and Spanish text tables, the item list and 22 measured screens; its README says how each
+> imports. Nothing is imported or tried in the engine yet. The 13 Ledger Catch fish, the last pixel items, got pictures here too.
+>
 > **2027-01-01, the UI wears the look of Diablo II: Resurrected (owner: "loop until we get the graphics right", "same for
 > the ui", "the inventory", "everything"):** carved stone frames, painted items (91 new ones, CC0 sources or our own
 > paintings), life and mana orbs with statues, one blood-red button per window, painted class portraits. Every window,
