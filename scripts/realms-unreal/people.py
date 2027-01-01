@@ -131,7 +131,7 @@ def scan(name, tile, tint, k=1.0, dirt=0.7, blood=0.0, metal=0.0, hem=0.35, roug
     return g.done(col, r, nrm, metal)
 
 
-def skin(name, tone, dead=0.0, grime=0.4, photo='old_caucasian_male/old_lightskinned_male_diffuse.png'):
+def skin(name, tone, dead=0.0, grime=0.4, photo='old_caucasian_male/old_lightskinned_male_diffuse.png', char=0.0):
     """MakeHuman's CC0 skin photograph. `dead` drains it: grey-green, bruised, veined, black at the hands and feet.
     The sculpt's masks (`wound`, `bone`, `deep`) open it to flesh and bone."""
     g = Nodes(name)
@@ -156,6 +156,19 @@ def skin(name, tone, dead=0.0, grime=0.4, photo='old_caucasian_male/old_lightski
         nrm = g.bump(vein, 0.0008, 0.5, nrm)
         col = g.mix(g.math('MULTIPLY', g.attr('ends'), 0.85), col, rgb('#120e0d'))                   # hands and feet gone black
         nrm = g.bump(g.noise(90, 6, 0.7), 0.0016, 0.6, nrm)                                       # dried, papery
+    if char:                                                       # burned: split like a log, raw red in the cracks, ash on top
+        nc = g.n('TexNoise'); g.put(nc.inputs['Vector'], g.obj); nc.inputs['Scale'].default_value = 7
+        sc = g.n('VectorMath', operation='SCALE'); g.put(sc.inputs[0], nc.outputs[1]); sc.inputs[3].default_value = 0.16
+        mp = g.n('VectorMath', operation='ADD'); g.put(mp.inputs[0], g.obj); g.put(mp.inputs[1], sc.outputs[0])
+        cr = None
+        for size_, wide in ((17, 0.05), (48, 0.06)):
+            vo = g.n('TexVoronoi', feature='DISTANCE_TO_EDGE'); g.put(vo.inputs['Vector'], mp.outputs[0]); vo.inputs['Scale'].default_value = size_
+            c_ = g.ramp(vo.outputs[0], 0.0, wide, 1, 0); cr = g.math('MAXIMUM', cr, g.math('MULTIPLY', c_, 0.6)) if cr else c_
+        burnt = g.math('MULTIPLY', g.ramp(g.noise(4, 7, 0.65, seed=44), 0.3, 0.5), char)
+        black = g.mix(g.ramp(g.noise(60, 6, 0.7, seed=5), 0.45, 0.75), rgb('#15110f'), rgb('#3a332e'))
+        black = g.mix(g.ramp(g.noise(13, 8, 0.7, seed=61), 0.55, 0.7, 0, 0.8), black, rgb('#8d857a'))     # ash
+        black = g.mix(g.math('MULTIPLY', cr, g.ramp(g.noise(5, 3, seed=71), 0.4, 0.6)), black, rgb('#6e1a0a'))
+        col = g.mix(burnt, col, black); nrm = g.bump(g.math('MULTIPLY', cr, burnt), -0.004, 0.9, nrm); rough = g.mix(burnt, rough, (0.82,) * 3)
     col = g.mix(g.attr('hollow'), col, g.mix(1.0, col, (0.16, 0.11, 0.1), 'MULTIPLY'))
     col = g.mix(g.ramp(g.noise(16, 7, seed=31), 0.5, 0.72, 0, grime), col, rgb('#1a130c'))
     w, b, d = g.attr('wound'), g.attr('bone'), g.attr('deep')
@@ -425,6 +438,21 @@ class Figure:
         bm.to_mesh(me); bm.free()
         o = util.apply_mod(o, 'SOLIDIFY', thickness=0.004, offset=1); util.shade_smooth(o); self.follow(o, 2); self.parts.append(o)
 
+    def crumple(self, o, amp=0.007):
+        """Long soft folds in a hood or a cape, running down the cloth, and small ones across them."""
+        if len(o.data.vertices) < 20000:
+            g = [x.name for x in o.vertex_groups]; o2 = util.apply_mod(o, 'SUBSURF', levels=1, render_levels=1)
+            for n in g[len(o2.vertex_groups):]:
+                o2.vertex_groups.new(name=n)
+            self.parts[self.parts.index(o)] = o2; o = o2
+        N = [v.normal.copy() for v in o.data.vertices]
+        for v, n in zip(o.data.vertices, N):
+            p = v.co; q = Vector((p.x * 13, p.y * 13, p.z * 4)); w = noise.noise(p * 7) * 1.2
+            a = 1 - abs(noise.noise(q + Vector((w, w, 0)))) * 2.4; b = noise.noise(Vector((p.x * 20, p.y * 20, p.z * 34)))
+            side = 1 if (p - self.ctx.head_c).dot(n) > 0 else -1              # inside and outside move together
+            v.co = p + n * side * amp * (max(a, -0.6) + 0.35 * b - 0.3)
+        util.shade_smooth(o)
+
     def strip(self):
         """Skin nobody can see goes: it could only poke through the clothes when they move."""
         import bmesh
@@ -572,6 +600,52 @@ def bone_walker():
     return F, anim.zombie_clips(1.0), False
 
 
+def ash_ghoul():
+    """Burned in the crypt and up again: small, bent double, long arms, all but naked, split black skin under ash."""
+    F = Figure({'height': 1.68, 'bulk': 0.72, 'gaunt': 1.0, 'hunch': 1.0, 'head_forward': 0.07, 'asym': 0.7, 'arm_len': 1.16, 'rot': 1.0,
+                'jaw_open': 0.9, 'nose_gone': 1.0, 'lipless': 1.0, 'veteran': 0.0, 'seed': 19, 'mh': {'muscle': 0.45, 'weight': 0.0, 'age': 0.7}})
+    F.M.update(skin=skin('skin', '#c9b39c', dead=1.0, grime=0.5, char=1.0),
+               rag=scan('rag:hessian_230', 0.35, '#1d1815', dirt=0.9, blood=0.5, hem=0.7),
+               leather=scan('strap:brown_leather', 0.4, '#1c130e', dirt=0.7, rough=(0.5, 0.85)),
+               rust=scan('rust:rusty_metal_02', 0.5, '#4a3226', dirt=0.5, metal=0.6, rough=(0.5, 0.9)),
+               eyes=glow('eyes', '#ff7a2a', 1.6))
+    F.body.data.materials.clear(); F.body.data.materials.append(F.M['skin'])
+    F.skirt('rag', 0.44, hem=1.08, gap=24, folds=11, rag=1.0, seed=12)
+    F.belt(tail=0.16, dz=0.015, w=0.03)
+    F.add('shackles', mat='rust')
+    F.add('eyes', mat='eyes')
+    F.finer(1)
+    sculpt_dead(F, [{'at': 'chest', 'x': -0.07, 't': 0.42, 'r': 0.11}, {'at': 'chest', 'x': 0.3, 't': 0.7, 'r': 0.09},
+                    {'at': 'forearm.R', 't': 0.55, 'len': 0.11, 'to': (-0.4, -1, 0), 'bone': 0.011, 'depth': 0.03},
+                    {'at': 'shin.L', 't': 0.45, 'len': 0.12, 'to': (0, -1, 0), 'bone': 0.016, 'depth': 0.022},
+                    {'at': 'upper_arm.L', 't': 0.4, 'len': 0.08, 'to': (1, -0.4, 0.2), 'bone': 0.015, 'depth': 0.03}], ribs=0.0055, seed=8)
+    return F, anim.runner_clips(), False
+
+
+def bone_priest():
+    """Buried in his vestments: tall, a torn hooded robe to the ground, a stole, wrapped hands. He raises the others."""
+    F = Figure({'height': 1.92, 'bulk': 0.84, 'gaunt': 1.0, 'hunch': 0.35, 'head_forward': 0.03, 'asym': 0.5, 'arm_len': 1.08, 'rot': 1.0,
+                'jaw_open': 0.3, 'nose_gone': 1.0, 'lipless': 1.0, 'veteran': 0.0, 'seed': 41, 'mh': {'muscle': 0.25, 'weight': 0.05, 'age': 0.95}})
+    F.M.update(skin=skin('skin', '#cfc8ba', dead=1.0, grime=0.6),
+               robe=scan('robe:rough_linen', 0.35, '#3f1416', dirt=0.95, blood=0.5, hem=0.6),
+               hood=scan('hood:hessian_230', 0.35, '#1f181a', dirt=0.8, hem=0.9),
+               stole=scan('stole:rough_linen', 0.3, '#8b7a55', dirt=0.8, blood=0.7, hem=0.6),
+               wrap=scan('wrap:hessian_230', 0.3, '#57493a', dirt=0.8, blood=0.6),
+               leather=scan('strap:brown_leather', 0.4, '#2e1d12', dirt=0.6, rough=(0.45, 0.8)),
+               eyes=glow('eyes', '#8fd0ff', 1.6))
+    F.body.data.materials.clear(); F.body.data.materials.append(F.M['skin'])
+    F.skirt('robe', 1.0, hem=1.9, gap=3, folds=23, rag=0.9, seed=15)
+    F.garment('robe', 0.026, sleeve=0.7)
+    F.apron('stole', 0.78, wide=0.42, seed=7); F.belt(tail=0.35)
+    F.add('hood', mat='hood', sim=True, skirt=1.5, skirt_y=1.2, hem=-84, rag=0.9, push=0.03, mantle=True, scale=0.84, depth=0.05, droop=0.015, peak=1.0, creases=2.0)
+    F.crumple(F.parts[-1]); F.crumple(F.parts[-2])
+    F.add('wraps', mat='wrap', limbs=[['forearm.R', 0.55, 0.98], ['forearm.L', 0.55, 0.98]], w=0.04, seed=6)
+    F.add('eyes', mat='eyes')
+    F.finer(1)
+    sculpt_dead(F, [{'at': 'forearm.L', 't': 0.8, 'len': 0.05, 'to': (0.4, -1, 0), 'bone': 0.011, 'depth': 0.02}], seed=4)
+    return F, anim.zombie_clips(1.25), False
+
+
 LIVING = {'veteran': 0.25, 'asym': 0.5}
 JARTUR = '../../skins02/skins/jartur69_old_slavic_male_with_genitals_and_beard/Jartur_old_Slavic_Male_with_Genitals_and_beard_lsdif.png'
 
@@ -614,7 +688,8 @@ def hooded():
     F.garment('hose', 0.014, legs=0.97, frames=30)
     F.skirt('tunic', 0.46, hem=1.35, seed=9, rag=0.3)
     F.garment('tunic', 0.024, sleeve=0.9)
-    F.add('hood', mat='hood', sim=True, skirt=1.5, skirt_y=1.2, hem=-88, rag=0.3, push=0.034, mantle=True, scale=0.88, depth=0.03, droop=0.02)
+    F.add('hood', mat='hood', sim=True, skirt=1.5, skirt_y=1.2, hem=-82, rag=0.5, push=0.03, mantle=True, scale=0.82, depth=0.03, droop=0.01, peak=0.9, creases=2.0)
+    F.crumple(F.parts[-1]); F.crumple(F.parts[-2])
     F.belt(tail=0.2); F.shoes('leather', top=0.45)
     return finish(F)
 
@@ -629,7 +704,7 @@ def woman():
     return finish(F)
 
 
-WHO = {'bone_walker': bone_walker, 'keeper': keeper, 'hooded': hooded, 'woman': woman}
+WHO = {'bone_walker': bone_walker, 'ash_ghoul': ash_ghoul, 'bone_priest': bone_priest, 'keeper': keeper, 'hooded': hooded, 'woman': woman}
 
 
 def tousle(F, colour, count=26, length=(0.05, 0.16), seed=3):
