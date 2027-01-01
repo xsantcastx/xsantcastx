@@ -76,17 +76,28 @@ building scans' own height pictures, into `ue/fine/`: 40,000 to 2.1 million tria
 
 ## Playing it
 
-The game's own code is C++ in the project's `Source/EclipseRealms/Realms/`: `RealmsGame` (who is in town, camera, clicks, health
-bars, the play setting), `RealmsBody` (anyone who walks, fights and falls), `RealmsAnim` (one clip fading into the next) and
-`RealmsBlood`. The module also needs `Json`, `JsonUtilities` and the folder on its include path. Start the level with
-`?game=/Script/EclipseRealms.RealmsGame`.
+Double-click `play.command`, put beside the project folder (on the owner's Mac it is called `Play Eclipse Realms`). Left click walks
+and attacks, the wheel zooms, Esc closes.
 
-- Left click walks there, or attacks one of the dead; held down, the hero follows the pointer.
-- `-RealmsProof -RealmsShots=<folder>` plays by itself: it clicks over the bridge, fights one of the dead to the end, writes
-  `REALMS` lines to the log, takes the four pictures below and quits. `-RealmsNear=3` brings the camera closer.
+The game's own code is C++ in the project's `Source/EclipseRealms/Realms/`: `RealmsGame` (who is in town, camera, clicks, health bars,
+falling and waking, the play setting), `RealmsBody` (anyone who walks, fights and falls), `RealmsAnim` (one clip fading into the next),
+`RealmsBlood` (drops, sparks, stains) and `RealmsVeil` (houses in front of the hero wear thin). The module also needs `Json`,
+`JsonUtilities`, `SlateCore` and the folder on its include path. Start the level with `?game=/Script/EclipseRealms.RealmsGame`.
+
+- `-RealmsProof -RealmsShots=<folder>` plays by itself. Its hand sends the window the same move, press, wheel and key events that Slate
+  gets from a mouse, so the pointer, the camera and the clicks are all tried: over the bridge, one of the dead fought to the end, a fall to
+  the next, waking at the hearth, and Esc. It writes `REALMS` lines to the log and takes the five `play-*` pictures. With
+  `-RenderOffScreen` no window appears.
+- `-RealmsX= -RealmsY=` start somewhere else, `-RealmsNear=3` brings the camera closer, `-RealmsFree` lifts the limit of 60 frames.
 - The dead have the Bone Walker's life, blow, pace and sight from `creatures.json`. The hero's life (160) and blow (28 to 36) stand
   for middling gear in `keeper-combat.ts`; they are set in `town()`.
-- People get a light of their own (lighting channel 1), so that they read at night without lighting the ground.
+- The hero carries two lights: one that falls on people only (lighting channel 1), and a pool some eight metres across with shadows.
+  Everyone has a cold edge (`M_Rim`, an overlay); a foe under the pointer a warm outline (`M_Outline`, the same body swollen, seen from within).
+- A house gets its cut-out materials (`MI_*_thin`) only while it stands between the camera and the hero: cut-outs cost more to draw.
+
+Speed on a MacBook Air M5 (no fan), 1920x1080, with everyone in town: with the limit of 60 it held 60.0 frames a second for four minutes
+on the far bank (slowest 1%: 57). Without the limit it fell from 85 to 71 as macOS's own heat reading went from 1 to 2
+(`notifyutil -g com.apple.system.thermalpressurelevel`): the graphics chip slows by a fifth when warm.
 
 ![In the square](shots/play-1-town.jpg)
 ![In the fight](shots/play-3-fight.jpg)

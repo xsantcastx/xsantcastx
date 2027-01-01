@@ -705,6 +705,14 @@ NOISE = """struct F { float h(float3 p) { p = frac(p * 0.1031); p += dot(p, p.yz
 """
 
 
+# How much is kept of what stands near the line from the play camera to the hero, 51 m off; `off` is the way from that line.
+VEIL = """
+float3 look = ResolvedView.ViewForward, to = P - Eye; float deep = dot(to, look), off = length(to - look * deep);
+float before = dot(P.xy - (Eye + look * 5100).xy, -normalize(look.xy));   // how far in front of the hero, along the ground
+float keep = deep < 3600 || deep > 5250 || before < 14 ? 1 : lerp(0.12, 1, smoothstep(130, 330, off));
+"""
+
+
 def materials():
     import unreal
     U, E, lib = unreal, unreal.MaterialEditingLibrary, unreal.EditorAssetLibrary
@@ -747,15 +755,17 @@ def materials():
         E.recompile_material(m)
 
     # What is built: one scan a stuff, times the dye in the spare UV sets.
-    m = fresh('M_Stuff')
-    m.set_editor_property('used_with_instanced_static_meshes', True)
-    tex = {}
-    for p, t, st in (('Colour', 'T_wall_blocks_C', ST.SAMPLERTYPE_COLOR), ('Normal', 'T_wall_blocks_N', ST.SAMPLERTYPE_NORMAL), ('Arm', 'T_wall_blocks_M', ST.SAMPLERTYPE_MASKS)):
-        tex[p] = X(m, 'TextureSampleParameter2D', -700, 0, parameter_name=p, texture=asset(f'{TEX}/{t}'), sampler_type=st)
-    u1, u2 = X(m, 'TextureCoordinate', -900, 0, coordinate_index=1), X(m, 'TextureCoordinate', -900, 200, coordinate_index=2)
-    lit, rough = X(m, 'ScalarParameter', parameter_name='Lit', default_value=0), X(m, 'ScalarParameter', parameter_name='Rough', default_value=1)
-    at, up, moss, uv0 = X(m, 'WorldPosition', -900, 500), X(m, 'VertexNormalWS', -900, 600), X(m, 'ScalarParameter', parameter_name='Moss', default_value=0), X(m, 'TextureCoordinate', -900, 700)
-    e = custom(m, NOISE + """
+    for thin in (False, True):
+        m = fresh('M_StuffThin' if thin else 'M_Stuff')
+        thin and m.set_editor_properties({'blend_mode': U.BlendMode.BLEND_MASKED, 'opacity_mask_clip_value': .5, 'used_with_nanite': True})
+        m.set_editor_property('used_with_instanced_static_meshes', True)
+        tex = {}
+        for p, t, st in (('Colour', 'T_wall_blocks_C', ST.SAMPLERTYPE_COLOR), ('Normal', 'T_wall_blocks_N', ST.SAMPLERTYPE_NORMAL), ('Arm', 'T_wall_blocks_M', ST.SAMPLERTYPE_MASKS)):
+            tex[p] = X(m, 'TextureSampleParameter2D', -700, 0, parameter_name=p, texture=asset(f'{TEX}/{t}'), sampler_type=st)
+        u1, u2 = X(m, 'TextureCoordinate', -900, 0, coordinate_index=1), X(m, 'TextureCoordinate', -900, 200, coordinate_index=2)
+        lit, rough = X(m, 'ScalarParameter', parameter_name='Lit', default_value=0), X(m, 'ScalarParameter', parameter_name='Rough', default_value=1)
+        at, up, moss, uv0 = X(m, 'WorldPosition', -900, 500), X(m, 'VertexNormalWS', -900, 600), X(m, 'ScalarParameter', parameter_name='Moss', default_value=0), X(m, 'TextureCoordinate', -900, 700)
+        e = custom(m, NOISE + """
 float3 dye = float3(D1.x, D1.y, D2.x);
 R = saturate(A.g * Rough); O = A.r; Glow = 0;
 if (Lit > 0) {
@@ -783,11 +793,15 @@ if (Cloth > 0) {
   c = lerp(c, dot(c, 0.333).xxx, 0.25);
 }
 return saturate(c);""", {'C': (tex['Colour'], 'RGB'), 'A': (tex['Arm'], 'RGB'), 'D1': (u1, ''), 'D2': (u2, ''), 'Lit': (lit, ''), 'Rough': (rough, ''), 'P': (at, ''), 'Up': (up, ''), 'Moss': (moss, ''), 'T0': (uv0, ''), 'Lift': (X(m, 'ScalarParameter', parameter_name='Lift', default_value=1), ''), 'Cloth': (X(m, 'ScalarParameter', parameter_name='Cloth', default_value=0), '')}, {'return': 3, 'Glow': 3, 'R': 1, 'O': 1})
-    join(e, 'return', MP.MP_BASE_COLOR) if E.connect_material_property(e, 'return', MP.MP_BASE_COLOR) else join(e, '', MP.MP_BASE_COLOR)
-    join(e, 'Glow', MP.MP_EMISSIVE_COLOR), join(e, 'R', MP.MP_ROUGHNESS), join(e, 'O', MP.MP_AMBIENT_OCCLUSION), join(tex['Normal'], 'RGB', MP.MP_NORMAL)
-    e = custom(m, 'return Lit > 0 ? 0 : 0.35;', {'Lit': (lit, '')}, {'return': 1})  # a flame inside its own glass would only whiten it
-    join(e, '', MP.MP_SPECULAR)
-    finish(m)
+        join(e, 'return', MP.MP_BASE_COLOR) if E.connect_material_property(e, 'return', MP.MP_BASE_COLOR) else join(e, '', MP.MP_BASE_COLOR)
+        join(e, 'Glow', MP.MP_EMISSIVE_COLOR), join(e, 'R', MP.MP_ROUGHNESS), join(e, 'O', MP.MP_AMBIENT_OCCLUSION), join(tex['Normal'], 'RGB', MP.MP_NORMAL)
+        e = custom(m, 'return Lit > 0 ? 0 : 0.35;', {'Lit': (lit, '')}, {'return': 1})  # a flame inside its own glass would only whiten it
+        join(e, '', MP.MP_SPECULAR)
+        if thin:   # what stands between the camera and the hero, who is always mid-picture, wears thin there
+            e = custom(m, VEIL + 'return lerp(1, keep, Thin) > InterleavedGradientNoise(Parameters.SvPosition.xy, ResolvedView.StateFrameIndexMod8) ? 1 : 0;',
+                       {'P': (at, ''), 'Eye': (X(m, 'CameraPositionWS', -900, 800), ''), 'Thin': (X(m, 'ScalarParameter', parameter_name='Thin', default_value=0, use_custom_primitive_data=True, primitive_data_index=0), '')}, {'return': 1})
+            join(e, '', MP.MP_OPACITY_MASK)
+        finish(m)
 
     # Low plants: shaded as the ground they stand on, whichever way a blade faces, darker at the root.
     m = fresh('M_Blade')
@@ -825,6 +839,13 @@ return saturate(C * T * 0.6 * lerp(0.35, 1, saturate(P.z / 30)) * lerp(0.75, 1.2
             E.set_material_instance_scalar_parameter_value(i, 'Cloth', 1 if stuff == 'cloth' else 0)
             E.set_material_instance_scalar_parameter_value(i, 'Moss', {'fieldstone': 1, 'blocks': .9, 'slate': .8, 'thatch': .8, 'clay': .6}.get(stuff, 0))
             E.update_material_instance(i)
+            t = asset(f'{MAT}/MI_{stuff}{end}_thin') or tools.create_asset(f'MI_{stuff}{end}_thin', MAT, U.MaterialInstanceConstant, U.MaterialInstanceConstantFactoryNew())
+            E.set_material_instance_parent(t, asset(f'{MAT}/M_StuffThin'))
+            for p in ('Colour', 'Normal', 'Arm'):
+                E.set_material_instance_texture_parameter_value(t, p, E.get_material_instance_texture_parameter_value(i, p))
+            for p in ('Lit', 'Lift', 'Cloth', 'Moss'):
+                E.set_material_instance_scalar_parameter_value(t, p, E.get_material_instance_scalar_parameter_value(i, p))
+            E.update_material_instance(t)
 
     # Broken cloud and bare boughs between the moon and the ground.
     m = fresh('M_Clouds')
@@ -833,7 +854,8 @@ return saturate(C * T * 0.6 * lerp(0.35, 1, saturate(P.z / 30)) * lerp(0.75, 1.2
     e = custom(m, NOISE + f'float2 q = P.xy - P.z * float2({mx / mz:.4f}, {my / mz:.4f});' + """
 float cloud = smoothstep(0.34, 0.62, f.b(float3(q / 620 + Time * 0.012, 3)));
 float bough = smoothstep(0.36, 0.52, f.b(float3(q.x / 75, q.y / 48, 7)));
-return lerp(0.3, 1, cloud) * lerp(0.62, 1, bough);""", {'P': (X(m, 'WorldPosition', -900, 0), ''), 'Time': (X(m, 'Time', -900, 100), '')}, {'return': 1})
+float wild = smoothstep(2250, 2750, P.y);                                     // beyond the river no lamps burn: there the moon has to serve
+return lerp(lerp(0.3, 1, cloud) * lerp(0.62, 1, bough) * 0.68, lerp(0.72, 1, cloud) * lerp(0.75, 1, bough), wild);""", {'P': (X(m, 'WorldPosition', -900, 0), ''), 'Time': (X(m, 'Time', -900, 100), '')}, {'return': 1})
     join(e, '', MP.MP_EMISSIVE_COLOR)
     finish(m)
 
@@ -953,7 +975,7 @@ return lerp(c, float3(1, 0.85, 0.45), smoothstep(0.5, 1, k)) * smoothstep(0.02, 
     # Blood: drops in the air, and what they leave on the ground.
     m = fresh('M_BloodDrop')
     m.set_editor_property('used_with_instanced_static_meshes', True)
-    join(X(m, 'Constant3Vector', constant=U.LinearColor(.16, .004, .003)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant', r=.22), '', MP.MP_ROUGHNESS)
+    join(X(m, 'Constant3Vector', constant=U.LinearColor(.2, .004, .003)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant3Vector', constant=U.LinearColor(.006, .0001, .0001)), '', MP.MP_EMISSIVE_COLOR), join(X(m, 'Constant', r=.22), '', MP.MP_ROUGHNESS)
     finish(m)
     m = fresh('M_BloodStain')
     m.set_editor_properties({'material_domain': U.MaterialDomain.MD_DEFERRED_DECAL, 'blend_mode': U.BlendMode.BLEND_TRANSLUCENT})
@@ -962,14 +984,32 @@ float2 p = UV * 2 - 1; float d = length(p), a = atan2(p.y, p.x);
 float edge = 0.34 + 0.5 * f.b(float3(cos(a) * 2.2, sin(a) * 2.2, P.x * 0.07 + P.y * 0.05)) + 0.2 * (f.b(float3(p * 7, P.x * 0.1)) - 0.5);
 return smoothstep(edge, edge - 0.12, d) * 0.9;""", {'UV': (X(m, 'TextureCoordinate', -700, 0), ''), 'P': (X(m, 'ActorPositionWS', -700, 100), '')}, {'return': 1})
     join(e, '', MP.MP_OPACITY)
-    join(X(m, 'Constant3Vector', constant=U.LinearColor(.045, .003, .002)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant', r=.3), '', MP.MP_ROUGHNESS)
+    join(X(m, 'Constant3Vector', constant=U.LinearColor(.055, .003, .002)), '', MP.MP_BASE_COLOR), join(X(m, 'Constant', r=.3), '', MP.MP_ROUGHNESS)
+    finish(m)
+    m = fresh('M_Spark')
+    m.set_editor_properties({'shading_model': U.MaterialShadingModel.MSM_UNLIT, 'used_with_instanced_static_meshes': True})
+    join(X(m, 'Constant3Vector', constant=U.LinearColor(9, 3.4, .8)), '', MP.MP_EMISSIVE_COLOR)
+    finish(m)
+
+    # People: a cold edge on everyone, and round a foe under the pointer a warm line, which is the same body swollen and seen from within.
+    m = fresh('M_Rim')
+    m.set_editor_properties({'blend_mode': U.BlendMode.BLEND_ADDITIVE, 'shading_model': U.MaterialShadingModel.MSM_UNLIT, 'used_with_skeletal_mesh': True})
+    e = custom(m, 'float edge = 1 - saturate(dot(normalize(N), normalize(V))); return float3(0.3, 0.52, 1) * edge * edge * edge * lerp(0.35, 1, saturate(N.z + 0.4)) * 0.11;',
+               {'N': (X(m, 'VertexNormalWS', -700, 0), ''), 'V': (X(m, 'CameraVectorWS', -700, 100), '')}, {'return': 3})
+    join(e, '', MP.MP_EMISSIVE_COLOR)
+    finish(m)
+    m = fresh('M_Outline')
+    m.set_editor_properties({'blend_mode': U.BlendMode.BLEND_MASKED, 'shading_model': U.MaterialShadingModel.MSM_UNLIT, 'two_sided': True, 'used_with_skeletal_mesh': True})
+    join(X(m, 'Constant3Vector', constant=U.LinearColor(1.5, .62, .16)), '', MP.MP_EMISSIVE_COLOR)
+    join(custom(m, 'return Side < 0 ? 1 : 0;', {'Side': (X(m, 'TwoSidedSign', -700, 0), '')}, {'return': 1}), '', MP.MP_OPACITY_MASK)
+    join(custom(m, 'return normalize(N) * 2.2;', {'N': (X(m, 'VertexNormalWS', -700, 200), '')}, {'return': 3}), '', MP.MP_WORLD_POSITION_OFFSET)
     finish(m)
     lib.save_directory(MAT, only_if_is_dirty=True, recursive=True)
     say('materials made')
 
 
 # The light. Exposure is set by hand: 1 is white before the film curve.
-MOON = {'from': (-26, -12, 27), 'colour': (.42, .6, 1), 'lux': 6.5}
+MOON = {'from': (-26, -12, 27), 'colour': (.42, .6, 1), 'lux': 9.5}
 WARM, FIRE, RUNE = (1, .40, .11), (1, .32, .07), (.25, .6, 1)
 EXPOSURE = 0.3
 LENS = {'yaw': -135, 'pitch': -50, 'fov': 20, 'across': 2500, 'at': (1800, 1400, 60)}
@@ -1039,7 +1079,8 @@ def place(root):
         if l['colour'][2] > l['colour'][0]:
             lamp('Rune ' + n, (x, y + 45, z), .8, RUNE, 500, False)
         elif n == 'B_lamp':
-            lamp('Lamp', (x, y, z - 42), 13, WARM, 1150, True, 30)
+            c = lamp('Lamp', (x, y, z - 42), 13, WARM, 1150, True, 30)
+            y > 1700 and c.set_editor_property('specular_scale', .04)   # by the river their glare would lie on the water as a blob
         elif n == 'B_forge':
             pane or lamp('Forge', (x, y + 20, z + 50), 12, FIRE, 1000, True, 22)
         elif n.startswith('B_house'):
