@@ -57,6 +57,7 @@ import { itemArt, materialDisplay } from '${APP}/shared/rpg/material-catalog';
 import { itemBase } from '${APP}/shared/rpg/item-base';
 import { IDENTICAL_PER_SLOT } from '${APP}/shared/rpg/item-groups';
 import { GRID_W, SATCHEL_BASE_H, VAULT_TAB_H } from '${APP}/shared/rpg/inventory-grid';
+import { ITEM_STAT_LABELS } from '${APP}/shared/rpg/item.model';
 import { foundInWorld } from '${APP}/shared/world/found-in.data';
 import { POTIONS } from '${APP}/shared/potions/potions.model';
 import { SLATE_ITEMS } from '${APP}/shared/slate/slate-items.model';
@@ -68,6 +69,7 @@ import { CATCHES, RODS, LODGE_CHARMS } from '${APP}/shared/fishing/fishing.model
 
 export const tables = [${files.map((f, i) => `[${JSON.stringify(nameOf(f))}, t${i}]`).join(', ')}];
 export const eager = ${eagerTable()};
+export const statLabels = ITEM_STAT_LABELS;
 export const grid = { columns: GRID_W, rows: SATCHEL_BASE_H, vaultTabRows: VAULT_TAB_H, pile: IDENTICAL_PER_SLOT };
 
 const rows = new Map();
@@ -119,14 +121,29 @@ for (const [name, mod] of game.tables) {
   if (!found.length) { problems.push(`${name}: no table`); continue; }
   write(name, Object.assign({}, ...found));
 }
+// Words only the Unreal interface needs: the stats an item carries (the browser game says them in English only), and what a click does.
+const STAT_ES = { goldPerSec: 'Hallazgo de oro', goldFind: 'Hallazgo de oro', magicFind: 'Hallazgo mágico', xpBonus: 'XP', strikePower: 'Golpe', ward: 'Protección', life: 'Vida', mana: 'Maná', defense: 'Defensa', spellDamage: 'Daño de hechizos', castSpeed: 'Velocidad de lanzamiento', moveSpeed: 'Velocidad de movimiento', critChance: 'Probabilidad de crítico', lifeRegen: 'Vida por segundo', manaRegen: 'Maná por segundo', fireResist: 'Resistencia al fuego', coldResist: 'Resistencia al frío', lightningResist: 'Resistencia al rayo', arcaneResist: 'Resistencia arcana', allResist: 'Todas las resistencias', attackDamage: 'Daño marcial', attackSpeed: 'Velocidad de ataque', minDamage: 'Daño mínimo', maxDamage: 'Daño máximo', lifeLeech: 'Robo de vida', pierceChance: 'Perforación', blockChance: 'Bloqueo', skillRanks: 'a los hechizos' };
+write('unreal', {
+  ...Object.fromEntries(Object.entries(game.statLabels).map(([k, en]) => { if (!STAT_ES[k]) problems.push(`no Spanish for the stat ${k}`); return [`ui.stat.${k}`, { en, es: STAT_ES[k] ?? en }]; })),
+  'ui.hint.wear': { en: 'Right-click to equip', es: 'Clic derecho para equipar' },
+  'ui.hint.stow': { en: 'Right-click to take off', es: 'Clic derecho para quitar' },
+  'ui.hint.use': { en: 'Right-click to use', es: 'Clic derecho para usar' },
+  'ui.hint.take': { en: 'Click to take', es: 'Clic para coger' },
+  'ui.holding': { en: 'Holding {name}. Click where it goes.', es: 'Llevas {name}. Haz clic donde va.' },
+  'ui.nearby.empty': { en: 'Nothing is lying near you.', es: 'No hay nada cerca de ti.' },
+  'ui.stats.empty': { en: 'Nothing you wear adds to these yet.', es: 'Nada de lo que llevas suma todavía.' },
+  'ui.noFit': { en: 'That does not go there.', es: 'Eso no va ahí.' },
+  'ui.bothHands': { en: 'Your weapon needs both hands.', es: 'Tu arma necesita las dos manos.' },
+});
 // Names stay English in both languages (the owner's rule); the lore has no Spanish yet, so `es` repeats the English.
 const named = game.items.filter(i => i.name);
-writeFileSync(join(OUT, 'text', 'item-names.csv'), csv(named.flatMap(i => [[`item.${i.id}.name`, i.name, i.name], ...(i.lore ? [[`item.${i.id}.lore`, i.lore, i.lore]] : [])])));
+const names = named.flatMap(i => [[`item.${i.id}.name`, i.name, i.name], ...(i.lore ? [[`item.${i.id}.lore`, i.lore, i.lore]] : [])]);
+writeFileSync(join(OUT, 'text', 'item-names.csv'), csv(names)); lines += names.length;
 
 const items = named.map(({ name, lore, art, ...i }) => ({ id: i.id, nameKey: `item.${i.id}.name`, loreKey: lore ? `item.${i.id}.lore` : null, picture: art ? `items/${i.id}.png` : null, source: art ?? null,
   grid: { w: 1, h: 1 }, slot: i.slot ?? null, rarity: i.rarity ?? null, family: i.family, base: i.base ?? null, style: i.style ?? null, realm: i.realm ?? null, stats: i.stats ?? null, foundIn: i.foundIn ?? [], uses: i.uses ?? [] }));
 // Pictures of things that are not items (the Gambler's chests, the blank Spellstones): pictures.py makes those too.
 const morePictures = game.items.filter(i => !i.name && i.art).map(i => ({ id: i.id, picture: `items/${i.id}.png`, source: i.art }));
 writeFileSync(join(OUT, 'items.json'), JSON.stringify({ grid: game.grid, items, morePictures }, null, 1));
-console.log(`${files.length + 2} tables, ${lines} lines; ${items.length} items, ${items.filter(i => !i.picture).length} without a picture, ${items.filter(i => !i.rarity).length} without a rarity`);
+console.log(`${files.length + 3} tables, ${lines} lines; ${items.length} items, ${items.filter(i => !i.picture).length} without a picture, ${items.filter(i => !i.rarity).length} without a rarity`);
 if (problems.length) console.log(problems.slice(0, 40).join('\n'), `\n${problems.length} to look at`);

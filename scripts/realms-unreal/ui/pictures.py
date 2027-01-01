@@ -68,6 +68,9 @@ if 'fonts' in want:
             for i, v in ((1, fam), (2, sub), (4, fam), (6, f'{name.title()}-{w}'), (16, fam), (17, sub)): f['name'].setName(v, i, 3, 1, 0x409)
             f.save(f'{OUT}/fonts/{name.title()}-{w}.ttf')
         open(f'{OUT}/fonts/{name.upper()}-OFL.txt', 'w').write(open(f'{F}/{name.upper()}-OFL.txt').read())
-if 'emblems' in want: make('emblems.py', TEX, ICONS, SCALE=str(8 / 3))  # 256 px spell tiles, 171 px glyphs
+if 'emblems' in want:
+    make('emblems.py', TEX, ICONS, SCALE=str(8 / 3))  # 256 px spell tiles, 171 px glyphs
+    for f in glob.glob(f'{OUT}/glyphs/*.png'):  # 128 px: a power of two, so that Unreal can make the smaller copies
+        with Image.open(f) as im: im.resize((128, 128), Image.LANCZOS).save(f)
 if 'portraits' in want: make('portraits.py', *PORTRAITS, SIZE='512')
 for f in sorted({*FOLDER.values(), 'fonts'}): print(f, len(glob.glob(f'{OUT}/{f}/*.[pt][nt][gf]')))

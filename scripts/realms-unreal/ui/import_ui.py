@@ -19,8 +19,10 @@ import unreal
 UI, TEXT = '/Game/Realms/UI', '/Game/Realms/Text'
 TOOLS, ASSETS = unreal.AssetToolsHelpers.get_asset_tools(), unreal.EditorAssetLibrary
 TABLES = unreal.StringTableLibrary
+MIPS = unreal.TextureMipGenSettings
 SMOOTH, EXACT = unreal.TextureCompressionSettings.TC_BC7, unreal.TextureCompressionSettings.TC_EDITOR_ICON
 # pack folder -> (Unreal folder, compression). Thin gold lines and sizes that are not a multiple of 4 stay uncompressed.
+# Square power-of-two pictures (all but the frames) get smaller copies: a 512 px sword drawn 45 px wide shimmers without.
 PICTURES = {'items': ('Items', SMOOTH), 'spells': ('Spells', SMOOTH), 'portraits': ('Portraits', SMOOTH), 'glyphs': ('Glyphs', EXACT), 'frames': ('Frames', EXACT)}
 FIRST = {'text': ['quests'], 'frames': ['frame'], 'items': ['cinder-ore'], 'fonts': ['Cinzel-700']}
 problems, counts = [], {}
@@ -66,14 +68,20 @@ def png_size(path):
     return int.from_bytes(head[16:20], 'big'), int.from_bytes(head[20:24], 'big')
 
 
+def listed(pack, kind, ending, only):
+    """The files of one pack folder to load. A folder that is missing is reported and skips only itself."""
+    if only is not None and kind not in only: return []
+    if not check(os.path.isdir(f'{pack}/{kind}'), f'the pack has no {kind} folder'): return []
+    return [f'{pack}/{kind}/{f}' for f in sorted(os.listdir(f'{pack}/{kind}')) if f.endswith(ending) and (only is None or f[:-len(ending)] in only[kind])]
+
+
 def pictures(pack, only):
     for kind, (folder, squeeze) in PICTURES.items():
-        d = f'{pack}/{kind}'
-        files = [f'{d}/{f}' for f in sorted(os.listdir(d)) if f.endswith('.png') and (only is None or f[:-4] in only.get(kind, ()))]
+        d, files = f'{pack}/{kind}', listed(pack, kind, '.png', only)
         if not files: continue
         found = bring(files, f'{UI}/{folder}', unreal.TextureFactory)
         for stem, t in found.items():
-            for k, v in {'compression_settings': squeeze, 'lod_group': unreal.TextureGroup.TEXTUREGROUP_UI, 'mip_gen_settings': unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS, 'never_stream': True, 'srgb': True}.items():
+            for k, v in {'compression_settings': squeeze, 'lod_group': unreal.TextureGroup.TEXTUREGROUP_UI, 'mip_gen_settings': MIPS.TMGS_NO_MIPMAPS if kind == 'frames' else MIPS.TMGS_SIMPLE_AVERAGE, 'filter': unreal.TextureFilter.TF_TRILINEAR, 'never_stream': True, 'srgb': True}.items():
                 t.set_editor_property(k, v)
             save(t)
             size, want = (t.blueprint_get_size_x(), t.blueprint_get_size_y()), png_size(f'{d}/{stem}.png')
@@ -111,7 +119,8 @@ def brushes(pack, only):
 def fonts(pack, only):
     def factory():
         f = unreal.FontFileImportFactory(); f.set_editor_property('batch_create_font_asset', unreal.BatchCreateFontAsset.CREATE_IF_NO_FONT_EXISTS); return f
-    files = [f'{pack}/fonts/{f}' for f in sorted(os.listdir(f'{pack}/fonts')) if f.endswith('.ttf') and (only is None or f[:-4] in only['fonts'])]
+    files = listed(pack, 'fonts', '.ttf', only)
+    if not files: return
     found = bring(files, f'{UI}/Fonts', factory)
     for a in found.values(): save(a)
     for path in ASSETS.list_assets(f'{UI}/Fonts'):
@@ -128,13 +137,12 @@ def plain(s):
 
 def text(pack, only):
     lines = tables = 0
-    for file in sorted(os.listdir(f'{pack}/text')):
-        name = file[:-4]
-        if not file.endswith('.csv') or only is not None and name not in only['text']: continue
+    for path in listed(pack, 'text', '.csv', only):
+        name = os.path.basename(path)[:-4]
         a = made(f'ST_{name}', TEXT, unreal.StringTable, unreal.StringTableFactory())
         if not check(a, f'the table {name} was not made'): continue
         tid = TABLES.get_table_id(a)
-        with open(f'{pack}/text/{file}', encoding='utf-8', newline='') as f: words = f.read()
+        with open(path, encoding='utf-8', newline='') as f: words = f.read()
         if not check(TABLES.import_table_from_csv_string(tid, words), f'the table {name} was not read'): continue
         save(a)
         rows = list(csv.DictReader(io.StringIO(words, newline='')))
