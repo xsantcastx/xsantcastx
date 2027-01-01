@@ -81,7 +81,7 @@ import {
 import { KeeperCombatStats, keeperCombatStats } from '../shared/rpg/keeper-combat';
 import { KeeperStatSheetComponent } from '../shared/rpg/keeper-stat-sheet.component';
 import { compareStats, StatDeltaRow } from '../shared/rpg/stat-delta';
-import { HomesteadService } from './homestead/homestead.service';
+import { HomesteadService, INCOME_RETIRED } from './homestead/homestead.service';
 import { HomesteadColumnComponent } from './homestead/homestead-column.component';
 import { HomeForgeService } from './homestead/home-forge.service';
 import { homeStationOf } from './world/homestead';
@@ -1942,7 +1942,7 @@ export class SideScrollerComponent implements OnDestroy {
       this.keeperLvSub = this.keeperLevels.events$.subscribe(event => this.zone.run(() => this.keeperLeveled(event)));
       // A save that passed milestones before they existed gets their one-time pay now (receipt first, never twice).
       queueMicrotask(() => this.zone.run(() => this.payMilestoneBacklog()));
-      this.homeSub = this.homestead.hud$.subscribe(hud => { this.boughtBuilding = hud.rows.some(row => row.owned > 0); });
+      this.homeSub = this.homestead.hud$.subscribe(hud => { this.boughtBuilding = INCOME_RETIRED || hud.rows.some(row => row.owned > 0); });
       // After the caller's own line ("Ore gathered"): the grant announces before the caller writes it.
       this.routedSub = this.inventory.routed$.subscribe(routed => queueMicrotask(() => this.zone.run(() => this.onRouted(routed))));
       this.routedSub.add(this.inventory.gridMigrated$.subscribe(note => { if (note) this.gridNote = note; }));
@@ -4074,6 +4074,7 @@ export class SideScrollerComponent implements OnDestroy {
     const goal = this.topDown ? this.tickPrologue() : firstGoal({
       ...(this.state.world ? { world: { mawX: ROAD_MAW_APPROACH_X } } : {}),
       bought: this.boughtBuilding,
+      noBuildings: INCOME_RETIRED,
       hunted: (progress.xpByDiscipline['hunting'] ?? 0) > 0,
       crafted: this.activity.snapshot.craftedBasaltEdge || !!this.edge || (progress.xpByDiscipline['forge'] ?? 0) > 0,
       edge: !!this.edge,

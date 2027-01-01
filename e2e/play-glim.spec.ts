@@ -16,6 +16,7 @@
  * Secrets are never on the ladder: that is a property of the hint table and is
  * pinned in Karma (shared/glim/glim.spec.ts), over every Codex secret id.
  */
+import { TOWNS } from '../src/app/play/world/world.model';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { blob, canvas, focusWorld, openPlay, playerX, seed, walk } from './play-helpers';
 import { DelveFixture } from './play-delve-fixtures';
@@ -59,6 +60,9 @@ async function clearOfWorldAndControls(page: Page, label: string): Promise<void>
   for (const ctl of controls) expect(meets(bubble, ctl), `${label}: Glim's line on ${ctl.sel}`).toBe(false);
 }
 
+/** Where the first goal points: the Seamworks' Cinder Ore seam, from the town's own layout. */
+const SEAM = String(TOWNS.infernal!.stations.find(s => s.id === 'ore')!.x);
+
 test.describe('Glim, the Margin-Light', () => {
   test.describe.configure({ timeout: 120000 });
 
@@ -77,7 +81,7 @@ test.describe('Glim, the Margin-Light', () => {
     expect(saved?.said['meet']).toBe(1);
 
     // ── The goal line is the same; Glim voices it from the row's moth. ──
-    await expect(page.locator('.guide')).toContainText('Goal 1 of 4');
+    await expect(page.locator('.guide')).toContainText('Goal 1 of 3');
     await expect(ask(page)).toHaveAttribute('aria-label', 'Ask Glim for a hint (1 of 3)');
     const size = await ask(page).boundingBox();
     expect(size!.width).toBeGreaterThanOrEqual(44);
@@ -87,7 +91,7 @@ test.describe('Glim, the Margin-Light', () => {
     const x0 = await playerX(page);
     await ask(page).click();
     await expect(say(page)).toHaveAttribute('data-glim-step', '1');
-    await expect(say(page)).toContainText('Gold here comes from work');
+    await expect(say(page)).toContainText('A blade starts as rock');
     await expect(say(page)).toContainText('Hint 1 of 3');
     await expect(ask(page)).toHaveAttribute('aria-label', 'Ask Glim for a hint (2 of 3)');
     await clearOfWorldAndControls(page, '1280×800 hint 1');
@@ -95,16 +99,16 @@ test.describe('Glim, the Margin-Light', () => {
     // Step 2: a direction, in plain words.
     await ask(page).click();
     await expect(say(page)).toHaveAttribute('data-glim-step', '2');
-    await expect(say(page)).toContainText("Your Homestead's gate is between the Seamworks Forge and Kael's Anvil");
+    await expect(say(page)).toContainText('The Cinder Ore seam is west of the Forge');
     expect(await playerX(page)).toBe(x0);
 
-    // Step 3: Show me. Glim flies ahead to the gate (its trail ends there) and the Keeper follows.
+    // Step 3: Show me. Glim flies ahead to the seam (its trail ends there) and the Keeper follows.
     await ask(page).click();
     await expect(say(page)).toHaveAttribute('data-glim-step', '3');
     await expect(say(page)).toContainText('Follow me');
-    await expect(viewport(page)).toHaveAttribute('data-glim-target', '1075');
+    await expect(viewport(page)).toHaveAttribute('data-glim-target', SEAM);
     await expect(viewport(page)).toHaveAttribute('data-glim-arrived', 'true', { timeout: 10000 });
-    await expect(canvas(page)).toHaveAttribute('data-area', 'Your Homestead', { timeout: 20000 });
+    await expect(page.locator('.prompt')).toContainText(/Cinder Ore|Seam recovering/i, { timeout: 20000 });
 
     // Dismissible.
     await page.locator('.glim-say__close').click();
@@ -116,7 +120,7 @@ test.describe('Glim, the Margin-Light', () => {
     await page.waitForTimeout(1500);
     await expect(page.locator('.glim-say[data-glim-line="meet"]')).toHaveCount(0);
     const after = await blob<{ ladder: Record<string, number>; said: Record<string, number> }>(page, 'godforge-glim');
-    expect(after?.ladder['goal.buy']).toBe(3);
+    expect(after?.ladder['goal.craft']).toBe(3);
     expect(after?.said['meet']).toBe(1);
   });
 
@@ -125,9 +129,9 @@ test.describe('Glim, the Margin-Light', () => {
     await seed(page, MET);
     await openPlay(page);
     await page.locator('.guide-go').click();
-    await expect(viewport(page)).toHaveAttribute('data-glim-target', '1075');
-    await expect(canvas(page)).toHaveAttribute('data-area', 'Your Homestead', { timeout: 20000 });
-    await expect(page.locator('.guide')).toHaveAttribute('data-goal', 'buy');
+    await expect(viewport(page)).toHaveAttribute('data-glim-target', SEAM);
+    await expect(page.locator('.prompt')).toContainText(/Cinder Ore|Seam recovering/i, { timeout: 20000 });
+    await expect(page.locator('.guide')).toHaveAttribute('data-goal', 'craft');
   });
 
   test('in the Delve Glim is the lantern, and it says so once', async ({ page }) => {

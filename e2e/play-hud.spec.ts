@@ -414,9 +414,10 @@ test.describe('the /play goal line and the folded Hearth, 901–1920px', () => {
   test('in the Homestead the goal line also clears the buildings column', async ({ page }) => {
     await seed(page);
     await openPlay(page);
-    await page.locator('.guide-go').click();
+    await walkTo(page, 1075, 40);
+    await page.keyboard.press('e');
     await expect(canvas(page)).toHaveAttribute('data-area', 'Your Homestead', { timeout: 30000 });
-    await expect(page.locator('.guide-text span')).toContainText('Forge Bellows');
+    await expect(page.locator('.guide')).toHaveAttribute('data-goal', 'craft');
     for (const width of STRIP_WIDTHS) {
       await page.setViewportSize({ width, height: 800 });
       await page.waitForTimeout(150);

@@ -44,6 +44,12 @@ describe('first-session goals', () => {
     expect(view.total).toBe(4);
   });
 
+  it('asks nobody to buy a building while none is for sale: three goals, the blade first', () => {
+    const view = firstGoal({ ...FRESH, noBuildings: true })!;
+    expect([view.id, view.n, view.total]).toEqual(['craft', 1, 3]);
+    expect(firstGoal({ ...FRESH, noBuildings: true, ...ARMED })!.n).toBe(2);
+  });
+
   it('in town, points at a place that exists in the Seamworks', () => {
     const stations = new Set(TOWNS.infernal!.stations.map(s => s.id));
     const facts: FirstGoalFacts[] = [

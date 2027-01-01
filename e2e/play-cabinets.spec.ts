@@ -122,7 +122,7 @@ for (const size of [{ tag: '1280x800', width: 1280, height: 800, phone: false },
     // The Codex stands in the world (game-only shell): open it there, on its Collection tab.
     await openPlay(page, '?at=codex');
     await expect(placePanel(page)).toBeVisible({ timeout: 15000 });
-    await placePanel(page).getByRole('button', { name: 'Collection', exact: true }).click();
+    await placePanel(page).getByRole('tab', { name: 'Collection', exact: true }).click();
     const block = page.locator('[data-codex="cabinets"]');
     // The block is deferred on viewport, under the long Collection Log: walk the deferred blocks into view, one by one.
     await page.locator('[data-codex="glim"]').scrollIntoViewIfNeeded({ timeout: 20000 });

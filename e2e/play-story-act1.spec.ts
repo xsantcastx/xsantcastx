@@ -80,19 +80,19 @@ test.describe('The story: Prologue and Act I', () => {
     test(`${size.tag}: Prologue framing → the fresh mark in the Delve → the Story tab → a reload keeps it`, async ({ page }) => {
       await page.setViewportSize({ width: size.width, height: size.height });
 
-      // ── A fresh save: the Prologue wraps the four first goals. ──
+      // ── A fresh save: the Prologue wraps the first goals. ──
       await seed(page);
       await openPlay(page);
       const guide = page.locator('.guide');
-      await expect(guide).toHaveAttribute('data-goal', 'buy');
+      await expect(guide).toHaveAttribute('data-goal', 'craft');
       await expect(guide).toHaveAttribute('data-chapter', 'Prologue · The Fresh Mark');
-      await expect(guide).toContainText('Goal 1 of 4');
+      await expect(guide).toContainText('Goal 1 of 3');
       await expect(say(page)).toHaveAttribute('data-glim-line', 'meet', { timeout: 5000 });
       await shot(page, `${size.tag}-1-prologue`);
 
       let journal = await openJournal(page);
       await expect(journal).toHaveAttribute('data-story-chapter', 'prologue');
-      await expect(journal.locator('[data-story-lead]')).toContainText('Buy your first building');
+      await expect(journal.locator('[data-story-lead]')).toContainText('Wear a weapon');
       await expect(journal.locator('[data-beat="p.arrival"]')).toBeVisible();
       // Nothing from Act I is there, not even its name.
       await expect(journal.locator('[data-chapter="act1"]')).toHaveCount(0);
