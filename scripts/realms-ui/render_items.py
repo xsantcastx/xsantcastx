@@ -1,6 +1,6 @@
 """render_items.py: 3D pictures for the small things that only had a pixel icon (tools, blocks, fish, stones, papers).
 
-    python render_items.py <poly haven dir> <out dir> [id ...]
+    [RES=360] python render_items.py <poly haven dir> <out dir> [id ...]
 
 Needs Blender's `bpy`. Each item is a few primitives, or a Poly Haven model (CC0), textured with Poly Haven stone, wood,
 leather and cloth (CC0), lit like a painting against the dark. item_paintings.py crops and writes the finished files.
@@ -691,6 +691,9 @@ ITEMS = {
     'blindfin': (FISH('#a894a8', '#e8dce0', '#8a7488', 'minnow', eye='#e8e0e8'), 0), 'rootling-eel': (FISH('#7a5a30', '#c8a868', '#7fb04a', 'eel', stripe='#4a6a24'), 0), 'glowcap-minnow': (FISH('#1c6a9a', '#80e8ff', '#40c0f0', 'minnow', eye='#a0ffff', glow='#40c0ff'), 0), 'mere-perch': (FISH('#3a7a50', '#b8d898', '#2a5a3c', stripe='#245038'), 0), 'emberling': (FISH('#c84a14', '#ffc060', '#8a2408', 'perch', glow='#ff6a20'), 0), 'slagjaw-eel': (FISH('#54586a', '#9aa0a8', '#40d8c8', 'eel', eye='#40ffe0', glow='#40d8c8'), 0),
     'the-kept-morning': (FISH('#e0a830', '#fff4d0', '#ffd870', 'deep', glow='#ffd060'), 0), 'the-unpaid-debt': (FISH('#9a2c10', '#e89040', '#5a1408', 'deep', eye='#ff4020', glow='#c83a10', stripe='#3a0c04'), 0), 'cold-coalfish': (FISH('#302a30', '#6a5c60', '#1c181c', 'carp', eye='#ff7a30'), 0), 'pressure-pike': (FISH('#4c4460', '#8a80a0', '#c8642c', 'pike', eye='#ffc060', stripe='#342c48'), 0), 'the-fifth-ember': (FISH('#e8701c', '#fff0d0', '#ffb040', 'deep', glow='#ff8a30', stripe='#fff0e0'), 0),
     'tallyfish': (FISH('#9a8060', '#e0d0a8', '#7a6448', stripe='#4a3826'), 0), 'overdue-dace': (FISH('#6a5478', '#c8b0d8', '#54406a', 'minnow'), 0), 'struck-through-shiner': (FISH('#a0a0ac', '#f0f0f4', '#787884', 'minnow', stripe='#3c3c48'), 0), 'countback-chub': (FISH('#8a5838', '#d8a880', '#6a4028', 'carp'), 0), 'duplicate-darter': (FISH('#8068a0', '#d0b8e8', '#604c80', 'minnow', stripe='#c090e8'), 0), 'quill-minnow': (FISH('#3c5484', '#a0b8e0', '#6078b0', 'minnow'), 0), 'waterline-loach': (FISH('#2c7080', '#90d0d8', '#245866', 'pike'), 0),
+    'balance-bream': (FISH('#7c7040', '#d8d090', '#9a8c54', 'carp'), 0), 'carry-one-carp': (FISH('#8a6420', '#e8c078', '#c08a34', 'carp', stripe='#5c4010'), 0), 'closing-entry-carp': (FISH('#783858', '#e0a0c0', '#a8507c', 'carp'), 0), 'column-pike': (FISH('#3c5c48', '#8cc4a0', '#5a8a6c', 'pike', stripe='#22382c'), 0), 'errata-ray': (FISH('#6a6a58', '#d0d0b8', '#8c8c74', 'deep'), 0),
+    'inkblot-gudgeon': (FISH('#302c3c', '#7c7094', '#4c445e', 'perch', eye='#c8b8f0', stripe='#14101c'), 0), 'ledgerfin': (FISH('#5c6c7c', '#c8d8e8', '#8098b0', stripe='#3c4a58'), 0), 'margin-loach': (FISH('#4c6c5c', '#a8dcb8', '#6a9480', 'eel'), 0), 'receipt-eel': (FISH('#b0a890', '#f4ead8', '#c8bc9c', 'eel', stripe='#7a705c'), 0), 'rivet-ruffe': (FISH('#6c5040', '#c8a080', '#a0785c', 'perch', stripe='#3e2c20'), 0),
+    'seal-wax-snapper': (FISH('#8c2828', '#e88068', '#c03c30', 'deep', eye='#ffd080'), 0), 'tally-perch': (FISH('#4c6c38', '#a8d080', '#6a9450', stripe='#26381a'), 0), 'unsigned-sprat': (FISH('#98a0a8', '#f0f4f8', '#b8c0c8', 'minnow'), 0),
     'baked-ash-perch': (L(meal, '#c88a4c', '#e8c08a'), 0, 38), 'seared-mirrorfin': (L(meal, '#c8b090', '#f0e4d0', 'minnow'), 0, 38), 'smoked-rootling-eel': (L(meal, '#8a4a1c', '#c8803c', 'eel'), 0, 38), 'mire-carp-supper': (L(meal, '#a88a40', '#d8c880', 'carp'), 0, 38), 'lampfish-fry': (L(meal, '#e0a030', '#ffd870', 'deep'), 0, 38), 'moonbelly-fillet': (L(meal, '#d8c8c0', '#fff4ec', 'deep', '#7a9ad0'), 0, 38),
 }
 
@@ -710,7 +713,7 @@ def scene(roll, up):
     for v, e, col, sz in (((-.8, .9, .9), 4.6, (1, .93, .82), .06), ((1, .35, -.5), 3.2, (.55, .68, 1), .05), ((.5, .1, 1), .7, (1, .8, .6), .3)):
         l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'SUN')); l.data.energy = e; l.data.color = col; l.data.angle = sz; l.rotation_euler = (q @ Vector(v)).to_track_quat('Z', 'Y').to_euler(); bpy.context.collection.objects.link(l)
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes.get('Background'); bg.inputs[0].default_value = (.5, .52, .6, 1); bg.inputs[1].default_value = .4
-    r = sc.render; r.engine = 'CYCLES'; sc.cycles.samples = 20; sc.cycles.use_denoising = True; r.film_transparent = True; sc.cycles.film_transparent_glass = True; r.resolution_x = r.resolution_y = 360; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'; sc.view_settings.view_transform = 'Standard'; sc.view_settings.exposure = .25; r.threads_mode = 'FIXED'; r.threads = 1
+    r = sc.render; r.engine = 'CYCLES'; sc.cycles.samples = 20; sc.cycles.use_denoising = True; r.film_transparent = True; sc.cycles.film_transparent_glass = True; r.resolution_x = r.resolution_y = int(os.environ.get('RES', 360)); r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'; sc.view_settings.view_transform = 'Standard'; sc.view_settings.exposure = .25; r.threads_mode = 'FIXED'; r.threads = 1
 
 
 if __name__ == '__main__':

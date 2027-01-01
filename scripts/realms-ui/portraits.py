@@ -11,6 +11,7 @@ from PIL import Image
 from scipy import ndimage as nd
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 OUT = f'{ROOT}/src/assets/realms/portraits'; os.makedirs(OUT, exist_ok=True)
+SIZE = int(os.environ.get('SIZE', 160))
 HUES = dict(l.split() for l in sys.argv[1:] and [a.replace('=', ' ') for a in sys.argv[1:]] or ['warlock 272'])
 im = Image.open(f'{ROOT}/src/assets/game/characters/portraits/01-neutral-keeper-portrait-1024.webp').convert('RGB')
 a = np.asarray(im, float) / 255
@@ -29,5 +30,5 @@ for name, h in HUES.items():
     yy, xx = np.mgrid[0:1, 0:1]
     ground = np.array([.07, .065, .06]) + .12 * np.exp(-((np.mgrid[0:1024, 0:1024][0] - 330) ** 2 + (np.mgrid[0:1024, 0:1024][1] - 512) ** 2) / 2 / 260 ** 2)[..., None] * pure
     c = np.clip(c * 1.35, 0, 1) * fg[..., None] + ground * (1 - fg[..., None])
-    Image.fromarray((c * 255).astype('uint8')).crop((262, 30, 762, 530)).resize((160, 160), Image.LANCZOS).save(f'{OUT}/{name}.webp', quality=88, method=6)
+    Image.fromarray((c * 255).astype('uint8')).crop((262, 30, 762, 530)).resize((SIZE, SIZE), Image.LANCZOS).save(f'{OUT}/{name}.webp', quality=88, method=6)
 print(list(HUES))

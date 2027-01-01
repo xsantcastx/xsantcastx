@@ -1,6 +1,6 @@
 """item_paintings.py: a painting for every item that had only a pixel icon.
 
-    python item_paintings.py <render dir> [id ...]
+    [SIZE=160] python item_paintings.py <render dir> [id ...]
 
 Diablo II's own rule: many items share a base picture, and the rare ones are that picture recoloured. Each row
 names an existing painting in src/assets/game (or a render of a CC0 Poly Haven model, `render:`), a hue, how
@@ -14,6 +14,7 @@ from scipy import ndimage as nd
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 R, ONLY = sys.argv[1], sys.argv[2:]
+SIZE = int(os.environ.get('SIZE', 160))  # the game's own files are 160; a bigger export (scripts/realms-unreal/ui) never stretches a small source
 OUT = f'{ROOT}/src/assets/realms/items'
 # Hues in degrees. None keeps the painting's own colours.
 BONE, EMBER, TEAL, GREEN, GOLD, VIOLET, BLUE, RED, ASH = 42, 18, 178, 96, 44, 272, 212, 4, 220
@@ -161,9 +162,10 @@ for iid, (src, hue, amt, br) in ITEMS.items():
     if iid in LEGS:
         im = ankle(im, LEGS[iid]); im = im.crop(im.getbbox())
     s = max(im.size); sq = Image.new('RGBA', (int(s * 1.06),) * 2); sq.paste(im, ((sq.width - im.width) // 2, (sq.height - im.height) // 2))
-    im = colour(sq.resize((160, 160), Image.LANCZOS), hue, amt, br)
+    side = SIZE if sq.width > SIZE * .8 or SIZE <= 256 else 256
+    im = colour(sq.resize((side, side), Image.LANCZOS), hue, amt, br)
     im.save(f'{OUT}/{iid}.webp', quality=84, method=6); done.append(iid)
 print(len(done), 'missing', missing)
-with open(f'{ROOT}/src/app/shared/art/item-paintings.generated.ts', 'w') as f:
+with open(f'{ROOT}/src/app/shared/art/item-paintings.generated.ts' if SIZE == 160 else os.devnull, 'w') as f:
     f.write("/** Written by scripts/realms-ui/item_paintings.py: item ids with a painting in assets/realms/items. Do not edit by hand. */\nexport const ITEM_PAINTINGS: readonly string[] = [\n")
     f.write(''.join(f"  '{i}',\n" for i in sorted(os.path.basename(p)[:-5] for p in glob.glob(f'{OUT}/*.webp'))) + '];\n')

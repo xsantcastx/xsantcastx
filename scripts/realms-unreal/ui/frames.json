@@ -1,0 +1,20 @@
+{
+ "about": "Pictures in frames/. slice: pixels cut from each side for a 9-slice (left, top, right, bottom), and margin: the same as Unreal's Box/Border margin (0..1 of the picture). drawn: how thick that edge is on a 1920x1080 screen, in pixels. outset: how far the frame sits outside the plate it goes round. centre: false = leave the middle empty.",
+ "drawAt1080": "The HUD is drawn 1.25x on a 1920x1080 screen; hud: true marks numbers that already include it.",
+ "pictures": {
+  "frame": { "use": "The carved stone border round every window", "slice": [112, 112, 112, 112], "drawn": 56, "outset": 29, "centre": false, "edges": "tile" },
+  "slate": { "use": "The plate inside a window, tiled", "tile": [300, 300], "under": "#161514" },
+  "well": { "use": "An item slot, a belt key, an equipment slot", "slice": [24, 24, 24, 24], "drawn": 12, "centre": true, "edges": "stretch" },
+  "plaque": { "use": "Small plates: the Gold count, the name plate, the prompt, the chat", "slice": [24, 24, 24, 24], "drawn": 12, "centre": true, "edges": "stretch" },
+  "bar": { "use": "The shelf along the bottom of the screen", "slice": [40, 40, 40, 40], "drawn": 25, "hud": true, "centre": true, "edges": "stretch" },
+  "button": { "use": "Every ordinary button", "slice": [24, 24, 24, 24], "drawn": 12, "centre": true, "edges": "stretch" },
+  "button-on": { "use": "The one red button on a window, and a tab that is open", "slice": [24, 24, 24, 24], "drawn": 12, "centre": true, "edges": "stretch" },
+  "close": { "use": "The close box at a window's top right corner" },
+  "ring": { "use": "The iron cradle round an orb or the minimap; the glass is the middle 320 of its 400" },
+  "orb-life": { "use": "Life, full: cut it from the top as life drops" },
+  "orb-mana": { "use": "Mana, full: cut it from the top as mana drops" },
+  "glass": { "use": "Goes over the liquid, the same size" },
+  "figure-life": { "use": "The statue left of the life orb" },
+  "figure-mana": { "use": "The bull right of the mana orb" }
+ }
+}

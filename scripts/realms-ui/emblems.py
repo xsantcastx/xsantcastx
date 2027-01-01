@@ -17,6 +17,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 TEX, ICONS = sys.argv[1], json.load(open(sys.argv[2]))['icons']
 OUT = f'{ROOT}/src/assets/realms/emblems'
 sys.argv = ['relief.py', TEX, OUT]
+Z = float(os.environ.get('SCALE', 1))  # 1 = the game's own sizes; bigger for an export (scripts/realms-unreal/ui)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import relief as R
 
@@ -176,18 +177,18 @@ def silhouette(name, px):
 
 
 def tile(sid, name):
-    N, P = 96, 11
+    N, P = round(96 * Z), round(11 * Z)
     k = R.SS
     s = silhouette(name, (N - 2 * P) * k)
     m = np.zeros((N * k, N * k)); m[P * k:P * k + s.shape[0], P * k:P * k + s.shape[1]] = s
     on = m > .5
     full = np.ones_like(on)
     col = np.array(TINT[SCHOOL.get(sid, 'steel')])
-    h = np.where(on, 4 + R.bevel(on, 4.5, 6), 0)
+    h = np.where(on, 4 * Z + R.bevel(on, 4.5 * Z, 6 * Z), 0)
     a = R.shade(h, full, (.30, .295, .29), grit=.55)
     soft = nd.zoom(m, 1 / k, order=1)
     lum = a[..., :3].mean(-1, keepdims=True)
-    glow = nd.gaussian_filter(soft, 9)[..., None]
+    glow = nd.gaussian_filter(soft, 9 * Z)[..., None]
     yy, xx = np.mgrid[0:N, 0:N] / (N - 1) - .5
     vig = np.clip(1.12 - 1.5 * (xx ** 2 + yy ** 2), .2, 1)[..., None]
     ground = lum * (.30 + col * .42) * vig * .95 + col * glow * .16
@@ -199,11 +200,11 @@ def tile(sid, name):
 
 def glyph(name):
     """An engraved gold glyph, cut out."""
-    N, k = 64, R.SS
-    s = silhouette(name, (N - 4) * k)
-    m = np.zeros((N * k, N * k)); m[2 * k:2 * k + s.shape[0], 2 * k:2 * k + s.shape[1]] = s
+    N, k, e = round(64 * Z), R.SS, round(2 * Z)
+    s = silhouette(name, (N - 2 * e) * k)
+    m = np.zeros((N * k, N * k)); m[e * k:e * k + s.shape[0], e * k:e * k + s.shape[1]] = s
     on = m > .5
-    a = R.shade(R.bevel(on, 3, 4.5), on, (.66, .52, .29), grit=.35, metal=.35, amb=.42)
+    a = R.shade(R.bevel(on, 3 * Z, 4.5 * Z), on, (.66, .52, .29), grit=.35, metal=.35, amb=.42)
     return Image.fromarray((np.clip(a, 0, 1) * 255).astype('uint8'), 'RGBA')
 
 
