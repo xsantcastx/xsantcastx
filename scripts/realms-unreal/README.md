@@ -57,7 +57,7 @@ How to run it is at its top. `prep` runs outside Unreal (Pillow, numpy) and writ
 - Dyes go past 1, which Unreal cuts off in vertex colours, so `prep` moves them to the spare UV sets 1 and 2.
 - The level is a still picture of the place: no people, no collision, nothing to play yet.
 
-![Ember Isle in Unreal, the first picture](shots/ember-isle-01.jpg)
+![Ember Isle in Unreal, second pass](shots/ember-isle-02.jpg)
 
 Items, pictures, texts and windows are in `ui/`.
 

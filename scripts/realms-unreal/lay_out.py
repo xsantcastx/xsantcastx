@@ -47,7 +47,7 @@ def write_glb(path, j, data):
 
 def prep(root):
     import numpy as np
-    from PIL import Image
+    from PIL import Image, ImageFilter
     here = os.path.dirname(os.path.abspath(__file__))
     out = os.path.join(root, 'ue')
     for d in ('tex', 'glb'):
@@ -74,11 +74,21 @@ def prep(root):
             for k, n in (('normal', 'N'), ('arm', 'M')):
                 Image.open(f'{root}/surfaces/{pre}{s["name"]}_{k}.jpg').convert('RGB').resize((2048, 2048)).save(f'{to}_{n}.png')
 
+    def save(a, n):
+        im, to = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), 'RGBA'), f'{out}/tex/{n}.png'
+        if not os.path.exists(to) or (np.asarray(Image.open(to)) != np.asarray(im)).any():
+            im.save(to)
+
     # Ground: which of eight lies where, 2048 px over the window, edges torn by noise.
     land = json.load(open(f'{root}/lands/{LAND}.json'))
     (c0, r0), (w, h) = land['origin'], land['size']
     names = land['grounds']
     flat = np.concatenate([np.full(n, i, np.int32) for i, n in zip(land['ground'][::2], land['ground'][1::2])]).reshape(h, w)
+    # Boards on the ground become real bridges: under them goes what lies beside them.
+    spans = bridges(flat, names, c0, r0)
+    for c, r, w1, h1 in spans:
+        for y in range(r, r + h1):
+            flat[y, c:c + w1] = flat[y, c - 1]
     N, rng = 2048, np.random.default_rng(7)
 
     def noise(cells):
@@ -106,10 +116,15 @@ def prep(root):
     big = noise(int(tiles / 9)) * .4 + noise(int(tiles / 3)) * .35 + noise(int(tiles / 1)) * .25
     cover = np.clip((big - (1 - creep) + .1) / .19, 0, 1)
     tone = noise(int(tiles / 14)) * .55 + noise(int(tiles / 4)) * .45
-    save = lambda a, n: Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), 'RGBA').save(f'{out}/tex/{n}.png')
+    # How near the water is, for banks that are wet and bare before the grass begins.
+    near = np.asarray(Image.fromarray(W[..., 7] * 255).convert('L').filter(ImageFilter.GaussianBlur(N / WINDOW * 55)), np.float32) / 255
+    near = np.clip(near * 1.6 + (noise(int(tiles / 1)) - .5) * .5 * (near > .02), 0, 1)
+    bare = np.clip((near - .12) / .35, 0, 1) * (1 - W[..., 7])
+    W[..., 1] += bare * W[..., 0]
+    W[..., 0] *= 1 - bare
     save(W[..., :4], 'T_ground_A')
     save(W[..., 4:], 'T_ground_B')
-    save(np.dstack([cover, tone, noise(int(tiles / 2)), np.ones((N, N))]), 'T_ground_C')
+    save(np.dstack([cover, tone, noise(int(tiles / 2)), near]), 'T_ground_C')
 
     # Models: the built ones carry their dye in two spare UV sets (a dye goes past 1, a vertex colour in Unreal cannot).
     scene = json.load(open(f'{root}/scenes/{LAND}.json'))
@@ -118,10 +133,15 @@ def prep(root):
         at = [p for p in s['at'] if math.hypot(p[0] - CX, p[1] - CY) < REACH]
         if at:
             sets.setdefault(name_of(s['mesh'], s.get('tint')), {'src': s['mesh'], 'tint': s.get('tint'), 'at': []})['at'] += at
-    for extra in ('grass_a', 'grass_d', 'grass_e', 'straw_a', 'straw_b', 'fern_a', 'branches', 'rock_f', 'rock_g'):
+    for extra in ('grass_a', 'grass_d', 'grass_e', 'straw_a', 'straw_b', 'fern_a', 'fern_b', 'shrub_a', 'shrub_b', 'shrub_d', 'branches', 'rock_f', 'rock_g'):
         sets.setdefault(extra, {'src': extra, 'tint': '#7e8da2' if extra.startswith('rock') else None, 'at': []})
     sow(land, flat, names, sets)
+    for i, (c, r, w1, h1) in enumerate(spans):
+        build_bridge(f'{out}/glb/B_bridge_{i}.glb', w1 * TILE / 100, h1 * TILE / 100)
+        sets[f'B_bridge_{i}'] = {'src': None, 'tint': None, 'at': [[(c + c0 + w1 / 2) * TILE, (r + r0 + h1 / 2) * TILE, 0, 0, 1, 1]]}
     for name, s in sets.items():
+        if not s['src']:
+            continue
         if s['src'].startswith('B_'):
             j, data = read_glb(f'{root}/built/{s["src"]}.glb')
             acc, views = j['accessors'], j['bufferViews']
@@ -144,6 +164,10 @@ def prep(root):
                 for what, v in (('POSITION', pos), ('NORMAL', nor)):
                     o = views[acc[at[what]]['bufferView']].get('byteOffset', 0) + acc[at[what]].get('byteOffset', 0)
                     data[o:o + v.size * 4] = v.astype('<f4').tobytes()
+            if name == 'B_lamp':  # soot: the frame stands a hand from its own flame and would burn white
+                col = col.copy()
+                own = np.unique(np.concatenate([arr(p['indices'], 1, {5123: '<u2', 5125: '<u4'}[acc[p['indices']]['componentType']]).ravel() for p in prims if j['materials'][p['material']]['name'] == 'iron']))
+                col[own] *= .25
             extra = []
             for a in (np.stack([col[:, 0], col[:, 1]], 1), np.stack([col[:, 2], np.zeros(len(col))], 1)):
                 while len(data) % 4:
@@ -163,7 +187,7 @@ def prep(root):
             for m in j['materials']:
                 pbr = m.setdefault('pbrMetallicRoughness', {})
                 f = pbr.get('baseColorFactor', [1, 1, 1, 1])
-                k = 1.5 if m.get('name') == 'bark' else 2.1 if m.get('name') == 'leaf' else 1.6 if s['src'].startswith('rock_') else 1.7 if s['src'].startswith(('grass', 'fern')) else 1
+                k = 1.5 if m.get('name') == 'bark' else 2.1 if m.get('name') == 'leaf' else 1.6 if s['src'].startswith('rock_') else 4 if s['src'].startswith('grass') else 1.9 if s['src'].startswith('fern') else 1
                 t = hexlin(s['tint']) if s['tint'] else [1, 1, 1]
                 pbr['baseColorFactor'] = [f[i] * k * t[i] for i in range(3)] + [1]
                 if m.get('alphaMode') in ('BLEND', 'MASK'):
@@ -171,6 +195,84 @@ def prep(root):
             write_glb(f'{out}/glb/{name}.glb', j, data)
     json.dump({'sets': sets, 'lights': lights}, open(f'{out}/layout.json', 'w'))
     print(len(sets), 'models,', sum(len(s['at']) for s in sets.values()), 'places,', len(lights), 'lights')
+
+
+def bridges(flat, names, c0, r0):
+    """Each rectangle of boards in reach that crosses water north to south: column, row, width, length in tiles."""
+    import numpy as np
+    board = np.isin(flat, [i for i, n in enumerate(names) if n in ('plank', 'boardwalk')])
+    wet = [i for i, n in enumerate(names) if n in ('water', 'blackwater')]
+    out, done = [], np.zeros_like(board)
+    for r, c in zip(*np.nonzero(board)):
+        if done[r, c]:
+            continue
+        w = h = 1
+        while board[r, c + w]:
+            w += 1
+        while board[r + h, c:c + w].all():
+            h += 1
+        done[r:r + h, c:c + w] = True
+        if h > w and np.isin(flat[r:r + h, c - 1], wet).any() and math.hypot((c + c0) * TILE - CX, (r + r0) * TILE - CY) < REACH:
+            out.append((int(c), int(r), w, h))
+    return out
+
+
+def build_bridge(path, wide, long):
+    """A low humped bridge of loose boards on two beams, with posts and rails; metres, y up, its length along z."""
+    import numpy as np
+    rng = np.random.default_rng(5)
+    parts = {'planks': [[], [], [], []], 'timber': [[], [], [], []]}
+    top = lambda z: .16 + .26 * math.cos(math.pi * z / long) ** 2
+
+    def box(stuff, a, b, w, h, tone, span):
+        """A squared timber from a to b."""
+        a, b = np.array(a, float), np.array(b, float)
+        d = b - a
+        L = np.linalg.norm(d)
+        d /= L
+        side = np.cross([0, 1, 0], d) if abs(d[1]) < .9 else np.array([1., 0, 0])
+        side /= np.linalg.norm(side)
+        up = np.cross(d, side)
+        mid, off = (a + b) / 2, rng.random(2) * 3
+        pos, nor, uv, col = parts[stuff]
+        for n, u, hn, hu, hv in ((up, d, h, L, w), (-up, d, h, L, w), (side, d, w, L, h), (-side, d, w, L, h), (d, side, L, w, h), (-d, side, L, w, h)):
+            v = np.cross(n, u)
+            for i, j in ((-1, -1), (1, -1), (1, 1), (-1, -1), (1, 1), (-1, 1)):
+                pos.append(mid + n * hn / 2 + u * i * hu / 2 + v * j * hv / 2)
+                nor.append(n)
+                uv.append(((i * hu / 2 + off[0]) / span, (j * hv / 2 + off[1]) / span))
+                col.append(tone)
+    z = -long / 2 + .1
+    while z < long / 2 - .1:
+        w, t, skew = .19 + rng.random() * .06, .62 + rng.random() * .4, (rng.random() - .5) * .035
+        y = top(z) + (rng.random() - .5) * .018
+        l, r = wide / 2 + rng.random() * .1, wide / 2 + rng.random() * .1
+        box('planks', (-l, y, z - skew), (r, y + (rng.random() - .5) * .02, z + skew), w, .055, (t, t * .96, t * .9), 1.5)
+        z += w + .018 + rng.random() * .02
+    steps = np.linspace(-long / 2, long / 2, 9)
+    for x in (-wide / 2 + .12, 0, wide / 2 - .12):
+        for a, b in zip(steps, steps[1:]):
+            box('timber', (x, top(a) - .13, a), (x, top(b) - .13, b), .16, .2, (.5, .48, .45), 1.1)
+    for x in (-wide / 2 - .02, wide / 2 + .02):
+        posts = np.linspace(-long / 2 + .15, long / 2 - .15, 6)
+        for q in posts:
+            box('timber', (x, -.5, q), (x + (rng.random() - .5) * .04, top(q) + .95, q + (rng.random() - .5) * .04), .13, .13, (.72, .69, .64), 1.1)
+        for a, b in zip(posts, posts[1:]):
+            for y, k in ((.86, .11), (.48, .08)):
+                box('timber', (x, top(a) + y, a - .06), (x, top(b) + y + (rng.random() - .5) * .04, b + .06), k, k * .8, (.78, .75, .69), 1.1)
+    data, j = bytearray(), {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0}], 'meshes': [{'primitives': []}], 'materials': [], 'accessors': [], 'bufferViews': []}
+
+    def put(a):
+        a = np.asarray(a, '<f4')
+        j['bufferViews'].append({'buffer': 0, 'byteOffset': len(data), 'byteLength': a.nbytes})
+        j['accessors'].append({'bufferView': len(j['bufferViews']) - 1, 'componentType': 5126, 'count': len(a), 'type': f'VEC{a.shape[1]}', 'min': [float(v) for v in a.min(0)], 'max': [float(v) for v in a.max(0)]})
+        data.extend(a.tobytes())
+        return len(j['accessors']) - 1
+    for stuff, (pos, nor, uv, col) in parts.items():
+        col = np.array(col)
+        j['materials'].append({'name': stuff})
+        j['meshes'][0]['primitives'].append({'material': len(j['materials']) - 1, 'attributes': {'POSITION': put(pos), 'NORMAL': put(nor), 'TEXCOORD_0': put(uv), 'TEXCOORD_1': put(col[:, :2]), 'TEXCOORD_2': put(np.stack([col[:, 2], col[:, 2] * 0], 1))}})
+    write_glb(path, j, data)
 
 
 def glow(name, pos, nor, col, idx, places):
@@ -210,6 +312,13 @@ def sow(land, flat, names, sets):
         v = math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453
         return v - math.floor(v)
     (c0, r0), T = land['origin'], TILE
+    flags = []
+    for k, n in zip(land['blocked'][::2], land['blocked'][1::2]):
+        flags += [k] * n
+    wide = flat.shape[1]
+    shut = {(i % wide + c0, i // wide + r0) for i, k in enumerate(flags) if k}
+    soft = [i for i, n in enumerate(names) if n in ('grass', 'flowers', 'moss')]
+    lawn = {(x + c0, y + r0) for y in range(flat.shape[0]) for x in range(wide) if flat[y, x] in soft and (x + c0, y + r0) not in shut}
     for r in range(int(CY / T) - 36, int(CY / T) + 36):
         for c in range(int(CX / T) - 36, int(CX / T) + 36):
             if not (0 <= r - r0 < flat.shape[0] and 0 <= c - c0 < flat.shape[1]):
@@ -219,19 +328,29 @@ def sow(land, flat, names, sets):
             if not green and g != 'dirt':
                 continue
             patch = .5 + .5 * math.sin(c * .31 + 1.7 * math.sin(r * .23)) * math.sin(r * .37 + 1.3 * math.sin(c * .19))
-            many = round(7 * (.45 + .75 * patch)) if green else 1 if hsh(c, r, 40) < .25 else 0
+            if (c, r) in shut:
+                continue
+            # Full in the open, thin at a path's edge; each clump stands at its own height.
+            open_ = sum((c + i, r + k) in lawn for i in (-1, 0, 1) for k in (-1, 0, 1)) / 9
+            many = round((9 + 13 * patch) * open_ ** 2) if green else 2 if hsh(c, r, 40) < .3 else 0
             for i in range(many):
-                s = 1.5 + hsh(c, r, 50 + i) * 1.2
-                sets[('grass_a', 'grass_d', 'grass_e')[i % 3]]['at'].append([(c + hsh(c, r, 10 + i)) * T, (r + hsh(c, r, 30 + i)) * T, 0, hsh(c, r, 70 + i) * 360, s, s * (.7 + .6 * patch)])
+                k = i % 3
+                a, far = hsh(c, r, 10 + i) * 6.283, .09 + hsh(c, r, 30 + i) * .34
+                x, y = c + .15 + hsh(c, r, 200 + k) * .7 + math.cos(a) * far, r + .15 + hsh(c, r, 210 + k) * .7 + math.sin(a) * far
+                s = 2 + hsh(c, r, 50 + i) * 1.3
+                tall = (.55 + .9 * hsh(c, r, 220 + k)) * (.7 + .5 * patch) * (.6 + .4 * open_)
+                sets[('grass_a', 'grass_d', 'grass_e')[(i + k) % 3]]['at'].append([x * T, y * T, 0, hsh(c, r, 70 + i) * 360, s, s * tall])
             roll, s = hsh(c, r, 90), hsh(c, r, 94)
             put = lambda k, size, z=0: sets[k]['at'].append([(c + hsh(c, r, 91)) * T, (r + hsh(c, r, 92)) * T, z, hsh(c, r, 93) * 360, size, size])
             if roll < .035:
                 put('rock_f' if roll < .018 else 'rock_g', .25 + s * .35, -5)
             elif roll < .055:
                 put('branches', .7 + s * .5, -2)
-            elif green and roll < .1:
-                put('fern_a', .8 + s * .5)
-            elif green and roll < .26:
+            elif green and roll < .055 + .1 * open_ * patch:
+                put('fern_a' if s < .6 else 'fern_b', .8 + s * .6)
+            elif green and open_ == 1 and roll < .055 + .13 * patch:
+                put(('shrub_a', 'shrub_b', 'shrub_d')[int(s * 2.99)], .3 + hsh(c, r, 95) * .3)
+            elif green and roll < .3:
                 put('straw_a' if roll < .18 else 'straw_b', 1 + s * .7)
 
 
@@ -251,6 +370,13 @@ def asset(path):
     return unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
 
 
+def stale(path, file):
+    """Is the file newer than what Unreal made of it, or not there yet?"""
+    import unreal
+    disk = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()) + path.split('.')[0][len('/Game/'):] + '.uasset'
+    return not os.path.exists(disk) or os.path.getmtime(disk) < os.path.getmtime(file)
+
+
 def import_files(files, folder, options=None):
     import unreal
     tasks = []
@@ -267,7 +393,7 @@ def import_all(root):
     import unreal
     U, lib = unreal, unreal.EditorAssetLibrary
     ue = f'{root}/ue'
-    pics = [f for f in sorted(os.listdir(f'{ue}/tex')) if f.endswith('.png') and not lib.does_asset_exist(f'{TEX}/{f[:-4]}')]
+    pics = [f for f in sorted(os.listdir(f'{ue}/tex')) if f.endswith('.png') and stale(f'{TEX}/{f[:-4]}', f'{ue}/tex/{f}')]
     if pics:
         import_files([f'{ue}/tex/{f}' for f in pics], TEX)
     TC = U.TextureCompressionSettings
@@ -286,11 +412,8 @@ def import_all(root):
     for name in sets:
         folder = f'{BUILT if name.startswith("B_") else PROPS}/{name}'
         old = mesh_in(folder)
-        if old:
-            disk = U.Paths.convert_relative_path_to_full(U.Paths.project_content_dir()) + old.get_path_name().split('.')[0][len('/Game/'):] + '.uasset'
-            if os.path.exists(disk) and os.path.getmtime(disk) >= os.path.getmtime(f'{ue}/glb/{name}.glb'):
-                continue
-            say('again', name)
+        if old and not stale(old.get_path_name(), f'{ue}/glb/{name}.glb'):
+            continue
         o = U.InterchangePipelineStackOverride()
         p = U.InterchangeGenericAssetsPipeline()
         m, c = p.get_editor_property('mesh_pipeline'), p.get_editor_property('common_meshes_properties')
@@ -314,7 +437,9 @@ def import_all(root):
         n = mesh.get_editor_property('nanite_settings')
         n.set_editor_property('enabled', False)
         mesh.set_editor_property('nanite_settings', n)
-        if not name.startswith('B_'):
+        if name.startswith(('grass', 'straw', 'fern')):
+            mesh.set_material(0, asset(f'{MAT}/MI_{name.split("_")[0]}'))
+        elif not name.startswith('B_'):
             for sm in mesh.get_editor_property('static_materials'):
                 b = sm.get_editor_property('material_interface').get_base_material()
                 if not b.get_editor_property('used_with_instanced_static_meshes'):
@@ -394,21 +519,48 @@ def materials():
     lit, rough = X(m, 'ScalarParameter', parameter_name='Lit', default_value=0), X(m, 'ScalarParameter', parameter_name='Rough', default_value=1)
     e = custom(m, """
 float3 dye = float3(D1.x, D1.y, D2.x);
-Glow = C * dye * Lit;
+float3 hue = dye / max(max(dye.r, dye.g), max(dye.b, 0.01));
+Glow = (hue.r > hue.b ? float3(1.5, 0.36, 0.022) : pow(hue, 2)) * (0.35 + C.g) * Lit;  // lamp oil burns near 2000 K
 R = saturate(A.g * Rough);
 O = A.r;
-return saturate(C * dye) * (Lit > 0 ? 0.3 : 1);""", {'C': (tex['Colour'], 'RGB'), 'A': (tex['Arm'], 'RGB'), 'D1': (u1, ''), 'D2': (u2, ''), 'Lit': (lit, ''), 'Rough': (rough, '')}, {'return': 3, 'Glow': 3, 'R': 1, 'O': 1})
+if (Lit > 0) R = 1;
+return saturate(C * dye) * (Lit > 0 ? 0 : 1);""", {'C': (tex['Colour'], 'RGB'), 'A': (tex['Arm'], 'RGB'), 'D1': (u1, ''), 'D2': (u2, ''), 'Lit': (lit, ''), 'Rough': (rough, '')}, {'return': 3, 'Glow': 3, 'R': 1, 'O': 1})
     join(e, 'return', MP.MP_BASE_COLOR) if E.connect_material_property(e, 'return', MP.MP_BASE_COLOR) else join(e, '', MP.MP_BASE_COLOR)
     join(e, 'Glow', MP.MP_EMISSIVE_COLOR), join(e, 'R', MP.MP_ROUGHNESS), join(e, 'O', MP.MP_AMBIENT_OCCLUSION), join(tex['Normal'], 'RGB', MP.MP_NORMAL)
-    join(X(m, 'Constant', r=.35), '', MP.MP_SPECULAR)
+    e = custom(m, 'return Lit > 0 ? 0 : 0.35;', {'Lit': (lit, '')}, {'return': 1})  # a flame inside its own glass would only whiten it
+    join(e, '', MP.MP_SPECULAR)
     finish(m)
+
+    # Low plants: shaded as the ground they stand on, whichever way a blade faces, darker at the root.
+    m = fresh('M_Blade')
+    m.set_editor_properties({'tangent_space_normal': False, 'two_sided': True, 'used_with_instanced_static_meshes': True, 'blend_mode': U.BlendMode.BLEND_MASKED, 'opacity_mask_clip_value': .3})
+    t = X(m, 'TextureSampleParameter2D', -700, 0, parameter_name='Colour', texture=asset(f'{TEX}/T_grass_C'), sampler_type=ST.SAMPLERTYPE_COLOR)
+    tint = X(m, 'VectorParameter', -700, 300, parameter_name='Tint', default_value=U.LinearColor(1, 1, 1, 1))
+    e = custom(m, """
+float2 cell = floor(P.xy / 90); float luck = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);
+N = float3(0, 0, 1);
+return saturate(C * Tint * lerp(0.35, 1, saturate(P.z / 30)) * lerp(0.75, 1.2, luck));""", {'C': (t, 'RGB'), 'Tint': (tint, ''), 'P': (X(m, 'WorldPosition', -900, 0), '')}, {'return': 3, 'N': 3})
+    join(e, 'return', MP.MP_BASE_COLOR) if E.connect_material_property(e, 'return', MP.MP_BASE_COLOR) else join(e, '', MP.MP_BASE_COLOR)
+    join(e, 'N', MP.MP_NORMAL), join(t, 'A', MP.MP_OPACITY_MASK), join(X(m, 'Constant', r=.8), '', MP.MP_ROUGHNESS), join(X(m, 'Constant', r=.2), '', MP.MP_SPECULAR)
+    finish(m)
+    for kind, like, tone in (('grass', 'grass_a', (1.7, 1.9, 1.05)), ('straw', 'straw_a', (1, 1, .8)), ('fern', 'fern_a', (.9, 1.1, .7))):
+        pic = [a for a in (U.load_asset(p) for p in lib.list_assets(f'{PROPS}/{like}')) if isinstance(a, U.Texture2D) and 'diff' in a.get_name()]
+        if not pic:
+            say('no picture for', like)
+            continue
+        i = asset(f'{MAT}/MI_{kind}') or tools.create_asset(f'MI_{kind}', MAT, U.MaterialInstanceConstant, U.MaterialInstanceConstantFactoryNew())
+        E.set_material_instance_parent(i, m)
+        E.set_material_instance_texture_parameter_value(i, 'Colour', pic[0])
+        E.set_material_instance_vector_parameter_value(i, 'Tint', U.LinearColor(*tone, 1))
+        E.update_material_instance(i)
+    m = asset(f'{MAT}/M_Stuff')
     for stuff in ('fieldstone', 'blocks', 'plaster', 'timber', 'planks', 'slate', 'thatch', 'clay', 'cloth', 'iron'):
         for end in ('', '_lit'):
             i = asset(f'{MAT}/MI_{stuff}{end}') or tools.create_asset(f'MI_{stuff}{end}', MAT, U.MaterialInstanceConstant, U.MaterialInstanceConstantFactoryNew())
             E.set_material_instance_parent(i, m)
             for p, k in (('Colour', 'C'), ('Normal', 'N'), ('Arm', 'M')):
                 E.set_material_instance_texture_parameter_value(i, p, asset(f'{TEX}/T_wall_{stuff}_{k}'))
-            E.set_material_instance_scalar_parameter_value(i, 'Lit', 2.4 if end else 0)
+            E.set_material_instance_scalar_parameter_value(i, 'Lit', 1.7 if end else 0)
             E.update_material_instance(i)
 
     # The ground: eight scans, higher relief winning where two meet; earth and leaves creep over; water lies dark.
@@ -440,12 +592,15 @@ if (o_s > 0) { c_c = lerp(c_c, o_c / o_s, cover); c_f = lerp(c_f, o_f / o_s, cov
 float3 land = c_c.rgb * (0.55 + 0.8 * n.g) * (0.7 + 0.45 * c_f.z);
 land = lerp(land, float3(0.5, 0.95, 0.4) * dot(land, float3(0.4, 0.5, 0.1)) * 1.25, (1 - cover * 0.6) * a.r * 0.6);
 float2 slope = c_f.xy; R = c_c.a; Spec = 0.35;
-float bank = smoothstep(0.08, 0.5, wet), deep = smoothstep(0.45, 0.62, wet + (n.b - 0.5) * 0.1);
-land *= 1 - 0.55 * bank; R = lerp(R, 0.4, bank);
-float2 w1 = Texture2DSampleLevel(mudN, View.MaterialTextureBilinearWrapedSampler, p / 900 + float2(T * 0.013, T * 0.02), 4).rg - 0.5;
-float2 w2 = Texture2DSampleLevel(mudN, View.MaterialTextureBilinearWrapedSampler, p / 610 - float2(T * 0.018, T * 0.009), 3.5).rg - 0.5;
-land = lerp(land, lerp(land * 0.35, float3(0.006, 0.012, 0.014), smoothstep(0.6, 0.95, wet)), deep);
-slope = lerp(slope, (w1 + w2) * 0.13, deep); R = lerp(R, 0.24, deep); Spec = lerp(Spec, 0.22, deep);
+// After rain: the low joints and worn hollows of stone hold water, and darken.
+float stone = saturate(a.a + b2.r), pool = smoothstep(0.42, 0.72, n.b * 0.6 + n.g * 0.5 + (0.5 - c_f.z) * 0.35) * stone * (1 - cover);
+land *= 1 - 0.3 * stone - 0.25 * pool; R = lerp(R * lerp(1, 0.72, stone), 0.13, pool * 0.85); slope *= 1 - 0.6 * pool; Spec = lerp(Spec, 0.5, stone);
+float bank = smoothstep(0.03, 0.55, n.a), deep = smoothstep(0.45, 0.62, wet + (n.b - 0.5) * 0.1);
+land *= 1 - 0.62 * bank; R = lerp(R, 0.3, bank * 0.8);
+float2 w1 = Texture2DSampleLevel(mudN, View.MaterialTextureBilinearWrapedSampler, p / 1500 + float2(T * 0.008, T * 0.003), 4.5).rg - 0.5;
+float2 w2 = Texture2DSampleLevel(mudN, View.MaterialTextureBilinearWrapedSampler, p / 800 - float2(T * 0.007, T * 0.005), 4.5).rg - 0.5;
+land = lerp(land, lerp(land * 0.3, float3(0.003, 0.007, 0.008), smoothstep(0.5, 0.9, wet)), deep);
+slope = lerp(slope, (w1 + w2) * 0.2, deep); R = lerp(R, 0.17, deep); Spec = lerp(Spec, 0.5, deep);
 N = normalize(float3(slope, 1));
 return land;"""
     e = custom(m, code, ins, {'return': 3, 'N': 3, 'R': 1, 'Spec': 1})
@@ -484,8 +639,8 @@ return lerp(c, float3(1, 0.85, 0.45), smoothstep(0.5, 1, k)) * smoothstep(0.02, 
 
 
 # The light. Exposure is set by hand: 1 is white before the film curve.
-MOON = {'from': (-26, -12, 27), 'colour': (.56, .70, 1), 'lux': .36}
-WARM, FIRE, RUNE = (1, .45, .15), (1, .34, .08), (.25, .6, 1)
+MOON = {'from': (-26, -12, 27), 'colour': (.56, .70, 1), 'lux': .3}
+WARM, FIRE, RUNE = (1, .40, .11), (1, .32, .07), (.25, .6, 1)
 EXPOSURE = -0.5
 LENS = {'yaw': -135, 'pitch': -50, 'fov': 20, 'across': 2500, 'at': (1800, 1400, 60)}
 
@@ -536,7 +691,7 @@ def place(root):
         a.set_actor_label(label)
         c = a.point_light_component
         c.set_mobility(U.ComponentMobility.MOVABLE)
-        c.set_editor_properties({'intensity_units': U.LightUnits.CANDELAS, 'attenuation_radius': reach, 'source_radius': size, 'soft_source_radius': 0, 'cast_shadows': shadow, 'volumetric_scattering_intensity': 1.0})
+        c.set_editor_properties({'intensity_units': U.LightUnits.CANDELAS, 'attenuation_radius': reach, 'source_radius': size, 'soft_source_radius': 0, 'cast_shadows': shadow, 'volumetric_scattering_intensity': .3})
         c.set_intensity(candela)
         c.set_light_color(C(*colour, 1))
         return c
@@ -545,15 +700,15 @@ def place(root):
         if l['colour'][2] > l['colour'][0]:
             lamp('Rune ' + n, (x, y + 45, z), .8, RUNE, 500, False)
         elif n == 'B_lamp':
-            lamp('Lamp', (x, y, z), 20, WARM, 1200, True)
+            lamp('Lamp', (x, y, z - 42), 13, WARM, 950, True, 16)
         elif n == 'B_forge':
-            pane or lamp('Forge', (x, y + 20, z + 50), 12, FIRE, 1000, True, 12)
+            pane or lamp('Forge', (x, y + 20, z + 50), 12, FIRE, 1000, True, 22)
         elif n.startswith('B_house'):
-            lamp('Window' if pane else 'Door lantern', (x, y, z), 4 if pane else 9, WARM, 650 if pane else 900, not pane, 20 if pane else 4)
+            lamp('Window' if pane else 'Door lantern', (x, y, z), 4 if pane else 9, WARM, 650 if pane else 900, not pane, 20 if pane else 10)
         else:
-            lamp('Lantern ' + n, (x, y, z), 7, WARM, 700, True)
+            lamp('Lantern ' + n, (x, y, z), 7, WARM, 700, True, 10)
     for x, y, z, *_ in d['sets']['firepit']['at']:
-        lamp('Hearth fire', (x, y, 75), 42, FIRE, 1600, True, 14)
+        lamp('Hearth fire', (x, y, 75), 42, FIRE, 1600, True, 24)
         f = actors.spawn_actor_from_class(U.StaticMeshActor, V(x, y, 78), U.Rotator(roll=90, pitch=0, yaw=LENS['yaw'] - 90))
         f.set_actor_label('Hearth flame')
         f.static_mesh_component.set_static_mesh(asset('/Engine/BasicShapes/Plane'))
@@ -568,18 +723,19 @@ def place(root):
     c.set_mobility(U.ComponentMobility.MOVABLE)
     c.set_intensity(MOON['lux'])
     c.set_light_color(C(*MOON['colour'], 1))
-    c.set_editor_properties({'light_source_angle': 1.2, 'dynamic_shadow_distance_movable_light': 20000, 'volumetric_scattering_intensity': .6})
+    c.set_editor_properties({'light_source_angle': 1.2, 'dynamic_shadow_distance_movable_light': 20000, 'volumetric_scattering_intensity': .5, 'specular_scale': .3})
     s = actors.spawn_actor_from_class(U.SkyLight, V(CX, CY, 2000))
     s.set_actor_label('Night sky')
     c = s.light_component
     c.set_mobility(U.ComponentMobility.MOVABLE)
     c.set_editor_properties({'source_type': U.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP, 'cubemap': asset('/Engine/EngineResources/GrayLightTextureCube'), 'lower_hemisphere_is_black': True})
-    c.set_intensity(.1)
+    c.set_intensity(.055)
     c.set_light_color(C(.5, .68, 1, 1))
     s = actors.spawn_actor_from_class(U.ExponentialHeightFog, V(CX, CY, 0))
     s.set_actor_label('Mist')
     c = s.component
-    c.set_editor_properties({'fog_density': .035, 'fog_height_falloff': .35, 'start_distance': 5000, 'fog_max_opacity': .5, 'fog_inscattering_luminance': C(.006, .010, .018, 1)})
+    c.set_editor_properties({'fog_density': .07, 'fog_height_falloff': 2.0, 'fog_max_opacity': .6, 'fog_inscattering_luminance': C(.004, .007, .012, 1),
+                             'enable_volumetric_fog': True, 'volumetric_fog_distance': 9500, 'volumetric_fog_scattering_distribution': .3, 'volumetric_fog_extinction_scale': 1.0})
     v = actors.spawn_actor_from_class(U.PostProcessVolume, V(CX, CY, 0))
     v.set_actor_label('Look')
     v.set_editor_property('unbound', True)
@@ -588,6 +744,7 @@ def place(root):
     a = actors.spawn_actor_from_class(U.CameraActor, p, r)
     a.set_actor_label('Town camera')
     a.camera_component.set_editor_properties({'field_of_view': LENS['fov'], 'constrain_aspect_ratio': True, 'aspect_ratio': 16 / 9})
+    a.set_editor_property('auto_activate_for_player', U.AutoReceiveInput.PLAYER0)
     say('level saved', levels.save_current_level())
 
 
@@ -605,8 +762,8 @@ def look():
     s = U.PostProcessSettings()
     want = {'auto_exposure_method': U.AutoExposureMethod.AEM_MANUAL, 'auto_exposure_apply_physical_camera_exposure': False, 'auto_exposure_bias': EXPOSURE,
             'dynamic_global_illumination_method': U.DynamicGlobalIlluminationMethod.LUMEN, 'reflection_method': U.ReflectionMethod.LUMEN,
-            'lumen_final_gather_quality': 2.0, 'lumen_scene_lighting_quality': 2.0, 'bloom_intensity': .5, 'bloom_threshold': -1.0, 'vignette_intensity': .55, 'motion_blur_amount': 0.0,
-            'film_grain_intensity': .12, 'ambient_occlusion_intensity': .6, 'color_saturation': U.Vector4(.9, .9, .9, 1), 'color_contrast': U.Vector4(1.06, 1.06, 1.06, 1)}
+            'lumen_final_gather_quality': 2.0, 'lumen_scene_lighting_quality': 2.0, 'bloom_intensity': .75, 'bloom_threshold': -1.0, 'vignette_intensity': .55, 'motion_blur_amount': 0.0,
+            'film_grain_intensity': .12, 'ambient_occlusion_intensity': .6, 'color_saturation': U.Vector4(.86, .86, .86, 1), 'color_contrast': U.Vector4(1.14, 1.14, 1.14, 1)}
     for k, v in want.items():
         try:
             s.set_editor_property('override_' + k, True)
@@ -621,7 +778,7 @@ def shoot(to):
     U = unreal
     U.EditorLevelLibrary.load_level(LEVEL)
     world = U.EditorLevelLibrary.get_editor_world()
-    for c in ('r.TextureStreaming 0', 'r.Lumen.ScreenProbeGather.TemporalFilterProbes 1', 'r.VolumetricFog 0'):
+    for c in ('r.TextureStreaming 0', 'r.Lumen.ScreenProbeGather.TemporalFilterProbes 1', 'r.VolumetricFog 1', 'r.VolumetricFog.GridSizeZ 128'):
         U.SystemLibrary.execute_console_command(world, c)
     k = float(os.environ.get('SIZE', '1'))
     rt = U.RenderingLibrary.create_render_target2d(world, int(1920 * k), int(1080 * k), U.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
