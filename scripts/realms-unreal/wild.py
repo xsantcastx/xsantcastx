@@ -238,15 +238,117 @@ def cart():
         t.mat.append(t.slots.index(s))
     r = np.random.default_rng(41)
     deck = new[rest & ~sacks]
-    for x, lean in ((-.55, .5), (-.05, -.3), (.42, .7)):
-        a, b = np.meshgrid(np.arange(28) / 28 * 2 * math.pi, np.linspace(0, 1, 15))
-        w = np.interp(b, [0, .08, .3, .55, .78, .88, .94, 1], [.02, .17, .235, .22, .13, .05, .075, .07]) * (1 + .07 * np.sin(3 * a + x * 9) + .04 * np.sin(8 * a + b * 7) * (b > .5))
-        co = np.stack([x + w * np.cos(a) + lean * .1 * b ** 2, side * .55 + w * np.sin(a) * .85 - .07 * b, np.full_like(a, 0) + b * .46], -1).reshape(-1, 3)
-        under = deck[(np.abs(deck[:, 0]) < 1.2) & (np.abs(deck[:, 1]) < .5)]
-        co[:, 2] += np.percentile(under[:, 2], 30)
-        f = [(i * 28 + k, i * 28 + (k + 1) % 28, (i + 1) * 28 + (k + 1) % 28, (i + 1) * 28 + k) for i in range(14) for k in range(28)]
-        t.add('cloth', co, f, tuple(V(.62, .5, .34) * r.uniform(.8, 1.1)), .6)
+    floor = np.percentile(deck[(np.abs(deck[:, 0]) < 1.2) & (np.abs(deck[:, 1]) < .5)][:, 2], 30)
     t.save('B_cart_broken', GLB)
+    t = Thing(42)
+    for x, y, turn, lift in ((-.52, .50, 100, 0), (.02, .46, 72, 0), (.50, .52, 118, 0), (-.24, .40, 15, .2)):
+        sack(t, r, (x, side * y, floor + .02 + lift), turn)
+    t.save('B_sacks', FINE, True)
+
+
+def sack(t, r, at, turn):
+    """A grain sack on its side: two ears at the sewn end, folds that run to the tied neck, a frill beyond the cord."""
+    A, B = 48, 34
+    a, b = np.meshgrid(np.arange(A) / A * 2 * math.pi, np.linspace(0, 1, B))
+    wide = np.interp(b, [0, .05, .25, .5, .72, .84, .89, .94, 1], [.20, .215, .205, .20, .165, .07, .04, .075, .10])
+    high = np.interp(b, [0, .05, .25, .5, .72, .84, .89, .94, 1], [.012, .05, .125, .135, .11, .055, .035, .045, .05])
+    c, n = np.cos(a), np.sin(a)
+    fold = np.clip((b - .45) / .4, 0, 1) * (b < .93) + .6 * (b >= .93)
+    k = 1 + .10 * fold * np.sin(9 * a + 2 * np.sin(b * 9 + x_(at))) + .05 * np.sin(4 * a + b * 11 + at[0] * 7) + .03 * np.sin(11 * b + 3 * a)
+    X, Y, Z = -.32 + .62 * b + .05 * np.abs(c) ** 6 * (b < .06) * -1, wide * np.sign(c) * np.abs(c) ** .8 * k, high * np.sign(n) * np.abs(n) ** .85 * k
+    Z = np.where(Z < 0, Z * .55, Z) + .07 - .02 * np.sin(b * math.pi * 1.1)   # it has settled flat below
+    q = np.stack([X, Y, Z], -1).reshape(-1, 3)
+    ca, sa = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    q = np.stack([q[:, 0] * ca - q[:, 1] * sa, q[:, 0] * sa + q[:, 1] * ca, q[:, 2]], 1) * 1.12 + np.asarray(at)
+    f = [(i * A + j, i * A + (j + 1) % A, (i + 1) * A + (j + 1) % A, (i + 1) * A + j)[::-1] for i in range(B - 1) for j in range(A)] + [tuple(range(A)), tuple(range((B - 1) * A, B * A))[::-1]]
+    if sum(float(np.dot(q[g[0]] - at, np.cross(q[g[j]] - at, q[g[j + 1]] - at))) for g in f for j in range(1, len(g) - 1)) < 0:
+        f = [g[::-1] for g in f]   # its outside outward
+    hue = V(.62, .47, .29) * r.uniform(.8, 1.1)
+    shade = np.where(np.abs(b - .89) < .03, .45, 1).reshape(-1, 1)   # the cord
+    t.add('cloth', q, f, hue[None] * shade, .5)
+
+
+def x_(at):
+    return at[0] * 5
+
+
+# ---------------------------------------------------------------- graves
+def tombs():
+    """Gravestones somebody once took trouble over: sawn and cut, then a hundred winters."""
+    def noise(p, size, seed):
+        q = p / size + seed * 9.7 + 100
+        i = np.floor(q)
+        f = q - i
+        f = f * f * (3 - 2 * f)
+        h = lambda a, b, c: np.mod(np.sin((i[:, 0] + a) * 127.1 + (i[:, 1] + b) * 311.7 + (i[:, 2] + c) * 74.7) * 43758.5453, 1)
+        L = lambda a, b, t: a + (b - a) * t
+        return L(L(L(h(0, 0, 0), h(1, 0, 0), f[:, 0]), L(h(0, 1, 0), h(1, 1, 0), f[:, 0]), f[:, 1]), L(L(h(0, 0, 1), h(1, 0, 1), f[:, 0]), L(h(0, 1, 1), h(1, 1, 1), f[:, 0]), f[:, 1]), f[:, 2])
+
+    def slab(t, r, outline, thick, cut=None, place=None, hue=(1.05, 1.03, .96), seed=1):
+        n = len(outline)
+        me = bpy.data.meshes.new('slab')
+        me.from_pydata([(x, y, z) for y in (-thick / 2, thick / 2) for x, z in outline], [], [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)])
+        o = bpy.data.objects.new('slab', me)
+        bpy.context.scene.collection.objects.link(o)
+        bpy.context.view_layer.objects.active = o
+        m = o.modifiers.new('r', 'REMESH')
+        m.mode, m.voxel_size = 'VOXEL', .012
+        e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        p, f = np.array([v.co for v in e.vertices]), [tuple(q.vertices) for q in e.polygons]
+        nor = np.array([v.normal for v in e.vertices])
+        bpy.data.objects.remove(o)
+        front = nor[:, 1] < -.75
+        depth = cut(p[:, 0], p[:, 2]) * front if cut else np.zeros(len(p))
+        edge = 1 - np.abs(nor).max(1)
+        worn = .012 * np.clip(noise(p, .09, seed) * 1.5 - .5, 0, 1) * (edge > .05) + .006 * (noise(p, .16, seed + 1) - .5) + .004 * (noise(p, .04, seed + 2) - .5)
+        bitten = .035 * np.clip((noise(p, .22, seed + 3) - .72) * 4, 0, 1) * (edge > .02)
+        p = p - nor * (worn + bitten)[:, None]
+        p[:, 1] += depth
+        big, small = noise(p, .3, seed + 4), noise(p, .07, seed + 5)
+        moss = np.clip((big * .6 + small * .4 + .22 * np.clip(nor[:, 2], 0, 1) + .25 * np.clip(.25 - p[:, 2], 0, .25) * 4 - .53) * 5, 0, 1)
+        col = np.array(hue)[None] * (.66 + .5 * big + .22 * small)[:, None] * (1 - .55 * np.clip(depth / .014, 0, 1))[:, None]
+        pale = np.clip((noise(p, .055, seed + 6) - .72) * 7, 0, 1)[:, None] * .5   # lichen
+        col = col * (1 - pale) + V(1.5, 1.5, 1.25) * pale
+        col = col * (1 - .8 * moss[:, None]) + V(.30, .36, .15) * .8 * moss[:, None]
+        if place is not None:
+            p = place(p)
+        t.add('cut', p, f, col * .125, .9)
+    arc = lambda cx, cz, r, a, b, n=14: [(cx + r * math.cos(q), cz + r * math.sin(q)) for q in np.linspace(math.radians(a), math.radians(b), n)]
+    bar = lambda x, z, x0, x1, z0, z1, soft=.008: np.clip(np.minimum(np.minimum(x - x0, x1 - x), np.minimum(z - z0, z1 - z)) / soft, 0, 1)
+    cross = lambda x, z, c, s=1.: np.maximum(bar(x, z, -.032 * s, .032 * s, c - .24 * s, c + .17 * s), bar(x, z, -.13 * s, .13 * s, c + .02 * s, c + .08 * s)) * .016
+    lines = lambda x, z, top, n, w: sum(bar(x, z, -w * (1 - .25 * (i % 2)), w, top - i * .075, top - i * .075 + .018, .005) * (np.sin(x * 130 + i * 9) > -.35) for i in range(n)) * .009   # words nobody reads any more
+    rim = lambda d: .010 * np.clip(1 - np.abs(d - .045) / .012, 0, 1)
+    for k in range(5):
+        t, r = Thing(100 + k), np.random.default_rng(100 + k)
+        if k == 0:     # rounded, a cross cut in
+            w, h = .33, .72
+            slab(t, r, [(-w, -.3), (w, -.3)] + arc(0, h, w, 0, 180, 24), .11, lambda x, z: np.maximum(np.maximum(cross(x, z, .76), lines(x, z, .42, 4, .2)), rim(np.where(z > h, w - np.hypot(x, z - h), w - np.abs(x)))), seed=3)
+        elif k == 1:   # a plain slab
+            slab(t, r, [(-.29, -.3), (.29, -.3), (.285, .86), (.25, .9), (-.24, .92), (-.285, .87)], .10, lambda x, z: lines(x, z, .66, 5, .19), hue=(.9, .92, .92), seed=11)
+        elif k == 2:   # shouldered, its head a small arch
+            slab(t, r, [(-.34, -.3), (.34, -.3), (.34, .74)] + arc(.27, .74, .07, 0, 90, 6)[1:] + [(.22, .81)] + arc(0, .81, .22, 0, 180, 18) + [(-.27, .81), (-.34, .74)], .12, lambda x, z: np.maximum(cross(x, z, .80, .8), lines(x, z, .50, 4, .22)), hue=(1.0, .95, .84), seed=21)
+        elif k == 3:   # broken in two: the foot stands, the head lies before it
+            jag = [(.31, .46), (.2, .40), (.12, .47), (.02, .42), (-.1, .51), (-.2, .47), (-.31, .56)]
+            slab(t, r, [(-.31, -.3), (.31, -.3)] + jag, .11, lambda x, z: lines(x, z, .34, 3, .19), seed=31)
+            tip = np.array(Matrix.Rotation(math.radians(17), 3, 'Z') @ Matrix.Rotation(math.radians(-83), 3, 'X'))
+            slab(t, r, jag[::-1] + arc(0, .74, .31, 0, 180, 24), .11, lambda x, z: cross(x, z, .78), lambda p: (p - V(0, 0, .7)) @ tip.T + V(.16, -.62, .09), seed=33)
+        else:          # a standing cross with a ring
+            o = [(-.085, -.3), (.085, -.3), (.075, .62), (.27, .62), (.27, .78), (.075, .78), (.07, 1.02), (-.07, 1.02), (-.075, .78), (-.27, .78), (-.27, .62), (-.075, .62)]
+            slab(t, r, o, .12, lambda x, z: np.maximum(bar(x, z, -.022, .022, .1, .94), bar(x, z, -.2, .2, .682, .718)) * .011, seed=41)
+            ring = np.linspace(0, 2 * math.pi, 41)
+            t.tube('cut', np.stack([.185 * np.cos(ring), ring * 0, .70 + .185 * np.sin(ring)], 1), .034, (.145, .145, .13), 8)
+            t.box('cut', (0, 0, .03), (.52, .36, .2), (0, 0, 4), (.10, .105, .085), .02, .9, .8)
+        t.save(f'B_tomb_{k}', FINE, True)
+    t, r = Thing(120), np.random.default_rng(120)   # the earth over somebody, sunk in the middle
+    n, m = 60, 34
+    u, v = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, m))
+    d = (np.abs(u) ** 3 + np.abs(v) ** 2.4) ** .45
+    p = np.stack([v * .46, -.84 + u * .88, 0 * u], -1).reshape(-1, 3)
+    z = np.clip(1 - d, 0, 1).ravel() ** .6 * .17 * (1 - .25 * np.exp(-(u.ravel() ** 2 + v.ravel() ** 2) * 5)) + (noise(p, .13, 50) - .5) * .05 + (noise(p, .055, 51) - .5) * .06
+    p[:, 2] = z - .035
+    dark = .25 + .9 * noise(p, .09, 52) * noise(p, .045, 53) + .5 * noise(p, .2, 54)
+    t.add('cut', p, [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(m - 1) for j in range(n - 1)], V(.088, .054, .030)[None] * dark[:, None], .7)
+    t.save('B_mound', FINE, True)
 
 
 # ---------------------------------------------------------------- bones
@@ -312,14 +414,14 @@ def bones():
 
 # ---------------------------------------------------------------- what grows
 def toadstools():
-    for k, (many, hue) in enumerate((((11), V(1.35, .62, .36)), ((8), V(1.5, 1.3, .98)))):
+    for k, (many, hue) in enumerate(((19, V(.62, .24, .13)), (15, V(.62, .50, .34)))):
         t, r = Thing(60 + k), np.random.default_rng(60 + k)
         for i in range(many):
             a, d = r.random() * 6.28, .05 + .24 * math.sqrt(r.random())
             s, tip = r.uniform(.45, 1.15) * (1.15 if i < 3 else .8), r.uniform(-.22, .22, 2)
-            c, pale = hue * r.uniform(.8, 1.1), V(1.3, 1.2, 1.0)
+            c, pale = hue * r.uniform(.6, 1.15), V(.8, .72, .58)
             h, w = .125 * s * r.uniform(.8, 1.3), .078 * s
-            prof = [(.017 * s, -.02), (.012 * s, h * .4), (.011 * s, h * .92), (w * .55, h * .90), (w * .97, h * .86), (w, h * .90), (w * .93, h * 1.02), (w * .72, h + .030 * s), (w * .4, h + .046 * s), (.001, h + .052 * s)]
+            prof = [(.017 * s, -.02), (.012 * s, h * .4), (.011 * s, h * .92), (w * .55, h * .90), (w * .97, h * .86), (w, h * .90), (w * .95, h * .97), (w * .74, h + .012 * s), (w * .36, h + .020 * s), (.001, h + .030 * s)]
             t.lathe('plaster', prof, (d * math.cos(a), d * math.sin(a), 0), tip, [pale, pale, pale * .8, pale * .35, pale * .3, c * .8, c * .9, c, c * 1.1, c * 1.15], 22)
         t.save(f'B_toadstools_{k}', FINE, True)
 
@@ -385,8 +487,8 @@ def ivy(of, name, feet, steps, seed):
             return
         t.tube('timber', [q for q, _ in line], np.linspace(thick, .003, len(line)), (.34, .28, .22), 5)
         for q, n in line:
-            for _ in range(r.integers(2, 5)):
-                s, side = r.uniform(.05, .105), r.normal(0, .07, 3)
+            for _ in range(r.integers(4, 8)):
+                s, side = r.uniform(.065, .135), r.normal(0, .10, 3)
                 up = V(0, 0, -1) + r.normal(0, .55, 3)   # leaves hang point down
                 m = n + r.normal(0, .28, 3) + V(0, 0, .25)
                 m /= np.linalg.norm(m)
@@ -396,7 +498,7 @@ def ivy(of, name, feet, steps, seed):
                 side -= n * (side @ n)
                 c = q + side + n * r.uniform(.015, .05)
                 co = [c + s * (x * w + y * up) - m * s * .22 * abs(x) * 1.6 - m * s * .18 * y * y for x, y in LEAF]
-                hue = V(.20, .30, .12) * r.uniform(.6, 1.35) if r.random() < .86 else V(.55, .33, .14) * r.uniform(.6, 1.1)
+                hue = V(.34, .52, .20) * r.uniform(.5, 1.35) if r.random() < .86 else V(.55, .33, .14) * r.uniform(.6, 1.1)
                 mid = len(co)
                 co.append(c + s * .3 * up + m * s * .05)
                 ring = [(mid, k, (k + 1) % 12) for k in range(12)]
@@ -407,7 +509,7 @@ def ivy(of, name, feet, steps, seed):
     t.save(name, FINE)
 
 
-def embers():
+def embers(cold=False):
     """A fire nobody feeds: a ring of stones, charred ends of logs, and coals that still glow between them."""
     t, r = Thing(81), np.random.default_rng(81)
     for i in range(15):
@@ -431,7 +533,7 @@ def embers():
         t.tube('timber', path, .045 * (1 - .45 * (1 - s[:, 0]) ** 2) * r.uniform(.85, 1.15), tuple(V(.13, .11, .10) if L < .6 else V(.2, .16, .13)), 9)
     for i in range(70):
         a, d, s = r.random() * 6.28, .27 * math.sqrt(r.random()), r.uniform(.016, .036)
-        hot = d < .2 and r.random() < .62
+        hot = d < .2 and r.random() < .62 and not cold
         t.box('plaster_lit' if hot else 'timber', (d * math.cos(a), d * math.sin(a), .018 + .03 * (1 - d / .27)), (s * 1.5, s, s), tuple(r.uniform(-50, 50, 3)), (1, .4, .1) if hot else (.10, .09, .085), .006, .4)
     bpy.ops.mesh.primitive_circle_add(vertices=32, radius=.44, fill_type='TRIFAN')
     b = bpy.context.active_object
@@ -440,15 +542,16 @@ def embers():
     bpy.data.objects.remove(b)
     p[:, 2] = .03 * np.clip(1 - (np.hypot(p[:, 0], p[:, 1]) / .44) ** 2, 0, 1) + .004
     t.add('plaster', p, f, (.30, .28, .27), .7)   # ash
-    t.save('B_embers', FINE, True)
+    t.save('B_embers_cold' if cold else 'B_embers', FINE, True)
+    cold or embers(True)
 
 
-WHAT = sys.argv[sys.argv.index('--') + 2:] or ['arch', 'crosses', 'fence', 'cart', 'bones', 'toadstools', 'flowers', 'embers', 'ivy']
+WHAT = sys.argv[sys.argv.index('--') + 2:] or ['arch', 'crosses', 'fence', 'cart', 'tombs', 'bones', 'toadstools', 'flowers', 'embers', 'ivy']
 for w in WHAT:
     if w != 'ivy':
         globals()[w]()
 if 'ivy' in WHAT and os.path.exists(f'{FINE}/B_arch.glb') and os.path.exists(f'{FINE}/B_ruin_2.glb'):   # climbs what detail.py has carved
     ivy('B_arch', 'B_ivy_arch', [(-1.9, -.4, .05), (-1.7, -.4, .05), (-1.5, -.4, .05), (-1.3, -.4, .05), (-2.6, -.4, .05), (-2.2, -.4, .05), (1.5, -.4, .05)], 64, 90)
-    ivy('B_ruin_2', 'B_ivy_ruin', [(-.9, -.4, .05), (-.5, -.4, .05), (.9, -.4, .05), (.7, .4, .05)], 34, 91)
+    ivy('B_ruin_2', 'B_ivy_ruin', [(-.95, -.4, .05), (-.75, -.4, .05), (-.5, -.4, .05), (-.3, -.4, .05), (.9, -.4, .05), (.7, -.4, .05)], 44, 91)
 elif 'ivy' in WHAT:
     print('REALMS ivy waits for detail.py: run this again with `ivy`')
