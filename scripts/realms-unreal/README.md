@@ -48,16 +48,25 @@ Checked by standing the first town up again from these files alone, in Three.js.
 
 ## Standing it up in Unreal
 
-`lay_out.py` builds Ember Isle's town square in an Unreal 5.9 project, without opening the editor's window, and takes a picture.
-How to run it is at its top. `prep` runs outside Unreal (Pillow, numpy) and writes `ue/` into the data folder; `import`,
-`materials`, `place` and `shoot` run inside. `import` takes again only the models whose files changed.
+`lay_out.py` builds Ember Isle's town square in an Unreal 5.9 project, without opening the editor's window. How to run it is at
+its top. `prep` runs outside Unreal (Pillow, numpy) and writes `ue/` into the data folder; `import`, `materials` and `place`
+run inside. `import` takes again only the models whose files changed.
+
+`detail.py` runs in Blender, without its window, before `import`. `built` carves the walls, beams, roofs and cloth out of the
+building scans' own height pictures, into `ue/fine/`: 40,000 to 2.1 million triangles a model, which Nanite thins out as it draws.
+`scans` gets the CC0 Poly Haven props ready (barrels, crates, rocks, jugs, nettles).
 
 - The project needs the Python Editor Script and Editor Scripting Utilities plugins. It is not in this repository.
+- Take pictures with `photo`, inside the running game (`-game -RenderOffScreen`, `py lay_out.py`). `shoot`, in a commandlet,
+  never streams Nanite's fine triangles in, so it shows only the crude stand-ins.
+- At 3840x2160 with texture streaming off, `photo` takes 15 GB. Keep it smaller on a 16 GB machine.
+- `play` turns the running game to the setting for playing: no bounced light, shadows from the moon, the hearth and three
+  lamps, drawn at 58% and built up again. Its parts can be measured one at a time.
 - Light, exposure and lens are at `MOON`, `WARM`, `EXPOSURE` and `LENS`; each lamp's strength is in `place`.
 - Dyes go past 1, which Unreal cuts off in vertex colours, so `prep` moves them to the spare UV sets 1 and 2.
 - The level is a still picture of the place: no people, no collision, nothing to play yet.
 
-![Ember Isle in Unreal, second pass](shots/ember-isle-02.jpg)
+![Ember Isle in Unreal, third pass](shots/ember-isle-03.jpg)
 
 Items, pictures, texts and windows are in `ui/`.
 
