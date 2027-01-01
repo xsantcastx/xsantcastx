@@ -216,19 +216,21 @@ export class WeatherFx {
    * Over the world, under the HUD (screen space, device px): the day dimmed, the rain, the flash, and on Low a fog wash.
    * `s`: device px per art px. `phone`: half the streaks. `low`: Low detail (16 far streaks, no splashes).
    */
-  drawScreen(c: CanvasRenderingContext2D, w: number, h: number, s: number, time: number, dt: number, o: { still: boolean; low: boolean; phone: boolean; night: number }): void {
+  drawScreen(c: CanvasRenderingContext2D, w: number, h: number, s: number, time: number, dt: number, o: { still: boolean; low: boolean; phone: boolean; night: number; real?: boolean }): void {
     const st = this.now.state, lv = this.now.level;
     if (lv <= 0 || this.show === 'off') return;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    const dim = dayDim(st) * lv * (1 - o.night * .7);
+    // Real 3D has its own light: a full film over it only turns the picture to milk.
+    const film = o.real ? .25 : 1;
+    const dim = (o.real ? .5 : 1) * dayDim(st) * lv * (1 - o.night * .7);
     if (dim > .01) { c.globalAlpha = dim; c.fillStyle = '#1e2030'; c.fillRect(0, 0, w, h); }
-    if ((st === 'fog' || st === 'mistrain') && o.low) { c.globalAlpha = (st === 'fog' ? .2 : .1) * lv; c.fillStyle = '#c8c8d8'; c.fillRect(0, 0, w, h); }
+    if ((st === 'fog' || st === 'mistrain') && o.low) { c.globalAlpha = (st === 'fog' ? .2 : .1) * lv * film; c.fillStyle = '#c8c8d8'; c.fillRect(0, 0, w, h); }
     // The land specials' films: Ashfall's warm grey over the ground, Spore drift's faint green (kept under Soft and reduced motion).
-    if (st === 'ashfall') { c.globalAlpha = .28 * lv; c.fillStyle = '#8a7c74'; c.fillRect(0, 0, w, h); }
-    if (st === 'spores') { c.globalAlpha = .1 * lv; c.fillStyle = '#7fa83c'; c.fillRect(0, 0, w, h); }
+    if (st === 'ashfall') { c.globalAlpha = .28 * lv * film; c.fillStyle = '#8a7c74'; c.fillRect(0, 0, w, h); }
+    if (st === 'spores') { c.globalAlpha = .1 * lv * film; c.fillStyle = '#7fa83c'; c.fillRect(0, 0, w, h); }
     const rain = this.rain;
     if (rain > 0 && this.show === 'full' && !o.still) this.drawRain(c, w, h, s, dt, rain, o, st === 'mistrain');
-    if ((st === 'ashfall' || st === 'spores') && this.show === 'full' && !o.still) this.drawMotes(c, w, h, s, dt, lv, st === 'spores', o);
+    if ((st === 'ashfall' || st === 'spores') && this.show === 'full' && !o.still) this.drawMotes(c, w, h, o.real ? s / 2 : s, dt, lv, st === 'spores', o);
     if (this.flash > 0) { c.globalAlpha = Math.min(FLASH_MAX, this.flash); c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); }
     c.globalAlpha = 1;
     void time;

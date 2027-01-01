@@ -69,7 +69,7 @@ export class People {
     if (f.kind === 'hero' || f.kind === 'peer') {
       const fig = m.soldier(m.loaded(HERO));
       // The Keeper must read at a glance: the same steel, polished.
-      fig.traverse(o => { const q = o as SkinnedMesh; if (q.isSkinnedMesh && /gravewarden/.test(q.name)) q.material = this.dyed(q.material as MeshStandardMaterial, /cape|legs/.test(q.name) ? '#8a2a22' : '#b8b0a4', /cape|legs/.test(q.name) ? 3 : 1.15); });
+      fig.traverse(o => { const q = o as SkinnedMesh; if (q.isSkinnedMesh && /gravewarden/.test(q.name)) q.material = this.dyed(q.material as MeshStandardMaterial, /cape|legs/.test(q.name) ? '#8a2a22' : '#b8b0a4', /cape|legs/.test(q.name) ? 4.2 : 1.7); });
       this.atEase(fig);
       this.arm(fig);
       return { fig, kind: 'hero' };

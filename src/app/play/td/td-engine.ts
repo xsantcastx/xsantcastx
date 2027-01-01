@@ -6885,6 +6885,7 @@ export class TopDownEngine {
     const m = this.mobs, out: GlowIn[] = [], TONE: Readonly<Record<string, string>> = { fire: '#ff7a2a', breath: '#ff6a1e', ink: '#8a5cff', shard: '#7fc8ff', spore: '#8fe060', arcane: '#b06bff', cold: '#8fd0ff' };
     for (const b of m.bolts) out.push({ x: b.x, y: b.y + (b.lift ?? 22), up: 1.3, color: b.mage ? TONE[b.mage] ?? '#e8e1cf' : b.lamp ? '#ffe0a0' : '#ff8a35', k: 1, size: 0.9, sparks: 1.2 });
     for (const q of m.shots) if (TONE[q.kind]) out.push({ x: q.x, y: q.y + (q.lift ?? 0), up: 1, color: TONE[q.kind], k: 0.9, size: 0.8, sparks: 1 });
+    if (this.glim.shown) out.push({ x: this.glim.x, y: this.glim.y + 14, up: 1, color: '#ffc870', k: .45, size: .5, sparks: 0 });
     for (const e of m.effects) {
       if (e.age < 0) continue;
       const g = EFFECT_GLOW[e.kind], t = e.age / e.life;
@@ -6990,7 +6991,8 @@ export class TopDownEngine {
       if (!lowDetail) this.weatherFx.drawPuddles(c, this.cam, (q, r) => this.level.ground(q, r), { left: 1 });
       this.spotsInView = this.world.spotsIn(W.x, W.y, W.x + W.w, W.y + W.h);
       const sky = { dark: this.skyPhase === 'night' || this.skyPhase === 'eclipse', eclipse: this.skyPhase === 'eclipse' };
-      this.gather.drawWater(c, this.spotsInView, this.time, this.player, sky, lowDetail || this.phone ? SHADOW_CAP_LOW : SHADOW_CAP, this.still, this.weatherFx.rain > 0);
+      const water = (): void => { if (real) this.plane(); this.gather.drawWater(this.ctx, this.spotsInView, this.time, this.player, sky, lowDetail || this.phone ? SHADOW_CAP_LOW : SHADOW_CAP, this.still, this.weatherFx.rain > 0); };
+      if (real) this.asLight(water); else water();
     } else { this.spotsInView = []; this.gather.shadowsDrawn = 0; }
     }
     // Everything standing, depth-sorted (td-iso.ts IsoQueue): wall blocks, props, the world's objects (a wide one in
@@ -7100,7 +7102,7 @@ export class TopDownEngine {
       c.fillRect(Math.round(pf.x - r / 2), Math.round(pf.y - r / 2), Math.round(r), Math.round(r));
     }
     c.globalAlpha = 1;
-    this.isoAt(this.glim.x, this.glim.y); this.drawGlim();
+    { const glim = (): void => { this.isoAt(this.glim.x, this.glim.y); this.drawGlim(); }; if (real) this.asLight(glim); else glim(); }
     }
     this.prof(4);
     // Mist, then the one light map (night, a dungeon's dark, an inn's warm dark), the eyes in the dark, the dark layer.
@@ -7117,7 +7119,7 @@ export class TopDownEngine {
     this.darkLayer.drawOver(this.ctx, { levelId: this.level.id, continent: this.world.continent, surface, time: this.time, still: this.still, night: this.level.dark ? 1 : this.darkness }, (x, y) => inView(x, y, 40), this.isoProj);
     if (surface) this.drawSkyOver(inView, this.isoProj);
     this.drawFireflies();
-    if (surface) this.weatherFx.drawScreen(this.ctx, cw, ch, s, this.time, this.frameDt, { still: this.still, low: lowDetail, phone: this.phone, night: this.darkness });
+    if (surface) this.weatherFx.drawScreen(this.ctx, cw, ch, s, this.time, this.frameDt, { still: this.still, low: lowDetail, phone: this.phone, night: this.darkness, real: !!real });
     if (surface) this.drawBossesOver(inView, true);
     this.prof(5);
     this.drawJoystick();
@@ -7150,6 +7152,18 @@ export class TopDownEngine {
   }
   /** The floor projector (td-iso-fx.ts): the ground effects' world pixels laid as crisp iso pixels. */
   private readonly isoFloorFx = new IsoFloorFx();
+  /**
+   * 3D view: a painted companion standing among lit ones. It takes the dark of where it stands (less so near the
+   * Keeper's light) and loses its hard pixel edge. Browsers without canvas filters draw it as it is.
+   */
+  private inScene(x: number, y: number, draw: () => void): void {
+    if (!this.real || !optReal()) { draw(); return; }
+    const c = this.ctx, dark = this.level === this.world ? this.darkness : 1, near = Math.max(0, 1 - Math.hypot(x - this.player.x, y - this.player.y) / 130);
+    c.save();
+    c.filter = `brightness(${(.88 - dark * .5 * (1 - near * .7)).toFixed(2)}) saturate(.72) blur(${(this.scale * .22).toFixed(2)}px)`;
+    draw();
+    c.restore();
+  }
   private soft: HTMLCanvasElement[] = [];
   /**
    * 3D view: pixel-painted magic (rings, tells, bursts) laid as light. It is painted aside, melted through a small copy
@@ -7280,7 +7294,7 @@ export class TopDownEngine {
       case K.person: { const pp = ref as Person; this.isoAt(pp.x, pp.y); this.drawPerson(pp, q.a[i] === 2 ? 'run' : q.a[i] === 1 ? 'walk' : 'idle'); return; }
       case K.mob: { const m = ref as Mob; this.isoAt(m.x, m.y); this.drawMob(m); return; }
       case K.raised: { const m = ref as Minion; this.isoAt(m.x, m.y); this.drawRaised(m); return; }
-      case K.pet: { const b = ref as PetBody; this.isoAt(b.x, b.y); this.drawPet(b); return; }
+      case K.pet: { const b = ref as PetBody; this.isoAt(b.x, b.y); this.inScene(b.x, b.y, () => this.drawPet(b)); return; }
       case K.corpse: { const cp = ref as Corpse; this.isoAt(cp.x, cp.y); this.drawCorpse(cp); return; }
       case K.drop: { const g = ref as Drop; this.isoAt(g.x, g.y); this.drawDrop(g); return; }
       case K.struct: { this.isoDrawStrip(ref as TdObject, q.a[i], q.b[i]); return; }
@@ -7290,8 +7304,8 @@ export class TopDownEngine {
       case K.purse: { const f = ref as { x: number; y: number }; this.isoAt(f.x, f.y); drawIsoPurse(c, f.x, f.y, this.time, this.still); return; }
       case K.gate: { const g = ref as { x: number; y: number; fade: number; party: boolean }; this.isoAt(g.x, g.y); drawIsoWaygate(c, g.x, g.y, this.time, this.still, g.fade, g.party); return; }
       case K.beacon: { const b = ref as Parameters<typeof drawBeacon>[1]; this.isoAt(b.x, b.y); drawIsoBeacon(c, b, this.time, this.still); return; }
-      case K.beast: { const b = ref as Parameters<typeof drawBeast>[1]; this.isoAt(b.x, b.y); drawBeast(c, b, this.time, this.still); if (b.kind === 'called') this.allyMark(b.x, b.y, 26); return; }
-      case K.pal: { const x = q.a[i], y = q.b[i]; this.isoAt(x, y); this.drawPal(ref as CoopPal, x, y, q.c[i] === 1); return; }
+      case K.beast: { const b = ref as Parameters<typeof drawBeast>[1]; this.isoAt(b.x, b.y); this.inScene(b.x, b.y, () => drawBeast(c, b, this.time, this.still)); if (b.kind === 'called') this.allyMark(b.x, b.y, 26); return; }
+      case K.pal: { const x = q.a[i], y = q.b[i]; this.isoAt(x, y); this.inScene(x, y, () => this.drawPal(ref as CoopPal, x, y, q.c[i] === 1)); return; }
       case K.peer: {
         const pp = ref as { x: number; y: number }, v = this.isoPeerView;
         this.isoAt(pp.x, pp.y);

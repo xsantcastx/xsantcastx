@@ -62,10 +62,10 @@ export class RealmView {
 
   /** Given up: even the lightest picture comes too slowly here. */
   tooSlow = false;
-  /** How much is left out (0 nothing … 3), the time of a frame now (ms), and frames until the next look at it. */
+  /** How much is left out (0 nothing … 3), the times (ms) of the frames since the last look at them, and when the last was drawn. */
   private ease = 0;
-  private pace = 16;
-  private look = 90;
+  private readonly spans: number[] = [];
+  private drawn = 0;
   private w = 0;
   private h = 0;
 
@@ -127,17 +127,21 @@ export class RealmView {
     this.composer.setSize(w, h);
   }
   /** Keep it moving: when frames come slower than 24 a second, draw less; when nothing is left to leave out, give up. */
-  private keepPace(dt: number): void {
-    if (this.best || typeof document === 'undefined' || document.hidden) return;
-    this.pace += (Math.min(400, dt * 1000) - this.pace) * 0.06;
-    if (--this.look > 0) return;
-    this.look = 75;
-    if (this.pace < 42) return;
-    if (this.ease === 3) { this.tooSlow = this.pace > 70; return; }
+  private keepPace(): void {
+    const now = performance.now(), took = now - this.drawn;
+    this.drawn = now;
+    if (this.best || typeof document === 'undefined') return;
+    if (document.hidden) { this.spans.length = 0; return; }
+    if (this.spans.push(took) < 75 && !(this.spans.length >= 6 && this.spans.reduce((a, b) => a + b, 0) > 4000)) return;
+    // The middle frame, so one hitch while a model loads does not count against the device.
+    const pace = this.spans.sort((a, b) => a - b)[this.spans.length >> 1];
+    this.spans.length = 0;
+    if (pace < 42) return;
+    if (this.ease === 3) { this.tooSlow = pace > 70; return; }
+    if (pace > 150) this.ease = 2;
     this.ease++;
     this.own.castShadow = false;
     if (this.ease > 1) { this.bloom.enabled = false; this.moon.shadow.mapSize.set(1024, 1024); this.moon.shadow.map?.dispose(); this.moon.shadow.map = null; }
-    this.pace = 30;
     this.fit();
   }
 
@@ -160,7 +164,7 @@ export class RealmView {
     this.magic.show(f.glows, f.dt, this.canvas.height / (2 * hh), 0.35 + 0.65 * f.dark);
     this.light(f, cx, cz, reach);
     this.composer.render(f.dt);
-    this.keepPace(f.dt);
+    this.keepPace();
   }
 
   private light(f: FrameIn, cx: number, cz: number, reach: number): void {
@@ -178,7 +182,7 @@ export class RealmView {
     if (c.right !== reach * 1.3) { c.left = c.bottom = -reach * 1.3; c.right = c.top = reach * 1.3; c.near = 1; c.far = 110; c.updateProjectionMatrix(); }
     // The Keeper's own light, held up in front of them.
     this.own.position.set(hx + 1.3, 5.2, hz + 1.6);
-    this.own.intensity = ((f.under ? 56 : 76) + 3 * Math.sin(f.time * 7.3) * Math.sin(f.time * 3.1)) * (0.15 + 0.85 * n);
+    this.own.intensity = ((f.under ? 56 : 76) + 3 * Math.sin(f.time * 7.3) * Math.sin(f.time * 3.1)) * (0.45 + 0.55 * n);
     const lit = f.things.flatMap(t => { const b = BURNS.find(([re]) => re.test(t.key)); return b ? [{ x: t.x * U, y: b[1], z: (t.y - 6) * U, k: b[2], flame: b[3] }] : []; })
       .sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
     this.fires.forEach((p, i) => {
